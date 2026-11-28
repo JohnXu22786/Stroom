@@ -17,12 +17,16 @@ class StorageService {
   // =========================================================================
   static String? _nativeBasePath;
 
-  static Future<String> get _nativeTtsDir async {
+  static Future<String> get _nativeTtsDirPath async {
     if (_nativeBasePath == null) {
       final dir = await getApplicationDocumentsDirectory();
       _nativeBasePath = dir.path;
     }
-    final ttsDir = path.join(_nativeBasePath!, 'tts_audio');
+    return path.join(_nativeBasePath!, 'tts_audio');
+  }
+
+  static Future<String> get _nativeTtsDir async {
+    final ttsDir = await _nativeTtsDirPath;
     final d = Directory(ttsDir);
     if (!await d.exists()) {
       await d.create(recursive: true);
@@ -43,7 +47,7 @@ class StorageService {
         return false;
       }
     }
-    final dir = Directory(await _nativeTtsDir);
+    final dir = Directory(await _nativeTtsDirPath);
     return await dir.exists();
   }
 
