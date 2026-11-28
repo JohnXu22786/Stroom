@@ -110,7 +110,7 @@ void main() {
     addTearDown(notifier.dispose);
     await notifier.restoreFromPersistence();
 
-    expect(notifier.state, isEmpty);
+    expect(notifier.getFlow('recoverable'), isNull);
     expect(await persistenceFile.readAsString(), contents);
   });
 
