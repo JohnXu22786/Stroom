@@ -25,7 +25,7 @@ class _SimpleModelConfigPageState extends State<SimpleModelConfigPage> {
   late final TextEditingController _modelIdController;
   final _nameHintStates = WidgetStatesController();
   final _modelIdHintStates = WidgetStatesController();
-  final _customParamHintStates = <int, WidgetStatesController>{};
+  final _customParamHintStates = <CustomParam, WidgetStatesController>{};
   late List<CustomParam> _customParams;
   bool _isSaving = false;
 
@@ -64,7 +64,8 @@ class _SimpleModelConfigPageState extends State<SimpleModelConfigPage> {
 
   void _removeCustomParam(int index) {
     setState(() {
-      _customParams.removeAt(index);
+      final param = _customParams.removeAt(index);
+      _customParamHintStates.remove(param)?.dispose();
     });
   }
 
@@ -271,11 +272,16 @@ class _SimpleModelConfigPageState extends State<SimpleModelConfigPage> {
           else
             ...List.generate(_customParams.length, (i) {
               final param = _customParams[i];
+              final hintStates = _customParamHintStates.putIfAbsent(
+                param,
+                WidgetStatesController.new,
+              );
               final name = param.paramName.trim();
               final isDuplicate = name.isNotEmpty &&
                   _customParams.indexWhere((p) => p.paramName.trim() == name) !=
                       i;
               return Card(
+                key: ObjectKey(param),
                 margin: const EdgeInsets.only(bottom: 8),
                 child: Padding(
                   padding: const EdgeInsets.all(12),
@@ -363,10 +369,7 @@ class _SimpleModelConfigPageState extends State<SimpleModelConfigPage> {
                       const SizedBox(height: 8),
                       TextFormField(
                         initialValue: param.defaultValue,
-                        statesController: _customParamHintStates.putIfAbsent(
-                          i,
-                          WidgetStatesController.new,
-                        ),
+                        statesController: hintStates,
                         decoration: InputDecoration(
                           label: ConstrainedText(
                             AppLocalizations.of(context)!
@@ -379,8 +382,7 @@ class _SimpleModelConfigPageState extends State<SimpleModelConfigPage> {
                               AppLocalizations.of(context)!,
                               param.paramType,
                             ),
-                            statesController: _customParamHintStates
-                                .putIfAbsent(i, WidgetStatesController.new),
+                            statesController: hintStates,
                           ),
                           border: const OutlineInputBorder(),
                           isDense: true,
