@@ -466,6 +466,160 @@ void main() {
       expect(await installedFile.readAsString(), 'installed app');
     });
 
+    test(
+        'removes the temporary update directory when executable discovery fails',
+        () async {
+      final tempDir = await Directory.systemTemp.createTemp('stroom_zip_test_');
+      addTearDown(() => tempDir.delete(recursive: true));
+      final zipFile = File('${tempDir.path}/update.zip');
+      final archive = Archive()
+        ..addFile(ArchiveFile.string('README.txt', 'no executable'));
+      await zipFile.writeAsBytes(ZipEncoder().encode(archive));
+      final updateDirsBefore = Directory.systemTemp
+          .listSync()
+          .whereType<Directory>()
+          .where((dir) => dir.path
+              .split(Platform.pathSeparator)
+              .last
+              .startsWith('stroom_update_'))
+          .map((dir) => dir.path)
+          .toSet();
+      var createScriptCalled = false;
+      var startScriptCalled = false;
+      File? preexistingScript;
+
+      await expectLater(
+        UpdateNotifier().selfUpdateFromZipForTesting(
+          zipFile.path,
+          tempDir.path,
+          createScript: (_, _, _) async {
+            createScriptCalled = true;
+            return '${tempDir.path}/replacement.sh';
+          },
+          startScript: (_) async {
+            startScriptCalled = true;
+          },
+          onUpdateDirCreated: (updateDir) {
+            preexistingScript = File(
+              '${updateDir}_update.${Platform.isWindows ? 'bat' : 'sh'}',
+            )..writeAsStringSync('unrelated file');
+          },
+        ),
+        throwsA(isA<FormatException>()),
+      );
+
+      final updateDirsAfter = Directory.systemTemp
+          .listSync()
+          .whereType<Directory>()
+          .where((dir) => dir.path
+              .split(Platform.pathSeparator)
+              .last
+              .startsWith('stroom_update_'))
+          .map((dir) => dir.path)
+          .toSet();
+      expect(updateDirsAfter.difference(updateDirsBefore), isEmpty);
+      expect(createScriptCalled, isFalse);
+      expect(startScriptCalled, isFalse);
+      expect(await preexistingScript!.readAsString(), 'unrelated file');
+      await preexistingScript!.delete();
+    });
+
+    test(
+        'removes extracted files after script startup fails and preserves error',
+        () async {
+      final tempDir = await Directory.systemTemp.createTemp('stroom_zip_test_');
+      addTearDown(() => tempDir.delete(recursive: true));
+      final zipFile = File('${tempDir.path}/update.zip');
+      final executableName = Platform.isWindows ? 'stroom.exe' : 'stroom';
+      final executableBytes = _validApplicationExecutableHeader();
+      final archive = Archive()
+        ..addFile(ArchiveFile.string('data.txt', 'update data'))
+        ..addFile(ArchiveFile(
+          'Stroom.app/Contents/MacOS/$executableName',
+          executableBytes.length,
+          executableBytes,
+        )..mode = 0x1ed);
+      await zipFile.writeAsBytes(ZipEncoder().encode(archive));
+      final startupError = StateError('script failed to start');
+      String? updateDirPath;
+      final scriptFile = File('${tempDir.path}/replacement.sh');
+
+      await expectLater(
+        UpdateNotifier().selfUpdateFromZipForTesting(
+          zipFile.path,
+          tempDir.path,
+          createScript: (_, updateDir, _) async {
+            updateDirPath = updateDir;
+            await scriptFile.writeAsString('update script');
+            return scriptFile.path;
+          },
+          startScript: (_) async => throw startupError,
+        ),
+        throwsA(same(startupError)),
+      );
+
+      expect(updateDirPath, isNotNull);
+      expect(await Directory(updateDirPath!).exists(), isFalse);
+      expect(await scriptFile.exists(), isFalse);
+
+      final creationError = StateError('script creation failed');
+      String? creationUpdateDir;
+      File? partiallyCreatedScript;
+      await expectLater(
+        UpdateNotifier().selfUpdateFromZipForTesting(
+          zipFile.path,
+          tempDir.path,
+          createScript: (_, updateDir, _) async {
+            creationUpdateDir = updateDir;
+            partiallyCreatedScript = File(
+              '${updateDir}_update.${Platform.isWindows ? 'bat' : 'sh'}',
+            );
+            await partiallyCreatedScript!.writeAsString('partial script');
+            throw creationError;
+          },
+          startScript: (_) async => fail('script startup must not be reached'),
+        ),
+        throwsA(same(creationError)),
+      );
+
+      expect(creationUpdateDir, isNotNull);
+      expect(await Directory(creationUpdateDir!).exists(), isFalse);
+      expect(await partiallyCreatedScript!.exists(), isFalse);
+    });
+
+    test('retains extracted files after script startup succeeds', () async {
+      final tempDir = await Directory.systemTemp.createTemp('stroom_zip_test_');
+      addTearDown(() => tempDir.delete(recursive: true));
+      final zipFile = File('${tempDir.path}/update.zip');
+      final executableName = Platform.isWindows ? 'stroom.exe' : 'stroom';
+      final executableBytes = _validApplicationExecutableHeader();
+      final archive = Archive()
+        ..addFile(ArchiveFile.string('data.txt', 'update data'))
+        ..addFile(ArchiveFile(
+          'Stroom.app/Contents/MacOS/$executableName',
+          executableBytes.length,
+          executableBytes,
+        )..mode = 0x1ed);
+      await zipFile.writeAsBytes(ZipEncoder().encode(archive));
+      String? updateDirPath;
+
+      await UpdateNotifier().selfUpdateFromZipForTesting(
+        zipFile.path,
+        tempDir.path,
+        createScript: (_, updateDir, _) async {
+          updateDirPath = updateDir;
+          return '${tempDir.path}/replacement.sh';
+        },
+        startScript: (_) async {},
+      );
+
+      expect(updateDirPath, isNotNull);
+      expect(await Directory(updateDirPath!).exists(), isTrue);
+      expect(await File('${updateDirPath!}/data.txt').readAsString(),
+          'update data');
+      await Directory(updateDirPath!).delete(recursive: true);
+    });
+
     test('Windows replacement cleans extracted files only after xcopy succeeds',
         () async {
       final tempDir = await Directory.systemTemp.createTemp('stroom_update_');
