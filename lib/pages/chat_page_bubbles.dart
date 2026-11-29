@@ -59,6 +59,7 @@ class _StreamingSearchOccurrenceCount {
   int _liveRawTextLength = 0;
   bool _canAppendIncrementally = false;
   bool _hasPendingFinalSigma = false;
+  String? _nodeBoundary;
   String? _unfinishedFenceChar;
   int _unfinishedFenceLength = 0;
   int _fenceLineStage = 0;
@@ -223,7 +224,10 @@ class _StreamingSearchOccurrenceCount {
   int _recount(String text, String lowerQuery) {
     final searchableTextNodes = searchableMarkdownTextNodes(text);
     final searchableText = searchableTextNodes.join();
-    final lowerSearchableText = searchableText.toLowerCase();
+    _nodeBoundary = _searchNodeBoundaryFor(searchableText, lowerQuery);
+    final separator = _nodeBoundary ?? '';
+    final lowerSearchableText =
+        searchableTextNodes.map((node) => node.toLowerCase()).join(separator);
     _hasPendingFinalSigma = searchableTextNodes.any((node) {
       final lowerNode = node.toLowerCase();
       return _hasUnresolvedFinalSigma(node, lowerNode);
@@ -234,7 +238,10 @@ class _StreamingSearchOccurrenceCount {
     _tail = '';
     if (lowerQuery.isNotEmpty) {
       var nodeOffset = 0;
-      for (final node in searchableTextNodes) {
+      for (var nodeIndex = 0;
+          nodeIndex < searchableTextNodes.length;
+          nodeIndex++) {
+        final node = searchableTextNodes[nodeIndex];
         final lowerNode = node.toLowerCase();
         var start = 0;
         while (true) {
@@ -245,6 +252,9 @@ class _StreamingSearchOccurrenceCount {
           start = index + lowerQuery.length;
         }
         nodeOffset += lowerNode.length;
+        if (nodeIndex + 1 < searchableTextNodes.length) {
+          nodeOffset += separator.length;
+        }
       }
     }
     _textLength = text.length;
@@ -253,8 +263,8 @@ class _StreamingSearchOccurrenceCount {
     _canAppendIncrementally = lowerQuery.isNotEmpty &&
         !_hasPendingFinalSigma &&
         _unfinishedFenceChar == null &&
-        searchableTextNodes.length == 1 &&
-        !_hasMarkdownSyntax(text);
+        _nodeBoundary != null &&
+        _hasAppendableTextSuffix(text);
     if (_canAppendIncrementally && lowerQuery.length > 1) {
       final tailLength = lowerQuery.length - 1;
       _tail = lowerSearchableText.length <= tailLength
@@ -264,6 +274,30 @@ class _StreamingSearchOccurrenceCount {
             );
     }
     return _count;
+  }
+
+  String? _searchNodeBoundaryFor(String text, String lowerQuery) {
+    for (var codePoint = 0xe000; codePoint <= 0xf8ff; codePoint++) {
+      final candidate = String.fromCharCode(codePoint);
+      if (!text.contains(candidate) && !lowerQuery.contains(candidate)) {
+        return candidate;
+      }
+    }
+    for (var codePoint = 0xf0000; codePoint <= 0xffffd; codePoint++) {
+      final candidate = String.fromCharCode(codePoint);
+      if (!text.contains(candidate) && !lowerQuery.contains(candidate)) {
+        return candidate;
+      }
+    }
+    return null;
+  }
+
+  bool _hasAppendableTextSuffix(String text) {
+    if (text.isEmpty || text.endsWith('\n') || text.endsWith('\r')) {
+      return false;
+    }
+    const trailingSyntax = r'`*_~\<>$&;[]()#!-+=';
+    return !trailingSyntax.contains(text.substring(text.length - 1));
   }
 
   bool _hasMarkdownSyntax(String text) =>
@@ -276,6 +310,9 @@ class _StreamingSearchOccurrenceCount {
       text.contains('&') ||
       text.contains('[') ||
       text.contains(']') ||
+      text.contains(';') ||
+      text.contains('\n') ||
+      text.contains('\r') ||
       text.contains('<') ||
       text.contains('>') ||
       _blockMarkdownSyntaxPattern.hasMatch(text);
@@ -329,6 +366,7 @@ class _StreamingSearchOccurrenceCount {
     _liveRawTextLength = 0;
     _canAppendIncrementally = false;
     _hasPendingFinalSigma = false;
+    _nodeBoundary = null;
     _unfinishedFenceChar = null;
     _unfinishedFenceLength = 0;
     _resetFenceLineState();
