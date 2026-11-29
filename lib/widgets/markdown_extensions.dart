@@ -2288,10 +2288,10 @@ String stripSearchIrrelevantMarkdown(String text) {
   for (var lineIndex = 0; lineIndex < lines.length; lineIndex++) {
     final line = lines[lineIndex];
     final trimmed = line.trimRight();
-    // Fence detection ignores a leading blockquote marker (">"), so fences
+    // Fence detection ignores leading blockquote markers (">"), so fences
     // inside blockquotes are stripped too — matching the renderer, which
     // parses them as code blocks.
-    final withoutQuote = _stripBlockquoteMarker(trimmed);
+    final withoutQuotes = _stripAllBlockquoteMarkers(trimmed);
     final quoteDepth = _blockquoteMarkerDepth(line);
     final contentLine = _stripAllBlockquoteMarkers(line);
     final isBlank = contentLine.trim().isEmpty;
@@ -2299,9 +2299,9 @@ String stripSearchIrrelevantMarkdown(String text) {
     final startsQuoteContext =
         quoteDepth > 0 && quoteDepth != activeBlockquoteDepth;
     final wasInFence = inFence;
-    final opening = wasInFence ? null : _openingFence(withoutQuote);
+    final opening = wasInFence ? null : _openingFence(withoutQuotes);
     if (inFence) {
-      if (_isClosingFenceLine(withoutQuote, fenceChar!, fenceLength)) {
+      if (_isClosingFenceLine(withoutQuotes, fenceChar!, fenceLength)) {
         inFence = false;
         // Keep the line count so later occurrences keep their relative
         // order; the fence content itself is dropped.

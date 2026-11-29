@@ -128,6 +128,32 @@ void main() {
       );
     });
 
+    test('removes fenced code inside nested blockquotes from search', () {
+      const markdown =
+          '> > ~~~text\n> > hidden term\n> > ~~~\n> > visible term';
+      final stripped = stripSearchIrrelevantMarkdown(markdown);
+      expect(
+        countOccurrences(stripped, 'term'),
+        1,
+        reason: 'the nested quoted code match must not be counted',
+      );
+
+      final spans = _spansOf(
+        buildSearchMarkdownGenerator(
+          query: 'term',
+          messageFirstMatchIndex: 0,
+          occurrenceOffset: 0,
+          currentMatchIndex: 0,
+        ),
+        markdown,
+      );
+      final current = spans.where(
+        (span) => span.style?.backgroundColor == Colors.orangeAccent,
+      );
+      expect(current.map((span) => span.text), ['term']);
+      expect(_plainText(spans), contains('visible term'));
+    });
+
     test('keeps prose around ragged backtick runs', () {
       // The renderer treats these backtick runs as literal text (a code
       // span cannot start right after a backtick), so the prose between
