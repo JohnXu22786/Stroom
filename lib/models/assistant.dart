@@ -361,9 +361,13 @@ class Assistant {
     AssistantSettings? settings,
     String? modelId,
     String? defaultModelName,
+    bool clearDefaultModelName = false,
     String? defaultModelId,
+    bool clearDefaultModelId = false,
     String? defaultProviderName,
+    bool clearDefaultProviderName = false,
     Set<String>? defaultToolNames,
+    bool clearDefaultToolNames = false,
     String? remoteCatalogUrl,
     String? remoteFileUrl,
     String? remoteAssistantId,
@@ -384,10 +388,18 @@ class Assistant {
         description: description ?? this.description,
         settings: settings ?? this.settings,
         modelId: modelId ?? this.modelId,
-        defaultModelName: defaultModelName ?? this.defaultModelName,
-        defaultModelId: defaultModelId ?? this.defaultModelId,
-        defaultProviderName: defaultProviderName ?? this.defaultProviderName,
-        defaultToolNames: defaultToolNames ?? this.defaultToolNames,
+        defaultModelName: clearDefaultModelName
+            ? null
+            : defaultModelName ?? this.defaultModelName,
+        defaultModelId: clearDefaultModelId
+            ? null
+            : defaultModelId ?? this.defaultModelId,
+        defaultProviderName: clearDefaultProviderName
+            ? null
+            : defaultProviderName ?? this.defaultProviderName,
+        defaultToolNames: clearDefaultToolNames
+            ? null
+            : defaultToolNames ?? this.defaultToolNames,
         remoteCatalogUrl: remoteCatalogUrl ?? this.remoteCatalogUrl,
         remoteFileUrl: remoteFileUrl ?? this.remoteFileUrl,
         remoteAssistantId: remoteAssistantId ?? this.remoteAssistantId,

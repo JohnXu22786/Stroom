@@ -567,6 +567,43 @@ void main() {
       expect(updated.defaultToolNames, isEmpty);
     });
 
+    test('updateRemoteAssistant clears defaults omitted by remote replacement', () {
+      SharedPreferences.setMockInitialValues({});
+      final notifier = AssistantsNotifier();
+      final local = notifier.createAssistant(
+        name: 'Old remote assistant',
+        prompt: 'Old prompt',
+        defaultModelName: 'gpt-4o | OpenAI',
+        defaultModelId: 'gpt-4o',
+        defaultProviderName: 'OpenAI',
+        defaultToolNames: {'web_search'},
+        remoteUpdatePolicy: 'manual',
+        remoteSecurityReview: true,
+      );
+
+      notifier.updateRemoteAssistant(
+        localId: local.id,
+        replacement: Assistant(
+          name: 'Updated remote assistant',
+          prompt: 'Updated prompt',
+        ),
+        remoteVersion: '2.0.0',
+        remoteFileUrl: 'https://example.com/assistant.json',
+        remoteFormat: 'json',
+        remoteSha256: 'abc123',
+      );
+
+      final updated = notifier.state.single;
+      expect(updated.id, local.id);
+      expect(updated.name, 'Updated remote assistant');
+      expect(updated.defaultModelName, isNull);
+      expect(updated.defaultModelId, isNull);
+      expect(updated.defaultProviderName, isNull);
+      expect(updated.defaultToolNames, isNull);
+      expect(updated.remoteUpdatePolicy, 'manual');
+      expect(updated.remoteSecurityReview, isTrue);
+    });
+
     test('updateAssistantDefaults stores the absolute model identity', () {
       SharedPreferences.setMockInitialValues({});
       final notifier = AssistantsNotifier();
