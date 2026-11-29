@@ -276,7 +276,13 @@ class DownloadManager {
             if (taskId.isNotEmpty) {
               final pauseCompleter = pauseTokens[taskId];
               if (pauseCompleter != null) {
-                await pauseCompleter.future;
+                await Future.any<void>([
+                  pauseCompleter.future,
+                  if (cancelToken != null)
+                    cancelToken.whenCancel.then((_) {}),
+                ]);
+                final cancellation = cancelToken?.cancelError;
+                if (cancellation != null) throw cancellation;
               }
             }
             await raf.writeFrom(chunk);

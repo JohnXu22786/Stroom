@@ -307,6 +307,60 @@ void main() {
     },
   );
 
+  test(
+    'cancellation while paused releases the single-file output path',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final serverDone = server.listen((request) async {
+        request.response.write('chunk');
+        await request.response.flush();
+        await request.response.close();
+      });
+      final directory = await Directory.systemTemp.createTemp(
+        'paused-file-cancel-',
+      );
+      const taskId = 'paused-file-cancel-test';
+      final pauseWaitReached = Completer<void>();
+      final pauseCompleter = _ObservedCompleter(pauseWaitReached);
+      pauseTokens[taskId] = pauseCompleter;
+      final cancelToken = CancelToken();
+      final outputPath = p.join(directory.path, 'download.bin');
+      final url = 'http://${server.address.address}:${server.port}/file';
+      try {
+        final download = DownloadManager.downloadFile(
+          url: url,
+          saveDir: directory.path,
+          fileName: 'download.bin',
+          cancelToken: cancelToken,
+          taskId: taskId,
+        );
+
+        await pauseWaitReached.future.timeout(const Duration(seconds: 2));
+        cancelToken.cancel('cancel file while paused');
+        await expectLater(
+          download.timeout(const Duration(seconds: 2)),
+          throwsA(isA<DioException>()),
+        );
+
+        pauseTokens.remove(taskId);
+        final replacementPath = await DownloadManager.downloadFile(
+          url: url,
+          saveDir: directory.path,
+          fileName: 'download.bin',
+          taskId: 'paused-file-cancel-retry',
+        );
+        expect(replacementPath, outputPath);
+        expect(await File(replacementPath).readAsString(), 'chunk');
+      } finally {
+        if (!pauseCompleter.isCompleted) pauseCompleter.complete();
+        pauseTokens.remove(taskId);
+        await serverDone.cancel();
+        await server.close(force: true);
+        await directory.delete(recursive: true);
+      }
+    },
+  );
+
   test('confines progress files for traversal task IDs', () async {
     const taskId = '../../catcatch_progress_escape_test';
     final appDir = await AppStorage.directory;
