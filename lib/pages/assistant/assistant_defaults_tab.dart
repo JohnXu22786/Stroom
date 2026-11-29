@@ -119,15 +119,25 @@ class _AssistantDefaultsTabState extends ConsumerState<AssistantDefaultsTab> {
     _truncationLengthController = TextEditingController(
       text: '${widget.maxToolOutputChars}',
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
     // 持久化数据损坏（越界值）时打开即标记错误：显示值与生效值
     // 的差异就地可见，而不是静默按默认值截断。
-    final v = widget.maxToolOutputChars;
-    if (v < ChatService.kToolOutputMaxCharsMin ||
-        v > ChatService.kToolOutputMaxCharsMax) {
+    final text = _truncationLengthController.text;
+    final v = int.tryParse(text);
+    if (text.isNotEmpty &&
+        (v == null ||
+            v < ChatService.kToolOutputMaxCharsMin ||
+            v > ChatService.kToolOutputMaxCharsMax)) {
       _lengthError = AppLocalizations.of(context)!.assistantCharacterRange(
         ChatService.kToolOutputMaxCharsMin.toString(),
         ChatService.kToolOutputMaxCharsMax.toString(),
       );
+    } else {
+      _lengthError = null;
     }
   }
 
