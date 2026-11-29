@@ -774,6 +774,18 @@ void main() {
       },
     );
 
+    test('search text omits block-level markers and keeps block text', () {
+      const markdown = '# Heading\n\n> Quoted\n\n- Bullet\n\n---';
+      final nodes = searchableMarkdownTextNodes(markdown);
+      final renderedText = nodes.join();
+      expect(countOccurrences(renderedText, '#'), 0);
+      expect(countOccurrences(renderedText, '>'), 0);
+      expect(countOccurrences(renderedText, '-'), 0);
+      expect(countSearchableMarkdownOccurrences(markdown, 'heading'), 1);
+      expect(countSearchableMarkdownOccurrences(markdown, 'quoted'), 1);
+      expect(countSearchableMarkdownOccurrences(markdown, 'bullet'), 1);
+    });
+
     test('removes inline math content from search text', () {
       const markdown = r'formula $term + 1$ then visible term';
       final stripped = stripSearchIrrelevantMarkdown(markdown);

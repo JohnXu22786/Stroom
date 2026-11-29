@@ -2348,6 +2348,8 @@ List<List<String>> _searchableMarkdownTextBlocks(String text) {
     final withoutQuotes = _stripAllBlockquoteMarkers(trimmed);
     final quoteDepth = _blockquoteMarkerDepth(line);
     final contentLine = _stripAllBlockquoteMarkers(line);
+    final listContentLine = _stripListItemPrefix(contentLine).line;
+    final visibleLine = _stripAtxHeadingMarkers(listContentLine);
     final isBlank = contentLine.trim().isEmpty;
     final isIndented = m.CodeBlockSyntax().pattern.hasMatch(contentLine);
     final startsQuoteContext =
@@ -2376,12 +2378,15 @@ List<List<String>> _searchableMarkdownTextBlocks(String text) {
         if (isIndented && (inIndentedCode || previousLineIsBlank)) {
           inIndentedCode = true;
           kept.add('');
-        } else if (_isLinkReferenceDefinitionLine(withoutQuotes)) {
+        } else if (_isLinkReferenceDefinitionLine(visibleLine)) {
+          if (!isBlank) inIndentedCode = false;
+          kept.add('');
+        } else if (_thematicBreakLine.hasMatch(visibleLine)) {
           if (!isBlank) inIndentedCode = false;
           kept.add('');
         } else {
           if (!isBlank) inIndentedCode = false;
-          kept.add(line);
+          kept.add(visibleLine);
         }
       }
     }
@@ -2453,6 +2458,19 @@ bool _isLinkReferenceDefinitionLine(String line) {
   if (!m.LinkReferenceDefinitionSyntax().pattern.hasMatch(line)) return false;
   final document = m.Document(encodeHtml: false)..parseLines([line]);
   return document.linkReferences.isNotEmpty;
+}
+
+String _stripAtxHeadingMarkers(String line) {
+  final match = m.HeaderSyntax().pattern.firstMatch(line);
+  if (match == null) return line;
+  final matchedText = match[0]!;
+  final openingMarker = match[1]!;
+  final openingEnd = matchedText.indexOf(openingMarker) + openingMarker.length;
+  final closingMarker = match[2];
+  final contentEnd = closingMarker == null
+      ? matchedText.length
+      : matchedText.lastIndexOf(closingMarker);
+  return line.substring(openingEnd, contentEnd).trim();
 }
 
 String _searchNodeBoundaryFor(String text) {
