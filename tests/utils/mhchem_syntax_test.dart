@@ -375,6 +375,16 @@ void main() {
   });
 
   group('preprocessMhchem - passthrough and safety', () {
+    test(r'escaped line break before ce is left untouched', () {
+      const input = r'\\ce{H2O}';
+      expect(preprocessMhchem(input), input);
+    });
+
+    test(r'escaped line break before pu is left untouched', () {
+      const input = r'\\pu{3 J}';
+      expect(preprocessMhchem(input), input);
+    });
+
     test('plain math is untouched', () {
       const input = r'x^2 + \frac{a}{b} + \int_0^1 dx';
       expect(preprocessMhchem(input), input);
