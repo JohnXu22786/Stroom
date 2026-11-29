@@ -394,6 +394,12 @@ class CustomTTSProvider extends BaseTTSProvider {
     return body;
   }
 
+  double _streamVolume(dynamic rawVolume) {
+    if (rawVolume is num) return rawVolume.toDouble();
+    if (rawVolume is String) return double.tryParse(rawVolume) ?? 1.0;
+    return 1.0;
+  }
+
   Uint8List _applyPcmWavVolume(Uint8List audio, dynamic rawVolume) {
     final volume = rawVolume is num ? rawVolume.toDouble() : 1.0;
     if (!volume.isFinite || volume < 0 || volume == 1.0) return audio;
@@ -519,7 +525,7 @@ class CustomTTSProvider extends BaseTTSProvider {
       );
       final stream = _applyVolumeToPcmStream(
         response.data.stream as Stream<Uint8List>,
-        (validated['volume'] as num?)?.toDouble() ?? 1.0,
+        _streamVolume(validated['volume']),
         (validated['format'] ?? 'wav').toString(),
       );
       await for (final chunk in stream) {
