@@ -243,6 +243,7 @@ FUNCTIONAL_SUITES: dict[str, tuple[str, ...]] = {
         "markdown_task_list_test.dart",
         "markdown_unicode_scalars_test.dart",
         "markdown_alert_boundary_test.dart",
+        "markdown_image_title_escape_test.dart",
         "math_3d*_test.dart",
         "models/math*_test.dart",
         "utils/mhchem_syntax_test.dart",
