@@ -147,6 +147,14 @@ List<String> modelTileTitles(WidgetTester tester) {
       .toList();
 }
 
+List<String> modelTileIds(WidgetTester tester) {
+  return tester
+      .widgetList<ListTile>(find.byType(ListTile))
+      .map((tile) => (tile.subtitle as Tooltip).message)
+      .map((subtitle) => subtitle?.split('：').last ?? '')
+      .toList();
+}
+
 List<String?> _selectedAsrOptionValues(WidgetTester tester) {
   return tester
       .widgetList<DropdownButton<String>>(find.byType(DropdownButton<String>))
@@ -836,9 +844,14 @@ void main() {
     ) async {
       SharedPreferences.setMockInitialValues({
         'model_order': [
-          'Shared | TestProvider',
           'Other | TestProvider',
           'Shared | TestProvider',
+          'Shared | TestProvider',
+        ],
+        'model_order_identities': [
+          '["TestProvider","id-c"]',
+          '["TestProvider","id-a"]',
+          '["TestProvider","id-b"]',
         ],
       });
       await tester.pumpDetailPage(
@@ -850,7 +863,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(modelTileTitles(tester), ['Shared', 'Other', 'Shared']);
+      expect(modelTileTitles(tester), ['Shared', 'Shared', 'Other']);
+      expect(modelTileIds(tester), ['id-c', 'id-a', 'id-b']);
       var listView = tester.widget<ReorderableListView>(
         find.byType(ReorderableListView),
       );
@@ -862,19 +876,23 @@ void main() {
       listView.onReorderItem?.call(1, 2);
       await tester.pumpAndSettle();
 
-      // The duplicate labels make the name order identical to the original,
-      // while their stable identities have swapped positions.
-      expect(modelTileTitles(tester), ['Shared', 'Other', 'Shared']);
+      // Duplicate labels cannot describe the saved identity order.
+      expect(modelTileTitles(tester), ['Other', 'Shared', 'Shared']);
+      expect(modelTileIds(tester), ['id-b', 'id-a', 'id-c']);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getStringList('model_order'), [
-        'Shared | TestProvider',
         'Other | TestProvider',
         'Shared | TestProvider',
+        'Shared | TestProvider',
       ]);
-      expect(prefs.getStringList('model_order_identities'), [
-        '["TestProvider","id-c"]',
-        '["TestProvider","id-b"]',
-        '["TestProvider","id-a"]',
+      final identities = prefs
+          .getStringList('model_order_identities')!
+          .map((identity) => jsonDecode(identity) as List<dynamic>)
+          .toList();
+      expect(identities.map((identity) => identity.skip(1).toList()), [
+        ['TestProvider', 'id-b'],
+        ['TestProvider', 'id-a'],
+        ['TestProvider', 'id-c'],
       ]);
     });
 
@@ -901,6 +919,12 @@ void main() {
           'B1 | ProviderB',
           'A2 | ProviderA',
           'B2 | ProviderB',
+        ],
+        'model_order_identities': [
+          '["ProviderA","a1"]',
+          '["ProviderB","b1"]',
+          '["ProviderA","a2"]',
+          '["ProviderB","b2"]',
         ],
       });
       final entry = ProviderEntry(
@@ -970,12 +994,17 @@ void main() {
         'A1 | ProviderA',
         'B2 | ProviderB',
       ]);
-      expect(prefs.getStringList('model_order_identities'), [
-        '["ProviderA","a2"]',
-        '["ProviderB","b1"]',
-        '["ProviderA","a1"]',
-        '["ProviderB","b2"]',
+      final identities = prefs
+          .getStringList('model_order_identities')!
+          .map((identity) => jsonDecode(identity) as List<dynamic>)
+          .toList();
+      expect(identities.map((identity) => identity.skip(1).toList()), [
+        ['ProviderA', 'a2'],
+        ['ProviderB', 'b1'],
+        ['ProviderA', 'a1'],
+        ['ProviderB', 'b2'],
       ]);
+      expect(identities.map((identity) => identity.first).toSet(), hasLength(2));
     });
 
     testWidgets('delete after reorder removes the right stored model', (

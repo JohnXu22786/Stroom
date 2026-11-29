@@ -2100,6 +2100,38 @@ void main() {
         isNull,
       );
     });
+
+    test('stale provider config identity does not resolve to a sibling config', () {
+      const duplicateConfigs = [
+        AvailableModel(
+          displayName: 'shared | OpenAI',
+          modelId: 'shared-model',
+          providerName: 'OpenAI',
+          providerConfigId: 'config-a',
+          configIndex: 0,
+          modelIndex: 0,
+        ),
+        AvailableModel(
+          displayName: 'shared | OpenAI',
+          modelId: 'shared-model',
+          providerName: 'OpenAI',
+          providerConfigId: 'config-b',
+          configIndex: 1,
+          modelIndex: 0,
+        ),
+      ];
+
+      expect(
+        resolveModelRef(
+          models: duplicateConfigs,
+          modelId: 'shared-model',
+          providerName: 'OpenAI',
+          providerConfigId: 'removed-config',
+          displayName: 'shared | OpenAI',
+        ),
+        isNull,
+      );
+    });
   });
 }
 

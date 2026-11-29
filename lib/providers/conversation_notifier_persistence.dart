@@ -2128,6 +2128,7 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
               lastUsedModelName: c.lastUsedModelName,
               lastUsedModelId: c.lastUsedModelId,
               lastUsedProviderName: c.lastUsedProviderName,
+              lastUsedProviderConfigId: c.lastUsedProviderConfigId,
               lastReadMessageId: c.lastReadMessageId,
               isManuallyUnread: c.isManuallyUnread,
               lastInputTokens: c.lastInputTokens,

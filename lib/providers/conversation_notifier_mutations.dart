@@ -991,12 +991,14 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     String modelName, {
     String? modelId,
     String? providerName,
+    String? providerConfigId,
   }) {
     state = state.map((c) {
       if (c.id != conversationId) return c;
       c.lastUsedModelName = modelName;
       c.lastUsedModelId = modelId;
       c.lastUsedProviderName = providerName;
+      c.lastUsedProviderConfigId = providerConfigId;
       return c;
     }).toList();
     _persist();
