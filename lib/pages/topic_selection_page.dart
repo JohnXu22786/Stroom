@@ -176,22 +176,9 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
       providerName: definition.defaultProviderName,
       displayName: definition.defaultModelName,
     );
-    final existingModel = resolveModelRef(
-      models: models,
-      modelId: assistant.defaultModelId,
-      providerName: assistant.defaultProviderName,
-      displayName: assistant.defaultModelName,
-    );
-    final replacement = Assistant(
-      name: definition.name,
-      description: definition.description,
-      emoji: definition.emoji,
-      prompt: definition.prompt,
-      settings: definition.settings,
-      defaultModelName: (remoteModel ?? existingModel)?.displayName,
-      defaultModelId: (remoteModel ?? existingModel)?.modelId,
-      defaultProviderName: (remoteModel ?? existingModel)?.providerName,
-      defaultToolNames: requestedTools ?? assistant.defaultToolNames,
+    final replacement = AssistantUpdateService.replacementFromDefinition(
+      definition,
+      resolvedModel: remoteModel,
     );
     ref.read(assistantProvider.notifier).updateRemoteAssistant(
           localId: assistant.id,

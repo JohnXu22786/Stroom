@@ -5,9 +5,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:stroom/models/assistant.dart';
 import 'package:stroom/models/built_in_prompts.dart';
+import 'package:stroom/models/remote_assistant_catalog.dart';
 import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/locale_provider.dart';
+import 'package:stroom/services/assistant_update_service.dart';
 
 class _FailingAssistantCorruptBackupStore
     extends InMemorySharedPreferencesStore {
@@ -565,6 +567,54 @@ void main() {
       expect(updated.defaultModelId, isNull);
       expect(updated.defaultProviderName, isNull);
       expect(updated.defaultToolNames, isEmpty);
+    });
+
+    test('updateRemoteAssistant clears defaults omitted by remote replacement',
+        () {
+      SharedPreferences.setMockInitialValues({});
+      final notifier = AssistantsNotifier();
+      final local = notifier.createAssistant(
+        name: 'Old remote assistant',
+        prompt: 'Old prompt',
+        defaultModelName: 'gpt-4o | OpenAI',
+        defaultModelId: 'gpt-4o',
+        defaultProviderName: 'OpenAI',
+        defaultToolNames: {'web_search'},
+        remoteUpdatePolicy: 'manual',
+        remoteSecurityReview: true,
+      );
+      final definition = RemoteAssistantDefinition.parse('''
+        {
+          "schemaVersion": 1,
+          "id": "remote-assistant",
+          "name": "Updated remote assistant",
+          "version": "2.0.0",
+          "prompt": "Updated prompt"
+        }
+      ''');
+      final replacement = AssistantUpdateService.replacementFromDefinition(
+        definition,
+        resolvedModel: null,
+      );
+
+      notifier.updateRemoteAssistant(
+        localId: local.id,
+        replacement: replacement,
+        remoteVersion: '2.0.0',
+        remoteFileUrl: 'https://example.com/assistant.json',
+        remoteFormat: 'json',
+        remoteSha256: 'abc123',
+      );
+
+      final updated = notifier.state.single;
+      expect(updated.id, local.id);
+      expect(updated.name, 'Updated remote assistant');
+      expect(updated.defaultModelName, isNull);
+      expect(updated.defaultModelId, isNull);
+      expect(updated.defaultProviderName, isNull);
+      expect(updated.defaultToolNames, isNull);
+      expect(updated.remoteUpdatePolicy, 'manual');
+      expect(updated.remoteSecurityReview, isTrue);
     });
 
     test('updateAssistantDefaults stores the absolute model identity', () {
