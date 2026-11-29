@@ -38,6 +38,8 @@ import io.flutter.plugin.common.MethodChannel;
 
 public class BackgroundService extends Service implements MethodChannel.MethodCallHandler {
     private static final String TAG = "BackgroundService";
+    private static final long STARTUP_RETRY_DELAY_MILLIS = 5000;
+    private static final int MAX_STARTUP_ATTEMPTS = 3;
     private static final String LOCK_NAME = BackgroundService.class.getName()
             + ".Lock";
     public static volatile WakeLock lockStatic = null; // notice static
@@ -54,6 +56,8 @@ public class BackgroundService extends Service implements MethodChannel.MethodCa
     private String configForegroundTypes;
     private String[] foregroundTypes;
     private Handler mainHandler;
+    private int startupAttempts;
+    private Runnable startupRetry;
 
     synchronized public static PowerManager.WakeLock getLock(Context context) {
         if (lockStatic == null) {
@@ -117,6 +121,11 @@ public class BackgroundService extends Service implements MethodChannel.MethodCa
 
     @Override
     public void onDestroy() {
+        if (startupRetry != null) {
+            mainHandler.removeCallbacks(startupRetry);
+            startupRetry = null;
+        }
+
         if (!isManuallyStopped) {
             WatchdogReceiver.enqueue(this);
         } else {
@@ -211,25 +220,25 @@ public class BackgroundService extends Service implements MethodChannel.MethodCa
 
     @SuppressLint("WakelockTimeout")
     protected void runService() {
+        if (startupRetry != null) {
+            mainHandler.removeCallbacks(startupRetry);
+            startupRetry = null;
+        }
+
         try {
             if (isRunning.get() || (backgroundEngine != null && !backgroundEngine.getDartExecutor().isExecutingDart())) {
                 Log.v(TAG, "Service already running, using existing service");
                 return;
             }
 
+            startupAttempts++;
             Log.v(TAG, "Starting flutter engine for background service");
             updateNotificationInfo();
 
-            FlutterLoader flutterLoader = FlutterInjector.instance().flutterLoader();
-            // initialize flutter if it's not initialized yet
-            if (!flutterLoader.initialized()) {
-                flutterLoader.startInitialization(getApplicationContext());
-            }
-
-            flutterLoader.ensureInitializationComplete(getApplicationContext(), null);
+            String appBundlePath = initializeFlutter();
 
             isRunning.set(true);
-            backgroundEngine = new FlutterEngine(this);
+            backgroundEngine = createBackgroundEngine();
 
             // remove FlutterBackgroundServicePlugin (because its only for UI)
             backgroundEngine.getPlugins().remove(FlutterBackgroundServicePlugin.class);
@@ -239,7 +248,7 @@ public class BackgroundService extends Service implements MethodChannel.MethodCa
             methodChannel = new MethodChannel(backgroundEngine.getDartExecutor().getBinaryMessenger(), "id.flutter/background_service_android_bg", JSONMethodCodec.INSTANCE);
             methodChannel.setMethodCallHandler(this);
 
-            dartEntrypoint = new DartExecutor.DartEntrypoint(flutterLoader.findAppBundlePath(), "package:flutter_background_service_android/flutter_background_service_android.dart", "entrypoint");
+            dartEntrypoint = new DartExecutor.DartEntrypoint(appBundlePath, "package:flutter_background_service_android/flutter_background_service_android.dart", "entrypoint");
 
             final List<String> args = new ArrayList<>();
             long backgroundHandle = config.getBackgroundHandle();
@@ -247,13 +256,72 @@ public class BackgroundService extends Service implements MethodChannel.MethodCa
 
 
             backgroundEngine.getDartExecutor().executeDartEntrypoint(dartEntrypoint, args);
+            startupAttempts = 0;
 
-        } catch (UnsatisfiedLinkError e) {
+        } catch (UnsatisfiedLinkError | RuntimeException e) {
+            cleanupFailedStartup();
+            scheduleStartupRetry();
             notificationContent = "Error " + e.getMessage();
             updateNotificationInfo();
 
-            Log.w(TAG, "UnsatisfiedLinkError: After a reboot this may happen for a short period and it is ok to ignore then!" + e.getMessage());
+            Log.w(TAG, "Failed to start Flutter engine: " + e.getMessage());
         }
+    }
+
+    protected String initializeFlutter() {
+        FlutterLoader flutterLoader = FlutterInjector.instance().flutterLoader();
+        // initialize flutter if it's not initialized yet
+        if (!flutterLoader.initialized()) {
+            flutterLoader.startInitialization(getApplicationContext());
+        }
+
+        flutterLoader.ensureInitializationComplete(getApplicationContext(), null);
+        return flutterLoader.findAppBundlePath();
+    }
+
+    protected FlutterEngine createBackgroundEngine() {
+        return new FlutterEngine(this);
+    }
+
+    private void cleanupFailedStartup() {
+        FlutterEngine failedEngine = backgroundEngine;
+        backgroundEngine = null;
+        methodChannel = null;
+        dartEntrypoint = null;
+        isRunning.set(false);
+
+        if (failedEngine != null) {
+            try {
+                failedEngine.getServiceControlSurface().detachFromService();
+            } catch (RuntimeException | UnsatisfiedLinkError cleanupError) {
+                Log.w(TAG, "Failed to detach Flutter engine after startup failure", cleanupError);
+            }
+            try {
+                failedEngine.destroy();
+            } catch (RuntimeException | UnsatisfiedLinkError cleanupError) {
+                Log.w(TAG, "Failed to destroy Flutter engine after startup failure", cleanupError);
+            }
+        }
+    }
+
+    private void scheduleStartupRetry() {
+        if (mainHandler == null) {
+            return;
+        }
+        if (startupAttempts >= MAX_STARTUP_ATTEMPTS) {
+            stopServiceAfterStartupFailure();
+            return;
+        }
+
+        startupRetry = () -> {
+            startupRetry = null;
+            runService();
+        };
+        mainHandler.postDelayed(startupRetry, STARTUP_RETRY_DELAY_MILLIS);
+    }
+
+    protected void stopServiceAfterStartupFailure() {
+        stopSelf();
     }
 
     public void receiveData(JSONObject data) {
