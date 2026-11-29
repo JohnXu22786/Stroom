@@ -83,6 +83,193 @@ void main() {
   // ====================================================================
   group('Per-conversation model persistence', () {
     testWidgets(
+      'same provider and model in different configs keeps the selected config',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              conversationsProvider.overrideWith((ref) {
+                final notifier = ConversationsNotifier(ref);
+                notifier.state = [
+                  Conversation(id: 'conv-collision', title: 'Collision'),
+                ];
+                return notifier;
+              }),
+              activeConversationIdProvider
+                  .overrideWith((ref) => 'conv-collision'),
+              providerEntriesProvider.overrideWith((ref) {
+                final notifier = ProviderEntriesNotifier();
+                notifier.state = ProviderEntriesState(
+                  entries: [
+                    ProviderEntry(
+                      id: 'test_llm',
+                      type: 'llm',
+                      name: 'LLM供应商',
+                      configs: [
+                        ProviderConfigItem(
+                          id: 'config-primary',
+                          providerName: 'OpenAI',
+                          host: 'https://primary.example/v1',
+                          key: 'test-key',
+                          models: [
+                            ModelConfig(name: 'shared', modelId: 'same-model'),
+                          ],
+                        ),
+                        ProviderConfigItem(
+                          id: 'config-secondary',
+                          providerName: 'OpenAI',
+                          host: 'https://secondary.example/v1',
+                          key: 'test-key',
+                          models: [
+                            ModelConfig(name: 'shared', modelId: 'same-model'),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                );
+                return notifier;
+              }),
+            ],
+            child: const MaterialApp(
+              locale: Locale('zh', 'CN'),
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: [
+                AppLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              home: ChatPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('shared | OpenAI').first);
+        await tester.pumpAndSettle();
+
+        final rows = find.descendant(
+          of: find.byType(ReorderableListView),
+          matching: find.byType(ListTile),
+        );
+        expect(rows, findsNWidgets(2));
+        await tester.tap(rows.at(1));
+        await tester.pumpAndSettle();
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(ChatPage)),
+        );
+        final conversation = container.read(conversationsProvider).single;
+        expect(conversation.lastUsedProviderConfigId, 'config-secondary');
+        expect(
+          Conversation.fromMap(conversation.toMap()).lastUsedProviderConfigId,
+          'config-secondary',
+        );
+        container.read(reasoningEffortProvider.notifier).state = 'low';
+        await tester.pumpAndSettle();
+        final prefs = await SharedPreferences.getInstance();
+        final settings = jsonDecode(
+          prefs.getString('per_model_chat_settings')!,
+        ) as Map<String, dynamic>;
+        expect(
+          settings[jsonEncode([
+            'config-secondary',
+            'OpenAI',
+            'same-model',
+          ])]['reasoningEffort'],
+          'low',
+        );
+      },
+    );
+
+    testWidgets(
+      'first saved duplicate identity selects that provider config on fallback',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'model_order': [
+            'shared | OpenAI',
+            'shared | OpenAI',
+          ],
+          'model_order_identities': [
+            '["config-secondary","OpenAI","same-model"]',
+            '["config-primary","OpenAI","same-model"]',
+          ],
+        });
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              conversationsProvider.overrideWith((ref) {
+                final notifier = ConversationsNotifier(ref);
+                notifier.state = [
+                  Conversation(id: 'conv-fallback', title: 'Fallback'),
+                ];
+                return notifier;
+              }),
+              activeConversationIdProvider
+                  .overrideWith((ref) => 'conv-fallback'),
+              providerEntriesProvider.overrideWith((ref) {
+                final notifier = ProviderEntriesNotifier();
+                notifier.state = ProviderEntriesState(
+                  entries: [
+                    ProviderEntry(
+                      id: 'test_llm',
+                      type: 'llm',
+                      name: 'LLM供应商',
+                      configs: [
+                        ProviderConfigItem(
+                          id: 'config-primary',
+                          providerName: 'OpenAI',
+                          host: 'https://primary.example/v1',
+                          key: 'test-key',
+                          models: [
+                            ModelConfig(name: 'shared', modelId: 'same-model'),
+                          ],
+                        ),
+                        ProviderConfigItem(
+                          id: 'config-secondary',
+                          providerName: 'OpenAI',
+                          host: 'https://secondary.example/v1',
+                          key: 'test-key',
+                          models: [
+                            ModelConfig(name: 'shared', modelId: 'same-model'),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                );
+                return notifier;
+              }),
+            ],
+            child: const MaterialApp(
+              locale: Locale('zh', 'CN'),
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: [
+                AppLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              home: ChatPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('shared | OpenAI').first);
+        await tester.pumpAndSettle();
+
+        final rows = find.descendant(
+          of: find.byType(ReorderableListView),
+          matching: find.byType(ListTile),
+        );
+        final selectedCheck = tester.getRect(find.byIcon(Icons.check));
+        expect(selectedCheck.center.dy,
+            closeTo(tester.getRect(rows.first).center.dy, 20));
+      },
+    );
+
+    testWidgets(
       'reordering preserves selected model identity and its settings after panel rebuild',
       (tester) async {
         SharedPreferences.setMockInitialValues({});
@@ -179,16 +366,31 @@ void main() {
         final settings = jsonDecode(
           prefs.getString('per_model_chat_settings')!,
         ) as Map<String, dynamic>;
-        expect(settings['["OpenAI","model-b"]']['reasoningEffort'], 'low');
-        expect(settings, isNot(contains('["OpenAI","model-c"]')));
+        final configId = container
+            .read(providerEntriesProvider)
+            .entries
+            .single
+            .configs
+            .single
+            .id;
         expect(
-          prefs.getStringList('model_order_identities'),
-          [
-            '["OpenAI","model-b"]',
-            '["OpenAI","model-c"]',
-            '["OpenAI","model-a"]',
-          ],
+          settings[jsonEncode([configId, 'OpenAI', 'model-b'])]
+              ['reasoningEffort'],
+          'low',
         );
+        expect(
+          settings,
+          isNot(contains(jsonEncode([configId, 'OpenAI', 'model-c']))),
+        );
+        final identities = prefs
+            .getStringList('model_order_identities')!
+            .map((identity) => jsonDecode(identity) as List<dynamic>)
+            .toList();
+        expect(identities.map((identity) => identity.skip(1).toList()), [
+          ['OpenAI', 'model-b'],
+          ['OpenAI', 'model-c'],
+          ['OpenAI', 'model-a'],
+        ]);
 
         await tester.tap(find.text('beta | OpenAI'));
         await tester.pumpAndSettle();
@@ -217,8 +419,16 @@ void main() {
         final updatedSettings = jsonDecode(
           prefs.getString('per_model_chat_settings')!,
         ) as Map<String, dynamic>;
+        final updatedConfigId = container
+            .read(providerEntriesProvider)
+            .entries
+            .single
+            .configs
+            .single
+            .id;
         expect(
-          updatedSettings['["OpenAI","model-c"]']['reasoningEffort'],
+          updatedSettings[jsonEncode([updatedConfigId, 'OpenAI', 'model-c'])]
+              ['reasoningEffort'],
           'low',
         );
       },
@@ -322,7 +532,14 @@ void main() {
       final settings = jsonDecode(
         prefs.getString('per_model_chat_settings')!,
       ) as Map<String, dynamic>;
-      expect(settings, contains('["OpenAI","model-b"]'));
+      final configId = container
+          .read(providerEntriesProvider)
+          .entries
+          .single
+          .configs
+          .single
+          .id;
+      expect(settings, contains(jsonEncode([configId, 'OpenAI', 'model-b'])));
     });
 
     testWidgets(

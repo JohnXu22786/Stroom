@@ -87,9 +87,15 @@ extension _ChatPageModelsExt on _ChatPageState {
     if (savedIdentities != null && savedIdentities.isNotEmpty) {
       final ordered = <AvailableModel>[];
       for (final identity in savedIdentities) {
-        final index = remaining.indexWhere(
+        var index = remaining.indexWhere(
           (model) => _modelSettingsKey(model) == identity,
         );
+        if (index < 0) {
+          // Consume old provider-name/model-ID keys from prior versions.
+          index = remaining.indexWhere(
+            (model) => _legacyModelSettingsKey(model) == identity,
+          );
+        }
         if (index >= 0) ordered.add(remaining.removeAt(index));
       }
       if (ordered.isNotEmpty) {
@@ -154,6 +160,7 @@ extension _ChatPageModelsExt on _ChatPageState {
             selectedName,
             modelId: model.modelId,
             providerName: model.providerName,
+            providerConfigId: model.providerConfigId,
           );
     }
     // 不再写全局 selected_model_index（"上次使用"规则已移除）：无记录的
@@ -212,6 +219,7 @@ extension _ChatPageModelsExt on _ChatPageState {
     String modelName, {
     String? modelId,
     String? providerName,
+    String? providerConfigId,
   }) {
     final entriesState = ref.read(providerEntriesProvider);
     final models = _adapter.availableModels(entriesState);
@@ -219,6 +227,7 @@ extension _ChatPageModelsExt on _ChatPageState {
       models: models,
       modelId: modelId,
       providerName: providerName,
+      providerConfigId: providerConfigId,
       displayName: modelName,
     );
     if (resolved == null) return;
@@ -245,9 +254,15 @@ extension _ChatPageModelsExt on _ChatPageState {
   /// 选择列表中的第一个模型（显示顺序，尊重拖动排序）。
   /// 无任何记录可恢复时的兜底：助手默认缺失 → 列表第一个。
   void _selectFirstDisplayModel() {
-    final displayNames = _getModelNames();
-    if (displayNames.isEmpty) return;
-    _selectModelByName(displayNames.first);
+    final models = _orderedAvailableModels(ref.read(providerEntriesProvider));
+    if (models.isEmpty) return;
+    final first = models.first;
+    _selectModelByName(
+      first.displayName,
+      modelId: first.modelId,
+      providerName: first.providerName,
+      providerConfigId: first.providerConfigId,
+    );
   }
 
   AvailableModel? _getCurrentAvailableModel() {
@@ -261,6 +276,9 @@ extension _ChatPageModelsExt on _ChatPageState {
   /// Stable per-model settings key, with display names retained as a legacy
   /// fallback when reading settings saved by older versions.
   String _modelSettingsKey(AvailableModel model) =>
+      jsonEncode([model.providerConfigId, model.providerName, model.modelId]);
+
+  String _legacyModelSettingsKey(AvailableModel model) =>
       jsonEncode([model.providerName, model.modelId]);
 
   void _writeCurrentModelSettings(
@@ -339,6 +357,7 @@ extension _ChatPageModelsExt on _ChatPageState {
       lastUsedModelName: conv?.lastUsedModelName,
       lastUsedModelId: conv?.lastUsedModelId,
       lastUsedProviderName: conv?.lastUsedProviderName,
+      lastUsedProviderConfigId: conv?.lastUsedProviderConfigId,
       availableModels: models,
     );
     if (perConvName != null) {
@@ -346,6 +365,7 @@ extension _ChatPageModelsExt on _ChatPageState {
         perConvName,
         modelId: conv?.lastUsedModelId,
         providerName: conv?.lastUsedProviderName,
+        providerConfigId: conv?.lastUsedProviderConfigId,
       );
       return;
     }
@@ -388,8 +408,9 @@ extension _ChatPageModelsExt on _ChatPageState {
     final modelName = model.displayName;
 
     final allSettings = _loadPerModelSettingsMap(prefs);
-    final modelSettings =
-        allSettings[_modelSettingsKey(model)] ?? allSettings[model.displayName];
+    final modelSettings = allSettings[_modelSettingsKey(model)] ??
+        allSettings[_legacyModelSettingsKey(model)] ??
+        allSettings[model.displayName];
     if (modelSettings
         case {
           'reasoningEnabled': bool re,

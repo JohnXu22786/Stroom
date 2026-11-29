@@ -62,6 +62,10 @@ class AvailableModel {
   /// 供应商名称（与 [displayName] 中的供应商部分一致）
   final String providerName;
 
+  /// Stable local provider configuration identity; names and model IDs can
+  /// otherwise collide across endpoints.
+  final String providerConfigId;
+
   /// 指向 llmEntry.configs[configIndex]
   final int configIndex;
 
@@ -72,6 +76,7 @@ class AvailableModel {
     required this.displayName,
     this.modelId = '',
     this.providerName = '',
+    this.providerConfigId = '',
     required this.configIndex,
     required this.modelIndex,
   });
@@ -991,12 +996,14 @@ String? perConversationModelToRestore({
   String? lastUsedModelName,
   String? lastUsedModelId,
   String? lastUsedProviderName,
+  String? lastUsedProviderConfigId,
   required List<AvailableModel> availableModels,
 }) {
   return resolveModelRef(
     models: availableModels,
     modelId: lastUsedModelId,
     providerName: lastUsedProviderName,
+    providerConfigId: lastUsedProviderConfigId,
     displayName: lastUsedModelName,
   )?.displayName;
 }
@@ -1028,6 +1035,7 @@ List<AvailableModel> availableLlmModels(ProviderEntriesState entriesState) {
           displayName: displayName,
           modelId: model.modelId,
           providerName: config.providerName,
+          providerConfigId: config.id,
           configIndex: ci,
           modelIndex: mi,
         ),
@@ -1049,10 +1057,19 @@ AvailableModel? resolveModelRef({
   required List<AvailableModel> models,
   String? modelId,
   String? providerName,
+  String? providerConfigId,
   String? displayName,
 }) {
   final id = modelId;
   if (id != null && id.isNotEmpty) {
+    final configId = providerConfigId;
+    if (configId != null && configId.isNotEmpty) {
+      final exactConfig = models.where(
+        (m) => m.modelId == id && m.providerConfigId == configId,
+      );
+      if (exactConfig.isNotEmpty) return exactConfig.first;
+      return null;
+    }
     final provider = providerName;
     if (provider != null && provider.isNotEmpty) {
       final exact = models.where(
