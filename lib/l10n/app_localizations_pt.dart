@@ -8328,7 +8328,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      'Esta versão do iOS (anterior à 26) não aceita tarefas contínuas em segundo plano. Enquanto uma tarefa estiver em execução, volte ao app a cada poucos minutos (cerca de 5–10 minutos; o intervalo depende do iOS) para renovar o tempo em segundo plano e evitar a suspensão.';
+      'Esta versão do app ainda não oferece tarefas contínuas em segundo plano. Enquanto uma tarefa estiver em execução, volte ao app a cada poucos minutos (cerca de 5–10 minutos; o intervalo depende do iOS) para renovar o tempo em segundo plano e evitar a suspensão.';
 
   @override
   String get backgroundOptimizationIosWarning =>
@@ -20653,7 +20653,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      'Esta versão do iOS (anterior à 26) não aceita tarefas contínuas em segundo plano. Enquanto uma tarefa estiver em execução, volte ao app a cada poucos minutos (cerca de 5–10 minutos; o intervalo depende do iOS) para renovar o tempo em segundo plano e evitar a suspensão.';
+      'Esta versão do app ainda não oferece tarefas contínuas em segundo plano. Enquanto uma tarefa estiver em execução, volte ao app a cada poucos minutos (cerca de 5–10 minutos; o intervalo depende do iOS) para renovar o tempo em segundo plano e evitar a suspensão.';
 
   @override
   String get backgroundOptimizationIosWarning =>

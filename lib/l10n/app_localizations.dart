@@ -13860,7 +13860,7 @@ abstract class AppLocalizations {
   /// No description provided for @backgroundOptimizationIosUnsupported.
   ///
   /// In en, this message translates to:
-  /// **'This version of iOS (earlier than 26) does not support ongoing background tasks. While a task is running, return to the app every few minutes (about every 5–10 minutes; timing depends on iOS) to refresh its background time and prevent suspension.'**
+  /// **'This app build does not yet provide ongoing background tasks. While a task is running, return to the app every few minutes (about every 5–10 minutes; timing depends on iOS) to refresh its background time and prevent suspension.'**
   String get backgroundOptimizationIosUnsupported;
 
   /// No description provided for @backgroundOptimizationIosWarning.

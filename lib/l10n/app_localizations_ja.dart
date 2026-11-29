@@ -8012,7 +8012,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      'このバージョンの iOS (26 より前) は、進行中のバックグラウンド タスクをサポートしていません。タスクの実行中は、数分ごと (約 5 ～ 10 分ごと。タイミングは iOS によって異なります) にアプリに戻ってバックグラウンド時間を更新し、一時停止を防ぎます。';
+      'このアプリの現在のビルドでは、継続中のバックグラウンド タスクはまだ提供されていません。タスクの実行中は、数分ごと (約 5 ～ 10 分ごと。タイミングは iOS によって異なります) にアプリに戻ってバックグラウンド時間を更新し、一時停止を防ぎます。';
 
   @override
   String get backgroundOptimizationIosWarning =>
@@ -19853,7 +19853,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      'このバージョンの iOS (26 より前) は、進行中のバックグラウンド タスクをサポートしていません。タスクの実行中は、数分ごと (約 5 ～ 10 分ごと。タイミングは iOS によって異なります) にアプリに戻ってバックグラウンド時間を更新し、一時停止を防ぎます。';
+      'このアプリの現在のビルドでは、継続中のバックグラウンド タスクはまだ提供されていません。タスクの実行中は、数分ごと (約 5 ～ 10 分ごと。タイミングは iOS によって異なります) にアプリに戻ってバックグラウンド時間を更新し、一時停止を防ぎます。';
 
   @override
   String get backgroundOptimizationIosWarning =>

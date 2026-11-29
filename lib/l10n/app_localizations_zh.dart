@@ -7827,7 +7827,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      '当前系统（低于 iOS 26）不支持任务常驻后台。任务运行时请每隔几分钟返回一次 App（建议 5–10 分钟，具体由系统决定），刷新后台执行时间，防止任务被系统挂起。';
+      '当前应用版本尚未提供任务常驻后台功能。任务运行时请每隔几分钟返回一次 App（建议 5–10 分钟，具体由系统决定），刷新后台执行时间，防止任务被系统挂起。';
 
   @override
   String get backgroundOptimizationIosWarning =>
@@ -19338,7 +19338,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      '当前系统（低于 iOS 26）不支持任务常驻后台。任务运行时请每隔几分钟返回一次 App（建议 5–10 分钟，具体由系统决定），刷新后台执行时间，防止任务被系统挂起。';
+      '当前应用版本尚未提供任务常驻后台功能。任务运行时请每隔几分钟返回一次 App（建议 5–10 分钟，具体由系统决定），刷新后台执行时间，防止任务被系统挂起。';
 
   @override
   String get backgroundOptimizationIosWarning =>

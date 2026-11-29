@@ -8379,7 +8379,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      'Cette version d’iOS (antérieure à 26) ne prend pas en charge les tâches continues en arrière-plan. Pendant une tâche, revenez dans l’application toutes les quelques minutes (environ toutes les 5 à 10 minutes ; l’intervalle dépend d’iOS) afin de renouveler le temps d’exécution en arrière-plan et d’éviter la suspension.';
+      'Cette version de l’application ne propose pas encore les tâches continues en arrière-plan. Pendant une tâche, revenez dans l’application toutes les quelques minutes (environ toutes les 5 à 10 minutes ; l’intervalle dépend d’iOS) afin de renouveler le temps d’exécution en arrière-plan et d’éviter la suspension.';
 
   @override
   String get backgroundOptimizationIosWarning =>
@@ -20770,7 +20770,7 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      'Cette version d’iOS (antérieure à 26) ne prend pas en charge les tâches continues en arrière-plan. Pendant une tâche, revenez dans l’application toutes les quelques minutes (environ toutes les 5 à 10 minutes ; l’intervalle dépend d’iOS) afin de renouveler le temps d’exécution en arrière-plan et d’éviter la suspension.';
+      'Cette version de l’application ne propose pas encore les tâches continues en arrière-plan. Pendant une tâche, revenez dans l’application toutes les quelques minutes (environ toutes les 5 à 10 minutes ; l’intervalle dépend d’iOS) afin de renouveler le temps d’exécution en arrière-plan et d’éviter la suspension.';
 
   @override
   String get backgroundOptimizationIosWarning =>

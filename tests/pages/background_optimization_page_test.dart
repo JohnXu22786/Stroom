@@ -2005,38 +2005,40 @@ void main() {
   });
 
   group('BackgroundOptimizationPage - iOS background note card', () {
-    testWidgets('iOS shows the background note card with old-iOS tips', (
-      tester,
-    ) async {
-      registerMockPlatform();
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      try {
-        tester.view.physicalSize = const Size(1080, 5000);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(() {
-          tester.view.resetPhysicalSize();
-          tester.view.resetDevicePixelRatio();
-        });
+    testWidgets(
+      'no carrier shows unsupported notice',
+      (tester) async {
+        registerMockPlatform();
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        try {
+          tester.view.physicalSize = const Size(1080, 5000);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(() {
+            tester.view.resetPhysicalSize();
+            tester.view.resetDevicePixelRatio();
+          });
 
-        await tester.pumpWidget(_buildTestApp());
-        await tester.pumpAndSettle();
+          await tester.pumpWidget(_buildTestApp());
+          await tester.pumpAndSettle();
 
-        // 卡片与「低于 iOS 26」提示（测试机非 iOS 26，isSupported=false）。
-        expect(find.text('iOS 后台任务提示'), findsOneWidget);
-        expect(find.textContaining('低于 iOS 26'), findsOneWidget);
-        expect(find.textContaining('每隔几分钟返回一次'), findsOneWidget);
-        // 通用警示：勿在 App 切换器中划掉。
-        expect(find.textContaining('请勿在 App 切换器中划掉'), findsOneWidget);
-        // 桌面端卡片不显示。
-        expect(find.text('关闭窗口时最小化'), findsNothing);
-      } finally {
-        debugDefaultTargetPlatformOverride = null;
-      }
-    });
+          // 原生载体未实现，iOS 卡片显示不支持提示。
+          expect(find.text('iOS 后台任务提示'), findsOneWidget);
+          expect(
+            find.textContaining('当前应用版本尚未提供任务常驻后台功能'),
+            findsOneWidget,
+          );
+          expect(find.textContaining('每隔几分钟返回一次'), findsOneWidget);
+          // 通用警示：勿在 App 切换器中划掉。
+          expect(find.textContaining('请勿在 App 切换器中划掉'), findsOneWidget);
+          // 桌面端卡片不显示。
+          expect(find.text('关闭窗口时最小化'), findsNothing);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      },
+    );
 
-    testWidgets('iOS 26 shows the resident-background supported message', (
-      tester,
-    ) async {
+    testWidgets('test override shows supported notice', (tester) async {
       registerMockPlatform();
       IosContinuedTaskService.debugForceSupported = true;
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;

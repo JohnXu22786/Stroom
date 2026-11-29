@@ -8294,7 +8294,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      'لا يدعم هذا الإصدار من iOS (أقدم من 26) مهام الخلفية المستمرة. أثناء تشغيل مهمة، عُد إلى التطبيق كل بضع دقائق (نحو كل 5–10 دقائق؛ ويعتمد التوقيت على iOS) لتجديد وقت عمله في الخلفية ومنع تعليقه.';
+      'لا يوفّر إصدار التطبيق الحالي بعد مهام الخلفية المستمرة. أثناء تشغيل مهمة، عُد إلى التطبيق كل بضع دقائق (نحو كل 5–10 دقائق؛ ويعتمد التوقيت على iOS) لتجديد وقت عمله في الخلفية ومنع تعليقه.';
 
   @override
   String get backgroundOptimizationIosWarning =>
@@ -20564,7 +20564,7 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      'لا يدعم هذا الإصدار من iOS (أقدم من 26) مهام الخلفية المستمرة. أثناء تشغيل مهمة، عُد إلى التطبيق كل بضع دقائق (نحو كل 5–10 دقائق؛ ويعتمد التوقيت على iOS) لتجديد وقت عمله في الخلفية ومنع تعليقه.';
+      'لا يوفّر إصدار التطبيق الحالي بعد مهام الخلفية المستمرة. أثناء تشغيل مهمة، عُد إلى التطبيق كل بضع دقائق (نحو كل 5–10 دقائق؛ ويعتمد التوقيت على iOS) لتجديد وقت عمله في الخلفية ومنع تعليقه.';
 
   @override
   String get backgroundOptimizationIosWarning =>
