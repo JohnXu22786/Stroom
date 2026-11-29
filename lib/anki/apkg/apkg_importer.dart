@@ -452,10 +452,21 @@ class AnkiApkgImporter {
           final id = ++newId;
           final oldDid = card['did'] as int;
           final newDid = deckMap[oldDid] ?? oldDid;
+          final originalDeckId = card['odid'] as int? ?? 0;
+          final newOriginalDeckId = originalDeckId > 0
+              ? deckMap[originalDeckId] ?? originalDeckId
+              : 0;
           final queue = card['queue'] as int;
           final due = card['due'] as int;
+          final originalDue = card['odue'] as int? ?? 0;
+          final cardType = card['type'] as int;
+          final originalDueIsDayOrdinal = originalDeckId > 0 &&
+              cardType > 0 &&
+              originalDue >= 0 &&
+              originalDue <= 1000000000;
           var translatedDue = due;
-          if (queue == 2 || queue == 3) {
+          var translatedOriginalDue = originalDue;
+          if (queue == 2 || queue == 3 || originalDueIsDayOrdinal) {
             final sourceCreated = srcCol.first['crt'];
             final targetCreated = tgtCol.first['crt'];
             if (sourceCreated is! num) {
@@ -467,7 +478,12 @@ class AnkiApkgImporter {
             final secondsPerDay = Duration(days: 1).inSeconds;
             dueDayOffset ??= (nowSec - targetCreated.toInt()) ~/ secondsPerDay -
                 (nowSec - sourceCreated.toInt()) ~/ secondsPerDay;
-            translatedDue += dueDayOffset;
+            if (queue == 2 || queue == 3) {
+              translatedDue += dueDayOffset;
+            }
+            if (originalDueIsDayOrdinal) {
+              translatedOriginalDue += dueDayOffset;
+            }
           }
 
           await txn.insert('cards', {
@@ -485,8 +501,8 @@ class AnkiApkgImporter {
             'reps': card['reps'] ?? 0,
             'lapses': card['lapses'] ?? 0,
             'left': card['left'] ?? 0,
-            'odue': 0,
-            'odid': 0,
+            'odue': translatedOriginalDue,
+            'odid': newOriginalDeckId,
             'flags': card['flags'] ?? 0,
             'data': card['data'] ?? '',
           });
