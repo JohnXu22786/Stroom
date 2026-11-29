@@ -296,7 +296,7 @@ class _StreamingSearchOccurrenceCount {
     if (text.isEmpty || text.endsWith('\n') || text.endsWith('\r')) {
       return false;
     }
-    const trailingSyntax = r'`*_~\<>$&;[]()#!-+=';
+    const trailingSyntax = r'`*_~\<>$&;[]().#!-+=';
     return !trailingSyntax.contains(text.substring(text.length - 1));
   }
 
@@ -310,6 +310,8 @@ class _StreamingSearchOccurrenceCount {
       text.contains('&') ||
       text.contains('[') ||
       text.contains(']') ||
+      text.contains('.') ||
+      text.contains(')') ||
       text.contains(';') ||
       text.contains('\n') ||
       text.contains('\r') ||

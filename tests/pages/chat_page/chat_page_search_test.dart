@@ -262,6 +262,20 @@ void main() {
     }
   });
 
+  test('streaming recounts ordered-list markers split across appends', () {
+    for (final mode in ['count', 'append', 'live fragments']) {
+      // ignore: invalid_use_of_visible_for_testing_member
+      final counts = countStreamingMarkdownSearchForTesting(
+        initialText: 'visible',
+        appendedParts: ['\n1', '.', ' item'],
+        lowerQuery: '1',
+        useAppendApi: mode == 'append',
+        useLiveFragmentsApi: mode == 'live fragments',
+      );
+      expect(counts, [1, 0, 0]);
+    }
+  });
+
   group('ChatPage search keeps markdown and highlights matches', () {
     testWidgets(
       'current-search hint stays editable and exposes the full label',
