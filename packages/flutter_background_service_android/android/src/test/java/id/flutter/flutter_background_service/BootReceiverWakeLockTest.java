@@ -286,6 +286,7 @@ public class BootReceiverWakeLockTest {
             ArgumentCaptor<ByteBuffer> callbackMessage = ArgumentCaptor.forClass(ByteBuffer.class);
             verify(replacementEngine.messenger).send(
                     eq("id.flutter/background_service_android_bg"), callbackMessage.capture(), isNull());
+            callbackMessage.getValue().rewind();
             MethodCall callback = JSONMethodCodec.INSTANCE.decodeMethodCall(callbackMessage.getValue());
             assertEquals("onReceiveData", callback.method);
         } finally {
