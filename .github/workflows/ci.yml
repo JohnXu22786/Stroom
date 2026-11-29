@@ -303,21 +303,12 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
             python3 - "$log_file" <<'PY'
           import pathlib
-          import re
           import sys
 
           lines = pathlib.Path(sys.argv[1]).read_text(errors="replace").splitlines()[-150:]
-          matches = [i for i, line in enumerate(lines) if re.search(r"\bFAILED\b|error:|What went wrong|There were failing tests|AssertionError|Execution failed|FAILURE:", line, re.IGNORECASE)]
-          if matches:
-              if len(matches) > 12:
-                  matches = matches[:6] + matches[-6:]
-              selected = []
-              for i in matches:
-                  selected.extend(lines[max(0, i - 2):min(len(lines), i + 4)])
-              lines = list(dict.fromkeys(selected))
-          else:
-              lines = lines[-30:]
-          message = "\n".join(lines)[-4000:]
+          message = "\n".join(lines)
+          if len(message) > 6000:
+              message = message[:2000] + "\n...[middle omitted]...\n" + message[-4000:]
           message = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
           print("::error title=Android service lifecycle failure detail::" + message)
           PY
