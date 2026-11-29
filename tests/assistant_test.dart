@@ -5,9 +5,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:stroom/models/assistant.dart';
 import 'package:stroom/models/built_in_prompts.dart';
+import 'package:stroom/models/remote_assistant_catalog.dart';
 import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/locale_provider.dart';
+import 'package:stroom/services/assistant_update_service.dart';
 
 class _FailingAssistantCorruptBackupStore
     extends InMemorySharedPreferencesStore {
@@ -581,13 +583,23 @@ void main() {
         remoteUpdatePolicy: 'manual',
         remoteSecurityReview: true,
       );
+      final definition = RemoteAssistantDefinition.parse('''
+        {
+          "schemaVersion": 1,
+          "id": "remote-assistant",
+          "name": "Updated remote assistant",
+          "version": "2.0.0",
+          "prompt": "Updated prompt"
+        }
+      ''');
+      final replacement = AssistantUpdateService.replacementFromDefinition(
+        definition,
+        resolvedModel: null,
+      );
 
       notifier.updateRemoteAssistant(
         localId: local.id,
-        replacement: Assistant(
-          name: 'Updated remote assistant',
-          prompt: 'Updated prompt',
-        ),
+        replacement: replacement,
         remoteVersion: '2.0.0',
         remoteFileUrl: 'https://example.com/assistant.json',
         remoteFormat: 'json',
