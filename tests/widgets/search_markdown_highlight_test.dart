@@ -727,13 +727,17 @@ void main() {
     test('search text follows rendered link and image nodes', () {
       const markdown =
           '[label](https://hidden.example) '
-          '![alternate text](https://image.example) literal [brackets]';
+          '![alternate text](https://image.example) '
+          '<https://visible.example> literal [brackets] <angle>';
       final nodes = searchableMarkdownTextNodes(markdown);
       final renderedText = nodes.join();
       expect(countOccurrences(renderedText, '['), 1);
       expect(countOccurrences(renderedText, ']'), 1);
+      expect(countOccurrences(renderedText, '<'), 1);
+      expect(countOccurrences(renderedText, '>'), 1);
       expect(countSearchableMarkdownOccurrences(markdown, 'label'), 1);
       expect(countSearchableMarkdownOccurrences(markdown, 'alternate'), 0);
+      expect(countSearchableMarkdownOccurrences(markdown, 'visible'), 1);
     });
 
     test('removes inline math content from search text', () {

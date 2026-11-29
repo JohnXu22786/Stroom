@@ -2444,6 +2444,8 @@ List<String> _renderedInlineTextNodes(String text) {
     inlineSyntaxes: [
       BrSyntax(),
       m.EscapeSyntax(),
+      m.EmailAutolinkSyntax(),
+      m.AutolinkSyntax(),
       m.EmphasisSyntax.asterisk(),
       m.EmphasisSyntax.underscore(),
       m.StrikethroughSyntax(),
