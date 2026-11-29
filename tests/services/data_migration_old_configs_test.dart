@@ -61,6 +61,26 @@ void main() {
       }
     });
 
+    test('assigns missing IDs without colliding with existing IDs', () async {
+      SharedPreferences.setMockInitialValues({
+        'provider_entries': jsonEncode([
+          {'type': 'tts', 'name': 'Missing ID'},
+          {'id': 'migrated_tts_0', 'type': 'tts', 'name': 'Existing ID'},
+        ]),
+      });
+      final prefs = await SharedPreferences.getInstance();
+
+      await DataMigrationOldConfigs.fixNullIdsInProviderEntries(prefs);
+
+      final entries = jsonDecode(prefs.getString('provider_entries')!) as List;
+      final ids = entries
+          .map((entry) => (entry as Map<String, dynamic>)['id'] as String)
+          .toList();
+      expect(ids[1], 'migrated_tts_0');
+      expect(ids[0], isNot('migrated_tts_0'));
+      expect(ids.toSet(), hasLength(ids.length));
+    });
+
     test('persists provider cleanup when malformed entries are filtered',
         () async {
       final validEntry = {'id': 'kept', 'type': 'tts'};

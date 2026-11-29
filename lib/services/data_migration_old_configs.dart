@@ -511,6 +511,11 @@ Map<String, Object?> _fixProviderEntriesSync(String raw) {
   if (decoded is! List) return {'status': 'notList'};
 
   final list = decoded.whereType<Map<String, dynamic>>().toList();
+  final existingIds = list
+      .map((entry) => entry['id'])
+      .whereType<String>()
+      .where((id) => id.isNotEmpty)
+      .toSet();
   var changed = list.length != decoded.length;
   for (var index = 0; index < list.length; index++) {
     final entry = list[index];
@@ -518,7 +523,15 @@ Map<String, Object?> _fixProviderEntriesSync(String raw) {
     if (id is! String || id.isEmpty) {
       final type = entry['type'];
       final typeName = type is String ? type : 'unknown';
-      entry['id'] = 'migrated_${typeName}_$index';
+      final baseId = 'migrated_${typeName}_$index';
+      var replacementId = baseId;
+      var suffix = 1;
+      while (existingIds.contains(replacementId)) {
+        replacementId = '${baseId}_$suffix';
+        suffix++;
+      }
+      entry['id'] = replacementId;
+      existingIds.add(replacementId);
       changed = true;
     }
 
