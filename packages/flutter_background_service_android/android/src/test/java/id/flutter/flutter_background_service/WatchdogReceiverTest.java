@@ -1,0 +1,69 @@
+package id.flutter.flutter_background_service;
+
+import static android.content.Context.ACTIVITY_SERVICE;
+import static android.content.Context.ALARM_SERVICE;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
+
+import android.app.ActivityManager;
+import android.app.AlarmManager;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+
+import java.util.Collections;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.shadows.ShadowAlarmManager;
+
+@RunWith(RobolectricTestRunner.class)
+public class WatchdogReceiverTest {
+    @Test
+    @org.robolectric.annotation.Config(sdk = 28)
+    public void runningServiceRearmsWatchdogAndUnexpectedStopIsRestarted() {
+        Context context = RuntimeEnvironment.getApplication();
+        Config config = new Config(context);
+        ActivityManager activityManager = (ActivityManager) context.getSystemService(ACTIVITY_SERVICE);
+        AlarmManager alarmManager = (AlarmManager) context.getSystemService(ALARM_SERVICE);
+        ShadowAlarmManager shadowAlarmManager = shadowOf(alarmManager);
+        config.setManuallyStopped(false);
+        shadowOf(activityManager).setServices(Collections.singletonList(runningBackgroundService(context)));
+        WatchdogReceiver.enqueue(context, 0);
+
+        shadowAlarmManager.fireAlarm(shadowAlarmManager.peekNextScheduledAlarm());
+
+        assertEquals("each watchdog firing should schedule another check while the service runs",
+                1, shadowAlarmManager.getScheduledAlarms().size());
+        shadowOf(activityManager).setServices(Collections.emptyList());
+        shadowAlarmManager.fireAlarm(shadowAlarmManager.peekNextScheduledAlarm());
+
+        assertNotNull("a later watchdog firing should restart a service stopped by the OS",
+                shadowOf(context).getNextStartedService());
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(sdk = 28)
+    public void manuallyStoppedServiceIsNotRestartedOrRearmed() {
+        Context context = RuntimeEnvironment.getApplication();
+        Config config = new Config(context);
+        AlarmManager alarmManager = (AlarmManager) context.getSystemService(ALARM_SERVICE);
+        config.setManuallyStopped(true);
+
+        new WatchdogReceiver().onReceive(context, new Intent("id.flutter.background_service.RESPAWN"));
+
+        assertNull("manual stop should prevent service restart", shadowOf(context).getNextStartedService());
+        assertTrue("manual stop should prevent watchdog rearming", shadowOf(alarmManager).getScheduledAlarms().isEmpty());
+    }
+
+    private static ActivityManager.RunningServiceInfo runningBackgroundService(Context context) {
+        ActivityManager.RunningServiceInfo service = new ActivityManager.RunningServiceInfo();
+        service.service = new ComponentName(context, BackgroundService.class);
+        return service;
+    }
+}

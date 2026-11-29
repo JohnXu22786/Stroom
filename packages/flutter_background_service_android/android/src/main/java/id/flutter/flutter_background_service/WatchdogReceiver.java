@@ -83,15 +83,19 @@ public class WatchdogReceiver extends BroadcastReceiver {
                 }
             }
 
-            if (!config.isManuallyStopped() && !isRunning) {
-                try {
-                    if (config.isForeground()) {
-                        ContextCompat.startForegroundService(context, new Intent(context, id.flutter.flutter_background_service.BackgroundService.class));
-                    } else {
-                        context.getApplicationContext().startService(new Intent(context, id.flutter.flutter_background_service.BackgroundService.class));
-                    }}
-                catch (Exception e){
-                    e.printStackTrace();
+            if (!config.isManuallyStopped()) {
+                if (isRunning) {
+                    enqueue(context);
+                } else {
+                    try {
+                        if (config.isForeground()) {
+                            ContextCompat.startForegroundService(context, new Intent(context, id.flutter.flutter_background_service.BackgroundService.class));
+                        } else {
+                            context.getApplicationContext().startService(new Intent(context, id.flutter.flutter_background_service.BackgroundService.class));
+                        }
+                    } catch (Exception e) {
+                        e.printStackTrace();
+                    }
                 }
             }
         }
