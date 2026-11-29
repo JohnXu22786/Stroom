@@ -301,6 +301,7 @@ jobs:
               tail -n 150 "$log_file"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
+            tail -n 30 "$log_file" | python3 -c 'import sys; message = sys.stdin.read()[-4000:].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"); print("::error title=Android service lifecycle failure tail::" + message)'
             echo "::error title=Android service lifecycle tests failed::Gradle exited with status $status; see the step summary for the failure output."
             exit "$status"
           fi
