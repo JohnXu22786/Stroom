@@ -367,6 +367,198 @@ void main() {
     }
   });
 
+  test(
+    'restores imported filtered cards to their mapped home scheduling',
+    () async {
+      final documents = await Directory.systemTemp.createTemp(
+        'stroom_anki_apkg_filtered_card_state_test_',
+      );
+      final previous = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _DocumentsPathProvider(documents.path);
+      final sourcePath = '${documents.path}/source.anki2';
+      final collection = AnkiDatabase(basePath: documents.path);
+      final nowSeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final sourceCreated = (nowSeconds ~/ 86400 - 20) * 86400;
+      final targetCreated = sourceCreated + 2 * 86400;
+
+      try {
+        await collection.open();
+        await collection.col.load();
+        await collection.db.update(
+          'col',
+          {'crt': targetCreated},
+          where: 'id = ?',
+          whereArgs: [1],
+        );
+        await _createCollection(
+          sourcePath,
+          includeNote: true,
+          includeCard: true,
+          collectionCreated: sourceCreated,
+          decks: {
+            '1': {'id': 1, 'name': 'Default', 'dyn': 0, 'conf': 1},
+            '2': {'id': 2, 'name': 'Imported filtered', 'dyn': 1, 'conf': 1},
+          },
+        );
+        final source = await sqflite.openDatabase(sourcePath);
+        try {
+          await source.update(
+            'cards',
+            {
+              'did': 2,
+              'queue': 2,
+              'due': -10,
+              'odue': 42,
+              'odid': 1,
+              'type': 2,
+            },
+            where: 'id = ?',
+            whereArgs: [43],
+          );
+          await source.insert('cards', {
+            'id': 44,
+            'nid': 42,
+            'did': 2,
+            'ord': 1,
+            'mod': 0,
+            'usn': 0,
+            'type': 1,
+            'queue': 1,
+            'due': sourceCreated + 60,
+            'ivl': 12,
+            'factor': 2500,
+            'reps': 1,
+            'lapses': 0,
+            'left': 0,
+            'odue': 45,
+            'odid': 1,
+            'flags': 0,
+            'data': '',
+          });
+          await source.insert('cards', {
+            'id': 45,
+            'nid': 42,
+            'did': 2,
+            'ord': 2,
+            'mod': 0,
+            'usn': 0,
+            'type': 2,
+            'queue': 2,
+            'due': -12,
+            'ivl': 1,
+            'factor': 2500,
+            'reps': 1,
+            'lapses': 0,
+            'left': 0,
+            'odue': 0,
+            'odid': 1,
+            'flags': 0,
+            'data': '',
+          });
+          await source.insert('cards', {
+            'id': 46,
+            'nid': 42,
+            'did': 1,
+            'ord': 3,
+            'mod': 0,
+            'usn': 0,
+            'type': 2,
+            'queue': 2,
+            'due': 50,
+            'ivl': 12,
+            'factor': 2500,
+            'reps': 1,
+            'lapses': 0,
+            'left': 0,
+            'odue': 0,
+            'odid': 0,
+            'flags': 0,
+            'data': '',
+          });
+        } finally {
+          await source.close();
+        }
+        final packagePath = await _packageCollection(documents, sourcePath);
+
+        await AnkiApkgImporter.import(packagePath);
+
+        await collection.col.reload();
+        final importedCards = await collection.db.query('cards', orderBy: 'ord');
+        final reviewCard = importedCards.singleWhere(
+          (card) => card['ord'] == 0,
+        );
+        final learningCard = importedCards.singleWhere(
+          (card) => card['ord'] == 1,
+        );
+        final zeroDueCard = importedCards.singleWhere(
+          (card) => card['ord'] == 2,
+        );
+        final regularCard = importedCards.singleWhere(
+          (card) => card['ord'] == 3,
+        );
+        final decks = collection.col.deckList;
+        final homeDeck = decks.singleWhere((deck) => deck.name == 'Default');
+        final filteredDeck = decks.singleWhere(
+          (deck) => deck.name == 'Imported filtered',
+        );
+        final dueDayOffset = (nowSeconds - targetCreated) ~/ 86400 -
+            (nowSeconds - sourceCreated) ~/ 86400;
+        final expectedOriginalDue = 42 + dueDayOffset;
+
+        expect(dueDayOffset, -2);
+        expect(reviewCard['did'], filteredDeck.id);
+        expect(reviewCard['odid'], homeDeck.id);
+        expect(reviewCard['odue'], expectedOriginalDue);
+        expect(learningCard['did'], filteredDeck.id);
+        expect(learningCard['odid'], homeDeck.id);
+        expect(learningCard['odue'], expectedOriginalDue + 3);
+        expect(zeroDueCard['odid'], homeDeck.id);
+        expect(zeroDueCard['odue'], dueDayOffset);
+        expect(regularCard['did'], homeDeck.id);
+        expect(regularCard['odid'], 0);
+        expect(regularCard['odue'], 0);
+        expect(regularCard['due'], 50 + dueDayOffset);
+
+        await collection.col.removeDeck(filteredDeck.id);
+
+        final restoredCards = await collection.db.query('cards', orderBy: 'ord');
+        final restoredReviewCard = restoredCards.singleWhere(
+          (card) => card['ord'] == 0,
+        );
+        final restoredLearningCard = restoredCards.singleWhere(
+          (card) => card['ord'] == 1,
+        );
+        final restoredZeroDueCard = restoredCards.singleWhere(
+          (card) => card['ord'] == 2,
+        );
+        final restoredRegularCard = restoredCards.singleWhere(
+          (card) => card['ord'] == 3,
+        );
+        expect(restoredReviewCard['did'], homeDeck.id);
+        expect(restoredReviewCard['due'], expectedOriginalDue);
+        expect(restoredReviewCard['odid'], 0);
+        expect(restoredReviewCard['odue'], 0);
+        expect(restoredLearningCard['did'], homeDeck.id);
+        expect(restoredLearningCard['due'], expectedOriginalDue + 3);
+        expect(restoredLearningCard['queue'], 3);
+        expect(restoredLearningCard['odid'], 0);
+        expect(restoredLearningCard['odue'], 0);
+        expect(restoredZeroDueCard['did'], homeDeck.id);
+        expect(restoredZeroDueCard['due'], dueDayOffset);
+        expect(restoredZeroDueCard['odid'], 0);
+        expect(restoredZeroDueCard['odue'], 0);
+        expect(restoredRegularCard['did'], homeDeck.id);
+        expect(restoredRegularCard['due'], 50 + dueDayOffset);
+        expect(restoredRegularCard['odid'], 0);
+        expect(restoredRegularCard['odue'], 0);
+      } finally {
+        await collection.close();
+        PathProviderPlatform.instance = previous;
+        await documents.delete(recursive: true);
+      }
+    },
+  );
+
   test('imports review history for newly imported cards', () async {
     final documents = await Directory.systemTemp.createTemp(
       'stroom_anki_apkg_import_revlog_new_card_test_',
