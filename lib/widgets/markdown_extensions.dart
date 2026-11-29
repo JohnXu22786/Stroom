@@ -3091,10 +3091,11 @@ MarkdownGenerator buildSearchMarkdownGenerator({
   final lowerQuery = _lowerSearchText(query);
   var counter = occurrenceOffset;
   return MarkdownGenerator(
-    inlineSyntaxList: [LatexSyntax(), BrSyntax()],
+    inlineSyntaxList: [LatexSyntax(), BrSyntax(), USyntax()],
     blockSyntaxList: [DisplayMathBlockSyntax()],
     generators: [
       latexGenerator,
+      uGenerator,
       // Inline/fenced code must not be counted or highlighted: the library's
       // CodeNode accepts (and discards) child text nodes, which would advance
       // the ordinal counter for content that can never be painted.

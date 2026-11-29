@@ -905,6 +905,27 @@ void main() {
       expect(highlights.length, 2);
     });
 
+    test(
+      'search rendering applies the same underline syntax as normal text',
+      () {
+        final gen = buildSearchMarkdownGenerator(
+          query: 'term',
+          messageFirstMatchIndex: 0,
+          occurrenceOffset: 0,
+          currentMatchIndex: 0,
+        );
+        final spans = _spansOf(gen, '<u>underlined term</u>');
+        expect(_plainText(spans), 'underlined term');
+        expect(_plainText(spans), isNot(contains('<u>')));
+        final highlights = spans.where(
+          (span) =>
+              span.style?.backgroundColor == Colors.yellow ||
+              span.style?.backgroundColor == Colors.orangeAccent,
+        );
+        expect(highlights.length, 1);
+      },
+    );
+
     test('marks the occurrence matching the cursor as the current one', () {
       final gen = buildSearchMarkdownGenerator(
         query: 'term',
