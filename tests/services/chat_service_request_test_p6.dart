@@ -227,6 +227,26 @@ void chatServiceRequestGroup6() {
       // Seed should NOT be in extra params since assistant seed is null
       expect(provider.capturedExtraParams!.containsKey('seed'), isFalse);
     });
+
+    test('assistant cleared seed does not add seed to request params',
+        () async {
+      modelConfig = ModelConfig(
+        modelId: 'test-model',
+        name: 'Test',
+        typeConfig: {'context': 8192, 'temperature': 0.7},
+      );
+
+      final service = ChatService(provider: provider, modelConfig: modelConfig);
+      service.setAssistantSettings(
+        AssistantSettings(seed: 123, enableSeed: true).copyWith(
+          clearSeed: true,
+        ),
+      );
+
+      await for (final _ in service.sendStream('Hi', history: [])) {}
+
+      expect(provider.capturedExtraParams!.containsKey('seed'), isFalse);
+    });
   });
 
   // ====================================================================

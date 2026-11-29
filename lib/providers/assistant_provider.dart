@@ -326,6 +326,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
     double? presencePenalty,
     bool? enablePresencePenalty,
     int? seed,
+    bool clearSeed = false,
     bool? enableSeed,
     List<CustomParameter>? customParameters,
   }) {
@@ -350,6 +351,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
           presencePenalty: presencePenalty,
           enablePresencePenalty: enablePresencePenalty,
           seed: seed,
+          clearSeed: clearSeed,
           enableSeed: enableSeed,
           customParameters: customParameters,
         ),

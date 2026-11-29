@@ -203,6 +203,7 @@ void showAssistantFullEditDialog(
                     presencePenalty: vars.presencePenalty,
                     enablePresencePenalty: vars.enablePresencePenalty,
                     seed: vars.seed,
+                    clearSeed: seedController.text.trim().isEmpty,
                     enableSeed: vars.enableSeed,
                     customParameters: vars.customParameters,
                   );

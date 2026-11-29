@@ -343,6 +343,17 @@ void main() {
       expect(restored.enableSeed, true);
     });
 
+    test('copyWith can explicitly clear seed without disabling it', () {
+      final original = AssistantSettings(seed: 12345, enableSeed: true);
+
+      final unchanged = original.copyWith();
+      final cleared = original.copyWith(clearSeed: true);
+
+      expect(unchanged.seed, 12345);
+      expect(cleared.seed, isNull);
+      expect(cleared.enableSeed, isTrue);
+    });
+
     test('complete settings with extended params serialization', () {
       final original = AssistantSettings(
         temperature: 0.7,
@@ -736,6 +747,26 @@ void main() {
       // Other settings should remain default
       expect(updated.settings.temperature, 1.0);
       expect(updated.settings.topP, 1.0);
+    });
+
+    test('updateAssistantSettings can clear seed while keeping it enabled', () {
+      SharedPreferences.setMockInitialValues({});
+      final notifier = AssistantsNotifier();
+
+      final assistant = notifier.createAssistant(
+        name: '助手',
+        prompt: '你好',
+        settings: AssistantSettings(seed: 42, enableSeed: true),
+      );
+
+      notifier.updateAssistantSettings(
+        assistantId: assistant.id,
+        clearSeed: true,
+      );
+
+      final updated = notifier.state.firstWhere((a) => a.id == assistant.id);
+      expect(updated.settings.seed, isNull);
+      expect(updated.settings.enableSeed, isTrue);
     });
 
     test('updateAssistantSettings with customParameters', () {
