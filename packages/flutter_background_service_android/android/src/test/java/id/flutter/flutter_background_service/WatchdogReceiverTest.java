@@ -12,6 +12,7 @@ import android.app.ActivityManager;
 import android.app.AlarmManager;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
 
 import java.util.Collections;
@@ -59,6 +60,31 @@ public class WatchdogReceiverTest {
 
         assertNull("manual stop should prevent service restart", shadowOf(context).getNextStartedService());
         assertTrue("manual stop should prevent watchdog rearming", shadowOf(alarmManager).getScheduledAlarms().isEmpty());
+    }
+
+    @Test
+    @org.robolectric.annotation.Config(sdk = 28)
+    public void unsuccessfulServiceStartKeepsWatchdogScheduled() {
+        Context context = RuntimeEnvironment.getApplication();
+        Config config = new Config(context);
+        config.setManuallyStopped(false);
+        Context unavailableContext = new ContextWrapper(context) {
+            @Override
+            public ComponentName startService(Intent service) {
+                return null;
+            }
+
+            @Override
+            public Context getApplicationContext() {
+                return this;
+            }
+        };
+        AlarmManager alarmManager = (AlarmManager) context.getSystemService(ALARM_SERVICE);
+
+        new WatchdogReceiver().onReceive(unavailableContext, new Intent("id.flutter.background_service.RESPAWN"));
+
+        assertTrue("a failed service start should leave a later retry scheduled",
+                !shadowOf(alarmManager).getScheduledAlarms().isEmpty());
     }
 
     private static ActivityManager.RunningServiceInfo runningBackgroundService(Context context) {

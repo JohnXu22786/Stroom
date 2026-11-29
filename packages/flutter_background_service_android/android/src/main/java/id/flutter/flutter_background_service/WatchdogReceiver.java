@@ -84,9 +84,8 @@ public class WatchdogReceiver extends BroadcastReceiver {
             }
 
             if (!config.isManuallyStopped()) {
-                if (isRunning) {
-                    enqueue(context);
-                } else {
+                enqueue(context);
+                if (!isRunning) {
                     try {
                         if (config.isForeground()) {
                             ContextCompat.startForegroundService(context, new Intent(context, id.flutter.flutter_background_service.BackgroundService.class));
