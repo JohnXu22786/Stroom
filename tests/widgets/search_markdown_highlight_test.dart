@@ -141,6 +141,56 @@ void main() {
       expect(_plainText(spans), 'struck and a literal ~ tilde');
     });
 
+    test('does not match across separate rendered text nodes', () {
+      const markdown = 'foo**bar** and foobar';
+      final spans = _spansOf(
+        buildSearchMarkdownGenerator(
+          query: 'foobar',
+          messageFirstMatchIndex: 0,
+          occurrenceOffset: 0,
+          currentMatchIndex: 0,
+        ),
+        markdown,
+      );
+      final highlights = spans.where(
+        (span) =>
+            span.style?.backgroundColor == Colors.yellow ||
+            span.style?.backgroundColor == Colors.orangeAccent,
+      );
+
+      expect(
+        countSearchableMarkdownOccurrences(markdown, 'foobar'),
+        highlights.length,
+        reason: 'normalization must not create matches between text nodes',
+      );
+      expect(highlights.map((span) => span.text), ['foobar']);
+    });
+
+    test('does not count custom HTML line breaks as searchable text', () {
+      const markdown = 'foo<br>bar and literal br';
+      final spans = _spansOf(
+        buildSearchMarkdownGenerator(
+          query: 'br',
+          messageFirstMatchIndex: 0,
+          occurrenceOffset: 0,
+          currentMatchIndex: 0,
+        ),
+        markdown,
+      );
+      final highlights = spans.where(
+        (span) =>
+            span.style?.backgroundColor == Colors.yellow ||
+            span.style?.backgroundColor == Colors.orangeAccent,
+      );
+
+      expect(
+        countSearchableMarkdownOccurrences(markdown, 'br'),
+        highlights.length,
+        reason: 'the renderer turns <br> into a line break, not text',
+      );
+      expect(highlights.map((span) => span.text), ['br']);
+    });
+
     test('removes fenced code block content but keeps the line structure', () {
       final stripped = stripSearchIrrelevantMarkdown(
         '```\nterm\n```\nprose term',

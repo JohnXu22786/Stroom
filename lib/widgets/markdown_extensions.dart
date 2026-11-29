@@ -25,6 +25,7 @@ const double _displayMathScaleFactor = 1.3;
 /// Char code of '<', the start character of the HTML-like inline syntaxes
 /// ([BrSyntax], [USyntax]).
 const int _ltCharCode = 0x3C;
+const String _brTagPattern = r'</?br\s*/?>';
 
 /// Custom [m.InlineSyntax] that parses HTML line-break tags (`<br>`,
 /// `<br/>`, `<br />`, `</br>`) as hard line breaks.
@@ -44,7 +45,7 @@ class BrSyntax extends m.InlineSyntax {
           // Optional leading "/" for </br>, optional whitespace before an
           // optional self-closing "/". Case-insensitive: models also output
           // <BR> or <Br>.
-          r'</?br\s*/?>',
+          _brTagPattern,
           startCharacter: _ltCharCode,
           caseSensitive: false,
         );
@@ -2275,7 +2276,33 @@ int countOccurrences(String text, String lowerQuery) {
 ///
 /// Inline link/image destinations, math, and indented code are also removed
 /// because they render outside visited text nodes.
+///
+/// This flattened value is intended for display/order inspection. Search
+/// matching should use [searchableMarkdownTextNodes] or
+/// [countSearchableMarkdownOccurrences] so a query cannot span separate
+/// rendered text nodes.
 String stripSearchIrrelevantMarkdown(String text) {
+  return _searchableMarkdownTextBlocks(text)
+      .map((block) => block.join())
+      .join('\n\n');
+}
+
+/// Returns the searchable text nodes in display order, preserving boundaries
+/// where the Markdown renderer creates separate text nodes.
+List<String> searchableMarkdownTextNodes(String text) =>
+    _searchableMarkdownTextBlocks(text).expand((block) => block).toList();
+
+/// Counts matches separately in each searchable Markdown text node, matching
+/// the render-time generator's behavior when a query would cross node edges.
+int countSearchableMarkdownOccurrences(String text, String lowerQuery) {
+  var count = 0;
+  for (final node in searchableMarkdownTextNodes(text)) {
+    count += countOccurrences(node, lowerQuery);
+  }
+  return count;
+}
+
+List<List<String>> _searchableMarkdownTextBlocks(String text) {
   final normalized = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
   final lines = normalized.split('\n');
   final kept = <String>[];
@@ -2374,31 +2401,32 @@ String stripSearchIrrelevantMarkdown(String text) {
   return withoutDisplayMath
       .split('\n\n')
       .map(_stripInlineMath)
-      .map(_renderedInlineText)
-      .join('\n\n');
+      .map(_renderedInlineTextNodes)
+      .toList(growable: false);
 }
 
-/// Returns only text nodes produced by Markdown's escaping and emphasis
-/// syntax, leaving literal punctuation searchable.
-String _renderedInlineText(String text) {
+/// Returns text nodes produced by Markdown's escaping, emphasis and
+/// strikethrough syntax, leaving literal punctuation searchable.
+List<String> _renderedInlineTextNodes(String text) {
   // Link destinations and code spans have already been handled by the
-  // context-aware passes above. Parse only escaping and emphasis here so
+  // context-aware passes above. Parse only text-formatting syntax here so
   // removing code spans cannot accidentally join adjacent link syntax.
   final nodes = m.Document(
     encodeHtml: false,
     withDefaultInlineSyntaxes: false,
     inlineSyntaxes: [
+      BrSyntax(),
       m.EscapeSyntax(),
       m.EmphasisSyntax.asterisk(),
       m.EmphasisSyntax.underscore(),
       m.StrikethroughSyntax(),
     ],
   ).parseInline(text);
-  final buffer = StringBuffer();
+  final result = <String>[];
 
   void appendText(m.Node node) {
     if (node is m.Text) {
-      buffer.write(node.text);
+      result.add(node.text);
     } else if (node is m.Element) {
       for (final child in node.children ?? const <m.Node>[]) {
         appendText(child);
@@ -2409,7 +2437,7 @@ String _renderedInlineText(String text) {
   for (final node in nodes) {
     appendText(node);
   }
-  return buffer.toString();
+  return result;
 }
 
 /// The markdown parser's inline code pattern (see `CodeSyntax`): a run of

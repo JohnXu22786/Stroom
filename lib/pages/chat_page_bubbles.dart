@@ -14,6 +14,29 @@ class _CachedStreamingMarkdown {
   });
 }
 
+/// Exercises the streaming counter's recount and append paths in focused tests.
+@visibleForTesting
+List<int> countStreamingMarkdownSearchForTesting({
+  required String initialText,
+  required List<String> appendedParts,
+  required String lowerQuery,
+  required bool useAppendApi,
+}) {
+  final counter = _StreamingSearchOccurrenceCount();
+  var text = initialText;
+  counter.countFor(text, lowerQuery);
+  final counts = <int>[];
+  for (final appended in appendedParts) {
+    text += appended;
+    final count = useAppendApi
+        ? counter.countForAppend(appended, text.length, lowerQuery) ??
+            counter.countFor(text, lowerQuery)
+        : counter.countFor(text, lowerQuery);
+    counts.add(count);
+  }
+  return counts;
+}
+
 class _StreamingSearchOccurrenceCount {
   static final _caseIgnorablePattern = RegExp(
     r'^\p{Case_Ignorable}+$',
@@ -73,7 +96,12 @@ class _StreamingSearchOccurrenceCount {
         appended = appended.substring(1);
       }
       if (appended.contains('`') ||
+          appended.contains('*') ||
+          appended.contains('_') ||
           appended.contains('~') ||
+          appended.contains(r'\') ||
+          appended.contains('<') ||
+          appended.contains('>') ||
           appended.contains(r'$') ||
           appended.contains('\u03A3')) {
         return _recount(text, lowerQuery);
@@ -124,7 +152,12 @@ class _StreamingSearchOccurrenceCount {
     }
     if (!_canAppendIncrementally ||
         appended.contains('`') ||
+        appended.contains('*') ||
+        appended.contains('_') ||
         appended.contains('~') ||
+        appended.contains(r'\') ||
+        appended.contains('<') ||
+        appended.contains('>') ||
         appended.contains(r'$') ||
         appended.contains('\u03A3')) {
       return null;
@@ -194,24 +227,30 @@ class _StreamingSearchOccurrenceCount {
   }
 
   int _recount(String text, String lowerQuery) {
-    final searchableText = stripSearchIrrelevantMarkdown(text);
+    final searchableTextNodes = searchableMarkdownTextNodes(text);
+    final searchableText = searchableTextNodes.join();
     final lowerSearchableText = searchableText.toLowerCase();
-    _hasPendingFinalSigma = _hasUnresolvedFinalSigma(
-      searchableText,
-      lowerSearchableText,
-    );
+    _hasPendingFinalSigma = searchableTextNodes.any((node) {
+      final lowerNode = node.toLowerCase();
+      return _hasUnresolvedFinalSigma(node, lowerNode);
+    });
     _count = 0;
     _nextSearchIndex = 0;
     _lowerTextLength = lowerSearchableText.length;
     _tail = '';
     if (lowerQuery.isNotEmpty) {
-      var start = 0;
-      while (true) {
-        final index = lowerSearchableText.indexOf(lowerQuery, start);
-        if (index == -1) break;
-        _nextSearchIndex = index + lowerQuery.length;
-        _count++;
-        start = _nextSearchIndex;
+      var nodeOffset = 0;
+      for (final node in searchableTextNodes) {
+        final lowerNode = node.toLowerCase();
+        var start = 0;
+        while (true) {
+          final index = lowerNode.indexOf(lowerQuery, start);
+          if (index == -1) break;
+          _nextSearchIndex = nodeOffset + index + lowerQuery.length;
+          _count++;
+          start = index + lowerQuery.length;
+        }
+        nodeOffset += lowerNode.length;
       }
     }
     _textLength = text.length;
@@ -219,7 +258,9 @@ class _StreamingSearchOccurrenceCount {
     _setUnfinishedFenceState(text);
     _canAppendIncrementally = lowerQuery.isNotEmpty &&
         !_hasPendingFinalSigma &&
-        _unfinishedFenceChar == null;
+        _unfinishedFenceChar == null &&
+        searchableTextNodes.length == 1 &&
+        !_hasMarkdownInlineSyntax(text);
     if (_canAppendIncrementally && lowerQuery.length > 1) {
       final tailLength = lowerQuery.length - 1;
       _tail = lowerSearchableText.length <= tailLength
@@ -230,6 +271,14 @@ class _StreamingSearchOccurrenceCount {
     }
     return _count;
   }
+
+  bool _hasMarkdownInlineSyntax(String text) =>
+      text.contains('*') ||
+      text.contains('_') ||
+      text.contains('~') ||
+      text.contains(r'\') ||
+      text.contains('<') ||
+      text.contains('>');
 
   bool _hasUnresolvedFinalSigma(
     String searchableText,
@@ -1302,8 +1351,8 @@ extension _ChatPageBubblesExt on _ChatPageState {
                   .putIfAbsent(cacheKey, _StreamingSearchOccurrenceCount.new)
                   .countFor(s.text, lowerQuery);
             } else {
-              occurrenceOffset += countOccurrences(
-                stripSearchIrrelevantMarkdown(s.text),
+              occurrenceOffset += countSearchableMarkdownOccurrences(
+                s.text,
                 lowerQuery,
               );
             }

@@ -112,17 +112,29 @@ extension _ChatPageSearchExt on _ChatPageState {
       _currentMatchIndex = 0;
       if (query.isNotEmpty) {
         for (final msg in _history) {
-          // AI messages are rendered as markdown: matches inside code blocks,
-          // inline code or math can never be highlighted (those are rendered
-          // as dedicated widgets), so strip them before matching — otherwise
-          // they would overstate the counter and shift the "current" match.
+          // AI messages are rendered as markdown: match only their rendered
+          // text nodes so code/math and queries crossing formatting boundaries
+          // cannot shift the "current" match.
           // User messages are plain text and keep raw offsets (used by the
           // plain-text highlight).
-          final text = msg.role == 'user'
-              ? msg.content
-              : stripSearchIrrelevantMarkdown(msg.content);
-          for (final (matchStart, matchEnd)
-              in caseInsensitiveMatchOffsets(text, query)) {
+          final matchOffsets = <(int, int)>[];
+          if (msg.role == 'user') {
+            matchOffsets.addAll(caseInsensitiveMatchOffsets(msg.content, query));
+          } else {
+            var textNodeOffset = 0;
+            for (final node in searchableMarkdownTextNodes(msg.content)) {
+              matchOffsets.addAll(
+                caseInsensitiveMatchOffsets(node, query).map(
+                  (match) => (
+                    match.$1 + textNodeOffset,
+                    match.$2 + textNodeOffset,
+                  ),
+                ),
+              );
+              textNodeOffset += node.length;
+            }
+          }
+          for (final (matchStart, matchEnd) in matchOffsets) {
             _searchMatches.add(SearchMatch(msg.id, matchStart, matchEnd));
           }
         }

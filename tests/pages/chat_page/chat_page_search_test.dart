@@ -166,6 +166,35 @@ void main() {
         const Duration(milliseconds: 500);
   });
 
+  test('streaming Markdown counts custom breaks through recount paths', () {
+    for (final useAppendApi in [false, true]) {
+      // ignore: invalid_use_of_visible_for_testing_member
+      final counts = countStreamingMarkdownSearchForTesting(
+        initialText: 'foo',
+        appendedParts: ['<br>', ' and br'],
+        lowerQuery: 'br',
+        useAppendApi: useAppendApi,
+      );
+      expect(
+        counts,
+        [0, 1],
+      );
+    }
+  });
+
+  test('streaming Markdown recounts break tags split across appends', () {
+    for (final useAppendApi in [false, true]) {
+      // ignore: invalid_use_of_visible_for_testing_member
+      final counts = countStreamingMarkdownSearchForTesting(
+        initialText: 'foo',
+        appendedParts: ['<br', '>', ' and br'],
+        lowerQuery: 'br',
+        useAppendApi: useAppendApi,
+      );
+      expect(counts, [1, 0, 1]);
+    }
+  });
+
   group('ChatPage search keeps markdown and highlights matches', () {
     testWidgets('current-search hint stays editable and exposes the full label',
         (tester) async {
