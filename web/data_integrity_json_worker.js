@@ -568,11 +568,22 @@ function fixProviderEntries(json) {
   if (!Array.isArray(decoded)) return { metadata: { status: 'notList' } };
 
   const list = decoded.filter(isRecord);
+  const existingIds = new Set(list
+    .map((entry) => entry.id)
+    .filter((id) => typeof id === 'string' && id.length > 0));
   let changed = list.length !== decoded.length;
   list.forEach(function (entry, index) {
     if (typeof entry.id !== 'string' || entry.id.length === 0) {
       const typeName = typeof entry.type === 'string' ? entry.type : 'unknown';
-      entry.id = `migrated_${typeName}_${index}`;
+      const baseId = `migrated_${typeName}_${index}`;
+      let replacementId = baseId;
+      let suffix = 1;
+      while (existingIds.has(replacementId)) {
+        replacementId = `${baseId}_${suffix}`;
+        suffix++;
+      }
+      entry.id = replacementId;
+      existingIds.add(replacementId);
       changed = true;
     }
 

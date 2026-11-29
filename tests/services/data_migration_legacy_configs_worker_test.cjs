@@ -189,3 +189,15 @@ test('web provider cleanup persists when malformed entries are filtered', () => 
   assert.deepEqual(mixedResult.metadata, {status: 'ok', changed: true});
   assert.deepEqual(mixedResult.payload, [validEntry]);
 });
+
+test('web provider migration assigns missing IDs without collisions', () => {
+  const result = fixProviderEntries([
+    {type: 'tts', name: 'Missing ID'},
+    {id: 'migrated_tts_0', type: 'tts', name: 'Existing ID'},
+  ]);
+
+  const ids = result.payload.map((entry) => entry.id);
+  assert.equal(ids[1], 'migrated_tts_0');
+  assert.notEqual(ids[0], 'migrated_tts_0');
+  assert.equal(new Set(ids).size, ids.length);
+});
