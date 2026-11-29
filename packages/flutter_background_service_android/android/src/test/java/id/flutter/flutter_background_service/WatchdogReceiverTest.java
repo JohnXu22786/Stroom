@@ -35,17 +35,17 @@ public class WatchdogReceiverTest {
         ShadowAlarmManager shadowAlarmManager = shadowOf(alarmManager);
         config.setManuallyStopped(false);
         shadowOf(activityManager).setServices(Collections.singletonList(runningBackgroundService(context)));
-        WatchdogReceiver.enqueue(context, 0);
-
-        shadowAlarmManager.fireAlarm(shadowAlarmManager.peekNextScheduledAlarm());
+        new WatchdogReceiver().onReceive(context, new Intent("id.flutter.background_service.RESPAWN"));
 
         assertEquals("each watchdog firing should schedule another check while the service runs",
                 1, shadowAlarmManager.getScheduledAlarms().size());
         shadowOf(activityManager).setServices(Collections.emptyList());
-        shadowAlarmManager.fireAlarm(shadowAlarmManager.peekNextScheduledAlarm());
+        new WatchdogReceiver().onReceive(context, new Intent("id.flutter.background_service.RESPAWN"));
 
         assertNotNull("a later watchdog firing should restart a service stopped by the OS",
                 shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService());
+        assertEquals("a restarted service should remain covered by the next watchdog check",
+                1, shadowAlarmManager.getScheduledAlarms().size());
     }
 
     @Test
