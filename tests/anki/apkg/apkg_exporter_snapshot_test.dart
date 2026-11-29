@@ -77,7 +77,7 @@ void main() {
             CREATE TABLE snapshot_without_rowid (
               key TEXT PRIMARY KEY,
               value TEXT NOT NULL
-            ) WITHOUT ROWID
+            ) WITHOUT /* comment between keywords */ ROWID
           ''');
           await db.execute('''
             CREATE TABLE snapshot_shadowed_rowid (
@@ -93,7 +93,7 @@ void main() {
           ''');
           await db.execute('''
             CREATE TABLE snapshot_desc_primary_key (
-              id INTEGER PRIMARY KEY DESC,
+              id INTEGER PRIMARY KEY /* comment between keywords */ DESC,
               value TEXT NOT NULL
             )
           ''');

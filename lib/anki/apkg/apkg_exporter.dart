@@ -222,15 +222,16 @@ class AnkiApkgExporter {
             final hasIntegerPrimaryKey = primaryKeyColumns.length == 1 &&
                 primaryKeyColumns.single['type'].toString().toUpperCase() ==
                     'INTEGER';
-            final hasRowId = !RegExp(
-              r'\bWITHOUT\s+ROWID\b',
-              caseSensitive: false,
-            ).hasMatch(tableSql);
+            final schemaTokens = _sqliteSchemaTokens(tableSql);
+            final hasRowId = !_hasSqlTokenSequence(
+              schemaTokens,
+              ['WITHOUT', 'ROWID'],
+            );
             final integerPrimaryKeyAliasesRowId = hasIntegerPrimaryKey &&
-                !RegExp(
-                  r'\bINTEGER\s+PRIMARY\s+KEY\s+DESC\b',
-                  caseSensitive: false,
-                ).hasMatch(tableSql);
+                !_hasSqlTokenSequence(
+                  schemaTokens,
+                  ['INTEGER', 'PRIMARY', 'KEY', 'DESC'],
+                );
             String? rowIdColumn;
             if (hasRowId && !integerPrimaryKeyAliasesRowId) {
               for (final alias in ['rowid', '_rowid_', 'oid']) {
@@ -298,4 +299,86 @@ class AnkiApkgExporter {
       await snapshotDb.close();
     }
   }
+
+  static bool _hasSqlTokenSequence(List<String> tokens, List<String> pattern) {
+    for (var start = 0; start <= tokens.length - pattern.length; start++) {
+      var matches = true;
+      for (var offset = 0; offset < pattern.length; offset++) {
+        if (tokens[start + offset] != pattern[offset]) {
+          matches = false;
+          break;
+        }
+      }
+      if (matches) return true;
+    }
+    return false;
+  }
+
+  /// Returns unquoted SQL keywords and punctuation while skipping comments.
+  /// Quoted strings and identifiers become a separator so their contents do
+  /// not accidentally match schema keywords.
+  static List<String> _sqliteSchemaTokens(String sql) {
+    final tokens = <String>[];
+    for (var index = 0; index < sql.length;) {
+      final character = sql[index];
+      if (character.trim().isEmpty) {
+        index++;
+        continue;
+      }
+      if (character == '-' && index + 1 < sql.length && sql[index + 1] == '-') {
+        index += 2;
+        while (index < sql.length && sql[index] != '\n') {
+          index++;
+        }
+        continue;
+      }
+      if (character == '/' && index + 1 < sql.length && sql[index + 1] == '*') {
+        index += 2;
+        while (index < sql.length) {
+          if (index + 1 < sql.length &&
+              sql[index] == '*' &&
+              sql[index + 1] == '/') {
+            index += 2;
+            break;
+          }
+          index++;
+        }
+        continue;
+      }
+      if (character == "'" ||
+          character == '"' ||
+          character == '`' ||
+          character == '[') {
+        final closing = character == '[' ? ']' : character;
+        index++;
+        while (index < sql.length) {
+          if (sql[index] == closing) {
+            if (index + 1 < sql.length && sql[index + 1] == closing) {
+              index += 2;
+              continue;
+            }
+            index++;
+            break;
+          }
+          index++;
+        }
+        tokens.add('<quoted>');
+        continue;
+      }
+      if (_isSqlWordCharacter(character)) {
+        final start = index;
+        while (index < sql.length && _isSqlWordCharacter(sql[index])) {
+          index++;
+        }
+        tokens.add(sql.substring(start, index).toUpperCase());
+        continue;
+      }
+      tokens.add(character);
+      index++;
+    }
+    return tokens;
+  }
+
+  static bool _isSqlWordCharacter(String character) =>
+      RegExp(r'[A-Za-z0-9_$]').hasMatch(character);
 }
