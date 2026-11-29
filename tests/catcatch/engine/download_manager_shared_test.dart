@@ -10,6 +10,29 @@ import 'package:stroom/catcatch/engine/download_manager_shared.dart';
 import 'package:stroom/catcatch/engine/download_manager.dart';
 import 'package:stroom/services/storage_service.dart';
 
+class _ObservedCompleter implements Completer<void> {
+  _ObservedCompleter(this.onFutureRequested);
+
+  final Completer<void> onFutureRequested;
+  final Completer<void> _completer = Completer<void>();
+
+  @override
+  Future<void> get future {
+    if (!onFutureRequested.isCompleted) onFutureRequested.complete();
+    return _completer.future;
+  }
+
+  @override
+  bool get isCompleted => _completer.isCompleted;
+
+  @override
+  void complete([FutureOr<void>? value]) => _completer.complete(value);
+
+  @override
+  void completeError(Object error, [StackTrace? stackTrace]) =>
+      _completer.completeError(error, stackTrace);
+}
+
 void main() {
   Future<void> verifyRangeRetry({
     required String rejectedContentRange,
@@ -184,6 +207,105 @@ void main() {
       await directory.delete(recursive: true);
     }
   });
+
+  test(
+    'cancellation settles a paused segment and releases its semaphore',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final serverDone = server.listen((request) async {
+        request.response.write('chunk');
+        await request.response.flush();
+        await request.response.close();
+      });
+      final directory = await Directory.systemTemp.createTemp(
+        'paused-segment-cancel-',
+      );
+      const taskId = 'paused-segment-cancel-test';
+      final pauseWaitReached = Completer<void>();
+      final pauseCompleter = _ObservedCompleter(pauseWaitReached);
+      pauseTokens[taskId] = pauseCompleter;
+      final cancelToken = CancelToken();
+      final semaphore = Semaphore(1);
+      try {
+        final download = downloadSingleSegment(
+          index: 0,
+          url: 'http://${server.address.address}:${server.port}/segment',
+          tempDir: directory.path,
+          partFiles: [null],
+          semaphore: semaphore,
+          cancelToken: cancelToken,
+          errors: {},
+          onSegmentComplete: (_) async {},
+          taskId: taskId,
+        );
+
+        await pauseWaitReached.future.timeout(const Duration(seconds: 2));
+        cancelToken.cancel('cancel while paused');
+        await download.timeout(const Duration(seconds: 2));
+
+        await semaphore.acquire().timeout(const Duration(seconds: 2));
+        semaphore.release();
+      } finally {
+        if (!pauseCompleter.isCompleted) pauseCompleter.complete();
+        pauseTokens.remove(taskId);
+        await serverDone.cancel();
+        await server.close(force: true);
+        await directory.delete(recursive: true);
+      }
+    },
+  );
+
+  test(
+    'cancellation while paused releases the segmented output path',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final serverDone = server.listen((request) async {
+        request.response.write('chunk');
+        await request.response.flush();
+        await request.response.close();
+      });
+      final directory = await Directory.systemTemp.createTemp(
+        'paused-playlist-cancel-',
+      );
+      const taskId = 'paused-playlist-cancel-test';
+      final pauseWaitReached = Completer<void>();
+      final pauseCompleter = _ObservedCompleter(pauseWaitReached);
+      pauseTokens[taskId] = pauseCompleter;
+      final cancelToken = CancelToken();
+      final outputPath = p.join(directory.path, 'merged.ts');
+      final url = 'http://${server.address.address}:${server.port}/segment';
+      try {
+        final download = DownloadManager.downloadSegmentsAndMerge(
+          segmentUrls: [url],
+          outputPath: outputPath,
+          cancelToken: cancelToken,
+          taskId: taskId,
+        );
+
+        await pauseWaitReached.future.timeout(const Duration(seconds: 2));
+        cancelToken.cancel('cancel playlist while paused');
+        await expectLater(
+          download.timeout(const Duration(seconds: 2)),
+          throwsA(anything),
+        );
+
+        pauseTokens.remove(taskId);
+        final replacementPath = await DownloadManager.downloadSegmentsAndMerge(
+          segmentUrls: [url],
+          outputPath: outputPath,
+          taskId: 'paused-playlist-cancel-retry',
+        );
+        expect(replacementPath, outputPath);
+        expect(await File(replacementPath).readAsString(), 'chunk');
+      } finally {
+        if (!pauseCompleter.isCompleted) pauseCompleter.complete();
+        pauseTokens.remove(taskId);
+        await serverDone.cancel();
+        await server.close(force: true);
+        await directory.delete(recursive: true);
+      }
+    },
+  );
 
   test('confines progress files for traversal task IDs', () async {
     const taskId = '../../catcatch_progress_escape_test';

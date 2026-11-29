@@ -144,7 +144,12 @@ Future<void> downloadSingleSegment({
                 if (taskId.isNotEmpty) {
                   final pauseCompleter = pauseTokens[taskId];
                   if (pauseCompleter != null) {
-                    await pauseCompleter.future;
+                    await Future.any<void>([
+                      pauseCompleter.future,
+                      if (cancelToken != null)
+                        cancelToken.whenCancel.then((_) {}),
+                    ]);
+                    if (cancelToken?.isCancelled ?? false) return;
                   }
                 }
                 await raf.writeFrom(chunk);
