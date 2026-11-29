@@ -366,6 +366,8 @@ class MPDParser {
     final result = <({String url, double duration})>[];
     final timescale = int.tryParse(template['timescale'] ?? '') ?? 1;
     final duration = int.tryParse(template['duration'] ?? '');
+    final presentationTimeOffset =
+        int.tryParse(template['presentationTimeOffset'] ?? '') ?? 0;
     final startNumber = int.tryParse(template['startNumber'] ?? '') ?? 1;
     final mediaTemplate = template['media'];
     final initialization = template['initialization'];
@@ -478,7 +480,12 @@ class MPDParser {
     if (!periodDuration.isPositive) {
       result.add((
         url: _resolveBase(
-          _applyTemplate(mediaTemplate, startNumber, 0, representationId),
+          _applyTemplate(
+            mediaTemplate,
+            startNumber,
+            presentationTimeOffset,
+            representationId,
+          ),
           baseUrl,
         ),
         duration: duration / timescale,
@@ -499,9 +506,15 @@ class MPDParser {
       final segmentCount = requestedCount.toInt();
       for (int i = 0; i < segmentCount; i++) {
         final segmentNumber = startNumber + i;
+        final segmentTime = presentationTimeOffset + i * duration;
         result.add((
           url: _resolveBase(
-            _applyTemplate(mediaTemplate, segmentNumber, 0, representationId),
+            _applyTemplate(
+              mediaTemplate,
+              segmentNumber,
+              segmentTime,
+              representationId,
+            ),
             baseUrl,
           ),
           duration: duration / timescale,

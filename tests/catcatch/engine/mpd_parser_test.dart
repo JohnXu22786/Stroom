@@ -502,6 +502,79 @@ void main() {
     ]);
   });
 
+  test('advances duration-template Time values in timescale units', () async {
+    const manifest = r'''
+<MPD mediaPresentationDuration="PT4.5S">
+  <Period>
+    <AdaptationSet>
+      <SegmentTemplate media="segment-$Time$.m4s" timescale="1000" duration="1500"/>
+      <Representation id="v1"/>
+    </AdaptationSet>
+  </Period>
+</MPD>
+''';
+
+    final segments = await MPDParser.parseManifest(
+      manifest,
+      'https://example.com/manifest.mpd',
+    );
+
+    expect(segments, [
+      'https://example.com/segment-0.m4s',
+      'https://example.com/segment-1500.m4s',
+      'https://example.com/segment-3000.m4s',
+    ]);
+  });
+
+  test(
+    'applies presentationTimeOffset to duration-template Time values',
+    () async {
+      const manifest = r'''
+<MPD mediaPresentationDuration="PT4S">
+  <Period>
+    <AdaptationSet>
+      <SegmentTemplate media="segment-$Time$.m4s" timescale="1000" duration="2000" presentationTimeOffset="9000"/>
+      <Representation id="v1"/>
+    </AdaptationSet>
+  </Period>
+</MPD>
+''';
+
+      final segments = await MPDParser.parseManifest(
+        manifest,
+        'https://example.com/manifest.mpd',
+      );
+
+      expect(segments, [
+        'https://example.com/segment-9000.m4s',
+        'https://example.com/segment-11000.m4s',
+      ]);
+    },
+  );
+
+  test(
+    'uses the template timeline offset for an undetermined period',
+    () async {
+      const manifest = r'''
+<MPD>
+  <Period>
+    <AdaptationSet>
+      <SegmentTemplate media="segment-$Time$.m4s" timescale="1000" duration="2000" presentationTimeOffset="9000"/>
+      <Representation id="v1"/>
+    </AdaptationSet>
+  </Period>
+</MPD>
+''';
+
+      final segments = await MPDParser.parseManifest(
+        manifest,
+        'https://example.com/manifest.mpd',
+      );
+
+      expect(segments, ['https://example.com/segment-9000.m4s']);
+    },
+  );
+
   test(
     'advances timeline time through repeats and entries without t',
     () async {
