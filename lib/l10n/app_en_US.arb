@@ -4529,7 +4529,7 @@
   "backgroundOptimizationStrategyIntro": "These strategies can be enabled independently. They are all on by default for the most reliable background activity. Turning one off affects only that strategy, not the background service itself.",
   "backgroundOptimizationIosNoteTitle": "iOS Background Tasks",
   "backgroundOptimizationIosSupported": "This version of iOS (26 or later) supports ongoing background tasks. Tasks usually continue when you switch apps or lock the screen, though the system may stop them when resources are low. You can view progress on the Lock Screen.",
-  "backgroundOptimizationIosUnsupported": "This version of iOS (earlier than 26) does not support ongoing background tasks. While a task is running, return to the app every few minutes (about every 5–10 minutes; timing depends on iOS) to refresh its background time and prevent suspension.",
+  "backgroundOptimizationIosUnsupported": "This app build does not yet provide ongoing background tasks. While a task is running, return to the app every few minutes (about every 5–10 minutes; timing depends on iOS) to refresh its background time and prevent suspension.",
   "backgroundOptimizationIosWarning": "On every iOS version, do not swipe Stroom away in the app switcher. Doing so immediately stops all running tasks.",
   "backgroundOptimizationDesktopIntro": "Desktop systems do not have the mobile platforms’ process keep-alive mechanism, but the app can continue running after its window closes.",
   "backgroundOptimizationCloseMinimizeTitle": "Minimize on Window Close",

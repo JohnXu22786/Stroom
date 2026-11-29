@@ -8348,7 +8348,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      'Diese iOS-Version (älter als 26) unterstützt keine fortlaufenden Hintergrundaufgaben. Wechsle während einer laufenden Aufgabe alle paar Minuten zurück zur App (etwa alle 5–10 Minuten, abhängig von iOS), um die Hintergrundzeit zu erneuern und eine Unterbrechung zu verhindern.';
+      'Diese App-Version bietet noch keine fortlaufenden Hintergrundaufgaben. Wechsle während einer laufenden Aufgabe alle paar Minuten zurück zur App (etwa alle 5–10 Minuten, abhängig von iOS), um die Hintergrundzeit zu erneuern und eine Unterbrechung zu verhindern.';
 
   @override
   String get backgroundOptimizationIosWarning =>
@@ -20678,7 +20678,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      'Diese iOS-Version (älter als 26) unterstützt keine fortlaufenden Hintergrundaufgaben. Wechsle während einer laufenden Aufgabe alle paar Minuten zurück zur App (etwa alle 5–10 Minuten, abhängig von iOS), um die Hintergrundzeit zu erneuern und eine Unterbrechung zu verhindern.';
+      'Diese App-Version bietet noch keine fortlaufenden Hintergrundaufgaben. Wechsle während einer laufenden Aufgabe alle paar Minuten zurück zur App (etwa alle 5–10 Minuten, abhängig von iOS), um die Hintergrundzeit zu erneuern und eine Unterbrechung zu verhindern.';
 
   @override
   String get backgroundOptimizationIosWarning =>

@@ -8008,7 +8008,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      'iOS 26보다 이전 버전은 진행 중인 백그라운드 작업을 지원하지 않습니다. 작업이 실행되는 동안 몇 분마다(약 5~10분, 간격은 iOS에 따라 다름) 앱으로 돌아와 백그라운드 실행 시간을 갱신하고 일시 중지되지 않도록 하세요.';
+      '현재 앱 빌드에서는 진행 중인 백그라운드 작업을 아직 제공하지 않습니다. 작업이 실행되는 동안 몇 분마다(약 5~10분, 간격은 iOS에 따라 다름) 앱으로 돌아와 백그라운드 실행 시간을 갱신하고 일시 중지되지 않도록 하세요.';
 
   @override
   String get backgroundOptimizationIosWarning =>
@@ -19841,7 +19841,7 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      'iOS 26보다 이전 버전은 진행 중인 백그라운드 작업을 지원하지 않습니다. 작업이 실행되는 동안 몇 분마다(약 5~10분, 간격은 iOS에 따라 다름) 앱으로 돌아와 백그라운드 실행 시간을 갱신하고 일시 중지되지 않도록 하세요.';
+      '현재 앱 빌드에서는 진행 중인 백그라운드 작업을 아직 제공하지 않습니다. 작업이 실행되는 동안 몇 분마다(약 5~10분, 간격은 iOS에 따라 다름) 앱으로 돌아와 백그라운드 실행 시간을 갱신하고 일시 중지되지 않도록 하세요.';
 
   @override
   String get backgroundOptimizationIosWarning =>

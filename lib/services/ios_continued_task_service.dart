@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart'
     show debugPrint, kIsWeb, visibleForTesting;
 import 'package:flutter/services.dart';
 
-/// iOS 26+ 常驻后台任务桥接（BGContinuedProcessingTask）。
+/// iOS 常驻后台任务桥接（BGContinuedProcessingTask）。
 ///
 /// 机制：后台任务在前台启动时（用户操作）提交一个「继续处理任务」
 /// 请求；用户切到后台或锁屏后，系统保持进程运行，任务继续执行，
@@ -13,8 +13,8 @@ import 'package:flutter/services.dart';
 /// [complete] 通知系统。
 ///
 /// 原生侧实现位于 ios/Runner/AppDelegate.swift；
-/// 低版本 iOS（< 26）上所有调用均为安全空操作（Dart 侧门控 +
-/// 原生 #available 双重保护）。
+/// 原生任务载体尚未实现，因此当前构建会禁用此功能；载体实现后还需
+/// iOS 26+ 才能使用。低版本 iOS 上所有调用均为安全空操作。
 class IosContinuedTaskService {
   IosContinuedTaskService._();
 
@@ -23,6 +23,9 @@ class IosContinuedTaskService {
   /// Method channel name — must match ios/Runner/AppDelegate.swift.
   static const _channel =
       MethodChannel('com.johntsui.stroom/ios_continued_task');
+
+  /// BGContinuedProcessingTask 的原生提交、进度与完成处理仍未实现。
+  static const _hasNativeTaskCarrier = false;
 
   /// 测试专用：强制视为 iOS 26+（测试机为 Windows/macOS 主机，
   /// 无法真实判断 iOS 版本）。
@@ -39,12 +42,25 @@ class IosContinuedTaskService {
     return major != null && major >= 26;
   }
 
-  /// 当前平台是否支持常驻后台任务（iOS 26+）。
+  @visibleForTesting
+  static bool isSupportedForPlatform({
+    required bool isIOS,
+    required String version,
+    required bool hasNativeCarrier,
+  }) {
+    return isIOS && hasNativeCarrier && isSupportedVersion(version);
+  }
+
+  /// 当前构建是否支持常驻后台任务（原生载体实现后需 iOS 26+）。
   bool get isSupported {
     if (debugForceSupported) return true;
-    if (kIsWeb || !Platform.isIOS) return false;
+    if (kIsWeb) return false;
     try {
-      return isSupportedVersion(Platform.operatingSystemVersion);
+      return isSupportedForPlatform(
+        isIOS: Platform.isIOS,
+        version: Platform.operatingSystemVersion,
+        hasNativeCarrier: _hasNativeTaskCarrier,
+      );
     } catch (_) {
       return false;
     }

@@ -65,6 +65,17 @@ void main() {
       );
     });
 
+    test('does not advertise iOS 26 support without a native task carrier', () {
+      expect(
+        IosContinuedTaskService.isSupportedForPlatform(
+          isIOS: true,
+          version: 'Version 26.1 (Build 23B74)',
+          hasNativeCarrier: false,
+        ),
+        isFalse,
+      );
+    });
+
     test('isSupported is false on non-iOS platforms by default', () {
       // 测试机为 Windows/macOS 主机，Platform.isIOS 为 false。
       expect(IosContinuedTaskService.instance.isSupported, isFalse);

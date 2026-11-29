@@ -8230,7 +8230,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      'This version of iOS (earlier than 26) does not support ongoing background tasks. While a task is running, return to the app every few minutes (about every 5–10 minutes; timing depends on iOS) to refresh its background time and prevent suspension.';
+      'This app build does not yet provide ongoing background tasks. While a task is running, return to the app every few minutes (about every 5–10 minutes; timing depends on iOS) to refresh its background time and prevent suspension.';
 
   @override
   String get backgroundOptimizationIosWarning =>
@@ -20387,7 +20387,7 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      'This version of iOS (earlier than 26) does not support ongoing background tasks. While a task is running, return to the app every few minutes (about every 5–10 minutes; timing depends on iOS) to refresh its background time and prevent suspension.';
+      'This app build does not yet provide ongoing background tasks. While a task is running, return to the app every few minutes (about every 5–10 minutes; timing depends on iOS) to refresh its background time and prevent suspension.';
 
   @override
   String get backgroundOptimizationIosWarning =>
