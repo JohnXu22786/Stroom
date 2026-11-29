@@ -25,6 +25,7 @@ const double _displayMathScaleFactor = 1.3;
 /// Char code of '<', the start character of the HTML-like inline syntaxes
 /// ([BrSyntax], [USyntax]).
 const int _ltCharCode = 0x3C;
+const String _brTagPattern = r'</?br\s*/?>';
 
 /// Custom [m.InlineSyntax] that parses HTML line-break tags (`<br>`,
 /// `<br/>`, `<br />`, `</br>`) as hard line breaks.
@@ -44,7 +45,7 @@ class BrSyntax extends m.InlineSyntax {
           // Optional leading "/" for </br>, optional whitespace before an
           // optional self-closing "/". Case-insensitive: models also output
           // <BR> or <Br>.
-          r'</?br\s*/?>',
+          _brTagPattern,
           startCharacter: _ltCharCode,
           caseSensitive: false,
         );
@@ -2275,9 +2276,39 @@ int countOccurrences(String text, String lowerQuery) {
 ///
 /// Inline link/image destinations, math, and indented code are also removed
 /// because they render outside visited text nodes.
+///
+/// This flattened value is intended for display/order inspection. Search
+/// matching should use [searchableMarkdownTextNodes] or
+/// [countSearchableMarkdownOccurrences] so a query cannot span separate
+/// rendered text nodes.
 String stripSearchIrrelevantMarkdown(String text) {
+  return _searchableMarkdownTextBlocks(text)
+      .map((block) => block.join())
+      .join('\n\n');
+}
+
+/// Returns the searchable text nodes in display order, preserving boundaries
+/// where the Markdown renderer creates separate text nodes.
+List<String> searchableMarkdownTextNodes(String text) =>
+    _searchableMarkdownTextBlocks(text).expand((block) => block).toList();
+
+/// Counts matches separately in each searchable Markdown text node, matching
+/// the render-time generator's behavior when a query would cross node edges.
+int countSearchableMarkdownOccurrences(String text, String lowerQuery) {
+  var count = 0;
+  for (final node in searchableMarkdownTextNodes(text)) {
+    count += countOccurrences(node, lowerQuery);
+  }
+  return count;
+}
+
+List<List<String>> _searchableMarkdownTextBlocks(String text) {
   final normalized = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+  final nodeBoundary = _searchNodeBoundaryFor(normalized);
   final lines = normalized.split('\n');
+  final linkReferences = normalized.contains('[')
+      ? (m.Document(encodeHtml: false)..parseLines(lines)).linkReferences
+      : const <String, m.LinkReference>{};
   final kept = <String>[];
   var inFence = false;
   var inIndentedCode = false;
@@ -2294,6 +2325,8 @@ String stripSearchIrrelevantMarkdown(String text) {
     final withoutQuotes = _stripAllBlockquoteMarkers(trimmed);
     final quoteDepth = _blockquoteMarkerDepth(line);
     final contentLine = _stripAllBlockquoteMarkers(line);
+    final listContentLine = _stripAllListItemPrefixes(contentLine);
+    final visibleLine = _stripAtxHeadingMarkers(listContentLine);
     final isBlank = contentLine.trim().isEmpty;
     final isIndented = m.CodeBlockSyntax().pattern.hasMatch(contentLine);
     final startsQuoteContext =
@@ -2321,9 +2354,18 @@ String stripSearchIrrelevantMarkdown(String text) {
         if (isIndented && (inIndentedCode || previousLineIsBlank)) {
           inIndentedCode = true;
           kept.add('');
+        } else if (_isLinkReferenceDefinitionLine(visibleLine)) {
+          if (!isBlank) inIndentedCode = false;
+          kept.add('');
+        } else if (_isSetextHeadingUnderlineLine(lines, lineIndex)) {
+          if (!isBlank) inIndentedCode = false;
+          kept.add('');
+        } else if (_thematicBreakLine.hasMatch(visibleLine)) {
+          if (!isBlank) inIndentedCode = false;
+          kept.add('');
         } else {
           if (!isBlank) inIndentedCode = false;
-          kept.add(line);
+          kept.add(visibleLine);
         }
       }
     }
@@ -2355,7 +2397,10 @@ String stripSearchIrrelevantMarkdown(String text) {
   // literal text too, so search and rendering stay consistent.
   final paragraphs = withoutFences.split('\n\n');
   final inlineStripped = paragraphs.map((paragraph) {
-    final withoutLinkDestinations = _stripLinkDestinations(paragraph);
+    final withoutLinkDestinations = _stripLinkDestinations(
+      paragraph,
+      nodeBoundary,
+    );
     final buffer = StringBuffer();
     var last = 0;
     for (final match in _codeSpanPattern.allMatches(
@@ -2365,13 +2410,130 @@ String stripSearchIrrelevantMarkdown(String text) {
         continue;
       }
       buffer.write(withoutLinkDestinations.substring(last, match.start));
+      buffer.write(nodeBoundary);
       last = match.end;
     }
     buffer.write(withoutLinkDestinations.substring(last));
     return buffer.toString();
   }).join('\n\n');
-  final withoutDisplayMath = inlineStripped.replaceAll(_displayMathPattern, '');
-  return withoutDisplayMath.split('\n\n').map(_stripInlineMath).join('\n\n');
+  final withoutDisplayMath = inlineStripped.replaceAll(
+    _displayMathPattern,
+    nodeBoundary,
+  );
+  return withoutDisplayMath
+      .split('\n\n')
+      .map((paragraph) => _stripInlineMath(paragraph, nodeBoundary))
+      .map(
+        (paragraph) =>
+            _renderedInlineTextNodes(paragraph, nodeBoundary, linkReferences),
+      )
+      .toList(growable: false);
+}
+
+bool _isLinkReferenceDefinitionLine(String line) {
+  if (!m.LinkReferenceDefinitionSyntax().pattern.hasMatch(line)) return false;
+  final document = m.Document(encodeHtml: false)..parseLines([line]);
+  return document.linkReferences.isNotEmpty;
+}
+
+String _stripAllListItemPrefixes(String line) {
+  var current = line;
+  while (true) {
+    final stripped = _stripListItemPrefix(current).line;
+    if (stripped == current) return current;
+    current = stripped;
+  }
+}
+
+bool _isSetextHeadingUnderlineLine(List<String> lines, int lineIndex) {
+  if (lineIndex == 0) return false;
+  final line = _stripAtxHeadingMarkers(
+    _stripAllListItemPrefixes(_stripAllBlockquoteMarkers(lines[lineIndex])),
+  );
+  if (!m.SetextHeaderSyntax().pattern.hasMatch(line)) return false;
+  final previousLine = _stripAllListItemPrefixes(
+    _stripAllBlockquoteMarkers(lines[lineIndex - 1]),
+  );
+  return previousLine.trim().isNotEmpty &&
+      !_isParagraphBoundaryLine(previousLine, paragraphOpen: false) &&
+      _openingFence(previousLine) == null;
+}
+
+String _stripAtxHeadingMarkers(String line) {
+  final match = m.HeaderSyntax().pattern.firstMatch(line);
+  if (match == null) return line;
+  final matchedText = match[0]!;
+  final openingMarker = match[1]!;
+  final openingEnd = matchedText.indexOf(openingMarker) + openingMarker.length;
+  final closingMarker = match[2];
+  final contentEnd = closingMarker == null
+      ? matchedText.length
+      : matchedText.lastIndexOf(closingMarker);
+  return line.substring(openingEnd, contentEnd).trim();
+}
+
+String _searchNodeBoundaryFor(String text) {
+  // Choose a private-use character absent from the user's source so temporary
+  // separators cannot be mistaken for literal text.
+  for (var codePoint = 0xe000; codePoint <= 0xf8ff; codePoint++) {
+    final candidate = String.fromCharCode(codePoint);
+    if (!text.contains(candidate)) return candidate;
+  }
+  for (var codePoint = 0xf0000; codePoint <= 0xffffd; codePoint++) {
+    final candidate = String.fromCharCode(codePoint);
+    if (!text.contains(candidate)) return candidate;
+  }
+  return '\u{10fffd}';
+}
+
+/// Returns text nodes produced by Markdown's inline syntax, leaving literal
+/// punctuation searchable.
+List<String> _renderedInlineTextNodes(
+  String text,
+  String nodeBoundary,
+  Map<String, m.LinkReference> linkReferences,
+) {
+  // Link destinations, code spans and math have already been handled by the
+  // context-aware passes above. Parse only text-formatting syntax here; split
+  // around temporary markers to preserve rendered text-node boundaries.
+  final document = m.Document(
+    encodeHtml: false,
+    withDefaultInlineSyntaxes: false,
+    inlineSyntaxes: [
+      USyntax(),
+      BrSyntax(),
+      m.EscapeSyntax(),
+      m.DecodeHtmlSyntax(),
+      m.LinkSyntax(),
+      m.ImageSyntax(),
+      m.EmailAutolinkSyntax(),
+      m.AutolinkSyntax(),
+      m.EmphasisSyntax.asterisk(),
+      m.EmphasisSyntax.underscore(),
+      m.StrikethroughSyntax(),
+    ],
+  );
+  document.linkReferences.addAll(linkReferences);
+  final nodes = document.parseInline(text);
+  final result = <String>[];
+
+  void appendText(m.Node node) {
+    if (node is m.Text) {
+      result.addAll(
+        node.text.split(nodeBoundary).where((part) => part.isNotEmpty),
+      );
+    } else if (node is m.Element) {
+      if (node.tag == 'img') return;
+      for (final child in node.children ?? const <m.Node>[]) {
+        appendText(child);
+      }
+    }
+  }
+
+  for (final node in nodes) {
+    appendText(node);
+  }
+  return result;
 }
 
 /// The markdown parser's inline code pattern (see `CodeSyntax`): a run of
@@ -2382,7 +2544,7 @@ final RegExp _codeSpanPattern = RegExp(r'(`+(?!`))((?:.|\n)*?[^`])\1(?!`)');
 /// Display math (`$$...$$`) pattern used by the search stripper.
 final RegExp _displayMathPattern = RegExp(r'\$\$[\s\S]*?\$\$');
 
-String _stripInlineMath(String text) {
+String _stripInlineMath(String text, String nodeBoundary) {
   final buffer = StringBuffer();
   var last = 0;
   for (final match in RegExp(LatexSyntax.latexPattern).allMatches(text)) {
@@ -2395,13 +2557,14 @@ String _stripInlineMath(String text) {
       continue;
     }
     buffer.write(text.substring(last, match.start));
+    buffer.write(nodeBoundary);
     last = match.end;
   }
   buffer.write(text.substring(last));
   return buffer.toString();
 }
 
-String _stripLinkDestinations(String text) {
+String _stripLinkDestinations(String text, String nodeBoundary) {
   final buffer = StringBuffer();
   final bracketOpeners = <int>[];
   final codeSpans = _codeSpanPattern.allMatches(text).where((match) {
@@ -2495,7 +2658,25 @@ String _stripLinkDestinations(String text) {
         continue;
       }
     }
-    buffer.write(text.substring(last, openParen));
+    if (linkOpener >= last) {
+      final isImage = linkOpener > 0 &&
+          text[linkOpener - 1] == '!' &&
+          !_hasEscapedBackslash(text, linkOpener - 1);
+      // Link punctuation and destinations are not rendered as text. Keep the
+      // link label so it can still be searched, but omit image alt text: the
+      // Markdown renderer produces an image widget rather than a text span.
+      buffer.write(text.substring(last, isImage ? linkOpener - 1 : linkOpener));
+      buffer.write(nodeBoundary);
+      if (!isImage) {
+        buffer.write(text.substring(linkOpener + 1, index));
+        buffer.write(nodeBoundary);
+      }
+    } else {
+      // Invalidly nested links can make an inner link consume part of the
+      // outer source range. Preserve that remaining literal syntax rather
+      // than slicing before the already-emitted content.
+      buffer.write(text.substring(last, openParen));
+    }
     last = destinationEnd;
     index = destinationEnd;
   }
@@ -2905,10 +3086,11 @@ MarkdownGenerator buildSearchMarkdownGenerator({
   final lowerQuery = _lowerSearchText(query);
   var counter = occurrenceOffset;
   return MarkdownGenerator(
-    inlineSyntaxList: [LatexSyntax(), BrSyntax()],
+    inlineSyntaxList: [LatexSyntax(), BrSyntax(), USyntax()],
     blockSyntaxList: [DisplayMathBlockSyntax()],
     generators: [
       latexGenerator,
+      uGenerator,
       // Inline/fenced code must not be counted or highlighted: the library's
       // CodeNode accepts (and discards) child text nodes, which would advance
       // the ordinal counter for content that can never be painted.

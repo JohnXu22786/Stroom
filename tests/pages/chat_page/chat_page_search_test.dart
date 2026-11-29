@@ -58,9 +58,7 @@ Widget _buildApp({
             .copyWith(textScaler: TextScaler.linear(textScale)),
         child: child!,
       ),
-      home: Scaffold(
-        body: ChatPage(initialSearchQuery: initialSearchQuery),
-      ),
+      home: Scaffold(body: ChatPage(initialSearchQuery: initialSearchQuery)),
     ),
   );
 }
@@ -83,10 +81,8 @@ Future<void> _pumpChat(
   if (chatTabVisibility != null) {
     app = ValueListenableBuilder<bool>(
       valueListenable: chatTabVisibility,
-      builder: (context, isVisible, child) => ChatTabVisibility(
-        isVisible: isVisible,
-        child: child!,
-      ),
+      builder: (context, isVisible, child) =>
+          ChatTabVisibility(isVisible: isVisible, child: child!),
       child: app,
     );
   }
@@ -149,8 +145,9 @@ void main() {
       ('MaterialIcons', 'MaterialIcons-Regular.otf'),
     ]) {
       final bytes = File('$fontDirectory/$fileName').readAsBytesSync();
-      await (FontLoader(family)
-            ..addFont(Future.value(ByteData.sublistView(bytes))))
+      await (FontLoader(
+        family,
+      )..addFont(Future.value(ByteData.sublistView(bytes))))
           .load();
     }
   });
@@ -162,45 +159,163 @@ void main() {
   });
 
   tearDown(() {
-    VisibilityDetectorController.instance.updateInterval =
-        const Duration(milliseconds: 500);
+    VisibilityDetectorController.instance.updateInterval = const Duration(
+      milliseconds: 500,
+    );
+  });
+
+  test('streaming Markdown counts custom breaks through recount paths', () {
+    for (final mode in ['count', 'append', 'live fragments']) {
+      // ignore: invalid_use_of_visible_for_testing_member
+      final counts = countStreamingMarkdownSearchForTesting(
+        initialText: 'foo',
+        appendedParts: ['<br>', ' and br'],
+        lowerQuery: 'br',
+        useAppendApi: mode == 'append',
+        useLiveFragmentsApi: mode == 'live fragments',
+      );
+      expect(counts, [0, 1]);
+    }
+  });
+
+  test('streaming Markdown recounts break tags split across appends', () {
+    for (final mode in ['count', 'append', 'live fragments']) {
+      // ignore: invalid_use_of_visible_for_testing_member
+      final counts = countStreamingMarkdownSearchForTesting(
+        initialText: 'foo',
+        appendedParts: ['<br', '>', ' and br'],
+        lowerQuery: 'br',
+        useAppendApi: mode == 'append',
+        useLiveFragmentsApi: mode == 'live fragments',
+      );
+      expect(counts, [1, 0, 1]);
+    }
+  });
+
+  test(
+    'streaming Markdown link counts omit destinations on every API path',
+    () {
+      for (final mode in ['count', 'append', 'live fragments']) {
+        // ignore: invalid_use_of_visible_for_testing_member
+        final counts = countStreamingMarkdownSearchForTesting(
+          initialText: 'plain ',
+          appendedParts: ['[term](https://example/term)'],
+          lowerQuery: 'term',
+          useAppendApi: mode == 'append',
+          useLiveFragmentsApi: mode == 'live fragments',
+        );
+        expect(counts, [1]);
+      }
+    },
+  );
+
+  test(
+    'streaming Markdown recounts completed HTML entities on every API path',
+    () {
+      for (final mode in ['count', 'append', 'live fragments']) {
+        // ignore: invalid_use_of_visible_for_testing_member
+        final counts = countStreamingMarkdownSearchForTesting(
+          initialText: 'plain ',
+          appendedParts: ['&am', 'p;'],
+          lowerQuery: '&a',
+          useAppendApi: mode == 'append',
+          useLiveFragmentsApi: mode == 'live fragments',
+        );
+        expect(counts, [1, 0]);
+      }
+    },
+  );
+
+  test('streaming Markdown omits block markers on every API path', () {
+    for (final mode in ['count', 'append', 'live fragments']) {
+      for (final (markdown, query) in [
+        ('# heading', '#'),
+        ('> quote', '>'),
+        ('- item', '-'),
+        ('- - item', '-'),
+        ('Heading\n===', '='),
+      ]) {
+        // ignore: invalid_use_of_visible_for_testing_member
+        final counts = countStreamingMarkdownSearchForTesting(
+          initialText: 'visible\n',
+          appendedParts: [markdown],
+          lowerQuery: query,
+          useAppendApi: mode == 'append',
+          useLiveFragmentsApi: mode == 'live fragments',
+        );
+        expect(counts, [0]);
+      }
+    }
+  });
+
+  test('streaming counts append to the last visible node after markup', () {
+    for (final mode in ['count', 'append', 'live fragments']) {
+      // ignore: invalid_use_of_visible_for_testing_member
+      final counts = countStreamingMarkdownSearchForTesting(
+        initialText: '**bold**',
+        appendedParts: ['x', 'boldx'],
+        lowerQuery: 'boldx',
+        useAppendApi: mode == 'append',
+        useLiveFragmentsApi: mode == 'live fragments',
+      );
+      expect(counts, [0, 1]);
+    }
+  });
+
+  test('streaming recounts ordered-list markers split across appends', () {
+    for (final mode in ['count', 'append', 'live fragments']) {
+      // ignore: invalid_use_of_visible_for_testing_member
+      final counts = countStreamingMarkdownSearchForTesting(
+        initialText: 'visible',
+        appendedParts: ['\n1', '.', ' item'],
+        lowerQuery: '1',
+        useAppendApi: mode == 'append',
+        useLiveFragmentsApi: mode == 'live fragments',
+      );
+      expect(counts, [1, 0, 0]);
+    }
   });
 
   group('ChatPage search keeps markdown and highlights matches', () {
-    testWidgets('current-search hint stays editable and exposes the full label',
-        (tester) async {
-      tester.view.physicalSize = const Size(640, 1280);
-      tester.view.devicePixelRatio = 2;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await _pumpChat(
-        tester,
-        messages: _messages(),
-        locale: const Locale('fr', 'FR'),
-        textScale: 2,
-      );
-      await tester.tap(find.byTooltip('Rechercher dans les messages'));
-      await tester.pump();
+    testWidgets(
+      'current-search hint stays editable and exposes the full label',
+      (tester) async {
+        tester.view.physicalSize = const Size(640, 1280);
+        tester.view.devicePixelRatio = 2;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await _pumpChat(
+          tester,
+          messages: _messages(),
+          locale: const Locale('fr', 'FR'),
+          textScale: 2,
+        );
+        await tester.tap(find.byTooltip('Rechercher dans les messages'));
+        await tester.pump();
 
-      final fieldFinder = find.byType(TextField).first;
-      final field = tester.widget<TextField>(fieldFinder);
-      final hint = field.decoration!.hint as ConstrainedText;
-      expect(hint.data, 'Rechercher dans cette conversation…');
-      expect(field.controller, isNotNull);
-      expect(tester.getSize(fieldFinder).height, greaterThan(32));
-      expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
-      expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
-      expect(find.byIcon(Icons.close), findsOneWidget);
-      expect(tester.getSemantics(find.byWidget(hint)).label,
-          'Rechercher dans cette conversation…');
+        final fieldFinder = find.byType(TextField).first;
+        final field = tester.widget<TextField>(fieldFinder);
+        final hint = field.decoration!.hint as ConstrainedText;
+        expect(hint.data, 'Rechercher dans cette conversation…');
+        expect(field.controller, isNotNull);
+        expect(tester.getSize(fieldFinder).height, greaterThan(32));
+        expect(find.byIcon(Icons.keyboard_arrow_up), findsOneWidget);
+        expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+        expect(find.byIcon(Icons.close), findsOneWidget);
+        expect(
+          tester.getSemantics(find.byWidget(hint)).label,
+          'Rechercher dans cette conversation…',
+        );
 
-      await tester.enterText(fieldFinder, 'requête');
-      await tester.pump();
-      expect(field.controller!.text, 'requête');
-    });
+        await tester.enterText(fieldFinder, 'requête');
+        await tester.pump();
+        expect(field.controller!.text, 'requête');
+      },
+    );
 
-    testWidgets('search field preserves 32 dp at 1x and grows at 2x',
-        (tester) async {
+    testWidgets('search field preserves 32 dp at 1x and grows at 2x', (
+      tester,
+    ) async {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       tester.view.physicalSize = const Size(800, 640);
@@ -291,8 +406,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('current-search hint resolves focused theme text style',
-        (tester) async {
+    testWidgets('current-search hint resolves focused theme text style', (
+      tester,
+    ) async {
       final theme = ThemeData(
         inputDecorationTheme: InputDecorationTheme(
           hintStyle: WidgetStateTextStyle.resolveWith(
@@ -315,8 +431,9 @@ void main() {
       expect(hint.style!.color, Colors.purple);
     });
 
-    testWidgets('search focus and hover do not rebuild the chat message list',
-        (tester) async {
+    testWidgets('search focus and hover do not rebuild the chat message list', (
+      tester,
+    ) async {
       await _pumpChat(tester, messages: _messages());
       await tester.tap(find.byIcon(Icons.search).first);
       await tester.pump();
@@ -343,8 +460,9 @@ void main() {
       await mouse.removePointer();
     });
 
-    testWidgets('search hint stops ticking while the chat tab is hidden',
-        (tester) async {
+    testWidgets('search hint stops ticking while the chat tab is hidden', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(640, 1280);
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.resetPhysicalSize);
@@ -370,8 +488,9 @@ void main() {
       expect(tester.getTopLeft(hintText), visiblePosition);
     });
 
-    testWidgets('German current-search hint keeps its full semantic label',
-        (tester) async {
+    testWidgets('German current-search hint keeps its full semantic label', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -389,13 +508,16 @@ void main() {
             widget is ConstrainedText &&
             widget.data == 'Dieses Gespräch durchsuchen …',
       );
-      expect(tester.widget<ConstrainedText>(hint).data,
-          'Dieses Gespräch durchsuchen …');
+      expect(
+        tester.widget<ConstrainedText>(hint).data,
+        'Dieses Gespräch durchsuchen …',
+      );
       expect(tester.getSemantics(hint).label, 'Dieses Gespräch durchsuchen …');
     });
 
-    testWidgets('global-search mode also constrains its localized hint',
-        (tester) async {
+    testWidgets('global-search mode also constrains its localized hint', (
+      tester,
+    ) async {
       await _pumpChat(
         tester,
         messages: _messages(),
@@ -407,16 +529,14 @@ void main() {
       await tester.pump();
 
       final chatPage = find.byType(ChatPage, skipOffstage: false).first;
-      final fieldFinder = find
-          .descendant(
-            of: chatPage,
-            matching: find.byType(TextField),
-          )
-          .first;
+      final fieldFinder =
+          find.descendant(of: chatPage, matching: find.byType(TextField)).first;
       final hint = tester.widget<TextField>(fieldFinder).decoration!.hint;
       expect(hint, isA<ConstrainedText>());
-      expect((hint! as ConstrainedText).data,
-          'Rechercher dans toutes les conversations…');
+      expect(
+        (hint! as ConstrainedText).data,
+        'Rechercher dans toutes les conversations…',
+      );
     });
 
     testWidgets('fitting search hint stays stationary', (tester) async {
@@ -438,26 +558,37 @@ void main() {
       );
 
       final hint = find.byType(ConstrainedText);
-      expect(find.descendant(of: hint, matching: find.byType(Transform)),
-          findsNothing);
+      expect(
+        find.descendant(of: hint, matching: find.byType(Transform)),
+        findsNothing,
+      );
     });
 
-    testWidgets('search does not flatten markdown into plain text',
-        (tester) async {
-      await _pumpChat(tester,
-          messages: _messages(), initialSearchQuery: 'term');
+    testWidgets('search does not flatten markdown into plain text', (
+      tester,
+    ) async {
+      await _pumpChat(
+        tester,
+        messages: _messages(),
+        initialSearchQuery: 'term',
+      );
 
       // Search bar is active.
       expect(find.text('搜索当前对话...'), findsOneWidget);
 
       // The markdown is still parsed: no literal asterisks anywhere.
-      expect(find.textContaining('**', findRichText: true), findsNothing,
-          reason: 'markdown must not be flattened to raw text during search');
+      expect(
+        find.textContaining('**', findRichText: true),
+        findsNothing,
+        reason: 'markdown must not be flattened to raw text during search',
+      );
 
       // The rendered text is the parsed markdown (bold/emphasis applied).
       expect(
-        find.textContaining('bold term here and em term too',
-            findRichText: true),
+        find.textContaining(
+          'bold term here and em term too',
+          findRichText: true,
+        ),
         findsOneWidget,
         reason: 'the parsed markdown text must still be rendered',
       );
@@ -467,34 +598,48 @@ void main() {
       expect(find.text('1/3'), findsOneWidget);
     });
 
-    testWidgets('up/down buttons move the current match counter',
-        (tester) async {
-      await _pumpChat(tester,
-          messages: _messages(), initialSearchQuery: 'term');
+    testWidgets('up/down buttons move the current match counter', (
+      tester,
+    ) async {
+      await _pumpChat(
+        tester,
+        messages: _messages(),
+        initialSearchQuery: 'term',
+      );
 
       expect(find.text('1/3'), findsOneWidget);
 
       await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
       await tester.pump();
       await tester.pump();
-      expect(find.text('2/3'), findsOneWidget,
-          reason: 'down button must advance to the second match');
+      expect(
+        find.text('2/3'),
+        findsOneWidget,
+        reason: 'down button must advance to the second match',
+      );
 
       await tester.tap(find.byIcon(Icons.keyboard_arrow_down));
       await tester.pump();
       await tester.pump();
-      expect(find.text('3/3'), findsOneWidget,
-          reason: 'down button must advance to the third match');
+      expect(
+        find.text('3/3'),
+        findsOneWidget,
+        reason: 'down button must advance to the third match',
+      );
 
       await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
       await tester.pump();
       await tester.pump();
-      expect(find.text('2/3'), findsOneWidget,
-          reason: 'up button must go back to the previous match');
+      expect(
+        find.text('2/3'),
+        findsOneWidget,
+        reason: 'up button must go back to the previous match',
+      );
     });
 
-    testWidgets('navigation loads older (unloaded) messages to reach a match',
-        (tester) async {
+    testWidgets('navigation loads older (unloaded) messages to reach a match', (
+      tester,
+    ) async {
       // 35 messages: only the last 20 are inserted into the chat controller
       // initially. The first match lives in message m0, which is unloaded.
       final messages = <ChatMessage>[
@@ -515,9 +660,12 @@ void main() {
       // Only one match (message 0), so the counter is 1/1 — and reaching it
       // must have pulled the older page into the controller.
       final chat = tester.widget<Chat>(find.byType(Chat));
-      expect(chat.chatController.messages.length, 35,
-          reason: 'scrolling to the first match must load the older '
-              'messages that contain it');
+      expect(
+        chat.chatController.messages.length,
+        35,
+        reason: 'scrolling to the first match must load the older '
+            'messages that contain it',
+      );
       expect(find.text('1/1'), findsOneWidget);
 
       // The observer-based scroll-to-message runs asynchronously (it scrolls
@@ -534,8 +682,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: 16));
         scrolledToMatch = tester.any(matchInChat);
       }
-      expect(scrolledToMatch, isTrue,
-          reason: 'navigation must scroll until the matched message is built');
+      expect(
+        scrolledToMatch,
+        isTrue,
+        reason: 'navigation must scroll until the matched message is built',
+      );
 
       // Let the observer finish its final alignment (it scrolls iteratively
       // and then animates to the target position) before measuring.
@@ -545,10 +696,16 @@ void main() {
 
       final bubbleRect = tester.getRect(matchInChat);
       final pageSize = tester.getSize(find.byType(ChatPage));
-      expect(bubbleRect.top, lessThan(pageSize.height),
-          reason: 'the matched message must be inside the viewport');
-      expect(bubbleRect.bottom, greaterThan(0),
-          reason: 'the matched message must be inside the viewport');
+      expect(
+        bubbleRect.top,
+        lessThan(pageSize.height),
+        reason: 'the matched message must be inside the viewport',
+      );
+      expect(
+        bubbleRect.bottom,
+        greaterThan(0),
+        reason: 'the matched message must be inside the viewport',
+      );
     });
   });
 }

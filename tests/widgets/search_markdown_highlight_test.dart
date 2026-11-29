@@ -83,6 +83,114 @@ void main() {
   });
 
   group('stripSearchIrrelevantMarkdown', () {
+    test('does not count emphasis delimiters as rendered asterisks', () {
+      const markdown = '**bold** and a literal * asterisk';
+      final stripped = stripSearchIrrelevantMarkdown(markdown);
+
+      expect(
+        countOccurrences(stripped, '*'),
+        1,
+        reason: 'emphasis markers are syntax, while the unmatched asterisk '
+            'is visible text',
+      );
+
+      final spans = _spansOf(
+        buildSearchMarkdownGenerator(
+          query: '*',
+          messageFirstMatchIndex: 0,
+          occurrenceOffset: 0,
+          currentMatchIndex: 0,
+        ),
+        markdown,
+      );
+      final highlights = spans.where(
+        (span) =>
+            span.style?.backgroundColor == Colors.yellow ||
+            span.style?.backgroundColor == Colors.orangeAccent,
+      );
+      expect(highlights.map((span) => span.text), ['*']);
+      expect(_plainText(spans), 'bold and a literal * asterisk');
+    });
+
+    test('does not count strikethrough delimiters as rendered tildes', () {
+      const markdown = '~~struck~~ and a literal ~ tilde';
+      final stripped = stripSearchIrrelevantMarkdown(markdown);
+
+      expect(
+        countOccurrences(stripped, '~'),
+        1,
+        reason: 'strikethrough markers are syntax, while the unmatched '
+            'tilde is visible text',
+      );
+
+      final spans = _spansOf(
+        buildSearchMarkdownGenerator(
+          query: '~',
+          messageFirstMatchIndex: 0,
+          occurrenceOffset: 0,
+          currentMatchIndex: 0,
+        ),
+        markdown,
+      );
+      final highlights = spans.where(
+        (span) =>
+            span.style?.backgroundColor == Colors.yellow ||
+            span.style?.backgroundColor == Colors.orangeAccent,
+      );
+      expect(highlights.map((span) => span.text), ['~']);
+      expect(_plainText(spans), 'struck and a literal ~ tilde');
+    });
+
+    test('does not match across separate rendered text nodes', () {
+      const markdown = 'foo**bar** and foobar';
+      final spans = _spansOf(
+        buildSearchMarkdownGenerator(
+          query: 'foobar',
+          messageFirstMatchIndex: 0,
+          occurrenceOffset: 0,
+          currentMatchIndex: 0,
+        ),
+        markdown,
+      );
+      final highlights = spans.where(
+        (span) =>
+            span.style?.backgroundColor == Colors.yellow ||
+            span.style?.backgroundColor == Colors.orangeAccent,
+      );
+
+      expect(
+        countSearchableMarkdownOccurrences(markdown, 'foobar'),
+        highlights.length,
+        reason: 'normalization must not create matches between text nodes',
+      );
+      expect(highlights.map((span) => span.text), ['foobar']);
+    });
+
+    test('does not count custom HTML line breaks as searchable text', () {
+      const markdown = 'foo<br>bar and literal br';
+      final spans = _spansOf(
+        buildSearchMarkdownGenerator(
+          query: 'br',
+          messageFirstMatchIndex: 0,
+          occurrenceOffset: 0,
+          currentMatchIndex: 0,
+        ),
+        markdown,
+      );
+      final highlights = spans.where(
+        (span) =>
+            span.style?.backgroundColor == Colors.yellow ||
+            span.style?.backgroundColor == Colors.orangeAccent,
+      );
+
+      expect(
+        countSearchableMarkdownOccurrences(markdown, 'br'),
+        highlights.length,
+        reason: 'the renderer turns <br> into a line break, not text',
+      );
+      expect(highlights.map((span) => span.text), ['br']);
+    });
+
     test('removes fenced code block content but keeps the line structure', () {
       final stripped = stripSearchIrrelevantMarkdown(
         '```\nterm\n```\nprose term',
@@ -192,7 +300,7 @@ void main() {
           '[spaced] (term) [invalid](visible term)';
       final stripped = stripSearchIrrelevantMarkdown(markdown);
       expect(countOccurrences(stripped, 'term'), 4);
-      expect(stripped, contains('[label]'));
+      expect(stripped, contains('label'));
       final spans = _spansOf(
         buildSearchMarkdownGenerator(
           query: 'term',
@@ -612,6 +720,71 @@ void main() {
       );
     });
 
+    test('search text follows rendered link and image nodes', () {
+      const markdown = '[label](https://hidden.example) '
+          '![alternate text](https://image.example) '
+          '<https://visible.example> literal [brackets] <angle>';
+      final nodes = searchableMarkdownTextNodes(markdown);
+      final renderedText = nodes.join();
+      expect(countOccurrences(renderedText, '['), 1);
+      expect(countOccurrences(renderedText, ']'), 1);
+      expect(countOccurrences(renderedText, '<'), 1);
+      expect(countOccurrences(renderedText, '>'), 1);
+      expect(countSearchableMarkdownOccurrences(markdown, 'label'), 1);
+      expect(countSearchableMarkdownOccurrences(markdown, 'alternate'), 0);
+      expect(countSearchableMarkdownOccurrences(markdown, 'visible'), 1);
+    });
+
+    test('does not match across hidden inline content or link nodes', () {
+      expect(countSearchableMarkdownOccurrences('foo`code`bar', 'foobar'), 0);
+      expect(countSearchableMarkdownOccurrences(r'foo$math$bar', 'foobar'), 0);
+      expect(
+        countSearchableMarkdownOccurrences('foo[label](https://x)bar', 'foob'),
+        0,
+      );
+    });
+
+    test('search text decodes HTML entities like the Markdown renderer', () {
+      const markdown = 'visible &amp; term';
+      expect(countSearchableMarkdownOccurrences(markdown, '&'), 1);
+      expect(countSearchableMarkdownOccurrences(markdown, 'amp'), 0);
+    });
+
+    test('search text treats underline tags as rendered formatting', () {
+      const markdown = '<u>underlined term</u>';
+      expect(countSearchableMarkdownOccurrences(markdown, 'term'), 1);
+      expect(countSearchableMarkdownOccurrences(markdown, '<u>'), 0);
+      expect(countSearchableMarkdownOccurrences(markdown, '</u>'), 0);
+    });
+
+    test(
+      'search text resolves reference links without counting definitions',
+      () {
+        const markdown =
+            '[ref]: https://hidden.example/term\n\n[visible term][ref]';
+        expect(countSearchableMarkdownOccurrences(markdown, 'term'), 1);
+        expect(countSearchableMarkdownOccurrences(markdown, 'hidden'), 0);
+        expect(countSearchableMarkdownOccurrences(markdown, 'ref'), 0);
+        expect(countSearchableMarkdownOccurrences(markdown, '['), 0);
+      },
+    );
+
+    test('search text omits block-level markers and keeps block text', () {
+      const markdown = '# Heading\n\n> Quoted\n\n- Bullet\n\n- - Nested bullet'
+          '\n\n---\n\nSetext heading\n===\na = b';
+      final nodes = searchableMarkdownTextNodes(markdown);
+      final renderedText = nodes.join();
+      expect(countOccurrences(renderedText, '#'), 0);
+      expect(countOccurrences(renderedText, '>'), 0);
+      expect(countOccurrences(renderedText, '-'), 0);
+      expect(countOccurrences(renderedText, '='), 1);
+      expect(countSearchableMarkdownOccurrences(markdown, 'heading'), 2);
+      expect(countSearchableMarkdownOccurrences(markdown, 'quoted'), 1);
+      expect(countSearchableMarkdownOccurrences(markdown, 'bullet'), 2);
+      expect(countSearchableMarkdownOccurrences(markdown, 'nested'), 1);
+      expect(countSearchableMarkdownOccurrences(markdown, 'setext'), 1);
+    });
+
     test('removes inline math content from search text', () {
       const markdown = r'formula $term + 1$ then visible term';
       final stripped = stripSearchIrrelevantMarkdown(markdown);
@@ -729,6 +902,27 @@ void main() {
       );
       expect(highlights.length, 2);
     });
+
+    test(
+      'search rendering applies the same underline syntax as normal text',
+      () {
+        final gen = buildSearchMarkdownGenerator(
+          query: 'term',
+          messageFirstMatchIndex: 0,
+          occurrenceOffset: 0,
+          currentMatchIndex: 0,
+        );
+        final spans = _spansOf(gen, '<u>underlined term</u>');
+        expect(_plainText(spans), 'underlined term');
+        expect(_plainText(spans), isNot(contains('<u>')));
+        final highlights = spans.where(
+          (span) =>
+              span.style?.backgroundColor == Colors.yellow ||
+              span.style?.backgroundColor == Colors.orangeAccent,
+        );
+        expect(highlights.length, 1);
+      },
+    );
 
     test('marks the occurrence matching the cursor as the current one', () {
       final gen = buildSearchMarkdownGenerator(
