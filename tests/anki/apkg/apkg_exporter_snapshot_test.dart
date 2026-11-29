@@ -141,7 +141,9 @@ Future<void> _expectConsistentExport(
     final exportedIds = (await exportedDb.query(
       'snapshot_state',
       orderBy: 'id',
-    )).map((row) => row['id']).toList();
+    ))
+        .map((row) => row['id'])
+        .toList();
     expect(
       exportedIds,
       anyOf([
@@ -153,7 +155,9 @@ Future<void> _expectConsistentExport(
       (await exportedDb.query(
         'snapshot_state_view',
         orderBy: 'id',
-      )).map((row) => row['id']).toList(),
+      ))
+          .map((row) => row['id'])
+          .toList(),
       exportedIds,
     );
     expect(
@@ -170,7 +174,8 @@ Future<void> _expectConsistentExport(
     expect(
       (await exportedDb.rawQuery(
         "SELECT seq FROM sqlite_sequence WHERE name = 'snapshot_state'",
-      )).single['seq'],
+      ))
+          .single['seq'],
       10,
     );
 

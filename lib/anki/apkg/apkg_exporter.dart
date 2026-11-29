@@ -174,9 +174,8 @@ class AnkiApkgExporter {
           WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'
           ORDER BY CASE type WHEN 'table' THEN 0 ELSE 1 END, rowid
         ''');
-        final tables = schemaRows
-            .where((row) => row['type'] == 'table')
-            .toList();
+        final tables =
+            schemaRows.where((row) => row['type'] == 'table').toList();
 
         await snapshotDb.execute('PRAGMA foreign_keys = OFF');
         await snapshotDb.transaction((snapshotTxn) async {
