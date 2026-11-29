@@ -549,6 +549,58 @@ void main() {
   });
 
   group('TTSCreatePage - model selector (OCR/ASR style)', () {
+    ProviderEntry entryWithDuplicateModelIds({
+      String providerBHost = 'https://b.test',
+    }) =>
+        ProviderEntry(
+          id: 'test_tts',
+          type: 'tts',
+          name: 'TTS供应商',
+          configs: [
+            ProviderConfigItem(
+              id: 'provider-a',
+              providerName: 'Provider A',
+              host: 'https://a.test',
+              models: [
+                ModelConfig(
+                  id: 'model-a',
+                  name: 'Shared',
+                  modelId: 'shared-model',
+                ),
+              ],
+            ),
+            ProviderConfigItem(
+              id: 'provider-b',
+              providerName: 'Provider B',
+              host: providerBHost,
+              models: [
+                ModelConfig(
+                  id: 'model-b',
+                  name: 'Shared',
+                  modelId: 'shared-model',
+                ),
+              ],
+            ),
+          ],
+        );
+
+    SynthesisTask retryTaskForProviderB() => SynthesisTask(
+          id: 'retry-provider-b',
+          title: 'Retry',
+          text: '文本',
+          providerConfig: ProviderConfigItem(
+            id: 'provider-b',
+            providerName: 'Provider B',
+            host: 'https://b.test',
+            key: 'provider-b-key',
+          ),
+          modelConfig: ModelConfig(
+            id: 'model-b',
+            name: 'Shared',
+            modelId: 'shared-model',
+          ),
+        );
+
     testWidgets(
       'loading state with a TTS entry does not refresh models during build',
       (tester) async {
@@ -668,6 +720,59 @@ void main() {
       expect(find.text('TTS-2 | OpenAI'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'retry with duplicate model IDs restores the original provider config',
+      (tester) async {
+        await tester.pumpWidget(
+          _buildTestApp(
+            entries: [entryWithDuplicateModelIds()],
+            retry: retryTaskForProviderB(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Shared | Provider B'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'provider refresh preserves the selected provider when model IDs collide',
+      (tester) async {
+        final notifier = ProviderEntriesNotifier();
+        notifier.state = ProviderEntriesState(
+          entries: [entryWithDuplicateModelIds()],
+        );
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              taskListProvider.overrideWith((ref) => TaskListNotifier(ref)),
+              providerEntriesProvider.overrideWith((ref) => notifier),
+            ],
+            child: MaterialApp(
+              locale: const Locale('zh', 'CN'),
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const TTSCreatePage(),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Shared | Provider A'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Shared | Provider B').last);
+        await tester.pumpAndSettle();
+
+        notifier.state = ProviderEntriesState(
+          entries: [
+            entryWithDuplicateModelIds(providerBHost: 'https://b-new.test'),
+          ],
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Shared | Provider B'), findsOneWidget);
+      },
+    );
 
     testWidgets('retry model survives the provider loading late (empty→models)',
         (

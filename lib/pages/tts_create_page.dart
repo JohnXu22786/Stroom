@@ -100,6 +100,10 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
   /// 重试任务的模型（否则会静默回退到第一个模型）。
   String? _retryModelId;
 
+  /// Stable identities keep duplicate remote model IDs distinct across providers.
+  String? _retryProviderConfigId;
+  String? _retryModelConfigId;
+
   /// 重试任务预设的 instruction 文本。_refreshModels 会在模型列表
   /// 刷新时清空输入框，需在首次刷新后重新恢复。
   String? _retryInstruction;
@@ -146,6 +150,8 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
     // 预设 modelConfig 和 customParams，等 _refreshModels 加载后自动匹配选中
     _modelConfig = task.modelConfig;
     _retryModelId = task.modelConfig.modelId;
+    _retryProviderConfigId = task.providerConfig.id;
+    _retryModelConfigId = task.modelConfig.id;
     // 语速/音量限制随模型变化，越界值会导致 Slider 断言失败
     _clampSpeedVolume(task.modelConfig);
     for (final p in task.modelConfig.customParams) {
@@ -229,20 +235,48 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
         }
       } else {
         // 如果之前选的模型在列表中，保留选择
+        final previousOption = _selectedModelIndex != null &&
+                _selectedModelIndex! < _availableModels.length
+            ? _availableModels[_selectedModelIndex!]
+            : null;
+        final previousProviderConfigId =
+            previousOption?.providerConfig.id ?? _retryProviderConfigId;
+        final previousModelConfigId =
+            previousOption?.config.id ?? _retryModelConfigId;
         final prevSelectedModelId = _modelConfig?.modelId;
         final prevModelId = _modelConfig?.modelId ?? _retryModelId;
-        final stillExists = prevModelId != null &&
-            allModels.any((o) => o.config.modelId == prevModelId);
-        if (!stillExists) {
+        var matchedIndex = -1;
+        if (previousProviderConfigId != null && previousModelConfigId != null) {
+          matchedIndex = allModels.indexWhere(
+            (o) =>
+                o.providerConfig.id == previousProviderConfigId &&
+                o.config.id == previousModelConfigId,
+          );
+        }
+        if (matchedIndex == -1 &&
+            previousProviderConfigId != null &&
+            prevModelId != null) {
+          matchedIndex = allModels.indexWhere(
+            (o) =>
+                o.providerConfig.id == previousProviderConfigId &&
+                o.config.modelId == prevModelId,
+          );
+        }
+        if (matchedIndex == -1 && previousModelConfigId != null) {
+          matchedIndex = allModels.indexWhere(
+            (o) => o.config.id == previousModelConfigId,
+          );
+        }
+        if (matchedIndex == -1 && prevModelId != null) {
+          matchedIndex =
+              allModels.indexWhere((o) => o.config.modelId == prevModelId);
+        }
+        if (matchedIndex == -1) {
           // 自动选中第一个模型（与 OCR/ASR 页面行为一致）
           _applyModelSelection(allModels.first, 0);
         } else {
-          final matched = allModels[allModels.indexWhere(
-            (o) => o.config.modelId == prevModelId,
-          )];
-          _selectedModelIndex = allModels.indexWhere(
-            (o) => o.config.modelId == prevModelId,
-          );
+          final matched = allModels[matchedIndex];
+          _selectedModelIndex = matchedIndex;
           _maxWordsLimit = matched.config.maxWordsPerRequest;
           // 始终采用 provider 的最新模型对象（含新增音色/更新的语速音量
           // 范围）——旧实现优先保留 _modelConfig 快照，同 ID 下新增的音色
@@ -265,6 +299,8 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
         }
         final retryInstruction = _retryInstruction;
         _retryModelId = null;
+        _retryProviderConfigId = null;
+        _retryModelConfigId = null;
         // 首次成功同步后不再保留重试指令：文本要么未经过清空（保留在
         // 输入框中），要么已在下方分支恢复 —— 避免后续模型列表变化时
         // 重新注入原始指令覆盖用户后续输入
@@ -281,7 +317,13 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
           _customParamHintStates.remove(k)?.dispose();
         }
         // 仅在选中模型确实发生变化时清空 instruction（重试恢复的除外）
-        if (_modelConfig?.modelId != prevSelectedModelId) {
+        if (_modelConfig?.modelId != prevSelectedModelId ||
+            _availableModels
+                    .elementAtOrNull(_selectedModelIndex ?? -1)
+                    ?.providerConfig
+                    .id !=
+                previousProviderConfigId ||
+            _modelConfig?.id != previousModelConfigId) {
           _instructionController.clear();
           if (retryInstruction != null) {
             _instructionController.text = retryInstruction;
