@@ -400,4 +400,75 @@ void main() {
       expect(await collection.revlog.listByCard(card.id), hasLength(1));
     },
   );
+
+  test('answering a new card with empty learning steps graduates safely',
+      () async {
+    final note = Note.createNew(
+      notetype_id: collection.col.modelList.first.id,
+      fields: ['front', 'back'],
+    );
+    await collection.notes.insert(note);
+    final card = Card.createNew(note_id: note.id, deck_id: 1);
+    await collection.cards.insert(card);
+    final scheduler = AnkiScheduler(
+      sm2: SM2Scheduler(learningSteps: const []),
+    );
+
+    await scheduler.answerCard(collection.col, collection.cards, card.id, 3);
+
+    final answered = (await collection.cards.get(card.id))!;
+    expect(answered.queue, CardQueue.review);
+    expect(answered.ctype, CardType.review);
+    expect(answered.interval, 1);
+    expect(await collection.revlog.listByCard(card.id), hasLength(1));
+  });
+
+  test('empty learning steps keep Again on a lapsed card safe', () async {
+    final note = Note.createNew(
+      notetype_id: collection.col.modelList.first.id,
+      fields: ['front', 'back'],
+    );
+    await collection.notes.insert(note);
+    final card = Card.createNew(note_id: note.id, deck_id: 1)
+      ..ctype = CardType.review
+      ..queue = CardQueue.review
+      ..interval = 10
+      ..reps = 2;
+    await collection.cards.insert(card);
+    final scheduler = AnkiScheduler(
+      sm2: SM2Scheduler(learningSteps: const []),
+    );
+
+    await scheduler.answerCard(collection.col, collection.cards, card.id, 1);
+    await scheduler.answerCard(collection.col, collection.cards, card.id, 1);
+    await scheduler.answerCard(collection.col, collection.cards, card.id, 3);
+
+    final answered = (await collection.cards.get(card.id))!;
+    expect(answered.queue, CardQueue.review);
+    expect(answered.ctype, CardType.review);
+    expect(answered.lapses, 1);
+    expect(await collection.revlog.listByCard(card.id), hasLength(3));
+  });
+
+  test('changing the input steps cannot empty a configured scheduler',
+      () async {
+    final note = Note.createNew(
+      notetype_id: collection.col.modelList.first.id,
+      fields: ['front', 'back'],
+    );
+    await collection.notes.insert(note);
+    final card = Card.createNew(note_id: note.id, deck_id: 1);
+    await collection.cards.insert(card);
+    final steps = [1];
+    final scheduler = AnkiScheduler(
+      sm2: SM2Scheduler(learningSteps: steps),
+    );
+    steps.clear();
+
+    await scheduler.answerCard(collection.col, collection.cards, card.id, 3);
+
+    final answered = (await collection.cards.get(card.id))!;
+    expect(answered.queue, CardQueue.review);
+    expect(await collection.revlog.listByCard(card.id), hasLength(1));
+  });
 }
