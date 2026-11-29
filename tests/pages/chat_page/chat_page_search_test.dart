@@ -208,6 +208,23 @@ void main() {
     },
   );
 
+  test(
+    'streaming Markdown recounts completed HTML entities on every API path',
+    () {
+      for (final mode in ['count', 'append', 'live fragments']) {
+        // ignore: invalid_use_of_visible_for_testing_member
+        final counts = countStreamingMarkdownSearchForTesting(
+          initialText: 'plain ',
+          appendedParts: ['&am', 'p;'],
+          lowerQuery: '&a',
+          useAppendApi: mode == 'append',
+          useLiveFragmentsApi: mode == 'live fragments',
+        );
+        expect(counts, [1, 0]);
+      }
+    },
+  );
+
   group('ChatPage search keeps markdown and highlights matches', () {
     testWidgets(
       'current-search hint stays editable and exposes the full label',

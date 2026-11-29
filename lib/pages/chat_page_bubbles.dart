@@ -204,7 +204,9 @@ class _StreamingSearchOccurrenceCount {
     }
 
     if (appendedLength > 0 && lowerQuery.isNotEmpty) {
-      if (appended.contains('\u03A3') || _hasMarkdownInlineSyntax(appended)) {
+      if (!_canAppendIncrementally ||
+          appended.contains('\u03A3') ||
+          _hasMarkdownInlineSyntax(appended)) {
         final text = fragments.join();
         final count = _recount(text, lowerQuery);
         _liveRawTextLength = liveTextLength;
@@ -270,6 +272,7 @@ class _StreamingSearchOccurrenceCount {
       text.contains('~') ||
       text.contains(r'\') ||
       text.contains(r'$') ||
+      text.contains('&') ||
       text.contains('[') ||
       text.contains(']') ||
       text.contains('<') ||
