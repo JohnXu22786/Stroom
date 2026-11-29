@@ -164,30 +164,49 @@ void main() {
   });
 
   test('streaming Markdown counts custom breaks through recount paths', () {
-    for (final useAppendApi in [false, true]) {
+    for (final mode in ['count', 'append', 'live fragments']) {
       // ignore: invalid_use_of_visible_for_testing_member
       final counts = countStreamingMarkdownSearchForTesting(
         initialText: 'foo',
         appendedParts: ['<br>', ' and br'],
         lowerQuery: 'br',
-        useAppendApi: useAppendApi,
+        useAppendApi: mode == 'append',
+        useLiveFragmentsApi: mode == 'live fragments',
       );
       expect(counts, [0, 1]);
     }
   });
 
   test('streaming Markdown recounts break tags split across appends', () {
-    for (final useAppendApi in [false, true]) {
+    for (final mode in ['count', 'append', 'live fragments']) {
       // ignore: invalid_use_of_visible_for_testing_member
       final counts = countStreamingMarkdownSearchForTesting(
         initialText: 'foo',
         appendedParts: ['<br', '>', ' and br'],
         lowerQuery: 'br',
-        useAppendApi: useAppendApi,
+        useAppendApi: mode == 'append',
+        useLiveFragmentsApi: mode == 'live fragments',
       );
       expect(counts, [1, 0, 1]);
     }
   });
+
+  test(
+    'streaming Markdown link counts omit destinations on every API path',
+    () {
+      for (final mode in ['count', 'append', 'live fragments']) {
+        // ignore: invalid_use_of_visible_for_testing_member
+        final counts = countStreamingMarkdownSearchForTesting(
+          initialText: 'plain ',
+          appendedParts: ['[term](https://example/term)'],
+          lowerQuery: 'term',
+          useAppendApi: mode == 'append',
+          useLiveFragmentsApi: mode == 'live fragments',
+        );
+        expect(counts, [1]);
+      }
+    },
+  );
 
   group('ChatPage search keeps markdown and highlights matches', () {
     testWidgets(

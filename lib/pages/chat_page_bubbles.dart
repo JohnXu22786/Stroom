@@ -21,6 +21,7 @@ List<int> countStreamingMarkdownSearchForTesting({
   required List<String> appendedParts,
   required String lowerQuery,
   required bool useAppendApi,
+  bool useLiveFragmentsApi = false,
 }) {
   final counter = _StreamingSearchOccurrenceCount();
   var text = initialText;
@@ -28,7 +29,9 @@ List<int> countStreamingMarkdownSearchForTesting({
   final counts = <int>[];
   for (final appended in appendedParts) {
     text += appended;
-    final count = useAppendApi
+    final count = useLiveFragmentsApi
+        ? counter.countLiveFragmentsFor([text], lowerQuery)
+        : useAppendApi
         ? counter.countForAppend(appended, text.length, lowerQuery) ??
               counter.countFor(text, lowerQuery)
         : counter.countFor(text, lowerQuery);
@@ -95,15 +98,7 @@ class _StreamingSearchOccurrenceCount {
       if (_textEndsWithCr && appended.startsWith('\n')) {
         appended = appended.substring(1);
       }
-      if (appended.contains('`') ||
-          appended.contains('*') ||
-          appended.contains('_') ||
-          appended.contains('~') ||
-          appended.contains(r'\') ||
-          appended.contains('<') ||
-          appended.contains('>') ||
-          appended.contains(r'$') ||
-          appended.contains('\u03A3')) {
+      if (_hasMarkdownInlineSyntax(appended) || appended.contains('\u03A3')) {
         return _recount(text, lowerQuery);
       }
       final normalizedAppended = appended
@@ -152,14 +147,7 @@ class _StreamingSearchOccurrenceCount {
       return _count;
     }
     if (!_canAppendIncrementally ||
-        appended.contains('`') ||
-        appended.contains('*') ||
-        appended.contains('_') ||
-        appended.contains('~') ||
-        appended.contains(r'\') ||
-        appended.contains('<') ||
-        appended.contains('>') ||
-        appended.contains(r'$') ||
+        _hasMarkdownInlineSyntax(appended) ||
         appended.contains('\u03A3')) {
       return null;
     }
@@ -216,7 +204,7 @@ class _StreamingSearchOccurrenceCount {
     }
 
     if (appendedLength > 0 && lowerQuery.isNotEmpty) {
-      if (appended.contains('\u03A3')) {
+      if (appended.contains('\u03A3') || _hasMarkdownInlineSyntax(appended)) {
         final text = fragments.join();
         final count = _recount(text, lowerQuery);
         _liveRawTextLength = liveTextLength;
@@ -276,10 +264,14 @@ class _StreamingSearchOccurrenceCount {
   }
 
   bool _hasMarkdownInlineSyntax(String text) =>
+      text.contains('`') ||
       text.contains('*') ||
       text.contains('_') ||
       text.contains('~') ||
       text.contains(r'\') ||
+      text.contains(r'$') ||
+      text.contains('[') ||
+      text.contains(']') ||
       text.contains('<') ||
       text.contains('>');
 
