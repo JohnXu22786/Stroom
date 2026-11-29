@@ -25,6 +25,9 @@ class AnkiApkgExporter {
     @visibleForTesting Future<void> Function(File, List<int>)? writeBytes,
     @visibleForTesting DateTime Function()? clock,
     @visibleForTesting Future<void> Function(Database, String)? vacuumInto,
+    @visibleForTesting
+    Future<List<Map<String, Object?>>> Function(DatabaseExecutor, String)?
+        tableXInfo,
   }) async {
     final docsDir = await getApplicationDocumentsDirectory();
     final src = dbPath ?? p.join(docsDir.path, 'collection.anki2');
@@ -57,7 +60,11 @@ class AnkiApkgExporter {
         } catch (_) {
           final partialSnapshot = File(snapshotPath);
           if (await partialSnapshot.exists()) await partialSnapshot.delete();
-          await _copySqliteSnapshot(sourceDb, snapshotPath);
+          await _copySqliteSnapshot(
+            sourceDb,
+            snapshotPath,
+            tableXInfo: tableXInfo,
+          );
         }
       } finally {
         await sourceDb.close();
@@ -160,8 +167,10 @@ class AnkiApkgExporter {
   /// platform's SQLite predates `VACUUM INTO`.
   static Future<void> _copySqliteSnapshot(
     Database sourceDb,
-    String snapshotPath,
-  ) async {
+    String snapshotPath, {
+    Future<List<Map<String, Object?>>> Function(DatabaseExecutor, String)?
+        tableXInfo,
+  }) async {
     final snapshotDb = await openDatabase(snapshotPath, singleInstance: false);
     try {
       await sourceDb.transaction((sourceTxn) async {
@@ -189,7 +198,22 @@ class AnkiApkgExporter {
             final columnInfo = await sourceTxn.rawQuery(
               'PRAGMA table_info($quotedName)',
             );
-            final columnNames = columnInfo
+            List<Map<String, Object?>> extendedColumnInfo;
+            try {
+              extendedColumnInfo = await (tableXInfo ??
+                  (txn, tableName) =>
+                      txn.rawQuery('PRAGMA table_xinfo($tableName)'))(
+                sourceTxn,
+                quotedName,
+              );
+            } catch (_) {
+              extendedColumnInfo = [];
+            }
+            final columnNames =
+                (extendedColumnInfo.isEmpty ? columnInfo : extendedColumnInfo)
+                    .map((column) => (column['name'] as String).toLowerCase())
+                    .toSet();
+            final insertableColumnNames = columnInfo
                 .map((column) => (column['name'] as String).toLowerCase())
                 .toSet();
             final primaryKeyColumns = columnInfo
@@ -234,7 +258,8 @@ class AnkiApkgExporter {
             for (final row in rows) {
               final values = Map<String, Object?>.fromEntries(
                 row.entries.where(
-                  (entry) => columnNames.contains(entry.key.toLowerCase()),
+                  (entry) =>
+                      insertableColumnNames.contains(entry.key.toLowerCase()),
                 ),
               );
               if (rowIdColumn != null) {

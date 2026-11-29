@@ -100,7 +100,7 @@ void main() {
           await db.execute('''
             CREATE TABLE snapshot_generated (
               source_value INTEGER NOT NULL,
-              generated_value INTEGER GENERATED ALWAYS AS (source_value * 2) STORED
+              stroom_snapshot_rowid INTEGER GENERATED ALWAYS AS (source_value * 2) STORED
             )
           ''');
           await db.execute('PRAGMA user_version = 42');
@@ -164,6 +164,12 @@ void main() {
         dbPath: dbPath,
         vacuumInto: (_, _) async {
           throw UnsupportedError('Simulate SQLite without VACUUM INTO');
+        },
+        tableXInfo: (txn, tableName) {
+          if (tableName.contains('snapshot_generated')) {
+            return txn.rawQuery('PRAGMA table_xinfo($tableName)');
+          }
+          return Future.value(<Map<String, Object?>>[]);
         },
       );
 
@@ -254,7 +260,7 @@ Future<void> _expectConsistentExport(
       ],
     );
     expect(await exportedDb.query('snapshot_generated'), [
-      {'source_value': 6, 'generated_value': 12},
+      {'source_value': 6, 'stroom_snapshot_rowid': 12},
     ]);
     expect(
       (await exportedDb.rawQuery('PRAGMA index_list(snapshot_state)'))
