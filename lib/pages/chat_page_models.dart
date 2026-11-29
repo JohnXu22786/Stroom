@@ -47,9 +47,13 @@ extension _ChatPageModelsExt on _ChatPageState {
         try {
           final prefs = await SharedPreferences.getInstance();
           if (!mounted) return;
-          setState(
-            () => _savedModelOrder = prefs.getStringList('model_order'),
-          );
+          final savedIdentityOrder =
+              prefs.getStringList('model_order_identities');
+          final savedOrder = prefs.getStringList('model_order');
+          setState(() {
+            _savedModelOrder = savedOrder;
+            _savedModelIdentityOrder = savedIdentityOrder;
+          });
         } catch (e) {
           debugPrint('_navigateToProviderConfig reload order failed: $e');
         }
@@ -75,9 +79,25 @@ extension _ChatPageModelsExt on _ChatPageState {
   /// The display name is not unique, so each saved occurrence consumes only
   /// one matching model and duplicate labels keep their configured order.
   List<AvailableModel> _orderedAvailableModels(
-    ProviderEntriesState entriesState,
-  ) {
+    ProviderEntriesState entriesState, {
+    List<String>? identityOrder,
+  }) {
     final remaining = _adapter.availableModels(entriesState).toList();
+    final savedIdentities = identityOrder ?? _savedModelIdentityOrder;
+    if (savedIdentities != null && savedIdentities.isNotEmpty) {
+      final ordered = <AvailableModel>[];
+      for (final identity in savedIdentities) {
+        final index = remaining.indexWhere(
+          (model) => _modelSettingsKey(model) == identity,
+        );
+        if (index >= 0) ordered.add(remaining.removeAt(index));
+      }
+      if (ordered.isNotEmpty) {
+        ordered.addAll(remaining);
+        return ordered;
+      }
+    }
+
     final savedOrder = _savedModelOrder;
     if (savedOrder == null || savedOrder.isEmpty) return remaining;
 
@@ -155,12 +175,32 @@ extension _ChatPageModelsExt on _ChatPageState {
 
   /// Called when models are reordered by drag-and-drop in the model panel.
   void _onModelsReordered(List<String> reordered) {
-    setState(() => _savedModelOrder = reordered);
+    setState(() {
+      _savedModelOrder = reordered;
+      // Keep the visible selection attached to the adapter's model identity,
+      // not to its old display-order index. Config/model indexes distinguish
+      // entries even when their display names are duplicated.
+      _recalculateSelectedModelIndex();
+    });
     SharedPreferences.getInstance().then((prefs) {
       try {
         prefs.setStringList('model_order', reordered);
       } catch (e) {
         debugPrint('_onModelsReordered failed: $e');
+      }
+    });
+  }
+
+  void _onModelIdentitiesReordered(List<String> reorderedIdentities) {
+    setState(() {
+      _savedModelIdentityOrder = reorderedIdentities;
+      _recalculateSelectedModelIndex();
+    });
+    SharedPreferences.getInstance().then((prefs) {
+      try {
+        prefs.setStringList('model_order_identities', reorderedIdentities);
+      } catch (e) {
+        debugPrint('_onModelIdentitiesReordered failed: $e');
       }
     });
   }
@@ -269,9 +309,11 @@ extension _ChatPageModelsExt on _ChatPageState {
     // Restore saved model order (drag-sort persistence) first,
     // so model names resolve correctly.
     final savedOrder = prefs.getStringList('model_order');
+    final savedIdentityOrder = prefs.getStringList('model_order_identities');
     if (savedOrder != null && savedOrder.isNotEmpty) {
       setState(() {
         _savedModelOrder = savedOrder;
+        _savedModelIdentityOrder = savedIdentityOrder;
       });
     }
 
@@ -519,6 +561,7 @@ extension _ChatPageModelsExt on _ChatPageState {
       onModelSelected: _onModelSelected,
       onModelIdentitySelected: _onModelIdentitySelected,
       onModelsReordered: _onModelsReordered,
+      onModelIdentitiesReordered: _onModelIdentitiesReordered,
       reasoningParams: _adapter.reasoningParams,
       customParams: _adapter.customParams,
       editingMessageId: _editingMessageId,

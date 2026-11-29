@@ -831,6 +831,53 @@ void main() {
       expect(modelTileTitles(tester), ['model-2', 'model-1']);
     });
 
+    testWidgets('duplicate-name reorder persists the model identity order', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'model_order': [
+          'Shared | TestProvider',
+          'Other | TestProvider',
+          'Shared | TestProvider',
+        ],
+      });
+      await tester.pumpDetailPage(
+        models: [
+          ModelConfig(name: 'Shared', modelId: 'id-a'),
+          ModelConfig(name: 'Other', modelId: 'id-b'),
+          ModelConfig(name: 'Shared', modelId: 'id-c'),
+        ],
+      );
+      await tester.pumpAndSettle();
+
+      expect(modelTileTitles(tester), ['Shared', 'Other', 'Shared']);
+      var listView = tester.widget<ReorderableListView>(
+        find.byType(ReorderableListView),
+      );
+      listView.onReorderItem?.call(2, 0);
+      await tester.pumpAndSettle();
+      listView = tester.widget<ReorderableListView>(
+        find.byType(ReorderableListView),
+      );
+      listView.onReorderItem?.call(1, 2);
+      await tester.pumpAndSettle();
+
+      // The duplicate labels make the name order identical to the original,
+      // while their stable identities have swapped positions.
+      expect(modelTileTitles(tester), ['Shared', 'Other', 'Shared']);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getStringList('model_order'), [
+        'Shared | TestProvider',
+        'Other | TestProvider',
+        'Shared | TestProvider',
+      ]);
+      expect(prefs.getStringList('model_order_identities'), [
+        '["TestProvider","id-c"]',
+        '["TestProvider","id-b"]',
+        '["TestProvider","id-a"]',
+      ]);
+    });
+
     testWidgets('non-llm pages keep the plain non-reorderable model list', (
       tester,
     ) async {
@@ -922,6 +969,12 @@ void main() {
         'B1 | ProviderB',
         'A1 | ProviderA',
         'B2 | ProviderB',
+      ]);
+      expect(prefs.getStringList('model_order_identities'), [
+        '["ProviderA","a2"]',
+        '["ProviderB","b1"]',
+        '["ProviderA","a1"]',
+        '["ProviderB","b2"]',
       ]);
     });
 

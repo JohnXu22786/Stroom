@@ -83,6 +83,148 @@ void main() {
   // ====================================================================
   group('Per-conversation model persistence', () {
     testWidgets(
+      'reordering preserves selected model identity and its settings after panel rebuild',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              conversationsProvider.overrideWith((ref) {
+                final notifier = ConversationsNotifier(ref);
+                notifier.state = [
+                  Conversation(
+                    id: 'conv-a',
+                    title: '话题A',
+                    createdAt: DateTime(2026, 1, 1),
+                    updatedAt: DateTime(2026, 1, 1),
+                    messages: [],
+                    assistantId: null,
+                    lastUsedModelName: 'beta | OpenAI',
+                    lastUsedModelId: 'model-b',
+                    lastUsedProviderName: 'OpenAI',
+                  ),
+                ];
+                return notifier;
+              }),
+              activeConversationIdProvider.overrideWith((ref) => 'conv-a'),
+              providerEntriesProvider.overrideWith((ref) {
+                final notifier = ProviderEntriesNotifier();
+                notifier.state = ProviderEntriesState(
+                  entries: [
+                    ProviderEntry(
+                      id: 'test_llm',
+                      type: 'llm',
+                      name: 'LLM供应商',
+                      configs: [
+                        ProviderConfigItem(
+                          providerName: 'OpenAI',
+                          host: 'https://api.openai.com/v1',
+                          key: 'test-key',
+                          models: [
+                            ModelConfig(name: 'shared', modelId: 'model-a'),
+                            ModelConfig(name: 'beta', modelId: 'model-b'),
+                            ModelConfig(name: 'shared', modelId: 'model-c'),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                );
+                return notifier;
+              }),
+            ],
+            child: const MaterialApp(
+              locale: Locale('zh', 'CN'),
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: [
+                AppLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              home: ChatPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('beta | OpenAI'), findsOneWidget);
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(ChatPage)),
+        );
+        container.read(reasoningEnabledProvider.notifier).state = true;
+        container.read(reasoningEffortProvider.notifier).state = 'high';
+        expect(container.read(reasoningEnabledProvider), isTrue);
+        expect(container.read(reasoningEffortProvider), 'high');
+
+        await tester.tap(find.text('beta | OpenAI'));
+        await tester.pumpAndSettle();
+        final modelList = tester.widget<ReorderableListView>(
+          find.byType(ReorderableListView),
+        );
+        // Swap the same-label entries around the selected model. The names
+        // alone cannot represent this order; their stable IDs can.
+        modelList.onReorderItem?.call(0, 2);
+        await tester.pumpAndSettle();
+
+        // Closing and reopening rebuilds the panel from the persisted order.
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
+        expect(find.text('beta | OpenAI'), findsOneWidget);
+        expect(container.read(reasoningEnabledProvider), isTrue);
+        expect(container.read(reasoningEffortProvider), 'high');
+        container.read(reasoningEffortProvider.notifier).state = 'low';
+        await tester.pumpAndSettle();
+        final prefs = await SharedPreferences.getInstance();
+        final settings = jsonDecode(
+          prefs.getString('per_model_chat_settings')!,
+        ) as Map<String, dynamic>;
+        expect(settings['["OpenAI","model-b"]']['reasoningEffort'], 'low');
+        expect(settings, isNot(contains('["OpenAI","model-c"]')));
+        expect(
+          prefs.getStringList('model_order_identities'),
+          [
+            '["OpenAI","model-b"]',
+            '["OpenAI","model-c"]',
+            '["OpenAI","model-a"]',
+          ],
+        );
+
+        await tester.tap(find.text('beta | OpenAI'));
+        await tester.pumpAndSettle();
+        final selectedCheck = tester.getRect(find.byIcon(Icons.check));
+        final betaRow = tester.getRect(find.text('beta | OpenAI').last);
+        expect(selectedCheck.center.dy, closeTo(betaRow.center.dy, 20));
+
+        final conv = container.read(conversationsProvider).single;
+        expect(conv.lastUsedModelId, 'model-b');
+        expect(conv.lastUsedProviderName, 'OpenAI');
+
+        // The first duplicate after reordering is model-c. Selecting it must
+        // still resolve through its ID rather than its shared display name.
+        final rows = find.descendant(
+          of: find.byType(ReorderableListView),
+          matching: find.byType(ListTile),
+        );
+        await tester.tap(rows.at(1));
+        await tester.pumpAndSettle();
+        expect(
+          container.read(conversationsProvider).single.lastUsedModelId,
+          'model-c',
+        );
+        container.read(reasoningEffortProvider.notifier).state = 'low';
+        await tester.pumpAndSettle();
+        final updatedSettings = jsonDecode(
+          prefs.getString('per_model_chat_settings')!,
+        ) as Map<String, dynamic>;
+        expect(
+          updatedSettings['["OpenAI","model-c"]']['reasoningEffort'],
+          'low',
+        );
+      },
+    );
+
+    testWidgets(
         'selecting the second model with a duplicate label persists its identity',
         (tester) async {
       SharedPreferences.setMockInitialValues({});
