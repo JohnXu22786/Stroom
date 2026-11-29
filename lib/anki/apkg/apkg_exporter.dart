@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
+import 'package:sqflite/sqflite.dart';
 
 import 'apkg_result.dart';
 
@@ -23,6 +24,7 @@ class AnkiApkgExporter {
     String? dbPath,
     @visibleForTesting Future<void> Function(File, List<int>)? writeBytes,
     @visibleForTesting DateTime Function()? clock,
+    @visibleForTesting Future<void> Function(Database, String)? vacuumInto,
   }) async {
     final docsDir = await getApplicationDocumentsDirectory();
     final src = dbPath ?? p.join(docsDir.path, 'collection.anki2');
@@ -37,16 +39,46 @@ class AnkiApkgExporter {
       throw AnkiApkgException.targetDatabaseMissing(src);
     }
 
+    // SQLite must make the copy so committed WAL pages and active transactions
+    // are handled using the database's locking and snapshot semantics.
+    Directory? snapshotDir;
+    late final List<int> dbBytes;
+    try {
+      snapshotDir = await Directory.systemTemp.createTemp(
+        'stroom_anki_snapshot_',
+      );
+      final snapshotPath = p.join(snapshotDir.path, 'collection.anki2');
+      final sourceDb = await openDatabase(src, singleInstance: false);
+      try {
+        try {
+          await (vacuumInto ??
+              (db, path) =>
+                  db.execute('VACUUM INTO ?', [path]))(sourceDb, snapshotPath);
+        } catch (_) {
+          final partialSnapshot = File(snapshotPath);
+          if (await partialSnapshot.exists()) await partialSnapshot.delete();
+          await _copySqliteSnapshot(sourceDb, snapshotPath);
+        }
+      } finally {
+        await sourceDb.close();
+      }
+      dbBytes = await File(snapshotPath).readAsBytes();
+    } catch (_) {
+      throw AnkiApkgException.unexpectedError(src);
+    } finally {
+      if (snapshotDir != null) {
+        try {
+          await snapshotDir.delete(recursive: true);
+        } catch (_) {
+          // Preserve the export result if temporary snapshot cleanup fails.
+        }
+      }
+    }
+
     // Build the ZIP archive
     final archive = Archive();
 
     // 1. Add collection.anki2
-    late final List<int> dbBytes;
-    try {
-      dbBytes = File(src).readAsBytesSync();
-    } catch (_) {
-      throw AnkiApkgException.unexpectedError(src);
-    }
     archive.addFile(ArchiveFile('collection.anki2', dbBytes.length, dbBytes));
 
     // 2. Add media map (empty for now — no media support)
@@ -55,14 +87,12 @@ class AnkiApkgExporter {
     archive.addFile(ArchiveFile('media', mediaBytes.length, mediaBytes));
 
     // 3. Compress as ZIP
-    List<int>? encoded;
+    late final List<int> encoded;
     try {
       encoded = ZipEncoder().encode(archive);
     } catch (_) {
       throw AnkiApkgException.unexpectedError(src);
     }
-    if (encoded == null) throw AnkiApkgException.exportFailed(src);
-
     // Write to downloads directory
     final dlDir = await getApplicationDocumentsDirectory();
     final timestamp = (clock ?? DateTime.now)().toIso8601String().replaceAll(
@@ -124,5 +154,71 @@ class AnkiApkgExporter {
     }
 
     return outPath;
+  }
+
+  /// Copies schema and rows within one SQLite read transaction when the
+  /// platform's SQLite predates `VACUUM INTO`.
+  static Future<void> _copySqliteSnapshot(
+    Database sourceDb,
+    String snapshotPath,
+  ) async {
+    final snapshotDb = await openDatabase(snapshotPath, singleInstance: false);
+    try {
+      await sourceDb.transaction((sourceTxn) async {
+        final userVersion = await sourceTxn.rawQuery('PRAGMA user_version');
+        final version = (userVersion.single['user_version'] as num).toInt();
+        await snapshotDb.execute('PRAGMA user_version = $version');
+        final schemaRows = await sourceTxn.rawQuery('''
+          SELECT type, name, sql
+          FROM sqlite_master
+          WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'
+          ORDER BY CASE type WHEN 'table' THEN 0 ELSE 1 END, rowid
+        ''');
+        final tables = schemaRows
+            .where((row) => row['type'] == 'table')
+            .toList();
+
+        await snapshotDb.execute('PRAGMA foreign_keys = OFF');
+        await snapshotDb.transaction((snapshotTxn) async {
+          for (final table in tables) {
+            await snapshotTxn.execute(table['sql'] as String);
+          }
+          for (final table in tables) {
+            final name = table['name'] as String;
+            final quotedName = '"${name.replaceAll('"', '""')}"';
+            final rows = await sourceTxn.rawQuery('SELECT * FROM $quotedName');
+            for (final row in rows) {
+              await snapshotTxn.insert(name, Map<String, Object?>.from(row));
+            }
+          }
+          for (final object in schemaRows.where(
+            (row) => row['type'] != 'table',
+          )) {
+            await snapshotTxn.execute(object['sql'] as String);
+          }
+
+          final hasSequence = await sourceTxn.rawQuery(
+            "SELECT 1 FROM sqlite_master WHERE name = 'sqlite_sequence' LIMIT 1",
+          );
+          if (hasSequence.isNotEmpty) {
+            final sequenceRows = await sourceTxn.rawQuery(
+              'SELECT name, seq FROM sqlite_sequence',
+            );
+            for (final row in sequenceRows) {
+              await snapshotTxn.rawDelete(
+                'DELETE FROM sqlite_sequence WHERE name = ?',
+                [row['name']],
+              );
+              await snapshotTxn.rawInsert(
+                'INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)',
+                [row['name'], row['seq']],
+              );
+            }
+          }
+        });
+      });
+    } finally {
+      await snapshotDb.close();
+    }
   }
 }

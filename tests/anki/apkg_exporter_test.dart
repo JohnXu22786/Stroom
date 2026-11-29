@@ -5,6 +5,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:sqflite/sqflite.dart' as sqflite;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:stroom/anki/apkg/apkg_exporter.dart';
 import 'package:stroom/anki/apkg/apkg_result.dart';
 
@@ -20,6 +22,11 @@ class _Documents extends PathProviderPlatform {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  setUpAll(() {
+    sqfliteFfiInit();
+    sqflite.databaseFactory = databaseFactoryFfi;
+  });
+
   test(
     'same-timestamp exports reserve distinct paths without replacing earlier bytes',
     () async {
@@ -31,16 +38,14 @@ void main() {
         await directory.delete(recursive: true);
       });
 
-      final firstDatabase = File('${directory.path}/first.anki2');
-      final secondDatabase = File('${directory.path}/second.anki2');
-      await firstDatabase.writeAsBytes([1, 2, 3]);
-      await secondDatabase.writeAsBytes([4, 5, 6]);
+      final firstDatabase = await _createDatabase(directory.path, 'first');
+      final secondDatabase = await _createDatabase(directory.path, 'second');
       final fixedTimestamp = DateTime.utc(2025, 1, 2, 3, 4, 5);
       final firstWriterStarted = Completer<void>();
       final releaseFirstWriter = Completer<void>();
 
       final firstExport = AnkiApkgExporter.export(
-        dbPath: firstDatabase.path,
+        dbPath: firstDatabase,
         clock: () => fixedTimestamp,
         writeBytes: (file, bytes) async {
           firstWriterStarted.complete();
@@ -55,7 +60,7 @@ void main() {
       expect(await File(firstExpectedPath).exists(), isFalse);
 
       final secondPath = await AnkiApkgExporter.export(
-        dbPath: secondDatabase.path,
+        dbPath: secondDatabase,
         clock: () => fixedTimestamp,
       );
       final secondBytes = await File(secondPath).readAsBytes();
@@ -82,13 +87,12 @@ void main() {
         await directory.delete(recursive: true);
       });
 
-      final database = File('${directory.path}/collection.anki2');
-      await database.writeAsBytes([1, 2, 3]);
+      final database = await _createDatabase(directory.path, 'collection');
       File? attemptedWrite;
 
       await expectLater(
         AnkiApkgExporter.export(
-          dbPath: database.path,
+          dbPath: database,
           writeBytes: (file, _) async {
             attemptedWrite = file;
             await file.writeAsBytes([1, 2]);
@@ -109,4 +113,19 @@ void main() {
       );
     },
   );
+}
+
+Future<String> _createDatabase(String directory, String name) async {
+  final path = '$directory/$name.anki2';
+  final db = await sqflite.openDatabase(
+    path,
+    version: 1,
+    singleInstance: false,
+    onCreate: (db, _) async {
+      await db.execute('CREATE TABLE snapshot_state (value TEXT NOT NULL)');
+      await db.insert('snapshot_state', {'value': name});
+    },
+  );
+  await db.close();
+  return path;
 }
