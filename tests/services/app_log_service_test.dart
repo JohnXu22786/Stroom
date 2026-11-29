@@ -730,8 +730,7 @@ void main() {
   // ==================================================================
 
   group('AppLogService — concurrent flush guard', () {
-    test('concurrent flush callers await one follow-up write',
-        () async {
+    test('concurrent flush callers await one follow-up write', () async {
       final firstWrite = Completer<bool>();
       final secondWrite = Completer<bool>();
       var writeAttempts = 0;
