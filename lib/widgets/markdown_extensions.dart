@@ -2348,7 +2348,7 @@ List<List<String>> _searchableMarkdownTextBlocks(String text) {
     final withoutQuotes = _stripAllBlockquoteMarkers(trimmed);
     final quoteDepth = _blockquoteMarkerDepth(line);
     final contentLine = _stripAllBlockquoteMarkers(line);
-    final listContentLine = _stripListItemPrefix(contentLine).line;
+    final listContentLine = _stripAllListItemPrefixes(contentLine);
     final visibleLine = _stripAtxHeadingMarkers(listContentLine);
     final isBlank = contentLine.trim().isEmpty;
     final isIndented = m.CodeBlockSyntax().pattern.hasMatch(contentLine);
@@ -2463,15 +2463,24 @@ bool _isLinkReferenceDefinitionLine(String line) {
   return document.linkReferences.isNotEmpty;
 }
 
+String _stripAllListItemPrefixes(String line) {
+  var current = line;
+  while (true) {
+    final stripped = _stripListItemPrefix(current).line;
+    if (stripped == current) return current;
+    current = stripped;
+  }
+}
+
 bool _isSetextHeadingUnderlineLine(List<String> lines, int lineIndex) {
   if (lineIndex == 0) return false;
   final line = _stripAtxHeadingMarkers(
-    _stripListItemPrefix(_stripAllBlockquoteMarkers(lines[lineIndex])).line,
+    _stripAllListItemPrefixes(_stripAllBlockquoteMarkers(lines[lineIndex])),
   );
   if (!m.SetextHeaderSyntax().pattern.hasMatch(line)) return false;
-  final previousLine = _stripListItemPrefix(
+  final previousLine = _stripAllListItemPrefixes(
     _stripAllBlockquoteMarkers(lines[lineIndex - 1]),
-  ).line;
+  );
   return previousLine.trim().isNotEmpty &&
       !_isParagraphBoundaryLine(previousLine, paragraphOpen: false) &&
       _openingFence(previousLine) == null;

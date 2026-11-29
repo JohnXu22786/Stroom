@@ -776,7 +776,8 @@ void main() {
 
     test('search text omits block-level markers and keeps block text', () {
       const markdown =
-          '# Heading\n\n> Quoted\n\n- Bullet\n\n---\n\nSetext heading\n===\na = b';
+          '# Heading\n\n> Quoted\n\n- Bullet\n\n- - Nested bullet'
+          '\n\n---\n\nSetext heading\n===\na = b';
       final nodes = searchableMarkdownTextNodes(markdown);
       final renderedText = nodes.join();
       expect(countOccurrences(renderedText, '#'), 0);
@@ -785,7 +786,8 @@ void main() {
       expect(countOccurrences(renderedText, '='), 1);
       expect(countSearchableMarkdownOccurrences(markdown, 'heading'), 2);
       expect(countSearchableMarkdownOccurrences(markdown, 'quoted'), 1);
-      expect(countSearchableMarkdownOccurrences(markdown, 'bullet'), 1);
+      expect(countSearchableMarkdownOccurrences(markdown, 'bullet'), 2);
+      expect(countSearchableMarkdownOccurrences(markdown, 'nested'), 1);
       expect(countSearchableMarkdownOccurrences(markdown, 'setext'), 1);
     });
 
