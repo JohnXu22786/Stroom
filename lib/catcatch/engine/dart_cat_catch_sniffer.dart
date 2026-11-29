@@ -241,19 +241,82 @@ class DartCatCatchSniffer {
     required Map<String, String> headers,
     CancelToken? cancelToken,
   }) async {
-    final response = await _dio.get(
-      targetUrl,
-      options: Options(headers: headers),
-      cancelToken: cancelToken,
-    );
+    final isHls = ext == 'm3u8' || ext == 'm3u';
+    final masterUri = Uri.parse(targetUrl);
+    Map<String, String> headersForUrl(String url) {
+      final uri = Uri.tryParse(url);
+      if (uri == null ||
+          uri.scheme != masterUri.scheme ||
+          uri.host != masterUri.host ||
+          uri.port != masterUri.port) {
+        return const {};
+      }
+      return headers;
+    }
+
+    var playlistUrl = targetUrl;
+    late final Response<dynamic> response;
+    if (isHls) {
+      var requestUri = masterUri;
+      var redirectCount = 0;
+      const redirectStatuses = {301, 302, 303, 307, 308};
+      while (true) {
+        // Re-check headers on every hop to keep caller credentials origin-bound.
+        final currentResponse = await _dio.get(
+          requestUri.toString(),
+          options: Options(
+            headers: headersForUrl(requestUri.toString()),
+            followRedirects: false,
+            validateStatus: (status) =>
+                status != null &&
+                (status >= 200 && status < 300 ||
+                    redirectStatuses.contains(status)),
+          ),
+          cancelToken: cancelToken,
+        );
+        if (!redirectStatuses.contains(currentResponse.statusCode)) {
+          response = currentResponse;
+          playlistUrl = requestUri.toString();
+          break;
+        }
+
+        final location = currentResponse.headers.value('location');
+        if (location == null || redirectCount >= 5) {
+          throw DioException(
+            requestOptions: currentResponse.requestOptions,
+            response: currentResponse,
+            type: DioExceptionType.badResponse,
+            message: location == null
+                ? 'Playlist redirect did not include a location'
+                : 'Playlist redirect limit exceeded',
+          );
+        }
+        requestUri = requestUri.resolve(location);
+        redirectCount++;
+      }
+    } else {
+      response = await _dio.get(
+        targetUrl,
+        options: Options(headers: headers),
+        cancelToken: cancelToken,
+      );
+    }
     final content = response.data is String ? response.data as String : '';
 
     List<String> segments;
     double totalDuration = 0;
 
-    if (ext == 'm3u8' || ext == 'm3u') {
-      segments = await M3U8Parser.parsePlaylist(content, targetUrl);
-      final segDurations = await M3U8Parser.parseSegments(content, targetUrl);
+    if (isHls) {
+      segments = await M3U8Parser.parsePlaylist(
+        content,
+        playlistUrl,
+        headersForUrl: headersForUrl,
+      );
+      final segDurations = await M3U8Parser.parseSegments(
+        content,
+        playlistUrl,
+        headersForUrl: headersForUrl,
+      );
       totalDuration =
           segDurations.fold<double>(0, (sum, s) => sum + s.duration);
     } else if (ext == 'mpd') {
