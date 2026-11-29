@@ -2327,6 +2327,7 @@ int countSearchableMarkdownOccurrences(String text, String lowerQuery) {
 
 List<List<String>> _searchableMarkdownTextBlocks(String text) {
   final normalized = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+  final nodeBoundary = _searchNodeBoundaryFor(normalized);
   final lines = normalized.split('\n');
   final kept = <String>[];
   var inFence = false;
@@ -2407,7 +2408,10 @@ List<List<String>> _searchableMarkdownTextBlocks(String text) {
   final paragraphs = withoutFences.split('\n\n');
   final inlineStripped = paragraphs
       .map((paragraph) {
-        final withoutLinkDestinations = _stripLinkDestinations(paragraph);
+        final withoutLinkDestinations = _stripLinkDestinations(
+          paragraph,
+          nodeBoundary,
+        );
         final buffer = StringBuffer();
         var last = 0;
         for (final match in _codeSpanPattern.allMatches(
@@ -2418,26 +2422,44 @@ List<List<String>> _searchableMarkdownTextBlocks(String text) {
             continue;
           }
           buffer.write(withoutLinkDestinations.substring(last, match.start));
+          buffer.write(nodeBoundary);
           last = match.end;
         }
         buffer.write(withoutLinkDestinations.substring(last));
         return buffer.toString();
       })
       .join('\n\n');
-  final withoutDisplayMath = inlineStripped.replaceAll(_displayMathPattern, '');
+  final withoutDisplayMath = inlineStripped.replaceAll(
+    _displayMathPattern,
+    nodeBoundary,
+  );
   return withoutDisplayMath
       .split('\n\n')
-      .map(_stripInlineMath)
-      .map(_renderedInlineTextNodes)
+      .map((paragraph) => _stripInlineMath(paragraph, nodeBoundary))
+      .map((paragraph) => _renderedInlineTextNodes(paragraph, nodeBoundary))
       .toList(growable: false);
+}
+
+String _searchNodeBoundaryFor(String text) {
+  // Choose a private-use character absent from the user's source so temporary
+  // separators cannot be mistaken for literal text.
+  for (var codePoint = 0xe000; codePoint <= 0xf8ff; codePoint++) {
+    final candidate = String.fromCharCode(codePoint);
+    if (!text.contains(candidate)) return candidate;
+  }
+  for (var codePoint = 0xf0000; codePoint <= 0xffffd; codePoint++) {
+    final candidate = String.fromCharCode(codePoint);
+    if (!text.contains(candidate)) return candidate;
+  }
+  return '\u{10fffd}';
 }
 
 /// Returns text nodes produced by Markdown's escaping, emphasis and
 /// strikethrough syntax, leaving literal punctuation searchable.
-List<String> _renderedInlineTextNodes(String text) {
-  // Link destinations and code spans have already been handled by the
-  // context-aware passes above. Parse only text-formatting syntax here so
-  // removing code spans cannot accidentally join adjacent link syntax.
+List<String> _renderedInlineTextNodes(String text, String nodeBoundary) {
+  // Link destinations, code spans and math have already been handled by the
+  // context-aware passes above. Parse only text-formatting syntax here; split
+  // around temporary markers to preserve rendered text-node boundaries.
   final nodes = m.Document(
     encodeHtml: false,
     withDefaultInlineSyntaxes: false,
@@ -2455,7 +2477,9 @@ List<String> _renderedInlineTextNodes(String text) {
 
   void appendText(m.Node node) {
     if (node is m.Text) {
-      result.add(node.text);
+      result.addAll(
+        node.text.split(nodeBoundary).where((part) => part.isNotEmpty),
+      );
     } else if (node is m.Element) {
       for (final child in node.children ?? const <m.Node>[]) {
         appendText(child);
@@ -2477,7 +2501,7 @@ final RegExp _codeSpanPattern = RegExp(r'(`+(?!`))((?:.|\n)*?[^`])\1(?!`)');
 /// Display math (`$$...$$`) pattern used by the search stripper.
 final RegExp _displayMathPattern = RegExp(r'\$\$[\s\S]*?\$\$');
 
-String _stripInlineMath(String text) {
+String _stripInlineMath(String text, String nodeBoundary) {
   final buffer = StringBuffer();
   var last = 0;
   for (final match in RegExp(LatexSyntax.latexPattern).allMatches(text)) {
@@ -2490,13 +2514,14 @@ String _stripInlineMath(String text) {
       continue;
     }
     buffer.write(text.substring(last, match.start));
+    buffer.write(nodeBoundary);
     last = match.end;
   }
   buffer.write(text.substring(last));
   return buffer.toString();
 }
 
-String _stripLinkDestinations(String text) {
+String _stripLinkDestinations(String text, String nodeBoundary) {
   final buffer = StringBuffer();
   final bracketOpeners = <int>[];
   final codeSpans = _codeSpanPattern.allMatches(text).where((match) {
@@ -2599,7 +2624,11 @@ String _stripLinkDestinations(String text) {
       // link label so it can still be searched, but omit image alt text: the
       // Markdown renderer produces an image widget rather than a text span.
       buffer.write(text.substring(last, isImage ? linkOpener - 1 : linkOpener));
-      if (!isImage) buffer.write(text.substring(linkOpener + 1, index));
+      buffer.write(nodeBoundary);
+      if (!isImage) {
+        buffer.write(text.substring(linkOpener + 1, index));
+        buffer.write(nodeBoundary);
+      }
     } else {
       // Invalidly nested links can make an inner link consume part of the
       // outer source range. Preserve that remaining literal syntax rather

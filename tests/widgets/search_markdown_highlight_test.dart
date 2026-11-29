@@ -740,6 +740,15 @@ void main() {
       expect(countSearchableMarkdownOccurrences(markdown, 'visible'), 1);
     });
 
+    test('does not match across hidden inline content or link nodes', () {
+      expect(countSearchableMarkdownOccurrences('foo`code`bar', 'foobar'), 0);
+      expect(countSearchableMarkdownOccurrences(r'foo$math$bar', 'foobar'), 0);
+      expect(
+        countSearchableMarkdownOccurrences('foo[label](https://x)bar', 'foob'),
+        0,
+      );
+    });
+
     test('removes inline math content from search text', () {
       const markdown = r'formula $term + 1$ then visible term';
       final stripped = stripSearchIrrelevantMarkdown(markdown);
