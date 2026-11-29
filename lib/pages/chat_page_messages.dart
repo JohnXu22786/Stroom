@@ -15,8 +15,7 @@ extension _ChatPageMessagesExt on _ChatPageState {
       final prefs = await SharedPreferences.getInstance();
       if (!mounted) return;
       final savedOrder = prefs.getStringList('model_order');
-      final savedIdentityOrder =
-          prefs.getStringList('model_order_identities');
+      final savedIdentityOrder = prefs.getStringList('model_order_identities');
       if (savedOrder != null && savedOrder.isNotEmpty) {
         setState(() {
           _savedModelOrder = savedOrder;
