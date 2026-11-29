@@ -2588,7 +2588,22 @@ String _stripLinkDestinations(String text) {
         continue;
       }
     }
-    buffer.write(text.substring(last, openParen));
+    if (linkOpener >= last) {
+      final isImage =
+          linkOpener > 0 &&
+          text[linkOpener - 1] == '!' &&
+          !_hasEscapedBackslash(text, linkOpener - 1);
+      // Link punctuation and destinations are not rendered as text. Keep the
+      // link label so it can still be searched, but omit image alt text: the
+      // Markdown renderer produces an image widget rather than a text span.
+      buffer.write(text.substring(last, isImage ? linkOpener - 1 : linkOpener));
+      if (!isImage) buffer.write(text.substring(linkOpener + 1, index));
+    } else {
+      // Invalidly nested links can make an inner link consume part of the
+      // outer source range. Preserve that remaining literal syntax rather
+      // than slicing before the already-emitted content.
+      buffer.write(text.substring(last, openParen));
+    }
     last = destinationEnd;
     index = destinationEnd;
   }

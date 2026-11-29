@@ -304,7 +304,7 @@ void main() {
           '[spaced] (term) [invalid](visible term)';
       final stripped = stripSearchIrrelevantMarkdown(markdown);
       expect(countOccurrences(stripped, 'term'), 4);
-      expect(stripped, contains('[label]'));
+      expect(stripped, contains('label'));
       final spans = _spansOf(
         buildSearchMarkdownGenerator(
           query: 'term',
@@ -722,6 +722,18 @@ void main() {
         0,
         reason: 'a failed outer link must not hide a valid nested link',
       );
+    });
+
+    test('search text follows rendered link and image nodes', () {
+      const markdown =
+          '[label](https://hidden.example) '
+          '![alternate text](https://image.example) literal [brackets]';
+      final nodes = searchableMarkdownTextNodes(markdown);
+      final renderedText = nodes.join();
+      expect(countOccurrences(renderedText, '['), 1);
+      expect(countOccurrences(renderedText, ']'), 1);
+      expect(countSearchableMarkdownOccurrences(markdown, 'label'), 1);
+      expect(countSearchableMarkdownOccurrences(markdown, 'alternate'), 0);
     });
 
     test('removes inline math content from search text', () {
