@@ -460,8 +460,7 @@ class AnkiApkgImporter {
           final due = card['due'] as int;
           final originalDue = card['odue'] as int? ?? 0;
           final cardType = card['type'] as int;
-          final originalDueIsDayOrdinal =
-              originalDeckId > 0 &&
+          final originalDueIsDayOrdinal = originalDeckId > 0 &&
               cardType > 0 &&
               originalDue >= 0 &&
               originalDue <= 1000000000;

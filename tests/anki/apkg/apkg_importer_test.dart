@@ -483,7 +483,8 @@ void main() {
         await AnkiApkgImporter.import(packagePath);
 
         await collection.col.reload();
-        final importedCards = await collection.db.query('cards', orderBy: 'ord');
+        final importedCards =
+            await collection.db.query('cards', orderBy: 'ord');
         final reviewCard = importedCards.singleWhere(
           (card) => card['ord'] == 0,
         );
@@ -521,7 +522,8 @@ void main() {
 
         await collection.col.removeDeck(filteredDeck.id);
 
-        final restoredCards = await collection.db.query('cards', orderBy: 'ord');
+        final restoredCards =
+            await collection.db.query('cards', orderBy: 'ord');
         final restoredReviewCard = restoredCards.singleWhere(
           (card) => card['ord'] == 0,
         );
