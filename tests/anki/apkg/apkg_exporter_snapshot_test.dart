@@ -66,8 +66,43 @@ void main() {
             CREATE VIEW snapshot_state_view AS
             SELECT id, value FROM snapshot_state
           ''');
+          await db.execute('''
+            CREATE TABLE graves (
+              usn INTEGER NOT NULL,
+              oid INTEGER NOT NULL,
+              type INTEGER NOT NULL
+            )
+          ''');
+          await db.execute('''
+            CREATE TABLE snapshot_without_rowid (
+              key TEXT PRIMARY KEY,
+              value TEXT NOT NULL
+            ) WITHOUT ROWID
+          ''');
+          await db.execute('''
+            CREATE TABLE snapshot_shadowed_rowid (
+              rowid TEXT NOT NULL,
+              value TEXT NOT NULL
+            )
+          ''');
           await db.execute('PRAGMA user_version = 42');
           await db.insert('snapshot_state', {'id': 1, 'value': 'one'});
+          await db.rawInsert(
+            'INSERT INTO graves (rowid, usn, oid, type) VALUES (?, ?, ?, ?)',
+            [7, 1, 4, 0],
+          );
+          await db.rawInsert(
+            'INSERT INTO graves (rowid, usn, oid, type) VALUES (?, ?, ?, ?)',
+            [19, 2, 8, 1],
+          );
+          await db.insert('snapshot_without_rowid', {
+            'key': 'alpha',
+            'value': 'retained',
+          });
+          await db.insert('snapshot_shadowed_rowid', {
+            'rowid': 'shadowed',
+            'value': 'retained',
+          });
         },
       );
       addTearDown(writer.close);
@@ -159,6 +194,26 @@ Future<void> _expectConsistentExport(
           .map((row) => row['id'])
           .toList(),
       exportedIds,
+    );
+    expect(
+      await exportedDb.rawQuery(
+        'SELECT rowid, usn, oid, type FROM graves ORDER BY rowid',
+      ),
+      [
+        {'rowid': 7, 'usn': 1, 'oid': 4, 'type': 0},
+        {'rowid': 19, 'usn': 2, 'oid': 8, 'type': 1},
+      ],
+    );
+    expect(await exportedDb.query('snapshot_without_rowid'), [
+      {'key': 'alpha', 'value': 'retained'},
+    ]);
+    expect(
+      await exportedDb.rawQuery(
+        'SELECT _rowid_ AS hidden_row_id, rowid, value FROM snapshot_shadowed_rowid',
+      ),
+      [
+        {'hidden_row_id': 1, 'rowid': 'shadowed', 'value': 'retained'},
+      ],
     );
     expect(
       (await exportedDb.rawQuery('PRAGMA index_list(snapshot_state)'))

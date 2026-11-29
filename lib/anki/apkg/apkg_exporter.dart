@@ -184,10 +184,49 @@ class AnkiApkgExporter {
           }
           for (final table in tables) {
             final name = table['name'] as String;
+            final tableSql = table['sql'] as String;
             final quotedName = '"${name.replaceAll('"', '""')}"';
-            final rows = await sourceTxn.rawQuery('SELECT * FROM $quotedName');
+            final columnInfo = await sourceTxn.rawQuery(
+              'PRAGMA table_info($quotedName)',
+            );
+            final columnNames = columnInfo
+                .map((column) => (column['name'] as String).toLowerCase())
+                .toSet();
+            final primaryKeyColumns = columnInfo
+                .where((column) => (column['pk'] as num).toInt() > 0)
+                .toList();
+            final hasIntegerPrimaryKey = primaryKeyColumns.length == 1 &&
+                primaryKeyColumns.single['type'].toString().toUpperCase() ==
+                    'INTEGER';
+            final hasRowId = !RegExp(
+              r'\bWITHOUT\s+ROWID\b',
+              caseSensitive: false,
+            ).hasMatch(tableSql);
+            String? rowIdColumn;
+            if (hasRowId && !hasIntegerPrimaryKey) {
+              for (final alias in ['rowid', '_rowid_', 'oid']) {
+                if (!columnNames.contains(alias)) {
+                  rowIdColumn = alias;
+                  break;
+                }
+              }
+              if (rowIdColumn == null) {
+                throw StateError('Cannot preserve rowids in table $name');
+              }
+            }
+            final rowIdSelection = rowIdColumn == null
+                ? ''
+                : '$rowIdColumn AS stroom_snapshot_rowid, ';
+            final rows = await sourceTxn.rawQuery(
+              'SELECT $rowIdSelection* FROM $quotedName',
+            );
             for (final row in rows) {
-              await snapshotTxn.insert(name, Map<String, Object?>.from(row));
+              final values = Map<String, Object?>.from(row);
+              if (rowIdColumn != null) {
+                final rowId = values.remove('stroom_snapshot_rowid');
+                values[rowIdColumn] = rowId;
+              }
+              await snapshotTxn.insert(name, values);
             }
           }
           for (final object in schemaRows.where(
