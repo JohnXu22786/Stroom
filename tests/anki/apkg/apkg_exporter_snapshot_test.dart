@@ -85,6 +85,24 @@ void main() {
               value TEXT NOT NULL
             )
           ''');
+          await db.execute('''
+            CREATE TABLE snapshot_rowid_alias_collision (
+              stroom_snapshot_rowid INTEGER NOT NULL,
+              value TEXT NOT NULL
+            )
+          ''');
+          await db.execute('''
+            CREATE TABLE snapshot_desc_primary_key (
+              id INTEGER PRIMARY KEY DESC,
+              value TEXT NOT NULL
+            )
+          ''');
+          await db.execute('''
+            CREATE TABLE snapshot_generated (
+              source_value INTEGER NOT NULL,
+              generated_value INTEGER GENERATED ALWAYS AS (source_value * 2) STORED
+            )
+          ''');
           await db.execute('PRAGMA user_version = 42');
           await db.insert('snapshot_state', {'id': 1, 'value': 'one'});
           await db.rawInsert(
@@ -103,6 +121,15 @@ void main() {
             'rowid': 'shadowed',
             'value': 'retained',
           });
+          await db.insert('snapshot_rowid_alias_collision', {
+            'stroom_snapshot_rowid': 73,
+            'value': 'retained',
+          });
+          await db.rawInsert(
+            'INSERT INTO snapshot_desc_primary_key (rowid, id, value) VALUES (?, ?, ?)',
+            [23, 5, 'retained'],
+          );
+          await db.insert('snapshot_generated', {'source_value': 6});
         },
       );
       addTearDown(writer.close);
@@ -215,6 +242,20 @@ Future<void> _expectConsistentExport(
         {'hidden_row_id': 1, 'rowid': 'shadowed', 'value': 'retained'},
       ],
     );
+    expect(await exportedDb.query('snapshot_rowid_alias_collision'), [
+      {'stroom_snapshot_rowid': 73, 'value': 'retained'},
+    ]);
+    expect(
+      await exportedDb.rawQuery(
+        'SELECT rowid, id, value FROM snapshot_desc_primary_key',
+      ),
+      [
+        {'rowid': 23, 'id': 5, 'value': 'retained'},
+      ],
+    );
+    expect(await exportedDb.query('snapshot_generated'), [
+      {'source_value': 6, 'generated_value': 12},
+    ]);
     expect(
       (await exportedDb.rawQuery('PRAGMA index_list(snapshot_state)'))
           .any((index) => index['name'] == 'snapshot_state_value'),

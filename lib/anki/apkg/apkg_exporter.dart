@@ -202,8 +202,13 @@ class AnkiApkgExporter {
               r'\bWITHOUT\s+ROWID\b',
               caseSensitive: false,
             ).hasMatch(tableSql);
+            final integerPrimaryKeyAliasesRowId = hasIntegerPrimaryKey &&
+                !RegExp(
+                  r'\bINTEGER\s+PRIMARY\s+KEY\s+DESC\b',
+                  caseSensitive: false,
+                ).hasMatch(tableSql);
             String? rowIdColumn;
-            if (hasRowId && !hasIntegerPrimaryKey) {
+            if (hasRowId && !integerPrimaryKeyAliasesRowId) {
               for (final alias in ['rowid', '_rowid_', 'oid']) {
                 if (!columnNames.contains(alias)) {
                   rowIdColumn = alias;
@@ -214,17 +219,26 @@ class AnkiApkgExporter {
                 throw StateError('Cannot preserve rowids in table $name');
               }
             }
+            var rowIdResultColumn = 'stroom_snapshot_rowid';
+            var markerSuffix = 0;
+            while (columnNames.contains(rowIdResultColumn)) {
+              markerSuffix++;
+              rowIdResultColumn = 'stroom_snapshot_rowid_$markerSuffix';
+            }
             final rowIdSelection = rowIdColumn == null
                 ? ''
-                : '$rowIdColumn AS stroom_snapshot_rowid, ';
+                : '$rowIdColumn AS $rowIdResultColumn, ';
             final rows = await sourceTxn.rawQuery(
               'SELECT $rowIdSelection* FROM $quotedName',
             );
             for (final row in rows) {
-              final values = Map<String, Object?>.from(row);
+              final values = Map<String, Object?>.fromEntries(
+                row.entries.where(
+                  (entry) => columnNames.contains(entry.key.toLowerCase()),
+                ),
+              );
               if (rowIdColumn != null) {
-                final rowId = values.remove('stroom_snapshot_rowid');
-                values[rowIdColumn] = rowId;
+                values[rowIdColumn] = row[rowIdResultColumn];
               }
               await snapshotTxn.insert(name, values);
             }
