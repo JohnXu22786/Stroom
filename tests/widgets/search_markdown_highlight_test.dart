@@ -755,6 +755,13 @@ void main() {
       expect(countSearchableMarkdownOccurrences(markdown, 'amp'), 0);
     });
 
+    test('search text treats underline tags as rendered formatting', () {
+      const markdown = '<u>underlined term</u>';
+      expect(countSearchableMarkdownOccurrences(markdown, 'term'), 1);
+      expect(countSearchableMarkdownOccurrences(markdown, '<u>'), 0);
+      expect(countSearchableMarkdownOccurrences(markdown, '</u>'), 0);
+    });
+
     test('removes inline math content from search text', () {
       const markdown = r'formula $term + 1$ then visible term';
       final stripped = stripSearchIrrelevantMarkdown(markdown);

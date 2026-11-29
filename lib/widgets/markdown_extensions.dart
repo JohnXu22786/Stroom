@@ -2464,6 +2464,7 @@ List<String> _renderedInlineTextNodes(String text, String nodeBoundary) {
     encodeHtml: false,
     withDefaultInlineSyntaxes: false,
     inlineSyntaxes: [
+      USyntax(),
       BrSyntax(),
       m.EscapeSyntax(),
       m.DecodeHtmlSyntax(),
