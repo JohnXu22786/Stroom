@@ -117,6 +117,34 @@ Uint8List _joinChunks(List<Uint8List> chunks) {
 }
 
 void main() {
+  test('applies a string volume override to streamed PCM WAV output', () async {
+    final source = _wavWithSamples([1000, -2000, 12000, -16000]);
+    final provider = CustomTTSProvider(
+      baseUrl: 'https://tts.example.com/speech',
+      apiKey: 'test-key',
+      dio: Dio()..httpClientAdapter = _ChunkedAudioAdapter(source),
+    );
+
+    final streamed = await provider
+        .streamSynthesize('hello', params: {'volume': '0.5'}).toList();
+
+    expect(_wavSamples(_joinChunks(streamed)), [500, -1000, 6000, -8000]);
+  });
+
+  test('uses unity gain for an invalid string volume override', () async {
+    final source = _wavWithSamples([1000, -2000]);
+    final provider = CustomTTSProvider(
+      baseUrl: 'https://tts.example.com/speech',
+      apiKey: 'test-key',
+      dio: Dio()..httpClientAdapter = _ChunkedAudioAdapter(source),
+    );
+
+    final streamed = await provider
+        .streamSynthesize('hello', params: {'volume': 'loud'}).toList();
+
+    expect(_wavSamples(_joinChunks(streamed)), [1000, -2000]);
+  });
+
   test(
     'applies configured volume to PCM WAV output and preserves 1.0',
     () async {
