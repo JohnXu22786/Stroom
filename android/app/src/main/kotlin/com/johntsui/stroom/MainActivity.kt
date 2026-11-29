@@ -1461,36 +1461,34 @@ class MainActivity : FlutterActivity() {
         newName: String,
         result: MethodChannel.Result
     ) {
-        try {
-            val uri = Uri.parse(uriStr)
-            val treeDocument = DocumentFile.fromTreeUri(this, uri)
-            if (treeDocument == null) {
-                result.error("TREE_DOC_FAILED", "无法访问目录", null)
-                return
-            }
-            val backupDir = getOrCreateBackupDir(treeDocument)
-                ?: run {
-                    result.error("DIR_NOT_FOUND", "备份目录不存在", null)
-                    return
+        Thread {
+            try {
+                val uri = Uri.parse(uriStr)
+                val treeDocument = DocumentFile.fromTreeUri(this, uri)
+                if (treeDocument == null) {
+                    runOnUiThread { result.error("TREE_DOC_FAILED", "无法访问目录", null) }
+                    return@Thread
                 }
-
-            val file = backupDir.findFile(oldName)
-            SafRenameSource.withSource(
-                source = file,
-                onMissingSource = {
-                    result.error("RENAME_FAILED", "原文件不存在，无法重命名", null)
-                },
-                renameSource = { sourceFile ->
-                    val renamed = synchronized(backupSafWriteLock) {
-                        backupDir.findFile(newName) == null && sourceFile.renameTo(newName)
+                val backupDir = getOrCreateBackupDir(treeDocument)
+                    ?: run {
+                        runOnUiThread { result.error("DIR_NOT_FOUND", "备份目录不存在", null) }
+                        return@Thread
                     }
-                    if (renamed) {
-                        result.success(null)
-                    } else {
-                        // SAF 不支持直接重命名时，先完整写入并发布副本，再删除旧文件。
-                        val inputStream = contentResolver.openInputStream(sourceFile.uri)
-                        val bytes = inputStream?.use { stream -> stream.readBytes() }
-                        if (bytes != null) {
+
+                val file = backupDir.findFile(oldName)
+                SafRenameSource.withSource(
+                    source = file,
+                    onMissingSource = {
+                        runOnUiThread { result.error("RENAME_FAILED", "原文件不存在，无法重命名", null) }
+                    },
+                    renameSource = { sourceFile ->
+                        val renamed = synchronized(backupSafWriteLock) {
+                            backupDir.findFile(newName) == null && sourceFile.renameTo(newName)
+                        }
+                        if (renamed) {
+                            runOnUiThread { result.success(null) }
+                        } else {
+                            // SAF 不支持直接重命名时，流式写入并发布副本，再删除旧文件。
                             val stagedName = "$newName.tmp_${java.util.UUID.randomUUID()}"
                             var stagedFile: DocumentFile? = null
                             val renameOutcome = synchronized(backupSafWriteLock) {
@@ -1509,9 +1507,11 @@ class MainActivity : FlutterActivity() {
                                             openOutputStream = {
                                                 stagedFile?.let { contentResolver.openOutputStream(it.uri) }
                                             },
-                                            writePayload = { stream ->
-                                                stream.write(bytes)
-                                                stream.flush()
+                                            writePayload = { output ->
+                                                val input = contentResolver.openInputStream(sourceFile.uri)
+                                                    ?: throw java.io.IOException("无法读取原文件")
+                                                input.use { SafStreamCopy.copy(it, output) }
+                                                output.flush()
                                             },
                                             publish = {
                                                 backupDir.findFile(newName) == null &&
@@ -1533,29 +1533,31 @@ class MainActivity : FlutterActivity() {
                                 )
                             }
                             when (renameOutcome) {
-                                SafFallbackRename.Outcome.COMPLETE -> result.success(null)
-                                SafFallbackRename.Outcome.SOURCE_DELETE_FAILED -> result.error(
-                                    "RENAME_PARTIAL",
-                                    "新备份已保存为 $newName，但无法确认原文件 $oldName 已删除；" +
-                                        "请检查备份目录，并在确认新文件完整后手动删除旧文件。",
-                                    null,
-                                )
-                                SafFallbackRename.Outcome.PUBLISH_FAILED -> result.error(
-                                    "RENAME_FAILED",
-                                    "无法安全发布新文件，原有备份已保留",
-                                    null,
-                                )
+                                SafFallbackRename.Outcome.COMPLETE -> runOnUiThread { result.success(null) }
+                                SafFallbackRename.Outcome.SOURCE_DELETE_FAILED -> runOnUiThread {
+                                    result.error(
+                                        "RENAME_PARTIAL",
+                                        "新备份已保存为 $newName，但无法确认原文件 $oldName 已删除；" +
+                                            "请检查备份目录，并在确认新文件完整后手动删除旧文件。",
+                                        null,
+                                    )
+                                }
+                                SafFallbackRename.Outcome.PUBLISH_FAILED -> runOnUiThread {
+                                    result.error(
+                                        "RENAME_FAILED",
+                                        "无法安全发布新文件，原有备份已保留",
+                                        null,
+                                    )
+                                }
                             }
-                        } else {
-                            result.error("RENAME_FAILED", "无法读取原文件", null)
                         }
-                    }
-                },
-            )
-        } catch (e: Exception) {
-            Log.e(TAG, "SAF: 重命名文件失败", e)
-            result.error("RENAME_FAILED", "重命名失败: ${e.message}", null)
-        }
+                    },
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "SAF: 重命名文件失败", e)
+                runOnUiThread { result.error("RENAME_FAILED", "重命名失败: ${e.message}", null) }
+            }
+        }.start()
     }
 
     /// 列出 SAF 备份目录中的所有文件。
