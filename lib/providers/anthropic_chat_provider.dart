@@ -166,7 +166,10 @@ class AnthropicChatProvider extends BaseChatProvider {
       if (temperature != null && !thinking) 'temperature': temperature,
       'stream': stream,
       if (tools != null && tools.isNotEmpty) 'tools': tools,
-      if (extraParams != null) ...extraParams,
+      if (extraParams != null) ...{
+        for (final entry in extraParams.entries)
+          if (!thinking || entry.key != 'temperature') entry.key: entry.value,
+      },
     };
   }
 
