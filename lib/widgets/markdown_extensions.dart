@@ -2329,6 +2329,9 @@ List<List<String>> _searchableMarkdownTextBlocks(String text) {
   final normalized = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
   final nodeBoundary = _searchNodeBoundaryFor(normalized);
   final lines = normalized.split('\n');
+  final linkReferences = normalized.contains('[')
+      ? (m.Document(encodeHtml: false)..parseLines(lines)).linkReferences
+      : const <String, m.LinkReference>{};
   final kept = <String>[];
   var inFence = false;
   var inIndentedCode = false;
@@ -2372,6 +2375,9 @@ List<List<String>> _searchableMarkdownTextBlocks(String text) {
             startsQuoteContext;
         if (isIndented && (inIndentedCode || previousLineIsBlank)) {
           inIndentedCode = true;
+          kept.add('');
+        } else if (_isLinkReferenceDefinitionLine(withoutQuotes)) {
+          if (!isBlank) inIndentedCode = false;
           kept.add('');
         } else {
           if (!isBlank) inIndentedCode = false;
@@ -2436,8 +2442,17 @@ List<List<String>> _searchableMarkdownTextBlocks(String text) {
   return withoutDisplayMath
       .split('\n\n')
       .map((paragraph) => _stripInlineMath(paragraph, nodeBoundary))
-      .map((paragraph) => _renderedInlineTextNodes(paragraph, nodeBoundary))
+      .map(
+        (paragraph) =>
+            _renderedInlineTextNodes(paragraph, nodeBoundary, linkReferences),
+      )
       .toList(growable: false);
+}
+
+bool _isLinkReferenceDefinitionLine(String line) {
+  if (!m.LinkReferenceDefinitionSyntax().pattern.hasMatch(line)) return false;
+  final document = m.Document(encodeHtml: false)..parseLines([line]);
+  return document.linkReferences.isNotEmpty;
 }
 
 String _searchNodeBoundaryFor(String text) {
@@ -2454,13 +2469,17 @@ String _searchNodeBoundaryFor(String text) {
   return '\u{10fffd}';
 }
 
-/// Returns text nodes produced by Markdown's escaping, emphasis and
-/// strikethrough syntax, leaving literal punctuation searchable.
-List<String> _renderedInlineTextNodes(String text, String nodeBoundary) {
+/// Returns text nodes produced by Markdown's inline syntax, leaving literal
+/// punctuation searchable.
+List<String> _renderedInlineTextNodes(
+  String text,
+  String nodeBoundary,
+  Map<String, m.LinkReference> linkReferences,
+) {
   // Link destinations, code spans and math have already been handled by the
   // context-aware passes above. Parse only text-formatting syntax here; split
   // around temporary markers to preserve rendered text-node boundaries.
-  final nodes = m.Document(
+  final document = m.Document(
     encodeHtml: false,
     withDefaultInlineSyntaxes: false,
     inlineSyntaxes: [
@@ -2468,13 +2487,17 @@ List<String> _renderedInlineTextNodes(String text, String nodeBoundary) {
       BrSyntax(),
       m.EscapeSyntax(),
       m.DecodeHtmlSyntax(),
+      m.LinkSyntax(),
+      m.ImageSyntax(),
       m.EmailAutolinkSyntax(),
       m.AutolinkSyntax(),
       m.EmphasisSyntax.asterisk(),
       m.EmphasisSyntax.underscore(),
       m.StrikethroughSyntax(),
     ],
-  ).parseInline(text);
+  );
+  document.linkReferences.addAll(linkReferences);
+  final nodes = document.parseInline(text);
   final result = <String>[];
 
   void appendText(m.Node node) {
@@ -2483,6 +2506,7 @@ List<String> _renderedInlineTextNodes(String text, String nodeBoundary) {
         node.text.split(nodeBoundary).where((part) => part.isNotEmpty),
       );
     } else if (node is m.Element) {
+      if (node.tag == 'img') return;
       for (final child in node.children ?? const <m.Node>[]) {
         appendText(child);
       }

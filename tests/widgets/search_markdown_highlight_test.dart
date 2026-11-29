@@ -762,6 +762,18 @@ void main() {
       expect(countSearchableMarkdownOccurrences(markdown, '</u>'), 0);
     });
 
+    test(
+      'search text resolves reference links without counting definitions',
+      () {
+        const markdown =
+            '[ref]: https://hidden.example/term\n\n[visible term][ref]';
+        expect(countSearchableMarkdownOccurrences(markdown, 'term'), 1);
+        expect(countSearchableMarkdownOccurrences(markdown, 'hidden'), 0);
+        expect(countSearchableMarkdownOccurrences(markdown, 'ref'), 0);
+        expect(countSearchableMarkdownOccurrences(markdown, '['), 0);
+      },
+    );
+
     test('removes inline math content from search text', () {
       const markdown = r'formula $term + 1$ then visible term';
       final stripped = stripSearchIrrelevantMarkdown(markdown);
