@@ -749,6 +749,12 @@ void main() {
       );
     });
 
+    test('search text decodes HTML entities like the Markdown renderer', () {
+      const markdown = 'visible &amp; term';
+      expect(countSearchableMarkdownOccurrences(markdown, '&'), 1);
+      expect(countSearchableMarkdownOccurrences(markdown, 'amp'), 0);
+    });
+
     test('removes inline math content from search text', () {
       const markdown = r'formula $term + 1$ then visible term';
       final stripped = stripSearchIrrelevantMarkdown(markdown);
