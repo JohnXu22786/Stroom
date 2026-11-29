@@ -222,6 +222,37 @@ public class BootReceiverWakeLockTest {
         }
     }
 
+    @Test
+    public void startRequestRestartsEngineWhenServiceIsRunningWithoutDartIsolate() {
+        TestIsolateRecoveryService.dartEntrypointStarts = 0;
+        ServiceController<TestIsolateRecoveryService> controller = Robolectric
+                .buildService(TestIsolateRecoveryService.class)
+                .create();
+        TestIsolateRecoveryService service = controller.get();
+
+        try {
+            assertEquals("initial startup should launch the Dart entrypoint", 1, TestIsolateRecoveryService.dartEntrypointStarts);
+
+            // The Dart handler may not be registered yet when a start request arrives.
+            service.isRunning.set(true);
+            service.notImplementedHealthChecks = 1;
+            service.runService();
+            shadowOf(Looper.getMainLooper()).idleFor(250, TimeUnit.MILLISECONDS);
+            assertEquals("a responsive Dart isolate should keep its current entrypoint", 1, TestIsolateRecoveryService.dartEntrypointStarts);
+
+            // The Dart isolate has now exited and does not answer the health check.
+            service.respondToHealthCheck = false;
+            service.runService();
+            shadowOf(Looper.getMainLooper()).idleFor(5, TimeUnit.SECONDS);
+
+            assertEquals("a health-check timeout should launch a replacement Dart entrypoint", 2, TestIsolateRecoveryService.dartEntrypointStarts);
+            assertTrue("successful replacement startup should restore the running state", service.isRunning.get());
+        } finally {
+            new Config(service).setManuallyStopped(true);
+            controller.destroy();
+        }
+    }
+
     private static final class TestStartupRecoveryService extends BackgroundService {
         private static int engineCreationAttempts;
         private int stopRequests;
@@ -249,6 +280,45 @@ public class BootReceiverWakeLockTest {
         @Override
         protected void stopServiceAfterStartupFailure() {
             stopRequests++;
+        }
+    }
+
+    private static final class TestIsolateRecoveryService extends BackgroundService {
+        private static int dartEntrypointStarts;
+        private boolean respondToHealthCheck = true;
+        private int notImplementedHealthChecks;
+
+        @Override
+        protected String initializeFlutter() {
+            return "";
+        }
+
+        @Override
+        protected void checkDartIsolateHealth(io.flutter.plugin.common.MethodChannel.Result result) {
+            if (notImplementedHealthChecks > 0) {
+                notImplementedHealthChecks--;
+                result.notImplemented();
+                return;
+            }
+            if (!respondToHealthCheck) {
+                return;
+            }
+            result.success(null);
+        }
+
+        @Override
+        protected FlutterEngine createBackgroundEngine() {
+            return null;
+        }
+
+        @Override
+        protected void startDartEntrypoint(String appBundlePath, java.util.List<String> args) {
+            dartEntrypointStarts++;
+        }
+
+        @Override
+        protected void enqueueWatchdog() {
+            // Keep this test focused on the isolate recovery request.
         }
     }
 
