@@ -22,6 +22,7 @@ void showModelPanel({
   required ValueChanged<int> onModelSelected,
   ValueChanged<String>? onModelIdentitySelected,
   ValueChanged<List<String>>? onModelsReordered,
+  ValueChanged<List<String>>? onModelIdentitiesReordered,
 }) {
   var localSelectedIndex = selectedModelIndex;
   var localModels = List<String>.from(models);
@@ -51,6 +52,11 @@ void showModelPanel({
     }
 
     onModelsReordered?.call(List<String>.from(localModels));
+    if (localModelIdentities != null) {
+      onModelIdentitiesReordered?.call(
+        List<String>.from(localModelIdentities),
+      );
+    }
   }
 
   showModalBottomSheet(

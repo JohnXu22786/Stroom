@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,12 +54,16 @@ class _ProviderConfigDetailPageState
   /// 显示名的合并顺序）。对话页面模型选择面板与这里共享同一份顺序：
   /// 本页显示"去掉其它供应商后的剩余顺序"，拖动排序时写回全局顺序。
   List<String>? _savedModelOrder;
+  List<String>? _savedModelIdentityOrder;
 
   /// 模型显示名与聊天面板一致："模型名 | 供应商名"。
   String _modelDisplayName(ModelConfig model, String providerName) {
     return '${model.name.isNotEmpty ? model.name : model.modelId}'
         ' | $providerName';
   }
+
+  String _modelIdentity(ModelConfig model, String providerName) =>
+      jsonEncode([providerName, model.modelId]);
 
   /// 是否启用模型拖动排序（仅 LLM 已有配置：聊天面板的模型选择只展示
   /// LLM 模型，其它类型没有可同步的全局顺序，保持普通列表）。
@@ -70,6 +76,26 @@ class _ProviderConfigDetailPageState
     if (!_enableModelReorder) return models;
     final config = _config;
     if (config == null) return models;
+
+    final identities = _savedModelIdentityOrder;
+    if (identities != null && identities.isNotEmpty) {
+      final orderedIdentities = applySavedOrder(
+        models.map((m) => _modelIdentity(m, config.providerName)).toList(),
+        identities,
+      );
+      final remaining = List<ModelConfig>.of(models);
+      final ordered = <ModelConfig>[];
+      for (final identity in orderedIdentities) {
+        final i = remaining.indexWhere(
+          (m) => _modelIdentity(m, config.providerName) == identity,
+        );
+        if (i >= 0) ordered.add(remaining.removeAt(i));
+      }
+      ordered.addAll(remaining);
+      if (ordered.isNotEmpty && orderedIdentities.any(identities.contains)) {
+        return ordered;
+      }
+    }
 
     final names =
         models.map((m) => _modelDisplayName(m, config.providerName)).toList();
@@ -129,7 +155,11 @@ class _ProviderConfigDetailPageState
       // 若用户已在加载完成前拖动过（_savedModelOrder 已被拖动写入），
       // 不要用旧的持久化值覆盖内存中的新顺序。
       if (_savedModelOrder != null) return;
-      setState(() => _savedModelOrder = prefs.getStringList('model_order'));
+      setState(() {
+        _savedModelOrder = prefs.getStringList('model_order');
+        _savedModelIdentityOrder =
+            prefs.getStringList('model_order_identities');
+      });
     } catch (e) {
       debugPrint('Failed to load model_order: $e');
     }
@@ -676,10 +706,54 @@ class _ProviderConfigDetailPageState
       newProviderOrder: newThisOrder,
     );
 
-    setState(() => _savedModelOrder = newGlobal);
+    final allIdentities = <String>[];
+    if (llmEntry != null) {
+      for (final c in llmEntry.configs) {
+        for (final m in c.models) {
+          allIdentities.add(_modelIdentity(m, c.providerName));
+        }
+      }
+    }
+    final currentGlobalIdentities = <String>[];
+    final savedIdentities = _savedModelIdentityOrder;
+    if (savedIdentities != null && savedIdentities.isNotEmpty) {
+      currentGlobalIdentities.addAll(
+        applySavedOrder(allIdentities, savedIdentities),
+      );
+    } else {
+      final remainingNames = List<String>.of(allNames);
+      final remainingIdentities = List<String>.of(allIdentities);
+      for (final name in currentGlobal) {
+        final index = remainingNames.indexOf(name);
+        if (index >= 0) {
+          currentGlobalIdentities.add(remainingIdentities.removeAt(index));
+          remainingNames.removeAt(index);
+        }
+      }
+      currentGlobalIdentities.addAll(remainingIdentities);
+    }
+    final thisProviderIdentities = config.models
+        .map((m) => _modelIdentity(m, config.providerName))
+        .toSet();
+    final newProviderIdentityOrder =
+        reordered.map((m) => _modelIdentity(m, config.providerName)).toList();
+    final newGlobalIdentities = rebuildGlobalOrder(
+      currentGlobal: currentGlobalIdentities,
+      inProvider: thisProviderIdentities,
+      newProviderOrder: newProviderIdentityOrder,
+    );
+
+    setState(() {
+      _savedModelOrder = newGlobal;
+      _savedModelIdentityOrder = newGlobalIdentities;
+    });
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList('model_order', newGlobal);
+      await prefs.setStringList(
+        'model_order_identities',
+        newGlobalIdentities,
+      );
     } catch (e) {
       debugPrint('Failed to persist model_order: $e');
     }

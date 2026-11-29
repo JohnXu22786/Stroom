@@ -176,6 +176,9 @@ class _ChatPageState extends ConsumerState<ChatPage>
   /// Saved model display name order for drag-sort persistence.
   List<String>? _savedModelOrder;
 
+  /// Saved model identities preserve row order when display names repeat.
+  List<String>? _savedModelIdentityOrder;
+
   /// Tracks streaming state locally so dispose() can check it without
   /// calling ref.read() (which throws after the widget is marked disposed).
   bool _isStreamingActive = false;

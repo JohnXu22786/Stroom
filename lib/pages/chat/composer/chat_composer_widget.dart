@@ -68,6 +68,7 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
   /// 引用（恢复时重新读取编码）。
   final List<Attachment> initialDraftAttachments;
   final ValueChanged<List<String>>? onModelsReordered;
+  final ValueChanged<List<String>>? onModelIdentitiesReordered;
   final List<ReasoningParam> reasoningParams;
   final List<CustomParam> customParams;
 
@@ -125,6 +126,7 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     this.initialDraftText = '',
     this.initialDraftAttachments = const [],
     this.onModelsReordered,
+    this.onModelIdentitiesReordered,
     this.reasoningParams = const [],
     this.customParams = const [],
     this.editingMessageId,
