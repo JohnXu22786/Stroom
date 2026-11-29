@@ -45,7 +45,7 @@ public class WatchdogReceiverTest {
         shadowAlarmManager.fireAlarm(shadowAlarmManager.peekNextScheduledAlarm());
 
         assertNotNull("a later watchdog firing should restart a service stopped by the OS",
-                shadowOf(context).getNextStartedService());
+                shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService());
     }
 
     @Test
@@ -58,7 +58,8 @@ public class WatchdogReceiverTest {
 
         new WatchdogReceiver().onReceive(context, new Intent("id.flutter.background_service.RESPAWN"));
 
-        assertNull("manual stop should prevent service restart", shadowOf(context).getNextStartedService());
+        assertNull("manual stop should prevent service restart",
+                shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService());
         assertTrue("manual stop should prevent watchdog rearming", shadowOf(alarmManager).getScheduledAlarms().isEmpty());
     }
 
