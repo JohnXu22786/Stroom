@@ -2101,7 +2101,8 @@ void main() {
       );
     });
 
-    test('stale provider config identity does not resolve to a sibling config', () {
+    test('stale provider config identity does not resolve to a sibling config',
+        () {
       const duplicateConfigs = [
         AvailableModel(
           displayName: 'shared | OpenAI',

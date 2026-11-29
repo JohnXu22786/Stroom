@@ -783,10 +783,9 @@ class _ProviderConfigDetailPageState
     final thisProviderIdentities = config.models
         .map((m) => _modelIdentity(m, config.id, config.providerName))
         .toSet();
-    final newProviderIdentityOrder =
-        reordered
-            .map((m) => _modelIdentity(m, config.id, config.providerName))
-            .toList();
+    final newProviderIdentityOrder = reordered
+        .map((m) => _modelIdentity(m, config.id, config.providerName))
+        .toList();
     final newGlobalIdentities = rebuildGlobalOrder(
       currentGlobal: currentGlobalIdentities,
       inProvider: thisProviderIdentities,

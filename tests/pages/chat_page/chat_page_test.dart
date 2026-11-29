@@ -264,7 +264,8 @@ void main() {
           matching: find.byType(ListTile),
         );
         final selectedCheck = tester.getRect(find.byIcon(Icons.check));
-        expect(selectedCheck.center.dy, closeTo(tester.getRect(rows.first).center.dy, 20));
+        expect(selectedCheck.center.dy,
+            closeTo(tester.getRect(rows.first).center.dy, 20));
       },
     );
 

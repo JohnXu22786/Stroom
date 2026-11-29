@@ -1004,7 +1004,8 @@ void main() {
         ['ProviderA', 'a1'],
         ['ProviderB', 'b2'],
       ]);
-      expect(identities.map((identity) => identity.first).toSet(), hasLength(2));
+      expect(
+          identities.map((identity) => identity.first).toSet(), hasLength(2));
     });
 
     testWidgets('delete after reorder removes the right stored model', (
