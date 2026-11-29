@@ -14,7 +14,7 @@ void main() {
       ),
     ));
 
-    await tester.tap(find.text('broken link'));
+    await tester.tap(find.textContaining('broken link', findRichText: true));
     await tester.pump();
 
     expect(tester.takeException(), isNull);
