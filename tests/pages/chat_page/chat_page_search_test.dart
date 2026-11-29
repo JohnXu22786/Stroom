@@ -147,7 +147,8 @@ void main() {
       final bytes = File('$fontDirectory/$fileName').readAsBytesSync();
       await (FontLoader(
         family,
-      )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+      )..addFont(Future.value(ByteData.sublistView(bytes))))
+          .load();
     }
   });
 
@@ -500,9 +501,8 @@ void main() {
       await tester.pump();
 
       final chatPage = find.byType(ChatPage, skipOffstage: false).first;
-      final fieldFinder = find
-          .descendant(of: chatPage, matching: find.byType(TextField))
-          .first;
+      final fieldFinder =
+          find.descendant(of: chatPage, matching: find.byType(TextField)).first;
       final hint = tester.widget<TextField>(fieldFinder).decoration!.hint;
       expect(hint, isA<ConstrainedText>());
       expect(
@@ -635,8 +635,7 @@ void main() {
       expect(
         chat.chatController.messages.length,
         35,
-        reason:
-            'scrolling to the first match must load the older '
+        reason: 'scrolling to the first match must load the older '
             'messages that contain it',
       );
       expect(find.text('1/1'), findsOneWidget);

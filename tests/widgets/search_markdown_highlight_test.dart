@@ -32,8 +32,8 @@ List<TextSpan> _collectSpans(InlineSpan span) {
 
 Widget _unwrapLinkRecognizerLifecycle(Widget widget) =>
     widget is LinkRecognizerLifecycle
-    ? _unwrapLinkRecognizerLifecycle(widget.child)
-    : widget;
+        ? _unwrapLinkRecognizerLifecycle(widget.child)
+        : widget;
 
 /// Builds [markdown] with [gen] and returns every text span of the resulting
 /// widgets, so tests can inspect both the rendered plain text and the
@@ -90,8 +90,7 @@ void main() {
       expect(
         countOccurrences(stripped, '*'),
         1,
-        reason:
-            'emphasis markers are syntax, while the unmatched asterisk '
+        reason: 'emphasis markers are syntax, while the unmatched asterisk '
             'is visible text',
       );
 
@@ -120,8 +119,7 @@ void main() {
       expect(
         countOccurrences(stripped, '~'),
         1,
-        reason:
-            'strikethrough markers are syntax, while the unmatched '
+        reason: 'strikethrough markers are syntax, while the unmatched '
             'tilde is visible text',
       );
 
@@ -233,8 +231,7 @@ void main() {
       expect(
         countOccurrences(stripped, 'term'),
         1,
-        reason:
-            'the match inside the blockquote code fence must not be '
+        reason: 'the match inside the blockquote code fence must not be '
             'counted',
       );
     });
@@ -298,8 +295,7 @@ void main() {
     });
 
     test('removes link and image destinations from search text', () {
-      const markdown =
-          '[label](https://hidden.example/term) '
+      const markdown = '[label](https://hidden.example/term) '
           '![image](https://term.example) literal ](term) visible term '
           '[spaced] (term) [invalid](visible term)';
       final stripped = stripSearchIrrelevantMarkdown(markdown);
@@ -725,8 +721,7 @@ void main() {
     });
 
     test('search text follows rendered link and image nodes', () {
-      const markdown =
-          '[label](https://hidden.example) '
+      const markdown = '[label](https://hidden.example) '
           '![alternate text](https://image.example) '
           '<https://visible.example> literal [brackets] <angle>';
       final nodes = searchableMarkdownTextNodes(markdown);
@@ -775,8 +770,7 @@ void main() {
     );
 
     test('search text omits block-level markers and keeps block text', () {
-      const markdown =
-          '# Heading\n\n> Quoted\n\n- Bullet\n\n- - Nested bullet'
+      const markdown = '# Heading\n\n> Quoted\n\n- Bullet\n\n- - Nested bullet'
           '\n\n---\n\nSetext heading\n===\na = b';
       final nodes = searchableMarkdownTextNodes(markdown);
       final renderedText = nodes.join();
@@ -811,8 +805,7 @@ void main() {
     });
 
     test('removes indented code content but keeps later prose', () {
-      const markdown =
-          '    hidden term\n\n   \tsecond hidden term'
+      const markdown = '    hidden term\n\n   \tsecond hidden term'
           '\n\n> >\n> >     nested hidden term\n> >\n\nvisible term';
       final stripped = stripSearchIrrelevantMarkdown(markdown);
       expect(countOccurrences(stripped, 'term'), 1);
@@ -1127,13 +1120,11 @@ void main() {
       );
       final span = node.build() as TextSpan;
       final highlights = span.children!.whereType<TextSpan>().where(
-        (s) => s.style?.backgroundColor == Colors.yellow,
-      );
+            (s) => s.style?.backgroundColor == Colors.yellow,
+          );
       expect(highlights.length, 2);
-      final plain = span.children!
-          .whereType<TextSpan>()
-          .map((s) => s.text ?? '')
-          .join();
+      final plain =
+          span.children!.whereType<TextSpan>().map((s) => s.text ?? '').join();
       expect(plain, 'aaa term bbb term ccc');
     });
 
