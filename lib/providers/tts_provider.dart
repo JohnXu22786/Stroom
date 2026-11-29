@@ -1,13 +1,15 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:dio/dio.dart';
+
 import 'provider_config.dart';
 import 'chat_api_provider.dart';
-import '../l10n/app_localizations.dart';
 import 'locale_provider.dart';
 
 import '../utils/audio_utils.dart';
+import '../utils/audio_chunker.dart';
 import '../utils/http_timeout.dart';
 
 /// 合成异常 — 携带原始请求体和原始响应体
@@ -21,6 +23,253 @@ class SynthesisException implements Exception {
   @override
   String toString() => message;
 }
+
+({bool complete, bool supported, int dataOffset, int dataSize})
+_scanPcmWavHeader(List<int> bytes) {
+  final view = Uint8List.fromList(bytes);
+  if (view.length < 12) {
+    return (complete: false, supported: false, dataOffset: 0, dataSize: 0);
+  }
+  if (String.fromCharCodes(view.sublist(0, 4)) != 'RIFF' ||
+      String.fromCharCodes(view.sublist(8, 12)) != 'WAVE') {
+    return (complete: true, supported: false, dataOffset: 0, dataSize: 0);
+  }
+
+  final riffEnd = 8 + ByteData.sublistView(view).getUint32(4, Endian.little);
+  var offset = 12;
+  var pcm16 = false;
+  var blockAlign = 0;
+  while (offset < riffEnd) {
+    if (view.length - offset < 8) {
+      return (complete: false, supported: false, dataOffset: 0, dataSize: 0);
+    }
+    final tag = String.fromCharCodes(view.sublist(offset, offset + 4));
+    final size = ByteData.sublistView(view)
+        .getUint32(offset + 4, Endian.little);
+    final contentOffset = offset + 8;
+    final nextOffset = contentOffset + size + (size.isOdd ? 1 : 0);
+    if (nextOffset > riffEnd) {
+      return (complete: true, supported: false, dataOffset: 0, dataSize: 0);
+    }
+    if (tag == 'fmt ') {
+      if (size < 16) {
+        return (complete: true, supported: false, dataOffset: 0, dataSize: 0);
+      }
+      if (view.length - contentOffset < 16) {
+        return (complete: false, supported: false, dataOffset: 0, dataSize: 0);
+      }
+      final fmt = ByteData.sublistView(view);
+      final encoding = fmt.getUint16(contentOffset, Endian.little);
+      final channels = fmt.getUint16(contentOffset + 2, Endian.little);
+      blockAlign = fmt.getUint16(contentOffset + 12, Endian.little);
+      final bitsPerSample = fmt.getUint16(contentOffset + 14, Endian.little);
+      var isPcm = encoding == 1;
+      if (encoding == 0xfffe) {
+        if (size < 40) {
+          return (complete: true, supported: false, dataOffset: 0, dataSize: 0);
+        }
+        if (view.length - contentOffset < 40) {
+          return (
+            complete: false,
+            supported: false,
+            dataOffset: 0,
+            dataSize: 0,
+          );
+        }
+        final extensionSize = fmt.getUint16(contentOffset + 16, Endian.little);
+        final validBits = fmt.getUint16(contentOffset + 18, Endian.little);
+        final subtype = fmt.getUint16(contentOffset + 24, Endian.little);
+        final subtypeHigh = fmt.getUint16(contentOffset + 26, Endian.little);
+        const pcmGuidSuffix = [
+          0x00, 0x00, // Data2
+          0x10, 0x00, // Data3
+          0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71, // Data4
+        ];
+        var supportedGuid = true;
+        for (var index = 0; index < pcmGuidSuffix.length; index++) {
+          if (view[contentOffset + 28 + index] != pcmGuidSuffix[index]) {
+            supportedGuid = false;
+            break;
+          }
+        }
+        isPcm =
+            extensionSize >= 22 &&
+            validBits > 0 &&
+            validBits <= bitsPerSample &&
+            subtype == 1 &&
+            subtypeHigh == 0 &&
+            supportedGuid;
+      }
+      pcm16 =
+          isPcm &&
+          channels > 0 &&
+          bitsPerSample == 16 &&
+          blockAlign == channels * 2;
+      if (!pcm16) {
+        return (complete: true, supported: false, dataOffset: 0, dataSize: 0);
+      }
+    } else if (tag == 'data') {
+      if (!pcm16 || blockAlign == 0) {
+        return (complete: true, supported: false, dataOffset: 0, dataSize: 0);
+      }
+      final dataSize = size == 0 && riffEnd <= contentOffset ? -1 : size;
+      return (
+        complete: view.length >= contentOffset,
+        supported: true,
+        dataOffset: contentOffset,
+        dataSize: dataSize,
+      );
+    }
+    if (view.length < nextOffset) {
+      return (complete: false, supported: false, dataOffset: 0, dataSize: 0);
+    }
+    offset = nextOffset;
+  }
+  return (complete: true, supported: false, dataOffset: 0, dataSize: 0);
+}
+
+Stream<Uint8List> _applyVolumeToPcmStream(
+  Stream<Uint8List> source,
+  double volume,
+  String requestedFormat,
+) async* {
+  if (!volume.isFinite || volume < 0 || volume == 1.0) {
+    yield* source;
+    return;
+  }
+
+  var mode = 'detect';
+  final rawPcmWasRequested = requestedFormat.toLowerCase() == 'pcm';
+  final pending = <int>[];
+  int? carryByte;
+  var wavDataRemaining = 0;
+
+  Uint8List scaleSamples(Uint8List bytes, {bool flush = false}) {
+    final input = carryByte == null
+        ? bytes
+        : Uint8List.fromList([carryByte!, ...bytes]);
+    carryByte = null;
+    final completeLength = input.length & ~1;
+    final output = Uint8List.fromList(input);
+    final samples = ByteData.sublistView(output, 0, completeLength);
+    for (var offset = 0; offset < completeLength; offset += 2) {
+      final sample = samples.getInt16(offset, Endian.little);
+      samples.setInt16(
+        offset,
+        (sample * volume).round().clamp(-32768, 32767),
+        Endian.little,
+      );
+    }
+    if (completeLength < input.length && !flush) {
+      carryByte = input.last;
+      return Uint8List.sublistView(output, 0, completeLength);
+    }
+    return output;
+  }
+
+  await for (final chunk in source) {
+    if (chunk.isEmpty) continue;
+    if (mode == 'passthrough') {
+      yield chunk;
+      continue;
+    }
+    if (mode == 'raw') {
+      yield scaleSamples(chunk);
+      continue;
+    }
+    if (mode == 'wav') {
+      final count = wavDataRemaining < 0 || chunk.length < wavDataRemaining
+          ? chunk.length
+          : wavDataRemaining;
+      if (count > 0) {
+        if (wavDataRemaining >= 0) wavDataRemaining -= count;
+        yield scaleSamples(
+          Uint8List.sublistView(chunk, 0, count),
+          flush: wavDataRemaining == 0,
+        );
+      }
+      if (count < chunk.length) yield Uint8List.sublistView(chunk, count);
+      continue;
+    }
+
+    pending.addAll(chunk);
+    if (pending.length < 12) continue;
+    final isWave =
+        String.fromCharCodes(pending.take(4)) == 'RIFF' &&
+        String.fromCharCodes(pending.skip(8).take(4)) == 'WAVE';
+    if (isWave) {
+      final scan = _scanPcmWavHeader(pending);
+      if (!scan.complete) continue;
+      if (!scan.supported) {
+        mode = 'passthrough';
+        yield Uint8List.fromList(pending);
+      } else {
+        mode = 'wav';
+        wavDataRemaining = scan.dataSize;
+        yield Uint8List.fromList(pending.take(scan.dataOffset).toList());
+        final payload = pending.skip(scan.dataOffset).toList();
+        final count = wavDataRemaining < 0 || payload.length < wavDataRemaining
+            ? payload.length
+            : wavDataRemaining;
+        if (count > 0) {
+          if (wavDataRemaining >= 0) wavDataRemaining -= count;
+          yield scaleSamples(
+            Uint8List.fromList(payload.take(count).toList()),
+            flush: wavDataRemaining == 0,
+          );
+        }
+        if (count < payload.length) {
+          yield Uint8List.fromList(payload.skip(count).toList());
+        }
+      }
+      pending.clear();
+      continue;
+    }
+
+    final prefix = Uint8List.fromList(pending);
+    var detectedFormat = 'pcm';
+    try {
+      detectedFormat = detectAudioFormat(prefix);
+    } on FormatException {
+      detectedFormat = 'unknown';
+    }
+    if (detectedFormat == 'pcm' &&
+        rawPcmWasRequested &&
+        !_hasWebmSignature(prefix)) {
+      mode = 'raw';
+      yield scaleSamples(prefix);
+    } else {
+      mode = 'passthrough';
+      yield prefix;
+    }
+    pending.clear();
+  }
+
+  if (mode == 'detect' && pending.isNotEmpty) {
+    final tail = Uint8List.fromList(pending);
+    var detectedFormat = 'pcm';
+    try {
+      detectedFormat = detectAudioFormat(tail);
+    } on FormatException {
+      detectedFormat = 'unknown';
+    }
+    if (detectedFormat == 'pcm' &&
+        rawPcmWasRequested &&
+        !_hasWebmSignature(tail)) {
+      yield scaleSamples(tail);
+    } else {
+      yield tail;
+    }
+  }
+  if (carryByte != null) yield Uint8List.fromList([carryByte!]);
+}
+
+bool _hasWebmSignature(Uint8List bytes) =>
+    bytes.length >= 4 &&
+    bytes[0] == 0x1a &&
+    bytes[1] == 0x45 &&
+    bytes[2] == 0xdf &&
+    bytes[3] == 0xa3;
 
 /// TTS供应商抽象基类
 /// 采用策略模式，为不同的语音合成服务提供统一的调用接口
@@ -95,26 +344,29 @@ class CustomTTSProvider extends BaseTTSProvider {
     String name = 'custom',
     Locale? locale,
     @visibleForTesting Dio? dio,
-  })  : _baseUrl = baseUrl,
-        _apiKey = apiKey,
-        _name = name,
-        _locale = locale,
-        _dio = dio ??
-            Dio(BaseOptions(
-              baseUrl: '',
-              headers: {
-                'Content-Type': 'application/json',
-                if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
-                ...openRouterAppHeaders,
-              },
-              // Layered timeouts: fast-fail on connect/upload issues; the
-              // response bound is deliberately long (60 min) — a slow-but-
-              // healthy TTS server computing a long utterance must not be
-              // dropped (the old 30s receive timeout killed them).
-              connectTimeout: const Duration(seconds: 10),
-              sendTimeout: const Duration(minutes: 2),
-              receiveTimeout: receiveTimeoutFallback,
-            ));
+  }) : _baseUrl = baseUrl,
+       _apiKey = apiKey,
+       _name = name,
+       _locale = locale,
+       _dio =
+           dio ??
+           Dio(
+             BaseOptions(
+               baseUrl: '',
+               headers: {
+                 'Content-Type': 'application/json',
+                 if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
+                 ...openRouterAppHeaders,
+               },
+               // Layered timeouts: fast-fail on connect/upload issues; the
+               // response bound is deliberately long (60 min) — a slow-but-
+               // healthy TTS server computing a long utterance must not be
+               // dropped (the old 30s receive timeout killed them).
+               connectTimeout: const Duration(seconds: 10),
+               sendTimeout: const Duration(minutes: 2),
+               receiveTimeout: receiveTimeoutFallback,
+             ),
+           );
 
   @override
   String get name => _name;
@@ -147,15 +399,49 @@ class CustomTTSProvider extends BaseTTSProvider {
     return body;
   }
 
+  Uint8List _applyPcmWavVolume(Uint8List audio, dynamic rawVolume) {
+    final volume = rawVolume is num ? rawVolume.toDouble() : 1.0;
+    if (!volume.isFinite || volume < 0 || volume == 1.0) return audio;
+
+    // The generic provider has no standard volume request parameter. Apply
+    // gain locally when the returned audio is PCM WAV; leave compressed or
+    // unsupported WAV encodings byte-for-byte intact.
+    late final WavInfo info;
+    try {
+      info = parseWavHeader(audio);
+    } on FormatException {
+      return audio;
+    }
+    if (info.bitsPerSample != 16 || info.blockAlign != info.numChannels * 2) {
+      return audio;
+    }
+
+    final adjusted = Uint8List.fromList(audio);
+    final samples = ByteData.sublistView(
+      adjusted,
+      info.dataOffset,
+      info.dataOffset + info.dataSize,
+    );
+    for (var offset = 0; offset + 1 < samples.lengthInBytes; offset += 2) {
+      final sample = samples.getInt16(offset, Endian.little);
+      samples.setInt16(
+        offset,
+        (sample * volume).round().clamp(-32768, 32767),
+        Endian.little,
+      );
+    }
+    return adjusted;
+  }
+
   @override
   Map<String, dynamic> get defaultParams => {
-        'voice': 'alloy',
-        'speed': 1.0,
-        'volume': 1.0,
-        'format': 'wav',
-        'sample_rate': 24000,
-        'response_format': 'wav',
-      };
+    'voice': 'alloy',
+    'speed': 1.0,
+    'volume': 1.0,
+    'format': 'wav',
+    'sample_rate': 24000,
+    'response_format': 'wav',
+  };
 
   @override
   Map<String, dynamic> validateParams(Map<String, dynamic> userParams) {
@@ -166,8 +452,11 @@ class CustomTTSProvider extends BaseTTSProvider {
   }
 
   @override
-  Future<Uint8List> synthesize(String text,
-      {Map<String, dynamic>? params, CancelToken? cancelToken}) async {
+  Future<Uint8List> synthesize(
+    String text, {
+    Map<String, dynamic>? params,
+    CancelToken? cancelToken,
+  }) async {
     if (_apiKey.isEmpty) throw Exception('API 密钥未配置');
     final validated = validateParams(params ?? {});
     final body = _buildBody(text, validated);
@@ -190,7 +479,7 @@ class CustomTTSProvider extends BaseTTSProvider {
           requestedFormat: 'wav',
           sampleRate: (validated['sample_rate'] as num?)?.toInt() ?? 24000,
         );
-        data = fixed.$1;
+        data = _applyPcmWavVolume(fixed.$1, validated['volume']);
       }
       return data;
     } on DioException catch (e) {
@@ -217,8 +506,10 @@ class CustomTTSProvider extends BaseTTSProvider {
   }
 
   @override
-  Stream<Uint8List> streamSynthesize(String text,
-      {Map<String, dynamic>? params}) async* {
+  Stream<Uint8List> streamSynthesize(
+    String text, {
+    Map<String, dynamic>? params,
+  }) async* {
     if (_apiKey.isEmpty) throw Exception('API 密钥未配置');
     final validated = validateParams(params ?? {});
     final body = _buildBody(text, validated);
@@ -231,7 +522,11 @@ class CustomTTSProvider extends BaseTTSProvider {
         options: Options(responseType: ResponseType.stream),
         data: body,
       );
-      final stream = response.data.stream as Stream<Uint8List>;
+      final stream = _applyVolumeToPcmStream(
+        response.data.stream as Stream<Uint8List>,
+        (validated['volume'] as num?)?.toDouble() ?? 1.0,
+        (validated['format'] ?? 'wav').toString(),
+      );
       await for (final chunk in stream) {
         if (chunk.isNotEmpty) {
           emittedData = true;
@@ -257,8 +552,9 @@ class CustomTTSProvider extends BaseTTSProvider {
     final String origMsg = e.type == DioExceptionType.cancel
         ? e.error?.toString() ?? e.message ?? ''
         : e.message ?? e.error?.toString() ?? '';
-    final String extra =
-        origMsg.isNotEmpty ? strings.ttsErrorOriginalError(origMsg) : '';
+    final String extra = origMsg.isNotEmpty
+        ? strings.ttsErrorOriginalError(origMsg)
+        : '';
     switch (e.type) {
       case DioExceptionType.connectionTimeout:
         return strings.ttsErrorConnectTimeout(extra);
