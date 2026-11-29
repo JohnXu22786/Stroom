@@ -25,6 +25,7 @@ class LinkContext {
 
 /// Matches links like `[blah][label]` and `[blah](url)`.
 class LinkSyntax extends DelimiterSyntax {
+  static const _maxReferenceLabelLength = 999;
   static final _entirelyWhitespacePattern = RegExp(r'^\s*$');
 
   final Resolver linkResolver;
@@ -181,12 +182,14 @@ class LinkSyntax extends DelimiterSyntax {
     // Secondary labels are unescaped while they are parsed. Shortcut and
     // collapsed labels come from the link text and still need unescaping.
     final referenceLabel = secondary == true ? label : escapePunctuation(label);
-    final link = _resolveReferenceLink(
-      referenceLabel,
-      parser.document.linkReferences,
-      getChildren: getChildren,
-      encodeHtml: parser.encodeHtml,
-    );
+    final link = referenceLabel.runes.length <= _maxReferenceLabelLength
+        ? _resolveReferenceLink(
+            referenceLabel,
+            parser.document.linkReferences,
+            getChildren: getChildren,
+            encodeHtml: parser.encodeHtml,
+          )
+        : null;
     if (link != null) {
       return [link];
     }
@@ -225,6 +228,19 @@ class LinkSyntax extends DelimiterSyntax {
     if (parser.isDone) return null;
 
     final buffer = StringBuffer();
+    var labelLength = 0;
+    var lastWasHighSurrogate = false;
+
+    void writeChar(int char) {
+      final isHighSurrogate = char >= 0xD800 && char <= 0xDBFF;
+      final isLowSurrogate = char >= 0xDC00 && char <= 0xDFFF;
+      if (!(isLowSurrogate && lastWasHighSurrogate)) {
+        labelLength++;
+      }
+      lastWasHighSurrogate = isHighSurrogate;
+      buffer.writeCharCode(char);
+    }
+
     while (true) {
       final char = parser.charAt(parser.pos);
       if (char == $backslash) {
@@ -232,19 +248,19 @@ class LinkSyntax extends DelimiterSyntax {
         if (parser.isDone) return null;
         final next = parser.charAt(parser.pos);
         if (!asciiPunctuationCharacters.contains(String.fromCharCode(next))) {
-          buffer.writeCharCode(char);
+          writeChar(char);
         }
-        buffer.writeCharCode(next);
+        writeChar(next);
       } else if (char == $lbracket) {
         return null;
       } else if (char == $rbracket) {
         break;
       } else {
-        buffer.writeCharCode(char);
+        writeChar(char);
       }
       parser.advanceBy(1);
       if (parser.isDone) return null;
-      // TODO(srawlins): only check 999 characters, for performance reasons?
+      if (labelLength > _maxReferenceLabelLength) return null;
     }
 
     final label = buffer.toString();
