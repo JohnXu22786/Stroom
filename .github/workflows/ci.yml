@@ -309,8 +309,10 @@ jobs:
           lines = pathlib.Path(sys.argv[1]).read_text(errors="replace").splitlines()[-150:]
           matches = [i for i, line in enumerate(lines) if re.search(r"\bFAILED\b|error:|What went wrong|There were failing tests|AssertionError|Execution failed|FAILURE:", line, re.IGNORECASE)]
           if matches:
+              if len(matches) > 12:
+                  matches = matches[:6] + matches[-6:]
               selected = []
-              for i in matches[:12]:
+              for i in matches:
                   selected.extend(lines[max(0, i - 2):min(len(lines), i + 4)])
               lines = list(dict.fromkeys(selected))
           else:
