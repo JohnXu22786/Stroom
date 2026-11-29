@@ -730,6 +730,101 @@ void main() {
   // ==================================================================
 
   group('AppLogService — concurrent flush guard', () {
+    test('concurrent flush callers await one follow-up write',
+        () async {
+      final firstWrite = Completer<bool>();
+      final secondWrite = Completer<bool>();
+      var writeAttempts = 0;
+      final writtenBatches = <List<String>>[];
+      AppLogService.debugFlushEntriesWriter = (messages) {
+        writeAttempts++;
+        writtenBatches.add(messages);
+        return writeAttempts == 1 ? firstWrite.future : secondWrite.future;
+      };
+
+      await AppLogService.info('Test', 'Concurrent first');
+      final firstFlush = AppLogService.flush();
+      var firstWaiterCompleted = false;
+      var secondWaiterCompleted = false;
+      Future<void>? firstWaiter;
+      Future<void>? secondWaiter;
+      try {
+        // Let the first writer start and block before queuing another entry.
+        await Future<void>.delayed(Duration.zero);
+        expect(writeAttempts, 1);
+
+        await AppLogService.info('Test', 'Concurrent second');
+        firstWaiter = AppLogService.flush().then((_) {
+          firstWaiterCompleted = true;
+        });
+        secondWaiter = AppLogService.flush().then((_) {
+          secondWaiterCompleted = true;
+        });
+        await Future<void>.delayed(Duration.zero);
+
+        expect(
+          firstWaiterCompleted || secondWaiterCompleted,
+          isFalse,
+          reason: 'Both callers must wait for the active write',
+        );
+
+        firstWrite.complete(true);
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          writeAttempts,
+          2,
+          reason:
+              'The waiting flush must write entries queued during the first write',
+        );
+        expect(
+          writtenBatches,
+          [
+            ['Concurrent first'],
+            ['Concurrent second'],
+          ],
+          reason: 'Each buffered entry must be written once and in queue order',
+        );
+        expect(firstWaiterCompleted, isFalse);
+        expect(secondWaiterCompleted, isFalse);
+
+        secondWrite.complete(true);
+        await Future.wait([firstFlush, firstWaiter, secondWaiter]);
+        expect(firstWaiterCompleted, isTrue);
+        expect(secondWaiterCompleted, isTrue);
+      } finally {
+        if (!firstWrite.isCompleted) firstWrite.complete(true);
+        if (!secondWrite.isCompleted) secondWrite.complete(true);
+        if (firstWaiter != null && secondWaiter != null) {
+          await Future.wait([firstFlush, firstWaiter, secondWaiter]);
+        } else {
+          await firstFlush;
+        }
+      }
+    });
+
+    test('concurrent flush does not retry a failed active write immediately',
+        () async {
+      final activeWrite = Completer<bool>();
+      var writeAttempts = 0;
+      AppLogService.debugFlushEntriesWriter = (_) {
+        writeAttempts++;
+        return activeWrite.future;
+      };
+
+      await AppLogService.info('Test', 'Retry after failure');
+      final firstFlush = AppLogService.flush();
+      await Future<void>.delayed(Duration.zero);
+      final waitingFlush = AppLogService.flush();
+      activeWrite.complete(false);
+      await Future.wait([firstFlush, waitingFlush]);
+
+      expect(
+        writeAttempts,
+        1,
+        reason: 'A failed active write must leave retries to the retry timer',
+      );
+    });
+
     test('rapid sequential flush() calls do not lose entries', () async {
       await AppLogService.info('Test', 'Concurrent A');
       await AppLogService.info('Test', 'Concurrent B');
