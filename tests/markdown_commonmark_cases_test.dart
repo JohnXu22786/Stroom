@@ -93,6 +93,41 @@ void main() {
     );
   });
 
+  test('reference links accept labels with 999 characters', () {
+    final label = 'a' * 999;
+    var resolverCalled = false;
+
+    final html = markdown.markdownToHtml(
+      '[$label][$label]',
+      linkResolver: (String reference, [String? _]) {
+        resolverCalled = true;
+        expect(reference, label);
+        return markdown.Element('a', [markdown.Text('resolved')])
+          ..attributes['href'] = '/target';
+      },
+    );
+
+    expect(resolverCalled, isTrue);
+    expect(html, '<p><a href="/target">resolved</a></p>\n');
+  });
+
+  test('reference links do not resolve labels with 1,000 characters', () {
+    final label = 'a' * 1000;
+    var resolverCalled = false;
+
+    final html = markdown.markdownToHtml(
+      '[$label][$label]',
+      linkResolver: (String _, [String? _]) {
+        resolverCalled = true;
+        return markdown.Element('a', [markdown.Text('resolved')])
+          ..attributes['href'] = '/target';
+      },
+    );
+
+    expect(resolverCalled, isFalse);
+    expect(html, '<p>[$label][$label]</p>\n');
+  });
+
   test('reference definitions unescape punctuation in labels', () {
     expect(
       markdown.markdownToHtml(
