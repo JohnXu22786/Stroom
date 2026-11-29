@@ -17,7 +17,8 @@ class _AudioAdapter implements HttpClientAdapter {
     RequestOptions options,
     Stream<Uint8List>? requestStream,
     Future<dynamic>? cancelFuture,
-  ) async => ResponseBody.fromBytes(audio, 200);
+  ) async =>
+      ResponseBody.fromBytes(audio, 200);
 
   @override
   void close({bool force = false}) {}
@@ -145,8 +146,7 @@ void main() {
         dio: Dio()..httpClientAdapter = _ChunkedAudioAdapter(source),
       );
       final streamed = await streamingProvider
-          .streamSynthesize('hello', params: {'volume': 0.5})
-          .toList();
+          .streamSynthesize('hello', params: {'volume': 0.5}).toList();
       expect(streamed, hasLength(greaterThan(1)));
       expect(_wavSamples(_joinChunks(streamed)), [500, -1000, 6000, -8000]);
 
@@ -162,8 +162,7 @@ void main() {
         dio: Dio()..httpClientAdapter = _ChunkedAudioAdapter(extensibleWav),
       );
       final extensibleChunks = await extensibleProvider
-          .streamSynthesize('hello', params: {'volume': 0.5})
-          .toList();
+          .streamSynthesize('hello', params: {'volume': 0.5}).toList();
       final scaledExtensible = _joinChunks(extensibleChunks);
       expect(scaledExtensible.sublist(0, 68), extensibleWav.sublist(0, 68));
       expect(_pcmSamples(Uint8List.sublistView(scaledExtensible, 68)), [
@@ -193,8 +192,7 @@ void main() {
         dio: Dio()..httpClientAdapter = _ChunkedAudioAdapter(webm),
       );
       final webmChunks = await webmProvider
-          .streamSynthesize('hello', params: {'volume': 0.5})
-          .toList();
+          .streamSynthesize('hello', params: {'volume': 0.5}).toList();
       expect(_joinChunks(webmChunks), webm);
 
       final rawPcm = Uint8List.sublistView(source, 44);
@@ -203,9 +201,8 @@ void main() {
         apiKey: 'test-key',
         dio: Dio()..httpClientAdapter = _ChunkedAudioAdapter(rawPcm),
       );
-      final pcmChunks = await pcmProvider
-          .streamSynthesize('hello', params: {'format': 'pcm', 'volume': 0.5})
-          .toList();
+      final pcmChunks = await pcmProvider.streamSynthesize('hello',
+          params: {'format': 'pcm', 'volume': 0.5}).toList();
       expect(_pcmSamples(_joinChunks(pcmChunks)), [500, -1000, 6000, -8000]);
     },
   );

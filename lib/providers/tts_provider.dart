@@ -25,7 +25,7 @@ class SynthesisException implements Exception {
 }
 
 ({bool complete, bool supported, int dataOffset, int dataSize})
-_scanPcmWavHeader(List<int> bytes) {
+    _scanPcmWavHeader(List<int> bytes) {
   final view = Uint8List.fromList(bytes);
   if (view.length < 12) {
     return (complete: false, supported: false, dataOffset: 0, dataSize: 0);
@@ -44,8 +44,8 @@ _scanPcmWavHeader(List<int> bytes) {
       return (complete: false, supported: false, dataOffset: 0, dataSize: 0);
     }
     final tag = String.fromCharCodes(view.sublist(offset, offset + 4));
-    final size = ByteData.sublistView(view)
-        .getUint32(offset + 4, Endian.little);
+    final size =
+        ByteData.sublistView(view).getUint32(offset + 4, Endian.little);
     final contentOffset = offset + 8;
     final nextOffset = contentOffset + size + (size.isOdd ? 1 : 0);
     if (nextOffset > riffEnd) {
@@ -92,16 +92,14 @@ _scanPcmWavHeader(List<int> bytes) {
             break;
           }
         }
-        isPcm =
-            extensionSize >= 22 &&
+        isPcm = extensionSize >= 22 &&
             validBits > 0 &&
             validBits <= bitsPerSample &&
             subtype == 1 &&
             subtypeHigh == 0 &&
             supportedGuid;
       }
-      pcm16 =
-          isPcm &&
+      pcm16 = isPcm &&
           channels > 0 &&
           bitsPerSample == 16 &&
           blockAlign == channels * 2;
@@ -145,9 +143,8 @@ Stream<Uint8List> _applyVolumeToPcmStream(
   var wavDataRemaining = 0;
 
   Uint8List scaleSamples(Uint8List bytes, {bool flush = false}) {
-    final input = carryByte == null
-        ? bytes
-        : Uint8List.fromList([carryByte!, ...bytes]);
+    final input =
+        carryByte == null ? bytes : Uint8List.fromList([carryByte!, ...bytes]);
     carryByte = null;
     final completeLength = input.length & ~1;
     final output = Uint8List.fromList(input);
@@ -194,8 +191,7 @@ Stream<Uint8List> _applyVolumeToPcmStream(
 
     pending.addAll(chunk);
     if (pending.length < 12) continue;
-    final isWave =
-        String.fromCharCodes(pending.take(4)) == 'RIFF' &&
+    final isWave = String.fromCharCodes(pending.take(4)) == 'RIFF' &&
         String.fromCharCodes(pending.skip(8).take(4)) == 'WAVE';
     if (isWave) {
       final scan = _scanPcmWavHeader(pending);
@@ -344,29 +340,28 @@ class CustomTTSProvider extends BaseTTSProvider {
     String name = 'custom',
     Locale? locale,
     @visibleForTesting Dio? dio,
-  }) : _baseUrl = baseUrl,
-       _apiKey = apiKey,
-       _name = name,
-       _locale = locale,
-       _dio =
-           dio ??
-           Dio(
-             BaseOptions(
-               baseUrl: '',
-               headers: {
-                 'Content-Type': 'application/json',
-                 if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
-                 ...openRouterAppHeaders,
-               },
-               // Layered timeouts: fast-fail on connect/upload issues; the
-               // response bound is deliberately long (60 min) — a slow-but-
-               // healthy TTS server computing a long utterance must not be
-               // dropped (the old 30s receive timeout killed them).
-               connectTimeout: const Duration(seconds: 10),
-               sendTimeout: const Duration(minutes: 2),
-               receiveTimeout: receiveTimeoutFallback,
-             ),
-           );
+  })  : _baseUrl = baseUrl,
+        _apiKey = apiKey,
+        _name = name,
+        _locale = locale,
+        _dio = dio ??
+            Dio(
+              BaseOptions(
+                baseUrl: '',
+                headers: {
+                  'Content-Type': 'application/json',
+                  if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
+                  ...openRouterAppHeaders,
+                },
+                // Layered timeouts: fast-fail on connect/upload issues; the
+                // response bound is deliberately long (60 min) — a slow-but-
+                // healthy TTS server computing a long utterance must not be
+                // dropped (the old 30s receive timeout killed them).
+                connectTimeout: const Duration(seconds: 10),
+                sendTimeout: const Duration(minutes: 2),
+                receiveTimeout: receiveTimeoutFallback,
+              ),
+            );
 
   @override
   String get name => _name;
@@ -435,13 +430,13 @@ class CustomTTSProvider extends BaseTTSProvider {
 
   @override
   Map<String, dynamic> get defaultParams => {
-    'voice': 'alloy',
-    'speed': 1.0,
-    'volume': 1.0,
-    'format': 'wav',
-    'sample_rate': 24000,
-    'response_format': 'wav',
-  };
+        'voice': 'alloy',
+        'speed': 1.0,
+        'volume': 1.0,
+        'format': 'wav',
+        'sample_rate': 24000,
+        'response_format': 'wav',
+      };
 
   @override
   Map<String, dynamic> validateParams(Map<String, dynamic> userParams) {
@@ -552,9 +547,8 @@ class CustomTTSProvider extends BaseTTSProvider {
     final String origMsg = e.type == DioExceptionType.cancel
         ? e.error?.toString() ?? e.message ?? ''
         : e.message ?? e.error?.toString() ?? '';
-    final String extra = origMsg.isNotEmpty
-        ? strings.ttsErrorOriginalError(origMsg)
-        : '';
+    final String extra =
+        origMsg.isNotEmpty ? strings.ttsErrorOriginalError(origMsg) : '';
     switch (e.type) {
       case DioExceptionType.connectionTimeout:
         return strings.ttsErrorConnectTimeout(extra);
