@@ -151,6 +151,7 @@ class AssistantSettings {
     double? presencePenalty,
     bool? enablePresencePenalty,
     int? seed,
+    bool clearSeed = false,
     bool? enableSeed,
     List<CustomParameter>? customParameters,
   }) =>
@@ -174,7 +175,7 @@ class AssistantSettings {
         presencePenalty: presencePenalty ?? this.presencePenalty,
         enablePresencePenalty:
             enablePresencePenalty ?? this.enablePresencePenalty,
-        seed: seed ?? this.seed,
+        seed: clearSeed ? null : seed ?? this.seed,
         enableSeed: enableSeed ?? this.enableSeed,
         customParameters: customParameters ?? this.customParameters,
       );
