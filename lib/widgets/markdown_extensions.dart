@@ -2381,6 +2381,9 @@ List<List<String>> _searchableMarkdownTextBlocks(String text) {
         } else if (_isLinkReferenceDefinitionLine(visibleLine)) {
           if (!isBlank) inIndentedCode = false;
           kept.add('');
+        } else if (_isSetextHeadingUnderlineLine(lines, lineIndex)) {
+          if (!isBlank) inIndentedCode = false;
+          kept.add('');
         } else if (_thematicBreakLine.hasMatch(visibleLine)) {
           if (!isBlank) inIndentedCode = false;
           kept.add('');
@@ -2458,6 +2461,20 @@ bool _isLinkReferenceDefinitionLine(String line) {
   if (!m.LinkReferenceDefinitionSyntax().pattern.hasMatch(line)) return false;
   final document = m.Document(encodeHtml: false)..parseLines([line]);
   return document.linkReferences.isNotEmpty;
+}
+
+bool _isSetextHeadingUnderlineLine(List<String> lines, int lineIndex) {
+  if (lineIndex == 0) return false;
+  final line = _stripAtxHeadingMarkers(
+    _stripListItemPrefix(_stripAllBlockquoteMarkers(lines[lineIndex])).line,
+  );
+  if (!m.SetextHeaderSyntax().pattern.hasMatch(line)) return false;
+  final previousLine = _stripListItemPrefix(
+    _stripAllBlockquoteMarkers(lines[lineIndex - 1]),
+  ).line;
+  return previousLine.trim().isNotEmpty &&
+      !_isParagraphBoundaryLine(previousLine, paragraphOpen: false) &&
+      _openingFence(previousLine) == null;
 }
 
 String _stripAtxHeadingMarkers(String line) {

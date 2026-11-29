@@ -775,15 +775,18 @@ void main() {
     );
 
     test('search text omits block-level markers and keeps block text', () {
-      const markdown = '# Heading\n\n> Quoted\n\n- Bullet\n\n---';
+      const markdown =
+          '# Heading\n\n> Quoted\n\n- Bullet\n\n---\n\nSetext heading\n===\na = b';
       final nodes = searchableMarkdownTextNodes(markdown);
       final renderedText = nodes.join();
       expect(countOccurrences(renderedText, '#'), 0);
       expect(countOccurrences(renderedText, '>'), 0);
       expect(countOccurrences(renderedText, '-'), 0);
-      expect(countSearchableMarkdownOccurrences(markdown, 'heading'), 1);
+      expect(countOccurrences(renderedText, '='), 1);
+      expect(countSearchableMarkdownOccurrences(markdown, 'heading'), 2);
       expect(countSearchableMarkdownOccurrences(markdown, 'quoted'), 1);
       expect(countSearchableMarkdownOccurrences(markdown, 'bullet'), 1);
+      expect(countSearchableMarkdownOccurrences(markdown, 'setext'), 1);
     });
 
     test('removes inline math content from search text', () {
