@@ -110,4 +110,50 @@ void main() {
     );
     expect(resumed.toMap().containsKey('runtimeBrowserCookieHeader'), isFalse);
   });
+
+  test('browser recovery preserves distinct byte ranges sharing a URL', () {
+    const segmentUrl = 'https://example.com/media/segment.ts';
+    const earlierRange = MediaResource(
+      url: segmentUrl,
+      name: 'segment',
+      ext: 'ts',
+      byteRangeStart: 0,
+      byteRangeLength: 100,
+    );
+    const refreshedEarlierRange = MediaResource(
+      url: segmentUrl,
+      name: 'segment-refreshed',
+      ext: 'ts',
+      mimeType: 'video/mp2t',
+      byteRangeStart: 0,
+      byteRangeLength: 100,
+    );
+    const laterRange = MediaResource(
+      url: segmentUrl,
+      name: 'segment-later',
+      ext: 'ts',
+      byteRangeStart: 100,
+      byteRangeLength: 100,
+    );
+    final task = CatCatchTask(
+      id: 'range-recovery',
+      url: 'https://example.com/watch',
+      expectedDurationSec: 30,
+      createdAt: DateTime(2025, 1, 1),
+      status: TaskStatus.paused,
+      detectedMedia: const [earlierRange],
+      metadata: {CatCatchTask.webViewRecoveryRequiredKey: 'true'},
+    );
+
+    final resumed = task.resumeAfterBrowserRecovery(
+      recoveredMedia: const [refreshedEarlierRange, laterRange],
+    );
+
+    expect(resumed, isNotNull);
+    expect(resumed!.detectedMedia, [refreshedEarlierRange, laterRange]);
+    expect(resumed.detectedMedia.map((media) => media.selectionIdentity), [
+      earlierRange.selectionIdentity,
+      laterRange.selectionIdentity,
+    ]);
+  });
 }
