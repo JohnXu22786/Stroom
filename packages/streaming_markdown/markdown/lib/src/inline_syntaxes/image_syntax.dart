@@ -37,7 +37,9 @@ class ImageSyntax extends LinkSyntax {
           : node.textContent;
     }).join();
     if (title != null && title.isNotEmpty) {
-      element.attributes['title'] = normalizeLinkTitle(title);
+      element.attributes['title'] = normalizeLinkTitle(
+        escapePunctuation(title),
+      );
     }
     return element;
   }
