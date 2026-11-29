@@ -391,9 +391,8 @@ class Assistant {
         defaultModelName: clearDefaultModelName
             ? null
             : defaultModelName ?? this.defaultModelName,
-        defaultModelId: clearDefaultModelId
-            ? null
-            : defaultModelId ?? this.defaultModelId,
+        defaultModelId:
+            clearDefaultModelId ? null : defaultModelId ?? this.defaultModelId,
         defaultProviderName: clearDefaultProviderName
             ? null
             : defaultProviderName ?? this.defaultProviderName,

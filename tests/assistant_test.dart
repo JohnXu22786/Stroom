@@ -567,7 +567,8 @@ void main() {
       expect(updated.defaultToolNames, isEmpty);
     });
 
-    test('updateRemoteAssistant clears defaults omitted by remote replacement', () {
+    test('updateRemoteAssistant clears defaults omitted by remote replacement',
+        () {
       SharedPreferences.setMockInitialValues({});
       final notifier = AssistantsNotifier();
       final local = notifier.createAssistant(
