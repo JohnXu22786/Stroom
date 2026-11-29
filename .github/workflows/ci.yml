@@ -294,19 +294,20 @@ jobs:
             exit 0
           else
             status=$?
-            {
-              echo "### Android service lifecycle tests failed (exit $status)"
-              echo
-              echo '```text'
-              tail -n 150 "$log_file"
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-            python3 - "$log_file" <<'PY'
+            python3 - "$log_file" "$status" <<'PY'
+          import html
+          import os
           import pathlib
           import re
           import sys
 
           lines = pathlib.Path(sys.argv[1]).read_text(errors="replace").splitlines()
+          summary = "\n".join(lines[-150:])
+          if len(summary) > 6000:
+              summary = summary[:2000] + "\n...[middle omitted]...\n" + summary[-4000:]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write(f"### Android service lifecycle tests failed (exit {sys.argv[2]})\n\n")
+              f.write("<pre>" + html.escape(summary) + "</pre>\n")
           matches = [i for i, line in enumerate(lines) if re.search(r"\bFAILED\b|error:|What went wrong|There were failing tests|AssertionError|Execution failed|FAILURE:", line, re.IGNORECASE)]
           if matches:
               if len(matches) > 12:
