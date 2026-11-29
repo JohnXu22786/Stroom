@@ -225,6 +225,27 @@ void main() {
     },
   );
 
+  test('streaming Markdown omits block markers on every API path', () {
+    for (final mode in ['count', 'append', 'live fragments']) {
+      for (final (markdown, query) in [
+        ('# heading', '#'),
+        ('> quote', '>'),
+        ('- item', '-'),
+        ('Heading\n===', '='),
+      ]) {
+        // ignore: invalid_use_of_visible_for_testing_member
+        final counts = countStreamingMarkdownSearchForTesting(
+          initialText: 'visible\n',
+          appendedParts: [markdown],
+          lowerQuery: query,
+          useAppendApi: mode == 'append',
+          useLiveFragmentsApi: mode == 'live fragments',
+        );
+        expect(counts, [0]);
+      }
+    }
+  });
+
   group('ChatPage search keeps markdown and highlights matches', () {
     testWidgets(
       'current-search hint stays editable and exposes the full label',

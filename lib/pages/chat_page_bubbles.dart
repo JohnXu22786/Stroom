@@ -45,6 +45,10 @@ class _StreamingSearchOccurrenceCount {
     r'^\p{Case_Ignorable}+$',
     unicode: true,
   );
+  static final _blockMarkdownSyntaxPattern = RegExp(
+    r'(^|\n) {0,3}(?:#{1,6}(?:[ \t]|$)|>|[-+](?:[ \t]|$)|'
+    r'[0-9]{1,9}[.)](?:[ \t]|$)|(?:=+|-+)\s*$)',
+  );
 
   String _query = '';
   int _textLength = 0;
@@ -98,7 +102,7 @@ class _StreamingSearchOccurrenceCount {
       if (_textEndsWithCr && appended.startsWith('\n')) {
         appended = appended.substring(1);
       }
-      if (_hasMarkdownInlineSyntax(appended) || appended.contains('\u03A3')) {
+      if (_hasMarkdownSyntax(appended) || appended.contains('\u03A3')) {
         return _recount(text, lowerQuery);
       }
       final normalizedAppended = appended
@@ -147,7 +151,7 @@ class _StreamingSearchOccurrenceCount {
       return _count;
     }
     if (!_canAppendIncrementally ||
-        _hasMarkdownInlineSyntax(appended) ||
+        _hasMarkdownSyntax(appended) ||
         appended.contains('\u03A3')) {
       return null;
     }
@@ -206,7 +210,7 @@ class _StreamingSearchOccurrenceCount {
     if (appendedLength > 0 && lowerQuery.isNotEmpty) {
       if (!_canAppendIncrementally ||
           appended.contains('\u03A3') ||
-          _hasMarkdownInlineSyntax(appended)) {
+          _hasMarkdownSyntax(appended)) {
         final text = fragments.join();
         final count = _recount(text, lowerQuery);
         _liveRawTextLength = liveTextLength;
@@ -253,7 +257,7 @@ class _StreamingSearchOccurrenceCount {
         !_hasPendingFinalSigma &&
         _unfinishedFenceChar == null &&
         searchableTextNodes.length == 1 &&
-        !_hasMarkdownInlineSyntax(text);
+        !_hasMarkdownSyntax(text);
     if (_canAppendIncrementally && lowerQuery.length > 1) {
       final tailLength = lowerQuery.length - 1;
       _tail = lowerSearchableText.length <= tailLength
@@ -265,7 +269,7 @@ class _StreamingSearchOccurrenceCount {
     return _count;
   }
 
-  bool _hasMarkdownInlineSyntax(String text) =>
+  bool _hasMarkdownSyntax(String text) =>
       text.contains('`') ||
       text.contains('*') ||
       text.contains('_') ||
@@ -276,7 +280,8 @@ class _StreamingSearchOccurrenceCount {
       text.contains('[') ||
       text.contains(']') ||
       text.contains('<') ||
-      text.contains('>');
+      text.contains('>') ||
+      _blockMarkdownSyntaxPattern.hasMatch(text);
 
   bool _hasUnresolvedFinalSigma(
     String searchableText,
