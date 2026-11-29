@@ -16,6 +16,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.app.ActivityManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.ContextWrapper;
@@ -43,6 +44,7 @@ import io.flutter.plugin.common.MethodCall;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
+import java.util.Collections;
 import java.util.Queue;
 import java.util.concurrent.TimeUnit;
 
@@ -243,7 +245,7 @@ public class BootReceiverWakeLockTest {
     }
 
     @Test
-    public void startRequestRestartsUnresponsiveIsolateAndRestoresCallbacks() {
+    public void watchdogHealthCheckRestartsUnresponsiveIsolateAndRestoresCallbacks() {
         EngineFixture originalEngine = mockEngine();
         EngineFixture replacementEngine = mockEngine();
         TestIsolateRecoveryService.engines.clear();
@@ -269,7 +271,31 @@ public class BootReceiverWakeLockTest {
 
             // The Dart isolate has now exited and does not answer the health check.
             service.respondToHealthCheck = false;
-            service.runService();
+            Context context = service.getApplicationContext();
+            ActivityManager activityManager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+            ActivityManager.RunningServiceInfo runningService = new ActivityManager.RunningServiceInfo();
+            runningService.service = new ComponentName(context, BackgroundService.class);
+            shadowOf(activityManager).setServices(Collections.singletonList(runningService));
+            final Intent[] watchdogCommand = new Intent[1];
+            ContextWrapper watchdogContext = new ContextWrapper(context) {
+                @Override
+                public Context getApplicationContext() {
+                    return this;
+                }
+
+                @Override
+                public ComponentName startService(Intent intent) {
+                    watchdogCommand[0] = intent;
+                    service.onStartCommand(intent, 0, 0);
+                    return new ComponentName(context, BackgroundService.class);
+                }
+            };
+            new WatchdogReceiver().onReceive(
+                    watchdogContext,
+                    new Intent("id.flutter.background_service.RESPAWN"));
+            assertNotNull("watchdog should issue a command to the still-running service", watchdogCommand[0]);
+            assertEquals("the watchdog command should request an isolate health check",
+                    BackgroundService.ACTION_CHECK_HEALTH, watchdogCommand[0].getAction());
             shadowOf(Looper.getMainLooper()).idleFor(5, TimeUnit.SECONDS);
 
             assertEquals("a health-check timeout should create a replacement engine", 2, TestIsolateRecoveryService.engineCreationAttempts);
@@ -289,6 +315,32 @@ public class BootReceiverWakeLockTest {
             callbackMessage.getValue().rewind();
             MethodCall callback = JSONMethodCodec.INSTANCE.decodeMethodCall(callbackMessage.getValue());
             assertEquals("onReceiveData", callback.method);
+
+            new Config(service).setManuallyStopped(true);
+            service.onStartCommand(new Intent().setAction(BackgroundService.ACTION_CHECK_HEALTH), 0, 0);
+            assertEquals("a queued watchdog command must not override manual stop", 2,
+                    TestIsolateRecoveryService.engineCreationAttempts);
+
+            TestIsolateRecoveryService.engines.clear();
+            TestIsolateRecoveryService.engineCreationAttempts = 0;
+            ServiceController<TestIsolateRecoveryService> queuedHealthCheckController = Robolectric
+                    .buildService(TestIsolateRecoveryService.class)
+                    .create();
+            try {
+                TestIsolateRecoveryService recreatedService = queuedHealthCheckController.get();
+                assertEquals("a health-check start after manual stop must not start an engine during onCreate",
+                        0, TestIsolateRecoveryService.engineCreationAttempts);
+                recreatedService.onStartCommand(
+                        new Intent().setAction(BackgroundService.ACTION_CHECK_HEALTH), 0, 0);
+                assertEquals("a queued health-check start must not clear manual stop or restart the engine",
+                        0, TestIsolateRecoveryService.engineCreationAttempts);
+                assertTrue("manual-stop state should survive a queued health-check start",
+                        new Config(recreatedService).isManuallyStopped());
+            } finally {
+                queuedHealthCheckController.destroy();
+                WatchdogReceiver.remove(service.getApplicationContext());
+                new Config(service).setManuallyStopped(false);
+            }
         } finally {
             new Config(service).setManuallyStopped(true);
             controller.destroy();

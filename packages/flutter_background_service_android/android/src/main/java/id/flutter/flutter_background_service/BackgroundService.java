@@ -42,6 +42,7 @@ public class BackgroundService extends Service implements MethodChannel.MethodCa
     private static final long DART_ISOLATE_HEALTH_CHECK_TIMEOUT_MILLIS = 5000;
     private static final long DART_ISOLATE_HEALTH_CHECK_RETRY_DELAY_MILLIS = 250;
     private static final int MAX_STARTUP_ATTEMPTS = 3;
+    static final String ACTION_CHECK_HEALTH = "id.flutter.background_service.CHECK_HEALTH";
     private static final String LOCK_NAME = BackgroundService.class.getName()
             + ".Lock";
     public static volatile WakeLock lockStatic = null; // notice static
@@ -117,7 +118,9 @@ public class BackgroundService extends Service implements MethodChannel.MethodCa
             notificationId = config.getForegroundNotificationId();
             configForegroundTypes = config.getForegroundServiceTypes();
             updateNotificationInfo();
-            onStartCommand(null, -1, -1);
+            if (!config.isManuallyStopped()) {
+                onStartCommand(null, -1, -1);
+            }
         } finally {
             releaseLock();
         }
@@ -207,6 +210,15 @@ public class BackgroundService extends Service implements MethodChannel.MethodCa
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_CHECK_HEALTH.equals(intent.getAction())) {
+            if (isManuallyStopped || config.isManuallyStopped()) {
+                stopSelf();
+                return START_NOT_STICKY;
+            }
+            runService();
+            return START_NOT_STICKY;
+        }
+
         try {
             config.setManuallyStopped(false);
             enqueueWatchdog();
