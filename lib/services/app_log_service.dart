@@ -263,6 +263,9 @@ class AppLogService {
   /// Overrides storage writes in deterministic timer tests.
   static Future<bool> Function()? debugFlushWriter;
 
+  /// Overrides writes while exposing the entries for concurrency tests.
+  static Future<bool> Function(List<String> messages)? debugFlushEntriesWriter;
+
   static bool get debugIsFlushTimerActive => _flushTimer?.isActive ?? false;
 
   /// Queues a synthetic entry so timer retries can be tested with fake time.
@@ -286,6 +289,7 @@ class AppLogService {
 
   /// 是否正在刷入中（防重入）。
   static bool _isFlushing = false;
+  static Future<bool>? _activeFlush;
 
   // ================================================================
   // 日志写入方法
@@ -399,12 +403,44 @@ class AppLogService {
   ///
   /// 按小时分组写入对应的小时日志文件。写入成功后从缓冲区移除。
   /// 写入失败时回退（重新加入缓冲区前端）。
-  static Future<void> _flushBuffer() async {
-    if (_isFlushing) return;
+  static Future<void> _flushBuffer() {
+    final activeFlush = _activeFlush;
+    if (activeFlush != null) {
+      return _waitForFlushAndDrain(activeFlush);
+    }
     if (_buffer.isEmpty) {
       _cancelFlushTimer();
-      return;
+      return Future<void>.value();
     }
+
+    final flushCompleter = Completer<bool>();
+    final flushFuture = flushCompleter.future;
+    _activeFlush = flushFuture;
+    unawaited(
+      _flushBufferNow().then(
+        (succeeded) {
+          if (identical(_activeFlush, flushFuture)) _activeFlush = null;
+          flushCompleter.complete(succeeded);
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          if (identical(_activeFlush, flushFuture)) _activeFlush = null;
+          flushCompleter.completeError(error, stackTrace);
+        },
+      ),
+    );
+    return _waitForFlushAndDrain(flushFuture);
+  }
+
+  static Future<void> _waitForFlushAndDrain(Future<bool> flushFuture) {
+    return flushFuture.then((succeeded) {
+      if (!succeeded) return null;
+      final activeFlush = _activeFlush;
+      if (activeFlush != null) return _waitForFlushAndDrain(activeFlush);
+      return _buffer.isEmpty ? null : _flushBuffer();
+    });
+  }
+
+  static Future<bool> _flushBufferNow() async {
     _isFlushing = true;
     var flushFailed = false;
 
@@ -415,7 +451,14 @@ class AppLogService {
 
     try {
       final debugWriter = debugFlushWriter;
-      if (debugWriter != null) {
+      final debugEntriesWriter = debugFlushEntriesWriter;
+      if (debugEntriesWriter != null) {
+        entriesToRetry = await debugEntriesWriter(
+          entries.map((entry) => entry.message).toList(growable: false),
+        )
+            ? []
+            : entries;
+      } else if (debugWriter != null) {
         entriesToRetry = await debugWriter() ? [] : entries;
       } else {
         // Android log writes use BackupLocationManager for SAF and local fallback.
@@ -461,6 +504,7 @@ class AppLogService {
         _startFlushTimer();
       }
     }
+    return !flushFailed;
   }
 
   /// Whether Android log operations should use BackupLocationManager.
@@ -580,6 +624,8 @@ class AppLogService {
     debugFlushWriter = null;
     _consecutiveFlushFailures = 0;
     _buffer.clear();
+    _activeFlush = null;
+    debugFlushEntriesWriter = null;
     debugTimestampOverride = null;
     _nextLogSequence = 0;
     _cachedLogDir = null;
