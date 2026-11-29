@@ -260,7 +260,7 @@ jobs:
             exit 1
           fi
 
-  # Test the standalone JVM helpers and one focused Flutter plugin test without
+  # Test the standalone JVM helpers and focused Flutter plugin tests without
   # assembling the full Android app.
   app-runtime-jvm:
     name: "Application Runtime (Kotlin/JVM)"
@@ -285,23 +285,23 @@ jobs:
         run: gradle -p android/keep_alive_schedule test
       - name: Test SAF log append module
         run: gradle -p android/saf_log_content test
-      - name: Test Android boot wake-lock lifecycle
+      - name: Test Android service lifecycle
         shell: bash
         run: |
           set -o pipefail
           log_file="$(mktemp)"
-          if gradle -p android :flutter_background_service_android:testDebugUnitTest --tests '*BootReceiverWakeLockTest' --stacktrace --info --console=plain 2>&1 | tee "$log_file"; then
+          if gradle -p android :flutter_background_service_android:testDebugUnitTest --tests '*BootReceiverWakeLockTest' --tests '*WatchdogReceiverTest' --stacktrace --info --console=plain 2>&1 | tee "$log_file"; then
             exit 0
           else
             status=$?
             {
-              echo "### Android boot wake-lock lifecycle test failed (exit $status)"
+              echo "### Android service lifecycle tests failed (exit $status)"
               echo
               echo '```text'
               tail -n 150 "$log_file"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::error title=Boot wake-lock lifecycle test failed::Gradle exited with status $status; see the step summary for the failure output."
+            echo "::error title=Android service lifecycle tests failed::Gradle exited with status $status; see the step summary for the failure output."
             exit "$status"
           fi
 
