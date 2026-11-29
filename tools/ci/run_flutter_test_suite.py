@@ -352,6 +352,7 @@ FUNCTIONAL_TO_CI_GROUP: dict[str, str] = {
 # These tests require a browser runtime and are executed by dedicated Chrome
 # steps in .github/workflows/ci.yml, not by the native Flutter test runner.
 BROWSER_ONLY_TESTS: dict[str, str] = {
+    "task_flow/task_flow_scheduler_web_test.dart": "chat-taskflow-core",
     "services/sse_client_web_connect_test.dart": "chat-taskflow-core",
     "services/userscript_http_web_test.dart": "component-integrations",
     "utils/tts_storage_service_test.dart": "application-shared",
