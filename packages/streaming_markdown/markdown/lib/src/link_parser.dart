@@ -108,13 +108,12 @@ class LinkParser extends TextParser {
     advance();
     final start = pos;
 
-    // A link label can have at most 999 characters inside the square brackets.
+    // A link label can have at most 999 Unicode code points inside the square
+    // brackets.
     // See https://spec.commonmark.org/0.30/#link-label.
-    var maxLoop = 999;
+    var labelLength = 0;
+    var lastWasHighSurrogate = false;
     while (true) {
-      if (maxLoop-- < 0) {
-        return false;
-      }
       final char = charAt(pos);
       if (char == $backslash) {
         advance();
@@ -126,6 +125,21 @@ class LinkParser extends TextParser {
       } else if (char == $rbracket) {
         break;
       }
+
+      // [TextParser] walks UTF-16 code units, so count a surrogate pair as a
+      // single Unicode code point. As with escaped punctuation, the escape
+      // backslash itself is not counted as part of the label.
+      final labelChar = charAt(pos);
+      final isHighSurrogate = labelChar >= 0xD800 && labelChar <= 0xDBFF;
+      final isLowSurrogate = labelChar >= 0xDC00 && labelChar <= 0xDFFF;
+      if (!(isLowSurrogate && lastWasHighSurrogate)) {
+        labelLength++;
+        if (labelLength > 999) {
+          return false;
+        }
+      }
+      lastWasHighSurrogate = isHighSurrogate;
+
       advance();
       if (isDone) {
         return false;

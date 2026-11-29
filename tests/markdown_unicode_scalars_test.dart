@@ -2,6 +2,44 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:markdown/markdown.dart' as markdown;
 
 void main() {
+  test(
+    'reference definitions accept 999 supplementary Unicode code points',
+    () {
+      final label = '😀' * 999;
+
+      expect(
+        markdown.markdownToHtml('[link][$label]\n\n[$label]: /target'),
+        '<p><a href="/target">link</a></p>\n',
+      );
+    },
+  );
+
+  test(
+    'reference definitions reject 1,000 supplementary Unicode code points',
+    () {
+      final label = '😀' * 1000;
+
+      final html = markdown.markdownToHtml(
+        '[link][$label]\n\n[$label]: /target',
+      );
+
+      // An invalid definition remains ordinary paragraph text.
+      expect(html, contains('[$label]: /target'));
+    },
+  );
+
+  test(
+    'reference definition length counts escaped punctuation as one code point',
+    () {
+      final label = '😀' * 998;
+
+      expect(
+        markdown.markdownToHtml('[link][$label*]\n\n[$label\\*]: /target'),
+        '<p><a href="/target">link</a></p>\n',
+      );
+    },
+  );
+
   test('reference labels fold lowercase sharp s to ss', () {
     expect(
       markdown.markdownToHtml('[text][Straße]\n\n[STRASSE]: /target'),
