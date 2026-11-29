@@ -341,13 +341,13 @@ void main() {
           download.timeout(const Duration(seconds: 2)),
           throwsA(isA<DioException>()),
         );
+        expect(DownloadManager.isPaused(taskId), isFalse);
 
-        pauseTokens.remove(taskId);
         final replacementPath = await DownloadManager.downloadFile(
           url: url,
           saveDir: directory.path,
           fileName: 'download.bin',
-          taskId: 'paused-file-cancel-retry',
+          taskId: taskId,
         );
         expect(replacementPath, outputPath);
         expect(await File(replacementPath).readAsString(), 'chunk');
