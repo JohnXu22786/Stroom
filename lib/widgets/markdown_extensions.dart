@@ -2371,7 +2371,45 @@ String stripSearchIrrelevantMarkdown(String text) {
     return buffer.toString();
   }).join('\n\n');
   final withoutDisplayMath = inlineStripped.replaceAll(_displayMathPattern, '');
-  return withoutDisplayMath.split('\n\n').map(_stripInlineMath).join('\n\n');
+  return withoutDisplayMath
+      .split('\n\n')
+      .map(_stripInlineMath)
+      .map(_renderedInlineText)
+      .join('\n\n');
+}
+
+/// Returns only text nodes produced by Markdown's escaping and emphasis
+/// syntax, leaving literal punctuation searchable.
+String _renderedInlineText(String text) {
+  // Link destinations and code spans have already been handled by the
+  // context-aware passes above. Parse only escaping and emphasis here so
+  // removing code spans cannot accidentally join adjacent link syntax.
+  final nodes = m.Document(
+    encodeHtml: false,
+    withDefaultInlineSyntaxes: false,
+    inlineSyntaxes: [
+      m.EscapeSyntax(),
+      m.EmphasisSyntax.asterisk(),
+      m.EmphasisSyntax.underscore(),
+      m.StrikethroughSyntax(),
+    ],
+  ).parseInline(text);
+  final buffer = StringBuffer();
+
+  void appendText(m.Node node) {
+    if (node is m.Text) {
+      buffer.write(node.text);
+    } else if (node is m.Element) {
+      for (final child in node.children ?? const <m.Node>[]) {
+        appendText(child);
+      }
+    }
+  }
+
+  for (final node in nodes) {
+    appendText(node);
+  }
+  return buffer.toString();
 }
 
 /// The markdown parser's inline code pattern (see `CodeSyntax`): a run of

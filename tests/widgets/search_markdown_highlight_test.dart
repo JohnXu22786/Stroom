@@ -83,6 +83,64 @@ void main() {
   });
 
   group('stripSearchIrrelevantMarkdown', () {
+    test('does not count emphasis delimiters as rendered asterisks', () {
+      const markdown = '**bold** and a literal * asterisk';
+      final stripped = stripSearchIrrelevantMarkdown(markdown);
+
+      expect(
+        countOccurrences(stripped, '*'),
+        1,
+        reason: 'emphasis markers are syntax, while the unmatched asterisk '
+            'is visible text',
+      );
+
+      final spans = _spansOf(
+        buildSearchMarkdownGenerator(
+          query: '*',
+          messageFirstMatchIndex: 0,
+          occurrenceOffset: 0,
+          currentMatchIndex: 0,
+        ),
+        markdown,
+      );
+      final highlights = spans.where(
+        (span) =>
+            span.style?.backgroundColor == Colors.yellow ||
+            span.style?.backgroundColor == Colors.orangeAccent,
+      );
+      expect(highlights.map((span) => span.text), ['*']);
+      expect(_plainText(spans), 'bold and a literal * asterisk');
+    });
+
+    test('does not count strikethrough delimiters as rendered tildes', () {
+      const markdown = '~~struck~~ and a literal ~ tilde';
+      final stripped = stripSearchIrrelevantMarkdown(markdown);
+
+      expect(
+        countOccurrences(stripped, '~'),
+        1,
+        reason: 'strikethrough markers are syntax, while the unmatched '
+            'tilde is visible text',
+      );
+
+      final spans = _spansOf(
+        buildSearchMarkdownGenerator(
+          query: '~',
+          messageFirstMatchIndex: 0,
+          occurrenceOffset: 0,
+          currentMatchIndex: 0,
+        ),
+        markdown,
+      );
+      final highlights = spans.where(
+        (span) =>
+            span.style?.backgroundColor == Colors.yellow ||
+            span.style?.backgroundColor == Colors.orangeAccent,
+      );
+      expect(highlights.map((span) => span.text), ['~']);
+      expect(_plainText(spans), 'struck and a literal ~ tilde');
+    });
+
     test('removes fenced code block content but keeps the line structure', () {
       final stripped = stripSearchIrrelevantMarkdown(
         '```\nterm\n```\nprose term',
