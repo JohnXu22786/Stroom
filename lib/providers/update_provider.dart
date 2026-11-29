@@ -1135,12 +1135,14 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
             String installDir, String updateDir, String extractedExe)
         createScript,
     required Future<void> Function(String scriptPath) startScript,
+    void Function(String updateDirPath)? onUpdateDirCreated,
   }) =>
       _runZipUpdate(
         zipPath,
         installDir,
         createScript: createScript,
         startScript: startScript,
+        onUpdateDirCreated: onUpdateDirCreated,
       );
 
   Future<void> _runZipUpdate(
@@ -1150,21 +1152,47 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
             String installDir, String updateDir, String extractedExe)
         createScript,
     required Future<void> Function(String scriptPath) startScript,
+    void Function(String updateDirPath)? onUpdateDirCreated,
   }) async {
     // 2. 解压到临时更新目录
     final updateDir = Directory.systemTemp.createTempSync('stroom_update_');
-    final extractedExe =
-        await _extractAndFindExecutable(zipPath, updateDir.path);
+    final expectedScriptPath =
+        '${updateDir.path}_update.${Platform.isWindows ? 'bat' : 'sh'}';
+    var scriptCreationStarted = false;
+    String? scriptPath;
+    try {
+      onUpdateDirCreated?.call(updateDir.path);
+      final extractedExe =
+          await _extractAndFindExecutable(zipPath, updateDir.path);
 
-    // 3. 创建更新脚本
-    final scriptPath =
-        await createScript(installDir, updateDir.path, extractedExe);
+      // 3. 创建更新脚本
+      scriptCreationStarted = true;
+      scriptPath = await createScript(installDir, updateDir.path, extractedExe);
 
-    // 4. 启动脚本
-    await startScript(scriptPath);
+      // 4. 启动脚本
+      await startScript(scriptPath);
 
-    // 5. 弹出更新脚本后退出应用
-    // 脚本会：等待 → 杀掉当前进程 → 替换文件 → 启动新版本
+      // 5. 弹出更新脚本后退出应用
+      // 脚本会：等待 → 杀掉当前进程 → 替换文件 → 启动新版本
+    } catch (error, stackTrace) {
+      try {
+        await updateDir.delete(recursive: true);
+      } catch (_) {
+        // Keep the original update failure if cleanup also fails.
+      }
+      for (final path in {
+        if (scriptCreationStarted) expectedScriptPath,
+        scriptPath,
+      }) {
+        if (path == null) continue;
+        try {
+          await File(path).delete();
+        } catch (_) {
+          // Keep the original update failure if cleanup also fails.
+        }
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    }
   }
 
   /// 解压 zip 文件到目标目录
