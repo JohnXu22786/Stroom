@@ -294,6 +294,7 @@ class Card {
     required List<int> steps,
     int answerIdx = 2,
     int graduatingIvl = 1,
+    int? easyIvl,
   }) {
     if (queue != CardQueue.learn) return;
     reps++;
@@ -318,7 +319,7 @@ class Card {
       queue = CardQueue.review;
       ctype = CardType.review;
       if (!isRelearning) {
-        interval = (graduatingIvl * 1.3).round();
+        interval = easyIvl ?? (graduatingIvl * 1.3).round();
       }
       due = dayOrdinal + interval;
       remaining_steps = 0;

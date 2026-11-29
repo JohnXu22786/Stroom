@@ -8,6 +8,7 @@ import 'package:stroom/anki/models/card.dart';
 import 'package:stroom/anki/models/note.dart';
 import 'package:stroom/anki/models/revlog.dart';
 import 'package:stroom/anki/scheduler/scheduler.dart';
+import 'package:stroom/anki/scheduler/sm2_scheduler.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -218,6 +219,33 @@ void main() {
       (await collection.revlog.listByCard(card.id)).single.review_kind,
       RevlogReviewKind.learning,
     );
+  });
+
+  test('Easy learning answer graduates with the configured easy interval',
+      () async {
+    final note = Note.createNew(
+      notetype_id: collection.col.modelList.first.id,
+      fields: ['front', 'back'],
+    );
+    await collection.notes.insert(note);
+    final card = Card.createNew(note_id: note.id, deck_id: 1)
+      ..ctype = CardType.learn
+      ..queue = CardQueue.learn
+      ..remaining_steps = 1;
+    await collection.cards.insert(card);
+    final today = collection.col.dayOrdinalAt(
+      DateTime.now().millisecondsSinceEpoch ~/ 1000,
+    );
+    final scheduler = AnkiScheduler(
+      sm2: SM2Scheduler(graduatingInterval: 2, easyInterval: 7),
+    );
+
+    await scheduler.answerCard(collection.col, collection.cards, card.id, 4);
+
+    final answered = (await collection.cards.get(card.id))!;
+    expect(answered.queue, CardQueue.review);
+    expect(answered.interval, 7);
+    expect(answered.due, today + 7);
   });
 
   test('learning answer that graduates is logged as learning', () async {

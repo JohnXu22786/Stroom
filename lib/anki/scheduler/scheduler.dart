@@ -71,14 +71,16 @@ class AnkiScheduler {
             dayOrdinal: today,
             steps: _sm2.learningSteps,
             answerIdx: (rating - 1).clamp(0, 3),
-            graduatingIvl: _sm2.graduatingInterval);
+            graduatingIvl: _sm2.graduatingInterval,
+            easyIvl: _sm2.easyInterval);
         break;
       case 1: // learning
         card.answerLearning(nowMs,
             dayOrdinal: today,
             steps: _sm2.learningSteps,
             answerIdx: (rating - 1).clamp(0, 3),
-            graduatingIvl: _sm2.graduatingInterval);
+            graduatingIvl: _sm2.graduatingInterval,
+            easyIvl: _sm2.easyInterval);
         break;
       case 2: // review
       case 3: // day learning
