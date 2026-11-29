@@ -51,6 +51,24 @@ import java.util.concurrent.TimeUnit;
 @RunWith(RobolectricTestRunner.class)
 public class BootReceiverWakeLockTest {
     @Test
+    public void nullActionBroadcastDoesNotStartService() {
+        Context context = RuntimeEnvironment.getApplication();
+        new Config(context).setAutoStartOnBoot(true);
+        int[] startCalls = new int[1];
+        Context noStartContext = new ContextWrapper(context) {
+            @Override
+            public ComponentName startService(Intent service) {
+                startCalls[0]++;
+                return null;
+            }
+        };
+
+        new BootReceiver().onReceive(noStartContext, new Intent());
+
+        assertEquals("a null-action broadcast should not start the service", 0, startCalls[0]);
+    }
+
+    @Test
     public void bootStartupStartsServiceAndReleasesWakeLockWhenServiceStarts() {
         Context context = RuntimeEnvironment.getApplication();
         new Config(context).setAutoStartOnBoot(true);
