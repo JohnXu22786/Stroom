@@ -391,6 +391,37 @@ void main() {
       }
     });
 
+    test('retry clears the previous media selection before execution',
+        () async {
+      const staleMedia = MediaResource(
+        url: 'https://example.com/old.mp4',
+        name: 'old',
+        ext: 'mp4',
+      );
+      final failed = task('retry-stale-selection').copyWith(
+        status: TaskStatus.failed,
+        selectedMedia: staleMedia,
+      );
+      notifier.setTasksForTest([failed]);
+      notifier.holdTaskExecutions = true;
+
+      try {
+        notifier.retryTask(failed.id);
+        await notifier.executorStarted.future.timeout(
+          const Duration(seconds: 2),
+        );
+
+        expect(notifier.lastExecutedTask!.selectedMedia, isNull);
+        expect(notifier.tasksForTest.single.selectedMedia, isNull);
+      } finally {
+        for (final release in notifier.taskReleases) {
+          if (!release.isCompleted) release.complete();
+        }
+        await Future.wait(notifier.taskCompletions.map((c) => c.future));
+        await notifier.removeTasksPersisted([failed.id]);
+      }
+    });
+
     for (final action in ['confirm', 'select', 'skip', 'retry', 'retryStep']) {
       test('duplicate continuation uses newest snapshot: $action', () async {
         const id = 'interactive-duplicate';
