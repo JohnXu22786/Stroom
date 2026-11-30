@@ -283,9 +283,12 @@ Future<void> openWithOsDefault(
     } else if (Platform.isMacOS) {
       await Process.start('open', [filePath], mode: ProcessStartMode.detached);
     } else {
-      await Process.start('xdg-open', [
-        filePath,
-      ], mode: ProcessStartMode.detached);
+      await Process.start(
+          'xdg-open',
+          [
+            filePath,
+          ],
+          mode: ProcessStartMode.detached);
     }
   } catch (e) {
     debugPrint('Failed to open file with OS default: $e');
