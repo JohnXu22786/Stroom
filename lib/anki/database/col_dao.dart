@@ -331,14 +331,14 @@ class ColDao {
 
   int newStudiedToday(int did, int today) {
     final common = _decks[did]?.common;
-    return common == null || common.lastDayStudied != today
+    return common == null || common.lastDayNewStudied != today
         ? 0
         : common.newStudied;
   }
 
   int reviewStudiedToday(int did, int today) {
     final common = _decks[did]?.common;
-    return common == null || common.lastDayStudied != today
+    return common == null || common.lastDayReviewStudied != today
         ? 0
         : common.reviewStudied;
   }
@@ -353,17 +353,21 @@ class ColDao {
   }) {
     final common = _decks[did]?.common;
     if (common == null) return;
-    if (common.lastDayStudied != today) {
-      common
-        ..lastDayStudied = today
-        ..newStudied = 0
-        ..reviewStudied = 0
-        ..learningStudied = 0
-        ..millisecondsStudied = 0;
+    if (newCard) {
+      if (common.lastDayNewStudied != today) common.newStudied = 0;
+      common.lastDayNewStudied = today;
+      common.newStudied++;
     }
-    if (newCard) common.newStudied++;
-    if (reviewCard) common.reviewStudied++;
-    if (learningCard) common.learningStudied++;
+    if (reviewCard) {
+      if (common.lastDayReviewStudied != today) common.reviewStudied = 0;
+      common.lastDayReviewStudied = today;
+      common.reviewStudied++;
+    }
+    if (learningCard) {
+      if (common.lastDayStudied != today) common.learningStudied = 0;
+      common.lastDayStudied = today;
+      common.learningStudied++;
+    }
   }
 
   Deck addDeck(String name, {String desc = ''}) {

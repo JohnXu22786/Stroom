@@ -87,7 +87,8 @@ void main() {
       columns: ['config'],
       where: 'id = ?',
       whereArgs: [1],
-    )).single['config'] as String;
+    ))
+        .single['config'] as String;
     final decoded = jsonDecode(config) as Map<String, dynamic>;
     (decoded['new'] as Map<String, dynamic>)['perDay'] = 1;
     await collection.db.update(
@@ -137,7 +138,7 @@ void main() {
     await collection.col.reload();
     final deck = collection.col.getDeck(did)!;
     expect(
-      deck.common.lastDayStudied,
+      deck.common.lastDayNewStudied,
       collection.col.dayOrdinalAt(
         DateTime.now().millisecondsSinceEpoch ~/ 1000,
       ),
@@ -155,6 +156,7 @@ void main() {
     deck.normalInfo!.reviewLimit = 1;
     deck.common
       ..lastDayStudied = today - 1
+      ..lastDayReviewStudied = today - 1
       ..reviewStudied = 50;
     final note = Note.createNew(
       notetype_id: collection.col.modelList.first.id,
@@ -184,10 +186,71 @@ void main() {
     await collection.col.reload();
     final reloadedDeck = collection.col.getDeck(did)!;
     expect(reloadedDeck.normalInfo!.reviewLimit, 1);
-    expect(reloadedDeck.common.lastDayStudied, today);
+    expect(reloadedDeck.common.lastDayStudied, today - 1);
+    expect(reloadedDeck.common.lastDayReviewStudied, today);
     expect(reloadedDeck.common.reviewStudied, 1);
     expect(await scheduler.getNextCard(collection.col, collection.cards, did),
         isNull);
+  });
+
+  test('new and review quotas use their own daily count dates', () async {
+    final config = (await collection.db.query(
+      'deck_config',
+      columns: ['config'],
+      where: 'id = ?',
+      whereArgs: [1],
+    ))
+        .single['config'] as String;
+    final decoded = jsonDecode(config) as Map<String, dynamic>;
+    (decoded['new'] as Map<String, dynamic>)['perDay'] = 1;
+    (decoded['rev'] as Map<String, dynamic>)['perDay'] = 1;
+    await collection.db.update(
+      'deck_config',
+      {'config': jsonEncode(decoded)},
+      where: 'id = ?',
+      whereArgs: [1],
+    );
+
+    final today = collection.col.dayOrdinalAt(
+      DateTime.now().millisecondsSinceEpoch ~/ 1000,
+    );
+    final did = collection.col.deckList.first.id;
+    final decksJson = jsonDecode(
+      (await collection.db.query(
+        'col',
+        columns: ['decks'],
+        where: 'id = 1',
+      ))
+          .single['decks'] as String,
+    ) as Map<String, dynamic>;
+    final deckJson = decksJson[did.toString()] as Map<String, dynamic>;
+    deckJson['lrnToday'] = [0, today - 1];
+    deckJson['revToday'] = [1, today];
+    deckJson['newToday'] = [1, today];
+    await collection.db.update(
+      'col',
+      {'decks': jsonEncode(decksJson)},
+      where: 'id = 1',
+    );
+    await collection.col.reload();
+
+    final note = Note.createNew(
+      notetype_id: collection.col.modelList.first.id,
+      fields: ['front', 'back'],
+    );
+    await collection.notes.insert(note);
+    final newCard = Card.createNew(note_id: note.id, deck_id: did);
+    final reviewCard = Card.createNew(note_id: note.id, deck_id: did)
+      ..ctype = CardType.review
+      ..queue = CardQueue.review
+      ..due = today;
+    await collection.cards.insert(newCard);
+    await collection.cards.insert(reviewCard);
+
+    expect(
+      await AnkiScheduler().getNextCard(collection.col, collection.cards, did),
+      isNull,
+    );
   });
 
   test('preview-repeat cards are not advertised as normal study due work',

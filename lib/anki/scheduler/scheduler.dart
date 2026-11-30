@@ -79,6 +79,8 @@ class AnkiScheduler {
         ? null
         : (
             deck.common.lastDayStudied,
+            deck.common.lastDayNewStudied,
+            deck.common.lastDayReviewStudied,
             deck.common.newStudied,
             deck.common.reviewStudied,
             deck.common.learningStudied,
@@ -153,14 +155,16 @@ class AnkiScheduler {
       if (deck != null && priorDailyStats != null) {
         deck.common
           ..lastDayStudied = priorDailyStats.$1
-          ..newStudied = priorDailyStats.$2
-          ..reviewStudied = priorDailyStats.$3
-          ..learningStudied = priorDailyStats.$4
-          ..millisecondsStudied = priorDailyStats.$5;
+          ..lastDayNewStudied = priorDailyStats.$2
+          ..lastDayReviewStudied = priorDailyStats.$3
+          ..newStudied = priorDailyStats.$4
+          ..reviewStudied = priorDailyStats.$5
+          ..learningStudied = priorDailyStats.$6
+          ..millisecondsStudied = priorDailyStats.$7;
         deck
-          ..mtimeSecs = priorDailyStats.$6
-          ..usn = priorDailyStats.$7;
-        col.modified = priorDailyStats.$8;
+          ..mtimeSecs = priorDailyStats.$8
+          ..usn = priorDailyStats.$9;
+        col.modified = priorDailyStats.$10;
       }
       rethrow;
     }
