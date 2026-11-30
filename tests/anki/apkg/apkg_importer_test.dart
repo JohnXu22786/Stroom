@@ -587,7 +587,7 @@ void main() {
       try {
         final card = (await target.query('cards')).single;
         final revlog = (await target.query('revlog')).single;
-        expect(revlog['id'], 123456);
+        expect(revlog['id'], 123456000);
         expect(revlog['cid'], card['id']);
         expect(revlog['cid'], isNot(43));
         expect(revlog['ease'], 3);
@@ -595,6 +595,134 @@ void main() {
         expect(revlog['usn'], -1);
       } finally {
         await target.close();
+      }
+    } finally {
+      PathProviderPlatform.instance = previous;
+      await documents.delete(recursive: true);
+    }
+  });
+
+  test('normalizes imported review IDs around local reviews', () async {
+    final documents = await Directory.systemTemp.createTemp(
+      'stroom_anki_apkg_import_revlog_time_unit_test_',
+    );
+    final previous = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _DocumentsPathProvider(documents.path);
+    final sourcePath = '${documents.path}/source.anki2';
+    final targetPath = '${documents.path}/collection.anki2';
+    const firstSourceReviewId = 1700000000000;
+    const collidingSourceReviewId = firstSourceReviewId + 1;
+    const lastSourceReviewId = firstSourceReviewId + 2;
+    const localReviewId = collidingSourceReviewId * 1000;
+
+    try {
+      await _createCollection(
+        sourcePath,
+        includeNote: true,
+        includeCard: true,
+        revlogs: [
+          _revlogEntry(id: firstSourceReviewId, cardId: 43),
+          _revlogEntry(id: collidingSourceReviewId, cardId: 43),
+          _revlogEntry(id: lastSourceReviewId, cardId: 43),
+        ],
+      );
+      await _createCollection(
+        targetPath,
+        revlogs: [_revlogEntry(id: localReviewId, cardId: 999)],
+      );
+      final packagePath = await _packageCollection(documents, sourcePath);
+
+      await AnkiApkgImporter.import(packagePath);
+      await AnkiApkgImporter.import(packagePath);
+
+      final target = await sqflite.openDatabase(targetPath, readOnly: true);
+      try {
+        final revlogs = await target.query('revlog', orderBy: 'id');
+        expect(revlogs, hasLength(4));
+        expect(revlogs.map((row) => row['id']).toList(), [
+          firstSourceReviewId * 1000,
+          localReviewId,
+          localReviewId + 1,
+          lastSourceReviewId * 1000,
+        ]);
+        expect(revlogs.map((row) => row['id']).toSet(), hasLength(4));
+        expect(revlogs.map((row) => row['cid']).toSet(), hasLength(2));
+      } finally {
+        await target.close();
+      }
+    } finally {
+      PathProviderPlatform.instance = previous;
+      await documents.delete(recursive: true);
+    }
+  });
+
+  test('normalizes IDs from reviews already imported by older versions', () async {
+    final documents = await Directory.systemTemp.createTemp(
+      'stroom_anki_apkg_import_existing_revlog_time_unit_test_',
+    );
+    final previous = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _DocumentsPathProvider(documents.path);
+    final sourcePath = '${documents.path}/source.anki2';
+    final targetPath = '${documents.path}/collection.anki2';
+    const sourceReviewId = 1700000000001;
+    const normalizedReviewId = sourceReviewId * 1000;
+    const localReviewId = normalizedReviewId + 500;
+
+    try {
+      await _createCollection(
+        sourcePath,
+        includeNote: true,
+        includeCard: true,
+        revlogs: [_revlogEntry(id: sourceReviewId, cardId: 43)],
+      );
+      await _createCollection(
+        targetPath,
+        revlogs: [_revlogEntry(id: localReviewId, cardId: 999)],
+      );
+      final packagePath = await _packageCollection(documents, sourcePath);
+      await AnkiApkgImporter.import(packagePath);
+
+      final target = await sqflite.openDatabase(targetPath);
+      try {
+        final mapping = (await target.query('apkg_revlog_imports')).single;
+        await target.update(
+          'revlog',
+          {'id': sourceReviewId},
+          where: 'id = ?',
+          whereArgs: [normalizedReviewId],
+        );
+        await target.update(
+          'apkg_revlog_imports',
+          {'target_revlog_id': sourceReviewId},
+          where: 'source_collection_key = ? AND source_card_id = ? AND source_revlog_id = ?',
+          whereArgs: [
+            mapping['source_collection_key'],
+            mapping['source_card_id'],
+            mapping['source_revlog_id'],
+          ],
+        );
+      } finally {
+        await target.close();
+      }
+
+      await AnkiApkgImporter.import(packagePath);
+
+      final verifiedTarget = await sqflite.openDatabase(
+        targetPath,
+        readOnly: true,
+      );
+      try {
+        final revlogs = await verifiedTarget.query('revlog', orderBy: 'id');
+        expect(revlogs.map((row) => row['id']).toList(), [
+          normalizedReviewId,
+          localReviewId,
+        ]);
+        final mapping = (await verifiedTarget.query(
+          'apkg_revlog_imports',
+        )).single;
+        expect(mapping['target_revlog_id'], normalizedReviewId);
+      } finally {
+        await verifiedTarget.close();
       }
     } finally {
       PathProviderPlatform.instance = previous;
@@ -700,9 +828,9 @@ void main() {
           final revlogs = await target.query('revlog');
           expect(revlogs, hasLength(3));
           expect(revlogs.map((row) => row['id']).toSet(), {
-            123456,
-            123457,
-            123458,
+            123456000,
+            123457000,
+            123458000,
           });
         } finally {
           await target.close();
@@ -751,7 +879,7 @@ void main() {
           expect(cards, hasLength(1));
           expect(cards.single['id'], 901);
           expect(revlogs, hasLength(1));
-          expect(revlogs.single['id'], 123456);
+          expect(revlogs.single['id'], 123456000);
           expect(revlogs.single['cid'], 901);
         } finally {
           await target.close();
@@ -774,9 +902,8 @@ void main() {
       final sourcePath = '${documents.path}/source.anki2';
       final targetPath = '${documents.path}/collection.anki2';
       const collidingId = 123456;
-      const remappedCandidateId = collidingId + 2000000000000;
-      final targetReview = _revlogEntry(id: collidingId, cardId: 999)
-        ..['ease'] = 1;
+      const normalizedCollidingId = collidingId * 1000;
+      const remappedCandidateId = normalizedCollidingId + 1;
 
       try {
         await _createCollection(
@@ -792,7 +919,7 @@ void main() {
           noteId: 900,
           cardId: 901,
           revlogs: [
-            targetReview,
+            _revlogEntry(id: normalizedCollidingId, cardId: 999)..['ease'] = 1,
             _revlogEntry(id: remappedCandidateId, cardId: 901),
           ],
         );
@@ -808,8 +935,7 @@ void main() {
           final imported = revlogs.singleWhere(
             (row) => row['cid'] == 901 && row['id'] != remappedCandidateId,
           );
-          expect(imported['id'], isNot(collidingId));
-          expect(imported['id'], isNot(remappedCandidateId));
+          expect(imported['id'], normalizedCollidingId + 2);
           expect(imported['ease'], 3);
           expect(imported['usn'], -1);
         } finally {
@@ -937,8 +1063,8 @@ void main() {
           expect(revlogs, hasLength(3));
           expect(revlogs.map((row) => row['id']).toSet(), {
             123455,
-            123456,
-            123457,
+            123456000,
+            123457000,
           });
         } finally {
           await target.close();
