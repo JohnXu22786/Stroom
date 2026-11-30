@@ -944,6 +944,37 @@ void main() {
       );
     });
 
+    testWidgets('legacy model order resolves aliases saved separately', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'model_order_identities': [
+          '["FormerProvider","model-b"]',
+          '["FormerProvider","model-a"]',
+        ],
+        providerModelIdentityAliasesPreferenceKey: [
+          '["config-stable","FormerProvider","model-b"]',
+          '["config-stable","FormerProvider","model-a"]',
+        ],
+      });
+      await tester.pumpDetailPage(
+        configId: 'config-stable',
+        providerName: 'RenamedProvider',
+        models: [
+          ModelConfig(name: 'Model A', modelId: 'model-a'),
+          ModelConfig(name: 'Model B', modelId: 'model-b'),
+        ],
+      );
+      await tester.pumpAndSettle();
+
+      expect(modelTileIds(tester), ['model-b', 'model-a']);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getStringList('model_order_identities'), [
+        '{"providerConfigId":"config-stable","modelId":"model-b"}',
+        '{"providerConfigId":"config-stable","modelId":"model-a"}',
+      ]);
+    });
+
     testWidgets('unmatched identities do not override saved name order', (
       tester,
     ) async {
