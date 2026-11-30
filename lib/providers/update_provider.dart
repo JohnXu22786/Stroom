@@ -1041,7 +1041,7 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
   /// - .pkg → [launchUrl] 启动安装器
   ///
   /// ### Linux
-  /// - .AppImage → `chmod +x` 后直接运行
+  /// - .appimage (case-insensitive) → `chmod +x` 后直接运行
   /// - .deb / .rpm → [launchUrl] 通过系统包管理器打开
   ///
   /// ### 全部桌面端
