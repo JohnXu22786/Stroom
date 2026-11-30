@@ -458,7 +458,8 @@ class Conversation {
     // double，如 sortOrder 存成 3.0）；类型不匹配时给默认值而非
     // 抛错丢弃整条对话（与 messages 逐条防御力度一致）。
     final sortOrderRaw = map['sortOrder'];
-    final sortOrder = sortOrderRaw is num ? sortOrderRaw.toInt() : 0;
+    final sortOrder =
+        sortOrderRaw is num && sortOrderRaw.isFinite ? sortOrderRaw.toInt() : 0;
     final lastInputRaw = map['lastInputTokens'];
     final lastOutputRaw = map['lastOutputTokens'];
     final idRaw = map['id'];
@@ -520,8 +521,12 @@ class Conversation {
           : null,
       lastReadMessageId: lastReadMessageId,
       isManuallyUnread: isManuallyUnreadRaw is bool && isManuallyUnreadRaw,
-      lastInputTokens: lastInputRaw is num ? lastInputRaw.toInt() : null,
-      lastOutputTokens: lastOutputRaw is num ? lastOutputRaw.toInt() : null,
+      lastInputTokens: lastInputRaw is num && lastInputRaw.isFinite
+          ? lastInputRaw.toInt()
+          : null,
+      lastOutputTokens: lastOutputRaw is num && lastOutputRaw.isFinite
+          ? lastOutputRaw.toInt()
+          : null,
       totalCost:
           (map['totalCost'] is num) ? (map['totalCost'] as num).toDouble() : 0,
       isTemporary: isTemporary,
