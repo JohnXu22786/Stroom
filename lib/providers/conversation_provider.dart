@@ -92,10 +92,24 @@ Future<String?> _resolveDefaultAssistantId(SharedPreferences prefs) async {
   // Try from SharedPreferences first (safe across provider boundaries)
   final assistantsJson = prefs.getString('assistants');
   if (assistantsJson != null && assistantsJson.isNotEmpty) {
-    final list =
-        (jsonDecode(assistantsJson) as List).cast<Map<String, dynamic>>();
-    if (list.isNotEmpty) {
-      return list.first['id'] as String;
+    try {
+      final decoded = jsonDecode(assistantsJson);
+      if (decoded is List) {
+        for (final value in decoded) {
+          if (value is! Map<String, dynamic>) continue;
+          final savedId = value['id'];
+          if (savedId is! String || savedId.trim().isEmpty) continue;
+          try {
+            final id = Assistant.fromMap(value).id;
+            if (id.trim().isNotEmpty) return id;
+          } on Object catch (e) {
+            debugPrint('Ignoring malformed saved assistant row: $e');
+          }
+        }
+      }
+    } on FormatException catch (e) {
+      debugPrint(
+          'Ignoring malformed saved assistants while repairing chats: $e');
     }
   }
 
