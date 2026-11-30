@@ -103,6 +103,58 @@ void main() {
     );
   });
 
+  test(
+    'retries an unsolicited partial response for an un-ranged segment',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      var requests = 0;
+      final ranges = <String?>[];
+      final serverDone = server.listen((request) async {
+        requests++;
+        ranges.add(request.headers.value(HttpHeaders.rangeHeader));
+        if (requests == 1) {
+          request.response.statusCode = HttpStatus.partialContent;
+          request.response.headers.set(
+            HttpHeaders.contentRangeHeader,
+            'bytes 0-2/8',
+          );
+          request.response.write('par');
+        } else {
+          request.response.statusCode = HttpStatus.ok;
+          request.response.write('partial');
+        }
+        await request.response.close();
+      });
+      final directory = await Directory.systemTemp.createTemp(
+        'unranged-partial-segment-',
+      );
+      final partFiles = <String?>[null];
+      final errors = <int, String>{};
+      var completedSegments = 0;
+      try {
+        await downloadSingleSegment(
+          index: 0,
+          url: 'http://${server.address.address}:${server.port}/segment',
+          tempDir: directory.path,
+          partFiles: partFiles,
+          semaphore: Semaphore(1),
+          errors: errors,
+          onSegmentComplete: (_) async => completedSegments++,
+        );
+
+        expect(ranges, everyElement(isNull));
+        expect(requests, 2);
+        expect(errors, isEmpty);
+        expect(completedSegments, 1);
+        expect(await File(partFiles.single!).readAsString(), 'partial');
+      } finally {
+        await serverDone.cancel();
+        await server.close(force: true);
+        await directory.delete(recursive: true);
+      }
+    },
+  );
+
   test('retries ranged responses with a short body', () async {
     await verifyRangeRetry(
       rejectedContentRange: 'bytes 2-4/10',
