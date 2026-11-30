@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:highlight/highlight.dart' as hi;
 import 'package:markdown_widget/markdown_widget.dart';
 import 'package:markdown_widget/widget/link_recognizer_lifecycle.dart';
 
@@ -17,6 +18,29 @@ void main() {
     );
 
     expect(language, 'objective-c');
+  });
+
+  test('applies nested token theme over its parent while inheriting style', () {
+    final spans = convertHiNodes(
+      [
+        hi.Node(
+          className: 'outer',
+          children: [hi.Node(className: 'inner', value: 'token')],
+        ),
+      ],
+      const {
+        'outer': TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+        'inner': TextStyle(color: Colors.blue),
+      },
+      null,
+      null,
+    );
+    final outer = spans.single;
+    final inner = outer.children!.single as TextSpan;
+
+    expect(inner.text, 'token');
+    expect(inner.style?.color, Colors.blue);
+    expect(inner.style?.fontWeight, FontWeight.bold);
   });
 
   test('preserves ordinary code fence language for custom builders', () {
