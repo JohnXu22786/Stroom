@@ -96,6 +96,42 @@ void main() {
     }
   }
 
+  test('rejects zero segmented-download concurrency promptly', () async {
+    final directory = await Directory.systemTemp.createTemp(
+      'zero-concurrency-',
+    );
+    try {
+      await expectLater(
+        DownloadManager.downloadSegmentsAndMerge(
+          segmentUrls: const ['http://127.0.0.1/segment'],
+          outputPath: p.join(directory.path, 'merged.ts'),
+          concurrency: 0,
+        ).timeout(const Duration(seconds: 1)),
+        throwsA(isA<ArgumentError>()),
+      );
+    } finally {
+      await directory.delete(recursive: true);
+    }
+  });
+
+  test('rejects negative segmented-download concurrency promptly', () async {
+    final directory = await Directory.systemTemp.createTemp(
+      'negative-concurrency-',
+    );
+    try {
+      await expectLater(
+        DownloadManager.downloadSegmentsAndMerge(
+          segmentUrls: const ['http://127.0.0.1/segment'],
+          outputPath: p.join(directory.path, 'merged.ts'),
+          concurrency: -1,
+        ).timeout(const Duration(seconds: 1)),
+        throwsA(isA<ArgumentError>()),
+      );
+    } finally {
+      await directory.delete(recursive: true);
+    }
+  });
+
   test('retries ranged responses with a mismatched Content-Range', () async {
     await verifyRangeRetry(
       rejectedContentRange: 'bytes 1-3/10',
