@@ -56,6 +56,7 @@ class _ProviderConfigDetailPageState
   /// 本页显示"去掉其它供应商后的剩余顺序"，拖动排序时写回全局顺序。
   List<String>? _savedModelOrder;
   List<String>? _savedModelIdentityOrder;
+  List<String> _savedModelIdentityAliases = const [];
 
   /// 模型显示名与聊天面板一致："模型名 | 供应商名"。
   String _modelDisplayName(ModelConfig model, String providerName) {
@@ -80,7 +81,10 @@ class _ProviderConfigDetailPageState
 
     final identities = _savedModelIdentityOrder;
     if (identities != null && identities.isNotEmpty) {
-      final legacyNamesByConfig = legacyProviderNamesByConfig(identities);
+      final legacyNamesByConfig = legacyProviderNamesByConfig([
+        ..._savedModelIdentityAliases,
+        ...identities,
+      ]);
       final records = <({ModelConfig model, ProviderConfigItem config})>[
         for (final providerConfig in _entry?.configs ?? [config])
           for (final model in providerConfig.models)
@@ -107,6 +111,7 @@ class _ProviderConfigDetailPageState
         configId: (record) => record.config.id,
         providerName: (record) => record.config.providerName,
         modelId: (record) => record.model.modelId,
+        legacyAliases: _savedModelIdentityAliases,
       )
           .where((record) => record.config.id == config.id)
           .map((record) => record.model)
@@ -175,6 +180,9 @@ class _ProviderConfigDetailPageState
       // 不要用旧的持久化值覆盖内存中的新顺序。
       if (_savedModelOrder != null) return;
       final savedIdentities = prefs.getStringList('model_order_identities');
+      final savedAliases =
+          prefs.getStringList(providerModelIdentityAliasesPreferenceKey) ??
+              const <String>[];
       final configs = _entry?.configs ?? const <ProviderConfigItem>[];
       final records = <({ModelConfig model, ProviderConfigItem config})>[
         for (final providerConfig in configs)
@@ -182,11 +190,9 @@ class _ProviderConfigDetailPageState
             (model: model, config: providerConfig),
       ];
       List<String>? normalizedIdentities = savedIdentities;
+      var aliases = savedAliases;
       if (savedIdentities != null && savedIdentities.isNotEmpty) {
-        final savedAliases =
-            prefs.getStringList(providerModelIdentityAliasesPreferenceKey) ??
-                const <String>[];
-        final aliases = providerModelIdentityAliases([
+        aliases = providerModelIdentityAliases([
           ...savedAliases,
           ...savedIdentities,
         ]);
@@ -196,8 +202,10 @@ class _ProviderConfigDetailPageState
             aliases,
           );
         }
-        final legacyNamesByConfig =
-            legacyProviderNamesByConfig(savedIdentities);
+        final legacyNamesByConfig = legacyProviderNamesByConfig([
+          ...aliases,
+          ...savedIdentities,
+        ]);
         final hasMatchingIdentity = records.any((record) {
           return savedIdentities.any(
             (identity) => providerModelIdentityMatchesInModels(
@@ -218,6 +226,7 @@ class _ProviderConfigDetailPageState
             configId: (record) => record.config.id,
             providerName: (record) => record.config.providerName,
             modelId: (record) => record.model.modelId,
+            legacyAliases: aliases,
           );
           normalizedIdentities = normalized;
           if (jsonEncode(normalized) != jsonEncode(savedIdentities)) {
@@ -228,6 +237,7 @@ class _ProviderConfigDetailPageState
       setState(() {
         _savedModelOrder = prefs.getStringList('model_order');
         _savedModelIdentityOrder = normalizedIdentities;
+        _savedModelIdentityAliases = aliases;
       });
     } catch (e) {
       debugPrint('Failed to load model_order: $e');
@@ -796,6 +806,7 @@ class _ProviderConfigDetailPageState
           configId: (record) => record.config.id,
           providerName: (record) => record.config.providerName,
           modelId: (record) => record.model.modelId,
+          legacyAliases: _savedModelIdentityAliases,
         ).map((record) => _modelIdentity(record.model, record.config.id)),
       );
     } else {

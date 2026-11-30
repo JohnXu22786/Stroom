@@ -110,10 +110,14 @@ List<T> orderProviderModelsByIdentity<T>({
   required String Function(T) configId,
   required String Function(T) providerName,
   required String Function(T) modelId,
+  List<String>? legacyAliases,
 }) {
   final remaining = List<T>.of(models);
   if (savedIdentities == null || savedIdentities.isEmpty) return remaining;
-  final legacyNamesByConfig = legacyProviderNamesByConfig(savedIdentities);
+  final legacyNamesByConfig = legacyProviderNamesByConfig([
+    ...?legacyAliases,
+    ...savedIdentities,
+  ]);
 
   final ordered = <T>[];
   for (final savedIdentity in savedIdentities) {
@@ -142,9 +146,13 @@ List<String> normalizeProviderModelIdentityOrder<T>({
   required String Function(T) configId,
   required String Function(T) providerName,
   required String Function(T) modelId,
+  List<String>? legacyAliases,
 }) {
   final remaining = List<T>.of(models);
-  final legacyNamesByConfig = legacyProviderNamesByConfig(savedIdentities);
+  final legacyNamesByConfig = legacyProviderNamesByConfig([
+    ...?legacyAliases,
+    ...savedIdentities,
+  ]);
   final normalized = <String>[];
   for (final savedIdentity in savedIdentities) {
     final index = remaining.indexWhere((model) {
