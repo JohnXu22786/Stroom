@@ -831,14 +831,33 @@ class MPDParser {
   }
 
   static _Rational _parseIsoDuration(String? durationString) {
-    if (durationString == null || !durationString.startsWith('PT')) {
+    if (durationString == null || !durationString.startsWith('P')) {
       return _Rational.zero;
     }
-    final timePart = durationString.substring(2);
+    final timeSeparator = durationString.indexOf('T');
+    final datePart = durationString.substring(
+      1,
+      timeSeparator < 0 ? durationString.length : timeSeparator,
+    );
+    final timePart = timeSeparator < 0
+        ? ''
+        : durationString.substring(timeSeparator + 1);
     var totalSeconds = _Rational.zero;
+    final days = RegExp(r'^(\d+(?:\.\d+)?)D$').firstMatch(datePart);
+    if (datePart.isNotEmpty && days == null) return _Rational.zero;
+    if (datePart.isNotEmpty && timeSeparator >= 0) {
+      final hasValidTimeComponents = RegExp(
+        r'^(?:\d+(?:\.\d+)?H)?(?:\d+(?:\.\d+)?M)?(?:\d+(?:\.\d+)?S)?$',
+      ).hasMatch(timePart);
+      if (!hasValidTimeComponents || timePart.isEmpty) return _Rational.zero;
+    }
     final hours = RegExp(r'(\d+(?:\.\d+)?)H').firstMatch(timePart);
     final minutes = RegExp(r'(\d+(?:\.\d+)?)M').firstMatch(timePart);
     final seconds = RegExp(r'(\d+(?:\.\d+)?)S').firstMatch(timePart);
+    if (days != null) {
+      totalSeconds +=
+          _parseDecimal(days.group(1)!) * _Rational.fromInt(86400);
+    }
     if (hours != null) {
       totalSeconds += _parseDecimal(hours.group(1)!) * _Rational.fromInt(3600);
     }
