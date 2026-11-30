@@ -117,11 +117,13 @@ For Markdown, the body after the closing `---` is the schema's `prompt` value.
 
 ## Catalog manifest
 
-A catalog is a JSON or YAML object with `schemaVersion`, `catalogId`,
-`updatedAt`, and `assistants`; catalog-level `extensions` may be included for
-future Stroom use. Each assistant entry has `id`, `name`,
-`description`, `emoji`, `version`, `file`, `format`, and `sha256`; it may also
-include `requiresCapabilities` and `extensions`. Currently recognized required
+A catalog is a JSON or YAML object. Its required fields are `schemaVersion`,
+`catalogId`, and `assistants`. Optional catalog fields are `updatedAt` (omitted
+when no update time is supplied) and `extensions` (defaults to an empty object).
+Each assistant entry requires `id`, `name`, `version`, `file`, `format`, and
+`sha256`. Optional entry fields are `description` (defaults to an empty string),
+`emoji` (defaults to `🤖`), `requiresCapabilities` (defaults to an empty list),
+and `extensions` (defaults to an empty object). Currently recognized required
 capabilities are `stroom.assistant.v1`, `stroom.settings.v1`, and
 `stroom.defaultTools.v1`; unknown required capabilities are rejected. Extension
 data is preserved but is not executed. The listing metadata (`id`, `name`,
