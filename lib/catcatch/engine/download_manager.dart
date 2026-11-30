@@ -255,6 +255,11 @@ class DownloadManager {
         throw StateError(
           'Expected a partial response when resuming, got ${response.statusCode}',
         );
+      } else if (startByte == 0 &&
+          response.statusCode == HttpStatus.partialContent) {
+        throw StateError(
+          'Cannot publish a partial response as a complete download',
+        );
       }
 
       final expectedResumeByteCount = startByte > 0

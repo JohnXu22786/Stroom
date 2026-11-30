@@ -463,6 +463,47 @@ void main() {
   });
 
   test(
+    'does not publish an unsolicited partial response as a full download',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      String? requestedRange;
+      final serverDone = server.listen((request) async {
+        requestedRange = request.headers.value(HttpHeaders.rangeHeader);
+        request.response.statusCode = HttpStatus.partialContent;
+        request.response.headers.set(
+          HttpHeaders.contentRangeHeader,
+          'bytes 0-6/20',
+        );
+        request.response.write('partial');
+        await request.response.close();
+      });
+      final directory = await Directory.systemTemp.createTemp(
+        'unsolicited-partial-response-',
+      );
+      const fileName = 'download.bin';
+      final outputFile = File('${directory.path}/$fileName');
+      final url = 'http://${server.address.address}:${server.port}/file';
+      try {
+        await expectLater(
+          DownloadManager.downloadFile(
+            url: url,
+            saveDir: directory.path,
+            fileName: fileName,
+          ),
+          throwsA(anything),
+        );
+
+        expect(requestedRange, isNull);
+        expect(await outputFile.exists(), isFalse);
+      } finally {
+        await serverDone.cancel();
+        await server.close(force: true);
+        await directory.delete(recursive: true);
+      }
+    },
+  );
+
+  test(
     'does not append a resumed response with invalid Content-Range',
     () async {
       for (final contentRange in [
