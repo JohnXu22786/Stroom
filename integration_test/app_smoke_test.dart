@@ -26,9 +26,14 @@ import 'package:stroom/utils/text_manifest.dart';
 ///      then taps the "设置" tab in the bottom [NavigationBar] and
 ///      verifies that the [SettingsPage] content is rendered.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
+    // The assertions below use Chinese copy; keep them stable even when the
+    // host runner's system locale is English or another language.
+    binding.platformDispatcher.localeTestValue = const Locale('zh', 'CN');
+    addTearDown(binding.platformDispatcher.clearLocaleTestValue);
+
     // -----------------------------------------------------------------
     // Mocks required to run the real app shell inside the test sandbox
     // -----------------------------------------------------------------
