@@ -421,6 +421,8 @@ public class BackgroundService extends Service implements MethodChannel.MethodCa
     }
 
     protected void stopServiceAfterStartupFailure() {
+        isManuallyStopped = true;
+        WatchdogReceiver.remove(this);
         stopSelf();
     }
 

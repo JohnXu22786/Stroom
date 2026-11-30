@@ -17,6 +17,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.app.ActivityManager;
+import android.app.AlarmManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.ContextWrapper;
@@ -257,9 +258,14 @@ public class BootReceiverWakeLockTest {
             assertEquals("startup retries must be bounded", 3, TestStartupRecoveryService.engineCreationAttempts);
             assertEquals("exhausting retries must request service shutdown", 1, service.stopRequests);
         } finally {
-            new Config(service).setManuallyStopped(true);
             controller.destroy();
         }
+
+        assertTrue("exhausting startup retries must persist the stopped state",
+                new Config(service).isManuallyStopped());
+        AlarmManager alarmManager = (AlarmManager) service.getSystemService(Context.ALARM_SERVICE);
+        assertTrue("exhausting startup retries must not leave a watchdog alarm",
+                shadowOf(alarmManager).getScheduledAlarms().isEmpty());
     }
 
     @Test
@@ -421,6 +427,8 @@ public class BootReceiverWakeLockTest {
         @Override
         protected void stopServiceAfterStartupFailure() {
             stopRequests++;
+            WatchdogReceiver.enqueue(this);
+            super.stopServiceAfterStartupFailure();
         }
     }
 
