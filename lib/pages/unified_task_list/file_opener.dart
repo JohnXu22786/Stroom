@@ -198,7 +198,7 @@ Future<void> openFile(String filePath, BuildContext context) async {
       case FileOpenKind.audio:
         _openAudioFile(filePath, context);
       case FileOpenKind.system:
-        _openWithOsDefault(filePath);
+        await openWithOsDefault(filePath);
     }
   } catch (e) {
     debugPrint('Failed to open file: $e');
@@ -234,7 +234,7 @@ Future<void> _openTextFile(String filePath, BuildContext context) async {
     );
   } catch (e) {
     debugPrint('Failed to open text file: $e');
-    if (!kIsWeb) _openWithOsDefault(filePath);
+    if (!kIsWeb) await openWithOsDefault(filePath);
   }
 }
 
@@ -262,14 +262,33 @@ void _openAudioFile(String filePath, BuildContext context) {
   );
 }
 
-void _openWithOsDefault(String filePath) {
+Future<void> openWithOsDefault(
+  String filePath, {
+  Future<void> Function(String filePath)? launch,
+}) async {
   try {
-    if (Platform.isWindows) {
-      Process.run('cmd', ['/c', 'start', '', '"$filePath"'], runInShell: true);
+    if (launch != null) {
+      await launch(filePath);
+    } else if (Platform.isWindows) {
+      final args = ['/c', 'start', '', '"$filePath"'];
+      final result = await Process.run('cmd', args, runInShell: true);
+      if (result.exitCode != 0) {
+        throw ProcessException(
+          'cmd',
+          args,
+          'OS opener exited with code ${result.exitCode}: ${result.stderr}',
+          result.exitCode,
+        );
+      }
     } else if (Platform.isMacOS) {
-      Process.start('open', [filePath], mode: ProcessStartMode.detached);
+      await Process.start('open', [filePath], mode: ProcessStartMode.detached);
     } else {
-      Process.start('xdg-open', [filePath], mode: ProcessStartMode.detached);
+      await Process.start(
+          'xdg-open',
+          [
+            filePath,
+          ],
+          mode: ProcessStartMode.detached);
     }
   } catch (e) {
     debugPrint('Failed to open file with OS default: $e');

@@ -10,6 +10,23 @@ import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/utils/web_file_store.dart';
 
 void main() {
+  test('handles asynchronous OS opener launch failures', () async {
+    var launchAttempted = false;
+
+    await expectLater(
+      openWithOsDefault(
+        '/tmp/unknownfile',
+        launch: (_) async {
+          launchAttempted = true;
+          throw ProcessException('xdg-open', [], 'not found');
+        },
+      ),
+      completes,
+    );
+
+    expect(launchAttempted, isTrue);
+  });
+
   test('file existence preflight skips unsupported web IO only', () {
     var existsChecks = 0;
     bool existsSync() {
