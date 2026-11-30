@@ -702,6 +702,77 @@ void main() {
   );
 
   test(
+    'returns all fixed-duration segments for a one-day DASH presentation',
+    () async {
+      const manifest = r'''
+<MPD mediaPresentationDuration="P1D">
+  <Period>
+    <AdaptationSet>
+      <SegmentTemplate media="segment-$Number$.m4s" duration="3600"/>
+      <Representation id="v1"/>
+    </AdaptationSet>
+  </Period>
+</MPD>
+''';
+
+      final segments = await MPDParser.parseManifest(
+        manifest,
+        'https://example.com/manifest.mpd',
+      );
+
+      expect(segments, hasLength(24));
+      expect(segments.first, 'https://example.com/segment-1.m4s');
+      expect(segments.last, 'https://example.com/segment-24.m4s');
+    },
+  );
+
+  test(
+    'returns all fixed-duration segments for a day-and-hours DASH presentation',
+    () async {
+      const manifest = r'''
+<MPD mediaPresentationDuration="P1DT2H">
+  <Period>
+    <AdaptationSet>
+      <SegmentTemplate media="segment-$Number$.m4s" duration="3600"/>
+      <Representation id="v1"/>
+    </AdaptationSet>
+  </Period>
+</MPD>
+''';
+
+      final segments = await MPDParser.parseManifest(
+        manifest,
+        'https://example.com/manifest.mpd',
+      );
+
+      expect(segments, hasLength(26));
+      expect(segments.first, 'https://example.com/segment-1.m4s');
+      expect(segments.last, 'https://example.com/segment-26.m4s');
+    },
+  );
+
+  test('does not interpret unsupported year-and-day durations as days',
+      () async {
+    const manifest = r'''
+<MPD mediaPresentationDuration="P1Y1D">
+  <Period>
+    <AdaptationSet>
+      <SegmentTemplate media="segment-$Number$.m4s" duration="3600"/>
+      <Representation id="v1"/>
+    </AdaptationSet>
+  </Period>
+</MPD>
+''';
+
+    final segments = await MPDParser.parseManifest(
+      manifest,
+      'https://example.com/manifest.mpd',
+    );
+
+    expect(segments, ['https://example.com/segment-1.m4s']);
+  });
+
+  test(
     'returns complete fixed-duration output for a twelve-hour VOD',
     () async {
       const manifest = r'''
