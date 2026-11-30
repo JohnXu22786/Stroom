@@ -22,11 +22,27 @@ class SearchPanel extends StatefulWidget {
 
 class _SearchPanelState extends State<SearchPanel> {
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
   bool _searchByContent = false;
+  bool _searchHovered = false;
   String _query = '';
 
-  List<Conversation> get _filteredConversations {
-    final query = _query.trim().toLowerCase();
+  @override
+  void initState() {
+    super.initState();
+    _searchFocusNode.addListener(_handleSearchFocusChange);
+  }
+
+  void _handleSearchFocusChange() {
+    if (mounted) setState(() {});
+  }
+
+  void _handleSearchHover(bool hovered) {
+    if (_searchHovered == hovered) return;
+    setState(() => _searchHovered = hovered);
+  }
+
+  List<Conversation> _filteredConversations(String query) {
     if (query.isEmpty) return [];
 
     // 稳定排序（pinnedFirstStable）：Dart 的 List.sort 对 >33 个元素
@@ -49,13 +65,42 @@ class _SearchPanelState extends State<SearchPanel> {
   @override
   void dispose() {
     _searchController.dispose();
+    _searchFocusNode
+      ..removeListener(_handleSearchFocusChange)
+      ..dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final filtered = _filteredConversations;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final searchHint = AppLocalizations.of(context)!.searchPanelHint;
+    final searchHintStates = <WidgetState>{
+      if (_searchFocusNode.hasFocus) WidgetState.focused,
+      if (_searchHovered) WidgetState.hovered,
+    };
+    final searchHintBaseStyle = theme.useMaterial3
+        ? theme.textTheme.bodyLarge ??
+            theme.textTheme.bodyMedium ??
+            const TextStyle()
+        : theme.textTheme.titleMedium ??
+            theme.textTheme.bodyMedium ??
+            const TextStyle();
+    final searchHintStyle = searchHintBaseStyle
+        .merge(
+          TextStyle(
+            color: theme.useMaterial3 ? cs.onSurfaceVariant : theme.hintColor,
+          ),
+        )
+        .merge(
+          WidgetStateProperty.resolveAs(
+            InputDecorationTheme.of(context).hintStyle,
+            searchHintStates,
+          ),
+        );
+    final query = _query.trim().toLowerCase();
+    final filtered = _filteredConversations(query);
 
     return DraggableScrollableSheet(
       initialChildSize: 0.85,
@@ -106,25 +151,44 @@ class _SearchPanelState extends State<SearchPanel> {
               const SizedBox(height: 12),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: TextField(
-                  controller: _searchController,
-                  autofocus: true,
-                  decoration: InputDecoration(
-                    hintText: AppLocalizations.of(context)!.searchPanelHint,
-                    prefixIcon: const Icon(Icons.search),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    filled: true,
-                    fillColor: cs.surfaceContainerHighest.withValues(
-                      alpha: 0.3,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
+                child: Semantics(
+                  hint: searchHint,
+                  child: MouseRegion(
+                    onEnter: (_) => _handleSearchHover(true),
+                    onExit: (_) => _handleSearchHover(false),
+                    child: TextField(
+                      controller: _searchController,
+                      focusNode: _searchFocusNode,
+                      autofocus: true,
+                      decoration: InputDecoration(
+                        hint: ExcludeSemantics(
+                          child: TickerMode(
+                            enabled: _query.isEmpty,
+                            child: ConstrainedText(
+                              searchHint,
+                              key: ValueKey(_query.isEmpty),
+                              style: searchHintStyle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                        prefixIcon: const Icon(Icons.search),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        filled: true,
+                        fillColor: cs.surfaceContainerHighest.withValues(
+                          alpha: 0.3,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                      ),
+                      onChanged: (value) => setState(() => _query = value),
                     ),
                   ),
-                  onChanged: (value) => setState(() => _query = value),
                 ),
               ),
               const SizedBox(height: 12),
@@ -221,7 +285,7 @@ class _SearchPanelState extends State<SearchPanel> {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              _query.isEmpty
+                              query.isEmpty
                                   ? AppLocalizations.of(context)!
                                       .searchPanelPrompt
                                   : AppLocalizations.of(context)!
@@ -240,7 +304,7 @@ class _SearchPanelState extends State<SearchPanel> {
                         itemCount: filtered.length,
                         itemBuilder: (context, index) {
                           final conv = filtered[index];
-                          return _buildSearchResultCard(conv, cs);
+                          return _buildSearchResultCard(conv, cs, query);
                         },
                       ),
               ),
@@ -251,12 +315,16 @@ class _SearchPanelState extends State<SearchPanel> {
     );
   }
 
-  Widget _buildSearchResultCard(Conversation conv, ColorScheme cs) {
+  Widget _buildSearchResultCard(
+    Conversation conv,
+    ColorScheme cs,
+    String query,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final title = conv.title.isEmpty
         ? AppLocalizations.of(context)!.searchPanelNewConversation
         : conv.title;
-    final matchCount = countMessageMatches(conv, _query);
+    final matchCount = countMessageMatches(conv, query);
 
     return Card(
       elevation: 0,
@@ -324,31 +392,38 @@ class _SearchPanelState extends State<SearchPanel> {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Row(
+                    Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Text(
+                        ConstrainedText(
                           formatDate(conv.updatedAt),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12,
                             color: cs.onSurfaceVariant,
                           ),
                         ),
-                        if (conv.messages.isNotEmpty) ...[
-                          const SizedBox(width: 8),
-                          Icon(
-                            Icons.message_outlined,
-                            size: 12,
-                            color: cs.onSurfaceVariant,
+                        if (conv.messages.isNotEmpty)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.message_outlined,
+                                size: 12,
+                                color: cs.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                '${conv.messages.length}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 2),
-                          Text(
-                            '${conv.messages.length}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                   ],

@@ -48,22 +48,27 @@ class AnkiStatsPage extends ConsumerWidget {
 
     // Run all queries in parallel
     return FutureBuilder(
-      future: Future.wait([
-        db.cards.totalCountAll(),
-        db.cards.countByQueueAll(0), // new
-        db.cards.countByQueueAll(1), // learning
-        db.cards.countByQueueAll(2), // review
-        db.revlog.count(),
-      ]),
+      future: _loadStats(db),
       builder: (ctx, snap) {
+        if (snap.hasError) {
+          return LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Center(child: Text(snap.error.toString())),
+              ),
+            ),
+          );
+        }
         if (!snap.hasData)
           return const Center(child: CircularProgressIndicator());
         final data = snap.data as List<int>;
         final total = data[0];
         final newCount = data[1];
-        final learning = data[2];
-        final review = data[3];
-        final revlogCount = data[4];
+        final learning = data[2] + data[3];
+        final review = data[4];
+        final dueReview = data[5];
+        final revlogCount = data[6];
 
         return ListView(
           padding: const EdgeInsets.all(16),
@@ -122,6 +127,21 @@ class AnkiStatsPage extends ConsumerWidget {
         );
       },
     );
+  }
+
+  Future<List<int>> _loadStats(AnkiDatabase db) async {
+    await db.col.load();
+    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final today = db.col.dayOrdinalAt(nowSec);
+    return Future.wait([
+      db.cards.totalCountAll(),
+      db.cards.countByQueueAll(0), // new
+      db.cards.countByQueueAll(1), // learning
+      db.cards.countByQueueAll(3), // day learning
+      db.cards.countByQueueAll(2), // all review cards
+      db.cards.countDueReviewAll(today),
+      db.revlog.count(),
+    ], eagerError: true);
   }
 }
 

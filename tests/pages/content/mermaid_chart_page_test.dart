@@ -13,6 +13,7 @@ import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/utils/mermaid_folder_name_lock.dart';
 import 'package:stroom/utils/mermaid_templates.dart';
 import 'package:stroom/utils/text_manifest.dart';
+import 'package:stroom/widgets/constrained_text.dart';
 import 'package:stroom/widgets/folder_picker_dialog.dart';
 import 'package:stroom/widgets/mermaid_render_widget.dart';
 
@@ -160,6 +161,12 @@ Future<void> _simulateSystemBack(WidgetTester tester) async {
   // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
   await tester.binding.handlePopRoute();
   await tester.pumpAndSettle();
+}
+
+bool _hasTextFieldHint(TextField field, String expected) {
+  final hint = field.decoration?.hint;
+  final visualHint = hint is ExcludeSemantics ? hint.child : hint;
+  return visualHint is ConstrainedText && visualHint.data == expected;
 }
 
 void main() {
@@ -1508,7 +1515,7 @@ void main() {
       final fileNameField = find.byWidgetPredicate(
         (widget) =>
             widget is TextField &&
-            widget.decoration?.hintText == '输入文件名（自动添加 .mmd 后缀）',
+            _hasTextFieldHint(widget, '输入文件名（自动添加 .mmd 后缀）'),
       );
       // Filename field should have default value '我的图表'
       final fileNameCtrl = tester.widget<TextField>(fileNameField).controller;
@@ -1554,7 +1561,7 @@ void main() {
         final fileNameField = find.byWidgetPredicate(
           (widget) =>
               widget is TextField &&
-              widget.decoration?.hintText == '输入文件名（自动添加 .mmd 后缀）',
+              _hasTextFieldHint(widget, '输入文件名（自动添加 .mmd 后缀）'),
         );
         await tester.enterText(fileNameField, 'chart.mmd');
         await tester.tap(find.text('根目录'));
@@ -1570,6 +1577,43 @@ void main() {
           (record) => record.format == 'mmd',
         );
         expect(savedRecord.name, 'chart-流程图');
+      },
+    );
+
+    testWidgets(
+      'new chart filename with uppercase MMD suffix gets type before extension',
+      (tester) async {
+        await tester.pumpWidget(_buildTestApp());
+        await tester.pump();
+
+        await tester.enterText(
+          find.byType(TextField).first,
+          'graph TD\n  A-->B',
+        );
+        await tester.pump();
+        await tester.tap(find.byIcon(Icons.save));
+        await tester.pumpAndSettle();
+
+        final fileNameField = find.byWidgetPredicate(
+          (widget) =>
+              widget is TextField &&
+              _hasTextFieldHint(widget, '输入文件名（自动添加 .mmd 后缀）'),
+        );
+        await tester.enterText(fileNameField, 'chart.MMD');
+        await tester.tap(find.text('根目录'));
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('确定'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 100));
+
+        final savedRecord = (await TextManifest.loadRecords()).singleWhere(
+          (record) => record.format == 'mmd',
+        );
+        expect(savedRecord.name, 'chart-流程图');
+        expect(find.textContaining('chart-流程图.mmd'), findsOneWidget);
       },
     );
 
@@ -1590,7 +1634,7 @@ void main() {
       final fileNameField = find.byWidgetPredicate(
         (widget) =>
             widget is TextField &&
-            widget.decoration?.hintText == '输入文件名（自动添加 .mmd 后缀）',
+            _hasTextFieldHint(widget, '输入文件名（自动添加 .mmd 后缀）'),
       );
       await tester.enterText(fileNameField, '.mmd');
       await tester.tap(find.text('根目录'));
@@ -1630,7 +1674,7 @@ void main() {
       final fileNameField = find.byWidgetPredicate(
         (widget) =>
             widget is TextField &&
-            widget.decoration?.hintText == '输入文件名（自动添加 .mmd 后缀）',
+            _hasTextFieldHint(widget, '输入文件名（自动添加 .mmd 后缀）'),
       );
       await tester.enterText(fileNameField, '');
       await tester.pump();
@@ -1724,7 +1768,7 @@ void main() {
       final fileNameField = find.byWidgetPredicate(
         (widget) =>
             widget is TextField &&
-            widget.decoration?.hintText == '输入文件名（自动添加 .mmd 后缀）',
+            _hasTextFieldHint(widget, '输入文件名（自动添加 .mmd 后缀）'),
       );
       await tester.enterText(fileNameField, 'shared-chart');
       await tester.tap(find.text(destinationFolder));
@@ -1907,7 +1951,7 @@ void main() {
       final fileNameField = find.byWidgetPredicate(
         (widget) =>
             widget is TextField &&
-            widget.decoration?.hintText == '输入文件名（自动添加 .mmd 后缀）',
+            _hasTextFieldHint(widget, '输入文件名（自动添加 .mmd 后缀）'),
       );
       expect(
         tester.widget<TextField>(fileNameField).controller?.text,
@@ -1948,6 +1992,65 @@ void main() {
         originalContent,
       );
     });
+
+    testWidgets(
+      'editing a chart with a typed .mmd suffix saves one extension',
+      (tester) async {
+        const originalContent = 'graph TD\n  A-->B';
+        const editedContent = 'graph TD\n  A-->C';
+        final originalBytes = Uint8List.fromList(utf8.encode(originalContent));
+        final originalRecord = TextRecord(
+          id: 'existing-chart-id',
+          name: 'existing-chart',
+          hash: computeTextHash(originalBytes),
+          format: 'mmd',
+          createdAt: DateTime.utc(2024, 1, 1),
+          size: originalBytes.length,
+          textLength: originalContent.length,
+        );
+        await TextManifest.writeText(
+          originalRecord.storagePath,
+          originalContent,
+        );
+        await TextManifest.addRecord(originalRecord);
+
+        await tester.pumpWidget(
+          _buildTestApp(
+            initialCode: originalContent,
+            existingRecord: originalRecord,
+          ),
+        );
+        await tester.pump();
+        await tester.enterText(find.byType(TextField).first, editedContent);
+        await tester.pump();
+        await tester.tap(find.byIcon(Icons.save));
+        await tester.pumpAndSettle();
+
+        final fileNameField = find.byWidgetPredicate(
+          (widget) =>
+              widget is TextField &&
+              _hasTextFieldHint(widget, '输入文件名（自动添加 .mmd 后缀）'),
+        );
+        await tester.enterText(fileNameField, 'renamed-chart.mmd');
+        await tester.tap(find.text('根目录'));
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('确定'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 100));
+
+        final savedRecord = (await TextManifest.loadRecords()).single;
+        expect(savedRecord.id, originalRecord.id);
+        expect(savedRecord.name, 'renamed-chart');
+        expect(find.textContaining('renamed-chart.mmd'), findsOneWidget);
+        expect(
+          await TextManifest.readText(savedRecord.storagePath),
+          editedContent,
+        );
+      },
+    );
 
     testWidgets(
       'committed chart edit still succeeds when old-file cleanup fails',

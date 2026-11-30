@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/models/chat_message.dart';
@@ -14,7 +15,15 @@ import 'package:stroom/pages/chat/dialogs/video_preview_dialog.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
 void main() {
-  Widget localizedApp(Widget home) => MaterialApp(
+  Widget localizedApp(
+    Widget home, {
+    TextScaler textScaler = TextScaler.noScaling,
+  }) =>
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+          child: child!,
+        ),
         locale: const Locale('zh', 'CN'),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: const [
@@ -274,6 +283,11 @@ void main() {
 
   testWidgets('HTML preview dialog shows localized title and close tooltip',
       (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final previousPlatform = InAppWebViewPlatform.instance;
     InAppWebViewPlatform.instance = _NeverCreatedWebViewPlatform();
     addTearDown(() {
@@ -283,21 +297,27 @@ void main() {
           previousPlatform ?? _NeverCreatedWebViewPlatform();
     });
 
-    await tester.pumpWidget(localizedApp(Builder(
-      builder: (context) => TextButton(
-        onPressed: () => showHtmlPreviewDialog(
-          context: context,
-          htmlCode: '<p>preview</p>',
+    await tester.pumpWidget(localizedApp(
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showHtmlPreviewDialog(
+            context: context,
+            htmlCode: '<p>preview</p>',
+            showEditSourceAction: true,
+          ),
+          child: const Text('open'),
         ),
-        child: const Text('open'),
       ),
-    )));
+      textScaler: TextScaler.linear(3),
+    ));
 
     await tester.tap(find.text('open'));
     await tester.pump();
 
     expect(find.text('HTML 预览'), findsOneWidget);
     expect(find.byTooltip('关闭预览'), findsOneWidget);
+    expect(find.byTooltip('编辑'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
 
@@ -321,4 +341,47 @@ class _NeverCreatedWebView extends PlatformInAppWebViewWidget {
 
   @override
   void dispose() {}
+}
+
+class _FakeAudioPlayer extends AudioPlayer {
+  _FakeAudioPlayer({this.fail = false});
+
+  final bool fail;
+
+  @override
+  Future<Duration?> setFilePath(
+    String filePath, {
+    Duration? initialPosition,
+    bool preload = true,
+    dynamic tag,
+  }) async {
+    if (fail) throw Exception('test load failure');
+    return const Duration(seconds: 10);
+  }
+
+  @override
+  Duration? get duration => const Duration(seconds: 10);
+
+  @override
+  Stream<Duration> get positionStream => Stream.value(Duration.zero);
+
+  @override
+  Stream<PlayerState> get playerStateStream =>
+      Stream.value(PlayerState(false, ProcessingState.ready));
+
+  @override
+  Stream<ProcessingState> get processingStateStream =>
+      Stream.value(ProcessingState.ready);
+
+  @override
+  Future<void> dispose() async {}
+
+  @override
+  Future<void> play() async {}
+
+  @override
+  Future<void> pause() async {}
+
+  @override
+  Future<void> seek(Duration? position, {int? index}) async {}
 }

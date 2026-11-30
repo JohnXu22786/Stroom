@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart'
@@ -72,9 +73,9 @@ class NotificationService {
         '@mipmap/ic_launcher',
       );
       const iosSettings = DarwinInitializationSettings(
-        requestAlertPermission: true,
-        requestBadgePermission: true,
-        requestSoundPermission: true,
+        requestAlertPermission: false,
+        requestBadgePermission: false,
+        requestSoundPermission: false,
       );
 
       // 桌面端也需要初始化：窗口最小化/关闭后任务完成通知
@@ -405,13 +406,25 @@ class InAppNotificationBanner extends StatefulWidget {
 }
 
 class _InAppNotificationBannerState extends State<InAppNotificationBanner>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController _controller;
   late final Animation<Offset> _slideAnimation;
+  Timer? _dismissTimer;
+  Duration? _scheduledDismissal;
+  Duration? _remainingDismissal;
+  int _dismissalGeneration = 0;
+  bool _dismissStarted = false;
+  bool _appVisible = false;
+  bool _tickerEnabled = true;
+  double _measuredOverflow = 0;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    final lifecycleState = WidgetsBinding.instance.lifecycleState;
+    _appVisible =
+        lifecycleState == null || lifecycleState == AppLifecycleState.resumed;
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 400),
@@ -422,21 +435,90 @@ class _InAppNotificationBannerState extends State<InAppNotificationBanner>
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
 
     _controller.forward();
+  }
 
-    // Auto-dismiss after 4 seconds
-    Future.delayed(const Duration(seconds: 4), () {
-      if (mounted) _dismiss();
-    });
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appVisible = state == AppLifecycleState.resumed;
+    _scheduleDismissal(
+      _measuredOverflow,
+      _appVisible && _tickerEnabled,
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant InAppNotificationBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.payload.taskId != widget.payload.taskId ||
+        oldWidget.payload.type != widget.payload.type ||
+        oldWidget.payload.title != widget.payload.title) {
+      _dismissTimer?.cancel();
+      _dismissTimer = null;
+      _scheduledDismissal = null;
+      _remainingDismissal = null;
+      _dismissStarted = false;
+      _dismissalGeneration++;
+      _controller.forward();
+    }
   }
 
   void _dismiss() {
+    if (_dismissStarted) return;
+    _dismissStarted = true;
+    final generation = ++_dismissalGeneration;
+    _dismissTimer?.cancel();
+    _dismissTimer = null;
     _controller.reverse().then((_) {
-      if (mounted) widget.onDismiss();
+      if (mounted && generation == _dismissalGeneration) widget.onDismiss();
     });
+  }
+
+  void _scheduleDismissal(double overflow, bool visible) {
+    if (!visible) {
+      _pauseDismissalTimer();
+      return;
+    }
+    // ConstrainedText waits 1s before motion, traverses each way at 24 px/s,
+    // and pauses 2s at both endpoints. The banner entrance runs concurrently
+    // with the initial wait, so it does not add to the reveal cycle.
+    final travelMilliseconds = math.max(1, (overflow / 24 * 1000).round());
+    final duration = overflow <= 0
+        ? const Duration(seconds: 4)
+        : Duration(milliseconds: 5000 + 2 * travelMilliseconds);
+    if (_dismissStarted) return;
+    if (duration == _scheduledDismissal && _dismissTimer != null) return;
+    if (duration != _scheduledDismissal) {
+      _dismissTimer?.cancel();
+      _dismissTimer = null;
+      _remainingDismissal = duration;
+      _scheduledDismissal = duration;
+    }
+    _remainingDismissal ??= duration;
+    const tick = Duration(milliseconds: 50);
+    _dismissTimer = Timer.periodic(tick, (timer) {
+      final remaining = _remainingDismissal ?? Duration.zero;
+      if (remaining <= tick) {
+        timer.cancel();
+        _dismissTimer = null;
+        _remainingDismissal = Duration.zero;
+        if (mounted) _dismiss();
+      } else {
+        _remainingDismissal = remaining - tick;
+      }
+    });
+  }
+
+  void _pauseDismissalTimer() {
+    final timer = _dismissTimer;
+    if (timer == null) return;
+    timer.cancel();
+    _dismissTimer = null;
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _dismissTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }

@@ -35,34 +35,42 @@ class MainActivity : FlutterActivity() {
         private val backupSafWriteLock = Any()
 
         // 保存 pickDirectory 的结果回调
-        private var pendingSafResult: MethodChannel.Result? = null
+        private val pendingSafResult = SafPickerPendingResult<MethodChannel.Result>()
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == SAF_REQUEST_CODE) {
+            val result = pendingSafResult.take()
             if (resultCode == Activity.RESULT_OK && data?.data != null) {
                 val uri = data.data!!
                 // 立即固化权限 — 必须成功才能持久化 URI
                 try {
+                    val grantedFlags = data.flags and (
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                            )
+                    if (grantedFlags == 0) {
+                        Log.w(TAG, "SAF: 提供方未授予读写权限: $uri")
+                        result?.success(null)
+                        return
+                    }
                     contentResolver.takePersistableUriPermission(
                         uri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                                Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        grantedFlags
                     )
                     Log.i(TAG, "SAF: 权限已固化: $uri")
-                    pendingSafResult?.success(uri.toString())
+                    result?.success(uri.toString())
                 } catch (e: SecurityException) {
                     Log.w(TAG, "SAF: 无法固化权限: $uri", e)
                     // 固化失败时返回 null，避免 Dart 侧保存一个无效 URI
                     // 否则下次启动时权限丢失，导致授权弹窗反复出现
-                    pendingSafResult?.success(null)
+                    result?.success(null)
                 }
             } else {
                 Log.i(TAG, "SAF: 用户取消了目录选择")
-                pendingSafResult?.success(null)
+                result?.success(null)
             }
-            pendingSafResult = null
         }
     }
 
@@ -429,9 +437,21 @@ class MainActivity : FlutterActivity() {
     /// Documents 文档目录，用户无需手动查找，直接点击「允许」即可。
     /// 低版本 Android 回退到系统默认位置（通常也是最近使用的目录）。
     private fun openSafDirectoryPicker(result: MethodChannel.Result) {
-        pendingSafResult = result
+        if (!pendingSafResult.trySet(result)) {
+            result.error(
+                "PICKER_IN_PROGRESS",
+                "SAF 目录选择器已打开",
+                null
+            )
+            return
+        }
         try {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+            intent.addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            )
 
             // Android 8.0+ 支持初始目录定位到 Documents 文件夹
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -450,8 +470,9 @@ class MainActivity : FlutterActivity() {
             startActivityForResult(intent, SAF_REQUEST_CODE)
         } catch (e: Exception) {
             Log.e(TAG, "SAF: 打开目录选择器失败", e)
-            pendingSafResult = null
-            result.error("PICKER_FAILED", "无法打开目录选择器", null)
+            if (pendingSafResult.clear(result)) {
+                result.error("PICKER_FAILED", "无法打开目录选择器", null)
+            }
         }
     }
 
@@ -1138,6 +1159,8 @@ class MainActivity : FlutterActivity() {
         bytes: ByteArray,
         result: MethodChannel.Result
     ) {
+        var stagedFile: DocumentFile? = null
+        var stagedDocumentCreated = false
         try {
             val uri = Uri.parse(uriStr)
             val treeDocument = DocumentFile.fromTreeUri(this, uri)
@@ -1154,25 +1177,72 @@ class MainActivity : FlutterActivity() {
                 return
             }
 
-            // 删除已存在的同名文件，然后创建新文件
-            val existingFile = backupDir.findFile(fileName)
-            if (existingFile != null) {
-                existingFile.delete()
-            }
-
-            val newFile = backupDir.createFile("application/zip", fileName)
-            if (newFile != null) {
-                val outputStream = contentResolver.openOutputStream(newFile.uri)
-                outputStream?.use { stream ->
-                    stream.write(bytes)
-                    stream.flush()
+            synchronized(backupSafWriteLock) {
+                val existingFile = backupDir.findFile(fileName)
+                val stagedName = "$fileName.tmp_${java.util.UUID.randomUUID()}"
+                val rollbackName = "$fileName.rollback_${java.util.UUID.randomUUID()}"
+                val writeSucceeded = SafStagedWrite.writeAndPublish(
+                    createStagedDocument = {
+                        backupDir.createFile("application/zip", stagedName)?.also {
+                            stagedFile = it
+                            stagedDocumentCreated = true
+                        } != null
+                    },
+                    openOutputStream = {
+                        stagedFile?.let { contentResolver.openOutputStream(it.uri) }
+                    },
+                    writePayload = { stream ->
+                        stream.write(bytes)
+                        stream.flush()
+                    },
+                    publish = {
+                        if (existingFile == null) {
+                            backupDir.findFile(fileName) == null &&
+                                (stagedFile?.renameTo(fileName) == true)
+                        } else {
+                            SafDocumentReplacement.commit(
+                                originalName = fileName,
+                                stagedName = stagedName,
+                                rollbackName = rollbackName,
+                                renameDocument = { fromName, toName ->
+                                    backupDir.findFile(fromName)?.renameTo(toName) == true
+                                },
+                                deleteDocument = { name ->
+                                    backupDir.findFile(name)?.delete() == true
+                                },
+                            )
+                        }
+                    },
+                    deleteStagedDocument = {
+                        stagedFile?.let {
+                            if (!it.delete()) throw java.io.IOException("无法清理临时备份文件")
+                            stagedFile = null
+                        }
+                    },
+                )
+                if (!writeSucceeded && !stagedDocumentCreated && existingFile == null) {
+                    result.error("CREATE_FILE_FAILED", "无法创建备份文件", null)
+                    return
                 }
+                if (!writeSucceeded) {
+                    result.error(
+                        "WRITE_FAILED",
+                        "无法安全写入备份文件，原有备份已保留",
+                        null,
+                    )
+                    return
+                }
+
+                stagedFile = null
                 result.success(null)
-            } else {
-                result.error("CREATE_FILE_FAILED", "无法创建备份文件", null)
             }
         } catch (e: Exception) {
             Log.e(TAG, "SAF: 写入文件失败", e)
+            try {
+                stagedFile?.delete()
+            } catch (cleanupException: Exception) {
+                Log.w(TAG, "SAF: 清理临时备份文件失败", cleanupException)
+            }
             result.error("WRITE_FAILED", "写入备份文件失败: ${e.message}", null)
         }
     }
@@ -1193,6 +1263,7 @@ class MainActivity : FlutterActivity() {
     ) {
         Thread {
             var createdBackupFile: DocumentFile? = null
+            var stagedDocumentCreated = false
             try {
                 val uri = Uri.parse(uriStr)
                 val treeDocument = DocumentFile.fromTreeUri(this, uri)
@@ -1222,60 +1293,73 @@ class MainActivity : FlutterActivity() {
 
                 // 检查与创建必须在同一把锁内，防止并发导出覆盖已有备份。
                 var destinationAlreadyExists = false
-                val newFile = synchronized(backupSafWriteLock) {
-                    if (backupDir.findFile(fileName) != null) {
-                        destinationAlreadyExists = true
-                        null
-                    } else {
-                        backupDir.createFile("application/zip", fileName)
-                    }
-                }
+                val stagedName = "$fileName.tmp_${java.util.UUID.randomUUID()}"
+                val writeSucceeded = SafStagedWrite.writeAndPublish(
+                    createStagedDocument = {
+                        synchronized(backupSafWriteLock) {
+                            if (backupDir.findFile(fileName) != null) {
+                                destinationAlreadyExists = true
+                                false
+                            } else {
+                                backupDir.createFile("application/zip", stagedName)?.also {
+                                    createdBackupFile = it
+                                    stagedDocumentCreated = true
+                                } != null
+                            }
+                        }
+                    },
+                    openOutputStream = {
+                        createdBackupFile?.let { contentResolver.openOutputStream(it.uri) }
+                    },
+                    writePayload = { out ->
+                        val buf = ByteArray(65536)
+                        FileInputStream(srcFile).use { input ->
+                            while (true) {
+                                val n = input.read(buf)
+                                if (n == -1) break
+                                out.write(buf, 0, n)
+                            }
+                            out.flush()
+                        }
+                    },
+                    publish = {
+                        synchronized(backupSafWriteLock) {
+                            backupDir.findFile(fileName) == null &&
+                                (createdBackupFile?.renameTo(fileName) == true)
+                        }
+                    },
+                    deleteStagedDocument = {
+                        createdBackupFile?.let {
+                            if (!it.delete()) {
+                                throw java.io.IOException("无法清理临时备份文件 $stagedName")
+                            }
+                            createdBackupFile = null
+                        }
+                    },
+                )
                 if (destinationAlreadyExists) {
                     runOnUiThread {
                         result.error("FILE_EXISTS", "同名备份文件已存在", null)
                     }
                     return@Thread
                 }
-
-                if (newFile == null) {
+                if (!writeSucceeded && !stagedDocumentCreated) {
                     runOnUiThread {
                         result.error("CREATE_FILE_FAILED", "无法创建备份文件", null)
                     }
                     return@Thread
                 }
-                createdBackupFile = newFile
-
-                val outputStream = contentResolver.openOutputStream(newFile.uri)
-                if (outputStream == null) {
-                    val deleted = try {
-                        newFile.delete()
-                    } catch (cleanupException: Exception) {
-                        Log.w(TAG, "SAF: 无法打开输出流后清理空备份文件失败", cleanupException)
-                        false
-                    }
-                    if (deleted) createdBackupFile = null
+                if (!writeSucceeded) {
                     runOnUiThread {
-                        val cleanupHint = if (deleted) {
-                            ""
-                        } else {
-                            "，且无法删除残留备份文件 $fileName，请通过系统文件管理器手动删除"
-                        }
-                        result.error("WRITE_FAILED", "无法打开输出流$cleanupHint", null)
+                        result.error(
+                            "WRITE_FAILED",
+                            "写入备份文件失败，临时文件已清理",
+                            null,
+                        )
                     }
                     return@Thread
                 }
-
-                val buf = ByteArray(65536)
-                outputStream.use { out ->
-                    FileInputStream(srcFile).use { input ->
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n == -1) break
-                            out.write(buf, 0, n)
-                        }
-                        out.flush()
-                    }
-                }
+                createdBackupFile = null
                 runOnUiThread { result.success(null) }
             } catch (e: Exception) {
                 Log.e(TAG, "SAF: 流式写入文件失败", e)
@@ -1391,42 +1475,83 @@ class MainActivity : FlutterActivity() {
                 }
 
             val file = backupDir.findFile(oldName)
-            if (file != null) {
-                val renamed = file.renameTo(newName)
-                if (renamed) {
-                    result.success(null)
-                } else {
-                    // 重命名失败（SAF 不支持直接重命名），使用先读后写再删的方式
-                    val inputStream = contentResolver.openInputStream(file.uri)
-                    val bytes = inputStream?.use { stream -> stream.readBytes() }
-                    if (bytes != null) {
-                        // 删除旧文件
-                        file.delete()
-                        // 创建新文件
-                        val newFile = backupDir.createFile("application/zip", newName)
-                        if (newFile != null) {
-                            val outputStream = contentResolver.openOutputStream(newFile.uri)
-                            outputStream?.use { stream ->
-                                stream.write(bytes)
-                                stream.flush()
-                            }
-                            result.success(null)
-                        } else {
-                            result.error("RENAME_FAILED", "无法创建新文件", null)
-                        }
-                    } else {
-                        result.error("RENAME_FAILED", "无法读取原文件", null)
+            SafRenameSource.withSource(
+                source = file,
+                onMissingSource = {
+                    result.error("RENAME_FAILED", "原文件不存在，无法重命名", null)
+                },
+                renameSource = { sourceFile ->
+                    val renamed = synchronized(backupSafWriteLock) {
+                        backupDir.findFile(newName) == null && sourceFile.renameTo(newName)
                     }
-                }
-            } else {
-                // 原文件不存在，尝试直接创建
-                val newFile = backupDir.createFile("application/zip", newName)
-                if (newFile != null) {
-                    result.success(null)
-                } else {
-                    result.error("RENAME_FAILED", "原文件不存在且无法创建新文件", null)
-                }
-            }
+                    if (renamed) {
+                        result.success(null)
+                    } else {
+                        // SAF 不支持直接重命名时，先完整写入并发布副本，再删除旧文件。
+                        val inputStream = contentResolver.openInputStream(sourceFile.uri)
+                        val bytes = inputStream?.use { stream -> stream.readBytes() }
+                        if (bytes != null) {
+                            val stagedName = "$newName.tmp_${java.util.UUID.randomUUID()}"
+                            var stagedFile: DocumentFile? = null
+                            val renameOutcome = synchronized(backupSafWriteLock) {
+                                SafFallbackRename.publishAndRemoveSource(
+                                    publish = {
+                                        SafStagedWrite.writeAndPublish(
+                                            createStagedDocument = {
+                                                if (backupDir.findFile(newName) != null) {
+                                                    false
+                                                } else {
+                                                    backupDir.createFile("application/zip", stagedName)?.also {
+                                                        stagedFile = it
+                                                    } != null
+                                                }
+                                            },
+                                            openOutputStream = {
+                                                stagedFile?.let { contentResolver.openOutputStream(it.uri) }
+                                            },
+                                            writePayload = { stream ->
+                                                stream.write(bytes)
+                                                stream.flush()
+                                            },
+                                            publish = {
+                                                backupDir.findFile(newName) == null &&
+                                                    (stagedFile?.renameTo(newName) == true)
+                                            },
+                                            deleteStagedDocument = {
+                                                stagedFile?.let {
+                                                    if (!it.delete()) {
+                                                        throw java.io.IOException("无法清理临时备份文件")
+                                                    }
+                                                    stagedFile = null
+                                                }
+                                            },
+                                        )
+                                    },
+                                    deleteSource = {
+                                        sourceFile.delete() && backupDir.findFile(oldName) == null
+                                    },
+                                )
+                            }
+                            when (renameOutcome) {
+                                SafFallbackRename.Outcome.COMPLETE -> result.success(null)
+                                SafFallbackRename.Outcome.SOURCE_DELETE_FAILED -> result.error(
+                                    "RENAME_PARTIAL",
+                                    "新备份已保存为 $newName，但无法确认原文件 $oldName 已删除；" +
+                                        "请检查备份目录，并在确认新文件完整后手动删除旧文件。",
+                                    null,
+                                )
+                                SafFallbackRename.Outcome.PUBLISH_FAILED -> result.error(
+                                    "RENAME_FAILED",
+                                    "无法安全发布新文件，原有备份已保留",
+                                    null,
+                                )
+                            }
+                        } else {
+                            result.error("RENAME_FAILED", "无法读取原文件", null)
+                        }
+                    }
+                },
+            )
         } catch (e: Exception) {
             Log.e(TAG, "SAF: 重命名文件失败", e)
             result.error("RENAME_FAILED", "重命名失败: ${e.message}", null)
@@ -1469,10 +1594,59 @@ class MainActivity : FlutterActivity() {
         result: MethodChannel.Result
     ) {
         try {
-            // 使用 Environment 获取外部存储的可用空间
-            val stat = Environment.getExternalStorageDirectory()
-            val freeBytes = stat?.freeSpace ?: -1L
-            result.success(freeBytes)
+            val treeUri = Uri.parse(uriStr)
+            val authority = treeUri.authority
+            if (!DocumentsContract.isTreeUri(treeUri) || authority.isNullOrBlank()) {
+                result.success(-1L)
+                return
+            }
+
+            val documentPath =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    DocumentsContract.findDocumentPath(contentResolver, treeUri)
+                } else {
+                    null
+                }
+            val providerRootDocumentId = documentPath?.path?.firstOrNull()
+            if (providerRootDocumentId.isNullOrBlank()) {
+                result.success(-1L)
+                return
+            }
+
+            val projection =
+                arrayOf(
+                    DocumentsContract.Root.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Root.COLUMN_AVAILABLE_BYTES,
+                )
+            val roots = mutableListOf<SafRootAvailableSpace.Root>()
+            contentResolver.query(
+                DocumentsContract.buildRootsUri(authority),
+                projection,
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                val documentIdColumn =
+                    cursor.getColumnIndex(DocumentsContract.Root.COLUMN_DOCUMENT_ID)
+                val availableBytesColumn =
+                    cursor.getColumnIndex(DocumentsContract.Root.COLUMN_AVAILABLE_BYTES)
+                if (documentIdColumn >= 0 && availableBytesColumn >= 0) {
+                    while (cursor.moveToNext()) {
+                        roots.add(
+                            SafRootAvailableSpace.Root(
+                                documentId = cursor.getString(documentIdColumn),
+                                availableBytes =
+                                    if (cursor.isNull(availableBytesColumn)) {
+                                        -1L
+                                    } else {
+                                        cursor.getLong(availableBytesColumn)
+                                    },
+                            ),
+                        )
+                    }
+                }
+            }
+            result.success(SafRootAvailableSpace.select(providerRootDocumentId, roots))
         } catch (e: Exception) {
             Log.e(TAG, "SAF: 获取可用空间失败", e)
             result.success(-1L)

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +13,9 @@ import 'model_config_page.dart';
 import 'ocr_model_config_page.dart';
 import 'simple_model_config_page.dart';
 import 'provider_settings_panel.dart';
+import '../widgets/constrained_text.dart';
+
+import '../widgets/constrained_text.dart';
 
 class ProviderConfigDetailPage extends ConsumerStatefulWidget {
   final String entryId;
@@ -49,11 +54,42 @@ class _ProviderConfigDetailPageState
   /// 显示名的合并顺序）。对话页面模型选择面板与这里共享同一份顺序：
   /// 本页显示"去掉其它供应商后的剩余顺序"，拖动排序时写回全局顺序。
   List<String>? _savedModelOrder;
+  List<String>? _savedModelIdentityOrder;
 
   /// 模型显示名与聊天面板一致："模型名 | 供应商名"。
   String _modelDisplayName(ModelConfig model, String providerName) {
     return '${model.name.isNotEmpty ? model.name : model.modelId}'
         ' | $providerName';
+  }
+
+  String _modelIdentity(
+    ModelConfig model,
+    String providerConfigId,
+    String providerName,
+  ) =>
+      jsonEncode([providerConfigId, providerName, model.modelId]);
+
+  List<String> _applySavedIdentityOrder(
+    List<String> currentIdentities,
+    List<String>? savedIdentities,
+    Map<String, String> legacyIdentities,
+  ) {
+    if (savedIdentities == null || savedIdentities.isEmpty) {
+      return currentIdentities;
+    }
+    final remaining = List<String>.of(currentIdentities);
+    final ordered = <String>[];
+    for (final savedIdentity in savedIdentities) {
+      var index = remaining.indexOf(savedIdentity);
+      if (index < 0) {
+        index = remaining.indexWhere(
+          (identity) => legacyIdentities[identity] == savedIdentity,
+        );
+      }
+      if (index >= 0) ordered.add(remaining.removeAt(index));
+    }
+    ordered.addAll(remaining);
+    return ordered;
   }
 
   /// 是否启用模型拖动排序（仅 LLM 已有配置：聊天面板的模型选择只展示
@@ -67,6 +103,40 @@ class _ProviderConfigDetailPageState
     if (!_enableModelReorder) return models;
     final config = _config;
     if (config == null) return models;
+
+    final identities = _savedModelIdentityOrder;
+    if (identities != null && identities.isNotEmpty) {
+      final modelIdentities = models
+          .map((m) => _modelIdentity(m, config.id, config.providerName))
+          .toList();
+      final legacyIdentities = {
+        for (final model in models)
+          _modelIdentity(model, config.id, config.providerName):
+              jsonEncode([config.providerName, model.modelId]),
+      };
+      final hasSavedIdentity = modelIdentities.any(
+        (identity) =>
+            identities.contains(identity) ||
+            identities.contains(legacyIdentities[identity]),
+      );
+      final orderedIdentities = _applySavedIdentityOrder(
+        modelIdentities,
+        identities,
+        legacyIdentities,
+      );
+      final remaining = List<ModelConfig>.of(models);
+      final ordered = <ModelConfig>[];
+      for (final identity in orderedIdentities) {
+        final i = remaining.indexWhere(
+          (m) => _modelIdentity(m, config.id, config.providerName) == identity,
+        );
+        if (i >= 0) ordered.add(remaining.removeAt(i));
+      }
+      ordered.addAll(remaining);
+      if (ordered.isNotEmpty && hasSavedIdentity) {
+        return ordered;
+      }
+    }
 
     final names =
         models.map((m) => _modelDisplayName(m, config.providerName)).toList();
@@ -158,7 +228,11 @@ class _ProviderConfigDetailPageState
       // 若用户已在加载完成前拖动过（_savedModelOrder 已被拖动写入），
       // 不要用旧的持久化值覆盖内存中的新顺序。
       if (_savedModelOrder != null) return;
-      setState(() => _savedModelOrder = prefs.getStringList('model_order'));
+      setState(() {
+        _savedModelOrder = prefs.getStringList('model_order');
+        _savedModelIdentityOrder =
+            prefs.getStringList('model_order_identities');
+      });
     } catch (e) {
       debugPrint('Failed to load model_order: $e');
     }
@@ -195,6 +269,17 @@ class _ProviderConfigDetailPageState
             host: _hostController.text,
             key: _keyController.text,
             models: _pendingModels.map((m) => m.copy()).toList(),
+            // Seed all recommended ASR options for newly created providers.
+            typeConfig: entry.type == 'asr'
+                ? {
+                    'chunking': 'silence',
+                    'compression': 'flac',
+                    'fallbackMethod': 'all',
+                  }
+                : {},
+            reasoningParams: entry.type == 'llm'
+                ? defaultLlmProviderReasoningParams()
+                : const [],
           );
 
     final result = await showProviderSettingsPanel(
@@ -702,10 +787,62 @@ class _ProviderConfigDetailPageState
       newProviderOrder: newThisOrder,
     );
 
-    setState(() => _savedModelOrder = newGlobal);
+    final allIdentities = <String>[];
+    final legacyIdentities = <String, String>{};
+    if (llmEntry != null) {
+      for (final c in llmEntry.configs) {
+        for (final m in c.models) {
+          final identity = _modelIdentity(m, c.id, c.providerName);
+          allIdentities.add(identity);
+          legacyIdentities[identity] = jsonEncode([c.providerName, m.modelId]);
+        }
+      }
+    }
+    final currentGlobalIdentities = <String>[];
+    final savedIdentities = _savedModelIdentityOrder;
+    if (savedIdentities != null && savedIdentities.isNotEmpty) {
+      currentGlobalIdentities.addAll(
+        _applySavedIdentityOrder(
+          allIdentities,
+          savedIdentities,
+          legacyIdentities,
+        ),
+      );
+    } else {
+      final remainingNames = List<String>.of(allNames);
+      final remainingIdentities = List<String>.of(allIdentities);
+      for (final name in currentGlobal) {
+        final index = remainingNames.indexOf(name);
+        if (index >= 0) {
+          currentGlobalIdentities.add(remainingIdentities.removeAt(index));
+          remainingNames.removeAt(index);
+        }
+      }
+      currentGlobalIdentities.addAll(remainingIdentities);
+    }
+    final thisProviderIdentities = config.models
+        .map((m) => _modelIdentity(m, config.id, config.providerName))
+        .toSet();
+    final newProviderIdentityOrder = reordered
+        .map((m) => _modelIdentity(m, config.id, config.providerName))
+        .toList();
+    final newGlobalIdentities = rebuildGlobalOrder(
+      currentGlobal: currentGlobalIdentities,
+      inProvider: thisProviderIdentities,
+      newProviderOrder: newProviderIdentityOrder,
+    );
+
+    setState(() {
+      _savedModelOrder = newGlobal;
+      _savedModelIdentityOrder = newGlobalIdentities;
+    });
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList('model_order', newGlobal);
+      await prefs.setStringList(
+        'model_order_identities',
+        newGlobalIdentities,
+      );
     } catch (e) {
       debugPrint('Failed to persist model_order: $e');
     }
@@ -726,17 +863,29 @@ class _ProviderConfigDetailPageState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(AppLocalizations.of(context)!.providerDeleteModel),
+        title: ConstrainedText(
+          AppLocalizations.of(context)!.providerDeleteModel,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
         content: Text(AppLocalizations.of(context)!.providerDeleteModelConfirm),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text(AppLocalizations.of(context)!.batchDlgCancel),
+            child: ConstrainedText(
+              AppLocalizations.of(context)!.batchDlgCancel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: Text(AppLocalizations.of(context)!.fileManagerDelete),
+            child: ConstrainedText(
+              AppLocalizations.of(context)!.fileManagerDelete,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
       ),
@@ -796,7 +945,13 @@ class _ProviderConfigDetailPageState
     final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(
+        title: ConstrainedText(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -837,10 +992,9 @@ class _ProviderConfigDetailPageState
                         ),
                       ),
                       if (_hostController.text.isNotEmpty)
-                        Text(
+                        ConstrainedText(
                           _hostController.text,
                           maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12,
                             color: cs.onSurfaceVariant,
@@ -867,7 +1021,11 @@ class _ProviderConfigDetailPageState
             width: double.infinity,
             child: TextButton.icon(
               icon: const Icon(Icons.add),
-              label: Text(AppLocalizations.of(context)!.builtInPromptAdd),
+              label: ConstrainedText(
+                AppLocalizations.of(context)!.builtInPromptAdd,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
               onPressed: _addModel,
             ),
           ),
@@ -914,6 +1072,9 @@ class _ProviderConfigDetailPageState
     final storageIndex =
         config != null ? config.models.indexOf(model) : displayIndex;
     final reorderable = _enableModelReorder;
+    final l10n = AppLocalizations.of(context)!;
+    final title = model.name.isNotEmpty ? model.name : l10n.providerUnnamed;
+    final subtitle = l10n.providerModelId(model.modelId);
 
     return ListTile(
       key: reorderable
@@ -925,13 +1086,21 @@ class _ProviderConfigDetailPageState
               child: Icon(Icons.drag_handle, color: Colors.grey),
             )
           : const Icon(Icons.smart_toy),
-      title: Text(
-        model.name.isNotEmpty
-            ? model.name
-            : AppLocalizations.of(context)!.providerUnnamed,
+      title: Tooltip(
+        message: title,
+        child: ConstrainedText(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
-      subtitle: Text(
-        AppLocalizations.of(context)!.providerModelId(model.modelId),
+      subtitle: Tooltip(
+        message: subtitle,
+        child: ConstrainedText(
+          subtitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:markdown_widget/markdown_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stroom/pages/chat/dialogs/html_preview_dialog.dart';
 import 'package:stroom/pages/mermaid_chart_page.dart';
 import 'package:stroom/utils/text_manifest.dart';
 
@@ -65,6 +66,24 @@ class _TextPreviewEditPageState extends State<TextPreviewEditPage> {
     _contentController = TextEditingController(text: _originalContent);
     _contentController.addListener(_onContentChanged);
     _loadPersistedFontSize();
+    if (_currentFile.format == 'html') {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openHtmlPreview());
+    }
+  }
+
+  Future<void> _openHtmlPreview() async {
+    if (!mounted) return;
+    final editSource = await showHtmlPreviewDialog(
+      context: context,
+      htmlCode: _contentController.text,
+      showEditSourceAction: true,
+    );
+    if (!mounted) return;
+    if (editSource == true) {
+      _enterEditMode();
+    } else {
+      Navigator.pop(context);
+    }
   }
 
   @override
@@ -245,8 +264,8 @@ class _TextPreviewEditPageState extends State<TextPreviewEditPage> {
           ),
           content: SizedBox(
             width: 260,
-            height: 100,
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   '${temp.toInt()}',
@@ -255,22 +274,20 @@ class _TextPreviewEditPageState extends State<TextPreviewEditPage> {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                Expanded(
-                  child: Slider(
-                    value: temp,
-                    min: _minFontSize,
-                    max: _maxFontSize,
-                    divisions: (_maxFontSize - _minFontSize).toInt(),
-                    label: '${temp.toInt()}',
-                    onChanged: (v) {
-                      temp = v.roundToDouble();
-                      _fontSizeAdjustedByUser = true;
-                      setDialogState(() {});
-                      setState(() => _fontSize = temp);
-                    },
-                    // 拖动结束时才持久化一次，避免拖动过程中频繁写盘
-                    onChangeEnd: (_) => _persistFontSize(),
-                  ),
+                Slider(
+                  value: temp,
+                  min: _minFontSize,
+                  max: _maxFontSize,
+                  divisions: (_maxFontSize - _minFontSize).toInt(),
+                  label: '${temp.toInt()}',
+                  onChanged: (v) {
+                    temp = v.roundToDouble();
+                    _fontSizeAdjustedByUser = true;
+                    setDialogState(() {});
+                    setState(() => _fontSize = temp);
+                  },
+                  // 拖动结束时才持久化一次，避免拖动过程中频繁写盘
+                  onChangeEnd: (_) => _persistFontSize(),
                 ),
               ],
             ),
@@ -351,8 +368,21 @@ class _TextPreviewEditPageState extends State<TextPreviewEditPage> {
       }
 
       if (mounted) {
-        setState(() => _isSaving = false);
-        Navigator.pop(context, 'saved');
+        if (_currentFile.format == 'html') {
+          setState(() {
+            _isSaving = false;
+            _currentFile = updatedRecord;
+            _originalContent = newContent;
+            _isEditMode = false;
+            _hasChanges = false;
+            _undoStack.clear();
+            _redoStack.clear();
+          });
+          _openHtmlPreview();
+        } else {
+          setState(() => _isSaving = false);
+          Navigator.pop(context, 'saved');
+        }
       }
     } catch (e) {
       if (mounted) {

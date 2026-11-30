@@ -752,6 +752,7 @@ class ProviderConfigItem {
   String? groupId;
   String host;
   String key;
+  bool enabled;
   String? credentialRef;
   List<ModelConfig> models;
   Map<String, dynamic> typeConfig;
@@ -771,6 +772,7 @@ class ProviderConfigItem {
     this.groupId,
     this.host = '',
     this.key = '',
+    this.enabled = true,
     this.credentialRef,
     List<ModelConfig>? models,
     this.typeConfig = const {},
@@ -797,6 +799,7 @@ class ProviderConfigItem {
       'providerName': providerName,
       if (groupId != null) 'groupId': groupId,
       'host': host,
+      'enabled': enabled,
       if (credentialRef != null) 'credentialRef': credentialRef,
       'models': models.map((m) => m.toMap()).toList(),
       'typeConfig': typeConfig,
@@ -837,6 +840,7 @@ class ProviderConfigItem {
         'providerName': providerName,
         if (groupId != null) 'groupId': groupId,
         'host': host,
+        'enabled': enabled,
         'key': key,
         if (credentialRef != null) 'credentialRef': credentialRef,
         'models': models.map((m) => m.toMap()).toList(),
@@ -863,6 +867,7 @@ class ProviderConfigItem {
         providerName: map['providerName'] as String? ?? '',
         groupId: map['groupId'] is String ? map['groupId'] as String : null,
         host: map['host'] as String? ?? '',
+        enabled: map['enabled'] as bool? ?? true,
         key: map['key'] as String? ?? '',
         credentialRef: map['credentialRef'] is String
             ? map['credentialRef'] as String
@@ -898,6 +903,7 @@ class ProviderConfigItem {
           'providerName',
           'groupId',
           'host',
+          'enabled',
           'key',
           'credentialRef',
           'models',
@@ -914,6 +920,7 @@ class ProviderConfigItem {
         providerName: providerName,
         groupId: groupId,
         host: host,
+        enabled: enabled,
         key: key,
         credentialRef: credentialRef,
         models: models.map((m) => m.copy()).toList(),

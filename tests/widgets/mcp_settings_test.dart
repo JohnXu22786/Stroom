@@ -12,17 +12,25 @@ import 'package:stroom/pages/settings_page.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/theme_provider.dart';
 import 'package:stroom/providers/update_provider.dart';
+import 'package:stroom/widgets/constrained_text.dart';
 
 /// Builds the test app with all required provider overrides.
 /// Uses a large screen size to avoid needing to scroll.
-Widget _buildTestApp({Future<void>? updateGate}) {
+Widget _buildTestApp({
+  Future<void>? updateGate,
+  bool failUpdate = false,
+  Widget? home,
+  Locale locale = const Locale('zh', 'CN'),
+}) {
   return ProviderScope(
     overrides: [
       themeProvider.overrideWith((ref) => ThemeNotifier()),
       providerEntriesProvider.overrideWith((ref) {
-        final notifier = updateGate == null
-            ? ProviderEntriesNotifier()
-            : _BlockingProviderEntriesNotifier(updateGate);
+        final notifier = failUpdate
+            ? _FailingProviderEntriesNotifier()
+            : updateGate == null
+                ? ProviderEntriesNotifier()
+                : _BlockingProviderEntriesNotifier(updateGate);
         // load() is normally called in the provider factory, so we call it here too.
         notifier.load();
         return notifier;
@@ -30,10 +38,10 @@ Widget _buildTestApp({Future<void>? updateGate}) {
       updateProvider.overrideWith((ref) => UpdateNotifier()),
     ],
     child: MaterialApp(
-      locale: const Locale('zh', 'CN'),
+      locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: const SettingsPage(),
+      home: home ?? const SettingsPage(),
     ),
   );
 }
@@ -54,33 +62,44 @@ class _BlockingProviderEntriesNotifier extends ProviderEntriesNotifier {
   }
 }
 
-Finder _apiKeyFieldFinder() => find.byWidgetPredicate(
-      (w) => w is TextField && w.decoration?.hintText == '输入 API Key（可选）',
-    );
+class _FailingProviderEntriesNotifier extends ProviderEntriesNotifier {
+  @override
+  Future<void> update(
+    String id,
+    ProviderEntry updated, {
+    bool requirePersistence = false,
+  }) async {
+    throw StateError('storage unavailable');
+  }
+}
+
+Finder _fieldWithHint(String hint) => find.byWidgetPredicate((widget) {
+      if (widget is! TextField) return false;
+      if (widget.decoration?.hintText == hint) return true;
+      final decorationHint = widget.decoration?.hint;
+      return decorationHint is ExcludeSemantics &&
+          decorationHint.child is ConstrainedInputHint &&
+          (decorationHint.child as ConstrainedInputHint).data == hint;
+    });
+
+Finder _apiKeyFieldFinder() => _fieldWithHint('输入 API Key（可选）');
 
 Finder _readOnlyApiKeyFinder() => find.byWidgetPredicate(
       (w) => w is mcp_shared.ReadOnlyField && w.label == 'API 密钥',
     );
 
-Finder _descriptionFieldFinder() => find.byWidgetPredicate(
-      (w) => w is TextField && w.decoration?.hintText == '输入此 MCP 服务器的描述信息（可选）',
-    );
+Finder _descriptionFieldFinder() => _fieldWithHint('输入此 MCP 服务器的描述信息（可选）');
 
-Finder _commandFieldFinder() => find.byWidgetPredicate(
-      (w) => w is TextField && w.decoration?.hintText == '例如：npx',
-    );
+Finder _commandFieldFinder() => _fieldWithHint('例如：npx');
 
 Finder _argsFieldFinder() => find.byWidgetPredicate(
       (w) =>
           w is TextField &&
-          w.decoration?.hintText?.startsWith('用逗号分隔参数') == true,
+          w.decoration?.prefixIcon is Icon &&
+          (w.decoration!.prefixIcon as Icon).icon == Icons.list,
     );
 
-Finder _urlFieldFinder() => find.byWidgetPredicate(
-      (w) =>
-          w is TextField &&
-          w.decoration?.hintText == '例如：http://localhost:3001/sse',
-    );
+Finder _urlFieldFinder() => _fieldWithHint('例如：http://localhost:3001/sse');
 
 Finder _readOnlyDescriptionFinder() => find.byWidgetPredicate(
       (w) => w is mcp_shared.ReadOnlyField && w.label == '描述',
@@ -94,6 +113,7 @@ Finder _readOnlyDescriptionValueFinder(String value) => find.descendant(
 Future<void> _openCustomMcpConfig(
   WidgetTester tester, {
   Future<void>? updateGate,
+  bool failUpdate = false,
   bool stdio = false,
   String? apiKey,
   Map<String, String>? headers,
@@ -138,7 +158,9 @@ Future<void> _openCustomMcpConfig(
     ]),
   });
 
-  await tester.pumpWidget(_buildTestApp(updateGate: updateGate));
+  await tester.pumpWidget(
+    _buildTestApp(updateGate: updateGate, failUpdate: failUpdate),
+  );
   await tester.pumpAndSettle();
   await tester.tap(find.text('MCP（模型上下文协议）'));
   await tester.pumpAndSettle();
@@ -175,6 +197,189 @@ void main() {
     setUp(() {
       registerBuiltinProviderTypes();
     });
+
+    testWidgets(
+      'MCP AppBar actions adapt to localized width and text scale',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1.0;
+        tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+          tester.platformDispatcher.clearTextScaleFactorTestValue();
+        });
+        SharedPreferences.setMockInitialValues({
+          'provider_entries': jsonEncode([
+            {
+              'id': 'builtin_mcp',
+              'type': 'mcp',
+              'name': 'MCP供应商',
+              'configs': [
+                {
+                  'providerName': 'Custom MCP',
+                  'host': 'https://mcp.example.com/sse',
+                  'key': '',
+                  'models': [
+                    {
+                      'name': 'Custom MCP',
+                      'modelId': 'sse',
+                      'typeConfig': {
+                        'transport': 'sse',
+                        'url': 'https://mcp.example.com/sse',
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          ]),
+        });
+        await tester.pumpWidget(
+          _buildTestApp(
+            locale: const Locale('de'),
+            home: const SizedBox(key: Key('mcp-test-host')),
+          ),
+        );
+        await tester.pump();
+        final context = tester.element(find.byKey(const Key('mcp-test-host')));
+        final dialogResult = showMcpServerConfigDialog(
+          context: context,
+          entryId: 'builtin_mcp',
+          configIndex: 0,
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.tap(find.text('Bearbeiten'));
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Speichern'), findsOneWidget);
+        expect(find.text('Verwerfen'), findsOneWidget);
+        final appBar = tester.getRect(find.byType(AppBar).last);
+        for (final label in ['Speichern', 'Verwerfen']) {
+          final labelRect = tester.getRect(find.text(label));
+          expect(labelRect.left, greaterThanOrEqualTo(appBar.left));
+          expect(labelRect.right, lessThanOrEqualTo(appBar.right));
+          expect(labelRect.top, greaterThanOrEqualTo(appBar.top));
+          expect(labelRect.bottom, lessThanOrEqualTo(appBar.bottom));
+        }
+        await tester.drag(find.byType(ListView).last, const Offset(0, -240));
+        await tester.pump(const Duration(milliseconds: 100));
+        final nameField = find.byType(TextField).first;
+        await tester.ensureVisible(nameField);
+        await tester.pumpAndSettle();
+        await tester.tap(nameField);
+        await tester.pump();
+        expect(tester.testTextInput.isVisible, isTrue);
+        await tester.enterText(nameField, 'Unsaved server name');
+        await tester.tap(find.text('Verwerfen'));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(tester.testTextInput.isVisible, isFalse);
+        expect(find.text('Bearbeiten'), findsOneWidget);
+        await tester.tap(find.text('Bearbeiten'));
+        await tester.pump(const Duration(milliseconds: 100));
+
+        tester.platformDispatcher.textScaleFactorTestValue = 1.0;
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.takeException(), isNull);
+        final germanOneXAppBar = tester.getRect(find.byType(AppBar).last);
+        for (final label in ['Speichern', 'Verwerfen']) {
+          final labelRect = tester.getRect(find.text(label));
+          expect(labelRect.left, greaterThanOrEqualTo(germanOneXAppBar.left));
+          expect(labelRect.right, lessThanOrEqualTo(germanOneXAppBar.right));
+        }
+        tester.view.physicalSize = const Size(360, 640);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.takeException(), isNull);
+        final mediumAppBar = tester.getRect(find.byType(AppBar).last);
+        for (final label in ['Speichern', 'Verwerfen']) {
+          final labelRect = tester.getRect(find.text(label));
+          expect(labelRect.left, greaterThanOrEqualTo(mediumAppBar.left));
+          expect(labelRect.right, lessThanOrEqualTo(mediumAppBar.right));
+        }
+        tester.view.physicalSize = const Size(1080, 1200);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.takeException(), isNull);
+        final wideAppBar = tester.getRect(find.byType(AppBar).last);
+        expect(wideAppBar.height, lessThan(80));
+        for (final label in ['Speichern', 'Verwerfen']) {
+          final labelRect = tester.getRect(find.text(label));
+          expect(labelRect.left, greaterThanOrEqualTo(wideAppBar.left));
+          expect(labelRect.right, lessThanOrEqualTo(wideAppBar.right));
+        }
+        await tester.tap(find.text('Verwerfen'));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Bearbeiten'), findsOneWidget);
+        Navigator.of(context, rootNavigator: true).pop();
+        await tester.pump();
+        await dialogResult;
+
+        SharedPreferences.setMockInitialValues({});
+        tester.view.physicalSize = const Size(360, 640);
+        await tester.pumpWidget(
+          _buildTestApp(
+            locale: const Locale('fr'),
+            home: const SizedBox(key: Key('mcp-fr-test-host')),
+          ),
+        );
+        await tester.pump();
+        final frenchContext =
+            tester.element(find.byKey(const Key('mcp-fr-test-host')));
+        final frenchDialogResult = showMcpServerConfigDialog(
+          context: frenchContext,
+          entryId: 'missing-mcp-entry',
+          configIndex: -1,
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.takeException(), isNull);
+        final frenchStrings = AppLocalizations.of(frenchContext)!;
+        final frenchAppBar = tester.getRect(find.byType(AppBar).last);
+        for (final label in [
+          frenchStrings.mermaidSaveButton,
+          frenchStrings.taskFlowUiDiscard,
+        ]) {
+          expect(find.text(label), findsOneWidget);
+          final labelRect = tester.getRect(find.text(label));
+          expect(labelRect.left, greaterThanOrEqualTo(frenchAppBar.left));
+          expect(labelRect.right, lessThanOrEqualTo(frenchAppBar.right));
+          expect(labelRect.top, greaterThanOrEqualTo(frenchAppBar.top));
+          expect(labelRect.bottom, lessThanOrEqualTo(frenchAppBar.bottom));
+        }
+        Navigator.of(frenchContext, rootNavigator: true).pop();
+        await tester.pump();
+        await frenchDialogResult;
+
+        tester.view.physicalSize = const Size(360, 640);
+        await tester.pumpWidget(
+          _buildTestApp(
+            locale: const Locale('en', 'US'),
+            home: const SizedBox(key: Key('mcp-en-test-host')),
+          ),
+        );
+        await tester.pump();
+        final englishContext =
+            tester.element(find.byKey(const Key('mcp-en-test-host')));
+        final englishDialogResult = showMcpServerConfigDialog(
+          context: englishContext,
+          entryId: 'missing-mcp-entry',
+          configIndex: -1,
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.takeException(), isNull);
+        final englishAppBar = tester.getRect(find.byType(AppBar).last);
+        expect(englishAppBar.height, lessThan(80));
+        for (final label in ['Save', 'Discard']) {
+          final labelRect = tester.getRect(find.text(label));
+          expect(labelRect.left, greaterThanOrEqualTo(englishAppBar.left));
+          expect(labelRect.right, lessThanOrEqualTo(englishAppBar.right));
+          expect(labelRect.top, greaterThanOrEqualTo(englishAppBar.top));
+          expect(labelRect.bottom, lessThanOrEqualTo(englishAppBar.bottom));
+        }
+        Navigator.of(englishContext, rootNavigator: true).pop();
+        await tester.pump();
+        await englishDialogResult;
+      },
+    );
 
     testWidgets(
       'updating a header-backed API key replaces credential sources',
@@ -1075,6 +1280,40 @@ void main() {
         _readOnlyDescriptionValueFinder('Changed while save was pending'),
         findsNothing,
       );
+    });
+
+    testWidgets('custom MCP save failure restores the editable form', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1080, 4000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await _openCustomMcpConfig(tester, failUpdate: true);
+      await tester.tap(find.text('编辑'));
+      await tester.pumpAndSettle();
+      await tester.enterText(_descriptionFieldFinder(), 'Retry this save');
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(_descriptionFieldFinder(), findsOneWidget);
+      expect(
+        tester.widget<TextField>(_descriptionFieldFinder()).enabled,
+        isTrue,
+      );
+      expect(find.text('保存中…'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.textContaining('storage unavailable'),
+        ),
+        findsWidgets,
+      );
+      expect(_readOnlyDescriptionValueFinder('Retry this save'), findsNothing);
     });
   });
 }

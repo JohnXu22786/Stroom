@@ -415,6 +415,37 @@ void main() {
   });
 
   group('OpenAiFileService large file upload (multipart)', () {
+    test('rejects invalid multipart part sizes before creating an upload',
+        () async {
+      for (final partSize in [0, -1, kDefaultPartSizeBytes + 1]) {
+        final adapter = _MockAdapter();
+        final service = OpenAiFileService(
+          config: OpenAiFileUploadConfig(
+            apiKey: 'test-key',
+            baseUrl: 'https://api.test.com',
+            multipartThresholdBytes: 1,
+            partSizeBytes: partSize,
+          ),
+          dio: _mockDio(adapter),
+        );
+
+        await expectLater(
+          service.uploadFile(
+            bytes: Uint8List(2),
+            filename: 'invalid.bin',
+            mimeType: 'application/octet-stream',
+            purpose: 'user_data',
+          ),
+          throwsA(isA<Exception>().having(
+            (error) => error.toString(),
+            'message',
+            contains('Multipart part size'),
+          )),
+        );
+        expect(adapter.capturedRequests, isEmpty);
+      }
+    });
+
     test('uses multipart upload flow for files above threshold', () async {
       // Use a low threshold so even a small file triggers multipart
       final config = OpenAiFileUploadConfig(
@@ -1197,6 +1228,36 @@ void main() {
       final req = adapter.capturedRequests.first;
       final bodyStr = _bodyString(req.bodyBytes);
       expect(bodyStr.contains('filename="my_file.json"'), isTrue);
+    });
+
+    test('regular upload sends caller-provided MIME type', () async {
+      final adapter = _MockAdapter();
+      adapter.onPost('/files', (options, bodyBytes) {
+        return ResponseBody.fromString(
+          '{"id":"file-mime","object":"file","bytes":10,"created_at":1,"filename":"document.bin","purpose":"user_data"}',
+          200,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType]
+          },
+        );
+      });
+
+      final service = OpenAiFileService(
+        config: _testConfig(),
+        dio: _mockDio(adapter),
+      );
+      await service.uploadFile(
+        bytes: Uint8List(10),
+        filename: 'document.bin',
+        mimeType: 'application/pdf',
+        purpose: 'user_data',
+      );
+
+      final request = adapter.capturedRequests.single;
+      expect(
+        _bodyString(request.bodyBytes),
+        contains('content-type: application/pdf'),
+      );
     });
   });
 }

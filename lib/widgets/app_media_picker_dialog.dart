@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -329,6 +330,14 @@ class _AppMediaPickerDialogState<T> extends State<_AppMediaPickerDialog<T>> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final hasSelection = _selectedItems.isNotEmpty;
+    final mediaQuery = MediaQuery.of(context);
+    final view = View.of(context);
+    final viewportWidth = view.physicalSize.width / view.devicePixelRatio;
+    // Bound the clear action only when scaled text needs a finite slot; its
+    // ConstrainedText keeps the full label accessible and reveals clipped text.
+    final clearActionMaxWidth = mediaQuery.textScaler.scale(1) > 1
+        ? viewportWidth * 0.36
+        : viewportWidth;
 
     return PopScope(
       canPop: _isRoot,
@@ -718,12 +727,38 @@ class _AppMediaPickerDialogState<T> extends State<_AppMediaPickerDialog<T>> {
   // Preview bar (multi-select only)
   // ====================================================================
 
+  double _previewChipHeight(String label, ColorScheme cs) {
+    final style = DefaultTextStyle.of(context).style.merge(
+          TextStyle(fontSize: 10, color: cs.onSurfaceVariant),
+        );
+    // The 0.5 dp border and 4 dp padding leave 63 dp from the 72 dp chip.
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+    )..layout(maxWidth: 63);
+    final visibleLineHeight = painter.computeLineMetrics().take(3).fold<double>(
+          0,
+          (height, line) => height + line.height,
+        );
+    return math.max(72, visibleLineHeight + 9);
+  }
+
   Widget _buildPreviewBar(ColorScheme cs) {
     final items = _selectedItems.entries.toList();
+    final chipHeights =
+        items.map((item) => _previewChipHeight(item.value.key, cs)).toList();
+    final previewHeight = chipHeights.fold<double>(
+      72,
+      (height, chipHeight) => math.max(height, chipHeight),
+    );
+    final headerBottomPadding =
+        MediaQuery.textScalerOf(context).scale(1) > 1 ? 8.0 : 2.0;
 
     return Container(
       key: const Key('media_picker_preview_bar'),
-      height: 106,
+      constraints: const BoxConstraints(minHeight: 106),
       decoration: BoxDecoration(
         color: cs.surfaceContainerLow,
         border: Border(top: BorderSide(color: cs.outlineVariant, width: 0.5)),
@@ -733,7 +768,7 @@ class _AppMediaPickerDialogState<T> extends State<_AppMediaPickerDialog<T>> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
+            padding: EdgeInsets.fromLTRB(12, 6, 12, headerBottomPadding),
             child: Text(
               AppLocalizations.of(context)!.appMediaSelectedFiles(items.length),
               style: TextStyle(
@@ -743,7 +778,8 @@ class _AppMediaPickerDialogState<T> extends State<_AppMediaPickerDialog<T>> {
               ),
             ),
           ),
-          Expanded(
+          SizedBox(
+            height: previewHeight,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -753,6 +789,7 @@ class _AppMediaPickerDialogState<T> extends State<_AppMediaPickerDialog<T>> {
                 final entry = mapEntry.value;
                 return _PreviewChip(
                   label: entry.key,
+                  height: chipHeights[index],
                   onRemove: () {
                     setState(() {
                       _selectedItems.remove(mapEntry.key);
@@ -778,9 +815,14 @@ class _AppMediaPickerDialogState<T> extends State<_AppMediaPickerDialog<T>> {
 
 class _PreviewChip extends StatelessWidget {
   final String label;
+  final double height;
   final VoidCallback onRemove;
 
-  const _PreviewChip({required this.label, required this.onRemove});
+  const _PreviewChip({
+    required this.label,
+    required this.height,
+    required this.onRemove,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -793,7 +835,8 @@ class _PreviewChip extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           Container(
-            height: 72,
+            key: const Key('media_picker_preview_chip'),
+            height: height,
             decoration: BoxDecoration(
               color: cs.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(8),

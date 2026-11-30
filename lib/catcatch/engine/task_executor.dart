@@ -25,6 +25,42 @@ import 'executor_utils.dart';
 import 'executor_media.dart';
 import 'executor_save.dart';
 
+List<MediaResource> playlistSegmentsForSelection(
+  MediaResource playlist,
+  List<MediaResource> detectedMedia,
+) {
+  return detectedMedia.where((resource) {
+    if (resource.isPlaylist || resource.initiator != playlist.url) return false;
+    if (playlist.isMPD && playlist.groupId != null) {
+      return resource.groupId == playlist.groupId;
+    }
+    return true;
+  }).toList();
+}
+
+String playlistMergedFileExtensionForSelection(
+  MediaResource playlist,
+  List<MediaResource> segmentResources,
+  Map<String, String> taskMetadata,
+) {
+  final knownExtension = PlaylistMergedExtensions.forPlaylist(
+    taskMetadata,
+    playlist.url,
+  );
+  if (knownExtension != null) return knownExtension;
+
+  final mimeType = playlist.mimeType?.toLowerCase().split(';').first;
+  if (mimeType == 'video/mp4' || mimeType == 'audio/mp4') return 'mp4';
+  if (mimeType == 'video/webm' || mimeType == 'audio/webm') return 'webm';
+  if (playlist.isMPD &&
+      segmentResources.any(
+        (resource) => const {'m4s', 'mp4'}.contains(resource.ext.toLowerCase()),
+      )) {
+    return 'mp4';
+  }
+  return 'ts';
+}
+
 class TaskExecutor {
   TaskExecutor._();
 
@@ -128,6 +164,8 @@ class TaskExecutor {
     String? downloadedFilePath = task.downloadedFilePath;
     List<MediaResource> detectedMedia = List.from(task.detectedMedia);
     MediaResource? selectedMedia = task.selectedMedia;
+    var retryPlaylistValidated =
+        startFromIndex <= StepType.values.indexOf(StepType.parsingPlaylist);
     String? taskError;
     try {
       for (int i = startFromIndex; i < steps.length; i++) {
@@ -135,6 +173,24 @@ class TaskExecutor {
         final stepType = steps[i].type;
         if (steps[i].completed || steps[i].skipped) continue;
         markExecutorStep(steps, i, running: true);
+        if (!retryPlaylistValidated) {
+          final validationMedia = selectedMedia ??
+              (stepType == StepType.downloading ||
+                      stepType == StepType.converting ||
+                      stepType == StepType.saving
+                  ? (detectedMedia.isNotEmpty ? detectedMedia.first : null)
+                  : null);
+          if (validationMedia != null) {
+            await _rejectEncryptedPlaylistOnRetry(
+              task: task,
+              selectedMedia: validationMedia,
+              detectedMedia: detectedMedia,
+              cancelToken: cancelToken,
+              playlistDioFactory: playlistDioFactory,
+            );
+            retryPlaylistValidated = true;
+          }
+        }
         switch (stepType) {
           case StepType.fetching:
             onUpdate(task.copyWith(steps: steps, status: TaskStatus.running));
@@ -491,7 +547,10 @@ class TaskExecutor {
 
         // 主动探针：对可播放但缺少时长/分辨率信息的视频预先探测
         if (!(cancelToken?.isCancelled ?? false)) {
-          resources = await probeMediaResources(resources);
+          resources = await probeMediaResources(
+            resources,
+            cancelToken: cancelToken,
+          );
         }
 
         markExecutorStep(
@@ -595,7 +654,10 @@ class TaskExecutor {
 
       // 主动探针：对可播放但缺少时长/分辨率信息的视频预先探测
       if (!(cancelToken?.isCancelled ?? false)) {
-        resources = await probeMediaResources(resources);
+        resources = await probeMediaResources(
+          resources,
+          cancelToken: cancelToken,
+        );
       }
 
       markExecutorStep(
@@ -718,6 +780,7 @@ class TaskExecutor {
     }
     var parsedMedia = List<MediaResource>.from(media);
     final parsedM3u8Playlists = <({String url, bool hasInitializationMap})>[];
+    var skippedEncryptedPlaylist = false;
     for (final pl in playlist) {
       final dio = playlistDioFactory?.call() ?? Dio();
       cancelToken?.whenCancel.then((_) {
@@ -744,12 +807,39 @@ class TaskExecutor {
       }
       List<String> segments;
       List<M3U8PlaylistResource> playlistResources = [];
+      List<MpdRepresentation>? dashRepresentations;
       var mediaSegmentCount = 0;
       if (pl.isM3U8) {
-        final parsed = await M3U8Parser.parsePlaylistWithDetails(
-          content,
-          pl.url,
-        );
+        late final ({
+          List<String> resources,
+          List<M3U8PlaylistResource> playlistResources,
+          int mediaSegmentCount,
+          bool hasInitializationMap,
+        }) parsed;
+        try {
+          parsed = await M3U8Parser.parsePlaylistWithDetails(
+            content,
+            pl.url,
+            headersForUrl: (url) {
+              final headers = <String, String>{};
+              if (pl.initiator != null) headers['Referer'] = pl.initiator!;
+              final cookieHeader = task.browserCookieHeaderForUrl(url);
+              if (cookieHeader != null && cookieHeader.isNotEmpty) {
+                headers['Cookie'] = cookieHeader;
+              }
+              return headers;
+            },
+            cancellationSignal: cancelToken?.whenCancel.then<void>((_) {}),
+          );
+        } on UnsupportedError {
+          skippedEncryptedPlaylist = true;
+          parsedMedia.removeWhere(
+            (resource) =>
+                (resource.isPlaylist && resource.url == pl.url) ||
+                (!resource.isPlaylist && resource.initiator == pl.url),
+          );
+          continue;
+        }
         segments = parsed.resources;
         playlistResources = parsed.playlistResources;
         mediaSegmentCount = parsed.mediaSegmentCount;
@@ -758,9 +848,14 @@ class TaskExecutor {
           hasInitializationMap: parsed.hasInitializationMap,
         ));
       } else if (pl.isMPD) {
-        segments = await MPDParser.parseManifest(content, pl.url);
-        playlistResources = segments
-            .map((url) => (url: url, rangeStart: null, rangeLength: null))
+        dashRepresentations = await MPDParser.parseRepresentations(
+          content,
+          pl.url,
+          maxSegments: MPDParser.defaultMaxSegments,
+        );
+        segments = dashRepresentations
+            .expand((representation) => representation.segments)
+            .map((segment) => segment.url)
             .toList();
         mediaSegmentCount = segments.length;
       } else {
@@ -773,6 +868,13 @@ class TaskExecutor {
         if (pl.isM3U8 && playlistSegmentUrls.contains(resource.url)) {
           continue;
         }
+        if (pl.isMPD &&
+            ((resource.isPlaylist && resource.url == pl.url) ||
+                (!resource.isPlaylist &&
+                    resource.initiator == pl.url &&
+                    playlistSegmentUrls.contains(resource.url)))) {
+          continue;
+        }
         if (!existingUrls.add(resource.url)) continue;
         enrichedMedia.add(
           playlistSegmentUrls.contains(resource.url)
@@ -780,11 +882,8 @@ class TaskExecutor {
               : resource,
         );
       }
-      final selectedPlaylistResources = pl.isM3U8
-          ? playlistResources
-          : playlistResources
-              .where((resource) => existingUrls.add(resource.url))
-              .toList();
+      final selectedPlaylistResources =
+          pl.isM3U8 ? playlistResources : <M3U8PlaylistResource>[];
       final segmentMedia = selectedPlaylistResources.map((resource) {
         final (name, ext) = SniffingEngine.parseFileName(resource.url);
         return MediaResource(
@@ -798,6 +897,55 @@ class TaskExecutor {
           byteRangeLength: resource.rangeLength,
         );
       }).toList();
+      if (dashRepresentations != null) {
+        for (var index = 0; index < dashRepresentations.length; index++) {
+          final representation = dashRepresentations[index];
+          final dimensions =
+              representation.width != null && representation.height != null
+                  ? '${representation.width}x${representation.height}'
+                  : representation.id.isNotEmpty
+                      ? representation.id
+                      : 'representation-${index + 1}';
+          final groupId =
+              'dash:${Uri.encodeComponent(pl.url)}:${representation.key}';
+          final (baseName, _) = SniffingEngine.parseFileName(pl.url);
+          final totalDuration = representation.segments.fold<double>(
+            0,
+            (sum, segment) => sum + segment.duration,
+          );
+          enrichedMedia.add(
+            MediaResource(
+              url: pl.url,
+              name: '${baseName}_$dimensions',
+              ext: 'mpd',
+              mimeType: representation.mimeType ?? 'application/dash+xml',
+              initiator: pl.url,
+              isPlayable: false,
+              isPlaylist: true,
+              duration: totalDuration > 0
+                  ? Duration(seconds: totalDuration.round()).toString()
+                  : null,
+              groupId: groupId,
+              width: representation.width,
+              height: representation.height,
+            ),
+          );
+          for (final segment in representation.segments) {
+            final (name, ext) = SniffingEngine.parseFileName(segment.url);
+            segmentMedia.add(
+              MediaResource(
+                url: segment.url,
+                name: name,
+                ext: ext.isEmpty ? 'ts' : ext,
+                initiator: pl.url,
+                isPlayable: false,
+                isPlaylist: false,
+                groupId: groupId,
+              ),
+            );
+          }
+        }
+      }
       final totalCount = enrichedMedia.length + segmentMedia.length;
       markExecutorStep(
         steps,
@@ -807,6 +955,9 @@ class TaskExecutor {
       );
       parsedMedia = [...enrichedMedia, ...segmentMedia];
     }
+    if (skippedEncryptedPlaylist && parsedMedia.isEmpty) {
+      throw UnsupportedError('Encrypted HLS playlists are not supported');
+    }
     markExecutorStep(steps, 2, done: true);
     final mergedExtensions =
         PlaylistMergedExtensions.fromPlaylists(parsedM3u8Playlists);
@@ -814,6 +965,78 @@ class TaskExecutor {
       return null;
     }
     return (media: parsedMedia, mergedExtensions: mergedExtensions);
+  }
+
+  static Future<void> _rejectEncryptedPlaylistOnRetry({
+    required CatCatchTask task,
+    required MediaResource selectedMedia,
+    required List<MediaResource> detectedMedia,
+    CancelToken? cancelToken,
+    Dio Function()? playlistDioFactory,
+  }) async {
+    final playlists = detectedMedia.where((resource) {
+      if (!resource.isPlaylist || !resource.isM3U8) return false;
+      return resource.url == selectedMedia.url ||
+          resource.url == selectedMedia.initiator;
+    }).toList();
+    if (selectedMedia.isPlaylist &&
+        selectedMedia.isM3U8 &&
+        !playlists.any((playlist) => playlist.url == selectedMedia.url)) {
+      playlists.add(selectedMedia);
+    }
+    for (final playlist in playlists) {
+      Map<String, String> headersForUrl(String url) {
+        final headers = <String, String>{
+          'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        };
+        if (playlist.initiator != null) {
+          headers['Referer'] = playlist.initiator!;
+        }
+        final cookieHeader = task.browserCookieHeaderForUrl(url);
+        if (cookieHeader != null && cookieHeader.isNotEmpty) {
+          headers['Cookie'] = cookieHeader;
+        }
+        return headers;
+      }
+
+      final dio = playlistDioFactory?.call() ?? Dio();
+      String content;
+      try {
+        final response = await dio.get(
+          playlist.url,
+          cancelToken: cancelToken,
+          options: Options(
+            headers: headersForUrl(playlist.url),
+            connectTimeout: const Duration(seconds: 15),
+            receiveTimeout: const Duration(seconds: 30),
+          ),
+        );
+        if (response.data is! String ||
+            (response.data as String).trim().isEmpty) {
+          throw FormatException(
+            'Unable to verify HLS playlist encryption from an empty response',
+          );
+        }
+        content = response.data as String;
+        final playlistContent =
+            content.startsWith('\uFEFF') ? content.substring(1) : content;
+        if (!playlistContent.trimLeft().startsWith('#EXTM3U')) {
+          throw FormatException(
+            'Unable to verify HLS playlist encryption from an invalid response',
+          );
+        }
+      } finally {
+        dio.close();
+      }
+      if (cancelToken?.isCancelled ?? false) return;
+      await M3U8Parser.parsePlaylistWithDetails(
+        content,
+        playlist.url,
+        headersForUrl: headersForUrl,
+        cancellationSignal: cancelToken?.whenCancel.then<void>((_) {}),
+      );
+    }
   }
 
   static Future<String?> _executeDownload({
@@ -846,15 +1069,21 @@ class TaskExecutor {
         final appDirPath = await AppStorage.directory;
         final downloadDir = p.join(appDirPath, 'catcatch', 'downloads');
         if (media.isPlaylist) {
-          final segmentResources = detectedMedia
-              .where((m) => !m.isPlaylist && m.initiator == media.url)
-              .toList();
+          final segmentResources = playlistSegmentsForSelection(
+            media,
+            detectedMedia,
+          );
           if (segmentResources.isEmpty) {
             throw Exception(
               appLocalizationsForLocale(locale).catCatchPlaylistNoSegments,
             );
           }
           final segments = segmentResources.map((m) => m.url).toList();
+          final mergedExtension = playlistMergedFileExtensionForSelection(
+            media,
+            segmentResources,
+            task.metadata,
+          );
           final segmentRanges = segmentResources.map((m) {
             final start = m.byteRangeStart;
             final length = m.byteRangeLength;
@@ -871,7 +1100,7 @@ class TaskExecutor {
             segmentRanges: segmentRanges,
             outputPath: p.join(
               downloadDir,
-              '${playlistBaseName}_merged.${PlaylistMergedExtensions.forPlaylist(task.metadata, media.url) == 'mp4' ? 'mp4' : 'ts'}',
+              '${playlistBaseName}_merged.$mergedExtension',
             ),
             headers: DefaultRules.buildBrowserHeaders(referer: referer),
             headersForUrl: (url) {

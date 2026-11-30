@@ -15,11 +15,14 @@ import 'video_gallery_web_source.dart';
 class VideoPlayerPage extends StatefulWidget {
   final String filePath;
   final String displayName;
+  @visibleForTesting
+  final VideoPlayerController Function(String source)? controllerFactory;
 
   const VideoPlayerPage({
     super.key,
     required this.filePath,
     required this.displayName,
+    this.controllerFactory,
   });
 
   @override
@@ -59,6 +62,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       }
       _videoPlayerController = controller;
       await controller.initialize();
+      if (!mounted) return;
 
       _chewieController = ChewieController(
         videoPlayerController: controller,
@@ -79,6 +83,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         setState(() => _initialized = true);
       }
     } catch (e) {
+      if (!mounted) return;
       debugPrint('VideoPlayerPage init error: $e');
       // Dispose controller to prevent resource leak on init failure
       _videoPlayerController?.dispose();

@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'dart:typed_data';
 
 // ============================================================================
@@ -126,6 +125,10 @@ const List<int> _imaStepTable = [
 /// IMA ADPCM index adjustment table.
 const List<int> _imaIndexTable = [-1, -1, -1, -1, 2, 4, 6, 8];
 
+int _adpcmSamplesPerBlock(AdpcmConfig config) => config.channels == 1
+    ? config.blockSize
+    : 1 + ((config.blockSize - 1 + 7) ~/ 8) * 8;
+
 /// Encode PCM S16LE samples to IMA ADPCM.
 ///
 /// Returns ADPCM bytes (4-bit nibbles, packed high nibble first per IMA spec).
@@ -230,6 +233,111 @@ Uint8List encodeAdpcm(Int16List pcmSamples, AdpcmConfig config) {
   return out.toBytes();
 }
 
+/// Encodes channel-interleaved PCM into WAVE_FORMAT_IMA_ADPCM blocks.
+///
+/// WAV ADPCM payloads interleave groups of eight samples per channel. Blocks
+/// are rounded up to a complete group; this keeps every channel's sample
+/// count and predictor state aligned even when the configured block size is
+/// not a multiple of eight after its initial predictor sample.
+Uint8List _encodeInterleavedAdpcm(Int16List pcmSamples, AdpcmConfig config) {
+  if (pcmSamples.length % config.channels != 0) {
+    throw ArgumentError.value(
+      pcmSamples.length,
+      'pcmSamples.length',
+      'must contain a whole number of interleaved frames',
+    );
+  }
+
+  final frameCount = pcmSamples.length ~/ config.channels;
+  final encodedFramesPerBlock = _adpcmSamplesPerBlock(config);
+  final out = BytesOutput();
+
+  for (var firstFrame = 0;
+      firstFrame < frameCount;
+      firstFrame += encodedFramesPerBlock) {
+    final sourceFrames =
+        (frameCount - firstFrame).clamp(0, encodedFramesPerBlock);
+    final samples = List<Int16List>.generate(
+      config.channels,
+      (_) => Int16List(encodedFramesPerBlock),
+    );
+    final predictors = List<int>.filled(config.channels, 0);
+    final stepIndices = List<int>.filled(config.channels, 0);
+    final channelNibbles = List<Uint8List>.generate(
+      config.channels,
+      (_) => Uint8List(encodedFramesPerBlock - 1),
+    );
+
+    for (var channel = 0; channel < config.channels; channel++) {
+      for (var frame = 0; frame < sourceFrames; frame++) {
+        samples[channel][frame] =
+            pcmSamples[(firstFrame + frame) * config.channels + channel];
+      }
+      if (sourceFrames < encodedFramesPerBlock) {
+        samples[channel].fillRange(
+          sourceFrames,
+          encodedFramesPerBlock,
+          samples[channel][sourceFrames - 1],
+        );
+      }
+      predictors[channel] = samples[channel][0];
+      out.writeUint16LE(predictors[channel]);
+      out.writeByte(0);
+      out.writeByte(0);
+    }
+
+    for (var channel = 0; channel < config.channels; channel++) {
+      for (var frame = 1; frame < encodedFramesPerBlock; frame++) {
+        var delta = samples[channel][frame] - predictors[channel];
+        final sign = delta < 0 ? 0x8 : 0;
+        if (delta < 0) delta = -delta;
+
+        var step = _imaStepTable[stepIndices[channel]];
+        var nibble = 0;
+        var difference = step >> 3;
+        if (delta >= step) {
+          nibble |= 4;
+          delta -= step;
+          difference += step;
+        }
+        step >>= 1;
+        if (delta >= step) {
+          nibble |= 2;
+          delta -= step;
+          difference += step;
+        }
+        step >>= 1;
+        if (delta >= step) {
+          nibble |= 1;
+          difference += step;
+        }
+        nibble |= sign;
+
+        predictors[channel] += (nibble & 0x8) != 0 ? -difference : difference;
+        predictors[channel] = predictors[channel].clamp(-32768, 32767);
+        stepIndices[channel] =
+            (stepIndices[channel] + _imaIndexTable[nibble & 0x7]).clamp(0, 88);
+        channelNibbles[channel][frame - 1] = nibble;
+      }
+    }
+
+    // Each channel contributes four bytes (eight samples) in turn.
+    for (var group = 0; group < (encodedFramesPerBlock - 1) ~/ 8; group++) {
+      for (var channel = 0; channel < config.channels; channel++) {
+        for (var byte = 0; byte < 4; byte++) {
+          final nibble = group * 8 + byte * 2;
+          out.writeByte(
+            (channelNibbles[channel][nibble] << 4) |
+                channelNibbles[channel][nibble + 1],
+          );
+        }
+      }
+    }
+  }
+
+  return out.toBytes();
+}
+
 /// Web-compatible ADPCM encoder that yields after bounded block batches.
 Future<Uint8List> encodeAdpcmWithEventLoopYield(
   Int16List pcmSamples,
@@ -240,6 +348,23 @@ Future<Uint8List> encodeAdpcmWithEventLoopYield(
 }) async {
   if (yieldEveryBlocks <= 0) {
     throw ArgumentError.value(yieldEveryBlocks, 'yieldEveryBlocks');
+  }
+  if (config.channels <= 0) {
+    throw ArgumentError.value(config.channels, 'channels', 'must be positive');
+  }
+  if (config.blockSize <= 0) {
+    throw ArgumentError.value(
+      config.blockSize,
+      'blockSize',
+      'must be positive',
+    );
+  }
+  if (pcmSamples.length % config.channels != 0) {
+    throw ArgumentError.value(
+      pcmSamples.length,
+      'pcmSamples.length',
+      'must contain a whole number of interleaved frames',
+    );
   }
   checkCancelled?.call();
   final output = BytesBuilder(copy: false);
@@ -273,18 +398,38 @@ Future<Uint8List> encodeAdpcmWithEventLoopYield(
 /// The final block is zero-padded to a full [samplesPerBlock] block so
 /// decoders don't reject a truncated last block.
 ///
-/// [adpcmBytes] must come from [encodeAdpcm] with mono PCM.
+/// [adpcmBytes] must come from [encodeAdpcm] with matching channel and block
+/// settings. Multichannel payloads use the standard four-byte-per-channel
+/// interleave groups.
 Uint8List adpcmToWav(
   Uint8List adpcmBytes, {
   required int sampleRate,
+  int channels = 1,
   // Matches AdpcmConfig().blockSize (the default used by encodeAdpcm).
   int samplesPerBlock = 256,
   int? sampleCount,
 }) {
-  // Mono IMA ADPCM block layout (per encodeAdpcm):
-  // 4-byte header + nibbles for (samplesPerBlock - 1) samples.
-  final blockAlign = 4 + ((samplesPerBlock - 1) + 1) ~/ 2;
-  final avgBytesPerSec = sampleRate * blockAlign ~/ samplesPerBlock;
+  if (channels <= 0) {
+    throw ArgumentError.value(channels, 'channels', 'must be positive');
+  }
+  if (samplesPerBlock <= 0) {
+    throw ArgumentError.value(
+      samplesPerBlock,
+      'samplesPerBlock',
+      'must be positive',
+    );
+  }
+  // Each channel has a four-byte header. WAV IMA ADPCM payloads are stored in
+  // groups of four bytes per channel, each representing eight samples. The
+  // encoder rounds multichannel blocks to that group size, including the
+  // default 256-frame block which is encoded as 257 frames.
+  final wavSamplesPerBlock = channels == 1
+      ? samplesPerBlock
+      : 1 + ((samplesPerBlock - 1 + 7) ~/ 8) * 8;
+  final blockAlign = channels == 1
+      ? 4 + wavSamplesPerBlock ~/ 2
+      : 4 * channels + ((wavSamplesPerBlock - 1) ~/ 8) * 4 * channels;
+  final avgBytesPerSec = sampleRate * blockAlign ~/ wavSamplesPerBlock;
 
   // Pad trailing partial block with a silent block (zero header + nibbles).
   final paddedLength = (adpcmBytes.length / blockAlign).ceil() * blockAlign;
@@ -305,7 +450,7 @@ Uint8List adpcmToWav(
   // The 4-byte per-block headers (predictor/index/reserved) are plain bytes
   // and must NOT be swapped.
   for (int i = 0; i < adpcmBytes.length; i++) {
-    data[i] = i % blockAlign >= 4
+    data[i] = i % blockAlign >= 4 * channels
         ? ((adpcmBytes[i] & 0x0F) << 4) | (adpcmBytes[i] >> 4)
         : adpcmBytes[i];
   }
@@ -321,7 +466,7 @@ Uint8List adpcmToWav(
   // next chunk, so an 18-vs-20 mismatch makes the file unparseable.
   out.writeUint32LE(20); // fmt chunk size
   out.writeUint16LE(0x11); // WAVE_FORMAT_IMA_ADPCM
-  out.writeUint16LE(1); // channels (mono)
+  out.writeUint16LE(channels);
   out.writeUint32LE(sampleRate);
   out.writeUint32LE(avgBytesPerSec);
   out.writeUint16LE(blockAlign);
@@ -1413,166 +1558,22 @@ class BytesOutput {
   Uint8List toBytes() => Uint8List.fromList(_buffer);
 }
 
-// ============================================================================
-// MP3 Encoder (MPEG-1 Layer III, simplified)
-//
-// Implements basic MP3 encoding without psychoacoustic model.
-// Uses MDCT for frequency transform, quantization, and Huffman coding.
-// Fixed bitrate: 128 kbps (suitable for speech).
-// ============================================================================
-
-const int _mp3GranuleSize = 576; // samples per granule
-
-/// Encode PCM samples to MP3 format (MPEG-1 Layer III).
+/// MP3 encoding is not supported.
 ///
-/// Returns complete MP3 file with valid frame headers.
-/// Simplified implementation without psychoacoustic model.
+/// This function remains available for API compatibility and always throws
+/// [UnsupportedError].
+@Deprecated('MP3 encoding is unsupported.')
 Uint8List encodeMp3(Int16List pcmSamples, {int sampleRate = 16000}) {
-  final out = BytesOutput();
-  final numFrames = (pcmSamples.length / _mp3GranuleSize).ceil();
-
-  for (int frame = 0; frame < numFrames; frame++) {
-    final start = frame * _mp3GranuleSize;
-    final end = (start + _mp3GranuleSize).clamp(0, pcmSamples.length);
-    final samples = pcmSamples.sublist(start, end);
-
-    // Pad to full granule if needed
-    final paddedSamples = Int16List(_mp3GranuleSize);
-    for (int i = 0; i < samples.length; i++) {
-      paddedSamples[i] = samples[i];
-    }
-
-    _writeMp3Frame(out, paddedSamples, sampleRate);
-  }
-
-  return out.toBytes();
+  throw UnsupportedError('MP3 encoding is not supported.');
 }
 
-void _writeMp3Frame(BytesOutput out, Int16List samples, int sampleRate) {
-  // Frame header (4 bytes)
-  // Sync word: 0xFFE (11 bits)
-  // MPEG version: 1 (2 bits)
-  // Layer: III (2 bits)
-  // Protection: no CRC (1 bit)
-  // Bitrate index: 128 kbps (4 bits)
-  // Sample rate index: 44.1 kHz (2 bits)
-  // Padding: no (1 bit)
-  // Private: 0 (1 bit)
-  // Channel mode: mono (2 bits)
-  // Mode extension: 0 (2 bits)
-  // Copyright: 0 (1 bit)
-  // Original: 1 (1 bit)
-  // Emphasis: none (2 bits)
-
-  final header = 0xFFE00000 | // sync
-      (0x3 << 19) | // MPEG 1
-      (0x1 << 17) | // Layer III
-      (0x9 << 12) | // 128 kbps
-      (0x0 << 10) | // 44.1 kHz
-      (0x0 << 9) | // no padding
-      (0x3 << 6); // mono
-
-  out.writeUint32BE(header);
-
-  // Side information (simplified)
-  // For mono: 17 bytes
-  for (int i = 0; i < 17; i++) {
-    out.writeByte(0);
-  }
-
-  // Main data: MDCT + quantization + Huffman
-  // Simplified: just write quantized samples
-  final mdct = _computeMdct(samples);
-  final quantized = _quantizeMdct(mdct);
-
-  // Write quantized coefficients (simplified Huffman)
-  for (final q in quantized) {
-    out.writeByte(q & 0xFF);
-  }
-}
-
-List<double> _computeMdct(Int16List samples) {
-  // Simplified MDCT (just DCT for now)
-  final N = samples.length;
-  final mdct = List<double>.filled(N ~/ 2, 0);
-
-  for (int k = 0; k < mdct.length; k++) {
-    double sum = 0;
-    for (int n = 0; n < N; n++) {
-      sum += samples[n] * cos((2 * pi / N) * (n + 0.5 + N / 4) * (k + 0.5));
-    }
-    mdct[k] = sum;
-  }
-
-  return mdct;
-}
-
-List<int> _quantizeMdct(List<double> mdct) {
-  // Simple quantization: scale to 8-bit range
-  final maxVal = mdct.reduce((a, b) => a.abs() > b.abs() ? a : b).abs();
-  final scale = maxVal > 0 ? 255.0 / maxVal : 1.0;
-
-  return mdct.map((v) => (v * scale).round().clamp(-128, 127)).toList();
-}
-
-// ============================================================================
-// Opus Encoder (simplified CELT-like)
-//
-// Implements basic Opus encoding using MDCT + quantization.
-// Fixed bitrate: 64 kbps (suitable for speech).
-// ============================================================================
-
-const int _opusFrameSize = 960; // samples per frame at 48 kHz
-
-/// Encode PCM samples to Opus format.
+/// Opus encoding is not supported.
 ///
-/// Returns Opus packet data (simplified, not full Opus container).
-/// Uses CELT-like encoding: MDCT + quantization + entropy coding.
+/// This function remains available for API compatibility and always throws
+/// [UnsupportedError].
+@Deprecated('Opus encoding is unsupported.')
 Uint8List encodeOpus(Int16List pcmSamples, {int sampleRate = 16000}) {
-  final out = BytesOutput();
-  final numFrames = (pcmSamples.length / _opusFrameSize).ceil();
-
-  // Write Opus header (simplified)
-  out.writeString('OpusHead');
-  out.writeByte(1); // version
-  out.writeByte(1); // channels
-  out.writeUint16LE(3840); // pre-skip
-  out.writeUint32LE(sampleRate); // input sample rate
-  out.writeUint16LE(0); // output gain
-  out.writeByte(0); // channel mapping family
-
-  // Write frames
-  for (int frame = 0; frame < numFrames; frame++) {
-    final start = frame * _opusFrameSize;
-    final end = (start + _opusFrameSize).clamp(0, pcmSamples.length);
-    final samples = pcmSamples.sublist(start, end);
-
-    // Pad to full frame if needed
-    final paddedSamples = Int16List(_opusFrameSize);
-    for (int i = 0; i < samples.length; i++) {
-      paddedSamples[i] = samples[i];
-    }
-
-    _writeOpusFrame(out, paddedSamples);
-  }
-
-  return out.toBytes();
-}
-
-void _writeOpusFrame(BytesOutput out, Int16List samples) {
-  // Frame size (1 byte)
-  out.writeByte(samples.length ~/ 2);
-
-  // MDCT
-  final mdct = _computeMdct(samples);
-
-  // Quantize (simplified)
-  final quantized = _quantizeMdct(mdct);
-
-  // Write quantized coefficients
-  for (final q in quantized) {
-    out.writeByte(q & 0xFF);
-  }
+  throw UnsupportedError('Opus encoding is not supported.');
 }
 
 // ============================================================================
@@ -1590,10 +1591,12 @@ enum AudioCodec {
   /// FLAC (lossless, ~50-70% of original size).
   flac,
 
-  /// Opus encoder (pure Dart, ~64 kbps).
+  /// Opus encoding is unsupported; retained for API compatibility.
+  @Deprecated('Opus encoding is unsupported.')
   opus,
 
-  /// MP3 encoder (pure Dart, ~128 kbps).
+  /// MP3 encoding is unsupported; retained for API compatibility.
+  @Deprecated('MP3 encoding is unsupported.')
   mp3,
 }
 
@@ -1603,8 +1606,7 @@ enum AudioCodec {
 /// Returns the compressed data in the target format.
 /// For ADPCM: returns raw ADPCM nibbles (wrapper for WAV ADPCM format).
 /// For FLAC: returns complete standalone FLAC file.
-/// For MP3: returns complete MP3 file with frame headers.
-/// For Opus: returns Opus packet data with header.
+/// MP3 and Opus encoding throw [UnsupportedError].
 Uint8List compressPcm(
   Int16List pcmSamples,
   AudioCodec codec, {

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/chat_message.dart';
+import 'chat/chat_types.dart';
 import '../providers/conversation_provider.dart';
 
 import '../widgets/constrained_text.dart';
@@ -70,19 +71,17 @@ class MessageSearchPage extends ConsumerStatefulWidget {
     for (final conv in conversations) {
       final matches = <SearchResultMatch>[];
       for (final msg in conv.messages) {
-        final lowerContent = msg.content.toLowerCase();
-        int start = 0;
-        while (true) {
-          final idx = lowerContent.indexOf(lowerQuery, start);
-          if (idx == -1) break;
+        for (final (matchStart, matchEnd) in caseInsensitiveMatchOffsets(
+          msg.content,
+          lowerQuery,
+        )) {
           matches.add(
             SearchResultMatch(
               message: msg,
-              matchStart: idx,
-              matchEnd: idx + lowerQuery.length,
+              matchStart: matchStart,
+              matchEnd: matchEnd,
             ),
           );
-          start = idx + lowerQuery.length;
         }
       }
       if (matches.isNotEmpty) {
@@ -123,6 +122,7 @@ class MessageSearchPage extends ConsumerStatefulWidget {
 
 class _MessageSearchPageState extends ConsumerState<MessageSearchPage> {
   final TextEditingController _searchController = TextEditingController();
+  final MaterialStatesController _searchHintStates = MaterialStatesController();
   List<SearchResult> _results = [];
   String _query = '';
   String? _searchError;
@@ -135,6 +135,7 @@ class _MessageSearchPageState extends ConsumerState<MessageSearchPage> {
   void dispose() {
     _searchDebounce?.cancel();
     _searchController.dispose();
+    _searchHintStates.dispose();
     super.dispose();
   }
 
@@ -228,29 +229,38 @@ class _MessageSearchPageState extends ConsumerState<MessageSearchPage> {
                 bottom: BorderSide(color: cs.outlineVariant, width: 0.5),
               ),
             ),
-            child: TextField(
-              controller: _searchController,
-              autofocus: true,
-              onChanged: _onSearchChanged,
-              decoration: InputDecoration(
-                hintText: localizations.messageSearchHint,
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 18),
-                        onPressed: () {
-                          _searchController.clear();
-                          _onSearchChanged('');
-                        },
-                      )
-                    : null,
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
+            child: Semantics(
+              hint: localizations.messageSearchHint,
+              child: TextField(
+                controller: _searchController,
+                statesController: _searchHintStates,
+                autofocus: true,
+                onChanged: _onSearchChanged,
+                decoration: InputDecoration(
+                  hint: ExcludeSemantics(
+                    child: ConstrainedInputHint(
+                      localizations.messageSearchHint,
+                      statesController: _searchHintStates,
+                    ),
+                  ),
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _searchController.text.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear, size: 18),
+                          onPressed: () {
+                            _searchController.clear();
+                            _onSearchChanged('');
+                          },
+                        )
+                      : null,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                 ),
               ),
             ),
@@ -258,7 +268,7 @@ class _MessageSearchPageState extends ConsumerState<MessageSearchPage> {
 
           // ── Results or empty state ──
           Expanded(
-            child: _query.isEmpty
+            child: _query.trim().isEmpty
                 ? _buildInitialState(cs)
                 : _searchError != null
                     ? _buildSearchErrorState(cs)

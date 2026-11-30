@@ -9,6 +9,7 @@ import 'block_syntaxes/block_syntax.dart';
 import 'document.dart';
 import 'extension_set.dart';
 import 'inline_syntaxes/inline_syntax.dart';
+import 'util.dart';
 
 /// Converts the given string of Markdown to HTML.
 String markdownToHtml(
@@ -99,6 +100,7 @@ class HtmlRenderer implements NodeVisitor {
   String render(List<Node> nodes) {
     buffer = StringBuffer();
     uniqueIds = <String>{};
+    _lastVisitedTag = null;
 
     for (final node in nodes) {
       node.accept(this);
@@ -138,14 +140,14 @@ class HtmlRenderer implements NodeVisitor {
     buffer.write('<${element.tag}');
 
     for (final entry in element.attributes.entries) {
-      buffer.write(' ${entry.key}="${entry.value}"');
+      buffer.write(' ${entry.key}="${_escapeAttributeValue(entry.value)}"');
     }
 
     final generatedId = element.generatedId;
 
     // attach header anchor ids generated from text
     if (generatedId != null) {
-      buffer.write(' id="${uniquifyId(generatedId)}"');
+      buffer.write(' id="${_escapeAttributeValue(uniquifyId(generatedId))}"');
     }
 
     _lastVisitedTag = element.tag;
@@ -199,17 +201,18 @@ class HtmlRenderer implements NodeVisitor {
     return suffixedId;
   }
 
+  String _escapeAttributeValue(String value) => escapeHtmlAttribute(value);
+
   /// Filters some particular tags, see:
   /// https://github.github.com/gfm/#disallowed-raw-html-extension-
   // As said in the specification, this process should happen when rendering
   // HTML output, so there should not be a dedicated syntax for this extension.
   String _filterTags(String content) => content.replaceAll(
         RegExp(
-          '<(?=(?:'
+          '<(?=/?(?:'
           'title|textarea|style|xmp|iframe|noembed|noframes|script|plaintext'
-          ')>)',
+          r')(?:\s|/?>))',
           caseSensitive: false,
-          multiLine: true,
         ),
         '&lt;',
       );

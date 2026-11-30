@@ -65,7 +65,6 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive ||
         state == AppLifecycleState.detached) {
       final runningTasks = ref
           .read(taskListProvider)
@@ -762,14 +761,15 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
 
     final config = FileManagerConfig<AudioRecord>(
       title: AppLocalizations.of(context)!.ttsPageTitle,
+      allowFileIconExpansion: true,
       topActionBar: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
         child: Row(
           children: [
             // 录音 button (shortened from 开始录音)
             Expanded(
-              child: SizedBox(
-                height: 48,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
                 child: ElevatedButton.icon(
                   onPressed: () {
                     Navigator.push(
@@ -797,8 +797,8 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
             const SizedBox(width: 8),
             // 导入 button (shortened from 导入音频)
             Expanded(
-              child: SizedBox(
-                height: 48,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
                 child: ElevatedButton.icon(
                   onPressed: _importAudio,
                   style: ElevatedButton.styleFrom(
@@ -825,8 +825,11 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
       },
       showThumbnailToggle: false,
       fileIconBuilder: (file) => Container(
-        width: 44,
-        height: 44,
+        width: MediaQuery.textScalerOf(context)
+            .scale(24)
+            .clamp(44.0, 112.0)
+            .toDouble(),
+        constraints: const BoxConstraints(minHeight: 44),
         margin: const EdgeInsets.all(8),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),

@@ -7,13 +7,14 @@ typedef M3U8PlaylistResource = ({
   int? rangeStart,
   int? rangeLength,
 });
+typedef M3U8HeadersForUrl = Map<String, String> Function(String url);
 
 /// M3U8 / HLS 播放列表解析器
 ///
 /// 支持：
 /// - 单码率播放列表 (#EXTINF)
 /// - 多码率播放列表 (#EXT-X-STREAM-INF)，自动选择最高码率
-/// - AES-128 加密检测
+/// - HLS 加密检测
 /// - 相对路径 → 绝对 URL 转换
 class M3U8Parser {
   M3U8Parser._();
@@ -30,9 +31,16 @@ class M3U8Parser {
   /// 如果遇到多码率播放列表，递归解析最高码率的子播放列表。
   static Future<List<String>> parsePlaylist(
     String content,
-    String baseUrl,
-  ) async {
-    final parsed = await parsePlaylistWithDetails(content, baseUrl);
+    String baseUrl, {
+    M3U8HeadersForUrl? headersForUrl,
+    Future<void>? cancellationSignal,
+  }) async {
+    final parsed = await parsePlaylistWithDetails(
+      content,
+      baseUrl,
+      headersForUrl: headersForUrl,
+      cancellationSignal: cancellationSignal,
+    );
     return parsed.resources;
   }
 
@@ -46,9 +54,45 @@ class M3U8Parser {
         bool hasInitializationMap,
       })> parsePlaylistWithDetails(
     String content,
-    String baseUrl,
-  ) async {
+    String baseUrl, {
+    M3U8HeadersForUrl? headersForUrl,
+    Future<void>? cancellationSignal,
+  }) async {
+    return _parsePlaylistWithDetails(
+      content,
+      baseUrl,
+      headersForUrl: headersForUrl,
+      cancellationSignal: cancellationSignal,
+      visitedUrls: {_playlistUrlKey(baseUrl)},
+      variantDepth: 0,
+    );
+  }
+
+  static const _maxVariantDepth = 8;
+  static const _playlistFetchTimeout = Duration(seconds: 30);
+
+  static Future<
+      ({
+        List<String> resources,
+        List<M3U8PlaylistResource> playlistResources,
+        int mediaSegmentCount,
+        bool hasInitializationMap,
+      })> _parsePlaylistWithDetails(
+    String content,
+    String baseUrl, {
+    M3U8HeadersForUrl? headersForUrl,
+    Future<void>? cancellationSignal,
+    required Set<String> visitedUrls,
+    required int variantDepth,
+  }) async {
     final lines = _normalizeLines(content);
+    if (lines.isEmpty || lines.first.trim() != '#EXTM3U') {
+      throw FormatException('Invalid HLS playlist: missing #EXTM3U header');
+    }
+    if (isEncrypted(content)) {
+      throw UnsupportedError('Encrypted HLS playlists are not supported');
+    }
+
     final segments = <M3U8PlaylistResource>[];
     var mediaSegmentCount = 0;
     var hasInitializationMap = false;
@@ -63,56 +107,71 @@ class M3U8Parser {
       debugPrint('[M3U8Parser] Detected multi-bitrate playlist');
       final variants = _parseStreamInf(lines);
       if (variants.isEmpty) {
-        return (
-          resources: <String>[],
-          playlistResources: <M3U8PlaylistResource>[],
-          mediaSegmentCount: 0,
-          hasInitializationMap: false,
+        throw FormatException(
+          'Invalid HLS master playlist: no playable variants found',
         );
       }
       // 按带宽降序排序，选最高码率
       variants.sort((a, b) => (b.bandwidth ?? 0).compareTo(a.bandwidth ?? 0));
       final selectedUrl = _resolveUrl(variants.first.url, baseUrl);
+      if (variantDepth >= _maxVariantDepth) {
+        throw FormatException(
+            'Invalid HLS master playlist: nesting is too deep');
+      }
+      if (!visitedUrls.add(_playlistUrlKey(selectedUrl))) {
+        throw FormatException(
+            'Invalid HLS master playlist: cyclic variant URL');
+      }
       debugPrint(
           '[M3U8Parser] Selected variant: bandwidth=${variants.first.bandwidth}');
-      final subContent = await _fetchUrl(selectedUrl);
-      return parsePlaylistWithDetails(subContent, selectedUrl);
+      final subContent = await _fetchUrl(
+        selectedUrl,
+        headersForUrl,
+        cancellationSignal: cancellationSignal,
+      );
+      return _parsePlaylistWithDetails(
+        subContent,
+        selectedUrl,
+        headersForUrl: headersForUrl,
+        cancellationSignal: cancellationSignal,
+        visitedUrls: visitedUrls,
+        variantDepth: variantDepth + 1,
+      );
     }
 
     for (int i = 0; i < lines.length; i++) {
       final line = lines[i].trim();
       if (line.startsWith('#EXT-X-MAP:')) {
-        hasInitializationMap = true;
         final attributes = _parseTagParams(
           line.substring('#EXT-X-MAP:'.length),
         );
         final initializationUrl = attributes['URI'];
-        if (initializationUrl != null) {
-          final range = _parseByteRange(attributes['BYTERANGE']);
-          final resolvedUrl = _resolveUrl(initializationUrl, baseUrl);
-          int? rangeStart;
-          if (range != null) {
-            rangeStart = range.offset ??
-                (previousMapRangeUri == resolvedUrl
-                    ? previousMapRangeEnd
-                    : null);
-            if (rangeStart == null) {
-              throw FormatException(
-                'Implicit EXT-X-MAP byte-range offset has no preceding range for $resolvedUrl',
-              );
-            }
-            previousMapRangeUri = resolvedUrl;
-            previousMapRangeEnd = rangeStart + range.length;
-          } else {
-            previousMapRangeUri = null;
-            previousMapRangeEnd = null;
-          }
-          segments.add((
-            url: resolvedUrl,
-            rangeStart: rangeStart,
-            rangeLength: range?.length,
-          ));
+        if (initializationUrl == null || initializationUrl.trim().isEmpty) {
+          throw FormatException('Invalid HLS initialization map: missing URI');
         }
+        hasInitializationMap = true;
+        final range = _parseByteRange(attributes['BYTERANGE']);
+        final resolvedUrl = _resolveUrl(initializationUrl, baseUrl);
+        int? rangeStart;
+        if (range != null) {
+          rangeStart = range.offset ??
+              (previousMapRangeUri == resolvedUrl ? previousMapRangeEnd : null);
+          if (rangeStart == null) {
+            throw FormatException(
+              'Implicit EXT-X-MAP byte-range offset has no preceding range for $resolvedUrl',
+            );
+          }
+          previousMapRangeUri = resolvedUrl;
+          previousMapRangeEnd = rangeStart + range.length;
+        } else {
+          previousMapRangeUri = null;
+          previousMapRangeEnd = null;
+        }
+        segments.add((
+          url: resolvedUrl,
+          rangeStart: rangeStart,
+          rangeLength: range?.length,
+        ));
       } else if (line.startsWith('#EXT-X-BYTERANGE:')) {
         pendingByteRange = _parseByteRange(
           line.substring('#EXT-X-BYTERANGE:'.length),
@@ -151,6 +210,9 @@ class M3U8Parser {
       }
     }
 
+    if (mediaSegmentCount == 0) {
+      throw FormatException('Invalid HLS media playlist: no media resources');
+    }
     debugPrint('[M3U8Parser] Parsed ${segments.length} media resources');
     return (
       resources: segments.map((resource) => resource.url).toList(),
@@ -169,8 +231,28 @@ class M3U8Parser {
   /// 如果是多码率播放列表（#EXT-X-STREAM-INF），自动选择最高码率的子播放列表并递归解析。
   static Future<List<({String url, double duration})>> parseSegments(
     String content,
-    String baseUrl,
-  ) async {
+    String baseUrl, {
+    M3U8HeadersForUrl? headersForUrl,
+    Future<void>? cancellationSignal,
+  }) async {
+    return _parseSegments(
+      content,
+      baseUrl,
+      headersForUrl: headersForUrl,
+      cancellationSignal: cancellationSignal,
+      visitedUrls: {_playlistUrlKey(baseUrl)},
+      variantDepth: 0,
+    );
+  }
+
+  static Future<List<({String url, double duration})>> _parseSegments(
+    String content,
+    String baseUrl, {
+    M3U8HeadersForUrl? headersForUrl,
+    Future<void>? cancellationSignal,
+    required Set<String> visitedUrls,
+    required int variantDepth,
+  }) async {
     // 检测多码率播放列表
     if (content.contains('#EXT-X-STREAM-INF:')) {
       final lines = _normalizeLines(content);
@@ -193,10 +275,29 @@ class M3U8Parser {
       }
 
       if (bestUrl != null) {
+        if (variantDepth >= _maxVariantDepth) {
+          throw FormatException(
+              'Invalid HLS master playlist: nesting is too deep');
+        }
+        if (!visitedUrls.add(_playlistUrlKey(bestUrl))) {
+          throw FormatException(
+              'Invalid HLS master playlist: cyclic variant URL');
+        }
         debugPrint(
             '[M3U8Parser] parseSegments selected variant: bandwidth=$bestBandwidth');
-        final subContent = await _fetchUrl(bestUrl);
-        return parseSegments(subContent, bestUrl);
+        final subContent = await _fetchUrl(
+          bestUrl,
+          headersForUrl,
+          cancellationSignal: cancellationSignal,
+        );
+        return _parseSegments(
+          subContent,
+          bestUrl,
+          headersForUrl: headersForUrl,
+          cancellationSignal: cancellationSignal,
+          visitedUrls: visitedUrls,
+          variantDepth: variantDepth + 1,
+        );
       }
       return [];
     }
@@ -222,12 +323,20 @@ class M3U8Parser {
     return result;
   }
 
-  /// 检测是否使用 AES-128 加密
+  /// 检测是否启用了 HLS 加密。
   static bool isEncrypted(String content) {
-    return RegExp(
-      r'#EXT-X-KEY:.*?METHOD\s*=\s*AES-128',
-      caseSensitive: false,
-    ).hasMatch(content);
+    for (final line in _normalizeLines(content)) {
+      final trimmed = line.trim();
+      final tag = trimmed.startsWith('#EXT-X-KEY:')
+          ? '#EXT-X-KEY:'
+          : trimmed.startsWith('#EXT-X-SESSION-KEY:')
+              ? '#EXT-X-SESSION-KEY:'
+              : null;
+      if (tag == null) continue;
+      final attributes = _parseTagParams(trimmed.substring(tag.length));
+      if (attributes['METHOD']?.toUpperCase() != 'NONE') return true;
+    }
+    return false;
   }
 
   /// 提取 AES-128 密钥 URL
@@ -246,7 +355,9 @@ class M3U8Parser {
 
   /// 标准化行：统一换行、过滤空白
   static List<String> _normalizeLines(String content) {
-    return content
+    final normalized =
+        content.startsWith('\uFEFF') ? content.substring(1) : content;
+    return normalized
         .replaceAll('\r\n', '\n')
         .replaceAll('\r', '\n')
         .split('\n')
@@ -315,41 +426,53 @@ class M3U8Parser {
 
   /// 相对路径 → 绝对 URL
   static String _resolveUrl(String url, String baseUrl) {
-    if (url.startsWith('http://') || url.startsWith('https://')) return url;
     final uri = Uri.tryParse(baseUrl);
     if (uri == null) return url;
-
-    if (url.startsWith('/')) {
-      return '${uri.scheme}://${uri.host}${_portPart(uri)}$url';
-    }
-    final base = uri.toString();
-    final lastSlash = base.lastIndexOf('/');
-    final dir = lastSlash >= 0 ? base.substring(0, lastSlash + 1) : '$base/';
-    return '$dir$url';
+    return uri.resolve(url).toString();
   }
 
-  static String _portPart(Uri uri) {
-    if (uri.port == 80 || uri.port == 443 || uri.port <= 0) return '';
-    return ':${uri.port}';
+  static String _playlistUrlKey(String url) {
+    final uri = Uri.tryParse(url);
+    return uri == null
+        ? url
+        : uri.replace(fragment: '').normalizePath().toString();
   }
 
   /// 通过 HTTP 获取 URL 内容（用于递归解析子播放列表）
-  static Future<String> _fetchUrl(String url) async {
+  static Future<String> _fetchUrl(
+    String url,
+    M3U8HeadersForUrl? headersForUrl, {
+    Future<void>? cancellationSignal,
+  }) async {
     final client = HttpClient();
     try {
-      final request = await client.getUrl(Uri.parse(url));
-      request.headers.set('User-Agent',
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36');
-      final response = await request.close();
-      if (response.statusCode != 200) {
-        throw HttpException(
-          'Failed to fetch playlist: HTTP ${response.statusCode}',
-          uri: Uri.parse(url),
-        );
+      Future<String> fetch() async {
+        final request = await client.getUrl(Uri.parse(url));
+        request.headers.set('User-Agent',
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36');
+        headersForUrl?.call(url).forEach((name, value) {
+          request.headers.set(name, value);
+        });
+        final response = await request.close();
+        if (response.statusCode != 200) {
+          throw HttpException(
+            'Failed to fetch playlist: HTTP ${response.statusCode}',
+            uri: Uri.parse(url),
+          );
+        }
+        return await response.transform(utf8.decoder).join();
       }
-      return await response.transform(utf8.decoder).join();
+
+      final operation = fetch().timeout(_playlistFetchTimeout);
+      final cancellation = cancellationSignal?.then<String>((_) {
+        client.close(force: true);
+        throw StateError('HLS playlist fetch cancelled');
+      });
+      return await (cancellation == null
+          ? operation
+          : Future.any([operation, cancellation]));
     } finally {
-      client.close();
+      client.close(force: true);
     }
   }
 }

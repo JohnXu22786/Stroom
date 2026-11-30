@@ -110,6 +110,7 @@ void _resetDesktopAppServiceForTest() {
 Widget _buildTestApp({
   BackgroundTaskNotifier? taskNotifier,
   Locale locale = const Locale('zh', 'CN'),
+  bool disableAnimations = false,
 }) {
   return ProviderScope(
     overrides: taskNotifier == null
@@ -124,6 +125,12 @@ Widget _buildTestApp({
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          disableAnimations: disableAnimations,
+        ),
+        child: child!,
+      ),
       home: BackgroundOptimizationPage(),
     ),
   );
@@ -994,6 +1001,9 @@ void main() {
     ) async {
       final mock = registerMockPlatform();
       mock.setServiceRunning(false);
+      SharedPreferences.setMockInitialValues({
+        'background_service_watchdog': true,
+      });
 
       tester.view.physicalSize = const Size(1080, 4000);
       tester.view.devicePixelRatio = 1.0;

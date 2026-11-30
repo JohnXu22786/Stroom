@@ -45,6 +45,7 @@ class TTSCreatePage extends ConsumerStatefulWidget {
 class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
   final _textController = TextEditingController();
   final _titleController = TextEditingController();
+  final _titleHintStates = MaterialStatesController();
   final _focusNode = FocusNode();
 
   // 当前选中的模型配置
@@ -64,6 +65,7 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
 
   // 自定义参数值覆盖
   final Map<String, TextEditingController> _customParamControllers = {};
+  final Map<String, MaterialStatesController> _customParamHintStates = {};
 
   // 当前选中音色、语速、音量
   String _selectedVoice = '';
@@ -98,6 +100,10 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
   /// 重试任务的模型（否则会静默回退到第一个模型）。
   String? _retryModelId;
 
+  /// Stable identities keep duplicate remote model IDs distinct across providers.
+  String? _retryProviderConfigId;
+  String? _retryModelConfigId;
+
   /// 重试任务预设的 instruction 文本。_refreshModels 会在模型列表
   /// 刷新时清空输入框，需在首次刷新后重新恢复。
   String? _retryInstruction;
@@ -106,6 +112,13 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
   void initState() {
     super.initState();
     _initTaskData(); // 先处理 retryTask 再处理单独的 initialText/originalTitle（后者优先级更高）
+    final entriesState = ref.read(providerEntriesProvider);
+    if (entriesState.isLoaded) {
+      _refreshModels(entriesState, rebuild: false);
+    }
+    ref.listenManual(providerEntriesProvider, (previous, next) {
+      if (next.isLoaded) _refreshModels(next);
+    });
     if (widget.initialText != null && widget.initialText!.isNotEmpty) {
       _textController.text = widget.initialText!;
     }
@@ -137,6 +150,8 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
     // 预设 modelConfig 和 customParams，等 _refreshModels 加载后自动匹配选中
     _modelConfig = task.modelConfig;
     _retryModelId = task.modelConfig.modelId;
+    _retryProviderConfigId = task.providerConfig.id;
+    _retryModelConfigId = task.modelConfig.id;
     // 语速/音量限制随模型变化，越界值会导致 Slider 断言失败
     _clampSpeedVolume(task.modelConfig);
     for (final p in task.modelConfig.customParams) {
@@ -167,7 +182,13 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
   }
 
   /// 根据最新的 providerEntriesState 刷新可用模型列表
-  void _refreshModels(ProviderEntriesState entriesState) {
+  void _refreshModels(
+    ProviderEntriesState entriesState, {
+    bool rebuild = true,
+  }) {
+    if (identical(entriesState, _lastEntriesState)) return;
+    _lastEntriesState = entriesState;
+
     final ttsEntry =
         entriesState.entries.where((e) => e.name == 'TTS供应商').firstOrNull;
 
@@ -175,14 +196,20 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
     // 重试预设的 _modelConfig 保留，避免 provider 异步加载期间（条目
     // 暂时为空）丢失重试任务的模型选择。
     if (ttsEntry == null) {
-      setState(() {
+      void clearModels() {
         _ttsEntryId = null;
         _availableModels = [];
         if (_retryModelId == null) {
           _modelConfig = null;
           _selectedModelIndex = null;
         }
-      });
+      }
+
+      if (rebuild) {
+        setState(clearModels);
+      } else {
+        clearModels();
+      }
       return;
     }
 
@@ -195,13 +222,7 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
       }
     }
 
-    // provider 状态没变（不可变对象，同实例 = 同数据）就不触发重建——
-    // 旧实现只比较模型 ID 列表，同 ID 下新增音色会被跳过，页面保留
-    // 不含新音色的旧模型快照，音色下拉框不出现。
-    if (identical(entriesState, _lastEntriesState)) return;
-    _lastEntriesState = entriesState;
-
-    setState(() {
+    void updateModels() {
       _ttsEntryId = ttsEntry.id;
       if (allModels.isEmpty) {
         // 模型列表变空 → 清空当前选择。重试预设期间保留自定义参数
@@ -214,20 +235,48 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
         }
       } else {
         // 如果之前选的模型在列表中，保留选择
+        final previousOption = _selectedModelIndex != null &&
+                _selectedModelIndex! < _availableModels.length
+            ? _availableModels[_selectedModelIndex!]
+            : null;
+        final previousProviderConfigId =
+            previousOption?.providerConfig.id ?? _retryProviderConfigId;
+        final previousModelConfigId =
+            previousOption?.config.id ?? _retryModelConfigId;
         final prevSelectedModelId = _modelConfig?.modelId;
         final prevModelId = _modelConfig?.modelId ?? _retryModelId;
-        final stillExists = prevModelId != null &&
-            allModels.any((o) => o.config.modelId == prevModelId);
-        if (!stillExists) {
+        var matchedIndex = -1;
+        if (previousProviderConfigId != null && previousModelConfigId != null) {
+          matchedIndex = allModels.indexWhere(
+            (o) =>
+                o.providerConfig.id == previousProviderConfigId &&
+                o.config.id == previousModelConfigId,
+          );
+        }
+        if (matchedIndex == -1 &&
+            previousProviderConfigId != null &&
+            prevModelId != null) {
+          matchedIndex = allModels.indexWhere(
+            (o) =>
+                o.providerConfig.id == previousProviderConfigId &&
+                o.config.modelId == prevModelId,
+          );
+        }
+        if (matchedIndex == -1 && previousModelConfigId != null) {
+          matchedIndex = allModels.indexWhere(
+            (o) => o.config.id == previousModelConfigId,
+          );
+        }
+        if (matchedIndex == -1 && prevModelId != null) {
+          matchedIndex =
+              allModels.indexWhere((o) => o.config.modelId == prevModelId);
+        }
+        if (matchedIndex == -1) {
           // 自动选中第一个模型（与 OCR/ASR 页面行为一致）
           _applyModelSelection(allModels.first, 0);
         } else {
-          final matched = allModels[allModels.indexWhere(
-            (o) => o.config.modelId == prevModelId,
-          )];
-          _selectedModelIndex = allModels.indexWhere(
-            (o) => o.config.modelId == prevModelId,
-          );
+          final matched = allModels[matchedIndex];
+          _selectedModelIndex = matchedIndex;
           _maxWordsLimit = matched.config.maxWordsPerRequest;
           // 始终采用 provider 的最新模型对象（含新增音色/更新的语速音量
           // 范围）——旧实现优先保留 _modelConfig 快照，同 ID 下新增的音色
@@ -250,6 +299,8 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
         }
         final retryInstruction = _retryInstruction;
         _retryModelId = null;
+        _retryProviderConfigId = null;
+        _retryModelConfigId = null;
         // 首次成功同步后不再保留重试指令：文本要么未经过清空（保留在
         // 输入框中），要么已在下方分支恢复 —— 避免后续模型列表变化时
         // 重新注入原始指令覆盖用户后续输入
@@ -263,16 +314,29 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
         );
         for (final k in removed) {
           _customParamControllers.remove(k)?.dispose();
+          _customParamHintStates.remove(k)?.dispose();
         }
         // 仅在选中模型确实发生变化时清空 instruction（重试恢复的除外）
-        if (_modelConfig?.modelId != prevSelectedModelId) {
+        if (_modelConfig?.modelId != prevSelectedModelId ||
+            _availableModels
+                    .elementAtOrNull(_selectedModelIndex ?? -1)
+                    ?.providerConfig
+                    .id !=
+                previousProviderConfigId ||
+            _modelConfig?.id != previousModelConfigId) {
           _instructionController.clear();
           if (retryInstruction != null) {
             _instructionController.text = retryInstruction;
           }
         }
       }
-    });
+    }
+
+    if (rebuild) {
+      setState(updateModels);
+    } else {
+      updateModels();
+    }
   }
 
   /// 跳转到 TTS 供应商配置页
@@ -295,10 +359,14 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
     _titleController.removeListener(_onTextChanged);
     _textController.dispose();
     _titleController.dispose();
+    _titleHintStates.dispose();
     _focusNode.dispose();
     _instructionController.dispose();
     for (final c in _customParamControllers.values) {
       c.dispose();
+    }
+    for (final states in _customParamHintStates.values) {
+      states.dispose();
     }
     super.dispose();
   }
@@ -410,10 +478,6 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final entriesState = ref.watch(providerEntriesProvider);
-
-    // 响应式刷新模型列表（每次 provider 数据变化时自动重建）
-    _refreshModels(entriesState);
 
     final cs = Theme.of(context).colorScheme;
 
@@ -481,6 +545,9 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
     // 重新套用（模型本身的选择保留，仅不再回退到重试预设）
     _retryModelId = null;
     _retryInstruction = null;
+    for (final param in _modelConfig?.customParams ?? const <CustomParam>[]) {
+      _customParamControllers[param.paramName]?.text = param.defaultValue;
+    }
     _instructionController.clear();
     _textController.clear();
     _titleController.clear();
@@ -695,6 +762,10 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
     // 语速/音量限制随模型变化，越界值会导致 Slider 断言失败
     _clampSpeedVolume(model);
     _disposeCustomParamControllers();
+    for (final states in _customParamHintStates.values) {
+      states.dispose();
+    }
+    _customParamHintStates.clear();
     for (final p in model.customParams) {
       _customParamControllers[p.paramName] = TextEditingController(
         text: p.defaultValue,
@@ -808,10 +879,20 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
               ],
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: _titleController,
-              decoration: _formFieldDecoration(
-                hintText: l10n.ttsAudioFileNameHint,
+            Semantics(
+              hint: l10n.ttsAudioFileNameHint,
+              child: TextField(
+                controller: _titleController,
+                statesController: _titleHintStates,
+                decoration: _formFieldDecoration(
+                  hintText: l10n.ttsAudioFileNameHint,
+                  hint: ExcludeSemantics(
+                    child: ConstrainedInputHint(
+                      l10n.ttsAudioFileNameHint,
+                      statesController: _titleHintStates,
+                    ),
+                  ),
+                ),
               ),
             ),
             Padding(
@@ -831,9 +912,14 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
                   ),
                 ),
                 const Spacer(),
-                Text(
-                  l10n.ttsSpeechContent,
-                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                Expanded(
+                  child: ConstrainedText(
+                    l10n.ttsSpeechContent,
+                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ],
             ),
@@ -939,6 +1025,7 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
 
   InputDecoration _formFieldDecoration({
     required String hintText,
+    Widget? hint,
     Widget? suffixIcon,
     BoxConstraints? suffixIconConstraints,
   }) {
@@ -948,7 +1035,8 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
       borderSide: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.7)),
     );
     return InputDecoration(
-      hintText: hintText,
+      hintText: hint == null ? hintText : null,
+      hint: hint,
       filled: true,
       fillColor: cs.surfaceContainerLow.withValues(alpha: 0.55),
       isDense: true,
@@ -1376,10 +1464,24 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: TextField(
-                    controller: ctrl,
-                    decoration: _formFieldDecoration(
-                      hintText: l10n.ttsDefaultValue(param.defaultValue),
+                  child: Semantics(
+                    hint: l10n.ttsDefaultValue(param.defaultValue),
+                    child: TextField(
+                      controller: ctrl,
+                      statesController: _customParamHintStates.putIfAbsent(
+                        param.paramName,
+                        MaterialStatesController.new,
+                      ),
+                      decoration: _formFieldDecoration(
+                        hintText: l10n.ttsDefaultValue(param.defaultValue),
+                        hint: ExcludeSemantics(
+                          child: ConstrainedInputHint(
+                            l10n.ttsDefaultValue(param.defaultValue),
+                            statesController:
+                                _customParamHintStates[param.paramName]!,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),

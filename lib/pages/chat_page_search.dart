@@ -1,5 +1,103 @@
 part of 'chat_page.dart';
 
+class _ChatPageSearchField extends StatefulWidget {
+  const _ChatPageSearchField({
+    required this.controller,
+    required this.hint,
+    required this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final String hint;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<_ChatPageSearchField> createState() => _ChatPageSearchFieldState();
+}
+
+class _ChatPageSearchFieldState extends State<_ChatPageSearchField> {
+  late final FocusNode _focusNode = FocusNode()
+    ..addListener(_handleFocusChange);
+  bool _isHovered = false;
+
+  void _handleFocusChange() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final baseHintStyle = (theme.useMaterial3
+            ? theme.textTheme.bodyLarge
+            : theme.textTheme.titleMedium) ??
+        theme.textTheme.bodyMedium ??
+        const TextStyle();
+    final hintStyle = baseHintStyle
+        .merge(const TextStyle(fontSize: 13))
+        .copyWith(
+          color: theme.useMaterial3
+              ? theme.colorScheme.onSurfaceVariant
+              : theme.hintColor,
+        )
+        .merge(
+          WidgetStateProperty.resolveAs(
+            InputDecorationTheme.of(context).hintStyle,
+            <WidgetState>{
+              if (_focusNode.hasFocus) WidgetState.focused,
+              if (_isHovered) WidgetState.hovered,
+            },
+          ),
+        );
+    final tickerMode = TickerMode.valuesOf(context);
+
+    return TickerMode(
+      enabled: tickerMode.enabled && ChatTabVisibility.of(context),
+      forceFrames: tickerMode.forceFrames,
+      child: MouseRegion(
+        onEnter: (_) {
+          if (!_isHovered) setState(() => _isHovered = true);
+        },
+        onExit: (_) {
+          if (_isHovered) setState(() => _isHovered = false);
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 32),
+          child: TextField(
+            controller: widget.controller,
+            focusNode: _focusNode,
+            autofocus: true,
+            // Same tap-region group as the message list: tapping a search
+            // result must not blur the search field while browsing matches.
+            groupId: chatComposerTapRegionGroupId,
+            onChanged: widget.onChanged,
+            decoration: InputDecoration(
+              hint: ConstrainedText(
+                widget.hint,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: hintStyle,
+              ),
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 8,
+                vertical: 6,
+              ),
+              border: OutlineInputBorder(),
+            ),
+            style: const TextStyle(fontSize: 13),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // Extension methods on the State class cannot use @protected members
 // (setState / state) without analyzer warnings, but the receiver IS the
 // State/StateNotifier, so runtime behavior is identical to the original
@@ -7,180 +105,48 @@ part of 'chat_page.dart';
 // ignore_for_file: invalid_use_of_protected_member
 
 extension _ChatPageSearchExt on _ChatPageState {
-  void _performSearch(String query, {String? targetMessageId}) {
-    query = query.trim();
-    _searchDebounceTimer?.cancel();
-    _pendingSearchMessageId = targetMessageId;
-    final generation = ++_searchGeneration;
+  void _performSearch(String query) {
     setState(() {
       _searchQuery = query;
-      _searchError = null;
       _searchMatches.clear();
-      _searchMatchFirstIndexByMessageId.clear();
       _currentMatchIndex = 0;
-    });
-    if (query.isEmpty) return;
-    _searchDebounceTimer = Timer(const Duration(milliseconds: 250), () {
-      _searchConversation(query, generation);
-    });
-  }
-
-  Future<void> _searchConversation(String query, int generation) async {
-    final conversationId = ref.read(activeConversationIdProvider);
-    if (conversationId == null) return;
-    try {
-      final messages = await ref
-          .read(conversationsProvider.notifier)
-          .loadFullMessagesForContext(conversationId);
-      if (!mounted ||
-          generation != _searchGeneration ||
-          query != _searchQuery ||
-          conversationId != ref.read(activeConversationIdProvider)) {
-        return;
-      }
-      final searchMessages = List<ChatMessage>.from(messages);
-      final messageIndexById = {
-        for (var index = 0; index < searchMessages.length; index++)
-          searchMessages[index].id: index,
-      };
-      for (final liveMessage in _history) {
-        final existingIndex = messageIndexById[liveMessage.id];
-        if (existingIndex == null) {
-          messageIndexById[liveMessage.id] = searchMessages.length;
-          searchMessages.add(liveMessage);
-        } else {
-          searchMessages[existingIndex] = liveMessage;
-        }
-      }
-      final lowerQuery = query.toLowerCase();
-      final matches = <SearchMatch>[];
-      for (
-        var messageIndex = 0;
-        messageIndex < searchMessages.length;
-        messageIndex++
-      ) {
-        final message = searchMessages[messageIndex];
-        final text = message.role == 'user'
-            ? message.content
-            : stripSearchIrrelevantMarkdown(message.content);
-        final lowerContent = text.toLowerCase();
-        var start = 0;
-        while (true) {
-          final index = lowerContent.indexOf(lowerQuery, start);
-          if (index < 0) break;
-          matches.add(
-            SearchMatch(
-              message.id,
-              index,
-              index + query.length,
-              messageOrder: messageIndex,
-            ),
-          );
-          start = index + query.length;
-        }
-      }
-      final requestedMessageId = _pendingSearchMessageId;
-      final targetMatch = requestedMessageId == null
-          ? -1
-          : matches.indexWhere(
-              (match) => match.messageId == requestedMessageId,
+      if (query.isNotEmpty) {
+        for (final msg in _history) {
+          // AI messages are rendered as markdown: match only their rendered
+          // text nodes so code/math and queries crossing formatting boundaries
+          // cannot shift the "current" match.
+          // User messages are plain text and keep raw offsets (used by the
+          // plain-text highlight).
+          final matchOffsets = <(int, int)>[];
+          if (msg.role == 'user') {
+            matchOffsets.addAll(
+              caseInsensitiveMatchOffsets(msg.content, query),
             );
-      setState(() {
-        _searchMatches
-          ..clear()
-          ..addAll(matches);
-        _currentMatchIndex = targetMatch >= 0 ? targetMatch : 0;
-        _pendingSearchMessageId = null;
-        _rebuildSearchMatchFirstIndex();
-      });
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || generation != _searchGeneration) return;
-        if (requestedMessageId != null && targetMatch < 0) {
-          _scrollToMessageId(requestedMessageId, generation);
-        } else if (_searchMatches.isNotEmpty) {
-          _scrollToCurrentMatch();
+          } else {
+            var textNodeOffset = 0;
+            for (final node in searchableMarkdownTextNodes(msg.content)) {
+              matchOffsets.addAll(
+                caseInsensitiveMatchOffsets(node, query).map(
+                  (match) =>
+                      (match.$1 + textNodeOffset, match.$2 + textNodeOffset),
+                ),
+              );
+              textNodeOffset += node.length;
+            }
+          }
+          for (final (matchStart, matchEnd) in matchOffsets) {
+            _searchMatches.add(SearchMatch(msg.id, matchStart, matchEnd));
+          }
         }
+      }
+      _rebuildSearchMatchFirstIndex();
+    });
+    if (_searchMatches.isNotEmpty) {
+      // Scroll after the rebuild so the message list reflects the new
+      // highlight state (lazy items may not be built until then).
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scrollToCurrentMatch();
       });
-    } catch (error) {
-      debugPrint('[ChatPage] failed to search conversation: $error');
-      if (!mounted ||
-          generation != _searchGeneration ||
-          query != _searchQuery ||
-          conversationId != ref.read(activeConversationIdProvider)) {
-        return;
-      }
-      setState(
-        () => _searchError = AppLocalizations.of(context)!.chatSearchError,
-      );
-    }
-  }
-
-  Future<void> _scrollToMessageId(
-    String messageId,
-    int searchGeneration,
-  ) async {
-    final conversationId = _loadedConversationId;
-    final conversationGeneration = _conversationLoadGeneration;
-    var loadGuard = 0;
-    var stalledRetries = 0;
-    while (mounted && conversationId != null) {
-      if (searchGeneration != _searchGeneration ||
-          conversationGeneration != _conversationLoadGeneration ||
-          conversationId != _loadedConversationId ||
-          conversationId != ref.read(activeConversationIdProvider)) {
-        return;
-      }
-      final historyIndex = _history.indexWhere(
-        (message) => message.id == messageId,
-      );
-      if (historyIndex >= 0 && _loadedUpToIndex <= historyIndex) break;
-      if (historyIndex < 0 && !_hasMoreMessages) break;
-      final beforeLoadedUpToIndex = _loadedUpToIndex;
-      final beforeHistoryLength = _history.length;
-      await _loadMoreMessages(skipMinDisplayDelay: true);
-      if (!mounted ||
-          searchGeneration != _searchGeneration ||
-          conversationGeneration != _conversationLoadGeneration) {
-        return;
-      }
-      final targetLoaded = _history.any((message) => message.id == messageId);
-      if (targetLoaded ||
-          _loadedUpToIndex < beforeLoadedUpToIndex ||
-          _history.length > beforeHistoryLength) {
-        stalledRetries = 0;
-      } else if (_hasMoreMessages && ++stalledRetries <= 10) {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-        if (!mounted || searchGeneration != _searchGeneration) return;
-        continue;
-      } else {
-        break;
-      }
-      if (++loadGuard > 100) break;
-    }
-    if (!mounted || searchGeneration != _searchGeneration) return;
-    final key = _messageKeys[messageId];
-    if (key?.currentContext != null) {
-      await Scrollable.ensureVisible(
-        key!.currentContext!,
-        alignment: 0.3,
-        duration: const Duration(milliseconds: 250),
-      );
-      return;
-    }
-    final controller = _controller;
-    if (controller == null) return;
-    final wasSwallow = _chatScrollController.swallowScrolls;
-    _chatScrollController.swallowScrolls = false;
-    try {
-      await controller.scrollToMessage(
-        messageId,
-        alignment: 0.3,
-        duration: const Duration(milliseconds: 250),
-      );
-    } catch (_) {
-      // The selected result can disappear while the conversation is loading.
-    } finally {
-      _chatScrollController.swallowScrolls = wasSwallow;
     }
   }
 
@@ -220,8 +186,7 @@ extension _ChatPageSearchExt on _ChatPageState {
       var stalledRetries = 0;
       while (mounted) {
         final historyIdx = _history.indexWhere((m) => m.id == match.messageId);
-        if (historyIdx >= 0 && _loadedUpToIndex <= historyIdx) break;
-        if (historyIdx < 0 && !_hasMoreMessages) break;
+        if (historyIdx == -1 || _loadedUpToIndex <= historyIdx) break;
         final before = _loadedUpToIndex;
         await _loadMoreMessages(skipMinDisplayDelay: true);
         if (!mounted) return;
@@ -327,8 +292,7 @@ extension _ChatPageSearchExt on _ChatPageState {
   void _previousMatch() {
     if (_searchMatches.isEmpty) return;
     setState(() {
-      _currentMatchIndex =
-          (_currentMatchIndex - 1 + _searchMatches.length) %
+      _currentMatchIndex = (_currentMatchIndex - 1 + _searchMatches.length) %
           _searchMatches.length;
     });
     _scrollToCurrentMatch();
@@ -343,11 +307,6 @@ extension _ChatPageSearchExt on _ChatPageState {
   }
 
   void _closeSearch() {
-    _searchDebounceTimer?.cancel();
-    _searchDebounceTimer = null;
-    _searchGeneration++;
-    _pendingSearchMessageId = null;
-    _searchError = null;
     _liveMarkdownSearchPreviews.clear();
     setState(() {
       _isSearching = false;
@@ -395,71 +354,67 @@ extension _ChatPageSearchExt on _ChatPageState {
   void _openGlobalSearch() {
     Navigator.of(context, rootNavigator: true)
         .push<Map<String, dynamic>>(
-          MaterialPageRoute(builder: (_) => const MessageSearchPage()),
-        )
+      MaterialPageRoute(builder: (_) => const MessageSearchPage()),
+    )
         .then((result) async {
-          if (!mounted || result == null) return;
-          final conversationId = result['conversationId'] as String?;
-          final query = result['query'] as String?;
-          final messageId = result['messageId'] as String?;
-          if (conversationId == null || query == null || query.isEmpty) return;
+      if (!mounted || result == null) return;
+      final conversationId = result['conversationId'] as String?;
+      final query = result['query'] as String?;
+      if (conversationId == null || query == null || query.isEmpty) return;
 
-          // Step 1: Save current conversation's messages first (before switching)
-          await _saveMessages();
-          if (!mounted) return;
+      // Step 1: Save current conversation's messages first (before switching)
+      await _saveMessages();
+      if (!mounted) return;
 
-          // Step 2: If switching to a different conversation, select it.
-          // The activeConversationIdProvider listener schedules
-          // _loadConversationMessages in a post-frame callback, which clears
-          // search state. Schedule search activation in a subsequent
-          // post-frame callback so it runs AFTER that load completes.
-          final activeId = ref.read(activeConversationIdProvider);
-          if (conversationId != activeId) {
-            ref
-                .read(conversationsProvider.notifier)
-                .selectConversation(conversationId);
-          }
-          // Step 2b: Sync the session assistant selection to the opened
-          // conversation's bound assistant. Global search can open ANY
-          // conversation (not only the session assistant's), so the session
-          // selection would otherwise drift from what the chat actually uses —
-          // the topic page (which filters by the session selection) would then
-          // hide this conversation when navigating back. The conversation's
-          // binding is the source of truth; the session selection follows it.
-          // Guard: only sync when the binding still resolves to an existing
-          // assistant. A conversation whose assistant was deleted must NOT
-          // clobber the user's current selection with a dead id (the send path
-          // already falls back gracefully for such bindings).
-          final openedConv = ref
-              .read(conversationsProvider)
-              .where((c) => c.id == conversationId)
-              .firstOrNull;
-          final openedAssistantId = openedConv?.assistantId;
-          if (openedAssistantId != null &&
-              openedAssistantId.isNotEmpty &&
-              ref
-                  .read(assistantProvider)
-                  .any((a) => a.id == openedAssistantId)) {
-            ref.read(selectedAssistantIdProvider.notifier).state =
-                openedAssistantId;
-          }
+      // Step 2: If switching to a different conversation, select it.
+      // The activeConversationIdProvider listener schedules
+      // _loadConversationMessages in a post-frame callback, which clears
+      // search state. Schedule search activation in a subsequent
+      // post-frame callback so it runs AFTER that load completes.
+      final activeId = ref.read(activeConversationIdProvider);
+      if (conversationId != activeId) {
+        ref
+            .read(conversationsProvider.notifier)
+            .selectConversation(conversationId);
+      }
+      // Step 2b: Sync the session assistant selection to the opened
+      // conversation's bound assistant. Global search can open ANY
+      // conversation (not only the session assistant's), so the session
+      // selection would otherwise drift from what the chat actually uses —
+      // the topic page (which filters by the session selection) would then
+      // hide this conversation when navigating back. The conversation's
+      // binding is the source of truth; the session selection follows it.
+      // Guard: only sync when the binding still resolves to an existing
+      // assistant. A conversation whose assistant was deleted must NOT
+      // clobber the user's current selection with a dead id (the send path
+      // already falls back gracefully for such bindings).
+      final openedConv = ref
+          .read(conversationsProvider)
+          .where((c) => c.id == conversationId)
+          .firstOrNull;
+      final openedAssistantId = openedConv?.assistantId;
+      if (openedAssistantId != null &&
+          openedAssistantId.isNotEmpty &&
+          ref.read(assistantProvider).any((a) => a.id == openedAssistantId)) {
+        ref.read(selectedAssistantIdProvider.notifier).state =
+            openedAssistantId;
+      }
 
-          // Step 3: Schedule search activation for the next frame, after
-          // _loadConversationMessages has completed its synchronous part.
-          // Note: Setting _searchTextController.text triggers onChanged →
-          // _performSearch internally via the controller listener, so the
-          // explicit _performSearch call below is redundant but kept for
-          // safety in case the listener doesn't fire as expected.
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted) return;
-            setState(() {
-              _searchTextController.text = query;
-              _isSearching = true;
-              _searchMode = SearchMode.current;
-            });
-            _performSearch(query, targetMessageId: messageId);
-          });
+      // Step 3: Schedule search activation for the next frame, after
+      // _loadConversationMessages has completed its synchronous part.
+      // Note: Setting _searchTextController.text triggers onChanged →
+      // _performSearch internally via the controller listener, so the
+      // explicit _performSearch call below is redundant but kept for
+      // safety in case the listener doesn't fire as expected.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() {
+          _searchTextController.text = query;
+          _isSearching = true;
         });
+        _performSearch(query);
+      });
+    });
   }
 
   Widget _buildHighlightedText(
@@ -473,9 +428,8 @@ extension _ChatPageSearchExt on _ChatPageState {
         style: textColor != null ? TextStyle(color: textColor) : null,
       );
     }
-    final matches = _searchMatches
-        .where((m) => m.messageId == messageId)
-        .toList();
+    final matches =
+        _searchMatches.where((m) => m.messageId == messageId).toList();
     if (matches.isEmpty) {
       return SelectableText(
         text,
@@ -520,6 +474,11 @@ extension _ChatPageSearchExt on _ChatPageState {
   /// keyboard stays up while browsing results, matching the pre-fix
   /// behavior the chat page deliberately preserves.
   Widget _buildSearchBar() {
+    final isCurrentSearch = _searchMode == SearchMode.current;
+    final currentSearchHint = AppLocalizations.of(context)!.chatSearchCurrent;
+    final allSearchHint = AppLocalizations.of(context)!.chatSearchAll;
+    final hint = isCurrentSearch ? currentSearchHint : allSearchHint;
+
     return TextFieldTapRegion(
       groupId: chatComposerTapRegionGroupId,
       child: Container(
@@ -546,36 +505,17 @@ extension _ChatPageSearchExt on _ChatPageState {
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: SizedBox(
-                    height: 32,
-                    child: TextField(
-                      controller: _searchTextController,
-                      autofocus: true,
-                      // Same tap-region group as the message list: tapping a
-                      // search result (in the list) must not blur the search
-                      // field — the keyboard stays up while browsing results.
-                      groupId: chatComposerTapRegionGroupId,
-                      onChanged: (query) {
-                        if (_searchMode == SearchMode.current) {
-                          _performSearch(query);
-                        } else if (query.isNotEmpty) {
-                          // Global mode: defer to full search page
-                          _openGlobalSearch();
-                        }
-                      },
-                      decoration: InputDecoration(
-                        hintText: _searchMode == SearchMode.current
-                            ? AppLocalizations.of(context)!.chatSearchCurrent
-                            : AppLocalizations.of(context)!.chatSearchAll,
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 6,
-                        ),
-                        border: OutlineInputBorder(),
-                      ),
-                      style: const TextStyle(fontSize: 13),
-                    ),
+                  child: _ChatPageSearchField(
+                    controller: _searchTextController,
+                    hint: hint,
+                    onChanged: (query) {
+                      if (_searchMode == SearchMode.current) {
+                        _performSearch(query);
+                      } else if (query.isNotEmpty) {
+                        // Global mode: defer to full search page
+                        _openGlobalSearch();
+                      }
+                    },
                   ),
                 ),
                 if (_searchMode == SearchMode.current &&
@@ -626,44 +566,14 @@ extension _ChatPageSearchExt on _ChatPageState {
                 ),
               ],
             ),
-            if (_searchError != null)
-              Row(
-                children: [
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 4, left: 26),
-                      child: Text(
-                        _searchError!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Tooltip(
-                    message: AppLocalizations.of(context)!.chatSearchRetry,
-                    child: TextButton.icon(
-                      onPressed: () => _performSearch(
-                        _searchQuery,
-                        targetMessageId: _pendingSearchMessageId,
-                      ),
-                      icon: const Icon(Icons.refresh, size: 16),
-                      label: Text(
-                        AppLocalizations.of(context)!.chatSearchRetry,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
             // Row 2: Mode toggle chips
             const SizedBox(height: 4),
             Row(
               children: [
                 Flexible(
                   child: _buildModeChip(
-                    label: AppLocalizations.of(context)!
-                        .searchCurrentConversation,
+                    label:
+                        AppLocalizations.of(context)!.searchCurrentConversation,
                     selected: _searchMode == SearchMode.current,
                     onTap: () {
                       if (_searchMode != SearchMode.current) {

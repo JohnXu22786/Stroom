@@ -24,13 +24,11 @@ import '../widgets/constrained_text.dart';
 import '../widgets/message_attachment_preview.dart';
 import '../widgets/temporary_countdown_capsule.dart';
 import '../widgets/temporary_conversation_dialog.dart';
-import 'chat/dialogs/chat_account_override_dialog.dart';
 import '../widgets/chat_conversation_state.dart';
 import '../widgets/transform_stretch_overscroll.dart';
 import '../services/attachment_storage.dart';
 import '../utils/attachment_preview_path.dart';
 import '../utils/attachment_preview_lifecycle.dart';
-import '../utils/model_order.dart';
 import '../utils/file_picker_utils.dart';
 import '../utils/system_pick_utils.dart';
 import '../utils/text_manifest.dart';
@@ -174,13 +172,12 @@ class _ChatPageState extends ConsumerState<ChatPage>
   /// The manager owns the adapter lifecycle, not the page.
   ChatAdapter get _adapter => ref.read(chatStreamManagerProvider).adapter;
   int _selectedModelIndex = 0;
-  String? _nextRequestAccountId;
-  String? _nextRequestAccountName;
-  String? _nextRequestAccountConversationId;
-  (String, String, String)? _nextRequestAccountModelIdentity;
 
   /// Saved model display name order for drag-sort persistence.
   List<String>? _savedModelOrder;
+
+  /// Saved model identities preserve row order when display names repeat.
+  List<String>? _savedModelIdentityOrder;
 
   /// Tracks streaming state locally so dispose() can check it without
   /// calling ref.read() (which throws after the widget is marked disposed).
@@ -348,13 +345,9 @@ class _ChatPageState extends ConsumerState<ChatPage>
   bool _isSearching = false;
   SearchMode _searchMode = SearchMode.current;
   String _searchQuery = '';
-  String? _searchError;
-  String? _pendingSearchMessageId;
   final List<SearchMatch> _searchMatches = [];
   final Map<String, int> _searchMatchFirstIndexByMessageId = {};
   int _currentMatchIndex = 0;
-  Timer? _searchDebounceTimer;
-  int _searchGeneration = 0;
   final TextEditingController _searchTextController = TextEditingController();
   final Map<String, GlobalKey> _messageKeys = {};
   final ValueNotifier<int> _streamingBubbleRevision = ValueNotifier(0);
@@ -394,16 +387,14 @@ class _ChatPageState extends ConsumerState<ChatPage>
   /// Number of messages to load per page.
   static const int _pageSize = 20;
 
-  /// Index in the current [_history] window pointing to the first message
-  /// already loaded into the chat controller. Repository pages older than this
-  /// window are fetched separately as the user scrolls.
+  /// Index in [_history] pointing to the first message that is loaded into
+  /// the chat controller. All messages from [_loadedUpToIndex] to the end of
+  /// [_history] are visible. When [_loadedUpToIndex] is 0, all messages are
+  /// already loaded.
   int _loadedUpToIndex = 0;
 
   /// Whether a pagination load is currently in progress.
   bool _isLoadingMore = false;
-  bool _isLoadingNewer = false;
-  int? _loadingNewerConversationGeneration;
-  bool _pendingNewerConversationLoad = false;
 
   /// True once the user has reached the top of the list while no older
   /// messages remain — shows the "没有更多内容了" hint above the first
@@ -435,21 +426,13 @@ class _ChatPageState extends ConsumerState<ChatPage>
   /// completion or conversation switch during an async load from being lost
   /// to the in-flight guard.
   bool _reloadAfterLoading = false;
-  bool _reloadAfterLoadingForce = false;
 
   /// Invalidates a load when the active conversation changes while it is
   /// awaiting persistence/logging/controller work.
   int _conversationLoadGeneration = 0;
 
   /// Whether there are more older messages to load.
-  bool get _hasMoreMessages {
-    if (_loadedUpToIndex > 0) return true;
-    final conversationId = _loadedConversationId;
-    return conversationId != null &&
-        ref
-            .read(conversationsProvider.notifier)
-            .hasEarlierRepositoryMessages(conversationId);
-  }
+  bool get _hasMoreMessages => _loadedUpToIndex > 0;
 
   @override
   void initState() {
@@ -489,8 +472,6 @@ class _ChatPageState extends ConsumerState<ChatPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _searchDebounceTimer?.cancel();
-    _searchGeneration++;
     // 使进行中的加载失效：卡在 0.5 秒最少显示延迟里的加载在延迟结束后
     // 不得再向已 dispose 的控制器插入消息。
     _loadMoreGeneration++;
@@ -618,126 +599,218 @@ class _ChatPageState extends ConsumerState<ChatPage>
       }
     }
 
+    Widget buildPageLayout(
+      bool shortKeyboardViewport, {
+      required bool scrollConstrainedChrome,
+    }) {
+      final headerChildren = <Widget>[
+        // ── Top bar ──
+        RepaintBoundary(
+          key: const ValueKey('chat-page-topbar'),
+          child: _buildTopBar(
+            title: title,
+            conversation: currentConversation,
+          ),
+        ),
+        // ── 上下文统计行（标题栏下方悬挂，简洁风格）──
+        if (activeId != null &&
+            !(shortKeyboardViewport && _editingMessageId != null))
+          _buildContextStatusLine(activeId),
+        // ── Search bar ──
+        if (_isSearching) _buildSearchBar(),
+        // ── Unconfigured banner ──
+        if (!adapterConfigured) _buildUnconfiguredBanner(),
+        // ── 上下文已压缩 banner（可展开查看摘要） ──
+        if (activeId != null) _buildCompactionBanner(activeId),
+      ];
+      final chatContent = Visibility(
+        visible: !(shortKeyboardViewport && _editingMessageId != null),
+        maintainState: true,
+        child: SizedBox(
+          height: shortKeyboardViewport && _editingMessageId != null ? 0 : null,
+          child: controller == null
+              ? TickerMode(
+                  enabled:
+                      TickerMode.of(context) && ChatTabVisibility.of(context),
+                  child: const ChatConversationStateView(
+                    state: ChatConversationState.loading,
+                  ),
+                )
+              : Stack(
+                  children: [
+                    Visibility(
+                      // While the initial positioning pass runs the list is
+                      // kept mounted and laid out (message positions are
+                      // measured from render boxes) but hidden, so the
+                      // pass itself is never visible to the user.
+                      visible: !_pendingInitialScrollAdjustment,
+                      maintainState: true,
+                      // The message list is part of the composer's tap
+                      // region group ([chatComposerTapRegionGroupId]): with
+                      // the app-wide tap-outside blur, touching the list to
+                      // scroll while composing must NOT unfocus the
+                      // composer — the keyboard stays up while the user
+                      // reads/scrolls (dismissed via the keyboard's own
+                      // close key or the page's keyboard-dismiss button).
+                      child: TextFieldTapRegion(
+                        groupId: chatComposerTapRegionGroupId,
+                        child: Stack(
+                          children: [
+                            _buildChatWidget(
+                              isDark: isDark,
+                              isStreaming: isStreaming,
+                              streamingMsgId: streamingMsgId,
+                              activeId: activeId,
+                              controller: controller,
+                            ),
+                            // ── Overlay buttons (scroll-to-bottom +
+                            // keyboard-dismiss) ──
+                            // A self-contained widget: it owns BOTH
+                            // buttons' visibility state (keyboard state
+                            // via its own WidgetsBindingObserver reading
+                            // the view insets; scroll-button state
+                            // recomputed from the current list metrics).
+                            // Keyboard transitions and at-bottom flips
+                            // therefore rebuild ONLY this small overlay
+                            // — never the message list (whose markdown
+                            // messages re-parse on every rebuild, which
+                            // dropped frames during the keyboard
+                            // animation).
+                            Positioned.fill(
+                              child: ChatOverlayButtons(
+                                scrollController: _chatScrollController,
+                                metricsTick: _overlayMetricsTick,
+                                isDark: isDark,
+                                onScrollToBottomTap: _onScrollToBottomTap,
+                                onKeyboardDismissTap: () =>
+                                    FocusScope.of(context).unfocus(),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (_isInitialChatLoadPending ||
+                        _pendingInitialScrollAdjustment)
+                      Positioned.fill(
+                        child: ColoredBox(
+                          color:
+                              Theme.of(context).colorScheme.surfaceContainerLow,
+                          child: TickerMode(
+                            enabled: TickerMode.of(context) &&
+                                ChatTabVisibility.of(context),
+                            child: const ChatConversationStateView(
+                              state: ChatConversationState.loading,
+                            ),
+                          ),
+                        ),
+                      )
+                    else if (_initialMessageLoadFailed && _history.isEmpty)
+                      Positioned.fill(
+                        child: ColoredBox(
+                          color:
+                              Theme.of(context).colorScheme.surfaceContainerLow,
+                          child: ChatConversationStateView(
+                            state: ChatConversationState.loadFailed,
+                            onRetry: _retryConversationLoad,
+                          ),
+                        ),
+                      )
+                    else if (_history.isEmpty && !isStreaming)
+                      Positioned.fill(
+                        child: ColoredBox(
+                          color:
+                              Theme.of(context).colorScheme.surfaceContainerLow,
+                          child: ChatConversationStateView(
+                            state: currentConversation == null
+                                ? ChatConversationState.noConversation
+                                : ChatConversationState.empty,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+      );
+      final composer = _buildComposer(
+        activeId: activeId,
+        currentDraftText: currentDraftText,
+        currentDraftAttachments: currentDraftAttachments,
+      );
+
+      return RepaintBoundary(
+        key: const ValueKey('chat-page-layout'),
+        child: Container(
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          child: scrollConstrainedChrome && !shortKeyboardViewport
+              ? Column(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: SingleChildScrollView(
+                        key: const ValueKey('chat-page-header-scroll'),
+                        child: Column(children: headerChildren),
+                      ),
+                    ),
+                    // Keep chat interactions in a bounded, nonzero viewport.
+                    Expanded(flex: 4, child: chatContent),
+                    Expanded(
+                      flex: 3,
+                      child: SingleChildScrollView(
+                        key: const ValueKey('chat-page-composer-scroll'),
+                        child: composer,
+                      ),
+                    ),
+                  ],
+                )
+              : Column(
+                  children: [
+                    ...headerChildren,
+                    Flexible(
+                      flex: shortKeyboardViewport && _editingMessageId != null
+                          ? 0
+                          : shortKeyboardViewport
+                              ? 2
+                              : 1,
+                      fit: shortKeyboardViewport && _editingMessageId != null
+                          ? FlexFit.loose
+                          : FlexFit.tight,
+                      child: chatContent,
+                    ),
+                    if (shortKeyboardViewport)
+                      Expanded(child: composer)
+                    else
+                      composer,
+                  ],
+                ),
+        ),
+      );
+    }
+
+    final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final pageLayout = _editingMessageId == null && textScale <= 1
+        ? buildPageLayout(false, scrollConstrainedChrome: false)
+        : LayoutBuilder(
+            builder: (context, constraints) {
+              final view = View.of(context);
+              final bottomInset =
+                  view.viewInsets.bottom / view.devicePixelRatio;
+              final shortKeyboardViewport =
+                  _editingMessageId != null && constraints.maxHeight < 450;
+              final availableHeight = constraints.maxHeight + bottomInset;
+              final scrollConstrainedChrome =
+                  textScale > 1 && availableHeight / textScale < 400;
+              return buildPageLayout(
+                shortKeyboardViewport,
+                scrollConstrainedChrome: scrollConstrainedChrome,
+              );
+            },
+          );
+
     return PopScope(
       canPop: true,
       child: SafeArea(
-        child: Container(
-          color: Theme.of(context).colorScheme.surfaceContainerLow,
-          child: Column(
-            children: [
-              // ── Top bar ──
-              _buildTopBar(title: title, conversation: currentConversation),
-              // ── 上下文统计行（标题栏下方悬挂，opencode sidebar 风格）──
-              if (activeId != null) _buildContextStatusLine(activeId),
-              // ── Search bar ──
-              if (_isSearching) _buildSearchBar(),
-              // ── Unconfigured banner ──
-              if (!adapterConfigured) _buildUnconfiguredBanner(),
-              // ── 上下文已压缩 banner（可展开查看摘要） ──
-              if (activeId != null) _buildCompactionBanner(activeId),
-              // ── Chat widget ──
-              Expanded(
-                child: controller == null
-                    ? TickerMode(
-                        enabled: TickerMode.of(context) &&
-                            ChatTabVisibility.of(context),
-                        child: const ChatConversationStateView(
-                          state: ChatConversationState.loading,
-                        ),
-                      )
-                    : Stack(
-                        children: [
-                          Visibility(
-                            // While the initial positioning pass runs the list is
-                            // kept mounted and laid out (message positions are
-                            // measured from render boxes) but hidden, so the
-                            // pass itself is never visible to the user.
-                            visible: !_pendingInitialScrollAdjustment,
-                            maintainState: true,
-                            // The message list is part of the composer's tap
-                            // region group ([chatComposerTapRegionGroupId]): with
-                            // the app-wide tap-outside blur, touching the list to
-                            // scroll while composing must NOT unfocus the
-                            // composer — the keyboard stays up while the user
-                            // reads/scrolls (dismissed via the keyboard's own
-                            // close key or the page's keyboard-dismiss button).
-                            child: TextFieldTapRegion(
-                              groupId: chatComposerTapRegionGroupId,
-                              child: Stack(
-                                children: [
-                                  _buildChatWidget(
-                                    isDark: isDark,
-                                    isStreaming: isStreaming,
-                                    streamingMsgId: streamingMsgId,
-                                    activeId: activeId,
-                                    controller: controller,
-                                  ),
-                                  // ── Overlay buttons (scroll-to-bottom +
-                                  // keyboard-dismiss) ──
-                                  // A self-contained widget: it owns BOTH
-                                  // buttons' visibility state (keyboard state
-                                  // via its own WidgetsBindingObserver reading
-                                  // the view insets; scroll-button state
-                                  // recomputed from the current list metrics).
-                                  // Keyboard transitions and at-bottom flips
-                                  // therefore rebuild ONLY this small overlay
-                                  // — never the message list (whose markdown
-                                  // messages re-parse on every rebuild, which
-                                  // dropped frames during the keyboard
-                                  // animation).
-                                  Positioned.fill(
-                                    child: ChatOverlayButtons(
-                                      scrollController: _chatScrollController,
-                                      metricsTick: _overlayMetricsTick,
-                                      isDark: isDark,
-                                      onScrollToBottomTap: _onScrollToBottomTap,
-                                      onKeyboardDismissTap: () =>
-                                          FocusScope.of(context).unfocus(),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          if (_isInitialChatLoadPending ||
-                              _pendingInitialScrollAdjustment)
-                            Positioned.fill(
-                              child: TickerMode(
-                                enabled: TickerMode.of(context) &&
-                                    ChatTabVisibility.of(context),
-                                child: const ChatConversationStateView(
-                                  state: ChatConversationState.loading,
-                                ),
-                              ),
-                            )
-                          else if (_initialMessageLoadFailed &&
-                              _history.isEmpty)
-                            Positioned.fill(
-                              child: ChatConversationStateView(
-                                state: ChatConversationState.loadFailed,
-                                onRetry: _retryConversationLoad,
-                              ),
-                            )
-                          else if (_history.isEmpty && !isStreaming)
-                            Positioned.fill(
-                              child: ChatConversationStateView(
-                                state: currentConversation == null
-                                    ? ChatConversationState.noConversation
-                                    : ChatConversationState.empty,
-                              ),
-                            ),
-                        ],
-                      ),
-              ),
-              // ── Chat composer (below chat, in Column flow) ──
-              _buildComposer(
-                activeId: activeId,
-                currentDraftText: currentDraftText,
-                currentDraftAttachments: currentDraftAttachments,
-              ),
-            ],
-          ),
-        ),
+        child: pageLayout,
       ),
     );
   }

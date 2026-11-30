@@ -15,7 +15,7 @@ import '../widgets/constrained_text.dart';
 /// A page that detects current system environment, checks notification
 /// permission status, and provides a switch to enable/disable task completion
 /// notifications. The switch is only enabled when the system permission is
-/// granted.
+/// granted or provisionally granted.
 class NotificationSettingsPage extends ConsumerStatefulWidget {
   const NotificationSettingsPage({super.key});
 
@@ -36,6 +36,7 @@ class _NotificationSettingsPageState
   bool _isCheckingPermission = true;
   PermissionStatus _permissionStatus = PermissionStatus.denied;
   bool _notificationsEnabled = false;
+  int _notificationSettingRevision = 0;
 
   @override
   void initState() {
@@ -101,16 +102,28 @@ class _NotificationSettingsPageState
   // ── Permission Check ─────────────────────────────────────────────────
 
   Future<void> _loadSettings() async {
+    final revision = _notificationSettingRevision;
     await _checkPermission();
     final enabled = await NotificationService().isEnabled;
-    if (mounted) {
+    if (mounted && revision == _notificationSettingRevision) {
       setState(() {
         _notificationsEnabled = enabled;
       });
     }
   }
 
+  Future<void> _reloadSettingsAfterFailedSave(int revision) async {
+    if (!mounted || revision != _notificationSettingRevision) return;
+    try {
+      await _loadSettings();
+    } catch (_) {
+      // Keep the save error as the visible failure if the preference read fails.
+    }
+  }
+
   Future<void> _checkPermission() async {
+    if (!mounted) return;
+
     if (kIsWeb) {
       setState(() {
         _permissionStatus = PermissionStatus.denied;
@@ -142,10 +155,12 @@ class _NotificationSettingsPageState
   }
 
   Future<void> _requestPermission() async {
+    final revision = ++_notificationSettingRevision;
     final service = NotificationService();
     final granted = await service.requestPermission(
       usageReason: _strings.notificationSettingsUsageReason,
     );
+    if (!mounted) return;
     await _checkPermission();
     if (!mounted) return;
 
@@ -183,7 +198,7 @@ class _NotificationSettingsPageState
   bool get _canToggle {
     // Only allow toggling when permission is granted and we're not on web
     if (kIsWeb) return false;
-    return _permissionStatus.isGranted;
+    return _permissionStatus.isGranted || _permissionStatus.isProvisional;
   }
 
   // ── Permission status label ──────────────────────────────────────────
@@ -541,11 +556,14 @@ class _NotificationSettingsPageState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      width: 32,
-                      height: 32,
+                      constraints: const BoxConstraints(
+                        minWidth: 32,
+                        minHeight: 32,
+                      ),
+                      padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
                         color: Colors.blue,
-                        borderRadius: BorderRadius.circular(16),
+                        shape: BoxShape.circle,
                       ),
                       alignment: Alignment.center,
                       child: Text(

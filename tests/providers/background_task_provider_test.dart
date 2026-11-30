@@ -6,8 +6,10 @@ import 'dart:ui' show Locale;
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:stroom/l10n/app_localizations.dart';
@@ -21,6 +23,7 @@ import 'package:stroom/services/asr_retry_storage.dart';
 import 'package:stroom/services/ios_continued_task_service.dart';
 import 'package:stroom/services/notification_service.dart';
 import 'package:stroom/services/ocr_retry_storage.dart';
+import 'package:stroom/services/storage_service.dart';
 import 'package:stroom/utils/web_file_store.dart';
 
 /// Returns the on-disk tasks.json inside [dirPath] (per-test isolated dir).
@@ -742,6 +745,61 @@ void main() {
         expect(notifier.state[0].downloadedFilePath, 'C:\\file.txt');
       },
     );
+
+    test('completeTask reconciles unfinished steps and preserves outcomes', () {
+      final notifier = BackgroundTaskNotifier();
+      final id = notifier.addTask(
+        type: BackgroundTaskType.ocr,
+        title: '测试OCR',
+      );
+      notifier.setSteps(id, [
+        BgTaskStep(label: '已完成', status: BgStepStatus.completed),
+        BgTaskStep(label: '执行中', status: BgStepStatus.running),
+        BgTaskStep(label: '未开始', status: BgStepStatus.pending),
+        BgTaskStep(label: '主动跳过', status: BgStepStatus.skipped),
+        BgTaskStep(label: '实际失败', status: BgStepStatus.failed),
+      ]);
+
+      notifier.completeTask(id);
+
+      expect(
+        notifier.taskById(id)!.steps.map((step) => step.status),
+        [
+          BgStepStatus.completed,
+          BgStepStatus.completed,
+          BgStepStatus.completed,
+          BgStepStatus.skipped,
+          BgStepStatus.failed,
+        ],
+      );
+      notifier.dispose();
+    });
+
+    test('failTask closes active and pending steps without hiding failure', () {
+      final notifier = BackgroundTaskNotifier();
+      final id = notifier.addTask(
+        type: BackgroundTaskType.ocr,
+        title: '测试OCR',
+      );
+      notifier.setSteps(id, [
+        BgTaskStep(label: '已完成', status: BgStepStatus.completed),
+        BgTaskStep(label: '执行中', status: BgStepStatus.running),
+        BgTaskStep(label: '未开始', status: BgStepStatus.pending),
+        BgTaskStep(label: '主动跳过', status: BgStepStatus.skipped),
+      ]);
+
+      notifier.failTask(id, error: '识别失败');
+
+      final task = notifier.taskById(id)!;
+      expect(task.steps.map((step) => step.status), [
+        BgStepStatus.completed,
+        BgStepStatus.failed,
+        BgStepStatus.skipped,
+        BgStepStatus.skipped,
+      ]);
+      expect(task.error, '识别失败');
+      notifier.dispose();
+    });
 
     test('completeTask without downloadedFilePath keeps it null', () {
       final notifier = BackgroundTaskNotifier();
@@ -29230,5 +29288,230 @@ void main() {
         expect(calls, isEmpty, reason: '非 iOS 平台（或 iOS < 26）不得触发任何桥接调用');
       },
     );
+  });
+  _defineSynthesisPersistenceTests();
+}
+
+typedef _SynthesisTaskRow = Map<String, dynamic>;
+
+class _SynthesisTaskDocuments extends PathProviderPlatform {
+  _SynthesisTaskDocuments(this.path);
+  final String path;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => path;
+}
+
+_SynthesisTaskRow _synthesisTaskRow(
+  String id, {
+  String status = 'completed',
+  String? error,
+}) =>
+    {
+      'id': id,
+      'title': 'Task $id',
+      'status': status,
+      'error': error,
+      'createdAt': DateTime.utc(2025, 1, 1).toIso8601String(),
+      'text': 'Synthesis text for $id',
+      'providerConfig': {
+        'id': 'provider-$id',
+        'providerName': 'Test provider',
+      },
+      'modelConfig': {
+        'id': 'model-$id',
+        'name': 'Test model',
+        'modelId': 'test-model',
+      },
+    };
+
+void _defineSynthesisPersistenceTests() {
+  group('TaskListNotifier synthesis task persistence', () {
+    late Directory testDir;
+    late PathProviderPlatform previousPathProvider;
+
+    File tasksFile() => File(p.join(testDir.path, 'synthesis', 'tasks.json'));
+    File corruptRowsFile() =>
+        File(p.join(testDir.path, 'synthesis', 'tasks.corrupt.json'));
+
+    setUp(() async {
+      testDir = await Directory.systemTemp.createTemp('synthesis_task_test_');
+      previousPathProvider = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _SynthesisTaskDocuments(testDir.path);
+      AppStorage.resetCache();
+    });
+
+    tearDown(() async {
+      PathProviderPlatform.instance = previousPathProvider;
+      AppStorage.resetCache();
+      try {
+        await testDir.delete(recursive: true);
+      } catch (_) {}
+    });
+
+    test('valid task rows restore beside malformed rows in saved order',
+        () async {
+      await tasksFile().parent.create(recursive: true);
+      await tasksFile().writeAsString(jsonEncode([
+        _synthesisTaskRow('first', status: 'paused'),
+        {'id': 'invalid-status', 'status': 'not-a-task-status'},
+        _synthesisTaskRow('second', status: 'completed'),
+      ]));
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(taskListProvider.notifier);
+      await notifier.restoreFromPersistence();
+
+      expect(container.read(taskListProvider).map((task) => task.id),
+          ['first', 'second']);
+      expect(container.read(taskListProvider).map((task) => task.status), [
+        TaskStatus.paused,
+        TaskStatus.completed,
+      ]);
+    });
+
+    test(
+        'malformed rows from later restores accumulate through mutation and restart',
+        () async {
+      final malformedRow = {
+        'id': 'invalid-status',
+        'status': 'not-a-task-status'
+      };
+      await tasksFile().parent.create(recursive: true);
+      await tasksFile().writeAsString(jsonEncode([
+        _synthesisTaskRow('recoverable-task', error: 'old error'),
+        malformedRow,
+      ]));
+
+      final firstContainer = ProviderContainer();
+      final firstNotifier = firstContainer.read(taskListProvider.notifier);
+      await firstNotifier.restoreFromPersistence();
+      firstNotifier.dismissError('recoverable-task');
+
+      await _waitFor(() async => await corruptRowsFile().exists());
+      await _waitFor(() async {
+        final content = await _readFileIfExists(tasksFile());
+        return content?.contains('"error":null') ?? false;
+      });
+      final recoveryRows =
+          jsonDecode(await corruptRowsFile().readAsString()) as List;
+      expect(recoveryRows, [malformedRow]);
+
+      final laterMalformedRow = {
+        'id': 'later-invalid-status',
+        'status': 'also-not-a-task-status',
+      };
+      await tasksFile().writeAsString(jsonEncode([
+        _synthesisTaskRow('recoverable-task'),
+        laterMalformedRow,
+      ]));
+      await firstNotifier.restoreFromPersistence();
+      firstNotifier.dismissError('recoverable-task');
+      await _waitFor(() async {
+        final content = await _readFileIfExists(corruptRowsFile());
+        return content?.contains('later-invalid-status') ?? false;
+      });
+      expect(
+        jsonDecode(await corruptRowsFile().readAsString()),
+        [malformedRow, laterMalformedRow],
+      );
+      firstContainer.dispose();
+
+      final restartedContainer = ProviderContainer();
+      addTearDown(restartedContainer.dispose);
+      final restartedNotifier =
+          restartedContainer.read(taskListProvider.notifier);
+      await restartedNotifier.restoreFromPersistence();
+
+      expect(restartedContainer.read(taskListProvider).map((task) => task.id),
+          ['recoverable-task']);
+      expect(restartedContainer.read(taskListProvider).single.error, isNull);
+      expect(
+        jsonDecode(await corruptRowsFile().readAsString()),
+        [malformedRow, laterMalformedRow],
+        reason: 'all raw malformed rows remain available after restart',
+      );
+    });
+
+    test('all-valid rows restore normally without a recovery file', () async {
+      await tasksFile().parent.create(recursive: true);
+      await tasksFile().writeAsString(jsonEncode([
+        _synthesisTaskRow('first', status: 'paused'),
+        _synthesisTaskRow('second', status: 'completed'),
+      ]));
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(taskListProvider.notifier);
+      await notifier.restoreFromPersistence();
+
+      expect(container.read(taskListProvider).map((task) => task.id),
+          ['first', 'second']);
+      expect(container.read(taskListProvider).map((task) => task.status), [
+        TaskStatus.paused,
+        TaskStatus.completed,
+      ]);
+      expect(await corruptRowsFile().exists(), isFalse);
+    });
+
+    test('interrupted running tasks are durably failed on restore', () async {
+      final completedAt = DateTime.utc(2025, 1, 2).toIso8601String();
+      await tasksFile().parent.create(recursive: true);
+      await tasksFile().writeAsString(
+        jsonEncode([
+          _synthesisTaskRow('interrupted', status: 'running'),
+          {
+            ..._synthesisTaskRow('completed', status: 'completed'),
+            'completedAt': completedAt,
+          },
+          {
+            ..._synthesisTaskRow(
+              'failed',
+              status: 'failed',
+              error: 'old error',
+            ),
+            'completedAt': completedAt,
+          },
+        ]),
+      );
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(taskListProvider.notifier);
+      await notifier.restoreFromPersistence();
+
+      final restored = container.read(taskListProvider);
+      final interrupted = restored.firstWhere(
+        (task) => task.id == 'interrupted',
+      );
+      expect(interrupted.status, TaskStatus.failed);
+      expect(interrupted.error, '应用重启，已中断');
+      expect(interrupted.completedAt, isNotNull);
+
+      final durableRows =
+          jsonDecode(await tasksFile().readAsString()) as List<dynamic>;
+      final durableInterrupted = durableRows.firstWhere(
+        (row) => (row as Map<String, dynamic>)['id'] == 'interrupted',
+      ) as Map<String, dynamic>;
+      expect(durableInterrupted['status'], TaskStatus.failed.name);
+      expect(durableInterrupted['error'], '应用重启，已中断');
+      expect(durableInterrupted['completedAt'], isNotNull);
+
+      for (final id in ['completed', 'failed']) {
+        final inMemory = restored.firstWhere((task) => task.id == id);
+        final durable = durableRows.firstWhere(
+          (row) => (row as Map<String, dynamic>)['id'] == id,
+        ) as Map<String, dynamic>;
+        expect(
+          inMemory.status,
+          id == 'completed' ? TaskStatus.completed : TaskStatus.failed,
+        );
+        expect(inMemory.error, id == 'failed' ? 'old error' : isNull);
+        expect(durable['status'], inMemory.status.name);
+        expect(durable['error'], inMemory.error);
+        expect(durable['completedAt'], completedAt);
+      }
+    });
   });
 }

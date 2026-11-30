@@ -6,6 +6,7 @@ void showEditCustomParameterDialog(
   void Function(String name, String type, dynamic value) onEdit,
 ) {
   final nameController = TextEditingController(text: cp.name);
+  final nameHintStates = WidgetStatesController();
   String type = cp.type;
   // Display JSON values using jsonEncode (proper JSON format) instead of
   // .toString() (Dart format like {key: value}) which would produce
@@ -17,6 +18,7 @@ void showEditCustomParameterDialog(
     initialValue = cp.value?.toString() ?? '';
   }
   final valueController = TextEditingController(text: initialValue);
+  final valueHintStates = WidgetStatesController();
   String? jsonError;
 
   void validateJsonValue() {
@@ -54,6 +56,7 @@ void showEditCustomParameterDialog(
             children: [
               TextField(
                 controller: nameController,
+                statesController: nameHintStates,
                 decoration: InputDecoration(
                   label: ConstrainedText(
                     AppLocalizations.of(context)!.assistantParameterName,
@@ -139,6 +142,7 @@ void showEditCustomParameterDialog(
                   Expanded(
                     child: TextField(
                       controller: valueController,
+                      statesController: valueHintStates,
                       // JSON 值是多行代码：拉高输入框便于编辑
                       minLines: type == 'json' ? 4 : 1,
                       maxLines: type == 'json' ? 8 : 1,
