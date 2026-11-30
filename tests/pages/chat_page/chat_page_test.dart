@@ -274,8 +274,8 @@ void main() {
       ) as Map<String, dynamic>;
       expect(
         migratedSettings[
-          '{"providerConfigId":"config-stable","modelId":"model-b"}'
-        ]['customParamValues'],
+                '{"providerConfigId":"config-stable","modelId":"model-b"}']
+            ['customParamValues'],
         {'temperature': '0.25'},
       );
       expect(
@@ -415,13 +415,10 @@ void main() {
           prefs.getString('per_model_chat_settings')!,
         ) as Map<String, dynamic>;
         expect(
-          settings[
-            jsonEncode({
-              'providerConfigId': 'config-secondary',
-              'modelId': 'same-model',
-            })
-          ]
-              ['reasoningEffort'],
+          settings[jsonEncode({
+            'providerConfigId': 'config-secondary',
+            'modelId': 'same-model',
+          })]['reasoningEffort'],
           'low',
         );
       },
@@ -618,9 +615,9 @@ void main() {
             .single
             .id;
         expect(
-          settings[
-            jsonEncode({'providerConfigId': configId, 'modelId': 'model-b'})
-          ]['reasoningEffort'],
+          settings[jsonEncode(
+                  {'providerConfigId': configId, 'modelId': 'model-b'})]
+              ['reasoningEffort'],
           'low',
         );
         expect(
@@ -676,12 +673,10 @@ void main() {
             .single
             .id;
         expect(
-          updatedSettings[
-            jsonEncode({
-              'providerConfigId': updatedConfigId,
-              'modelId': 'model-c',
-            })
-          ]['reasoningEffort'],
+          updatedSettings[jsonEncode({
+            'providerConfigId': updatedConfigId,
+            'modelId': 'model-c',
+          })]['reasoningEffort'],
           'low',
         );
       },
@@ -904,8 +899,7 @@ void main() {
         expect(
           prefs.getInt('selected_model_index'),
           isNull,
-          reason:
-              'no global last-used index may be written — the fallback '
+          reason: 'no global last-used index may be written — the fallback '
               'for record-less conversations is assistant default / first '
               'model, not "whatever was used last"',
         );
@@ -1191,8 +1185,7 @@ void main() {
         expect(
           find.text('claude-3.5-sonnet | OpenAI'),
           findsOneWidget,
-          reason:
-              'assistant list arriving late must re-trigger the restore '
+          reason: 'assistant list arriving late must re-trigger the restore '
               'chain so the assistant default wins over the temporary first '
               'model',
         );
