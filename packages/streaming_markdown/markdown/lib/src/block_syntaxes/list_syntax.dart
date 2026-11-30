@@ -100,7 +100,6 @@ abstract class ListSyntax extends BlockSyntax {
           return '';
         });
       } else {
-        taskListItemState = null;
         return text;
       }
     }
