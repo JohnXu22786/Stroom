@@ -31,6 +31,7 @@ import '../utils/attachment_preview_path.dart';
 import '../utils/attachment_preview_lifecycle.dart';
 import '../utils/file_picker_utils.dart';
 import '../utils/system_pick_utils.dart';
+import '../utils/provider_model_identity.dart';
 import '../utils/text_manifest.dart';
 
 import '../models/chat_event.dart';

@@ -1,4 +1,5 @@
 part of 'chat_page.dart';
+
 // Extension methods on the State class cannot use @protected members
 // (setState / state) without analyzer warnings, but the receiver IS the
 // State/StateNotifier, so runtime behavior is identical to the original
@@ -31,34 +32,36 @@ extension _ChatPageModelsExt on _ChatPageState {
 
   void _navigateToProviderConfig() {
     final entriesState = ref.read(providerEntriesProvider);
-    final llmEntry =
-        entriesState.entries.where((e) => e.type == 'llm').firstOrNull;
+    final llmEntry = entriesState.entries
+        .where((e) => e.type == 'llm')
+        .firstOrNull;
     if (llmEntry != null) {
       Navigator.of(context, rootNavigator: true)
           .push(
-        MaterialPageRoute(
-          builder: (_) => ProviderConfigPage(entryId: llmEntry.id),
-        ),
-      )
+            MaterialPageRoute(
+              builder: (_) => ProviderConfigPage(entryId: llmEntry.id),
+            ),
+          )
           .then((_) async {
-        if (!mounted) return;
-        // 供应商页面的模型列表可能与这里共享拖动排序（model_order），
-        // 返回时必须先重新加载保存的顺序，再按新顺序重算选中索引。
-        try {
-          final prefs = await SharedPreferences.getInstance();
-          if (!mounted) return;
-          final savedIdentityOrder =
-              prefs.getStringList('model_order_identities');
-          final savedOrder = prefs.getStringList('model_order');
-          setState(() {
-            _savedModelOrder = savedOrder;
-            _savedModelIdentityOrder = savedIdentityOrder;
+            if (!mounted) return;
+            // 供应商页面的模型列表可能与这里共享拖动排序（model_order），
+            // 返回时必须先重新加载保存的顺序，再按新顺序重算选中索引。
+            try {
+              final prefs = await SharedPreferences.getInstance();
+              if (!mounted) return;
+              final savedIdentityOrder = prefs.getStringList(
+                'model_order_identities',
+              );
+              final savedOrder = prefs.getStringList('model_order');
+              setState(() {
+                _savedModelOrder = savedOrder;
+                _savedModelIdentityOrder = savedIdentityOrder;
+              });
+            } catch (e) {
+              debugPrint('_navigateToProviderConfig reload order failed: $e');
+            }
+            if (mounted) _configureAdapter();
           });
-        } catch (e) {
-          debugPrint('_navigateToProviderConfig reload order failed: $e');
-        }
-        if (mounted) _configureAdapter();
-      });
     }
   }
 
@@ -71,9 +74,10 @@ extension _ChatPageModelsExt on _ChatPageState {
         .toList();
   }
 
-  List<String> _getModelIdentities() => _orderedAvailableModels(
-        ref.read(providerEntriesProvider),
-      ).map(_modelSettingsKey).toList();
+  List<String> _getModelIdentities() =>
+      _orderedAvailableModels(ref.read(providerEntriesProvider))
+          .map(_modelSettingsKey)
+          .toList();
 
   /// Applies the legacy name-based order while retaining every model entry.
   /// The display name is not unique, so each saved occurrence consumes only
@@ -85,22 +89,28 @@ extension _ChatPageModelsExt on _ChatPageState {
     final remaining = _adapter.availableModels(entriesState).toList();
     final savedIdentities = identityOrder ?? _savedModelIdentityOrder;
     if (savedIdentities != null && savedIdentities.isNotEmpty) {
-      final ordered = <AvailableModel>[];
-      for (final identity in savedIdentities) {
-        var index = remaining.indexWhere(
-          (model) => _modelSettingsKey(model) == identity,
+      final legacyNamesByConfig = legacyProviderNamesByConfig(savedIdentities);
+      final hasSavedIdentity = remaining.any((model) {
+        return savedIdentities.any(
+          (identity) => providerModelIdentityMatchesInModels(
+            savedIdentity: identity,
+            model: model,
+            models: remaining,
+            configId: (candidate) => candidate.providerConfigId,
+            providerName: (candidate) => candidate.providerName,
+            modelId: (candidate) => candidate.modelId,
+            legacyNamesByConfig: legacyNamesByConfig,
+          ),
         );
-        if (index < 0) {
-          // Consume old provider-name/model-ID keys from prior versions.
-          index = remaining.indexWhere(
-            (model) => _legacyModelSettingsKey(model) == identity,
-          );
-        }
-        if (index >= 0) ordered.add(remaining.removeAt(index));
-      }
-      if (ordered.isNotEmpty) {
-        ordered.addAll(remaining);
-        return ordered;
+      });
+      if (hasSavedIdentity) {
+        return orderProviderModelsByIdentity(
+          models: remaining,
+          savedIdentities: savedIdentities,
+          configId: (model) => model.providerConfigId,
+          providerName: (model) => model.providerName,
+          modelId: (model) => model.modelId,
+        );
       }
     }
 
@@ -155,7 +165,9 @@ extension _ChatPageModelsExt on _ChatPageState {
     // （模型ID + 供应商名）：显示名重命名后该记录仍能解析回同一模型。
     final convId = ref.read(activeConversationIdProvider);
     if (convId != null) {
-      ref.read(conversationsProvider.notifier).updateLastUsedModel(
+      ref
+          .read(conversationsProvider.notifier)
+          .updateLastUsedModel(
             convId,
             selectedName,
             modelId: model.modelId,
@@ -276,10 +288,7 @@ extension _ChatPageModelsExt on _ChatPageState {
   /// Stable per-model settings key, with display names retained as a legacy
   /// fallback when reading settings saved by older versions.
   String _modelSettingsKey(AvailableModel model) =>
-      jsonEncode([model.providerConfigId, model.providerName, model.modelId]);
-
-  String _legacyModelSettingsKey(AvailableModel model) =>
-      jsonEncode([model.providerName, model.modelId]);
+      providerModelIdentity(model.providerConfigId, model.modelId);
 
   void _writeCurrentModelSettings(
     Map<String, dynamic> allSettings,
@@ -328,10 +337,61 @@ extension _ChatPageModelsExt on _ChatPageState {
     // so model names resolve correctly.
     final savedOrder = prefs.getStringList('model_order');
     final savedIdentityOrder = prefs.getStringList('model_order_identities');
-    if (savedOrder != null && savedOrder.isNotEmpty) {
+    final savedIdentityAliases =
+        prefs.getStringList(providerModelIdentityAliasesPreferenceKey) ??
+            const <String>[];
+    final aliasIdentities = providerModelIdentityAliases([
+      ...savedIdentityAliases,
+      ...?savedIdentityOrder,
+    ]);
+    if (jsonEncode(aliasIdentities) != jsonEncode(savedIdentityAliases)) {
+      prefs.setStringList(
+        providerModelIdentityAliasesPreferenceKey,
+        aliasIdentities,
+      );
+    }
+    final entriesState = ref.read(providerEntriesProvider);
+    final availableModels = _adapter.availableModels(entriesState);
+    List<String>? normalizedIdentityOrder = savedIdentityOrder;
+    if (savedIdentityOrder != null && savedIdentityOrder.isNotEmpty) {
+      final legacyNamesByConfig = legacyProviderNamesByConfig(
+        [...savedIdentityAliases, ...savedIdentityOrder],
+      );
+      final hasMatchingIdentity = availableModels.any((model) {
+        return savedIdentityOrder.any(
+          (identity) => providerModelIdentityMatchesInModels(
+            savedIdentity: identity,
+            model: model,
+            models: availableModels,
+            configId: (candidate) => candidate.providerConfigId,
+            providerName: (candidate) => candidate.providerName,
+            modelId: (candidate) => candidate.modelId,
+            legacyNamesByConfig: legacyNamesByConfig,
+          ),
+        );
+      });
+      if (hasMatchingIdentity) {
+        normalizedIdentityOrder = normalizeProviderModelIdentityOrder(
+          models: availableModels,
+          savedIdentities: savedIdentityOrder,
+          configId: (model) => model.providerConfigId,
+          providerName: (model) => model.providerName,
+          modelId: (model) => model.modelId,
+        );
+        if (jsonEncode(normalizedIdentityOrder) !=
+            jsonEncode(savedIdentityOrder)) {
+          prefs.setStringList(
+            'model_order_identities',
+            normalizedIdentityOrder,
+          );
+        }
+      }
+    }
+    if ((savedOrder?.isNotEmpty ?? false) ||
+        (normalizedIdentityOrder?.isNotEmpty ?? false)) {
       setState(() {
         _savedModelOrder = savedOrder;
-        _savedModelIdentityOrder = savedIdentityOrder;
+        _savedModelIdentityOrder = normalizedIdentityOrder;
       });
     }
 
@@ -346,9 +406,9 @@ extension _ChatPageModelsExt on _ChatPageState {
     final convId = ref.read(activeConversationIdProvider);
     final conv = convId != null
         ? ref
-            .read(conversationsProvider)
-            .where((c) => c.id == convId)
-            .firstOrNull
+              .read(conversationsProvider)
+              .where((c) => c.id == convId)
+              .firstOrNull
         : null;
 
     // 1. Per-conversation model record (user choice or seeded assistant
@@ -408,15 +468,13 @@ extension _ChatPageModelsExt on _ChatPageState {
     final modelName = model.displayName;
 
     final allSettings = _loadPerModelSettingsMap(prefs);
-    final modelSettings = allSettings[_modelSettingsKey(model)] ??
-        allSettings[_legacyModelSettingsKey(model)] ??
-        allSettings[model.displayName];
-    if (modelSettings
-        case {
-          'reasoningEnabled': bool re,
-          'reasoningEffort': String refEff,
-          'reasoningParamValues': Map<String, dynamic> rpv,
-        }) {
+    final modelSettings =
+        allSettings[_modelSettingsKey(model)] ?? allSettings[model.displayName];
+    if (modelSettings case {
+      'reasoningEnabled': bool re,
+      'reasoningEffort': String refEff,
+      'reasoningParamValues': Map<String, dynamic> rpv,
+    }) {
       ref.read(reasoningEnabledProvider.notifier).state = re;
       // Restore reasoning effort enabled state (with default false)
       final bool ree =
@@ -454,38 +512,41 @@ extension _ChatPageModelsExt on _ChatPageState {
       ref.read(reasoningEnabledProvider.notifier).state =
           reasoningToggle?.enabled ?? reasoningValues.isNotEmpty;
       ref.read(reasoningEffortEnabledProvider.notifier).state = effortEnabled;
-      ref.read(reasoningEffortProvider.notifier).state = effortParam != null &&
+      ref.read(reasoningEffortProvider.notifier).state =
+          effortParam != null &&
               (reasoningValues[effortParam.paramName]?.isNotEmpty ?? false)
           ? reasoningValues[effortParam.paramName]!
           : 'medium';
       ref.read(reasoningParamValuesProvider.notifier).state = reasoningValues;
     }
-    final savedCustomValues =
-        modelSettings is Map ? modelSettings['customParamValues'] : null;
-    ref.read(customParamValuesProvider.notifier).state =
-        savedCustomValues is Map
-            ? savedCustomValues.map(
-                (key, value) => MapEntry(key.toString(), value.toString()),
-              )
-            : _adapter.customParams.fold<Map<String, String>>(
-                <String, String>{},
-                (values, param) {
-                  final name = param.paramName;
-                  if (name.trim().isEmpty) return values;
-                  final value = param.type == 'json'
-                      ? param.defaultValue
-                      : param.options.isNotEmpty
-                          ? param.options.first
-                          : param.optionOrder.isEmpty &&
-                                  param.defaultValue.trim().isNotEmpty
-                              ? param.defaultValue
-                              : param.type == 'boolean'
-                                  ? 'true'
-                                  : '';
-                  if (value.isNotEmpty) values[name] = value;
-                  return values;
-                },
-              );
+    final savedCustomValues = modelSettings is Map
+        ? modelSettings['customParamValues']
+        : null;
+    ref
+        .read(customParamValuesProvider.notifier)
+        .state = savedCustomValues is Map
+        ? savedCustomValues.map(
+            (key, value) => MapEntry(key.toString(), value.toString()),
+          )
+        : _adapter.customParams.fold<Map<String, String>>(<String, String>{}, (
+            values,
+            param,
+          ) {
+            final name = param.paramName;
+            if (name.trim().isEmpty) return values;
+            final value = param.type == 'json'
+                ? param.defaultValue
+                : param.options.isNotEmpty
+                ? param.options.first
+                : param.optionOrder.isEmpty &&
+                      param.defaultValue.trim().isNotEmpty
+                ? param.defaultValue
+                : param.type == 'boolean'
+                ? 'true'
+                : '';
+            if (value.isNotEmpty) values[name] = value;
+            return values;
+          });
 
     // Heal sessions where the effort toggle is on but no effort value was
     // ever written to the map (the panel previously only saved explicitly
@@ -541,12 +602,64 @@ extension _ChatPageModelsExt on _ChatPageState {
   /// Loads the per-model settings map from SharedPreferences.
   Map<String, dynamic> _loadPerModelSettingsMap(SharedPreferences prefs) {
     final json = prefs.getString('per_model_chat_settings');
+    Map<String, dynamic> settings = {};
     if (json != null && json.isNotEmpty) {
       try {
-        return Map<String, dynamic>.from(jsonDecode(json) as Map);
+        settings = Map<String, dynamic>.from(jsonDecode(json) as Map);
       } catch (_) {}
     }
-    return {};
+
+    final models = _adapter.availableModels(ref.read(providerEntriesProvider));
+    final legacyNamesByConfig = legacyProviderNamesByConfig(
+      [
+        ...?prefs.getStringList(providerModelIdentityAliasesPreferenceKey),
+        ...?prefs.getStringList('model_order_identities'),
+      ],
+    );
+    final migratedKeys = <String>{};
+    var changed = false;
+    for (final model in models) {
+      final stableKey = _modelSettingsKey(model);
+      if (settings.containsKey(stableKey)) continue;
+      final uniqueDisplayName =
+          models
+              .where((candidate) => candidate.displayName == model.displayName)
+              .length ==
+          1;
+      MapEntry<String, dynamic>? legacyEntry;
+      for (final entry in settings.entries) {
+        if (migratedKeys.contains(entry.key)) continue;
+        if ((uniqueDisplayName && entry.key == model.displayName) ||
+            providerModelIdentityMatchesInModels(
+              savedIdentity: entry.key,
+              model: model,
+              models: models,
+              configId: (candidate) => candidate.providerConfigId,
+              providerName: (candidate) => candidate.providerName,
+              modelId: (candidate) => candidate.modelId,
+              legacyNamesByConfig: legacyNamesByConfig,
+            )) {
+          legacyEntry = entry;
+          break;
+        }
+      }
+      if (legacyEntry != null) {
+        settings[stableKey] = legacyEntry.value;
+        migratedKeys.add(legacyEntry.key);
+        changed = true;
+      }
+    }
+    // Remove migrated aliases so a later load cannot associate the same old
+    // key with a different model that now shares its former provider name.
+    if (migratedKeys.isNotEmpty) {
+      for (final key in migratedKeys) {
+        settings.remove(key);
+      }
+    }
+    if (changed) {
+      prefs.setString('per_model_chat_settings', jsonEncode(settings));
+    }
+    return settings;
   }
 
   /// Persists the current reasoning settings to the current model's slot.
