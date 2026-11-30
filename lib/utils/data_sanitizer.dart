@@ -34,8 +34,21 @@ class DataSanitizer {
   static dynamic sanitizeForDisplay(dynamic data) {
     if (data is Map) {
       final result = <String, dynamic>{};
+      final originalStringKeys = data.keys.whereType<String>().toSet();
+      final usedKeys = <String>{};
       for (final entry in data.entries) {
-        result[entry.key] = sanitizeForDisplay(entry.value);
+        final key = entry.key;
+        var displayKey = key is String ? key : '[${key.runtimeType}] $key';
+        if (key is! String) {
+          var duplicateIndex = 2;
+          while (originalStringKeys.contains(displayKey) ||
+              usedKeys.contains(displayKey)) {
+            displayKey = '[${key.runtimeType}] $key ($duplicateIndex)';
+            duplicateIndex++;
+          }
+        }
+        usedKeys.add(displayKey);
+        result[displayKey] = sanitizeForDisplay(entry.value);
       }
       return result;
     } else if (data is List) {
