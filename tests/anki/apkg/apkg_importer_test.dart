@@ -504,8 +504,7 @@ void main() {
         final filteredDeck = decks.singleWhere(
           (deck) => deck.name == 'Imported filtered',
         );
-        final dueDayOffset =
-            (nowSeconds - targetCreated) ~/ 86400 -
+        final dueDayOffset = (nowSeconds - targetCreated) ~/ 86400 -
             (nowSeconds - sourceCreated) ~/ 86400;
         final expectedOriginalDue = 42 + dueDayOffset;
 
@@ -701,7 +700,8 @@ void main() {
           await target.update(
             'apkg_revlog_imports',
             {'target_revlog_id': sourceReviewId},
-            where: 'source_collection_key = ? AND source_card_id = ? AND source_revlog_id = ?',
+            where:
+                'source_collection_key = ? AND source_card_id = ? AND source_revlog_id = ?',
             whereArgs: [
               mapping['source_collection_key'],
               mapping['source_card_id'],
@@ -724,8 +724,8 @@ void main() {
             normalizedReviewId,
             localReviewId,
           ]);
-          final mapping = (await verifiedTarget.query('apkg_revlog_imports'))
-              .single;
+          final mapping =
+              (await verifiedTarget.query('apkg_revlog_imports')).single;
           expect(mapping['target_revlog_id'], normalizedReviewId);
         } finally {
           await verifiedTarget.close();
@@ -785,13 +785,16 @@ void main() {
         final updatedSource = await sqflite.openDatabase(updatedSourcePath);
         try {
           await updatedSource.delete('notes', where: 'id = ?', whereArgs: [10]);
-          await updatedSource.update('col', {
-            'mod': 2,
-            'decks': jsonEncode({
-              '2': {'id': 2, 'name': 'Updated deck'},
-            }),
-            'models': jsonEncode({'1': _modelJson(1, 'Edited model')}),
-          }, where: 'id = 1');
+          await updatedSource.update(
+              'col',
+              {
+                'mod': 2,
+                'decks': jsonEncode({
+                  '2': {'id': 2, 'name': 'Updated deck'},
+                }),
+                'models': jsonEncode({'1': _modelJson(1, 'Edited model')}),
+              },
+              where: 'id = 1');
         } finally {
           await updatedSource.close();
         }
@@ -1243,10 +1246,13 @@ void main() {
               'first-source-note',
               'second-source-note',
             ]) {
-              await targetForAliases.insert('apkg_revlog_source_note_aliases', {
-                'source_collection_key': source['source_collection_key'],
-                'note_guid': noteGuid,
-              }, conflictAlgorithm: sqflite.ConflictAlgorithm.ignore);
+              await targetForAliases.insert(
+                  'apkg_revlog_source_note_aliases',
+                  {
+                    'source_collection_key': source['source_collection_key'],
+                    'note_guid': noteGuid,
+                  },
+                  conflictAlgorithm: sqflite.ConflictAlgorithm.ignore);
             }
           }
         } finally {
@@ -1670,7 +1676,8 @@ void main() {
             'deck_config',
             where: 'id = ?',
             whereArgs: [sourceConfigId],
-          )).single;
+          ))
+              .single;
           expect(normalizedConfig['name'], 'Imported preset');
           expect(
             jsonDecode(normalizedConfig['config'] as String)['new']['perDay'],
@@ -1934,8 +1941,9 @@ void main() {
         );
         expect(
           documents.listSync().where(
-            (entry) => entry.uri.pathSegments.last.startsWith('tmp_import_'),
-          ),
+                (entry) =>
+                    entry.uri.pathSegments.last.startsWith('tmp_import_'),
+              ),
           isEmpty,
         );
       } finally {
@@ -2017,8 +2025,9 @@ void main() {
         }
         expect(
           documents.listSync().where(
-            (entry) => entry.uri.pathSegments.last.startsWith('tmp_import_'),
-          ),
+                (entry) =>
+                    entry.uri.pathSegments.last.startsWith('tmp_import_'),
+              ),
           isEmpty,
         );
       } finally {
@@ -2105,8 +2114,9 @@ void main() {
         );
         expect(
           documents.listSync().where(
-            (entry) => entry.uri.pathSegments.last.startsWith('tmp_import_'),
-          ),
+                (entry) =>
+                    entry.uri.pathSegments.last.startsWith('tmp_import_'),
+              ),
           isEmpty,
         );
       } finally {
@@ -2273,17 +2283,18 @@ Map<String, Object?> _revlogEntry({
   required int id,
   required int cardId,
   int time = 12000,
-}) => {
-  'id': id,
-  'cid': cardId,
-  'usn': 0,
-  'ease': 3,
-  'ivl': 7,
-  'lastIvl': 3,
-  'factor': 2500,
-  'time': time,
-  'type': 1,
-};
+}) =>
+    {
+      'id': id,
+      'cid': cardId,
+      'usn': 0,
+      'ease': 3,
+      'ivl': 7,
+      'lastIvl': 3,
+      'factor': 2500,
+      'time': time,
+      'type': 1,
+    };
 
 Future<String> _packageCollection(
   Directory directory,
@@ -2357,11 +2368,9 @@ void _setZipDataDescriptorExpandedSize(
 }
 
 int _findZipCentralEntry(List<int> bytes, List<int> nameBytes) {
-  for (
-    var offset = 0;
-    offset <= bytes.length - 46 - nameBytes.length;
-    offset++
-  ) {
+  for (var offset = 0;
+      offset <= bytes.length - 46 - nameBytes.length;
+      offset++) {
     if (!_hasZipSignatureAt(bytes, offset, [0x50, 0x4b, 0x01, 0x02])) continue;
     final nameLength = _readZipUint16(bytes, offset + 28);
     if (nameLength != nameBytes.length) continue;
@@ -2406,11 +2415,11 @@ int _readZipUint32(List<int> bytes, int offset) =>
     (bytes[offset + 3] << 24);
 
 List<int> _zipUint32(int value) => [
-  value & 0xff,
-  (value >> 8) & 0xff,
-  (value >> 16) & 0xff,
-  (value >> 24) & 0xff,
-];
+      value & 0xff,
+      (value >> 8) & 0xff,
+      (value >> 16) & 0xff,
+      (value >> 24) & 0xff,
+    ];
 
 void _setZipUint32(List<int> bytes, int offset, int value) {
   final encoded = _zipUint32(value);
@@ -2453,32 +2462,33 @@ Map<String, dynamic> _modelJson(
   String name, {
   int did = 1,
   int? templateDid,
-}) => {
-  'id': id,
-  'name': name,
-  'type': 0,
-  'mod': 1,
-  'usn': -1,
-  'sortf': 0,
-  'did': did,
-  'flds': [
-    {'name': 'Front', 'ord': 0},
-    {'name': 'Back', 'ord': 1},
-  ],
-  'tmpls': [
+}) =>
     {
-      'name': 'Card 1',
-      'ord': 0,
-      'qfmt': '{{Front}}',
-      'afmt': '{{Back}}',
-      // ignore: use_null_aware_elements
-      if (templateDid != null) 'did': templateDid,
-    },
-  ],
-  'css': '',
-  'req': [],
-  'tags': [],
-  'latexPre': '',
-  'latexPost': '',
-  'latex': 'dvipng',
-};
+      'id': id,
+      'name': name,
+      'type': 0,
+      'mod': 1,
+      'usn': -1,
+      'sortf': 0,
+      'did': did,
+      'flds': [
+        {'name': 'Front', 'ord': 0},
+        {'name': 'Back', 'ord': 1},
+      ],
+      'tmpls': [
+        {
+          'name': 'Card 1',
+          'ord': 0,
+          'qfmt': '{{Front}}',
+          'afmt': '{{Back}}',
+          // ignore: use_null_aware_elements
+          if (templateDid != null) 'did': templateDid,
+        },
+      ],
+      'css': '',
+      'req': [],
+      'tags': [],
+      'latexPre': '',
+      'latexPost': '',
+      'latex': 'dvipng',
+    };
