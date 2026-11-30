@@ -48,6 +48,11 @@ jobs:
       app_version: ${{ steps.extract-version.outputs.app_version }}
       release_time: ${{ steps.build-info.outputs.release_time }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Validate release tag
+        run: python3 tools/ci/release_tag.py
       - name: Validate dispatch inputs
         if: ${{ github.event_name == 'workflow_dispatch' }}
         env:
@@ -68,7 +73,6 @@ jobs:
           PY
       - id: extract-version
         run: |
-          TAG="${{ env.TAG }}"
           APP_VERSION="${TAG#v}"
           echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
 
@@ -399,7 +403,6 @@ jobs:
         run: flutter build ios --release --no-codesign --dart-define-from-file=build-info.json
       - name: Create unsigned IPA (Payload/Runner.app → zip)
         run: |
-          TAG="${{ env.TAG }}"
           mkdir -p build/ios/ipa/Payload
           cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
           cd build/ios/ipa
