@@ -16,6 +16,19 @@ void main() {
     );
   });
 
+  test('checkbox marker on a continuation line remains literal', () {
+    expect(
+      markdown.markdownToHtml(
+        '-\n  [x] task\n  [ ] literal continuation\n',
+        extensionSet: markdown.ExtensionSet.gitHubWeb,
+      ),
+      '<ul class="contains-task-list">\n'
+      '<li class="task-list-item"><input type="checkbox" checked="true"></input>task\n'
+      '[ ] literal continuation</li>\n'
+      '</ul>\n',
+    );
+  });
+
   test(
     'task state survives indented continuation lines after a blank item',
     () {
