@@ -483,8 +483,10 @@ void main() {
         await AnkiApkgImporter.import(packagePath);
 
         await collection.col.reload();
-        final importedCards =
-            await collection.db.query('cards', orderBy: 'ord');
+        final importedCards = await collection.db.query(
+          'cards',
+          orderBy: 'ord',
+        );
         final reviewCard = importedCards.singleWhere(
           (card) => card['ord'] == 0,
         );
@@ -502,7 +504,8 @@ void main() {
         final filteredDeck = decks.singleWhere(
           (deck) => deck.name == 'Imported filtered',
         );
-        final dueDayOffset = (nowSeconds - targetCreated) ~/ 86400 -
+        final dueDayOffset =
+            (nowSeconds - targetCreated) ~/ 86400 -
             (nowSeconds - sourceCreated) ~/ 86400;
         final expectedOriginalDue = 42 + dueDayOffset;
 
@@ -522,8 +525,10 @@ void main() {
 
         await collection.col.removeDeck(filteredDeck.id);
 
-        final restoredCards =
-            await collection.db.query('cards', orderBy: 'ord');
+        final restoredCards = await collection.db.query(
+          'cards',
+          orderBy: 'ord',
+        );
         final restoredReviewCard = restoredCards.singleWhere(
           (card) => card['ord'] == 0,
         );
@@ -656,79 +661,81 @@ void main() {
     }
   });
 
-  test('normalizes IDs from reviews already imported by older versions', () async {
-    final documents = await Directory.systemTemp.createTemp(
-      'stroom_anki_apkg_import_existing_revlog_time_unit_test_',
-    );
-    final previous = PathProviderPlatform.instance;
-    PathProviderPlatform.instance = _DocumentsPathProvider(documents.path);
-    final sourcePath = '${documents.path}/source.anki2';
-    final targetPath = '${documents.path}/collection.anki2';
-    const sourceReviewId = 1700000000001;
-    const normalizedReviewId = sourceReviewId * 1000;
-    const localReviewId = normalizedReviewId + 500;
-
-    try {
-      await _createCollection(
-        sourcePath,
-        includeNote: true,
-        includeCard: true,
-        revlogs: [_revlogEntry(id: sourceReviewId, cardId: 43)],
+  test(
+    'normalizes IDs from reviews already imported by older versions',
+    () async {
+      final documents = await Directory.systemTemp.createTemp(
+        'stroom_anki_apkg_import_existing_revlog_time_unit_test_',
       );
-      await _createCollection(
-        targetPath,
-        revlogs: [_revlogEntry(id: localReviewId, cardId: 999)],
-      );
-      final packagePath = await _packageCollection(documents, sourcePath);
-      await AnkiApkgImporter.import(packagePath);
+      final previous = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _DocumentsPathProvider(documents.path);
+      final sourcePath = '${documents.path}/source.anki2';
+      final targetPath = '${documents.path}/collection.anki2';
+      const sourceReviewId = 1700000000001;
+      const normalizedReviewId = sourceReviewId * 1000;
+      const localReviewId = normalizedReviewId + 500;
 
-      final target = await sqflite.openDatabase(targetPath);
       try {
-        final mapping = (await target.query('apkg_revlog_imports')).single;
-        await target.update(
-          'revlog',
-          {'id': sourceReviewId},
-          where: 'id = ?',
-          whereArgs: [normalizedReviewId],
+        await _createCollection(
+          sourcePath,
+          includeNote: true,
+          includeCard: true,
+          revlogs: [_revlogEntry(id: sourceReviewId, cardId: 43)],
         );
-        await target.update(
-          'apkg_revlog_imports',
-          {'target_revlog_id': sourceReviewId},
-          where: 'source_collection_key = ? AND source_card_id = ? AND source_revlog_id = ?',
-          whereArgs: [
-            mapping['source_collection_key'],
-            mapping['source_card_id'],
-            mapping['source_revlog_id'],
-          ],
+        await _createCollection(
+          targetPath,
+          revlogs: [_revlogEntry(id: localReviewId, cardId: 999)],
         );
-      } finally {
-        await target.close();
-      }
+        final packagePath = await _packageCollection(documents, sourcePath);
+        await AnkiApkgImporter.import(packagePath);
 
-      await AnkiApkgImporter.import(packagePath);
+        final target = await sqflite.openDatabase(targetPath);
+        try {
+          final mapping = (await target.query('apkg_revlog_imports')).single;
+          await target.update(
+            'revlog',
+            {'id': sourceReviewId},
+            where: 'id = ?',
+            whereArgs: [normalizedReviewId],
+          );
+          await target.update(
+            'apkg_revlog_imports',
+            {'target_revlog_id': sourceReviewId},
+            where: 'source_collection_key = ? AND source_card_id = ? AND source_revlog_id = ?',
+            whereArgs: [
+              mapping['source_collection_key'],
+              mapping['source_card_id'],
+              mapping['source_revlog_id'],
+            ],
+          );
+        } finally {
+          await target.close();
+        }
 
-      final verifiedTarget = await sqflite.openDatabase(
-        targetPath,
-        readOnly: true,
-      );
-      try {
-        final revlogs = await verifiedTarget.query('revlog', orderBy: 'id');
-        expect(revlogs.map((row) => row['id']).toList(), [
-          normalizedReviewId,
-          localReviewId,
-        ]);
-        final mapping = (await verifiedTarget.query(
-          'apkg_revlog_imports',
-        )).single;
-        expect(mapping['target_revlog_id'], normalizedReviewId);
+        await AnkiApkgImporter.import(packagePath);
+
+        final verifiedTarget = await sqflite.openDatabase(
+          targetPath,
+          readOnly: true,
+        );
+        try {
+          final revlogs = await verifiedTarget.query('revlog', orderBy: 'id');
+          expect(revlogs.map((row) => row['id']).toList(), [
+            normalizedReviewId,
+            localReviewId,
+          ]);
+          final mapping = (await verifiedTarget.query('apkg_revlog_imports'))
+              .single;
+          expect(mapping['target_revlog_id'], normalizedReviewId);
+        } finally {
+          await verifiedTarget.close();
+        }
       } finally {
-        await verifiedTarget.close();
+        PathProviderPlatform.instance = previous;
+        await documents.delete(recursive: true);
       }
-    } finally {
-      PathProviderPlatform.instance = previous;
-      await documents.delete(recursive: true);
-    }
-  });
+    },
+  );
 
   test(
     'does not reimport review events from updated source snapshots',
@@ -777,22 +784,14 @@ void main() {
         await File(firstSourcePath).copy(updatedSourcePath);
         final updatedSource = await sqflite.openDatabase(updatedSourcePath);
         try {
-          await updatedSource.delete(
-            'notes',
-            where: 'id = ?',
-            whereArgs: [10],
-          );
-          await updatedSource.update(
-            'col',
-            {
-              'mod': 2,
-              'decks': jsonEncode({
-                '2': {'id': 2, 'name': 'Updated deck'},
-              }),
-              'models': jsonEncode({'1': _modelJson(1, 'Edited model')}),
-            },
-            where: 'id = 1',
-          );
+          await updatedSource.delete('notes', where: 'id = ?', whereArgs: [10]);
+          await updatedSource.update('col', {
+            'mod': 2,
+            'decks': jsonEncode({
+              '2': {'id': 2, 'name': 'Updated deck'},
+            }),
+            'models': jsonEncode({'1': _modelJson(1, 'Edited model')}),
+          }, where: 'id = 1');
         } finally {
           await updatedSource.close();
         }
@@ -1244,13 +1243,10 @@ void main() {
               'first-source-note',
               'second-source-note',
             ]) {
-              await targetForAliases.insert(
-                  'apkg_revlog_source_note_aliases',
-                  {
-                    'source_collection_key': source['source_collection_key'],
-                    'note_guid': noteGuid,
-                  },
-                  conflictAlgorithm: sqflite.ConflictAlgorithm.ignore);
+              await targetForAliases.insert('apkg_revlog_source_note_aliases', {
+                'source_collection_key': source['source_collection_key'],
+                'note_guid': noteGuid,
+              }, conflictAlgorithm: sqflite.ConflictAlgorithm.ignore);
             }
           }
         } finally {
@@ -1275,51 +1271,52 @@ void main() {
     },
   );
 
-  test('adopts legacy review mappings when source identity is upgraded',
-      () async {
-    final documents = await Directory.systemTemp.createTemp(
-      'stroom_anki_apkg_import_legacy_provenance_test_',
-    );
-    final previous = PathProviderPlatform.instance;
-    PathProviderPlatform.instance = _DocumentsPathProvider(documents.path);
-    final sourcePath = '${documents.path}/source.anki2';
-    final secondSourcePath = '${documents.path}/second_source.anki2';
-    final targetPath = '${documents.path}/collection.anki2';
-    const firstLegacyCollectionKey = 'legacy-first-collection-hash';
-    const secondLegacyCollectionKey = 'legacy-second-collection-hash';
+  test(
+    'adopts legacy review mappings when source identity is upgraded',
+    () async {
+      final documents = await Directory.systemTemp.createTemp(
+        'stroom_anki_apkg_import_legacy_provenance_test_',
+      );
+      final previous = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _DocumentsPathProvider(documents.path);
+      final sourcePath = '${documents.path}/source.anki2';
+      final secondSourcePath = '${documents.path}/second_source.anki2';
+      final targetPath = '${documents.path}/collection.anki2';
+      const firstLegacyCollectionKey = 'legacy-first-collection-hash';
+      const secondLegacyCollectionKey = 'legacy-second-collection-hash';
 
-    try {
-      await _createCollection(
-        sourcePath,
-        includeNote: true,
-        includeCard: true,
-        noteGuid: 'first-legacy-note',
-        revlogs: [_revlogEntry(id: 123456, cardId: 43)],
-      );
-      await _createCollection(
-        secondSourcePath,
-        includeNote: true,
-        includeCard: true,
-        noteGuid: 'second-legacy-note',
-        revlogs: [_revlogEntry(id: 123456, cardId: 43)],
-      );
-      await _createCollection(
-        targetPath,
-        includeNote: true,
-        includeCard: true,
-        noteGuid: 'first-legacy-note',
-        revlogs: [_revlogEntry(id: 123456, cardId: 43)],
-      );
-      await _addSourceReview(
-        targetPath,
-        noteId: 902,
-        cardId: 902,
-        noteGuid: 'second-legacy-note',
-        reviewId: 123457,
-      );
-      final target = await sqflite.openDatabase(targetPath);
       try {
-        await target.execute('''
+        await _createCollection(
+          sourcePath,
+          includeNote: true,
+          includeCard: true,
+          noteGuid: 'first-legacy-note',
+          revlogs: [_revlogEntry(id: 123456, cardId: 43)],
+        );
+        await _createCollection(
+          secondSourcePath,
+          includeNote: true,
+          includeCard: true,
+          noteGuid: 'second-legacy-note',
+          revlogs: [_revlogEntry(id: 123456, cardId: 43)],
+        );
+        await _createCollection(
+          targetPath,
+          includeNote: true,
+          includeCard: true,
+          noteGuid: 'first-legacy-note',
+          revlogs: [_revlogEntry(id: 123456, cardId: 43)],
+        );
+        await _addSourceReview(
+          targetPath,
+          noteId: 902,
+          cardId: 902,
+          noteGuid: 'second-legacy-note',
+          reviewId: 123457,
+        );
+        final target = await sqflite.openDatabase(targetPath);
+        try {
+          await target.execute('''
           CREATE TABLE apkg_revlog_imports (
             source_collection_key TEXT NOT NULL,
             source_card_id INTEGER NOT NULL,
@@ -1329,63 +1326,64 @@ void main() {
             PRIMARY KEY (source_collection_key, source_card_id, source_revlog_id)
           )
         ''');
-        await target.insert('apkg_revlog_imports', {
-          'source_collection_key': firstLegacyCollectionKey,
-          'source_card_id': 43,
-          'source_revlog_id': 123456,
-          'target_card_id': 43,
-          'target_revlog_id': 123456,
-        });
-        await target.insert('apkg_revlog_imports', {
-          'source_collection_key': secondLegacyCollectionKey,
-          'source_card_id': 43,
-          'source_revlog_id': 123456,
-          'target_card_id': 902,
-          'target_revlog_id': 123457,
-        });
-      } finally {
-        await target.close();
-      }
-      final packagePath = await _packageCollection(documents, sourcePath);
-      final retainedPackage = '${documents.path}/first.apkg';
-      await File(packagePath).copy(retainedPackage);
-      final secondPackage = await _packageCollection(
-        documents,
-        secondSourcePath,
-      );
+          await target.insert('apkg_revlog_imports', {
+            'source_collection_key': firstLegacyCollectionKey,
+            'source_card_id': 43,
+            'source_revlog_id': 123456,
+            'target_card_id': 43,
+            'target_revlog_id': 123456,
+          });
+          await target.insert('apkg_revlog_imports', {
+            'source_collection_key': secondLegacyCollectionKey,
+            'source_card_id': 43,
+            'source_revlog_id': 123456,
+            'target_card_id': 902,
+            'target_revlog_id': 123457,
+          });
+        } finally {
+          await target.close();
+        }
+        final packagePath = await _packageCollection(documents, sourcePath);
+        final retainedPackage = '${documents.path}/first.apkg';
+        await File(packagePath).copy(retainedPackage);
+        final secondPackage = await _packageCollection(
+          documents,
+          secondSourcePath,
+        );
 
-      await AnkiApkgImporter.import(retainedPackage);
-      await AnkiApkgImporter.import(secondPackage);
-      await AnkiApkgImporter.import(secondPackage);
+        await AnkiApkgImporter.import(retainedPackage);
+        await AnkiApkgImporter.import(secondPackage);
+        await AnkiApkgImporter.import(secondPackage);
 
-      final verifiedTarget = await sqflite.openDatabase(
-        targetPath,
-        readOnly: true,
-      );
-      try {
-        expect(await verifiedTarget.query('revlog'), hasLength(2));
-        final mappings = await verifiedTarget.query('apkg_revlog_imports');
-        expect(mappings, hasLength(2));
-        expect(
-          mappings.map((mapping) => mapping['source_collection_key']).toSet(),
-          hasLength(2),
+        final verifiedTarget = await sqflite.openDatabase(
+          targetPath,
+          readOnly: true,
         );
-        expect(
-          mappings.map((mapping) => mapping['source_collection_key']),
-          isNot(contains(firstLegacyCollectionKey)),
-        );
-        expect(
-          mappings.map((mapping) => mapping['source_collection_key']),
-          isNot(contains(secondLegacyCollectionKey)),
-        );
+        try {
+          expect(await verifiedTarget.query('revlog'), hasLength(2));
+          final mappings = await verifiedTarget.query('apkg_revlog_imports');
+          expect(mappings, hasLength(2));
+          expect(
+            mappings.map((mapping) => mapping['source_collection_key']).toSet(),
+            hasLength(2),
+          );
+          expect(
+            mappings.map((mapping) => mapping['source_collection_key']),
+            isNot(contains(firstLegacyCollectionKey)),
+          );
+          expect(
+            mappings.map((mapping) => mapping['source_collection_key']),
+            isNot(contains(secondLegacyCollectionKey)),
+          );
+        } finally {
+          await verifiedTarget.close();
+        }
       } finally {
-        await verifiedTarget.close();
+        PathProviderPlatform.instance = previous;
+        await documents.delete(recursive: true);
       }
-    } finally {
-      PathProviderPlatform.instance = previous;
-      await documents.delete(recursive: true);
-    }
-  });
+    },
+  );
 
   test('imports large review histories with distinct source events', () async {
     const existingReviewCount = 512;
@@ -1615,16 +1613,8 @@ void main() {
           noteModelId: 200,
           models: {'200': _modelJson(200, 'Imported type')},
           decks: {
-            '2': {
-              'id': 2,
-              'name': 'Configured deck',
-              'conf': sourceConfigId,
-            },
-            '3': {
-              'id': 3,
-              'name': 'Conflicting configured deck',
-              'conf': 1,
-            },
+            '2': {'id': 2, 'name': 'Configured deck', 'conf': sourceConfigId},
+            '3': {'id': 3, 'name': 'Conflicting configured deck', 'conf': 1},
           },
           dconf: {
             '1': {
@@ -1680,8 +1670,7 @@ void main() {
             'deck_config',
             where: 'id = ?',
             whereArgs: [sourceConfigId],
-          ))
-              .single;
+          )).single;
           expect(normalizedConfig['name'], 'Imported preset');
           expect(
             jsonDecode(normalizedConfig['config'] as String)['new']['perDay'],
@@ -1945,9 +1934,8 @@ void main() {
         );
         expect(
           documents.listSync().where(
-                (entry) =>
-                    entry.uri.pathSegments.last.startsWith('tmp_import_'),
-              ),
+            (entry) => entry.uri.pathSegments.last.startsWith('tmp_import_'),
+          ),
           isEmpty,
         );
       } finally {
@@ -2029,9 +2017,8 @@ void main() {
         }
         expect(
           documents.listSync().where(
-                (entry) =>
-                    entry.uri.pathSegments.last.startsWith('tmp_import_'),
-              ),
+            (entry) => entry.uri.pathSegments.last.startsWith('tmp_import_'),
+          ),
           isEmpty,
         );
       } finally {
@@ -2118,9 +2105,8 @@ void main() {
         );
         expect(
           documents.listSync().where(
-                (entry) =>
-                    entry.uri.pathSegments.last.startsWith('tmp_import_'),
-              ),
+            (entry) => entry.uri.pathSegments.last.startsWith('tmp_import_'),
+          ),
           isEmpty,
         );
       } finally {
@@ -2277,10 +2263,7 @@ Future<void> _addSourceReview(
       'flags': 0,
       'data': '',
     });
-    await db.insert(
-      'revlog',
-      _revlogEntry(id: reviewId, cardId: cardId),
-    );
+    await db.insert('revlog', _revlogEntry(id: reviewId, cardId: cardId));
   } finally {
     await db.close();
   }
@@ -2290,18 +2273,17 @@ Map<String, Object?> _revlogEntry({
   required int id,
   required int cardId,
   int time = 12000,
-}) =>
-    {
-      'id': id,
-      'cid': cardId,
-      'usn': 0,
-      'ease': 3,
-      'ivl': 7,
-      'lastIvl': 3,
-      'factor': 2500,
-      'time': time,
-      'type': 1,
-    };
+}) => {
+  'id': id,
+  'cid': cardId,
+  'usn': 0,
+  'ease': 3,
+  'ivl': 7,
+  'lastIvl': 3,
+  'factor': 2500,
+  'time': time,
+  'type': 1,
+};
 
 Future<String> _packageCollection(
   Directory directory,
@@ -2375,9 +2357,11 @@ void _setZipDataDescriptorExpandedSize(
 }
 
 int _findZipCentralEntry(List<int> bytes, List<int> nameBytes) {
-  for (var offset = 0;
-      offset <= bytes.length - 46 - nameBytes.length;
-      offset++) {
+  for (
+    var offset = 0;
+    offset <= bytes.length - 46 - nameBytes.length;
+    offset++
+  ) {
     if (!_hasZipSignatureAt(bytes, offset, [0x50, 0x4b, 0x01, 0x02])) continue;
     final nameLength = _readZipUint16(bytes, offset + 28);
     if (nameLength != nameBytes.length) continue;
@@ -2422,11 +2406,11 @@ int _readZipUint32(List<int> bytes, int offset) =>
     (bytes[offset + 3] << 24);
 
 List<int> _zipUint32(int value) => [
-      value & 0xff,
-      (value >> 8) & 0xff,
-      (value >> 16) & 0xff,
-      (value >> 24) & 0xff,
-    ];
+  value & 0xff,
+  (value >> 8) & 0xff,
+  (value >> 16) & 0xff,
+  (value >> 24) & 0xff,
+];
 
 void _setZipUint32(List<int> bytes, int offset, int value) {
   final encoded = _zipUint32(value);
@@ -2469,33 +2453,32 @@ Map<String, dynamic> _modelJson(
   String name, {
   int did = 1,
   int? templateDid,
-}) =>
+}) => {
+  'id': id,
+  'name': name,
+  'type': 0,
+  'mod': 1,
+  'usn': -1,
+  'sortf': 0,
+  'did': did,
+  'flds': [
+    {'name': 'Front', 'ord': 0},
+    {'name': 'Back', 'ord': 1},
+  ],
+  'tmpls': [
     {
-      'id': id,
-      'name': name,
-      'type': 0,
-      'mod': 1,
-      'usn': -1,
-      'sortf': 0,
-      'did': did,
-      'flds': [
-        {'name': 'Front', 'ord': 0},
-        {'name': 'Back', 'ord': 1},
-      ],
-      'tmpls': [
-        {
-          'name': 'Card 1',
-          'ord': 0,
-          'qfmt': '{{Front}}',
-          'afmt': '{{Back}}',
-          // ignore: use_null_aware_elements
-          if (templateDid != null) 'did': templateDid,
-        },
-      ],
-      'css': '',
-      'req': [],
-      'tags': [],
-      'latexPre': '',
-      'latexPost': '',
-      'latex': 'dvipng',
-    };
+      'name': 'Card 1',
+      'ord': 0,
+      'qfmt': '{{Front}}',
+      'afmt': '{{Back}}',
+      // ignore: use_null_aware_elements
+      if (templateDid != null) 'did': templateDid,
+    },
+  ],
+  'css': '',
+  'req': [],
+  'tags': [],
+  'latexPre': '',
+  'latexPost': '',
+  'latex': 'dvipng',
+};

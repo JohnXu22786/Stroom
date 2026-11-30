@@ -55,7 +55,8 @@ class AnkiApkgImporter {
     }
     late final List<int> bytes;
     try {
-      bytes = readPackageBytes?.call(file) ??
+      bytes =
+          readPackageBytes?.call(file) ??
           await readPackageStreamWithLimit(file.openRead());
     } on FileSystemException {
       throw AnkiApkgException.localFileFailure(apkgPath);
@@ -247,11 +248,7 @@ class AnkiApkgImporter {
             localDeckConfigIds.add(id);
             tgtDeckConfigs.putIfAbsent(id.toString(), () {
               final config = _decodeOptionalJsonMap(row['config']);
-              return {
-                ...config,
-                'id': id,
-                'name': row['name'],
-              };
+              return {...config, 'id': id, 'name': row['name']};
             });
           }
 
@@ -285,24 +282,21 @@ class AnkiApkgImporter {
             final storedConfig = Map<String, dynamic>.from(targetConfig)
               ..remove('id')
               ..remove('name');
-            await txn.insert(
-              'deck_config',
-              {
-                'id': targetConfigId,
-                'name': targetConfig['name']?.toString() ?? 'Default',
-                'mtime_secs': nowSec,
-                'usn': -1,
-                'config': jsonEncode(storedConfig),
-              },
-              conflictAlgorithm: ConflictAlgorithm.replace,
-            );
+            await txn.insert('deck_config', {
+              'id': targetConfigId,
+              'name': targetConfig['name']?.toString() ?? 'Default',
+              'mtime_secs': nowSec,
+              'usn': -1,
+              'config': jsonEncode(storedConfig),
+            }, conflictAlgorithm: ConflictAlgorithm.replace);
             localDeckConfigIds.add(targetConfigId);
           }
 
           for (final sourceDeckId in importedDeckIds) {
             final deck = srcDecks[sourceDeckId.toString()] as Map;
-            final sourceConfigId =
-                deck['conf'] is int ? deck['conf'] as int : 1;
+            final sourceConfigId = deck['conf'] is int
+                ? deck['conf'] as int
+                : 1;
             final targetConfigId = deckConfigMap[sourceConfigId];
             if (targetConfigId != null) {
               final targetDeckId = deckMap[sourceDeckId]!;
@@ -342,17 +336,14 @@ class AnkiApkgImporter {
         }
 
         // Write back merged decks
-        await txn.update(
-            'col',
-            {
-              'decks': jsonEncode(tgtDecks),
-              'models': jsonEncode(tgtModels),
-              if (tgtCol.first.containsKey('dconf'))
-                'dconf': jsonEncode(tgtDeckConfigs),
-              'mod': nowSec,
-              'dty': 1,
-            },
-            where: 'id = 1');
+        await txn.update('col', {
+          'decks': jsonEncode(tgtDecks),
+          'models': jsonEncode(tgtModels),
+          if (tgtCol.first.containsKey('dconf'))
+            'dconf': jsonEncode(tgtDeckConfigs),
+          'mod': nowSec,
+          'dty': 1,
+        }, where: 'id = 1');
 
         // We also need to update the decks in the col row's conf activeDecks list
         // but for simplicity, we'll just merge and leave the active deck as-is
@@ -460,7 +451,8 @@ class AnkiApkgImporter {
           final due = card['due'] as int;
           final originalDue = card['odue'] as int? ?? 0;
           final cardType = card['type'] as int;
-          final originalDueIsDayOrdinal = originalDeckId > 0 &&
+          final originalDueIsDayOrdinal =
+              originalDeckId > 0 &&
               cardType > 0 &&
               originalDue >= 0 &&
               originalDue <= 1000000000;
@@ -476,7 +468,8 @@ class AnkiApkgImporter {
               throw AnkiApkgException.unexpectedError(targetDbPath);
             }
             final secondsPerDay = Duration(days: 1).inSeconds;
-            dueDayOffset ??= (nowSec - targetCreated.toInt()) ~/ secondsPerDay -
+            dueDayOffset ??=
+                (nowSec - targetCreated.toInt()) ~/ secondsPerDay -
                 (nowSec - sourceCreated.toInt()) ~/ secondsPerDay;
             if (queue == 2 || queue == 3) {
               translatedDue += dueDayOffset;
@@ -621,11 +614,9 @@ class AnkiApkgImporter {
           lastSourceNoteGuid = sourceReviewNotes.last['note_guid'] as String;
           final aliasBatch = txn.batch();
           for (final note in sourceReviewNotes) {
-            aliasBatch.insert(
-              'apkg_revlog_source_note_candidates',
-              {'note_guid': note['note_guid']},
-              conflictAlgorithm: ConflictAlgorithm.ignore,
-            );
+            aliasBatch.insert('apkg_revlog_source_note_candidates', {
+              'note_guid': note['note_guid'],
+            }, conflictAlgorithm: ConflictAlgorithm.ignore);
           }
           await aliasBatch.commit(noResult: true);
         }
@@ -667,10 +658,14 @@ class AnkiApkgImporter {
               .map((revlog) => revlog['cid'] as int)
               .toSet()
               .toList(growable: false);
-          final sourceReviewPlaceholders =
-              List.filled(sourceReviewIds.length, '?').join(', ');
-          final sourceCardPlaceholders =
-              List.filled(sourceCardIds.length, '?').join(', ');
+          final sourceReviewPlaceholders = List.filled(
+            sourceReviewIds.length,
+            '?',
+          ).join(', ');
+          final sourceCardPlaceholders = List.filled(
+            sourceCardIds.length,
+            '?',
+          ).join(', ');
           List<Map<String, Object?>> importedReviewMappings;
           try {
             importedReviewMappings = await txn.rawQuery(
@@ -696,34 +691,38 @@ class AnkiApkgImporter {
                 (
                   mapping['source_card_id'] as int,
                   mapping['source_revlog_id'] as int,
-                ): Map<String, Object?>.from(mapping),
+                ): Map<String, Object?>.from(
+                  mapping,
+                ),
           };
           final targetReviewIds = <int>{...sourceReviewIds};
           targetReviewIds.addAll(sourceReviewIds.map((id) => id * 1000));
           targetReviewIds.addAll(
-            importedReviewMappings
-                .map((mapping) => mapping['target_revlog_id'] as int),
+            importedReviewMappings.map(
+              (mapping) => mapping['target_revlog_id'] as int,
+            ),
           );
           final targetReviewIdList = targetReviewIds.toList(growable: false);
           final existingRevlogs = <Map<String, Object?>>[];
-          for (var offset = 0;
-              offset < targetReviewIdList.length;
-              offset += reviewBatchSize) {
+          for (
+            var offset = 0;
+            offset < targetReviewIdList.length;
+            offset += reviewBatchSize
+          ) {
             final batchReviewIds = targetReviewIdList
                 .skip(offset)
                 .take(reviewBatchSize)
                 .toList(growable: false);
-            final batchPlaceholders =
-                List.filled(batchReviewIds.length, '?').join(', ');
+            final batchPlaceholders = List.filled(
+              batchReviewIds.length,
+              '?',
+            ).join(', ');
             try {
               existingRevlogs.addAll(
-                await txn.rawQuery(
-                  '''
+                await txn.rawQuery('''
                     SELECT id, cid, ease, ivl, lastIvl, factor, time, type
                     FROM revlog WHERE id IN ($batchPlaceholders)
-                  ''',
-                  batchReviewIds,
-                ),
+                  ''', batchReviewIds),
               );
             } on DatabaseException catch (error) {
               throw _databaseException(error, targetDbPath);
@@ -742,10 +741,9 @@ class AnkiApkgImporter {
             var id = max(sourceId * 1000, lastImportedReviewId + 1);
             while (id != currentTargetId &&
                 (existingRevlogsById.containsKey(id) ||
-                    (await txn.rawQuery(
-                      'SELECT 1 FROM revlog WHERE id = ?',
-                      [id],
-                    )).isNotEmpty)) {
+                    (await txn.rawQuery('SELECT 1 FROM revlog WHERE id = ?', [
+                      id,
+                    ])).isNotEmpty)) {
               id++;
             }
             return id;
@@ -760,18 +758,21 @@ class AnkiApkgImporter {
             final sourceKey = (sourceCardId, sourceId);
             var existingMapping = sourceReviewMappings[sourceKey];
             if (existingMapping == null) {
-              final legacyCandidates = importedReviewMappings.where((mapping) {
-                if (mapping['source_collection_key'] == sourceCollectionKey ||
-                    mapping['source_card_id'] != sourceCardId ||
-                    mapping['source_revlog_id'] != sourceId ||
-                    mapping['target_card_id'] != targetCardId) {
-                  return false;
-                }
-                final mappedReview =
-                    existingRevlogsById[mapping['target_revlog_id'] as int];
-                return mappedReview != null &&
-                    _sameReview(mappedReview, revlog, targetCardId);
-              }).toList(growable: false);
+              final legacyCandidates = importedReviewMappings
+                  .where((mapping) {
+                    if (mapping['source_collection_key'] ==
+                            sourceCollectionKey ||
+                        mapping['source_card_id'] != sourceCardId ||
+                        mapping['source_revlog_id'] != sourceId ||
+                        mapping['target_card_id'] != targetCardId) {
+                      return false;
+                    }
+                    final mappedReview =
+                        existingRevlogsById[mapping['target_revlog_id'] as int];
+                    return mappedReview != null &&
+                        _sameReview(mappedReview, revlog, targetCardId);
+                  })
+                  .toList(growable: false);
               if (legacyCandidates.length == 1) {
                 final legacyMapping = legacyCandidates.single;
                 final legacyKey =
@@ -858,7 +859,10 @@ class AnkiApkgImporter {
                     whereArgs: [sourceCollectionKey, sourceCardId, sourceId],
                   );
                 }
-                lastImportedReviewId = max(lastImportedReviewId, targetReviewId);
+                lastImportedReviewId = max(
+                  lastImportedReviewId,
+                  targetReviewId,
+                );
                 continue;
               }
             }
@@ -882,16 +886,13 @@ class AnkiApkgImporter {
             await txn.insert('revlog', importedRevlog);
             existingRevlogsById[id] = importedRevlog;
             lastImportedReviewId = id;
-            await txn.insert(
-                'apkg_revlog_imports',
-                {
-                  'source_collection_key': sourceCollectionKey,
-                  'source_card_id': sourceCardId,
-                  'source_revlog_id': sourceId,
-                  'target_card_id': targetCardId,
-                  'target_revlog_id': id,
-                },
-                conflictAlgorithm: ConflictAlgorithm.replace);
+            await txn.insert('apkg_revlog_imports', {
+              'source_collection_key': sourceCollectionKey,
+              'source_card_id': sourceCardId,
+              'source_revlog_id': sourceId,
+              'target_card_id': targetCardId,
+              'target_revlog_id': id,
+            }, conflictAlgorithm: ConflictAlgorithm.replace);
             sourceReviewMappings[sourceKey] = {
               'source_collection_key': sourceCollectionKey,
               'source_card_id': sourceCardId,
@@ -994,7 +995,8 @@ class AnkiApkgImporter {
           final sharedCount = sharedNoteCountRows.single['note_count'] as int;
           if (sharedCount == 0) continue;
           final unionCount = candidateNoteCount + sourceNoteCount - sharedCount;
-          final exactMatch = sharedCount == candidateNoteCount &&
+          final exactMatch =
+              sharedCount == candidateNoteCount &&
               sharedCount == sourceNoteCount;
           final strongOverlap =
               sharedCount >= 2 && sharedCount / unionCount > 0.5;
@@ -1024,14 +1026,10 @@ class AnkiApkgImporter {
       }
     }
 
-    await txn.insert(
-      'apkg_revlog_source_snapshots',
-      {
-        'snapshot_fingerprint': snapshotFingerprint,
-        'source_collection_key': sourceCollectionKey,
-      },
-      conflictAlgorithm: ConflictAlgorithm.ignore,
-    );
+    await txn.insert('apkg_revlog_source_snapshots', {
+      'snapshot_fingerprint': snapshotFingerprint,
+      'source_collection_key': sourceCollectionKey,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
     await txn.rawInsert(
       '''
         INSERT OR IGNORE INTO apkg_revlog_source_note_aliases
@@ -1139,9 +1137,7 @@ class AnkiApkgImporter {
     final directory = ZipDirectory();
     var entryCount = 0;
     var expandedSize = 0;
-    for (final header in directory.headers(
-      InputMemoryStream(bytes),
-    )) {
+    for (final header in directory.headers(InputMemoryStream(bytes))) {
       entryCount++;
       if (entryCount > _maxArchiveEntries) {
         throw const FormatException('ZIP contains too many entries');
