@@ -162,7 +162,8 @@ void main() {
   });
 
   group('DataSanitizer.sanitizeForDisplay', () {
-    test('preserves non-string map keys without colliding with string keys', () {
+    test('preserves non-string map keys without colliding with string keys',
+        () {
       final input = <dynamic, dynamic>{
         1: {'attachment': 'data:image/png;base64,encoded-image'},
         '[int] 1': 'existing string key',
