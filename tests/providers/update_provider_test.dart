@@ -2031,6 +2031,26 @@ void main() {
       expect(notifier.state.downloadError, isNull);
     });
 
+    test('launches Linux AppImage files with mixed-case extensions', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      final appImagePath = '$tempDir/fake.AppImage';
+      final markerPath = '$tempDir/launched';
+      await File(appImagePath).writeAsString(
+        '#!/bin/sh\nprintf launched > "$markerPath"\n',
+      );
+      final notifier = UpdateNotifier(dio: Dio(BaseOptions()))
+        ..state = UpdateState(
+          latestVersion: '0.2.14',
+          downloadedFilePath: appImagePath,
+        );
+
+      await notifier.installDownloadedFile();
+
+      expect(await File(markerPath).readAsString(), 'launched');
+      expect(await File(appImagePath).exists(), isFalse);
+      expect(notifier.state.downloadError, isNull);
+    });
+
     test('localizes APK install fallback in English and Simplified Chinese',
         () async {
       TestWidgetsFlutterBinding.ensureInitialized();
