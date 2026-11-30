@@ -40,7 +40,8 @@ class LinkNode extends ElementNode {
     if (linkConfig.onTap != null) {
       linkConfig.onTap?.call(url);
     } else {
-      launchUrl(Uri.parse(url));
+      final uri = Uri.tryParse(url);
+      if (uri != null) launchUrl(uri);
     }
   }
 

@@ -253,6 +253,7 @@ FUNCTIONAL_SUITES: dict[str, tuple[str, ...]] = {
         "widgets/code_line_number_gutter_test.dart",
         "widgets/html_code_block_widget_test.dart",
         "widgets/markdown_config_copy_test.dart",
+        "widgets/markdown_invalid_link_uri_test.dart",
         "widgets/markdown_widgets_test.dart",
         "widgets/markdown_widget_toc_controller_test.dart",
         "widgets/markdown_table_style_test.dart",
