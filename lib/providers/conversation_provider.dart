@@ -91,6 +91,7 @@ Future<bool> assignNullAssistantConversations(
 Future<String?> _resolveDefaultAssistantId(SharedPreferences prefs) async {
   // Try from SharedPreferences first (safe across provider boundaries)
   final assistantsJson = prefs.getString('assistants');
+  var shouldBackUpAssistants = false;
   if (assistantsJson != null && assistantsJson.isNotEmpty) {
     try {
       final decoded = jsonDecode(assistantsJson);
@@ -106,25 +107,33 @@ Future<String?> _resolveDefaultAssistantId(SharedPreferences prefs) async {
             debugPrint('Ignoring malformed saved assistant row: $e');
           }
         }
+        shouldBackUpAssistants = decoded.isNotEmpty;
+      } else {
+        shouldBackUpAssistants = true;
       }
     } on FormatException catch (e) {
       debugPrint(
           'Ignoring malformed saved assistants while repairing chats: $e');
-      // Keep the only recoverable copy before replacing the malformed value
-      // with a newly-created default assistant.
-      try {
-        const backupPrefix = 'assistants_corrupt_backup';
-        var backupKey = backupPrefix;
-        var backupIndex = 1;
-        while (prefs.containsKey(backupKey)) {
-          backupKey = '${backupPrefix}_$backupIndex';
-          backupIndex++;
-        }
-        await prefs.setString(backupKey, assistantsJson);
-      } on Object catch (backupError) {
-        debugPrint('Could not back up malformed saved assistants: $backupError');
-        return null;
+      shouldBackUpAssistants = true;
+    }
+  }
+
+  if (shouldBackUpAssistants) {
+    // Keep the only recoverable copy before replacing malformed data with a
+    // newly-created default assistant.
+    try {
+      const backupPrefix = 'assistants_corrupt_backup';
+      var backupKey = backupPrefix;
+      var backupIndex = 1;
+      while (prefs.containsKey(backupKey)) {
+        backupKey = '${backupPrefix}_$backupIndex';
+        backupIndex++;
       }
+      final backedUp = await prefs.setString(backupKey, assistantsJson!);
+      if (!backedUp) return null;
+    } on Object catch (backupError) {
+      debugPrint('Could not back up malformed saved assistants: $backupError');
+      return null;
     }
   }
 
