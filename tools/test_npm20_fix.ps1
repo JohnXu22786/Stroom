@@ -5,7 +5,7 @@
 
 .DESCRIPTION
     Checks that FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true is present in the
-    env section of release.yml and build.yml (Release build workflows).
+    env section of release.yml and nightly-build.yml (Release build workflows).
 #>
 
 $ErrorActionPreference = "Stop"
@@ -14,7 +14,7 @@ $workflowsPath = Resolve-Path (Join-Path (Join-Path (Split-Path $PSScriptRoot -P
 
 $files = @(
     "release.yml",
-    "build.yml"
+    "nightly-build.yml"
 )
 
 $failed = $false
