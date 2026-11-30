@@ -839,9 +839,8 @@ class MPDParser {
       1,
       timeSeparator < 0 ? durationString.length : timeSeparator,
     );
-    final timePart = timeSeparator < 0
-        ? ''
-        : durationString.substring(timeSeparator + 1);
+    final timePart =
+        timeSeparator < 0 ? '' : durationString.substring(timeSeparator + 1);
     var totalSeconds = _Rational.zero;
     final days = RegExp(r'^(\d+(?:\.\d+)?)D$').firstMatch(datePart);
     if (datePart.isNotEmpty && days == null) return _Rational.zero;
@@ -855,8 +854,7 @@ class MPDParser {
     final minutes = RegExp(r'(\d+(?:\.\d+)?)M').firstMatch(timePart);
     final seconds = RegExp(r'(\d+(?:\.\d+)?)S').firstMatch(timePart);
     if (days != null) {
-      totalSeconds +=
-          _parseDecimal(days.group(1)!) * _Rational.fromInt(86400);
+      totalSeconds += _parseDecimal(days.group(1)!) * _Rational.fromInt(86400);
     }
     if (hours != null) {
       totalSeconds += _parseDecimal(hours.group(1)!) * _Rational.fromInt(3600);

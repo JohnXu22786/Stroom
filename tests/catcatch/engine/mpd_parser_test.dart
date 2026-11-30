@@ -751,7 +751,8 @@ void main() {
     },
   );
 
-  test('does not interpret unsupported year-and-day durations as days', () async {
+  test('does not interpret unsupported year-and-day durations as days',
+      () async {
     const manifest = r'''
 <MPD mediaPresentationDuration="P1Y1D">
   <Period>
