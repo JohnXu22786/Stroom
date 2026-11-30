@@ -91,11 +91,49 @@ Future<bool> assignNullAssistantConversations(
 Future<String?> _resolveDefaultAssistantId(SharedPreferences prefs) async {
   // Try from SharedPreferences first (safe across provider boundaries)
   final assistantsJson = prefs.getString('assistants');
+  var shouldBackUpAssistants = false;
   if (assistantsJson != null && assistantsJson.isNotEmpty) {
-    final list =
-        (jsonDecode(assistantsJson) as List).cast<Map<String, dynamic>>();
-    if (list.isNotEmpty) {
-      return list.first['id'] as String;
+    try {
+      final decoded = jsonDecode(assistantsJson);
+      if (decoded is List) {
+        for (final value in decoded) {
+          if (value is! Map<String, dynamic>) continue;
+          final savedId = value['id'];
+          if (savedId is! String || savedId.trim().isEmpty) continue;
+          try {
+            final id = Assistant.fromMap(value).id;
+            if (id.trim().isNotEmpty) return id;
+          } on Object catch (e) {
+            debugPrint('Ignoring malformed saved assistant row: $e');
+          }
+        }
+        shouldBackUpAssistants = decoded.isNotEmpty;
+      } else {
+        shouldBackUpAssistants = true;
+      }
+    } on FormatException catch (e) {
+      debugPrint(
+          'Ignoring malformed saved assistants while repairing chats: $e');
+      shouldBackUpAssistants = true;
+    }
+  }
+
+  if (shouldBackUpAssistants) {
+    // Keep the only recoverable copy before replacing malformed data with a
+    // newly-created default assistant.
+    try {
+      const backupPrefix = 'assistants_corrupt_backup';
+      var backupKey = backupPrefix;
+      var backupIndex = 1;
+      while (prefs.containsKey(backupKey)) {
+        backupKey = '${backupPrefix}_$backupIndex';
+        backupIndex++;
+      }
+      final backedUp = await prefs.setString(backupKey, assistantsJson!);
+      if (!backedUp) return null;
+    } on Object catch (backupError) {
+      debugPrint('Could not back up malformed saved assistants: $backupError');
+      return null;
     }
   }
 
