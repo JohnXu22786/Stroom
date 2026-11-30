@@ -21,7 +21,7 @@ class InputNode extends SpanNode {
         (parentStyle?.fontSize ?? config.p.textStyle.fontSize ?? 16.0) *
             (parentStyle?.height ?? config.p.textStyle.height ?? 1.5);
     final topPadding =
-        ((parentStyleHeight / 2) - 12).clamp(0.0, double.infinity);
+        ((parentStyleHeight / 2) - 12).clamp(0.0, double.infinity).toDouble();
     return WidgetSpan(
       child: config.input.builder?.call(checked) ??
           Padding(
