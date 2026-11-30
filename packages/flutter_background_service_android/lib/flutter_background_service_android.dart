@@ -45,6 +45,8 @@ class FlutterBackgroundServiceAndroid extends FlutterBackgroundServicePlatform {
   }
 
   Future<void> _handleMethodCall(MethodCall call) async {
+    if (_disposed) return;
+
     debugPrint(call.method);
 
     switch (call.method) {
@@ -71,16 +73,24 @@ class FlutterBackgroundServiceAndroid extends FlutterBackgroundServicePlatform {
   );
 
   StreamSubscription<dynamic>? _eventChannelListener;
+  bool _disposed = false;
+
   Future<bool> configure({
     required IosConfiguration iosConfiguration,
     required AndroidConfiguration androidConfiguration,
   }) async {
+    if (_disposed) {
+      throw StateError('Cannot configure a disposed background service');
+    }
+
     _channel.setMethodCallHandler(_handleMethodCall);
 
     _eventChannelListener?.cancel();
     _eventChannelListener =
         _eventChannel.receiveBroadcastStream().listen((event) {
-      _controller.sink.add(event);
+      if (!_disposed) {
+        _controller.sink.add(event);
+      }
     });
 
     final CallbackHandle? handle =
@@ -131,7 +141,26 @@ class FlutterBackgroundServiceAndroid extends FlutterBackgroundServicePlatform {
   final _controller = StreamController.broadcast(sync: true);
 
   void dispose() {
-    _controller.close();
+    if (_disposed) return;
+
+    _disposed = true;
+    _channel.setMethodCallHandler(null);
+
+    final listener = _eventChannelListener;
+    _eventChannelListener = null;
+    unawaited(Future<void>.microtask(() => _cancelListenerAndClose(listener)));
+  }
+
+  Future<void> _cancelListenerAndClose(
+    StreamSubscription<dynamic>? listener,
+  ) async {
+    try {
+      await listener?.cancel();
+    } catch (error) {
+      debugPrint('Failed to cancel background service event listener: $error');
+    } finally {
+      unawaited(_controller.close());
+    }
   }
 
   @override
