@@ -421,6 +421,13 @@ class DownloadManager {
     if (segmentUrls.isEmpty) {
       throw ArgumentError('segmentUrls must not be empty');
     }
+    if (concurrency <= 0) {
+      throw ArgumentError.value(
+        concurrency,
+        'concurrency',
+        'must be greater than zero',
+      );
+    }
     if (segmentRanges != null && segmentRanges.length != segmentUrls.length) {
       throw ArgumentError('segmentRanges must match segmentUrls length');
     }
