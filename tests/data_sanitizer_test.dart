@@ -162,6 +162,22 @@ void main() {
   });
 
   group('DataSanitizer.sanitizeForDisplay', () {
+    test('preserves non-string map keys without colliding with string keys', () {
+      final input = <dynamic, dynamic>{
+        1: {'attachment': 'data:image/png;base64,encoded-image'},
+        '[int] 1': 'existing string key',
+      };
+
+      final result = DataSanitizer.sanitizeForDisplay(input) as Map;
+
+      expect(result, hasLength(2));
+      expect(result['[int] 1'], 'existing string key');
+      expect(
+        (result['[int] 1 (2)'] as Map)['attachment'],
+        'data:image/png;base64,[base64 data: 13 bytes hidden]',
+      );
+    });
+
     test('Map with base64 values is recursively sanitized', () {
       final input = {
         'url': 'https://example.com',
