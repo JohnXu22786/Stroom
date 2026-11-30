@@ -1,8 +1,12 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/video_gallery_shared.dart';
+import 'package:video_player/video_player.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 void main() {
@@ -71,4 +75,33 @@ class _FailingVideoPlayerPlatform extends VideoPlayerPlatform {
 
   @override
   Future<void> dispose(int playerId) async {}
+}
+
+class _PendingVideoPlayerController extends VideoPlayerController {
+  _PendingVideoPlayerController() : super.file(File('/videos/sample.mp4'));
+
+  final Completer<void> finishInitialization = Completer<void>();
+  int initializeCalls = 0;
+  int disposeCalls = 0;
+  int playCalls = 0;
+
+  @override
+  Future<void> initialize() {
+    initializeCalls++;
+    return finishInitialization.future;
+  }
+
+  @override
+  Future<void> dispose() async {
+    disposeCalls++;
+    await super.dispose();
+  }
+
+  @override
+  Future<void> setLooping(bool looping) async {}
+
+  @override
+  Future<void> play() async {
+    playCalls++;
+  }
 }

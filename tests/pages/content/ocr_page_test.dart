@@ -32,6 +32,7 @@ import 'package:stroom/services/ocr_retry_storage.dart';
 import 'package:stroom/utils/image_manifest.dart';
 import 'package:stroom/utils/ocr_image_payload.dart';
 import 'package:stroom/utils/text_manifest.dart';
+import '../../qa/round14_qa_font_loader.dart';
 import 'package:stroom/utils/web_file_store.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
@@ -72,6 +73,8 @@ Future<void> _pumpUntil(
     await tester.pump(const Duration(milliseconds: 50));
   }
 }
+
+const _round14OcrCaptureKey = ValueKey('round14-ocr-scaled-controls-capture');
 
 // ============================================================================
 // Helper: Build test app with optional provider overrides
@@ -145,6 +148,7 @@ Widget _buildTestApp({
       }),
     ],
     child: MaterialApp(
+      debugShowCheckedModeBanner: false,
       locale: locale,
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(textScaler: textScaler),
@@ -516,6 +520,7 @@ class _CompletablePickerFile extends XFile {
 }
 
 void main() {
+  setUpAll(loadRound14QaFonts);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
@@ -523,6 +528,55 @@ void main() {
     ManifestDatabase.enableTestMode();
     ImageManifest.invalidateCache();
     TextManifest.invalidateCache();
+  });
+
+  testWidgets('OCR source buttons grow for large text scaling', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: _round14OcrCaptureKey,
+        child: _buildTestApp(
+          locale: const Locale('de', 'DE'),
+          textScaler: const TextScaler.linear(3),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final strings = AppLocalizations.of(
+      tester.element(find.byType(OcrPage)),
+    )!;
+    final button = find.ancestor(
+      of: find.text(strings.ocrTakePhoto),
+      matching: find.byType(ElevatedButton),
+    );
+    expect(button, findsOneWidget);
+    expect(tester.getSize(button).height, greaterThan(48));
+    final albumButton = find.ancestor(
+      of: find.text(strings.ocrChooseFromAlbum),
+      matching: find.byType(ElevatedButton),
+    );
+    expect(albumButton, findsOneWidget);
+    expect(tester.getSize(albumButton).height, greaterThan(48));
+    final startButton = find.ancestor(
+      of: find.text(strings.ocrStartRecognition),
+      matching: find.byType(FilledButton),
+    );
+    expect(startButton, findsOneWidget);
+    expect(tester.getSize(startButton).height, greaterThan(48));
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byKey(_round14OcrCaptureKey),
+      matchesGoldenFile(
+        '../../../docs/ui-constrained-text-qa/round14-scaled-controls/ocr-de-320x640-scale3-light.png',
+      ),
+    );
   });
 
   for (final gallery in [false, true]) {
@@ -2646,6 +2700,11 @@ void main() {
             await tester.pumpAndSettle();
           }
 
+          await _pumpUntil(
+            tester,
+            () => find.text('1 image selected').evaluate().isNotEmpty,
+          );
+
           expect(find.text(resetWarning), findsNothing);
           expect(find.text(englishResetWarning), findsNothing);
           expect(find.text('1 image selected'), findsOneWidget);
@@ -3772,6 +3831,224 @@ void main() {
   });
 
   group('OcrPage - batch settings', () {
+    testWidgets(
+      'reflows batch options at narrow width and large localized text',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          _buildTestApp(
+            testImages: [
+              _createValidOcrTestImage(),
+              _createValidOcrTestImage(),
+            ],
+            locale: const Locale('de', 'DE'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final narrowSelector = find.byKey(const Key('ocr_batch_mode'));
+        expect(narrowSelector, findsOneWidget);
+        expect(tester.getRect(narrowSelector).right, lessThanOrEqualTo(304));
+        expect(tester.takeException(), isNull);
+
+        tester.view.physicalSize = const Size(600, 1000);
+        await tester.pumpWidget(
+          _buildTestApp(
+            testImages: [
+              _createValidOcrTestImage(),
+              _createValidOcrTestImage(),
+            ],
+            locale: const Locale('de', 'DE'),
+            textScaler: TextScaler.linear(2),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final batchSelector = find.byKey(const Key('ocr_batch_mode'));
+        expect(batchSelector, findsOneWidget);
+        final row = tester.getRect(batchSelector);
+        expect(row.left, greaterThanOrEqualTo(16));
+        expect(row.right, lessThanOrEqualTo(584));
+        for (final label in [
+          find.text('Ergebnisse zusammenführen'),
+          find.text('Jedes Bild einzeln erkennen'),
+        ]) {
+          expect(label, findsOneWidget);
+          expect(tester.getRect(label).right, lessThanOrEqualTo(row.right));
+        }
+
+        await tester.tap(find.text('Jedes Bild einzeln erkennen'));
+        await tester.pump(const Duration(milliseconds: 300));
+        final concurrency = find.byKey(
+          const Key('ocr_per_image_concurrency'),
+        );
+        expect(concurrency, findsOneWidget);
+        expect(tester.getRect(concurrency).right, lessThanOrEqualTo(584));
+
+        await tester.tap(find.text('Ergebnisse zusammenführen'));
+        await tester.pump(const Duration(milliseconds: 300));
+        tester.view.physicalSize = const Size(600, 1000);
+        await tester.pumpWidget(
+          _buildTestApp(
+            testImages: [
+              _createValidOcrTestImage(),
+              _createValidOcrTestImage(),
+            ],
+            locale: const Locale('de', 'DE'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Jedes Bild einzeln erkennen'));
+        await tester.pump(const Duration(milliseconds: 300));
+        final mediumWidthSelector = find.byKey(const Key('ocr_batch_mode'));
+        final mediumWidthConcurrency = find.byKey(
+          const Key('ocr_per_image_concurrency'),
+        );
+        expect(mediumWidthSelector, findsOneWidget);
+        expect(mediumWidthConcurrency, findsOneWidget);
+        expect(
+          tester.getRect(mediumWidthConcurrency).right,
+          lessThanOrEqualTo(584),
+        );
+        expect(tester.takeException(), isNull);
+
+        tester.view.physicalSize = const Size(700, 1000);
+        await tester.pumpWidget(
+          _buildTestApp(
+            testImages: [
+              _createValidOcrTestImage(),
+              _createValidOcrTestImage(),
+            ],
+            locale: const Locale('zh', 'CN'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final shortLocaleSelector = find.byKey(const Key('ocr_batch_mode'));
+        expect(
+          tester
+              .widget<SegmentedButton<OcrBatchMode>>(shortLocaleSelector)
+              .selected,
+          {OcrBatchMode.perImage},
+        );
+        final shortLocaleLabel = find.text('批量方式');
+        final shortLocaleControl = tester.getRect(shortLocaleSelector);
+        final shortLocaleLabelRect = tester.getRect(shortLocaleLabel);
+        expect(
+          shortLocaleLabelRect.center.dy,
+          inInclusiveRange(shortLocaleControl.top, shortLocaleControl.bottom),
+        );
+        expect(
+          tester
+              .getRect(find.byKey(const Key('ocr_per_image_concurrency')))
+              .right,
+          lessThanOrEqualTo(684),
+        );
+        expect(tester.takeException(), isNull);
+
+        tester.view.physicalSize = const Size(367, 1000);
+        await tester.pumpWidget(
+          _buildTestApp(
+            testImages: [
+              _createValidOcrTestImage(),
+              _createValidOcrTestImage(),
+            ],
+            locale: const Locale('zh', 'CN'),
+            textScaler: TextScaler.noScaling,
+          ),
+        );
+        await tester.pumpAndSettle();
+        final narrowChineseSelector = find.byKey(
+          const Key('ocr_batch_mode'),
+        );
+        expect(
+          tester.widget<SegmentedButton<OcrBatchMode>>(narrowChineseSelector),
+          isNotNull,
+        );
+        expect(tester.getRect(find.text('合并识别')).height, lessThan(24));
+        expect(tester.getRect(find.text('逐张识别')).height, lessThan(24));
+        expect(tester.takeException(), isNull);
+
+        tester.view.physicalSize = const Size(580, 1000);
+        await tester.pumpWidget(
+          _buildTestApp(
+            testImages: [
+              _createValidOcrTestImage(),
+              _createValidOcrTestImage(),
+            ],
+            locale: const Locale('zh', 'CN'),
+            textScaler: TextScaler.linear(2),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final scaledShortLocaleSelector = find.byKey(
+          const Key('ocr_batch_mode'),
+        );
+        expect(
+          tester
+              .widget<SegmentedButton<OcrBatchMode>>(
+                scaledShortLocaleSelector,
+              )
+              .selected,
+          {OcrBatchMode.perImage},
+        );
+        final scaledShortLocaleLabel = find.text('批量方式');
+        final scaledShortLocaleControl = tester.getRect(
+          scaledShortLocaleSelector,
+        );
+        expect(
+          tester.getRect(scaledShortLocaleLabel).center.dy,
+          inInclusiveRange(
+            scaledShortLocaleControl.top,
+            scaledShortLocaleControl.bottom,
+          ),
+        );
+        expect(tester.takeException(), isNull);
+
+        tester.view.physicalSize = const Size(568, 1000);
+        await tester.pumpWidget(
+          _buildTestApp(
+            testImages: [
+              _createValidOcrTestImage(),
+              _createValidOcrTestImage(),
+            ],
+            locale: const Locale('zh', 'CN'),
+            textScaler: TextScaler.linear(2),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final tightChineseSelector = find.byKey(
+          const Key('ocr_batch_mode'),
+        );
+        expect(
+          tester.widget<SegmentedButton<OcrBatchMode>>(tightChineseSelector),
+          isNotNull,
+        );
+        expect(tester.takeException(), isNull);
+
+        tester.view.physicalSize = const Size(1250, 1000);
+        await tester.pumpWidget(
+          _buildTestApp(
+            testImages: [
+              _createValidOcrTestImage(),
+              _createValidOcrTestImage(),
+            ],
+            locale: const Locale('en'),
+            textScaler: TextScaler.linear(2),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final englishSelector = find.byKey(const Key('ocr_batch_mode'));
+        expect(
+          tester.widget<RadioGroup<OcrBatchMode>>(englishSelector),
+          isNotNull,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
     testWidgets(
       'locks batch mode and concurrency while startup prepares images',
       (tester) async {
@@ -5227,6 +5504,43 @@ void main() {
 
       expect(find.text('选择图片来源'), findsOneWidget);
     });
+
+    testWidgets('choice descriptions wrap fully on a narrow screen', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _buildTestApp(
+          locale: const Locale('en', 'US'),
+          textScaler: const TextScaler.linear(1.5),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Choose from album'));
+      await tester.pumpAndSettle();
+
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpAndSettle();
+
+      final appDescription = find.text(
+        'Choose images already saved in the app',
+      );
+      final systemDescription = find.text(
+        'Browse and choose images on this device',
+      );
+      expect(appDescription, findsOneWidget);
+      expect(systemDescription, findsOneWidget);
+      expect(tester.getSize(appDescription).height, greaterThan(16));
+      await tester.ensureVisible(systemDescription);
+      expect(
+        tester.getRect(systemDescription).overlaps(
+              const Rect.fromLTWH(0, 0, 320, 640),
+            ),
+        isTrue,
+      );
+    });
   });
 
   group('OcrPage - image import quality', () {
@@ -5275,6 +5589,194 @@ void main() {
       expect(prepared.width, 3000);
       expect(prepared.height, 2200);
       expect(prepared.bytes, denseTextImage);
+    });
+
+    for (final original in [false, true]) {
+      testWidgets(
+        'app album ${original ? "original" : "standard"} mode applies import quality',
+        (tester) async {
+          final imageBytes = Uint8List.fromList(
+            img.encodePng(img.Image(width: 3000, height: 2200)),
+          );
+          await tester.runAsync(
+            () => _storeAppAlbumImage(
+              name: 'Quality_mode_${original ? "original" : "standard"}',
+              hash:
+                  'ocr_app_album_quality_${original ? "original" : "standard"}',
+              bytes: imageBytes,
+            ),
+          );
+          List<SelectedImage>? selectedImages;
+          final preflightStarted = Completer<void>();
+          final finishPreflight = Completer<int?>();
+
+          await tester.pumpWidget(
+            _buildTestApp(
+              entries: [_createOcrEntry()],
+              testImagePayloadPreparer: (bytes) async =>
+                  prepareOcrImagePayloadSync(bytes),
+              testRequestSizePreflight: (_, images) {
+                selectedImages = images;
+                preflightStarted.complete();
+                return finishPreflight.future;
+              },
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          if (original) {
+            await tester.tap(find.byKey(const Key('ocr_page_settings')));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('原图 / 高细节'));
+            await tester.pumpAndSettle();
+          }
+          await tester.tap(find.text('相册选择'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('从应用相册选择'));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+          await _pumpUntil(
+            tester,
+            () => find
+                .text('Quality_mode_${original ? "original" : "standard"}.png')
+                .evaluate()
+                .isNotEmpty,
+          );
+          await tester.tap(
+            find.text('Quality_mode_${original ? "original" : "standard"}.png'),
+          );
+          await _pumpUntil(
+            tester,
+            () => find.text('确定 (1)').evaluate().isNotEmpty,
+          );
+          await tester.tap(find.byKey(const Key('album_picker_confirm_btn')));
+          await tester.pumpAndSettle();
+
+          await _pumpUntil(
+            tester,
+            () => find.text('已选 1 张图片').evaluate().isNotEmpty,
+          );
+          await tester.pump(const Duration(seconds: 3));
+          await tester.pumpAndSettle();
+          expect(find.text('已选 1 张图片'), findsOneWidget);
+          tester
+              .widget<FilledButton>(
+                find.ancestor(
+                  of: find.text('开始识别'),
+                  matching: find.byType(FilledButton),
+                ),
+              )
+              .onPressed!
+              .call();
+          await tester.pump();
+          await _pumpUntil(tester, () => preflightStarted.isCompleted);
+
+          final selected = selectedImages!.single;
+          final decoded = img.decodeImage(selected.bytes)!;
+          expect(decoded.width, original ? 3000 : 2048);
+          expect(decoded.height, original ? 2200 : 1502);
+          expect(selected.format, original ? 'png' : 'jpeg');
+          if (original) expect(selected.bytes, imageBytes);
+          finishPreflight.complete(null);
+        },
+      );
+    }
+
+    testWidgets('app album uses one import mode for an entire batch', (
+      tester,
+    ) async {
+      final imageBytes = Uint8List.fromList(
+        img.encodePng(img.Image(width: 3000, height: 2200)),
+      );
+      await tester.runAsync(() async {
+        await _storeAppAlbumImage(
+          name: 'Quality_batch_a',
+          hash: 'ocr_app_album_quality_batch_a',
+          bytes: imageBytes,
+        );
+        await _storeAppAlbumImage(
+          name: 'Quality_batch_b',
+          hash: 'ocr_app_album_quality_batch_b',
+          bytes: imageBytes,
+        );
+      });
+      final firstPreparationStarted = Completer<void>();
+      final finishFirstPreparation = Completer<void>();
+      final preflightStarted = Completer<void>();
+      final finishPreflight = Completer<int?>();
+      var preparationCount = 0;
+      List<SelectedImage>? selectedImages;
+
+      await tester.pumpWidget(
+        _buildTestApp(
+          entries: [_createOcrEntry()],
+          testImagePayloadPreparer: (bytes) async {
+            if (preparationCount++ == 0) {
+              firstPreparationStarted.complete();
+              await finishFirstPreparation.future;
+            }
+            return prepareOcrImagePayloadSync(bytes);
+          },
+          testRequestSizePreflight: (_, images) {
+            selectedImages = images;
+            preflightStarted.complete();
+            return finishPreflight.future;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('相册选择'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('从应用相册选择'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await _pumpUntil(
+        tester,
+        () =>
+            find.text('Quality_batch_a.png').evaluate().isNotEmpty &&
+            find.text('Quality_batch_b.png').evaluate().isNotEmpty,
+      );
+      await tester.tap(find.text('Quality_batch_a.png'));
+      await _pumpUntil(tester, () => find.text('确定 (1)').evaluate().isNotEmpty);
+      await tester.tap(find.text('Quality_batch_b.png'));
+      await _pumpUntil(tester, () => find.text('确定 (2)').evaluate().isNotEmpty);
+      await tester.tap(find.byKey(const Key('album_picker_confirm_btn')));
+      await tester.pumpAndSettle();
+      await _pumpUntil(tester, () => firstPreparationStarted.isCompleted);
+
+      await tester.tap(find.byKey(const Key('ocr_page_settings')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('原图 / 高细节'));
+      await tester.pumpAndSettle();
+      finishFirstPreparation.complete();
+
+      await _pumpUntil(
+        tester,
+        () => find.text('已选 2 张图片').evaluate().isNotEmpty,
+      );
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      tester
+          .widget<FilledButton>(
+            find.ancestor(
+              of: find.text('开始识别'),
+              matching: find.byType(FilledButton),
+            ),
+          )
+          .onPressed!
+          .call();
+      await tester.pump();
+      await _pumpUntil(tester, () => preflightStarted.isCompleted);
+
+      expect(selectedImages, hasLength(2));
+      for (final selected in selectedImages!) {
+        final decoded = img.decodeImage(selected.bytes)!;
+        expect(decoded.width, 2048);
+        expect(decoded.height, 1502);
+        expect(selected.format, 'jpeg');
+      }
+      finishPreflight.complete(null);
     });
   });
 
@@ -5418,6 +5920,10 @@ void main() {
           await tester.pumpAndSettle();
         }
 
+        await _pumpUntil(
+          tester,
+          () => find.byKey(const Key('ocr_grid_item_0')).evaluate().isNotEmpty,
+        );
         expect(find.text('gallery image invalid'), findsNothing);
         expect(find.byKey(const Key('ocr_grid_item_0')), findsOneWidget);
         expect(find.text('已选 1 张图片'), findsOneWidget);
@@ -5478,6 +5984,10 @@ void main() {
           await tester.pumpAndSettle();
         }
 
+        await _pumpUntil(
+          tester,
+          () => find.byKey(const Key('ocr_grid_item_1')).evaluate().isNotEmpty,
+        );
         expect(find.text(unrelatedError), findsOneWidget);
         expect(find.byKey(const Key('ocr_grid_item_1')), findsOneWidget);
       },
@@ -6675,10 +7185,16 @@ void main() {
       await tester.tap(find.text('B_corrupt.png'));
       await _pumpUntil(tester, () => find.text('确定 (2)').evaluate().isNotEmpty);
       await tester.tap(find.byKey(const Key('album_picker_confirm_btn')));
-      await tester.pumpAndSettle();
-
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await _pumpUntil(
+        tester,
+        () => find.byKey(const Key('ocr_grid_item_0')).evaluate().isNotEmpty,
+      );
+      await _pumpUntil(
+        tester,
+        () => find.text('已加载 1 张图片').evaluate().isNotEmpty,
+        timeout: const Duration(seconds: 30),
+      );
 
       expect(find.text('已加载 1 张图片'), findsOneWidget);
       expect(find.text('已加载 2 张图片'), findsNothing);

@@ -313,6 +313,8 @@ void main() {
       const olderFile = 'backup_2026-10-01T18-29-18.191016.zip';
       const newerFile = 'backup_2026-10-01T18-29-18.268046.zip';
       const truncatedCreatedAt = '2026-10-01T18:29:18.000';
+      await File(p.join(snapDir.path, olderFile)).create();
+      await File(p.join(snapDir.path, newerFile)).create();
       final indexFile =
           File(p.join(snapDir.path, SnapshotService.manifestName));
       await indexFile.writeAsString(jsonEncode({

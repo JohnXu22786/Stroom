@@ -1,10 +1,16 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/browser_page.dart';
 import 'package:stroom/services/browser_cookie_service.dart';
+import 'package:stroom/widgets/constrained_text.dart';
+import '../qa/round11_hint_measurement.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -401,12 +407,17 @@ _BrowserPagePlatform _installBrowserPagePlatform() {
 
 Future<InAppWebViewController> _startNavigation(
     WidgetTester tester, _BrowserPagePlatform platform,
-    {Locale locale = const Locale('en', 'US')}) async {
+    {Locale locale = const Locale('en', 'US'), double textScale = 1}) async {
   await tester.pumpWidget(
     MaterialApp(
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
       home: const BrowserPage(initialUrl: 'https://failed.example/'),
     ),
   );
@@ -444,14 +455,36 @@ class _BrowserPageWebView extends PlatformInAppWebViewWidget {
 }
 
 class _BrowserPageController extends PlatformInAppWebViewController {
+  final evaluatedScripts = <String>[];
+  Completer<void>? userScriptEvaluationStarted;
+  Completer<void>? userScriptEvaluationGate;
+  String? userScriptEvaluationMatch;
+
   _BrowserPageController()
       : super.implementation(
             const PlatformInAppWebViewControllerCreationParams(id: 0));
 
   @override
   Future<dynamic> evaluateJavascript(
-          {required String source, ContentWorld? contentWorld}) async =>
-      null;
+      {required String source, ContentWorld? contentWorld}) async {
+    evaluatedScripts.add(source);
+    if (source.contains(
+          userScriptEvaluationMatch ?? 'window.savedUserscriptRan = true;',
+        ) &&
+        userScriptEvaluationStarted != null &&
+        !userScriptEvaluationStarted!.isCompleted) {
+      userScriptEvaluationStarted!.complete();
+      await userScriptEvaluationGate!.future;
+    }
+    return null;
+  }
+
+  @override
+  Future<void> loadUrl({
+    required URLRequest urlRequest,
+    Uri? iosAllowingReadAccessTo,
+    WebUri? allowingReadAccessTo,
+  }) async {}
 
   @override
   void addJavaScriptHandler(
@@ -460,4 +493,17 @@ class _BrowserPageController extends PlatformInAppWebViewController {
 
   @override
   void dispose({bool isKeepAlive = false}) {}
+}
+
+class _DelayedPreferencesStore extends InMemorySharedPreferencesStore {
+  _DelayedPreferencesStore(super.data, this.preferencesReady)
+      : super.withData();
+
+  final Completer<void> preferencesReady;
+
+  @override
+  Future<Map<String, Object>> getAll() async {
+    await preferencesReady.future;
+    return super.getAll();
+  }
 }

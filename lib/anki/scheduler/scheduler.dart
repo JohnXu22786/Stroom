@@ -15,6 +15,8 @@ class AnkiScheduler {
   /// Gets the next card to study in a deck (learning → review → new).
   Future<Card?> getNextCard(ColDao col, CardDao cards, int did) async {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    await col.load();
+    final today = col.dayOrdinalAt(now);
 
     // 1. Learning cards (time-sensitive)
     final learn = await cards.listByQueue(did, 1);
@@ -23,13 +25,13 @@ class AnkiScheduler {
     }
     final dayLearn = await cards.listByQueue(did, 3);
     for (final c in dayLearn) {
-      if (c.isDue(now)) return c;
+      if (c.isDue(now, dayOrdinal: today)) return c;
     }
 
     // 2. Review cards
     final review = await cards.listByQueue(did, 2);
     for (final c in review) {
-      if (c.isDue(now)) return c;
+      if (c.isDue(now, dayOrdinal: today)) return c;
     }
 
     // 3. New cards
@@ -47,33 +49,46 @@ class AnkiScheduler {
     int rating, {
     int reviewDuration = 0,
   }) async {
+    await col.load();
     final now = DateTime.now();
     final nowMs = now.millisecondsSinceEpoch;
     final nowSec = nowMs ~/ 1000;
+    final today = col.dayOrdinalAt(nowSec);
     final card = await cards.get(cid);
     if (card == null) return;
 
+    final reviewKind = switch (card.ctype) {
+      CardType.new_ || CardType.learn => RevlogReviewKind.learning,
+      CardType.relearn => RevlogReviewKind.relearning,
+      CardType.review => RevlogReviewKind.review,
+    };
     final lastIvl = card.interval;
 
     switch (card.queue.value) {
       case 0: // new
         _sm2.scheduleLearning(card, nowMs);
         card.answerLearning(nowMs,
+            dayOrdinal: today,
             steps: _sm2.learningSteps,
             answerIdx: (rating - 1).clamp(0, 3),
-            graduatingIvl: _sm2.graduatingInterval);
+            graduatingIvl: _sm2.graduatingInterval,
+            easyIvl: _sm2.easyInterval);
         break;
       case 1: // learning
-      case 3: // day learning
         card.answerLearning(nowMs,
+            dayOrdinal: today,
             steps: _sm2.learningSteps,
             answerIdx: (rating - 1).clamp(0, 3),
-            graduatingIvl: _sm2.graduatingInterval);
+            graduatingIvl: _sm2.graduatingInterval,
+            easyIvl: _sm2.easyInterval);
         break;
       case 2: // review
+      case 3: // day learning
         card.answerReview(nowMs,
+            dayOrdinal: today,
             rating: rating,
             hardMult: _sm2.hardMultiplier,
+            lapseMult: _sm2.lapseIntervalMultiplier,
             relearnSteps: _sm2.learningSteps.length,
             relearnMin:
                 _sm2.learningSteps.isNotEmpty ? _sm2.learningSteps[0] : 1);
@@ -83,27 +98,29 @@ class AnkiScheduler {
     }
 
     card.mtime = nowSec;
-    await cards.update(card);
+    await col.transaction((txn) async {
+      await cards.update(card, executor: txn);
 
-    // Log the review
-    await col.revlog.insert(RevlogEntry(
-      cid: cid,
-      button_chosen: rating,
-      interval: card.interval,
-      last_interval: lastIvl,
-      ease_factor: card.ease_factor,
-      taken_millis: reviewDuration,
-      review_kind:
-          card.ctype == CardType.learn || card.ctype == CardType.relearn
-              ? RevlogReviewKind.relearning
-              : RevlogReviewKind.review,
-    ));
+      // Log the review with the card update in the same transaction.
+      await col.revlog.insert(
+          RevlogEntry(
+            cid: cid,
+            button_chosen: rating,
+            interval: card.interval,
+            last_interval: lastIvl,
+            ease_factor: card.ease_factor,
+            taken_millis: reviewDuration,
+            review_kind: reviewKind,
+          ),
+          executor: txn);
 
-    await col.save();
+      await col.save(executor: txn);
+    });
   }
 
   Future<int> countDue(ColDao col, CardDao cardDao, int did) async {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    return cardDao.countDue(did, now);
+    await col.load();
+    return cardDao.countDue(did, now, dayOrdinal: col.dayOrdinalAt(now));
   }
 }

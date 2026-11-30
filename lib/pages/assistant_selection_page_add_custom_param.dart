@@ -6,8 +6,10 @@ void showAddCustomParameterDialog(
   void Function(String name, String type, dynamic value) onAdd,
 ) {
   final nameController = TextEditingController();
+  final nameHintStates = WidgetStatesController();
   String type = 'string';
   final valueController = TextEditingController();
+  final valueHintStates = WidgetStatesController();
   String? jsonError;
 
   void validateJsonValue() {
@@ -42,6 +44,7 @@ void showAddCustomParameterDialog(
             children: [
               TextField(
                 controller: nameController,
+                statesController: nameHintStates,
                 decoration: InputDecoration(
                   label: ConstrainedText(
                     AppLocalizations.of(context)!.assistantParameterName,
@@ -128,6 +131,7 @@ void showAddCustomParameterDialog(
                   Expanded(
                     child: TextField(
                       controller: valueController,
+                      statesController: valueHintStates,
                       // JSON 值是多行代码：拉高输入框便于编辑
                       minLines: type == 'json' ? 4 : 1,
                       maxLines: type == 'json' ? 8 : 1,

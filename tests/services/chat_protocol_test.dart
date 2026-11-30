@@ -44,6 +44,105 @@ class _FakePathProviderPlatform extends PathProviderPlatform {
 
 void main() {
   group('OpenAIProtocol.buildRequest', () {
+    test('omits assistant history images while retaining a text placeholder',
+        () async {
+      final attachment = Attachment(
+        fileName: 'generated.png',
+        mimeType: 'image/png',
+        fileType: 'image',
+        hash: 'assistant-image',
+        storagePath: '/nonexistent',
+        fileSize: 100,
+      )..base64Data = 'cGhvdG8=';
+      final req = await OpenAIProtocol().buildRequest(
+        history: [
+          ChatMessage(
+            role: 'assistant',
+            content: 'Here is the image.',
+            attachments: [attachment],
+          ),
+        ],
+      );
+
+      final content = req.messages.single['content'] as List;
+      expect(
+        content.where((part) => (part as Map)['type'] == 'image_url'),
+        isEmpty,
+      );
+      expect(
+        content.cast<Map>().any((part) =>
+            part['type'] == 'text' &&
+            (part['text'] as String).contains('generated.png')),
+        isTrue,
+      );
+    });
+
+    test('only emits image data URIs for supported image MIME types', () async {
+      const supportedMimeTypes = {
+        'image/png',
+        'image/jpeg',
+        'image/gif',
+        'image/webp',
+        'image/bmp',
+      };
+      const unsupportedMimeTypes = {
+        'image/tiff',
+        'image/avif',
+        'image/unknown',
+        'application/octet-stream',
+      };
+      final attachments = [
+        for (final mimeType in [...supportedMimeTypes, ...unsupportedMimeTypes])
+          Attachment(
+            fileName: '$mimeType.bin',
+            mimeType: mimeType,
+            fileType: 'image',
+            hash: mimeType,
+            storagePath: '/unused',
+            fileSize: 1,
+            base64Data: base64Encode([0x01]),
+          ),
+      ];
+
+      final req = await OpenAIProtocol().buildRequest(
+        history: [
+          ChatMessage(
+              role: 'user', content: 'Inspect', attachments: attachments),
+        ],
+      );
+      final parts = req.messages.single['content'] as List;
+      final imageParts = parts
+          .where((part) => (part as Map)['type'] == 'image_url')
+          .cast<Map>()
+          .toList();
+      final skippedParts = parts
+          .where((part) => (part as Map)['type'] == 'text')
+          .cast<Map>()
+          .skip(1)
+          .toList();
+
+      expect(imageParts, hasLength(supportedMimeTypes.length));
+      for (final mimeType in supportedMimeTypes) {
+        expect(
+          imageParts.any((part) {
+            final url = (part['image_url'] as Map)['url'] as String;
+            return url.startsWith('data:$mimeType;base64,');
+          }),
+          isTrue,
+          reason: 'Supported MIME type should be preserved: $mimeType',
+        );
+      }
+      expect(skippedParts, hasLength(unsupportedMimeTypes.length));
+      for (final mimeType in unsupportedMimeTypes) {
+        expect(
+          skippedParts
+              .any((part) => (part['text'] as String).contains(mimeType)),
+          isTrue,
+          reason: 'Unsupported MIME type should be explained: $mimeType',
+        );
+      }
+    });
+
     test('前置 system 消息，历史逐条转换为 role/content', () async {
       final protocol = OpenAIProtocol();
       final req = await protocol.buildRequest(
@@ -270,6 +369,36 @@ void main() {
       });
     });
 
+    test('assistant 历史图片作为文本上下文保留而不生成 image 块', () async {
+      final att = Attachment(
+        fileName: 'generated.png',
+        mimeType: 'image/png',
+        fileType: 'image',
+        hash: 'assistant-image',
+        storagePath: '/nonexistent',
+        fileSize: 100,
+      )..base64Data = 'cGhvdG8=';
+      final req = await AnthropicProtocol().buildRequest(
+        history: [
+          ChatMessage(
+            role: 'assistant',
+            content: 'Here is the image.',
+            attachments: [att],
+          ),
+        ],
+      );
+
+      final content = req.messages.single['content'] as List;
+      expect(content, hasLength(2));
+      expect(content.first, {'type': 'text', 'text': 'Here is the image.'});
+      expect(content.last, {
+        'type': 'text',
+        'text': contains('generated.png'),
+      });
+      expect(
+          content.where((part) => (part as Map)['type'] == 'image'), isEmpty);
+    });
+
     test('音频/视频附件在 Anthropic 下为占位文本', () async {
       final audio = Attachment(
         fileName: 'a.mp3',
@@ -490,8 +619,7 @@ void main() {
     });
     test('按字符而非字节计：4000 个中文字符（12000 字节）在 5000 字符内不截断', () {
       final r = truncateToolOutput('中' * 4000);
-      expect(r, '中' * 4000,
-          reason: 'CJK 每字符计 1：12000 字节 ≪ 50KB 存储上限，5000 字符内完整');
+      expect(r, '中' * 4000, reason: 'CJK 按字符计数：4000 个字符低于 5000 字符上限');
     });
 
     test('CJK 超长按字符截断，不劈代理对/多字节字符', () {

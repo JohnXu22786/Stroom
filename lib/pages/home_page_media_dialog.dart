@@ -5,25 +5,192 @@ extension _HomePageMediaDialogExt on _HomePageState {
   void _showMediaSelectionDialog(
     BuildContext context,
     catcatch_task.CatCatchTask task,
+  ) =>
+      _showCatCatchSelectionDialog(context, task);
+
+  void _showFlowMediaSelectionDialog(
+    BuildContext context,
+    catcatch_task.CatCatchTask task,
   ) {
+    final encoded =
+        task.metadata[catcatch_task.CatCatchTask.flowSelectionCandidatesKey];
+    if (encoded == null) {
+      _openMediaSelectionDialogs.remove(task.id);
+      return;
+    }
+    final candidates = (jsonDecode(encoded) as List).cast<String>().toSet();
+    final identityVersioned = task.metadata.containsKey(
+      catcatch_task.CatCatchTask.flowSelectionCandidatesIdentityVersionKey,
+    );
+    final selectableMedia = task.detectedMedia
+        .where(
+          (media) => catcatch_task.CatCatchTask.flowSelectionCandidateAllowed(
+            candidates: candidates,
+            identity: media.selectionIdentity,
+            url: media.url,
+            hasByteRange: media.hasByteRange,
+            identityVersioned: identityVersioned,
+          ),
+        )
+        .toList();
+    if (selectableMedia.isEmpty) {
+      _openMediaSelectionDialogs.remove(task.id);
+      return;
+    }
+    final selectableIdentities =
+        selectableMedia.map((media) => media.selectionIdentity).toSet();
+    final pairedAudio = task.detectedMedia.where(
+      (media) =>
+          media.isAudio &&
+          media.isLikelySplitTrack &&
+          !selectableIdentities.contains(media.selectionIdentity) &&
+          selectableMedia.any(
+            (candidate) =>
+                candidate.isVideo &&
+                candidate.isLikelySplitTrack &&
+                candidate.groupId == media.groupId,
+          ),
+    );
+    final pickerMedia = [...selectableMedia, ...pairedAudio];
+    _showCatCatchSelectionDialog(
+      context,
+      task,
+      selectableMedia: pickerMedia,
+      confirmableIdentities:
+          selectableMedia.map((media) => media.selectionIdentity).toSet(),
+      singleSelection: true,
+      onConfirm: (selectedMedia) async {
+        final pairedVideo = selectedMedia
+            .where((media) => media.isLikelySplitTrack && media.isVideo)
+            .firstOrNull;
+        final selected = pairedVideo ?? selectedMedia.first;
+        final pairedAudio = pairedVideo == null
+            ? null
+            : selectedMedia
+                .where(
+                  (media) =>
+                      media.isAudio && media.groupId == pairedVideo.groupId,
+                )
+                .firstOrNull;
+        try {
+          final started = await ref
+              .read(taskFlowExecutionServiceProvider)
+              .performManualCatCatchAction(
+                task.id,
+                true,
+                (notifier) => notifier.selectMedia(
+                  task.id,
+                  selected,
+                  mergeAudioUrl: pairedAudio?.url,
+                ),
+                selectedMediaUrl: selected.url,
+                selectedMediaIdentity: selected.selectionIdentity,
+                selectedMediaHasByteRange: selected.hasByteRange,
+              );
+          if (started) return true;
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  AppLocalizations.of(context)!.catcatchFlowActionNotStarted,
+                ),
+              ),
+            );
+          }
+          return ref
+                  .read(catcatchTasksProvider)
+                  .where((current) => current.id == task.id)
+                  .firstOrNull
+                  ?.status !=
+              catcatch_task.TaskStatus.running;
+        } catch (error) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  AppLocalizations.of(context)!
+                      .catcatchFlowActionFailed(error.toString()),
+                ),
+              ),
+            );
+          }
+          return false;
+        }
+      },
+    );
+  }
+
+  void _showCatCatchSelectionDialog(
+    BuildContext context,
+    catcatch_task.CatCatchTask task, {
+    List<MediaResource>? selectableMedia,
+    Set<String>? confirmableIdentities,
+    bool singleSelection = false,
+    Future<bool> Function(List<MediaResource> selectedMedia)? onConfirm,
+  }) {
     final selectedIdentities = <String>{};
     var segmentsExpanded = false;
-    showDialog(
+    var confirmed = false;
+    final mediaList = selectableMedia ?? task.detectedMedia;
+    showDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) {
-          final mediaList = task.detectedMedia;
           final segments = mediaList.where((media) => media.isPlaylistSegment);
           final segmentCount = segments.length;
           final visibleResources = segmentCount == 0 || segmentsExpanded
               ? mediaList
               : mediaList.where((media) => !media.isPlaylistSegment).toList();
+          final hasConfirmableSelection = selectedIdentities.any(
+            (identity) =>
+                confirmableIdentities == null ||
+                confirmableIdentities.contains(identity),
+          );
+          final implicitSingleIdentity = confirmableIdentities?.length == 1
+              ? confirmableIdentities!.single
+              : null;
+          final canImplicitlyConfirmSingle = selectedIdentities.isEmpty &&
+                  implicitSingleIdentity != null
+              ? visibleResources.any(
+                  (media) => media.selectionIdentity == implicitSingleIdentity,
+                )
+              : selectedIdentities.isEmpty &&
+                  confirmableIdentities == null &&
+                  mediaList.length == 1 &&
+                  visibleResources.length == 1;
+          final implicitlySelectedMedia = implicitSingleIdentity == null
+              ? <MediaResource>[]
+              : mediaList
+                  .where(
+                    (media) =>
+                        media.selectionIdentity == implicitSingleIdentity,
+                  )
+                  .toList();
+          final implicitlySelectedVideo = implicitlySelectedMedia
+              .where((media) => media.isVideo && media.isLikelySplitTrack)
+              .firstOrNull;
+          final implicitCompanionAudio =
+              implicitlySelectedVideo?.groupId == null
+                  ? <MediaResource>[]
+                  : mediaList
+                      .where(
+                        (media) =>
+                            media.isAudio &&
+                            media.isLikelySplitTrack &&
+                            !media.isPlaylistSegment &&
+                            media.groupId == implicitlySelectedVideo!.groupId &&
+                            !confirmableIdentities!.contains(
+                              media.selectionIdentity,
+                            ),
+                      )
+                      .toList();
           // Keep the resource scroller to two-thirds of this dialog's content
           // viewport. The title, segment toggle, and dialog actions stay fixed.
           final contentViewportHeight = MediaQuery.sizeOf(ctx).height * 0.5;
           final resourceViewportHeight = contentViewportHeight * (2 / 3);
           return AlertDialog(
+            key: const Key('catcatch_media_selection_dialog'),
             title: ConstrainedText(
               selectedIdentities.isNotEmpty
                   ? AppLocalizations.of(ctx)!.mediaSelectionCount(
@@ -81,6 +248,7 @@ extension _HomePageMediaDialogExt on _HomePageState {
                           final isSel = selectedIdentities.contains(identity);
                           final isAudio = isAudioPreviewResource(media);
                           return Card(
+                            key: ValueKey('media_selection_$identity'),
                             elevation: 0,
                             margin: const EdgeInsets.only(bottom: 6),
                             shape: RoundedRectangleBorder(
@@ -99,6 +267,26 @@ extension _HomePageMediaDialogExt on _HomePageState {
                                   if (isSel) {
                                     selectedIdentities.remove(identity);
                                   } else {
+                                    if (singleSelection) {
+                                      final selectedMedia = mediaList
+                                          .where(
+                                            (candidate) =>
+                                                selectedIdentities.contains(
+                                              candidate.selectionIdentity,
+                                            ),
+                                          )
+                                          .toList();
+                                      final completesPair =
+                                          media.isLikelySplitTrack &&
+                                              selectedMedia.length == 1 &&
+                                              selectedMedia.single.groupId ==
+                                                  media.groupId &&
+                                              selectedMedia.single.isAudio !=
+                                                  media.isAudio;
+                                      if (!completesPair) {
+                                        selectedIdentities.clear();
+                                      }
+                                    }
                                     selectedIdentities.add(identity);
                                   }
                                 });
@@ -136,59 +324,68 @@ extension _HomePageMediaDialogExt on _HomePageState {
                                         children: [
                                           Row(
                                             children: [
-                                              Container(
-                                                margin: const EdgeInsets.only(
-                                                  right: 6,
-                                                ),
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 5,
-                                                  vertical: 2,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color: media.isPlaylistSegment
-                                                      ? Colors.orange
-                                                          .withValues(
-                                                          alpha: 0.12,
-                                                        )
-                                                      : media.isPlaylist
-                                                          ? Colors.blue
-                                                              .withValues(
-                                                              alpha: 0.12,
-                                                            )
-                                                          : Colors.teal
-                                                              .withValues(
-                                                              alpha: 0.12,
-                                                            ),
-                                                  borderRadius:
-                                                      BorderRadius.circular(8),
-                                                ),
-                                                child: Text(
-                                                  media.isPlaylistSegment
-                                                      ? AppLocalizations.of(
-                                                          ctx,
-                                                        )!
-                                                          .mediaSegment
-                                                      : media.isPlaylist
-                                                          ? AppLocalizations.of(
-                                                              ctx,
-                                                            )!
-                                                              .mediaPlaylist
-                                                          : AppLocalizations.of(
-                                                              ctx,
-                                                            )!
-                                                              .mediaFullVideo,
-                                                  style: TextStyle(
-                                                    fontSize: 10,
-                                                    color: media
-                                                            .isPlaylistSegment
-                                                        ? Colors.orange.shade800
+                                              Flexible(
+                                                fit: FlexFit.loose,
+                                                child: Container(
+                                                  margin: const EdgeInsets.only(
+                                                    right: 6,
+                                                  ),
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                    horizontal: 5,
+                                                    vertical: 2,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color:
+                                                        media.isPlaylistSegment
+                                                            ? Colors.orange
+                                                                .withValues(
+                                                                alpha: 0.12,
+                                                              )
+                                                            : media.isPlaylist
+                                                                ? Colors.blue
+                                                                    .withValues(
+                                                                    alpha: 0.12,
+                                                                  )
+                                                                : Colors.teal
+                                                                    .withValues(
+                                                                    alpha: 0.12,
+                                                                  ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                      8,
+                                                    ),
+                                                  ),
+                                                  child: ConstrainedText(
+                                                    media.isPlaylistSegment
+                                                        ? AppLocalizations.of(
+                                                            ctx,
+                                                          )!
+                                                            .mediaSegment
                                                         : media.isPlaylist
-                                                            ? Colors
-                                                                .blue.shade800
-                                                            : Colors
-                                                                .teal.shade800,
-                                                    fontWeight: FontWeight.w600,
+                                                            ? AppLocalizations
+                                                                    .of(ctx)!
+                                                                .mediaPlaylist
+                                                            : AppLocalizations
+                                                                    .of(ctx)!
+                                                                .mediaFullVideo,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 10,
+                                                      color: media
+                                                              .isPlaylistSegment
+                                                          ? Colors
+                                                              .orange.shade800
+                                                          : media.isPlaylist
+                                                              ? Colors
+                                                                  .blue.shade800
+                                                              : Colors.teal
+                                                                  .shade800,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
                                                   ),
                                                 ),
                                               ),
@@ -302,22 +499,36 @@ extension _HomePageMediaDialogExt on _HomePageState {
                 ),
               ),
               FilledButton(
-                onPressed: selectedIdentities.isNotEmpty ||
-                        (mediaList.length == 1 && visibleResources.length == 1)
-                    ? () {
-                        final selectedMediaList = mediaList.length == 1
-                            ? mediaList
-                            : mediaList
-                                .where(
-                                  (m) => selectedIdentities.contains(
-                                    m.selectionIdentity,
-                                  ),
-                                )
-                                .toList();
-                        Navigator.pop(ctx);
-                        ref
-                            .read(catcatchTasksProvider.notifier)
-                            .batchSelectMedia(task.id, selectedMediaList);
+                onPressed: hasConfirmableSelection || canImplicitlyConfirmSingle
+                    ? () async {
+                        final selectedMediaList = selectedIdentities.isEmpty &&
+                                implicitSingleIdentity != null
+                            ? [
+                                ...implicitlySelectedMedia,
+                                ...implicitCompanionAudio,
+                              ]
+                            : mediaList.length == 1 &&
+                                    visibleResources.length == 1
+                                ? mediaList
+                                : mediaList
+                                    .where(
+                                      (media) => selectedIdentities.contains(
+                                        media.selectionIdentity,
+                                      ),
+                                    )
+                                    .toList();
+                        if (onConfirm != null) {
+                          if (!await onConfirm(selectedMediaList)) return;
+                          if (!ctx.mounted) return;
+                          confirmed = true;
+                          Navigator.pop(ctx);
+                        } else {
+                          confirmed = true;
+                          Navigator.pop(ctx);
+                          ref
+                              .read(catcatchTasksProvider.notifier)
+                              .batchSelectMedia(task.id, selectedMediaList);
+                        }
                       }
                     : null,
                 child: ConstrainedText(
@@ -333,6 +544,11 @@ extension _HomePageMediaDialogExt on _HomePageState {
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      if (!confirmed) {
+        _dismissedMediaSelectionDialogs.add(task.id);
+        _openMediaSelectionDialogs.remove(task.id);
+      }
+    });
   }
 }

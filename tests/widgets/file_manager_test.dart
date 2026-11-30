@@ -4,9 +4,11 @@
 //   - file_preview_test.dart
 //   - file_preview_chip_test.dart
 
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
@@ -155,10 +157,20 @@ Widget _disableTestAnimations(BuildContext context, Widget? child) =>
 Widget _buildTestApp(
   Widget body, {
   Locale locale = const Locale('zh', 'CN'),
+  ThemeData? theme,
+  double textScale = 1,
+  Key? captureKey,
 }) {
   return MaterialApp(
-    builder: _disableTestAnimations,
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        disableAnimations: true,
+        textScaler: TextScaler.linear(textScale),
+      ),
+      child: RepaintBoundary(key: captureKey, child: child!),
+    ),
     locale: locale,
+    theme: theme,
     supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(body: body),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -178,6 +190,7 @@ Widget _buildFileManagerApp({
   bool wrapInHomeStylePopScope = false,
   Locale locale = const Locale('zh', 'CN'),
   ThemeData? theme,
+  double? textScale,
 }) {
   final navKey = navigatorKey ?? GlobalKey<NavigatorState>();
 
@@ -214,7 +227,18 @@ Widget _buildFileManagerApp({
 
   return ProviderScope(
     child: MaterialApp(
-      builder: _disableTestAnimations,
+      builder: (context, child) {
+        final mediaQuery = MediaQuery.of(context);
+        return MediaQuery(
+          data: mediaQuery.copyWith(
+            disableAnimations: true,
+            textScaler: textScale == null
+                ? mediaQuery.textScaler
+                : TextScaler.linear(textScale),
+          ),
+          child: child!,
+        );
+      },
       locale: locale,
       theme: theme,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -256,6 +280,88 @@ class _HomeStylePopScopeWrapper extends ConsumerWidget {
 }
 
 void main() {
+  setUpAll(() async {
+    final flutterRoot = Platform.environment['FLUTTER_ROOT'];
+    if (flutterRoot == null) return;
+    final fontDirectory = '$flutterRoot/bin/cache/artifacts/material_fonts';
+    for (final (family, fileName) in [
+      ('Roboto', 'Roboto-Regular.ttf'),
+      ('MaterialIcons', 'MaterialIcons-Regular.otf'),
+    ]) {
+      final bytes = File('$fontDirectory/$fileName').readAsBytesSync();
+      await (FontLoader(family)
+            ..addFont(Future.value(ByteData.sublistView(bytes))))
+          .load();
+    }
+  });
+
+  testWidgets(
+      'grid tile grows for scaled folder labels without breaking file taps',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.platformDispatcher.textScaleFactorTestValue = 3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    var openedFile = false;
+    const folder =
+        'a folder name with enough words to wrap across several visible lines';
+    await tester.pumpWidget(
+      _buildFileManagerApp(
+        config: FileManagerConfig<_TestFileRecord>(
+          title: 'Files',
+          initialGridView: true,
+          fileThumbnailBuilder: (_) => const ColoredBox(
+            color: Colors.amber,
+            child: SizedBox.expand(),
+          ),
+          fileIconBuilder: (_) => const Icon(Icons.insert_drive_file),
+          onFileTap: (_) => openedFile = true,
+        ),
+        folders: const {folder},
+        manifestBridge: testManifestBridge,
+        records: [
+          _TestFileRecord(
+            id: 'grid-height-file',
+            name: 'sample',
+            format: 'txt',
+          ),
+        ],
+        locale: const Locale('en'),
+      ),
+    );
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    final folderTile = find.byKey(const Key('fm_grid_folder_$folder'));
+    final folderLabel =
+        find.descendant(of: folderTile, matching: find.byType(ConstrainedText));
+    final tileSize = tester.getSize(folderTile);
+    expect(tileSize.height, greaterThan(tileSize.width));
+    expect(
+      tileSize.height,
+      closeTo(46 + tester.getSize(folderLabel).height, 0.5),
+      reason: 'the row reserves the visible two-line label without extra space',
+    );
+    expect(
+      find.byKey(const Key('fm_grid_file_grid-height-file')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('fm_grid_file_grid-height-file')));
+    await tester.pump();
+    expect(openedFile, isTrue);
+    expect(tester.takeException(), isNull);
+
+    await tester.longPress(folderTile);
+    await tester.pump();
+    expect(
+      find.descendant(of: folderTile, matching: find.byType(Checkbox)),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   group('FileManagerView file menu', () {
     testWidgets('uses Open for the file action', (tester) async {
       var openedFile = false;
@@ -1640,6 +1746,109 @@ void main() {
     );
 
     testWidgets(
+      'long nested folder delete confirmation scrolls and preserves actions',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(320, 640));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        const folder =
+            'top-level-folder-with-a-long-name/second-level-folder-with-a-long-name/'
+            'third-level-folder-with-a-long-name/fourth-level-folder-with-a-long-name/'
+            'fifth-level-folder-with-a-long-name/sixth-level-folder-with-a-long-name/'
+            'seventh-level-folder-with-a-long-name/eighth-level-folder-with-a-long-name';
+        final folderSegments = folder.split('/');
+        final folders = <String>{};
+        var folderPrefix = '';
+        for (final segment in folderSegments) {
+          folderPrefix =
+              folderPrefix.isEmpty ? segment : '$folderPrefix/$segment';
+          folders.add(folderPrefix);
+        }
+        final deletedFolders = <String>[];
+
+        Future<void> openDeleteMenu() async {
+          var parentPath = '';
+          for (final segment
+              in folderSegments.take(folderSegments.length - 1)) {
+            parentPath = parentPath.isEmpty ? segment : '$parentPath/$segment';
+            await tester.tap(find.byKey(Key('fm_folder_$parentPath')));
+            await tester.pumpAndSettle();
+          }
+          await tester.tap(find.byKey(Key('fm_folder_popup_$folder')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('fm_folder_menu_delete')));
+          await tester.pumpAndSettle();
+        }
+
+        await tester.pumpWidget(
+          _buildTestApp(
+            buildBatchFM(
+              records: const [],
+              folders: folders,
+              onDeleteFolder: (name) async => deletedFolders.add(name),
+            ),
+            locale: const Locale('en', 'US'),
+          ),
+        );
+
+        await openDeleteMenu();
+
+        expect(tester.takeException(), isNull);
+        expect(
+            find.byKey(const Key('fm_delete_folder_dialog')), findsOneWidget);
+        expect(
+          find.byKey(const Key('fm_delete_folder_cancel_btn')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('fm_delete_folder_confirm_btn')),
+          findsOneWidget,
+        );
+        expect(find.textContaining(folder), findsOneWidget);
+        final dialogScrollable = find.descendant(
+          of: find.byKey(const Key('fm_delete_folder_dialog')),
+          matching: find.byType(Scrollable),
+        );
+        expect(dialogScrollable, findsOneWidget);
+        await tester.drag(
+          dialogScrollable,
+          const Offset(0, -400),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(deletedFolders, isEmpty);
+
+        await tester.tap(find.byKey(const Key('fm_delete_folder_cancel_btn')));
+        await tester.pumpAndSettle();
+        expect(deletedFolders, isEmpty);
+        for (final _ in folderSegments.take(folderSegments.length - 1)) {
+          await tester.tap(find.byKey(const Key('fm_back_btn')));
+          await tester.pumpAndSettle();
+        }
+
+        await tester.pumpWidget(
+          _buildTestApp(
+            buildBatchFM(
+              records: const [],
+              folders: folders,
+              onDeleteFolder: (name) async => deletedFolders.add(name),
+            ),
+            locale: const Locale('fr', 'FR'),
+            theme: ThemeData.dark(useMaterial3: true),
+          ),
+        );
+        await openDeleteMenu();
+        expect(find.textContaining(folder), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.byKey(const Key('fm_delete_folder_confirm_btn')));
+        await tester.pumpAndSettle();
+        expect(deletedFolders, [folder]);
+      },
+    );
+
+    testWidgets(
       'empty folder deletion warning pluralizes English descendant counts',
       (tester) async {
         final scenarios = [
@@ -2468,6 +2677,103 @@ void main() {
 
         expect(renamed, isEmpty);
         expect(find.text('文件名不能为空'), findsOneWidget);
+      });
+
+      testWidgets('file rename hint stays measured while the field edits', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          _buildTestApp(
+            buildBatchFM(
+              records: [_TestFileRecord(id: 'f1', name: 'one')],
+              folders: {},
+            ),
+          ),
+        );
+
+        await tester.tap(find.byKey(const Key('fm_file_popup_f1')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('重命名'));
+        await tester.pumpAndSettle();
+
+        final strings = AppLocalizations.of(
+          tester.element(find.byKey(const Key('fm_rename_file_dialog'))),
+        )!;
+        final hintFinder = find.byWidgetPredicate(
+          (widget) =>
+              widget is ConstrainedInputHint &&
+              widget.data == strings.fileManagerNewNameHint,
+        );
+        expect(hintFinder, findsOneWidget);
+        final field = find.byKey(const Key('fm_rename_file_input'));
+        final input = tester.widget<TextField>(field);
+        expect(
+          input.statesController,
+          tester.widget<ConstrainedInputHint>(hintFinder).statesController,
+        );
+        await tester.enterText(field, 'new file name');
+        expect(input.controller!.text, 'new file name');
+        expect(
+          tester
+              .widget<EditableText>(
+                find.descendant(of: field, matching: find.byType(EditableText)),
+              )
+              .controller
+              .value
+              .selection
+              .baseOffset,
+          'new file name'.length,
+        );
+      });
+
+      testWidgets('captures the localized file rename input hint', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          _buildTestApp(
+            buildBatchFM(
+              records: [_TestFileRecord(id: 'f1', name: 'one')],
+              folders: {},
+            ),
+            locale: const Locale('de', 'DE'),
+            textScale: 2,
+            theme: ThemeData.light(useMaterial3: true),
+            captureKey: const ValueKey('file-rename-hint-capture'),
+          ),
+        );
+
+        await tester.tap(find.byKey(const Key('fm_file_popup_f1')));
+        await tester.pumpAndSettle();
+        final strings = AppLocalizations.of(
+          tester.element(find.byKey(const Key('fm_file_popup_f1'))),
+        )!;
+        await tester.tap(find.text(strings.fileManagerRename));
+        await tester.pumpAndSettle();
+        final renameField = find.byKey(const Key('fm_rename_file_input'));
+        await tester.tap(renameField);
+        await tester.enterText(renameField, '');
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is ConstrainedInputHint &&
+                widget.data == strings.fileManagerNewNameHint,
+          ),
+          findsOneWidget,
+        );
+        await expectLater(
+          find.byKey(const ValueKey('file-rename-hint-capture')),
+          matchesGoldenFile(
+            '../../docs/ui-constrained-text-qa/round13-form-hints-b/file-rename-hint-de-320x640-scale2-light.png',
+          ),
+        );
       });
 
       testWidgets('file rename rejects illegal characters', (tester) async {
@@ -3672,5 +3978,80 @@ void main() {
         }
       }
     }
+  });
+
+  testWidgets('TTS format badge grows at large text scales without overlap', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 640));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    Future<void> pumpAtScale(double scale) async {
+      final config = FileManagerConfig<_TestFileRecord>(
+        title: 'TTS files',
+        allowFileIconExpansion: true,
+        fileIconBuilder: (_) => Builder(
+          builder: (context) => Container(
+            key: const Key('tts_format_badge'),
+            width: MediaQuery.textScalerOf(context)
+                .scale(24)
+                .clamp(44.0, 112.0)
+                .toDouble(),
+            constraints: const BoxConstraints(minHeight: 44),
+            margin: const EdgeInsets.all(8),
+            decoration: const BoxDecoration(
+              color: Colors.blue,
+              borderRadius: BorderRadius.all(Radius.circular(8)),
+            ),
+            child: const Center(
+              child: Text(
+                'FLAC',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+        ),
+        onFileTap: (_) {},
+      );
+      await tester.pumpWidget(
+        _buildFileManagerApp(
+          config: config,
+          folders: const {},
+          manifestBridge: testManifestBridge,
+          records: [_TestFileRecord(id: 'tts-record', format: 'flac')],
+          textScale: scale,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    await pumpAtScale(1);
+    final badgeDecoration = find.descendant(
+      of: find.byKey(const Key('tts_format_badge')),
+      matching: find.byType(DecoratedBox),
+    );
+    expect(
+      tester.getSize(badgeDecoration),
+      const Size(44, 44),
+    );
+
+    await pumpAtScale(4);
+    final badge = find.descendant(
+      of: find.byKey(const Key('tts_format_badge')),
+      matching: find.byType(DecoratedBox),
+    );
+    final fileName = find.text('test.flac');
+    expect(find.text('FLAC'), findsOneWidget);
+    expect(tester.getSize(badge).width, greaterThan(44));
+    expect(tester.getSize(badge).height, greaterThan(44));
+    expect(tester.getRect(badge).overlaps(tester.getRect(fileName)), isFalse);
+    expect(
+      tester.getRect(badge).right,
+      lessThanOrEqualTo(tester.getRect(fileName).left),
+    );
+    final menu = find.byKey(const Key('fm_file_popup_tts-record'));
+    expect(tester.getRect(badge).overlaps(tester.getRect(menu)), isFalse);
   });
 }

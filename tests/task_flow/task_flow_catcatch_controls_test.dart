@@ -37,6 +37,7 @@ class _Downloads extends CatCatchNotifier {
   final selected = <MediaResource>[];
   final batches = <List<MediaResource>>[];
   String? mergeAudio;
+  String? batchMergeAudio;
   int confirmations = 0;
   int rawSaves = 0;
   _Downloads(super.ref);
@@ -49,8 +50,10 @@ class _Downloads extends CatCatchNotifier {
 
   @override
   void batchSelectMedia(String id, List<MediaResource> media,
-          {String? mergeAudioUrl}) =>
-      batches.add(media);
+      {String? mergeAudioUrl}) {
+    batches.add(media);
+    batchMergeAudio = mergeAudioUrl;
+  }
 
   @override
   void confirmAndContinue(String id) => confirmations++;
@@ -59,8 +62,15 @@ class _Downloads extends CatCatchNotifier {
   void skipConversion(String id) => rawSaves++;
 }
 
-Future<_Downloads> _pump(WidgetTester tester, CatCatchTask task,
-    {bool flowManaged = true}) async {
+Future<_Downloads> _pump(
+  WidgetTester tester,
+  CatCatchTask task, {
+  bool flowManaged = true,
+  double textScale = 1,
+  bool darkTheme = false,
+  bool disableAnimations = false,
+  bool tickerEnabled = true,
+}) async {
   late _Downloads downloads;
   final actions = _FlowActions(() => downloads);
   await tester.pumpWidget(ProviderScope(
@@ -77,6 +87,16 @@ Future<_Downloads> _pump(WidgetTester tester, CatCatchTask task,
           locale: const Locale('zh', 'CN'),
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
+          theme: darkTheme
+              ? ThemeData.dark(useMaterial3: true)
+              : ThemeData.light(useMaterial3: true),
+          builder: (context, child) => TickerMode(
+              enabled: tickerEnabled,
+              child: MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                      textScaler: TextScaler.linear(textScale),
+                      disableAnimations: disableAnimations),
+                  child: child!)),
           home: Scaffold(
               body: SingleChildScrollView(
             child: Consumer(
@@ -90,7 +110,8 @@ Future<_Downloads> _pump(WidgetTester tester, CatCatchTask task,
 }
 
 Future<void> _pumpInShortTaskListViewport(
-    WidgetTester tester, CatCatchTask task) async {
+    WidgetTester tester, CatCatchTask task,
+    {double height = 300}) async {
   await tester.pumpWidget(ProviderScope(
       key: UniqueKey(),
       overrides: [
@@ -107,7 +128,7 @@ Future<void> _pumpInShortTaskListViewport(
             alignment: Alignment.topCenter,
             child: SizedBox(
               key: const Key('task_list_main_viewport'),
-              height: 300,
+              height: height,
               child: LayoutBuilder(
                 builder: (context, constraints) => ListView(
                   children: [
@@ -137,6 +158,132 @@ CatCatchTask _task(List<MediaResource> media, {bool confirmation = false}) =>
 void main() {
   const one = MediaResource(url: 'https://x/one.mp4', name: 'one', ext: 'mp4');
   const two = MediaResource(url: 'https://x/two.mp4', name: 'two', ext: 'mp4');
+  testWidgets('100 percent progress label stays on one line at 3x scale',
+      (tester) async {
+    tester.view.physicalSize = const Size(960, 1920);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await _pump(tester, _task([]).copyWith(progress: 100), textScale: 3);
+
+    final progressLabel = find.text('100%').last;
+    final progressSlot = find
+        .ancestor(
+          of: progressLabel,
+          matching: find.byType(AnimatedSize),
+        )
+        .first;
+    final naturalLabel = TextPainter(
+      text: const TextSpan(
+        text: '100%',
+        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: const TextScaler.linear(3),
+    )..layout();
+    expect(naturalLabel.computeLineMetrics(), hasLength(1));
+    expect(tester.getSize(progressSlot).width,
+        closeTo(42 + naturalLabel.width, 0.01));
+
+    final title = find.byKey(const ValueKey('catcatch_task_title_download'));
+    final row = find.ancestor(of: title, matching: find.byType(Row)).first;
+    final expectedTitleWidth = tester.getSize(row).width -
+        36 - // Running status icon and its gap.
+        8 - // Gap between the title and progress indicator.
+        tester.getSize(progressSlot).width -
+        28; // Gap and trailing expand icon.
+    expect(tester.getSize(title).width, closeTo(expectedTitleWidth, 0.01));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'progress labels fit their measured slot across values and themes',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    for (final textScale in [1.0, 3.0]) {
+      for (final darkTheme in [false, true]) {
+        for (final progress in [0, 45, 99, 100]) {
+          await _pump(
+            tester,
+            _task([]).copyWith(progress: progress),
+            textScale: textScale,
+            darkTheme: darkTheme,
+          );
+
+          final progressLabel = find.text('$progress%').last;
+          final progressSlot = find
+              .ancestor(
+                of: progressLabel,
+                matching: find.byType(AnimatedSize),
+              )
+              .first;
+          final naturalLabel = TextPainter(
+            text: TextSpan(
+              text: '$progress%',
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            textDirection: TextDirection.ltr,
+            textScaler: TextScaler.linear(textScale),
+          )..layout();
+          final slotSize = tester.getSize(progressSlot);
+          final ringSize = tester.getSize(
+            find.descendant(
+              of: progressSlot,
+              matching: find.byType(CircularProgressIndicator),
+            ),
+          );
+
+          expect(naturalLabel.computeLineMetrics(), hasLength(1));
+          expect(slotSize.width, greaterThanOrEqualTo(naturalLabel.width));
+          expect(slotSize.height, greaterThanOrEqualTo(naturalLabel.height));
+          if (textScale == 1) expect(slotSize, const Size(40, 40));
+          if (textScale == 3) {
+            expect(
+              slotSize.width,
+              closeTo(42 + naturalLabel.width, 0.01),
+            );
+          }
+          expect(ringSize, const Size(40, 40));
+          expect(
+            tester.getSemantics(progressLabel).label,
+            contains('$progress%'),
+          );
+          expect(find.byIcon(Icons.expand_more), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        }
+      }
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('progress slot resizing follows reduced-motion and TickerMode',
+      (tester) async {
+    for (final settings in [(true, true), (false, false)]) {
+      await _pump(
+        tester,
+        _task([]).copyWith(progress: 100),
+        textScale: 3,
+        disableAnimations: settings.$1,
+        tickerEnabled: settings.$2,
+      );
+
+      final progressLabel = find.text('100%').last;
+      final animatedSize = tester.widget<AnimatedSize>(
+        find
+            .ancestor(
+              of: progressLabel,
+              matching: find.byType(AnimatedSize),
+            )
+            .first,
+      );
+      expect(animatedSize.duration, Duration.zero);
+    }
+  });
+
   testWidgets('resource selection is titled with the source page title',
       (tester) async {
     final task = _task([one]).copyWith(
@@ -227,6 +374,67 @@ void main() {
     expect(downloads.batches, [
       [first, duplicate]
     ]);
+  });
+
+  testWidgets('non-flow merge submits video first when audio is detected first',
+      (tester) async {
+    const audio = MediaResource(
+      url: 'https://x/audio.m4a',
+      name: 'audio',
+      ext: 'm4a',
+      groupId: 'split',
+      isLikelySplitTrack: true,
+    );
+    const video = MediaResource(
+      url: 'https://x/video.mp4',
+      name: 'video',
+      ext: 'mp4',
+      groupId: 'split',
+      isLikelySplitTrack: true,
+    );
+    final downloads = await _pump(
+      tester,
+      _task([audio, video]),
+      flowManaged: false,
+    );
+
+    await tester.drag(
+      find.byKey(const Key('catcatch_resource_scroll_view')),
+      const Offset(0, -300),
+    );
+    await tester.pump();
+    final merge = find.text('合并音视频');
+    await tester.tap(merge);
+    await tester.pump();
+    final submit = find.textContaining('下载选中的');
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pump();
+
+    expect(downloads.batches.single, [video, audio]);
+    expect(downloads.batchMergeAudio, audio.url);
+
+    await tester.drag(
+      find.byKey(const Key('catcatch_resource_scroll_view')),
+      const Offset(0, 300),
+    );
+    await tester.pump();
+    await tester.tap(find.text('video.mp4'));
+    await tester.pump();
+    await tester.drag(
+      find.byKey(const Key('catcatch_resource_scroll_view')),
+      const Offset(0, -300),
+    );
+    await tester.pump();
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pump();
+
+    expect(downloads.batches, [
+      [video, audio],
+      [audio],
+    ]);
+    expect(downloads.batchMergeAudio, isNull);
   });
 
   testWidgets('flow candidate filtering and handoff distinguish byte ranges',
@@ -321,14 +529,12 @@ void main() {
     await _pump(tester, task);
     await tester.tap(find.text(StepType.fetching.label));
     await tester.pump();
+    final scrollView = find.byKey(const Key('catcatch_resource_scroll_view'));
     await tester.ensureVisible(find.byKey(const Key('m3u8_segments_toggle')));
     await tester.tap(find.byKey(const Key('m3u8_segments_toggle')));
     await tester.pump();
 
-    final details = find.textContaining('expanded task detail');
-    await tester.ensureVisible(details);
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.drag(details, const Offset(0, -500));
+    await tester.drag(scrollView, const Offset(0, -500));
     await tester.pump(const Duration(milliseconds: 100));
 
     final toggle = find.byKey(const Key('m3u8_segments_toggle'));
@@ -342,7 +548,7 @@ void main() {
   });
 
   testWidgets(
-      'resource viewport is capped by a short task-list viewport, not the screen',
+      'one resource keeps the selection viewport compact and action reachable',
       (tester) async {
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1;
@@ -353,6 +559,7 @@ void main() {
       tester,
       _task([one])
           .copyWith(steps: [StepStatus.running(StepType.userSelecting)]),
+      height: 640,
     );
 
     final taskListViewport =
@@ -361,12 +568,13 @@ void main() {
         .getRect(find.byKey(const Key('catcatch_task_resource_viewport')));
     expect(
       resourceViewport.height,
-      lessThanOrEqualTo(taskListViewport.height * 2 / 3),
+      lessThan(taskListViewport.height * 2 / 3 - 40),
     );
+    expect(find.text('请选择要下载的资源').hitTestable(), findsOneWidget);
   });
 
   testWidgets(
-      'media action stays reachable while the resource list scrolls within its cap',
+      'resource rows stay lazy on the selection scroll owner while action stays reachable',
       (tester) async {
     final media = List.generate(
       60,
@@ -376,25 +584,31 @@ void main() {
         ext: 'mp4',
       ),
     );
-    final task = _task(media).copyWith(steps: [
-      StepStatus.done(
-        StepType.fetching,
-        detail: List.filled(80, 'expanded task detail').join(' '),
-      ),
-      StepStatus.running(StepType.userSelecting),
-    ]);
+    final task = _task(media);
     await _pump(tester, task);
-    await tester.tap(find.text(StepType.fetching.label));
-    await tester.pump();
 
     final action = find.text('请选择要下载的资源');
     final actionRect = tester.getRect(action);
-    final listRect =
-        tester.getRect(find.byKey(const Key('catcatch_resource_list')));
+    final scrollViewFinder =
+        find.byKey(const Key('catcatch_resource_scroll_view'));
+    final scrollViewRect = tester.getRect(scrollViewFinder);
+    final resourceViewport = tester
+        .getRect(find.byKey(const Key('catcatch_task_resource_viewport')));
     final screenHeight =
         tester.view.physicalSize.height / tester.view.devicePixelRatio;
     expect(actionRect.bottom, lessThanOrEqualTo(screenHeight));
-    expect(listRect.height, lessThanOrEqualTo(screenHeight * 2 / 3));
+    expect(resourceViewport.height, lessThanOrEqualTo(screenHeight * 2 / 3));
+    expect(scrollViewRect.height, lessThanOrEqualTo(screenHeight * 2 / 3));
+    expect(
+        tester.widget<CustomScrollView>(scrollViewFinder).shrinkWrap, isTrue);
+    expect(find.text('resource-0.mp4').hitTestable(), findsOneWidget);
+    expect(find.text('resource-59.mp4'), findsNothing);
+    await tester.drag(scrollViewFinder, const Offset(0, -500));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('resource-0.mp4').hitTestable(), findsNothing);
+    expect(find.text('resource-8.mp4').hitTestable(), findsOneWidget);
+    expect(find.text('resource-59.mp4'), findsNothing);
+    expect(action.hitTestable(), findsOneWidget);
   });
 
   testWidgets(
@@ -471,7 +685,9 @@ void main() {
         groupId: 'group',
         isLikelySplitTrack: true);
     final downloads = await _pump(tester, _task([video, audio]));
-    await tester.ensureVisible(find.text('合并音视频'));
+    final scrollView = find.byKey(const Key('catcatch_resource_scroll_view'));
+    await tester.drag(scrollView, const Offset(0, -500));
+    await tester.pump(const Duration(milliseconds: 100));
     await tester.tap(find.text('合并音视频'));
     await tester.pump();
     final submit = find.textContaining('下载选中的');

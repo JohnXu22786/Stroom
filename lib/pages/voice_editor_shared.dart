@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
@@ -48,7 +50,7 @@ class DuplicateResolveDialogState extends State<DuplicateResolveDialog> {
 
     final newIdToFirst = <String, int>{};
     for (int i = 0; i < _working.length; i++) {
-      newIdToFirst[_working[i].id.trim()] = i;
+      newIdToFirst.putIfAbsent(_working[i].id.trim(), () => i);
     }
     _idToFirstIdx = newIdToFirst;
 
@@ -74,7 +76,7 @@ class DuplicateResolveDialogState extends State<DuplicateResolveDialog> {
 
     final newIdToFirst = <String, int>{};
     for (int i = 0; i < _working.length; i++) {
-      newIdToFirst[_working[i].id.trim()] = i;
+      newIdToFirst.putIfAbsent(_working[i].id.trim(), () => i);
     }
     _idToFirstIdx = newIdToFirst;
 
@@ -115,27 +117,73 @@ class DuplicateResolveDialogState extends State<DuplicateResolveDialog> {
                 itemBuilder: (context, i) {
                   final dupIdx = _pending[i];
                   final entry = _working[dupIdx];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 28,
-                          child: Text(
-                            '${i + 1}.',
-                            style: const TextStyle(fontSize: 14),
-                          ),
+                  final indexText = '${i + 1}.';
+                  final theme = Theme.of(context);
+                  final buttonStyle = TextButtonTheme.of(context).style;
+                  final buttonStates = const <WidgetState>{};
+                  final buttonTextStyle =
+                      buttonStyle?.textStyle?.resolve(buttonStates) ??
+                          theme.textTheme.labelLarge ??
+                          const TextStyle(fontSize: 14);
+                  final buttonPadding =
+                      buttonStyle?.padding?.resolve(buttonStates) ??
+                          const EdgeInsets.symmetric(horizontal: 16);
+                  final buttonMinWidth =
+                      buttonStyle?.minimumSize?.resolve(buttonStates)?.width ??
+                          64;
+                  final textScaler = MediaQuery.textScalerOf(context);
+                  double buttonWidth(String label) {
+                    final painter = TextPainter(
+                      text: TextSpan(text: label, style: buttonTextStyle),
+                      textDirection: Directionality.of(context),
+                      textScaler: textScaler,
+                    )..layout();
+                    return math.max(
+                      buttonMinWidth,
+                      painter.width + buttonPadding.horizontal,
+                    );
+                  }
+
+                  final indexPainter = TextPainter(
+                    text: TextSpan(
+                      text: indexText,
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                    textDirection: Directionality.of(context),
+                    textScaler: textScaler,
+                  )..layout();
+                  final minInlineWidth = math.max(28, indexPainter.width) +
+                      buttonWidth(l10n.update) +
+                      buttonWidth(l10n.skip) +
+                      8 +
+                      48;
+
+                  Widget indexLabel() => ConstrainedBox(
+                        constraints: const BoxConstraints(minWidth: 28),
+                        child: Text(
+                          indexText,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: const TextStyle(fontSize: 14),
                         ),
-                        Expanded(
-                          child: Text(
-                            entry.id,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14,
-                            ),
-                          ),
+                      );
+
+                  Widget voiceIdLabel() => Text(
+                        entry.id,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
                         ),
-                        TextButton(
+                      );
+
+                  Widget updateButton({double? width}) => SizedBox(
+                        width: width ?? buttonWidth(l10n.update),
+                        child: TextButton(
+                          style: width == null
+                              ? null
+                              : TextButton.styleFrom(
+                                  alignment: AlignmentDirectional.centerEnd,
+                                ),
                           onPressed: () => _handleUpdate(i),
                           child: ConstrainedText(
                             l10n.update,
@@ -143,8 +191,16 @@ class DuplicateResolveDialogState extends State<DuplicateResolveDialog> {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        const SizedBox(width: 4),
-                        TextButton(
+                      );
+
+                  Widget skipButton({double? width}) => SizedBox(
+                        width: width ?? buttonWidth(l10n.skip),
+                        child: TextButton(
+                          style: width == null
+                              ? null
+                              : TextButton.styleFrom(
+                                  alignment: AlignmentDirectional.centerEnd,
+                                ),
                           onPressed: () => _handleSkip(i),
                           child: ConstrainedText(
                             l10n.skip,
@@ -152,7 +208,56 @@ class DuplicateResolveDialogState extends State<DuplicateResolveDialog> {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                      ],
+                      );
+
+                  Widget actionButtons() => Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          updateButton(),
+                          const SizedBox(width: 4),
+                          skipButton(),
+                        ],
+                      );
+
+                  Widget stackedActionButtons(double availableWidth) => Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            updateButton(width: availableWidth),
+                            skipButton(width: availableWidth),
+                          ],
+                        ),
+                      );
+
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        if (constraints.maxWidth < minInlineWidth) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  indexLabel(),
+                                  const SizedBox(width: 4),
+                                  Expanded(child: voiceIdLabel()),
+                                ],
+                              ),
+                              stackedActionButtons(constraints.maxWidth),
+                            ],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            indexLabel(),
+                            Expanded(child: voiceIdLabel()),
+                            actionButtons(),
+                          ],
+                        );
+                      },
                     ),
                   );
                 },

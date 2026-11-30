@@ -196,6 +196,9 @@ class Conversation {
   /// 该对话记录模型的供应商名称（绝对身份的一部分）。
   String? lastUsedProviderName;
 
+  /// Stable provider configuration selected for the most recent model use.
+  String? lastUsedProviderConfigId;
+
   /// Most recently read assistant message, used to keep conversation previews
   /// unread only until the user opens that conversation.
   String? lastReadMessageId;
@@ -290,6 +293,7 @@ class Conversation {
     this.lastUsedModelName,
     this.lastUsedModelId,
     this.lastUsedProviderName,
+    this.lastUsedProviderConfigId,
     this.lastReadMessageId,
     this.isManuallyUnread = false,
     this.lastInputTokens,
@@ -344,6 +348,9 @@ class Conversation {
       'lastUsedModelId': lastUsedModelId,
     if (lastUsedProviderName != null && lastUsedProviderName!.isNotEmpty)
       'lastUsedProviderName': lastUsedProviderName,
+    if (lastUsedProviderConfigId != null &&
+        lastUsedProviderConfigId!.isNotEmpty)
+      'lastUsedProviderConfigId': lastUsedProviderConfigId,
     if (lastReadMessageId != null) 'lastReadMessageId': lastReadMessageId,
     if (isManuallyUnread) 'isManuallyUnread': true,
     if (lastInputTokens != null) 'lastInputTokens': lastInputTokens,
@@ -379,6 +386,7 @@ class Conversation {
       'lastUsedModelName',
       'lastUsedModelId',
       'lastUsedProviderName',
+      'lastUsedProviderConfigId',
       'lastReadMessageId',
       'isManuallyUnread',
       'lastInputTokens',
@@ -483,6 +491,7 @@ class Conversation {
     final lastUsedModel = lastUsedRaw is String ? lastUsedRaw : null;
     final lastUsedIdRaw = map['lastUsedModelId'];
     final lastUsedProviderRaw = map['lastUsedProviderName'];
+    final lastUsedProviderConfigRaw = map['lastUsedProviderConfigId'];
     final lastReadMessageIdRaw = map['lastReadMessageId'];
     final isManuallyUnreadRaw = map['isManuallyUnread'];
     var lastReadMessageId = lastReadMessageIdRaw is String
@@ -560,6 +569,9 @@ class Conversation {
       lastUsedModelId: lastUsedIdRaw is String ? lastUsedIdRaw : null,
       lastUsedProviderName: lastUsedProviderRaw is String
           ? lastUsedProviderRaw
+          : null,
+      lastUsedProviderConfigId: lastUsedProviderConfigRaw is String
+          ? lastUsedProviderConfigRaw
           : null,
       lastReadMessageId: lastReadMessageId,
       isManuallyUnread: isManuallyUnreadRaw is bool && isManuallyUnreadRaw,

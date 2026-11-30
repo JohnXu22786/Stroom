@@ -13,6 +13,7 @@ import 'package:stroom/pages/llm_model_config_page.dart';
 import 'package:stroom/pages/ocr_model_config_page.dart';
 import 'package:stroom/pages/simple_model_config_page.dart';
 import 'package:stroom/pages/model_config_page.dart';
+import 'package:stroom/widgets/constrained_text.dart';
 
 /// Helper to create a test ProviderEntry with one config
 ProviderEntry _createTestEntry({
@@ -76,8 +77,13 @@ extension on WidgetTester {
     int configIndex = 0,
     String entryType = 'llm',
     String entryName = 'LLM供应商',
+    String host = 'https://api.test.com',
+    ThemeData? theme,
     List<ModelConfig> models = const [],
     Map<String, dynamic> typeConfig = const {},
+    Locale locale = const Locale('zh', 'CN'),
+    double textScale = 1,
+    bool disableAnimations = false,
   }) {
     return pumpWidget(
       ProviderScope(
@@ -86,9 +92,12 @@ extension on WidgetTester {
             (ref) => ProviderEntriesNotifierFake(
               type: entryType,
               name: entryName,
-              entries: models.isNotEmpty || typeConfig.isNotEmpty
+              entries: models.isNotEmpty ||
+                      typeConfig.isNotEmpty ||
+                      host != 'https://api.test.com'
                   ? [
                       _createTestEntry(
+                        host: host,
                         type: entryType,
                         name: entryName,
                         models: models,
@@ -100,9 +109,17 @@ extension on WidgetTester {
           ),
         ],
         child: MaterialApp(
-          locale: const Locale('zh', 'CN'),
+          theme: theme,
+          locale: locale,
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+              disableAnimations: disableAnimations,
+            ),
+            child: child!,
+          ),
           home: ProviderConfigDetailPage(
             entryId: 'test_entry_id',
             configIndex: configIndex,
@@ -117,8 +134,24 @@ extension on WidgetTester {
 List<String> modelTileTitles(WidgetTester tester) {
   return tester
       .widgetList<ListTile>(find.byType(ListTile))
-      .map((t) => (t.title as Text?)?.data ?? '')
+      .map((t) {
+        final title = t.title;
+        if (title is Tooltip && title.child is ConstrainedText) {
+          return (title.child as ConstrainedText).data;
+        }
+        if (title is ConstrainedText) return title.data;
+        if (title is Text) return title.data ?? '';
+        return '';
+      })
       .where((s) => s.isNotEmpty)
+      .toList();
+}
+
+List<String> modelTileIds(WidgetTester tester) {
+  return tester
+      .widgetList<ListTile>(find.byType(ListTile))
+      .map((tile) => (tile.subtitle as Tooltip).message)
+      .map((subtitle) => subtitle?.split('：').last ?? '')
       .toList();
 }
 
@@ -143,7 +176,218 @@ void main() {
     registerBuiltinProviderTypes();
   });
 
+  group('provider model tile labels', () {
+    const modelName = 'Very long model name for a provider configuration tile';
+    const modelId =
+        'provider-model-id-with-a-very-long-unbroken-identifier-123456789';
+
+    testWidgets('narrow scaled tile reveals clipped model name and ID', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpDetailPage(
+        locale: const Locale('de', 'DE'),
+        textScale: 1.8,
+        models: [ModelConfig(name: modelName, modelId: modelId)],
+      );
+      await tester.pump();
+
+      final tile = tester.widget<ListTile>(find.byType(ListTile).last);
+      final pageContext = tester.element(find.byType(ProviderConfigDetailPage));
+      final expectedId =
+          AppLocalizations.of(pageContext)!.providerModelId(modelId);
+      expect(tile.title, isA<Tooltip>());
+      expect(tile.subtitle, isA<Tooltip>());
+      expect((tile.title as Tooltip).child, isA<ConstrainedText>());
+      expect((tile.subtitle as Tooltip).child, isA<ConstrainedText>());
+      final nameFinder = find.byWidgetPredicate(
+        (widget) => widget is ConstrainedText && widget.data == modelName,
+      );
+      final idFinder = find.byWidgetPredicate(
+        (widget) => widget is ConstrainedText && widget.data == expectedId,
+      );
+      final name = tester.widget<ConstrainedText>(nameFinder);
+      final id = tester.widget<ConstrainedText>(idFinder);
+      expect(name.maxLines, 1);
+      expect(id.maxLines, 1);
+      expect(
+        tester.getSize(find.text(modelName)).width,
+        greaterThan(tester.getSize(nameFinder).width),
+      );
+      expect(
+        tester.getSize(find.text(expectedId)).width,
+        greaterThan(tester.getSize(idFinder).width),
+      );
+      expect(find.byIcon(Icons.delete), findsOneWidget);
+      expect(find.byIcon(Icons.drag_handle), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('fitting tile labels preserve the full values and controls', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1000, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpDetailPage(
+        locale: const Locale('en'),
+        models: [ModelConfig(name: 'Model name', modelId: 'model-id')],
+      );
+      await tester.pump();
+
+      final tile = tester.widget<ListTile>(find.byType(ListTile).last);
+      expect(tile.title, isA<Tooltip>());
+      expect(tile.subtitle, isA<Tooltip>());
+      expect((tile.title as Tooltip).child, isA<ConstrainedText>());
+      expect((tile.subtitle as Tooltip).child, isA<ConstrainedText>());
+      expect(find.text('Model name'), findsOneWidget);
+      final pageContext = tester.element(find.byType(ProviderConfigDetailPage));
+      final expectedId =
+          AppLocalizations.of(pageContext)!.providerModelId('model-id');
+      expect(find.text(expectedId), findsOneWidget);
+      final nameFinder = find.byWidgetPredicate(
+        (widget) => widget is ConstrainedText && widget.data == 'Model name',
+      );
+      final idFinder = find.byWidgetPredicate(
+        (widget) => widget is ConstrainedText && widget.data == expectedId,
+      );
+      expect(
+        tester.getSize(find.text('Model name')).width,
+        lessThanOrEqualTo(tester.getSize(nameFinder).width),
+      );
+      expect(
+        tester.getSize(find.text(expectedId)).width,
+        lessThanOrEqualTo(tester.getSize(idFinder).width),
+      );
+      expect(find.byIcon(Icons.delete), findsOneWidget);
+      expect(find.byIcon(Icons.drag_handle), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('reduced motion exposes full values through tooltips', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpDetailPage(
+        locale: const Locale('de', 'DE'),
+        textScale: 1.8,
+        disableAnimations: true,
+        models: [ModelConfig(name: modelName, modelId: modelId)],
+      );
+      await tester.pump();
+
+      final pageContext = tester.element(find.byType(ProviderConfigDetailPage));
+      final expectedId =
+          AppLocalizations.of(pageContext)!.providerModelId(modelId);
+      expect(MediaQuery.disableAnimationsOf(pageContext), isTrue);
+      expect(find.byTooltip(modelName), findsOneWidget);
+      expect(find.byTooltip(expectedId), findsOneWidget);
+
+      await tester.longPress(find.text(modelName));
+      await tester.pumpAndSettle();
+      expect(find.text(modelName), findsNWidgets(2));
+
+      await tester.pump(const Duration(seconds: 3));
+      await tester.longPress(find.text(expectedId));
+      await tester.pumpAndSettle();
+      expect(find.text(expectedId), findsNWidgets(2));
+      expect(find.byIcon(Icons.delete), findsOneWidget);
+      expect(find.byIcon(Icons.drag_handle), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('Display mode (existing config)', () {
+    testWidgets('provider host uses the shared clipped-label behavior', (
+      tester,
+    ) async {
+      const host =
+          'https://provider.example.com/with/a/very/long/path/that/exceeds/the/header';
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpDetailPage(host: host);
+
+      final hostFinder = find.byWidgetPredicate(
+        (widget) => widget is ConstrainedText && widget.data == host,
+      );
+      expect(hostFinder, findsOneWidget);
+      final hostLabel = tester.widget<ConstrainedText>(hostFinder);
+      expect(hostLabel.data, host);
+      expect(hostLabel.maxLines, 1);
+      expect(hostLabel.style?.fontSize, 12);
+      expect(
+        hostLabel.style?.color,
+        Theme.of(
+          tester.element(find.byType(ProviderConfigDetailPage)),
+        ).colorScheme.onSurfaceVariant,
+      );
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(ProviderConfigDetailPage)),
+      )!;
+      await tester.tap(find.byTooltip(l10n.providerEditSettings));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final hostField = find.byType(TextField).at(1);
+      expect(tester.widget<TextField>(hostField).controller!.text, host);
+
+      const editedHost = 'https://provider.example.com/edited';
+      await tester.enterText(hostField, editedHost);
+      await tester.tap(find.text(l10n.mermaidSaveButton).last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is ConstrainedText && widget.data == editedHost,
+        ),
+        findsOneWidget,
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ProviderConfigDetailPage)),
+      );
+      expect(
+        container
+            .read(providerEntriesProvider)
+            .entries
+            .single
+            .configs
+            .single
+            .host,
+        editedHost,
+      );
+
+      await tester.pumpDetailPage(
+        host: editedHost,
+        theme: ThemeData.dark(),
+      );
+      final darkHostFinder = find.byWidgetPredicate(
+        (widget) => widget is ConstrainedText && widget.data == editedHost,
+      );
+      expect(darkHostFinder, findsOneWidget);
+      expect(
+        tester.widget<ConstrainedText>(darkHostFinder).style?.color,
+        Theme.of(
+          tester.element(find.byType(ProviderConfigDetailPage)),
+        ).colorScheme.onSurfaceVariant,
+      );
+    });
+
     testWidgets('shows provider card and model list, no edit button', (
       tester,
     ) async {
@@ -595,6 +839,63 @@ void main() {
       expect(modelTileTitles(tester), ['model-2', 'model-1']);
     });
 
+    testWidgets('duplicate-name reorder persists the model identity order', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'model_order': [
+          'Other | TestProvider',
+          'Shared | TestProvider',
+          'Shared | TestProvider',
+        ],
+        'model_order_identities': [
+          '["TestProvider","id-c"]',
+          '["TestProvider","id-a"]',
+          '["TestProvider","id-b"]',
+        ],
+      });
+      await tester.pumpDetailPage(
+        models: [
+          ModelConfig(name: 'Shared', modelId: 'id-a'),
+          ModelConfig(name: 'Other', modelId: 'id-b'),
+          ModelConfig(name: 'Shared', modelId: 'id-c'),
+        ],
+      );
+      await tester.pumpAndSettle();
+
+      expect(modelTileTitles(tester), ['Shared', 'Shared', 'Other']);
+      expect(modelTileIds(tester), ['id-c', 'id-a', 'id-b']);
+      var listView = tester.widget<ReorderableListView>(
+        find.byType(ReorderableListView),
+      );
+      listView.onReorderItem?.call(2, 0);
+      await tester.pumpAndSettle();
+      listView = tester.widget<ReorderableListView>(
+        find.byType(ReorderableListView),
+      );
+      listView.onReorderItem?.call(1, 2);
+      await tester.pumpAndSettle();
+
+      // Duplicate labels cannot describe the saved identity order.
+      expect(modelTileTitles(tester), ['Other', 'Shared', 'Shared']);
+      expect(modelTileIds(tester), ['id-b', 'id-a', 'id-c']);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getStringList('model_order'), [
+        'Other | TestProvider',
+        'Shared | TestProvider',
+        'Shared | TestProvider',
+      ]);
+      final identities = prefs
+          .getStringList('model_order_identities')!
+          .map((identity) => jsonDecode(identity) as List<dynamic>)
+          .toList();
+      expect(identities.map((identity) => identity.skip(1).toList()), [
+        ['TestProvider', 'id-b'],
+        ['TestProvider', 'id-a'],
+        ['TestProvider', 'id-c'],
+      ]);
+    });
+
     testWidgets('non-llm pages keep the plain non-reorderable model list', (
       tester,
     ) async {
@@ -618,6 +919,12 @@ void main() {
           'B1 | ProviderB',
           'A2 | ProviderA',
           'B2 | ProviderB',
+        ],
+        'model_order_identities': [
+          '["ProviderA","a1"]',
+          '["ProviderB","b1"]',
+          '["ProviderA","a2"]',
+          '["ProviderB","b2"]',
         ],
       });
       final entry = ProviderEntry(
@@ -687,6 +994,18 @@ void main() {
         'A1 | ProviderA',
         'B2 | ProviderB',
       ]);
+      final identities = prefs
+          .getStringList('model_order_identities')!
+          .map((identity) => jsonDecode(identity) as List<dynamic>)
+          .toList();
+      expect(identities.map((identity) => identity.skip(1).toList()), [
+        ['ProviderA', 'a2'],
+        ['ProviderB', 'b1'],
+        ['ProviderA', 'a1'],
+        ['ProviderB', 'b2'],
+      ]);
+      expect(
+          identities.map((identity) => identity.first).toSet(), hasLength(2));
     });
 
     testWidgets('delete after reorder removes the right stored model', (

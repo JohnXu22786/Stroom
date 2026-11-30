@@ -177,11 +177,6 @@ class _DraggableFloatingPanelState extends State<DraggableFloatingPanel> {
     }
   }
 
-  String _shortUrl(String url, {int maxLen = 45}) {
-    if (url.length <= maxLen) return url;
-    return '${url.substring(0, maxLen ~/ 2)}...${url.substring(url.length - maxLen ~/ 4)}';
-  }
-
   @override
   Widget build(BuildContext context) {
     if (!widget.visible) return const SizedBox.shrink();
@@ -236,15 +231,19 @@ class _DraggableFloatingPanelState extends State<DraggableFloatingPanel> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      '猫抓嗅探',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: colorScheme.onPrimaryContainer,
+                    Expanded(
+                      child: ConstrainedText(
+                        '猫抓嗅探',
+                        semanticsLabel: '猫抓嗅探',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: colorScheme.onPrimaryContainer,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    const Spacer(),
                     // Count badge
                     if (widget.detectedUrls.isNotEmpty)
                       Container(
@@ -389,7 +388,8 @@ class _DraggableFloatingPanelState extends State<DraggableFloatingPanel> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       ConstrainedText(
-                        _shortUrl(url),
+                        url,
+                        semanticsLabel: url,
                         style: TextStyle(
                           fontSize: 11,
                           color: isSelected
@@ -457,8 +457,8 @@ class _DraggableFloatingPanelState extends State<DraggableFloatingPanel> {
             ),
           ),
           const SizedBox(width: 8),
-          SizedBox(
-            height: 28,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 28),
             child: FilledButton.icon(
               onPressed: hasSelection && widget.confirmEnabled
                   ? () {
@@ -477,6 +477,7 @@ class _DraggableFloatingPanelState extends State<DraggableFloatingPanel> {
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
             ),
           ),

@@ -11,8 +11,8 @@ import '../../widgets/constrained_text.dart';
 // 识别指令管理对话框 — 在 OCR 页面统一设置通用识别指令
 // ============================================================================
 
-/// Display label for an instruction: its name, or the first line of the
-/// content when unnamed (truncated to 20 chars).
+/// Display label for an instruction: its name, or the complete first line of
+/// the content when unnamed. Callers constrain the label to their display slot.
 String ocrInstructionLabel(OcrInstruction instruction) {
   final name = instruction.name;
   if (name.isNotEmpty) return name;
@@ -83,9 +83,13 @@ class _OcrInstructionManageDialogState
             child: Icon(Icons.edit_note, size: 16, color: cs.primary),
           ),
           const SizedBox(width: 10),
-          Text(
-            l10n.ocrManageInstructions,
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+          Expanded(
+            child: ConstrainedText(
+              l10n.ocrManageInstructions,
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
       ),

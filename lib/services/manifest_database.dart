@@ -945,6 +945,14 @@ class ManifestDatabase {
     }
   }
 
+  static Map<String, dynamic> _jsonRecordWithTextId(
+    Map<String, dynamic> record,
+  ) {
+    final id = record['id'];
+    if (id == null || id is String) return record;
+    return {...record, 'id': id.toString()};
+  }
+
   /// 插入一条图片记录
   static Future<void> insertImageRecord(Map<String, dynamic> record) async {
     try {
@@ -976,13 +984,16 @@ class ManifestDatabase {
       String id, Map<String, dynamic> updates) async {
     try {
       if (_useJsonStore) {
-        final data = await _loadWebData();
-        final list = data[ManifestTables.imageRecords] as List<dynamic>? ?? [];
-        final index = list.indexWhere((r) => (r as Map)['id'] == id);
-        if (index != -1) {
-          (list[index] as Map<String, dynamic>).addAll(updates);
-          await _saveWebData();
-        }
+        await _withJsonRecordRegistrationLock(() async {
+          final data = await _loadWebData();
+          final list =
+              data[ManifestTables.imageRecords] as List<dynamic>? ?? [];
+          final index = list.indexWhere((r) => (r as Map)['id'] == id);
+          if (index != -1) {
+            (list[index] as Map<String, dynamic>).addAll(updates);
+            await _saveWebData();
+          }
+        });
         return;
       }
       final db = await database;
@@ -1003,10 +1014,13 @@ class ManifestDatabase {
   static Future<void> deleteImageRecord(String id) async {
     try {
       if (_useJsonStore) {
-        final data = await _loadWebData();
-        final list = data[ManifestTables.imageRecords] as List<dynamic>? ?? [];
-        list.removeWhere((r) => (r as Map)['id'] == id);
-        await _saveWebData();
+        await _withJsonRecordRegistrationLock(() async {
+          final data = await _loadWebData();
+          final list =
+              data[ManifestTables.imageRecords] as List<dynamic>? ?? [];
+          list.removeWhere((r) => (r as Map)['id'] == id);
+          await _saveWebData();
+        });
         return;
       }
       final db = await database;
@@ -1026,11 +1040,14 @@ class ManifestDatabase {
   static Future<void> deleteImageRecords(List<String> ids) async {
     try {
       if (_useJsonStore) {
-        final data = await _loadWebData();
-        final list = data[ManifestTables.imageRecords] as List<dynamic>? ?? [];
-        final idSet = ids.toSet();
-        list.removeWhere((r) => idSet.contains((r as Map)['id']));
-        await _saveWebData();
+        await _withJsonRecordRegistrationLock(() async {
+          final data = await _loadWebData();
+          final list =
+              data[ManifestTables.imageRecords] as List<dynamic>? ?? [];
+          final idSet = ids.toSet();
+          list.removeWhere((r) => idSet.contains((r as Map)['id']));
+          await _saveWebData();
+        });
         return;
       }
       final db = await database;
@@ -1081,7 +1098,17 @@ class ManifestDatabase {
           final data = await _loadWebData();
           final list =
               data[ManifestTables.audioRecords] as List<dynamic>? ?? [];
-          list.add(record);
+          final jsonRecord = _jsonRecordWithTextId(record);
+          final id = jsonRecord['id'] as String?;
+          final index = id == null
+              ? -1
+              : list.indexWhere((r) => (r as Map)['id']?.toString() == id);
+          if (index == -1) {
+            list.add(jsonRecord);
+          } else {
+            list.removeWhere((r) => (r as Map)['id']?.toString() == id);
+            list.insert(index, jsonRecord);
+          }
           await _saveWebData();
         });
         return;
@@ -1268,13 +1295,16 @@ class ManifestDatabase {
       String id, Map<String, dynamic> updates) async {
     try {
       if (_useJsonStore) {
-        final data = await _loadWebData();
-        final list = data[ManifestTables.videoRecords] as List<dynamic>? ?? [];
-        final index = list.indexWhere((r) => (r as Map)['id'] == id);
-        if (index != -1) {
-          (list[index] as Map<String, dynamic>).addAll(updates);
-          await _saveWebData();
-        }
+        await _withJsonRecordRegistrationLock(() async {
+          final data = await _loadWebData();
+          final list =
+              data[ManifestTables.videoRecords] as List<dynamic>? ?? [];
+          final index = list.indexWhere((r) => (r as Map)['id'] == id);
+          if (index != -1) {
+            (list[index] as Map<String, dynamic>).addAll(updates);
+            await _saveWebData();
+          }
+        });
         return;
       }
       final db = await database;
@@ -1295,10 +1325,13 @@ class ManifestDatabase {
   static Future<void> deleteVideoRecord(String id) async {
     try {
       if (_useJsonStore) {
-        final data = await _loadWebData();
-        final list = data[ManifestTables.videoRecords] as List<dynamic>? ?? [];
-        list.removeWhere((r) => (r as Map)['id'] == id);
-        await _saveWebData();
+        await _withJsonRecordRegistrationLock(() async {
+          final data = await _loadWebData();
+          final list =
+              data[ManifestTables.videoRecords] as List<dynamic>? ?? [];
+          list.removeWhere((r) => (r as Map)['id'] == id);
+          await _saveWebData();
+        });
         return;
       }
       final db = await database;
@@ -1318,11 +1351,14 @@ class ManifestDatabase {
   static Future<void> deleteVideoRecords(List<String> ids) async {
     try {
       if (_useJsonStore) {
-        final data = await _loadWebData();
-        final list = data[ManifestTables.videoRecords] as List<dynamic>? ?? [];
-        final idSet = ids.toSet();
-        list.removeWhere((r) => idSet.contains((r as Map)['id']));
-        await _saveWebData();
+        await _withJsonRecordRegistrationLock(() async {
+          final data = await _loadWebData();
+          final list =
+              data[ManifestTables.videoRecords] as List<dynamic>? ?? [];
+          final idSet = ids.toSet();
+          list.removeWhere((r) => idSet.contains((r as Map)['id']));
+          await _saveWebData();
+        });
         return;
       }
       final db = await database;
@@ -1416,13 +1452,15 @@ class ManifestDatabase {
       String id, Map<String, dynamic> updates) async {
     try {
       if (_useJsonStore) {
-        final data = await _loadWebData();
-        final list = data[ManifestTables.textRecords] as List<dynamic>? ?? [];
-        final index = list.indexWhere((r) => (r as Map)['id'] == id);
-        if (index != -1) {
-          (list[index] as Map<String, dynamic>).addAll(updates);
-          await _saveWebData();
-        }
+        await _withJsonRecordRegistrationLock(() async {
+          final data = await _loadWebData();
+          final list = data[ManifestTables.textRecords] as List<dynamic>? ?? [];
+          final index = list.indexWhere((r) => (r as Map)['id'] == id);
+          if (index != -1) {
+            (list[index] as Map<String, dynamic>).addAll(updates);
+            await _saveWebData();
+          }
+        });
         return;
       }
       final db = await database;
@@ -1443,10 +1481,12 @@ class ManifestDatabase {
   static Future<void> deleteTextRecord(String id) async {
     try {
       if (_useJsonStore) {
-        final data = await _loadWebData();
-        final list = data[ManifestTables.textRecords] as List<dynamic>? ?? [];
-        list.removeWhere((r) => (r as Map)['id'] == id);
-        await _saveWebData();
+        await _withJsonRecordRegistrationLock(() async {
+          final data = await _loadWebData();
+          final list = data[ManifestTables.textRecords] as List<dynamic>? ?? [];
+          list.removeWhere((r) => (r as Map)['id'] == id);
+          await _saveWebData();
+        });
         return;
       }
       final db = await database;
@@ -1466,11 +1506,13 @@ class ManifestDatabase {
   static Future<void> deleteTextRecords(List<String> ids) async {
     try {
       if (_useJsonStore) {
-        final data = await _loadWebData();
-        final list = data[ManifestTables.textRecords] as List<dynamic>? ?? [];
-        final idSet = ids.toSet();
-        list.removeWhere((r) => idSet.contains((r as Map)['id']));
-        await _saveWebData();
+        await _withJsonRecordRegistrationLock(() async {
+          final data = await _loadWebData();
+          final list = data[ManifestTables.textRecords] as List<dynamic>? ?? [];
+          final idSet = ids.toSet();
+          list.removeWhere((r) => idSet.contains((r as Map)['id']));
+          await _saveWebData();
+        });
         return;
       }
       final db = await database;
@@ -1588,12 +1630,16 @@ class ManifestDatabase {
       final folderTable = ManifestTables.folderTableFor(recordTable);
       beforeFolderDeleteForTesting?.call(path);
       if (_useJsonStore) {
-        final data = await _loadWebData();
-        final list = data[folderTable] as List<dynamic>? ?? [];
-        list.remove(path);
-        await _saveWebData();
+        await _withJsonRecordRegistrationLock(() async {
+          beforeFolderDeleteForTesting?.call(path);
+          final data = await _loadWebData();
+          final list = data[folderTable] as List<dynamic>? ?? [];
+          list.remove(path);
+          await _saveWebData();
+        });
         return;
       }
+      beforeFolderDeleteForTesting?.call(path);
       final db = await database;
       await db.delete(
         folderTable,
@@ -1633,11 +1679,7 @@ class ManifestDatabase {
           await _saveWebData();
         }
 
-        if (tableName == ManifestTables.audioRecords) {
-          await _withJsonRecordRegistrationLock(clearJsonRecords);
-        } else {
-          await clearJsonRecords();
-        }
+        await _withJsonRecordRegistrationLock(clearJsonRecords);
       } else {
         final db = await database;
         await db.delete(tableName);
@@ -1660,9 +1702,11 @@ class ManifestDatabase {
       }
       final folderTable = ManifestTables.folderTableFor(recordTable);
       if (_useJsonStore) {
-        final data = await _loadWebData();
-        data[folderTable] = <dynamic>[];
-        await _saveWebData();
+        await _withJsonRecordRegistrationLock(() async {
+          final data = await _loadWebData();
+          data[folderTable] = <dynamic>[];
+          await _saveWebData();
+        });
       } else {
         final db = await database;
         await db.delete(folderTable);

@@ -58,7 +58,7 @@ class AutolinkExtensionSyntax extends InlineSyntax {
     // https://github.github.com/gfm/#autolinks-extension-.
     if (startMatch[1] != null && parser.pos > 0) {
       final precededBy = String.fromCharCode(parser.charAt(parser.pos - 1));
-      const validPrecedingChars = {'\n', ' ', '*', '_', '~', '(', '>'};
+      const validPrecedingChars = {'\n', ' ', '\t', '*', '_', '~', '(', '>'};
       if (!validPrecedingChars.contains(precededBy)) {
         return false;
       }
@@ -89,10 +89,10 @@ class AutolinkExtensionSyntax extends InlineSyntax {
       consumeLength = _getConsumeLength(match.match);
     }
 
-    var text = match.match.substring(0, consumeLength);
-    text = parser.encodeHtml ? escapeHtml(text) : text;
+    final rawText = match.match.substring(0, consumeLength);
+    final text = parser.encodeHtml ? escapeHtml(rawText) : rawText;
 
-    var destination = text;
+    var destination = rawText;
     if (isEmailLink) {
       destination = 'mailto:$destination';
     } else if (destination[0] == 'w') {

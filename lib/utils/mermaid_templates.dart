@@ -297,13 +297,27 @@ class MermaidTemplates {
 
   /// Finds existing IDs from flowchart statements and their link endpoints.
   static Set<String> _flowchartNodeIds(String code) {
+    return _flowchartNodeIdMatches(code).map((match) => match.id).toSet();
+  }
+
+  static List<({int start, int end, String id})> _flowchartNodeIdMatches(
+    String code,
+  ) {
     final nodeIdPattern = RegExp(r'\b([A-Za-z_][A-Za-z0-9_]*)\b');
-    final usedIds = <String>{};
+    final matches = <({int start, int end, String id})>[];
+    var lineStart = 0;
 
     for (final line in code.split('\n')) {
       final flowchartSyntax = _stripFlowchartLabelsAndComments(line);
-      for (final statement in flowchartSyntax.split(';')) {
-        if (statement.trim() == 'end') continue;
+      var statementStart = 0;
+      while (statementStart <= flowchartSyntax.length) {
+        final statementEnd = flowchartSyntax.indexOf(';', statementStart);
+        final end = statementEnd < 0 ? flowchartSyntax.length : statementEnd;
+        final statement = flowchartSyntax.substring(statementStart, end);
+        if (statement.trim() == 'end') {
+          statementStart = end + 1;
+          continue;
+        }
 
         for (final match in nodeIdPattern.allMatches(statement)) {
           final before = statement.substring(0, match.start).trimRight();
@@ -316,12 +330,22 @@ class MermaidTemplates {
               after.startsWith(RegExp(r'^[\[({>@:]')) ||
               after.startsWith('&');
 
-          if (startsNode && endsNode) usedIds.add(match[1]!);
+          if (startsNode && endsNode) {
+            matches.add((
+              start: lineStart + statementStart + match.start,
+              end: lineStart + statementStart + match.end,
+              id: match[1]!,
+            ));
+          }
         }
+
+        if (statementEnd < 0) break;
+        statementStart = end + 1;
       }
+      lineStart += line.length + 1;
     }
 
-    return usedIds;
+    return matches;
   }
 
   /// Removes label and comment text before checking node-ID syntax.
@@ -370,6 +394,7 @@ class MermaidTemplates {
         final labelStart = index;
         final labelEnd = _asymmetricFlowchartLabelEnd(line, index + 1);
         if (labelEnd != null) {
+          buffer.write(''.padRight(labelEnd - index));
           index = labelEnd;
           buffer.write(preserveOffsets ? ' ' * (index - labelStart) : ' ');
           continue;

@@ -11,13 +11,17 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/catcatch/models/catcatch_task.dart' as catcatch;
+import 'package:stroom/catcatch/models/media_resource.dart';
 import 'package:stroom/catcatch/providers/catcatch_provider.dart';
+import 'package:stroom/pages/unified_task_list/catcatch_task_card.dart';
+import 'package:stroom/pages/unified_task_list/task_flow_card.dart';
 import 'package:stroom/pages/unified_task_list_page.dart';
 import 'package:stroom/providers/background_task_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/task_provider.dart';
 import 'package:stroom/task_flow/models/task_flow_execution.dart';
 import 'package:stroom/task_flow/providers/task_flow_execution_provider.dart';
+import 'package:stroom/widgets/constrained_text.dart';
 
 // =============================================================================
 // CatCatch task helpers (from unified_task_list_page_test.dart)
@@ -25,6 +29,8 @@ import 'package:stroom/task_flow/providers/task_flow_execution_provider.dart';
 catcatch.CatCatchTask _createCompletedTask({
   required String id,
   String? downloadedFilePath,
+  DateTime? createdAt,
+  DateTime? statusChangedAt,
 }) {
   return catcatch.CatCatchTask(
     id: id,
@@ -32,7 +38,8 @@ catcatch.CatCatchTask _createCompletedTask({
     expectedDurationSec: 120,
     title: '测试视频 $id',
     status: catcatch.TaskStatus.completed,
-    createdAt: DateTime(2025, 1, 1),
+    createdAt: createdAt ?? DateTime(2025, 1, 1),
+    statusChangedAt: statusChangedAt,
     completedAt: DateTime(2025, 1, 1).add(const Duration(minutes: 5)),
     downloadedFilePath: downloadedFilePath,
   );
@@ -47,6 +54,32 @@ catcatch.CatCatchTask _createRunningTask({required String id}) {
     status: catcatch.TaskStatus.running,
     createdAt: DateTime(2025, 1, 1),
     progress: 50,
+  );
+}
+
+catcatch.CatCatchTask _createResourceSelectionTask({
+  required String id,
+  required DateTime createdAt,
+  List<MediaResource>? resources,
+}) {
+  return catcatch.CatCatchTask(
+    id: id,
+    url: 'https://example.com/$id',
+    expectedDurationSec: 120,
+    title: id,
+    status: catcatch.TaskStatus.running,
+    createdAt: createdAt,
+    steps: [
+      catcatch.StepStatus.running(catcatch.StepType.userSelecting),
+    ],
+    detectedMedia: resources ??
+        const [
+          MediaResource(
+            url: 'https://example.com/selected.mp4',
+            name: 'selected',
+            ext: 'mp4',
+          ),
+        ],
   );
 }
 
@@ -84,6 +117,33 @@ TaskFlowExecution _createCompletedFlowExecution({required String id}) {
   );
 }
 
+TaskFlowExecution _createFlowExecution({
+  required String id,
+  required FlowExecutionStatus status,
+  required DateTime createdAt,
+}) {
+  return TaskFlowExecution(
+    id: id,
+    flowId: 'test-flow',
+    flowName: id,
+    status: status,
+    createdAt: createdAt,
+  );
+}
+
+List<TaskFlowExecution> _createFlowExecutionsAround(
+  TaskFlowExecution target,
+) =>
+    [
+      for (var i = 0; i < 30; i++)
+        _createFlowExecution(
+          id: 'filler-flow-$i',
+          status: FlowExecutionStatus.completed,
+          createdAt: DateTime(2025, 6, 1 + i),
+        ),
+      target,
+    ];
+
 class _InMemoryTaskFlowExecutionNotifier extends TaskFlowExecutionNotifier {
   @override
   Future<bool> removeExecutionsPersisted(Iterable<String> ids) async {
@@ -99,13 +159,15 @@ class _InMemoryTaskFlowExecutionNotifier extends TaskFlowExecutionNotifier {
 // =============================================================================
 /// Pump the UnifiedTaskListPage with given catcatch tasks and no synthesis tasks.
 Future<void> pumpPage(WidgetTester tester, List<catcatch.CatCatchTask> tasks,
-    {Locale locale = const Locale('zh', 'CN')}) async {
+    {Locale locale = const Locale('zh', 'CN'),
+    void Function(CatCatchNotifier)? onCatCatchNotifier}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         catcatchTasksProvider.overrideWith((ref) {
           final notifier = CatCatchNotifier(ref);
           notifier.state = tasks;
+          onCatCatchNotifier?.call(notifier);
           return notifier;
         }),
         taskListProvider.overrideWith((ref) {
@@ -178,8 +240,10 @@ Future<void> pumpPageWithBackground(
 /// Pumps the UnifiedTaskListPage with given synthesis tasks and empty others.
 Future<void> pumpPageWithSynthesis(
   WidgetTester tester,
-  List<SynthesisTask> synthesisTasks,
-) async {
+  List<SynthesisTask> synthesisTasks, {
+  double textScale = 1,
+  int initialTab = 0,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -204,7 +268,13 @@ Future<void> pumpPageWithSynthesis(
         locale: const Locale('zh', 'CN'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: UnifiedTaskListPage(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+          ),
+          child: child!,
+        ),
+        home: UnifiedTaskListPage(initialTab: initialTab),
       ),
     ),
   );
@@ -239,13 +309,14 @@ BackgroundTask _createCompletedOcrTask({
   required String id,
   String title = '已完成任务',
   String? downloadedFilePath,
+  DateTime? createdAt,
 }) {
   return BackgroundTask(
     id: id,
     type: BackgroundTaskType.ocr,
     title: title,
     status: TaskStatus.completed,
-    createdAt: DateTime(2025, 6, 1),
+    createdAt: createdAt ?? DateTime(2025, 6, 1),
     completedAt: DateTime(2025, 6, 1, 0, 3),
     statusChangedAt: DateTime(2025, 6, 1, 0, 3),
     downloadedFilePath: downloadedFilePath,
@@ -321,6 +392,7 @@ SynthesisTask _createCompletedSynthTask({
   required String id,
   String title = '合成任务',
   String? downloadedFilePath,
+  DateTime? createdAt,
 }) {
   return SynthesisTask(
     id: id,
@@ -336,7 +408,7 @@ SynthesisTask _createCompletedSynthTask({
       name: 'TestModel',
       modelId: 'test-model',
     ),
-    createdAt: DateTime(2025, 6, 1),
+    createdAt: createdAt ?? DateTime(2025, 6, 1),
     completedAt: DateTime(2025, 6, 1, 0, 3),
     statusChangedAt: DateTime(2025, 6, 1, 0, 3),
     downloadedFilePath: downloadedFilePath,
@@ -347,6 +419,370 @@ SynthesisTask _createCompletedSynthTask({
 // Tests
 // =============================================================================
 void main() {
+  testWidgets('CatCatch resource badges reflow without hiding filenames', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const segment = MediaResource(
+      url: 'https://example.com/segment.ts',
+      name: 'very-long-segment-filename-0123456789',
+      ext: 'ts',
+      initiator: 'https://example.com/master.m3u8',
+    );
+    const playlist = MediaResource(
+      url: 'https://example.com/playlist.m3u8',
+      name: 'very-long-playlist-filename-0123456789',
+      ext: 'm3u8',
+      isPlaylist: true,
+    );
+    const fullVideo = MediaResource(
+      url: 'https://example.com/video.mp4',
+      name: 'very-long-video-filename-0123456789',
+      ext: 'mp4',
+    );
+    final task = _createResourceSelectionTask(
+      id: 'resource-badge-layout',
+      createdAt: DateTime(2025, 1, 1),
+      resources: const [segment, playlist, fullVideo],
+    );
+
+    Future<void> pumpResourceCard(Locale locale) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            locale: locale,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: ListView(
+                children: [
+                  CatCatchTaskCard(
+                    key: ValueKey('resource-card-$locale'),
+                    task: task,
+                    isFlowManaged: true,
+                    taskListViewportHeight: 1200,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    await pumpResourceCard(const Locale('fr', 'FR'));
+    await tester.tap(find.byKey(const Key('m3u8_segments_toggle')));
+    await tester.pump();
+
+    final localizations = AppLocalizations.of(
+      tester.element(find.byType(CatCatchTaskCard)),
+    )!;
+    expect(find.text(localizations.catcatchSegment), findsOneWidget);
+    expect(find.text(localizations.catcatchPlaylist), findsOneWidget);
+    expect(find.text(localizations.catcatchFullVideo), findsOneWidget);
+    expect(
+        find.text('very-long-video-filename-0123456789.mp4'), findsOneWidget);
+    expect(
+      tester
+          .getSize(find.text('very-long-video-filename-0123456789.mp4'))
+          .width,
+      greaterThan(100),
+    );
+
+    final badge = find.byWidgetPredicate(
+      (widget) =>
+          widget is ConstrainedText &&
+          widget.data == localizations.catcatchPlaylist,
+    );
+    expect(badge, findsOneWidget);
+    final semantics = tester.ensureSemantics();
+    expect(
+      tester.getSemantics(badge).label,
+      contains(localizations.catcatchPlaylist),
+    );
+    semantics.dispose();
+
+    await tester.ensureVisible(
+      find.text('very-long-video-filename-0123456789.mp4'),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(
+      find
+          .ancestor(
+            of: find.text('very-long-video-filename-0123456789.mp4'),
+            matching: find.byType(InkWell),
+          )
+          .first,
+    );
+    await tester.pump();
+    expect(find.byIcon(Icons.check_box), findsOneWidget);
+
+    tester.view.physicalSize = const Size(400, 640);
+    await pumpResourceCard(const Locale('fr', 'FR'));
+    expect(
+      tester
+          .getSize(find.text('very-long-video-filename-0123456789.mp4'))
+          .width,
+      greaterThan(100),
+    );
+
+    tester.view.physicalSize = const Size(900, 900);
+    await pumpResourceCard(const Locale('en', 'US'));
+    expect(find.text('Playlist'), findsOneWidget);
+    expect(find.text('Full video'), findsOneWidget);
+    expect(
+      tester
+          .getSize(find.text('very-long-video-filename-0123456789.mp4'))
+          .width,
+      greaterThan(200),
+    );
+  });
+
+  testWidgets(
+    'CatCatch picker selection survives task card eviction and re-entry',
+    (tester) async {
+      final tasks = [
+        for (var i = 0; i < 80; i++) _createCompletedTask(id: 'preceding-$i'),
+        _createResourceSelectionTask(
+          id: 'target-picker-task',
+          createdAt: DateTime(2024, 12, 31),
+        ),
+      ];
+
+      await pumpPage(tester, tasks, locale: const Locale('en', 'US'));
+      final targetTitle =
+          find.byKey(const Key('catcatch_task_title_target-picker-task'));
+      final listScroll = find
+          .descendant(
+            of: find.byKey(const Key('unified_task_list_scroll_view')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        targetTitle,
+        400,
+        scrollable: listScroll,
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.tap(find.text('selected.mp4'));
+      await tester.pump();
+      expect(find.byIcon(Icons.check_box), findsOneWidget);
+
+      final listPosition = tester.state<ScrollableState>(listScroll).position;
+      expect(listPosition.pixels, greaterThan(0));
+      final targetCard = find.ancestor(
+        of: targetTitle,
+        matching: find.byType(CatCatchTaskCard),
+      );
+      final originalCardState = tester.state(targetCard);
+      listPosition.jumpTo(0);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(listPosition.pixels, 0);
+      expect(targetTitle, findsNothing);
+
+      await tester.tap(find.text('Completed'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(targetTitle, findsNothing);
+
+      await tester.tap(find.text('All'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.scrollUntilVisible(
+        targetTitle,
+        400,
+        scrollable: listScroll,
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(tester.state(targetCard), isNot(same(originalCardState)));
+      expect(find.byIcon(Icons.check_box), findsOneWidget);
+      expect(find.text('1 of 1 resources selected'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'background card expansion survives task list eviction and re-entry',
+    (tester) async {
+      final tasks = [
+        for (var i = 0; i < 80; i++)
+          _createCompletedOcrTask(
+            id: 'background-$i',
+            title: 'Background $i',
+          ),
+        _createCompletedOcrTask(
+          id: 'expanded-background-target',
+          title: 'Expanded background target',
+          createdAt: DateTime(2024, 1, 1),
+        ),
+      ];
+
+      await pumpPageWithBackground(tester, tasks);
+      final targetTitle = find.text('Expanded background target');
+      final targetCard =
+          find.byKey(const ValueKey('expanded-background-target'));
+      final expandIndicator = find.descendant(
+        of: targetCard,
+        matching: find.byType(AnimatedRotation),
+      );
+      final listScroll = find
+          .descendant(
+            of: find.byKey(const Key('unified_task_list_scroll_view')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        targetTitle,
+        400,
+        scrollable: listScroll,
+      );
+      await tester.tap(targetTitle);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.widget<AnimatedRotation>(expandIndicator).turns, 0.5);
+
+      final originalCardState = tester.state(targetCard);
+      final listPosition = tester.state<ScrollableState>(listScroll).position;
+      listPosition.jumpTo(0);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(targetTitle, findsNothing);
+
+      await tester.scrollUntilVisible(
+        targetTitle,
+        400,
+        scrollable: listScroll,
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.state(targetCard), isNot(same(originalCardState)));
+      expect(tester.widget<AnimatedRotation>(expandIndicator).turns, 0.5);
+    },
+  );
+
+  testWidgets(
+    'synthesis card expansion survives task list eviction and re-entry',
+    (tester) async {
+      final tasks = [
+        for (var i = 0; i < 80; i++)
+          _createCompletedSynthTask(
+            id: 'synthesis-$i',
+            title: 'Synthesis $i',
+          ),
+        _createCompletedSynthTask(
+          id: 'expanded-synthesis-target',
+          title: 'Expanded synthesis target',
+          createdAt: DateTime(2024, 1, 1),
+        ),
+      ];
+
+      await pumpPageWithSynthesis(tester, tasks);
+      final targetTitle = find.text('Expanded synthesis target');
+      final targetCard =
+          find.byKey(const ValueKey('expanded-synthesis-target'));
+      final expandIndicator = find.descendant(
+        of: targetCard,
+        matching: find.byType(AnimatedRotation),
+      );
+      final listScroll = find
+          .descendant(
+            of: find.byKey(const Key('unified_task_list_scroll_view')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        targetTitle,
+        400,
+        scrollable: listScroll,
+      );
+      await tester.tap(targetTitle);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.widget<AnimatedRotation>(expandIndicator).turns, 0.5);
+
+      final originalCardState = tester.state(targetCard);
+      final listPosition = tester.state<ScrollableState>(listScroll).position;
+      listPosition.jumpTo(0);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(targetTitle, findsNothing);
+
+      await tester.scrollUntilVisible(
+        targetTitle,
+        400,
+        scrollable: listScroll,
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.state(targetCard), isNot(same(originalCardState)));
+      expect(tester.widget<AnimatedRotation>(expandIndicator).turns, 0.5);
+    },
+  );
+
+  testWidgets('removed CatCatch task releases retained picker state', (
+    tester,
+  ) async {
+    final task = _createResourceSelectionTask(
+      id: 'removed-picker-task',
+      createdAt: DateTime(2025, 1, 1),
+    );
+    late CatCatchNotifier notifier;
+    await pumpPage(
+      tester,
+      [task],
+      locale: const Locale('en', 'US'),
+      onCatCatchNotifier: (value) => notifier = value,
+    );
+
+    await tester.tap(find.text('selected.mp4'));
+    await tester.pump();
+    expect(find.byIcon(Icons.check_box), findsOneWidget);
+
+    notifier.state = [];
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      find.byKey(const Key('catcatch_task_title_removed-picker-task')),
+      findsNothing,
+    );
+
+    notifier.state = [task];
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(
+      find.byKey(const Key('catcatch_task_title_removed-picker-task')),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.check_box), findsNothing);
+  });
+
+  testWidgets('off-screen task status change expands its retained card', (
+    tester,
+  ) async {
+    final task = _createResourceSelectionTask(
+      id: 'off-screen-running-task',
+      createdAt: DateTime(2025, 1, 1),
+    ).copyWith(status: catcatch.TaskStatus.paused);
+    late CatCatchNotifier notifier;
+    await pumpPage(
+      tester,
+      [task],
+      locale: const Locale('en', 'US'),
+      onCatCatchNotifier: (value) => notifier = value,
+    );
+    expect(find.text('selected.mp4'), findsNothing);
+
+    await tester.tap(find.text('Completed'));
+    await tester.pump(const Duration(milliseconds: 300));
+    notifier.state = [task.copyWith(status: catcatch.TaskStatus.running)];
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.text('All'));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('selected.mp4'), findsOneWidget);
+    expect(find.byKey(const Key('catcatch_task_resource_viewport')),
+        findsOneWidget);
+  });
+
   // ===========================================================================
   // 1. unified_task_list_page_test.dart
   // ===========================================================================
@@ -363,6 +799,31 @@ void main() {
           reason: 'Completed download task should be visible on 全部 tab');
       expect(find.text('运行中 running-1'), findsOneWidget,
           reason: 'Running download task should be visible on 全部 tab');
+    });
+
+    testWidgets('task created after last read shows its unread indicator',
+        (tester) async {
+      final now = DateTime.now();
+      await pumpPage(
+        tester,
+        [
+          _createCompletedTask(
+            id: 'unread-task',
+            createdAt: now.add(const Duration(minutes: 1)),
+            statusChangedAt: now.subtract(const Duration(minutes: 1)),
+          ),
+        ],
+      );
+
+      final taskCard = tester.widget<CatCatchTaskCard>(
+        find.byKey(const ValueKey('unread-task')),
+      );
+      expect(
+        taskCard.isUnread,
+        isTrue,
+        reason:
+            'The task card must render its unread indicator based on either timestamp',
+      );
     });
 
     testWidgets('empty task list shows placeholder', (tester) async {
@@ -629,6 +1090,88 @@ void main() {
       await pumpPageWithBackground(tester, []);
 
       expect(find.text('暂无任务'), findsOneWidget, reason: '空任务列表应显示"暂无任务"占位符');
+    });
+
+    testWidgets(
+        'completed flow keeps manual expansion after lazy-list eviction',
+        (tester) async {
+      const targetId = 'manual-expanded-flow';
+      final target = _createFlowExecution(
+        id: targetId,
+        status: FlowExecutionStatus.completed,
+        createdAt: DateTime(2025, 7, 1),
+      );
+      final flowNotifier = _InMemoryTaskFlowExecutionNotifier()
+        ..state = _createFlowExecutionsAround(target);
+      await pumpPageWithBackground(tester, [], flowNotifier: flowNotifier);
+
+      final card = find.byKey(const ValueKey(targetId));
+      expect(
+          find.descendant(of: card, matching: find.byIcon(Icons.expand_more)),
+          findsOneWidget);
+      final oldState = tester.state(card);
+      await tester
+          .tap(find.descendant(of: card, matching: find.text(targetId)));
+      await tester.pumpAndSettle();
+      expect(
+          find.descendant(of: card, matching: find.byIcon(Icons.expand_less)),
+          findsOneWidget);
+
+      final list = find.byKey(const Key('unified_task_list_scroll_view'));
+      await tester.drag(list, const Offset(0, -5000));
+      await tester.pumpAndSettle();
+      expect(card, findsNothing, reason: 'the target card must be evicted');
+
+      await tester.drag(list, const Offset(0, 5000));
+      await tester.pumpAndSettle();
+      expect(card, findsOneWidget);
+      expect(tester.state(card), isNot(same(oldState)),
+          reason: 'the ListView must recreate the evicted card State');
+      expect(
+          find.descendant(of: card, matching: find.byIcon(Icons.expand_less)),
+          findsOneWidget,
+          reason: 'manual expansion should survive State recreation');
+    });
+
+    testWidgets('failed flow keeps manual collapse after lazy-list eviction',
+        (tester) async {
+      const targetId = 'manual-collapsed-flow';
+      final target = _createFlowExecution(
+        id: targetId,
+        status: FlowExecutionStatus.failed,
+        createdAt: DateTime(2025, 7, 1),
+      );
+      final flowNotifier = _InMemoryTaskFlowExecutionNotifier()
+        ..state = _createFlowExecutionsAround(target);
+      await pumpPageWithBackground(tester, [], flowNotifier: flowNotifier);
+
+      final card = find.byKey(const ValueKey(targetId));
+      expect(
+          find.descendant(of: card, matching: find.byIcon(Icons.expand_less)),
+          findsOneWidget,
+          reason: 'restored failed flows should still start expanded');
+      final oldState = tester.state(card);
+      await tester
+          .tap(find.descendant(of: card, matching: find.text(targetId)));
+      await tester.pumpAndSettle();
+      expect(
+          find.descendant(of: card, matching: find.byIcon(Icons.expand_more)),
+          findsOneWidget);
+
+      final list = find.byKey(const Key('unified_task_list_scroll_view'));
+      await tester.drag(list, const Offset(0, -5000));
+      await tester.pumpAndSettle();
+      expect(card, findsNothing, reason: 'the target card must be evicted');
+
+      await tester.drag(list, const Offset(0, 5000));
+      await tester.pumpAndSettle();
+      expect(card, findsOneWidget);
+      expect(tester.state(card), isNot(same(oldState)),
+          reason: 'the ListView must recreate the evicted card State');
+      expect(
+          find.descendant(of: card, matching: find.byIcon(Icons.expand_more)),
+          findsOneWidget,
+          reason: 'manual collapse should survive State recreation');
     });
 
     testWidgets('clearing completed tasks requires confirmation',
@@ -1198,6 +1741,52 @@ void main() {
 
       expect(find.text('打开文件'), findsNothing,
           reason: '没有文件路径的ASR转写任务不应显示"打开文件"按钮');
+    });
+  });
+
+  group('Synthesis task action button text scaling', () {
+    testWidgets('Continue, Retry, and Open File fit at large text scale',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final completed = _createCompletedSynthTask(
+        id: 'large-text-open',
+        downloadedFilePath: 'C:\\audio\\large-text.mp3',
+      );
+      final paused = _createCompletedSynthTask(id: 'large-text-continue')
+          .copyWith(status: TaskStatus.paused);
+      final failed = _createCompletedSynthTask(id: 'large-text-retry')
+          .copyWith(status: TaskStatus.failed, error: 'Failed');
+
+      for (final task in [paused, failed, completed]) {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await pumpPageWithSynthesis(
+          tester,
+          [task],
+          textScale: 2.5,
+          initialTab: task.status == TaskStatus.failed ? 3 : 0,
+        );
+        final actionText = switch (task.status) {
+          TaskStatus.paused => '继续',
+          TaskStatus.failed => '重试',
+          TaskStatus.completed => '打开文件',
+          _ => throw StateError('Unexpected status'),
+        };
+        expect(find.text(actionText), findsOneWidget);
+        final buttonFinder = find.ancestor(
+          of: find.text(actionText),
+          matching: find.byType(
+            task.status == TaskStatus.completed ? TextButton : ElevatedButton,
+          ),
+        );
+        expect(tester.getSize(buttonFinder).height, greaterThan(32),
+            reason: '$actionText button must grow with 2.5x text');
+        expect(tester.takeException(), isNull,
+            reason: '$actionText must not be vertically clipped at 2.5x');
+      }
     });
   });
 

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/l10n/app_localizations_zh.dart';
 import 'package:stroom/pages/voice_batch_add_page.dart';
+import 'package:stroom/widgets/constrained_text.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
 
 // Synthetic extended labels exercise wrapping without changing other copy.

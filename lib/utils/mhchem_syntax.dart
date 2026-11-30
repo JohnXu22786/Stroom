@@ -68,6 +68,11 @@ int _mhchemOpenBrace(String s, int i) {
       (s[i + 1] == 'p' && s[i + 2] == 'u');
   if (!ok) return -1;
   if (s[i + 3] != '{') return -1;
+  var precedingBackslashes = 0;
+  for (var j = i - 1; j >= 0 && s[j] == r'\'; j--) {
+    precedingBackslashes++;
+  }
+  if (precedingBackslashes.isOdd) return -1;
   return i + 3;
 }
 

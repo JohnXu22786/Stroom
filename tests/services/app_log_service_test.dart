@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -58,6 +59,93 @@ void main() {
   // ==================================================================
 
   group('AppLogService — memory buffer flushing', () {
+    test('flush timer stops when drained and restarts for later logs',
+        () async {
+      final logDir = await AppLogService.getLogDir();
+      try {
+        AppLogService.debugForceFlushTimer = true;
+
+        await AppLogService.info('TestSource', 'First batch');
+        expect(AppLogService.debugIsFlushTimerActive, isTrue);
+
+        await AppLogService.flush();
+        expect(AppLogService.debugIsFlushTimerActive, isFalse);
+
+        await AppLogService.info('TestSource', 'Second batch');
+        expect(AppLogService.debugIsFlushTimerActive, isTrue);
+
+        await AppLogService.flush();
+        expect(AppLogService.debugIsFlushTimerActive, isFalse);
+      } finally {
+        AppLogService.reset();
+        if (await logDir.exists()) await logDir.delete(recursive: true);
+      }
+    });
+
+    testWidgets('repeated failed writes back off to a bounded retry interval',
+        (tester) async {
+      AppLogService.debugForceFlushTimer = true;
+      var attempts = 0;
+      AppLogService.debugFlushWriter = () async {
+        attempts++;
+        return false;
+      };
+
+      AppLogService.debugQueueLogForTimerTest();
+      expect(AppLogService.debugIsFlushTimerActive, isTrue);
+
+      const delays = [10, 20, 40, 80, 160, 300, 300];
+      for (var i = 0; i < delays.length; i++) {
+        await tester.pump(Duration(seconds: delays[i] - 1));
+        expect(attempts, i);
+        await tester.pump(const Duration(seconds: 1));
+        expect(attempts, i + 1);
+      }
+      AppLogService.reset();
+    });
+
+    testWidgets('successful retry drains and restarts at the base interval',
+        (tester) async {
+      AppLogService.debugForceFlushTimer = true;
+      var attempts = 0;
+      var shouldSucceed = false;
+      final secondAttempt = Completer<bool>();
+      AppLogService.debugFlushWriter = () {
+        attempts++;
+        if (attempts == 2) return secondAttempt.future;
+        return Future.value(shouldSucceed);
+      };
+
+      AppLogService.debugQueueLogForTimerTest();
+      await tester.pump(const Duration(seconds: 10));
+      expect(attempts, 1);
+      expect(AppLogService.debugIsFlushTimerActive, isTrue);
+
+      // New entries during a retry must preserve its failure count and timer.
+      await tester.pump(const Duration(seconds: 20));
+      expect(attempts, 2);
+      expect(AppLogService.debugIsFlushTimerActive, isFalse);
+      AppLogService.debugQueueLogForTimerTest();
+      secondAttempt.complete(false);
+      await tester.pump();
+      expect(AppLogService.debugIsFlushTimerActive, isTrue);
+
+      shouldSucceed = true;
+      await tester.pump(const Duration(seconds: 39));
+      expect(attempts, 2);
+      await tester.pump(const Duration(seconds: 1));
+      expect(attempts, 3);
+      expect(AppLogService.debugIsFlushTimerActive, isFalse);
+
+      AppLogService.debugQueueLogForTimerTest();
+      await tester.pump(const Duration(seconds: 9));
+      expect(attempts, 3);
+      await tester.pump(const Duration(seconds: 1));
+      expect(attempts, 4);
+      expect(AppLogService.debugIsFlushTimerActive, isFalse);
+      AppLogService.reset();
+    });
+
     test('logs are NOT written to file before flush()', () async {
       await AppLogService.info('TestSource', 'Buffered message');
 
@@ -283,6 +371,7 @@ void main() {
 
   group('AppLogService — flush failure recovery', () {
     test('retry does not duplicate hourly groups already written', () async {
+      AppLogService.debugForceFlushTimer = true;
       final logDir = await AppLogService.getLogDir();
       await logDir.create(recursive: true);
 
@@ -301,9 +390,11 @@ void main() {
       // after the first hour has already been committed.
       await Directory(failedFile.path).create(recursive: true);
       await AppLogService.flush();
+      expect(AppLogService.debugIsFlushTimerActive, isTrue);
       await Directory(failedFile.path).delete(recursive: true);
 
       await AppLogService.flush();
+      expect(AppLogService.debugIsFlushTimerActive, isFalse);
 
       final firstContent = await firstFile.readAsString();
       final failedContent = await failedFile.readAsString();

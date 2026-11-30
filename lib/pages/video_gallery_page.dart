@@ -18,6 +18,7 @@ import 'package:path/path.dart' as p;
 import '../providers/video_provider.dart';
 import 'video_gallery_shared.dart';
 import '../utils/video_manifest.dart';
+import '../utils/video_player_cleanup.dart';
 import '../utils/file_picker_utils.dart';
 import '../utils/folder_path_utils.dart';
 import '../utils/sort_config.dart';
@@ -76,14 +77,17 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
   /// This is separate from thumbnail generation.
   Future<int> _probeVideoDuration(String videoPath) async {
     if (kIsWeb) return 0;
-    final controller = VideoPlayerController.file(File(videoPath));
+    final controller = VideoPlayerController.file(
+      File(videoPath),
+      videoPlayerOptions: VideoPlayerOptions(allowBackgroundPlayback: true),
+    );
     try {
       await controller.initialize();
       final duration = controller.value.duration.inMilliseconds;
       await controller.dispose();
       return duration;
     } catch (_) {
-      await controller.dispose();
+      await disposeVideoPlayerAfterInitializationFailure(controller);
       return 0;
     }
   }
@@ -882,8 +886,8 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
       child: Row(
         children: [
           Expanded(
-            child: SizedBox(
-              height: 48,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
               child: ElevatedButton.icon(
                 onPressed: _recordVideo,
                 style: ElevatedButton.styleFrom(
@@ -903,8 +907,8 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: SizedBox(
-              height: 48,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
               child: ElevatedButton.icon(
                 onPressed: _importFromGallery,
                 style: ElevatedButton.styleFrom(
@@ -926,6 +930,33 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
       ),
     );
 
+    Widget buildDurationBadge(VideoRecord file) {
+      final durationLabel = formatDuration(file.duration);
+      return Positioned(
+        left: 4,
+        bottom: 4,
+        right: 4,
+        child: Align(
+          alignment: AlignmentDirectional.bottomEnd,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            decoration: BoxDecoration(
+              color: Colors.black54,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: ConstrainedText(
+              durationLabel,
+              style: const TextStyle(color: Colors.white, fontSize: 11),
+              textAlign: TextAlign.end,
+              maxLines: 1,
+              overflow: TextOverflow.clip,
+              semanticsLabel: durationLabel,
+            ),
+          ),
+        ),
+      );
+    }
+
     // Build file-thumbnail builder — simplified, just a video cam icon
     Widget buildThumbnailFallback(VideoRecord file) {
       return Container(
@@ -936,25 +967,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
             const Center(
               child: Icon(Icons.videocam, size: 40, color: Colors.red),
             ),
-            if (file.duration > 0)
-              Positioned(
-                bottom: 4,
-                right: 4,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.black54,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    formatDuration(file.duration),
-                    style: const TextStyle(color: Colors.white, fontSize: 11),
-                  ),
-                ),
-              ),
+            if (file.duration > 0) buildDurationBadge(file),
           ],
         ),
       );
@@ -1039,28 +1052,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
                     height: double.infinity,
                     errorBuilder: (_, __, ___) => buildThumbnailFallback(file),
                   ),
-                  if (file.duration > 0)
-                    Positioned(
-                      bottom: 4,
-                      right: 4,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.black54,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          formatDuration(file.duration),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ),
-                    ),
+                  if (file.duration > 0) buildDurationBadge(file),
                 ],
               ),
             );

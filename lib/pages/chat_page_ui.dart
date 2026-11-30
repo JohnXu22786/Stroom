@@ -337,9 +337,8 @@ extension _ChatPageUiExt on _ChatPageState {
       _settleAtBottomAndFinish();
       return;
     }
-    final box =
-        _messageKeys[lastUserMsgId]?.currentContext?.findRenderObject()
-            as RenderBox?;
+    final box = _messageKeys[lastUserMsgId]?.currentContext?.findRenderObject()
+        as RenderBox?;
     if (box == null || !box.attached) {
       // Target message not laid out yet. First land at the bottom; while
       // maxScrollExtent is still moving (the sliver estimates it from the
@@ -386,8 +385,7 @@ extension _ChatPageUiExt on _ChatPageState {
       _finishAtBottom();
       return;
     }
-    final targetTop =
-        box.localToGlobal(Offset.zero).dy -
+    final targetTop = box.localToGlobal(Offset.zero).dy -
         viewportBox.localToGlobal(Offset.zero).dy +
         pos.pixels;
     // Measure the tail from the LAST message's render box (when it is
@@ -399,7 +397,7 @@ extension _ChatPageUiExt on _ChatPageState {
     final lastBox = lastMessageId == null
         ? null
         : _messageKeys[lastMessageId]?.currentContext?.findRenderObject()
-              as RenderBox?;
+            as RenderBox?;
     if (lastBox == null || !lastBox.attached) {
       // Tail not measurable (e.g. the last message is a streaming
       // placeholder without a key) — assume it does not fit and show the
@@ -410,8 +408,7 @@ extension _ChatPageUiExt on _ChatPageState {
       _finishInitialScrollAdjustment();
       return;
     }
-    final tailBottom =
-        lastBox.localToGlobal(Offset.zero).dy -
+    final tailBottom = lastBox.localToGlobal(Offset.zero).dy -
         viewportBox.localToGlobal(Offset.zero).dy +
         pos.pixels +
         lastBox.size.height;
@@ -501,7 +498,7 @@ extension _ChatPageUiExt on _ChatPageState {
 
   /// 上下文统计行：显示实际 context（API usage）、使用比例、累计花费。
   ///
-  /// 与 opencode sidebar 一致的三项：
+  /// 与上下文统计一致的三项：
   /// - context：最近一次请求的实际输入 token 数（来自 API usage，不估算）
   /// - 使用比例：context / 模型上下文窗口（模型页"上下文长度"）
   /// - 花费：按模型价格累计的美元
@@ -510,8 +507,8 @@ extension _ChatPageUiExt on _ChatPageState {
         .watch(conversationsProvider)
         .where((c) => c.id == convId)
         .firstOrNull;
-    final modelContext = (_adapter.modelConfig?.typeConfig['context'] as num?)
-        ?.toInt();
+    final modelContext =
+        (_adapter.modelConfig?.typeConfig['context'] as num?)?.toInt();
     final inputTokens = conv?.lastInputTokens;
     final cost = conv?.totalCost ?? 0;
     final cs = Theme.of(context).colorScheme;
@@ -578,9 +575,9 @@ extension _ChatPageUiExt on _ChatPageState {
                     child: Text(
                       (_showCompactionSummary
                           ? AppLocalizations.of(context)!
-                                .chatCompactionCollapsed
+                              .chatCompactionCollapsed
                           : AppLocalizations.of(context)!
-                                .chatCompactionExpanded),
+                              .chatCompactionExpanded),
                       style: TextStyle(
                         fontSize: 12,
                         color: cs.onTertiaryContainer,
@@ -634,12 +631,23 @@ extension _ChatPageUiExt on _ChatPageState {
       _lastTemporaryModeByConversation[conversation.id] = isTemporary;
     }
     final activatedTemporary = isTemporary && wasTemporary == false;
-    final temporaryExpiresAt = isTemporary
-        ? conversation!.temporaryExpiresAt
-        : null;
-    final temporaryPausedRemaining = isTemporary
-        ? conversation!.temporaryPausedRemainingMilliseconds
-        : null;
+    final temporaryExpiresAt =
+        isTemporary ? conversation!.temporaryExpiresAt : null;
+    final temporaryPausedRemaining =
+        isTemporary ? conversation!.temporaryPausedRemainingMilliseconds : null;
+    final countdownText = temporaryPausedRemaining == null
+        ? formatTemporaryCountdown(
+            temporaryExpiresAt?.difference(DateTime.now()) ?? Duration.zero,
+          )
+        : formatTemporaryCountdown(
+            Duration(milliseconds: temporaryPausedRemaining));
+    final topBarInlineWidth = MediaQuery.sizeOf(context).width -
+        24 -
+        (Navigator.of(context).canPop() ? 48 : 0) -
+        96;
+    final stackCountdown = temporaryExpiresAt != null &&
+        TemporaryCountdownCapsule.measuredWidth(context, countdownText) + 64 >
+            topBarInlineWidth;
     final titleText = ConstrainedText(
       title,
       maxLines: 1,
@@ -666,7 +674,7 @@ extension _ChatPageUiExt on _ChatPageState {
             ? (_chatScrollController.offset / 160).clamp(0.0, 1.0).toDouble()
             : 0.0;
         return Container(
-          height: 48,
+          height: stackCountdown ? null : 48,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: Color.lerp(
@@ -678,7 +686,20 @@ extension _ChatPageUiExt on _ChatPageState {
               bottom: BorderSide(color: cs.outlineVariant, width: 0.5),
             ),
           ),
-          child: child,
+          child: temporaryExpiresAt == null
+              ? child
+              : ResponsiveTemporaryCountdownHeader(
+                  row: child ?? const SizedBox.shrink(),
+                  stackCountdown: stackCountdown,
+                  countdown: TemporaryCountdownCapsule(
+                    key: ValueKey(conversation!.id),
+                    expiresAt: temporaryExpiresAt,
+                    pausedRemainingMilliseconds: temporaryPausedRemaining,
+                    animationKey: conversation!.temporaryExpiryRevision,
+                    animateOnMount: activatedTemporary,
+                    animateOnChange: true,
+                  ),
+                ),
         );
       },
       child: Row(
@@ -702,12 +723,12 @@ extension _ChatPageUiExt on _ChatPageState {
               child: Row(
                 children: [
                   // 临时对话倒计时胶囊（标题前）
-                  if (temporaryExpiresAt != null)
+                  if (temporaryExpiresAt != null && !stackCountdown)
                     TemporaryCountdownCapsule(
                       key: ValueKey(conversation!.id),
                       expiresAt: temporaryExpiresAt,
                       pausedRemainingMilliseconds: temporaryPausedRemaining,
-                      animationKey: conversation!.temporaryExpiryRevision,
+                      animationKey: conversation.temporaryExpiryRevision,
                       animateOnMount: activatedTemporary,
                       animateOnChange: true,
                     ),
@@ -748,25 +769,24 @@ extension _ChatPageUiExt on _ChatPageState {
             onPressed: conversation == null
                 ? null
                 : () => ref
-                      .read(conversationsProvider.notifier)
-                      .toggleTemporary(conversation.id),
+                    .read(conversationsProvider.notifier)
+                    .toggleTemporary(conversation.id),
           ),
           // ── Search toggle ──
           IconButton(
             icon: Icon(
               _isSearching ? Icons.search_off : Icons.search,
-              color: _isSearching
-                  ? Theme.of(context).colorScheme.primary
-                  : null,
+              color:
+                  _isSearching ? Theme.of(context).colorScheme.primary : null,
             ),
             tooltip: AppLocalizations.of(context)!.chatSearchMessages,
-            onPressed: () {
-              if (_isSearching) {
-                _closeSearch();
-              } else {
-                setState(() => _isSearching = true);
+            onPressed: () => setState(() {
+              _isSearching = !_isSearching;
+              if (!_isSearching) {
+                _searchMode = SearchMode.current;
+                _liveMarkdownSearchPreviews.clear();
               }
-            },
+            }),
           ),
         ],
       ),
@@ -775,6 +795,7 @@ extension _ChatPageUiExt on _ChatPageState {
 
   void _showRenameConversationDialog(Conversation conversation) {
     final controller = TextEditingController(text: conversation.title);
+    final hintStatesController = MaterialStatesController();
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -786,8 +807,12 @@ extension _ChatPageUiExt on _ChatPageState {
         content: TextField(
           controller: controller,
           autofocus: true,
+          statesController: hintStatesController,
           decoration: InputDecoration(
-            hintText: AppLocalizations.of(context)!.conversationRenameHint,
+            hint: ConstrainedInputHint(
+              AppLocalizations.of(context)!.conversationRenameHint,
+              statesController: hintStatesController,
+            ),
             border: OutlineInputBorder(),
           ),
           onSubmitted: (_) =>
@@ -813,7 +838,10 @@ extension _ChatPageUiExt on _ChatPageState {
           ),
         ],
       ),
-    ).whenComplete(controller.dispose);
+    ).whenComplete(() {
+      controller.dispose();
+      hintStatesController.dispose();
+    });
   }
 
   void _saveConversationTitle(
@@ -835,8 +863,8 @@ extension _ChatPageUiExt on _ChatPageState {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      color: Theme.of(context).colorScheme.errorContainer
-          .withValues(alpha: 0.3),
+      color:
+          Theme.of(context).colorScheme.errorContainer.withValues(alpha: 0.3),
       child: Row(
         children: [
           Icon(
@@ -901,12 +929,12 @@ extension _ChatPageUiExt on _ChatPageState {
         final copyText = !isCurrentStream
             ? message.text
             : manager.isStreamingFor(liveConvId!)
-            ? manager.fullReplyFor(liveConvId!)
-            : _chatSegments[message.id]
-                      ?.whereType<TextSegment>()
-                      .map((segment) => segment.text)
-                      .join() ??
-                  message.text;
+                ? manager.fullReplyFor(liveConvId!)
+                : _chatSegments[message.id]
+                        ?.whereType<TextSegment>()
+                        .map((segment) => segment.text)
+                        .join() ??
+                    message.text;
         Clipboard.setData(ClipboardData(text: copyText));
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -972,7 +1000,8 @@ extension _ChatPageUiExt on _ChatPageState {
   /// 首先选择保存位置；应用文件排在第一项。
   Future<MessageSaveDestination?> _askSaveDestinationDialog(
     BuildContext context,
-  ) => showMessageSaveDestinationDialog(context);
+  ) =>
+      showMessageSaveDestinationDialog(context);
 
   /// 多步工具调用且步骤之间有回话反馈时弹出的选择面板：
   /// "保存完整消息" / "保存最后的消息" / 取消。

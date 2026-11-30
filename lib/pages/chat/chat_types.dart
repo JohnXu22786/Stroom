@@ -59,7 +59,10 @@ class ReasoningSegment extends MessageSegment {
   final int sectionIndex;
   final bool isStreaming;
 
-  ReasoningSegment({required this.sectionIndex, this.isStreaming = false});
+  ReasoningSegment({
+    required this.sectionIndex,
+    this.isStreaming = false,
+  });
 }
 
 /// Metadata for a search match within a message.
@@ -67,14 +70,82 @@ class SearchMatch {
   final String messageId;
   final int matchStart;
   final int matchEnd;
-  final int? messageOrder;
 
-  SearchMatch(
-    this.messageId,
-    this.matchStart,
-    this.matchEnd, {
-    this.messageOrder,
-  });
+  SearchMatch(this.messageId, this.matchStart, this.matchEnd);
+}
+
+/// Finds case-insensitive matches in [text] and returns source UTF-16 ranges.
+List<(int, int)> caseInsensitiveMatchOffsets(String text, String query) =>
+    _caseInsensitiveMatchOffsets(text, query, _normalizeSearchText);
+
+String _normalizeSearchText(String value) =>
+    value.toLowerCase().replaceAll('\u03C2', '\u03C3');
+
+/// Allows tests to model lowercase mappings that expand a Unicode character.
+List<(int, int)> caseInsensitiveMatchOffsetsForTesting(
+  String text,
+  String query, {
+  required String Function(String) lowercase,
+}) =>
+    _caseInsensitiveMatchOffsets(text, query, lowercase);
+
+/// Maps offsets from lowercased text back to the original [text].
+List<(int, int)> _caseInsensitiveMatchOffsets(
+  String text,
+  String query,
+  String Function(String) lowercase,
+) {
+  if (query.isEmpty) return [];
+
+  final lowerText = lowercase(text);
+  final lowerQuery = lowercase(query);
+  final boundaries = <(int, int)>[(0, 0)];
+  var sourceOffset = 0;
+  var lowerOffset = 0;
+  for (final rune in text.runes) {
+    final sourceCharacter = String.fromCharCode(rune);
+    sourceOffset += sourceCharacter.length;
+    lowerOffset += lowercase(sourceCharacter).length;
+    boundaries.add((lowerOffset, sourceOffset));
+  }
+
+  int sourceStart(int offset) {
+    var low = 0;
+    var high = boundaries.length;
+    while (low < high) {
+      final middle = (low + high) >> 1;
+      if (boundaries[middle].$1 <= offset) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+    return boundaries[low - 1].$2;
+  }
+
+  int sourceEnd(int offset) {
+    var low = 0;
+    var high = boundaries.length;
+    while (low < high) {
+      final middle = (low + high) >> 1;
+      if (boundaries[middle].$1 < offset) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+    return low < boundaries.length ? boundaries[low].$2 : text.length;
+  }
+
+  final matches = <(int, int)>[];
+  var searchOffset = 0;
+  while (true) {
+    final index = lowerText.indexOf(lowerQuery, searchOffset);
+    if (index == -1) break;
+    matches.add((sourceStart(index), sourceEnd(index + lowerQuery.length)));
+    searchOffset = index + lowerQuery.length;
+  }
+  return matches;
 }
 
 /// Search mode: within current conversation or across all conversations.
@@ -91,8 +162,7 @@ enum SearchMode { current, global }
 /// Segments of different types (e.g. [ToolCallSegment]) act as natural
 /// boundaries and are never merged with adjacent [TextSegment]s.
 List<MessageSegment> mergeConsecutiveTextSegments(
-  List<MessageSegment> segments,
-) {
+    List<MessageSegment> segments) {
   if (segments.isEmpty) return [];
   final merged = <MessageSegment>[];
   for (final seg in segments) {
@@ -136,7 +206,8 @@ List<MessageSegment> buildAgentChainSegments({
   // When round boundaries are known (from live streaming), use the
   // round-based algorithm that correctly groups consecutive tool calls.
   // When not known (historical data), fall back to the legacy 1:1 pairing.
-  if (toolCallRoundStarts != null && toolCallRoundStarts.isNotEmpty) {
+  if (toolCallRoundStarts != null &&
+      _hasValidToolCallRoundStarts(toolCalls, toolCallRoundStarts)) {
     return _buildWithRounds(
       reasoningSections,
       textChunks,
@@ -151,6 +222,18 @@ List<MessageSegment> buildAgentChainSegments({
     toolCalls,
     isLastReasoningStreaming,
   );
+}
+
+bool _hasValidToolCallRoundStarts(
+    List<ToolCallData> toolCalls, List<int> roundStarts) {
+  if (roundStarts.isEmpty) return false;
+  if (toolCalls.isEmpty || roundStarts.first != 0) return false;
+  for (var i = 0; i < roundStarts.length; i++) {
+    final start = roundStarts[i];
+    if (start < 0 || start >= toolCalls.length) return false;
+    if (i > 0 && start <= roundStarts[i - 1]) return false;
+  }
+  return true;
 }
 
 /// Round-based interleaving for live streaming data.
@@ -181,13 +264,11 @@ List<MessageSegment> _buildWithRounds(
   for (int i = 0; i < numRounds; i++) {
     // Reasoning for this round
     if (i < reasoningSections.length && reasoningSections[i].isNotEmpty) {
-      segments.add(
-        ReasoningSegment(
-          sectionIndex: i,
-          isStreaming: isLastReasoningStreaming &&
-              i == _lastNonEmptyIndex(reasoningSections),
-        ),
-      );
+      segments.add(ReasoningSegment(
+        sectionIndex: i,
+        isStreaming: isLastReasoningStreaming &&
+            i == _lastNonEmptyIndex(reasoningSections),
+      ));
     }
 
     // Text before this round's tool calls
@@ -208,13 +289,11 @@ List<MessageSegment> _buildWithRounds(
       i < reasoningSections.length || i < textChunks.length;
       i++) {
     if (i < reasoningSections.length && reasoningSections[i].isNotEmpty) {
-      segments.add(
-        ReasoningSegment(
-          sectionIndex: i,
-          isStreaming: isLastReasoningStreaming &&
-              i == _lastNonEmptyIndex(reasoningSections),
-        ),
-      );
+      segments.add(ReasoningSegment(
+        sectionIndex: i,
+        isStreaming: isLastReasoningStreaming &&
+            i == _lastNonEmptyIndex(reasoningSections),
+      ));
     }
     if (i < textChunks.length && textChunks[i].isNotEmpty) {
       segments.add(TextSegment(textChunks[i], chunkIndex: i));
@@ -245,13 +324,11 @@ List<MessageSegment> _buildLegacy(
 
   for (var i = 0; i < maxRounds; i++) {
     if (i < reasoningSections.length && reasoningSections[i].isNotEmpty) {
-      segments.add(
-        ReasoningSegment(
-          sectionIndex: i,
-          isStreaming: isLastReasoningStreaming &&
-              i == _lastNonEmptyIndex(reasoningSections),
-        ),
-      );
+      segments.add(ReasoningSegment(
+        sectionIndex: i,
+        isStreaming: isLastReasoningStreaming &&
+            i == _lastNonEmptyIndex(reasoningSections),
+      ));
     }
 
     if (i < textChunks.length && textChunks[i].isNotEmpty) {
@@ -268,9 +345,8 @@ List<MessageSegment> _buildLegacy(
 
 /// Shared state provider tracking whether AI is currently streaming a response
 /// for a specific conversation.
-final isStreamingProvider = StateProvider.family<bool, String>(
-  (ref, conversationId) => false,
-);
+final isStreamingProvider =
+    StateProvider.family<bool, String>((ref, conversationId) => false);
 
 /// Shared state provider tracking whether reasoning is enabled.
 final reasoningEnabledProvider = StateProvider<bool>((ref) => false);
@@ -284,9 +360,8 @@ final reasoningEffortProvider = StateProvider<String>((ref) => 'medium');
 /// Shared state provider tracking selected values for each reasoning parameter.
 /// Key is the paramName (e.g. 'reasoning_effort', 'thinking.type'),
 /// value is the selected option string (e.g. 'high', 'enabled').
-final reasoningParamValuesProvider = StateProvider<Map<String, String>>(
-  (ref) => {},
-);
+final reasoningParamValuesProvider =
+    StateProvider<Map<String, String>>((ref) => {});
 
 /// Runtime selections for configured provider/model custom parameters. `null`
 /// means the composer has not customized them yet, preserving configured
@@ -303,38 +378,30 @@ List<MessageSegment> blocksToSegments(List<MessageBlock> blocks) {
       case TextBlock(:final text):
         segs.add(TextSegment(text));
       case ReasoningBlock(:final isComplete):
-        segs.add(
-          ReasoningSegment(
-            sectionIndex: segs.whereType<ReasoningSegment>().length,
-            isStreaming: !isComplete,
-          ),
-        );
+        segs.add(ReasoningSegment(
+          sectionIndex: segs.whereType<ReasoningSegment>().length,
+          isStreaming: !isComplete,
+        ));
       case ToolCallBlock(
           :final id,
           :final name,
           :final arguments,
           :final status,
           :final result,
-          :final compactedAt,
+          :final compactedAt
         ):
-        segs.add(
-          ToolCallSegment(
-            ToolCallData(
-              id: id,
-              name: name,
-              arguments: arguments,
-              status: status,
-              result: result,
-              compactedAt: compactedAt,
-            ),
-          ),
-        );
+        segs.add(ToolCallSegment(ToolCallData(
+          id: id,
+          name: name,
+          arguments: arguments,
+          status: status,
+          result: result,
+          compactedAt: compactedAt,
+        )));
       case ErrorBlock(:final message):
         segs.add(ErrorSegment(message));
-      case UnknownMessageBlock():
-        // Keep unknown protocol content in persistence; do not mislabel it as
-        // an error or render fabricated text in the chat transcript.
-        break;
+      case UnknownMessageBlock(:final raw):
+        segs.add(ErrorSegment('Unsupported message block: ${raw['type']}'));
     }
   }
   return segs;
@@ -347,7 +414,9 @@ List<MessageBlock> legacyToBlocks({
   required List<int> toolCallRoundStarts,
 }) {
   final blocks = <MessageBlock>[];
-  final numRounds = toolCallRoundStarts.isNotEmpty
+  final hasValidRoundStarts =
+      _hasValidToolCallRoundStarts(toolCalls, toolCallRoundStarts);
+  final numRounds = hasValidRoundStarts
       ? toolCallRoundStarts.length
       : (toolCalls.isNotEmpty ? 1 : 0);
 
@@ -364,23 +433,20 @@ List<MessageBlock> legacyToBlocks({
     if (i < textChunks.length && textChunks[i].isNotEmpty) {
       blocks.add(TextBlock(text: textChunks[i]));
     }
-    final start = toolCallRoundStarts.isNotEmpty ? toolCallRoundStarts[i] : i;
-    final end =
-        i + 1 < toolCallRoundStarts.length && toolCallRoundStarts.isNotEmpty
-            ? toolCallRoundStarts[i + 1]
-            : toolCalls.length;
+    final start = hasValidRoundStarts ? toolCallRoundStarts[i] : i;
+    final end = hasValidRoundStarts && i + 1 < toolCallRoundStarts.length
+        ? toolCallRoundStarts[i + 1]
+        : toolCalls.length;
     for (var j = start; j < end && j < toolCalls.length; j++) {
       final tc = toolCalls[j];
-      blocks.add(
-        ToolCallBlock(
-          id: tc.id,
-          name: tc.name,
-          arguments: tc.arguments,
-          status: tc.status,
-          result: tc.result,
-          compactedAt: tc.compactedAt,
-        ),
-      );
+      blocks.add(ToolCallBlock(
+        id: tc.id,
+        name: tc.name,
+        arguments: tc.arguments,
+        status: tc.status,
+        result: tc.result,
+        compactedAt: tc.compactedAt,
+      ));
     }
   }
   // Remaining reasoning/text after all tool rounds — interleaved, matching _buildWithRounds
@@ -425,7 +491,7 @@ Set<String> pruneUnselectableToolNames({
 }
 
 // ============================================================================
-// 上下文统计显示格式化（opencode sidebar 风格）
+// 上下文统计显示格式化（简洁风格）
 // ============================================================================
 
 /// 格式化 token 数为可读文本（1.2K / 12.3K / 1.2M）。

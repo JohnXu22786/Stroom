@@ -2,11 +2,28 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:stroom/models/assistant.dart';
 import 'package:stroom/models/built_in_prompts.dart';
+import 'package:stroom/models/remote_assistant_catalog.dart';
 import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/locale_provider.dart';
+import 'package:stroom/services/assistant_update_service.dart';
+
+class _FailingAssistantCorruptBackupStore
+    extends InMemorySharedPreferencesStore {
+  _FailingAssistantCorruptBackupStore(Map<String, Object> data)
+      : super.withData(data);
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) {
+    if (key.startsWith('flutter.assistants_corrupt_')) {
+      return Future<bool>.value(false);
+    }
+    return super.setValue(valueType, key, value);
+  }
+}
 
 void main() {
   group('AssistantModel', () {
@@ -326,6 +343,17 @@ void main() {
       expect(restored.enableSeed, true);
     });
 
+    test('copyWith can explicitly clear seed without disabling it', () {
+      final original = AssistantSettings(seed: 12345, enableSeed: true);
+
+      final unchanged = original.copyWith();
+      final cleared = original.copyWith(clearSeed: true);
+
+      expect(unchanged.seed, 12345);
+      expect(cleared.seed, isNull);
+      expect(cleared.enableSeed, isTrue);
+    });
+
     test('complete settings with extended params serialization', () {
       final original = AssistantSettings(
         temperature: 0.7,
@@ -381,6 +409,90 @@ void main() {
   });
 
   group('AssistantProvider', () {
+    test('recovers valid rows and backs up malformed assistant data', () async {
+      final validAssistant = Assistant(
+        id: 'recoverable-assistant',
+        name: 'Recoverable assistant',
+        prompt: 'Keep this prompt',
+      );
+      final originalJson = jsonEncode([
+        validAssistant.toMap(),
+        {
+          'id': 'malformed-assistant',
+          'name': 'Malformed assistant',
+          'prompt': 'Bad row',
+          'settings': 'not a map',
+        },
+      ]);
+      SharedPreferences.setMockInitialValues({'assistants': originalJson});
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final notifier = container.read(assistantProvider.notifier);
+      await notifier.ready;
+
+      expect(notifier.state, hasLength(1));
+      expect(notifier.state.single.id, validAssistant.id);
+      expect(notifier.state.single.prompt, validAssistant.prompt);
+
+      final prefs = await SharedPreferences.getInstance();
+      final backupKeys = prefs
+          .getKeys()
+          .where((key) => key.startsWith('assistants_corrupt_'))
+          .toList();
+      expect(backupKeys, hasLength(1));
+      expect(prefs.getString(backupKeys.single), originalJson);
+      final savedAssistants =
+          jsonDecode(prefs.getString('assistants')!) as List;
+      expect(savedAssistants, hasLength(1));
+      expect(savedAssistants.single['id'], validAssistant.id);
+    });
+
+    test('does not overwrite malformed assistant data when backup fails',
+        () async {
+      final validAssistant = Assistant(
+        id: 'recoverable-assistant',
+        name: 'Recoverable assistant',
+        prompt: 'Keep this prompt',
+      );
+      final originalJson = jsonEncode([
+        validAssistant.toMap(),
+        {
+          'id': 'malformed-assistant',
+          'name': 'Malformed assistant',
+          'prompt': 'Bad row',
+          'settings': 'not a map',
+        },
+      ]);
+      SharedPreferences.setMockInitialValues({});
+      final previousStore = SharedPreferencesStorePlatform.instance;
+      final store = _FailingAssistantCorruptBackupStore({
+        'flutter.assistants': originalJson,
+      });
+      SharedPreferencesStorePlatform.instance = store;
+      try {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+
+        final notifier = container.read(assistantProvider.notifier);
+        await notifier.ready;
+
+        expect(notifier.state, hasLength(1));
+        expect(notifier.state.single.id, validAssistant.id);
+
+        final storedValues = await store.getAllWithPrefix('flutter.');
+        expect(storedValues['flutter.assistants'], originalJson);
+        expect(
+          storedValues.keys.where(
+            (key) => key.startsWith('flutter.assistants_corrupt_'),
+          ),
+          isEmpty,
+        );
+      } finally {
+        SharedPreferencesStorePlatform.instance = previousStore;
+      }
+    });
+
     test(
       'seeds a localized default assistant for the selected locale',
       () async {
@@ -466,6 +578,54 @@ void main() {
       expect(updated.defaultModelId, isNull);
       expect(updated.defaultProviderName, isNull);
       expect(updated.defaultToolNames, isEmpty);
+    });
+
+    test('updateRemoteAssistant clears defaults omitted by remote replacement',
+        () {
+      SharedPreferences.setMockInitialValues({});
+      final notifier = AssistantsNotifier();
+      final local = notifier.createAssistant(
+        name: 'Old remote assistant',
+        prompt: 'Old prompt',
+        defaultModelName: 'gpt-4o | OpenAI',
+        defaultModelId: 'gpt-4o',
+        defaultProviderName: 'OpenAI',
+        defaultToolNames: {'web_search'},
+        remoteUpdatePolicy: 'manual',
+        remoteSecurityReview: true,
+      );
+      final definition = RemoteAssistantDefinition.parse('''
+        {
+          "schemaVersion": 1,
+          "id": "remote-assistant",
+          "name": "Updated remote assistant",
+          "version": "2.0.0",
+          "prompt": "Updated prompt"
+        }
+      ''');
+      final replacement = AssistantUpdateService.replacementFromDefinition(
+        definition,
+        resolvedModel: null,
+      );
+
+      notifier.updateRemoteAssistant(
+        localId: local.id,
+        replacement: replacement,
+        remoteVersion: '2.0.0',
+        remoteFileUrl: 'https://example.com/assistant.json',
+        remoteFormat: 'json',
+        remoteSha256: 'abc123',
+      );
+
+      final updated = notifier.state.single;
+      expect(updated.id, local.id);
+      expect(updated.name, 'Updated remote assistant');
+      expect(updated.defaultModelName, isNull);
+      expect(updated.defaultModelId, isNull);
+      expect(updated.defaultProviderName, isNull);
+      expect(updated.defaultToolNames, isNull);
+      expect(updated.remoteUpdatePolicy, 'manual');
+      expect(updated.remoteSecurityReview, isTrue);
     });
 
     test('updateAssistantDefaults stores the absolute model identity', () {
@@ -587,6 +747,26 @@ void main() {
       // Other settings should remain default
       expect(updated.settings.temperature, 1.0);
       expect(updated.settings.topP, 1.0);
+    });
+
+    test('updateAssistantSettings can clear seed while keeping it enabled', () {
+      SharedPreferences.setMockInitialValues({});
+      final notifier = AssistantsNotifier();
+
+      final assistant = notifier.createAssistant(
+        name: '助手',
+        prompt: '你好',
+        settings: AssistantSettings(seed: 42, enableSeed: true),
+      );
+
+      notifier.updateAssistantSettings(
+        assistantId: assistant.id,
+        clearSeed: true,
+      );
+
+      final updated = notifier.state.firstWhere((a) => a.id == assistant.id);
+      expect(updated.settings.seed, isNull);
+      expect(updated.settings.enableSeed, isTrue);
     });
 
     test('updateAssistantSettings with customParameters', () {

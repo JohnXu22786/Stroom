@@ -1,8 +1,13 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:stroom/pages/unified_task_list/file_opener.dart';
+import 'package:stroom/services/manifest_database.dart';
+import 'package:stroom/utils/text_manifest.dart';
+import 'package:stroom/utils/web_file_store.dart';
 
 void main() {
   test('routes .ts as video while .tsx remains text', () async {

@@ -20,21 +20,13 @@ extension _ChatPageModelsExt on _ChatPageState {
   /// selected model, mapped through the display order (saved drag-sort).
   void _recalculateSelectedModelIndex() {
     final entriesState = ref.read(providerEntriesProvider);
-    final models = _adapter.availableModels(entriesState);
+    final models = _orderedAvailableModels(entriesState);
     final idx = models.indexWhere(
       (m) =>
           m.configIndex == _adapter.currentConfigIndex &&
           m.modelIndex == _adapter.currentModelIndex,
     );
-    if (idx >= 0) {
-      final selectedName = models[idx].displayName;
-      // Map to display order index so the panel highlights the right model
-      final displayNames = _getModelNames();
-      final displayIdx = displayNames.indexOf(selectedName);
-      _selectedModelIndex = displayIdx >= 0 ? displayIdx : 0;
-    } else {
-      _selectedModelIndex = 0;
-    }
+    _selectedModelIndex = idx >= 0 ? idx : 0;
   }
 
   void _navigateToProviderConfig() {
@@ -55,9 +47,13 @@ extension _ChatPageModelsExt on _ChatPageState {
         try {
           final prefs = await SharedPreferences.getInstance();
           if (!mounted) return;
-          setState(
-            () => _savedModelOrder = prefs.getStringList('model_order'),
-          );
+          final savedIdentityOrder =
+              prefs.getStringList('model_order_identities');
+          final savedOrder = prefs.getStringList('model_order');
+          setState(() {
+            _savedModelOrder = savedOrder;
+            _savedModelIdentityOrder = savedIdentityOrder;
+          });
         } catch (e) {
           debugPrint('_navigateToProviderConfig reload order failed: $e');
         }
@@ -70,39 +66,73 @@ extension _ChatPageModelsExt on _ChatPageState {
   /// ordered according to the user's saved drag-sort order if available.
   List<String> _getModelNames() {
     final entriesState = ref.read(providerEntriesProvider);
-    final names = _adapter
-        .availableModels(entriesState)
-        .map((m) => m.displayName)
+    return _orderedAvailableModels(entriesState)
+        .map((model) => model.displayName)
         .toList();
-    // Apply saved order: bring known names to the front in saved order,
-    // then append any new names not yet in the saved order.
-    return applySavedOrder(names, _savedModelOrder);
+  }
+
+  List<String> _getModelIdentities() => _orderedAvailableModels(
+        ref.read(providerEntriesProvider),
+      ).map(_modelSettingsKey).toList();
+
+  /// Applies the legacy name-based order while retaining every model entry.
+  /// The display name is not unique, so each saved occurrence consumes only
+  /// one matching model and duplicate labels keep their configured order.
+  List<AvailableModel> _orderedAvailableModels(
+    ProviderEntriesState entriesState, {
+    List<String>? identityOrder,
+  }) {
+    final remaining = _adapter.availableModels(entriesState).toList();
+    final savedIdentities = identityOrder ?? _savedModelIdentityOrder;
+    if (savedIdentities != null && savedIdentities.isNotEmpty) {
+      final ordered = <AvailableModel>[];
+      for (final identity in savedIdentities) {
+        var index = remaining.indexWhere(
+          (model) => _modelSettingsKey(model) == identity,
+        );
+        if (index < 0) {
+          // Consume old provider-name/model-ID keys from prior versions.
+          index = remaining.indexWhere(
+            (model) => _legacyModelSettingsKey(model) == identity,
+          );
+        }
+        if (index >= 0) ordered.add(remaining.removeAt(index));
+      }
+      if (ordered.isNotEmpty) {
+        ordered.addAll(remaining);
+        return ordered;
+      }
+    }
+
+    final savedOrder = _savedModelOrder;
+    if (savedOrder == null || savedOrder.isEmpty) return remaining;
+
+    final ordered = <AvailableModel>[];
+    for (final name in savedOrder) {
+      final index = remaining.indexWhere((model) => model.displayName == name);
+      if (index >= 0) ordered.add(remaining.removeAt(index));
+    }
+    ordered.addAll(remaining);
+    return ordered;
   }
 
   /// Called when model is selected from the attachment panel.
-  /// Uses the model name from the display list to find the correct
-  /// adapter model, so that drag-reordered indices still select the
-  /// right model. Saves current model's settings and restores the
-  /// new model's per-model settings.
+  /// Uses the display-ordered model entry at [idx], preserving identity when
+  /// labels repeat. Saves current settings and restores the selected model's.
   void _onModelSelected(int idx) {
     final entriesState = ref.read(providerEntriesProvider);
-    final models = _adapter.availableModels(entriesState);
-    final displayNames = _getModelNames();
-    if (idx < 0 || idx >= displayNames.length) return;
+    final models = _orderedAvailableModels(entriesState);
+    if (idx < 0 || idx >= models.length) return;
 
-    final selectedName = displayNames[idx];
-    final modelIdx = models.indexWhere((m) => m.displayName == selectedName);
-    if (modelIdx < 0) return;
+    // Capture the old model before setState changes _selectedModelIndex.
+    final oldModel = _getCurrentAvailableModel();
 
-    // Capture old model name BEFORE setState changes _selectedModelIndex
-    final oldModelName = _getCurrentModelName();
-
-    // Save current model's settings before switching, using captured name
+    // Save current model's settings before switching, using captured identity.
     SharedPreferences.getInstance().then((prefs) {
       try {
-        if (oldModelName.isNotEmpty) {
+        if (oldModel != null) {
           final allSettings = _loadPerModelSettingsMap(prefs);
-          allSettings[oldModelName] = {
+          allSettings[_modelSettingsKey(oldModel)] = {
             'reasoningEnabled': ref.read(reasoningEnabledProvider),
             'reasoningEffortEnabled': ref.read(reasoningEffortEnabledProvider),
             'reasoningEffort': ref.read(reasoningEffortProvider),
@@ -116,15 +146,10 @@ extension _ChatPageModelsExt on _ChatPageState {
       }
     });
 
-    final model = models[modelIdx];
+    final model = models[idx];
+    final selectedName = model.displayName;
     _adapter.selectModel(entriesState, model.configIndex, model.modelIndex);
-    setState(() {
-      _selectedModelIndex = idx;
-      _nextRequestAccountId = null;
-      _nextRequestAccountName = null;
-      _nextRequestAccountConversationId = null;
-      _nextRequestAccountModelIdentity = null;
-    });
+    setState(() => _selectedModelIndex = idx);
     // Persist the choice for THIS conversation so the user's switch survives
     // re-entry, without affecting other conversations. 同时记录绝对身份
     // （模型ID + 供应商名）：显示名重命名后该记录仍能解析回同一模型。
@@ -135,6 +160,7 @@ extension _ChatPageModelsExt on _ChatPageState {
             selectedName,
             modelId: model.modelId,
             providerName: model.providerName,
+            providerConfigId: model.providerConfigId,
           );
     }
     // 不再写全局 selected_model_index（"上次使用"规则已移除）：无记录的
@@ -149,95 +175,39 @@ extension _ChatPageModelsExt on _ChatPageState {
     });
   }
 
-  Future<void> _chooseAccountOverride() async {
-    final conversationId = ref.read(activeConversationIdProvider);
-    final entriesState = ref.read(providerEntriesProvider);
-    final assistant = _assistantForConversation(conversationId);
-    final selectedModelIdentity =
-        _adapter.routedModelIdentityForAssistant(assistant, entriesState);
-    if (selectedModelIdentity == null) return;
-    final accounts = await _adapter.routedAccountChoicesForAssistant(
-      assistant,
-      entriesState,
-    );
-    if (!mounted ||
-        accounts.isEmpty ||
-        ref.read(activeConversationIdProvider) != conversationId ||
-        _effectiveRoutedModelIdentity(conversationId) !=
-            selectedModelIdentity) {
-      return;
-    }
-    final currentAccountId =
-        _nextRequestAccountConversationId == conversationId &&
-                _nextRequestAccountModelIdentity == selectedModelIdentity
-            ? _nextRequestAccountId
-            : null;
-    final selectedAccountId = await showDialog<String>(
-      context: context,
-      builder: (_) => ChatAccountOverrideDialog(
-        accounts: [
-          for (final account in accounts)
-            ChatAccountOverrideChoice(
-              id: account.id,
-              name: account.displayName,
-              connectorType: account.connectorType,
-            ),
-        ],
-        selectedAccountId: currentAccountId,
-      ),
-    );
-    if (selectedAccountId == null ||
-        !mounted ||
-        ref.read(activeConversationIdProvider) != conversationId ||
-        _effectiveRoutedModelIdentity(conversationId) !=
-            selectedModelIdentity) {
-      return;
-    }
-    final selectedAccount = accounts
-        .where((account) => account.id == selectedAccountId)
-        .firstOrNull;
-    setState(() {
-      _nextRequestAccountId = selectedAccount?.id;
-      _nextRequestAccountName = selectedAccount?.displayName;
-      _nextRequestAccountConversationId =
-          selectedAccount == null ? null : conversationId;
-      _nextRequestAccountModelIdentity =
-          selectedAccount == null ? null : selectedModelIdentity;
-    });
-  }
-
-  Assistant? _assistantForConversation(String? conversationId) {
-    final conversation = conversationId == null
-        ? null
-        : ref
-            .read(conversationsProvider)
-            .where((item) => item.id == conversationId)
-            .firstOrNull;
-    return resolveAssistantForSend(
-      conversationAssistantId: conversation?.assistantId,
-      sessionAssistant: ref.read(selectedAssistantProvider),
-      assistants: ref.read(assistantProvider),
-    );
-  }
-
-  (String, String, String)? _effectiveRoutedModelIdentity(
-    String? conversationId,
-  ) {
-    final entriesState = ref.read(providerEntriesProvider);
-    return _adapter.routedModelIdentityForAssistant(
-      _assistantForConversation(conversationId),
-      entriesState,
-    );
+  void _onModelIdentitySelected(String identity) {
+    final index = _getModelIdentities().indexOf(identity);
+    if (index >= 0) _onModelSelected(index);
   }
 
   /// Called when models are reordered by drag-and-drop in the model panel.
   void _onModelsReordered(List<String> reordered) {
-    setState(() => _savedModelOrder = reordered);
+    setState(() {
+      _savedModelOrder = reordered;
+      // Keep the visible selection attached to the adapter's model identity,
+      // not to its old display-order index. Config/model indexes distinguish
+      // entries even when their display names are duplicated.
+      _recalculateSelectedModelIndex();
+    });
     SharedPreferences.getInstance().then((prefs) {
       try {
         prefs.setStringList('model_order', reordered);
       } catch (e) {
         debugPrint('_onModelsReordered failed: $e');
+      }
+    });
+  }
+
+  void _onModelIdentitiesReordered(List<String> reorderedIdentities) {
+    setState(() {
+      _savedModelIdentityOrder = reorderedIdentities;
+      _recalculateSelectedModelIndex();
+    });
+    SharedPreferences.getInstance().then((prefs) {
+      try {
+        prefs.setStringList('model_order_identities', reorderedIdentities);
+      } catch (e) {
+        debugPrint('_onModelIdentitiesReordered failed: $e');
       }
     });
   }
@@ -249,29 +219,28 @@ extension _ChatPageModelsExt on _ChatPageState {
     String modelName, {
     String? modelId,
     String? providerName,
+    String? providerConfigId,
   }) {
     final entriesState = ref.read(providerEntriesProvider);
     final models = _adapter.availableModels(entriesState);
-    final displayNames = _getModelNames();
     final resolved = resolveModelRef(
       models: models,
       modelId: modelId,
       providerName: providerName,
+      providerConfigId: providerConfigId,
       displayName: modelName,
     );
     if (resolved == null) return;
-    final displayIdx = displayNames.indexOf(resolved.displayName);
+    final displayIdx = _orderedAvailableModels(entriesState).indexWhere(
+      (model) =>
+          model.configIndex == resolved.configIndex &&
+          model.modelIndex == resolved.modelIndex,
+    );
     if (displayIdx < 0) return;
 
     final model = resolved;
     _adapter.selectModel(entriesState, model.configIndex, model.modelIndex);
-    setState(() {
-      _selectedModelIndex = displayIdx;
-      _nextRequestAccountId = null;
-      _nextRequestAccountName = null;
-      _nextRequestAccountConversationId = null;
-      _nextRequestAccountModelIdentity = null;
-    });
+    setState(() => _selectedModelIndex = displayIdx);
     // Restore per-model settings for this model
     SharedPreferences.getInstance().then((prefs) {
       try {
@@ -285,36 +254,56 @@ extension _ChatPageModelsExt on _ChatPageState {
   /// 选择列表中的第一个模型（显示顺序，尊重拖动排序）。
   /// 无任何记录可恢复时的兜底：助手默认缺失 → 列表第一个。
   void _selectFirstDisplayModel() {
-    final displayNames = _getModelNames();
-    if (displayNames.isEmpty) return;
-    _selectModelByName(displayNames.first);
+    final models = _orderedAvailableModels(ref.read(providerEntriesProvider));
+    if (models.isEmpty) return;
+    final first = models.first;
+    _selectModelByName(
+      first.displayName,
+      modelId: first.modelId,
+      providerName: first.providerName,
+      providerConfigId: first.providerConfigId,
+    );
   }
 
-  /// Returns the display name of the currently selected model.
-  String _getCurrentModelName() {
-    final names = _getModelNames();
-    if (_selectedModelIndex >= 0 && _selectedModelIndex < names.length) {
-      return names[_selectedModelIndex];
+  AvailableModel? _getCurrentAvailableModel() {
+    final models = _orderedAvailableModels(ref.read(providerEntriesProvider));
+    if (_selectedModelIndex >= 0 && _selectedModelIndex < models.length) {
+      return models[_selectedModelIndex];
     }
-    return '';
+    return null;
+  }
+
+  /// Stable per-model settings key, with display names retained as a legacy
+  /// fallback when reading settings saved by older versions.
+  String _modelSettingsKey(AvailableModel model) =>
+      jsonEncode([model.providerConfigId, model.providerName, model.modelId]);
+
+  String _legacyModelSettingsKey(AvailableModel model) =>
+      jsonEncode([model.providerName, model.modelId]);
+
+  void _writeCurrentModelSettings(
+    Map<String, dynamic> allSettings,
+    AvailableModel model,
+  ) {
+    allSettings[_modelSettingsKey(model)] = {
+      'reasoningEnabled': ref.read(reasoningEnabledProvider),
+      'reasoningEffortEnabled': ref.read(reasoningEffortEnabledProvider),
+      'reasoningEffort': ref.read(reasoningEffortProvider),
+      'reasoningParamValues': ref.read(reasoningParamValuesProvider),
+      'customParamValues': ref.read(customParamValuesProvider),
+    };
   }
 
   /// Saves the current reasoning/reasoning-effort/reasoning-param settings
-  /// to SharedPreferences, keyed by the current model's display name.
+  /// to SharedPreferences, keyed by the current model's stable identity.
   void _saveCurrentModelSettings(SharedPreferences prefs) {
     try {
-      final modelName = _getCurrentModelName();
-      if (modelName.isEmpty) return;
+      final model = _getCurrentAvailableModel();
+      if (model == null) return;
 
       // Load existing per-model settings map
       final allSettings = _loadPerModelSettingsMap(prefs);
-      allSettings[modelName] = {
-        'reasoningEnabled': ref.read(reasoningEnabledProvider),
-        'reasoningEffortEnabled': ref.read(reasoningEffortEnabledProvider),
-        'reasoningEffort': ref.read(reasoningEffortProvider),
-        'reasoningParamValues': ref.read(reasoningParamValuesProvider),
-        'customParamValues': ref.read(customParamValuesProvider),
-      };
+      _writeCurrentModelSettings(allSettings, model);
       prefs.setString('per_model_chat_settings', jsonEncode(allSettings));
     } catch (e) {
       debugPrint('_saveCurrentModelSettings failed: $e');
@@ -338,9 +327,11 @@ extension _ChatPageModelsExt on _ChatPageState {
     // Restore saved model order (drag-sort persistence) first,
     // so model names resolve correctly.
     final savedOrder = prefs.getStringList('model_order');
+    final savedIdentityOrder = prefs.getStringList('model_order_identities');
     if (savedOrder != null && savedOrder.isNotEmpty) {
       setState(() {
         _savedModelOrder = savedOrder;
+        _savedModelIdentityOrder = savedIdentityOrder;
       });
     }
 
@@ -366,6 +357,7 @@ extension _ChatPageModelsExt on _ChatPageState {
       lastUsedModelName: conv?.lastUsedModelName,
       lastUsedModelId: conv?.lastUsedModelId,
       lastUsedProviderName: conv?.lastUsedProviderName,
+      lastUsedProviderConfigId: conv?.lastUsedProviderConfigId,
       availableModels: models,
     );
     if (perConvName != null) {
@@ -373,6 +365,7 @@ extension _ChatPageModelsExt on _ChatPageState {
         perConvName,
         modelId: conv?.lastUsedModelId,
         providerName: conv?.lastUsedProviderName,
+        providerConfigId: conv?.lastUsedProviderConfigId,
       );
       return;
     }
@@ -409,12 +402,15 @@ extension _ChatPageModelsExt on _ChatPageState {
   /// Restores the reasoning/reasoning-effort/reasoning-param settings
   /// for the model at the given display [index].
   void _restorePerModelSettings(SharedPreferences prefs, int index) {
-    final names = _getModelNames();
-    if (index < 0 || index >= names.length) return;
-    final modelName = names[index];
+    final models = _orderedAvailableModels(ref.read(providerEntriesProvider));
+    if (index < 0 || index >= models.length) return;
+    final model = models[index];
+    final modelName = model.displayName;
 
     final allSettings = _loadPerModelSettingsMap(prefs);
-    final modelSettings = allSettings[modelName];
+    final modelSettings = allSettings[_modelSettingsKey(model)] ??
+        allSettings[_legacyModelSettingsKey(model)] ??
+        allSettings[model.displayName];
     if (modelSettings
         case {
           'reasoningEnabled': bool re,
@@ -581,13 +577,12 @@ extension _ChatPageModelsExt on _ChatPageState {
         _saveEnabledToolsToConversation();
       },
       modelNames: _getModelNames(),
+      modelIdentities: _getModelIdentities(),
       selectedModelIndex: _selectedModelIndex,
       onModelSelected: _onModelSelected,
-      onAccountOverrideTap: _effectiveRoutedModelIdentity(activeId) != null
-          ? _chooseAccountOverride
-          : null,
-      accountOverrideName: _nextRequestAccountName,
+      onModelIdentitySelected: _onModelIdentitySelected,
       onModelsReordered: _onModelsReordered,
+      onModelIdentitiesReordered: _onModelIdentitiesReordered,
       reasoningParams: _adapter.reasoningParams,
       customParams: _adapter.customParams,
       editingMessageId: _editingMessageId,

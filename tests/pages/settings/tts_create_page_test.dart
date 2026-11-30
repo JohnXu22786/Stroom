@@ -81,6 +81,7 @@ Widget _buildTestApp({
 ProviderEntry _createTtsEntry({
   bool withModels = true,
   int maxWordsPerRequest = 0,
+  List<CustomParam> secondModelCustomParams = const [],
 }) {
   return ProviderEntry(
     id: 'test_tts',
@@ -98,7 +99,11 @@ ProviderEntry _createTtsEntry({
                   modelId: 'tts-1',
                   maxWordsPerRequest: maxWordsPerRequest,
                 ),
-                ModelConfig(name: 'TTS-2', modelId: 'tts-2'),
+                ModelConfig(
+                  name: 'TTS-2',
+                  modelId: 'tts-2',
+                  customParams: secondModelCustomParams,
+                ),
               ]
             : [],
       ),
@@ -544,6 +549,120 @@ void main() {
   });
 
   group('TTSCreatePage - model selector (OCR/ASR style)', () {
+    ProviderEntry entryWithDuplicateModelIds({
+      String providerBHost = 'https://b.test',
+    }) =>
+        ProviderEntry(
+          id: 'test_tts',
+          type: 'tts',
+          name: 'TTS供应商',
+          configs: [
+            ProviderConfigItem(
+              id: 'provider-a',
+              providerName: 'Provider A',
+              host: 'https://a.test',
+              models: [
+                ModelConfig(
+                  id: 'model-a',
+                  name: 'Shared',
+                  modelId: 'shared-model',
+                ),
+              ],
+            ),
+            ProviderConfigItem(
+              id: 'provider-b',
+              providerName: 'Provider B',
+              host: providerBHost,
+              models: [
+                ModelConfig(
+                  id: 'model-b',
+                  name: 'Shared',
+                  modelId: 'shared-model',
+                ),
+              ],
+            ),
+          ],
+        );
+
+    SynthesisTask retryTaskForProviderB() => SynthesisTask(
+          id: 'retry-provider-b',
+          title: 'Retry',
+          text: '文本',
+          providerConfig: ProviderConfigItem(
+            id: 'provider-b',
+            providerName: 'Provider B',
+            host: 'https://b.test',
+            key: 'provider-b-key',
+          ),
+          modelConfig: ModelConfig(
+            id: 'model-b',
+            name: 'Shared',
+            modelId: 'shared-model',
+          ),
+        );
+
+    testWidgets(
+      'loading state with a TTS entry does not refresh models during build',
+      (tester) async {
+        final notifier = ProviderEntriesNotifier();
+        notifier.state = ProviderEntriesState(
+          entries: [_createTtsEntry()],
+          isLoaded: false,
+        );
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              taskListProvider.overrideWith((ref) => TaskListNotifier(ref)),
+              providerEntriesProvider.overrideWith((ref) => notifier),
+            ],
+            child: MaterialApp(
+              locale: const Locale('zh', 'CN'),
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: TTSCreatePage(retryTask: _retryTask()),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+
+        notifier.state = ProviderEntriesState(entries: [_createTtsEntry()]);
+        await tester.pumpAndSettle();
+        expect(find.text('TTS-2 | OpenAI'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'no-entry loading state preserves retry model until providers load',
+      (tester) async {
+        final notifier = ProviderEntriesNotifier();
+        notifier.state = const ProviderEntriesState(
+          entries: [],
+          isLoaded: false,
+        );
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              taskListProvider.overrideWith((ref) => TaskListNotifier(ref)),
+              providerEntriesProvider.overrideWith((ref) => notifier),
+            ],
+            child: MaterialApp(
+              locale: const Locale('zh', 'CN'),
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: TTSCreatePage(retryTask: _retryTask()),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+
+        notifier.state = ProviderEntriesState(entries: [_createTtsEntry()]);
+        await tester.pumpAndSettle();
+        expect(find.text('TTS-2 | OpenAI'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
     testWidgets('shows pill model selector with "ModelName | ProviderName"', (
       tester,
     ) async {
@@ -601,6 +720,59 @@ void main() {
       expect(find.text('TTS-2 | OpenAI'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'retry with duplicate model IDs restores the original provider config',
+      (tester) async {
+        await tester.pumpWidget(
+          _buildTestApp(
+            entries: [entryWithDuplicateModelIds()],
+            retry: retryTaskForProviderB(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Shared | Provider B'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'provider refresh preserves the selected provider when model IDs collide',
+      (tester) async {
+        final notifier = ProviderEntriesNotifier();
+        notifier.state = ProviderEntriesState(
+          entries: [entryWithDuplicateModelIds()],
+        );
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              taskListProvider.overrideWith((ref) => TaskListNotifier(ref)),
+              providerEntriesProvider.overrideWith((ref) => notifier),
+            ],
+            child: MaterialApp(
+              locale: const Locale('zh', 'CN'),
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const TTSCreatePage(),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Shared | Provider A'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Shared | Provider B').last);
+        await tester.pumpAndSettle();
+
+        notifier.state = ProviderEntriesState(
+          entries: [
+            entryWithDuplicateModelIds(providerBHost: 'https://b-new.test'),
+          ],
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Shared | Provider B'), findsOneWidget);
+      },
+    );
 
     testWidgets('retry model survives the provider loading late (empty→models)',
         (
@@ -997,6 +1169,77 @@ void main() {
       expect(find.text('清空'), findsNothing);
       expect(find.text('将保存为: 根目录/你好世界.wav'), findsNothing);
     });
+
+    testWidgets('clearing a retry restores custom parameter defaults', (
+      tester,
+    ) async {
+      final entry = _createTtsEntry(
+        secondModelCustomParams: [
+          CustomParam(paramName: 'style', defaultValue: 'default-style'),
+        ],
+      );
+      final retry = SynthesisTask(
+        id: 'retry-task',
+        title: '旧标题',
+        text: '旧文本',
+        providerConfig: entry.configs.single,
+        modelConfig: entry.configs.single.models[1],
+        customParams: {'style': 'retry-style'},
+      );
+      final container = ProviderContainer(
+        overrides: [
+          providerEntriesProvider.overrideWith((ref) {
+            final notifier = ProviderEntriesNotifier();
+            // ignore: invalid_use_of_visible_for_testing_member
+            // ignore: invalid_use_of_protected_member
+            notifier.state = ProviderEntriesState(entries: [entry]);
+            return notifier;
+          }),
+          taskListProvider.overrideWith((ref) {
+            final notifier = TaskListNotifier(ref);
+            // ignore: invalid_use_of_visible_for_testing_member
+            notifier.debugSynthesize = (_, _, _) async => Uint8List(0);
+            return notifier;
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            locale: const Locale('zh', 'CN'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: TTSCreatePage(retryTask: retry),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final styleField = find.byType(TextField).last;
+      expect(
+        tester.widget<TextField>(styleField).controller!.text,
+        'retry-style',
+      );
+      await tester.tap(find.text('清空'));
+      await tester.pump();
+
+      expect(
+        tester.widget<TextField>(styleField).controller!.text,
+        'default-style',
+      );
+      await tester.enterText(find.byType(TextField).at(1), '新文本');
+      await tester.pump();
+      await tester.tap(find.text('生成录音'));
+      await tester.pumpAndSettle();
+
+      expect(container.read(taskListProvider), hasLength(1));
+      expect(container.read(taskListProvider).single.customParams, {
+        'style': 'default-style',
+      });
+    });
   });
 
   // ====================================================================
@@ -1041,4 +1284,82 @@ void main() {
       expect(task.folder, '');
     });
   });
+
+  testWidgets(
+    'speech-content section label stays bounded when clipped and aligned when fitting',
+    (tester) async {
+      const size = Size(320, 640);
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      for (final locale in [
+        const Locale('ar'),
+        const Locale('pt', 'BR'),
+      ]) {
+        await tester.pumpWidget(
+          _buildTestApp(
+            entries: [_createTtsEntry()],
+            locale: locale,
+            textScaler: TextScaler.linear(3),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final speechContent = AppLocalizations.of(
+          tester.element(find.byType(TTSCreatePage)),
+        )!
+            .ttsSpeechContent;
+        final speechLabel = find.byWidgetPredicate(
+          (widget) => widget is ConstrainedText && widget.data == speechContent,
+        );
+        expect(speechLabel, findsOneWidget, reason: locale.toString());
+        final speechRow = find
+            .ancestor(
+              of: speechLabel,
+              matching: find.byType(Row),
+            )
+            .first;
+        final labelRect = tester.getRect(speechLabel);
+        final rowRect = tester.getRect(speechRow);
+        expect(labelRect.left, greaterThanOrEqualTo(rowRect.left));
+        expect(labelRect.right, lessThanOrEqualTo(rowRect.right));
+        final label = tester.widget<ConstrainedText>(speechLabel);
+        expect(label.style?.fontSize, 12);
+        expect(label.style?.color, isNotNull);
+        expect(label.textAlign, TextAlign.end);
+        expect(tester.takeException(), isNull, reason: locale.toString());
+      }
+
+      tester.view.physicalSize = const Size(600, 640);
+      await tester.pumpWidget(
+        _buildTestApp(
+          entries: [_createTtsEntry()],
+          locale: const Locale('pt', 'BR'),
+          textScaler: TextScaler.linear(1),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final speechContent = AppLocalizations.of(
+        tester.element(find.byType(TTSCreatePage)),
+      )!
+          .ttsSpeechContent;
+      final speechLabel = find.byWidgetPredicate(
+        (widget) => widget is ConstrainedText && widget.data == speechContent,
+      );
+      final speechRow = find
+          .ancestor(
+            of: speechLabel,
+            matching: find.byType(Row),
+          )
+          .first;
+      expect(
+        tester.getRect(speechLabel).right,
+        closeTo(tester.getRect(speechRow).right, 1),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

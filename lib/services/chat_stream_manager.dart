@@ -19,7 +19,6 @@ import '../providers/system_assistant_provider.dart';
 import '../providers/locale_provider.dart'
     show appLocalizationsForLocale, localeProvider;
 import '../providers/provider_config.dart';
-import '../ai_gateway/ai_gateway.dart' show AiGateway;
 import 'app_log_service.dart';
 import 'chat_adapter.dart';
 import 'chat_protocol.dart' show rebuildToolResultText;
@@ -76,6 +75,8 @@ class ChatStreamManager {
   final Map<String, _ConversationStreamState> _streams = {};
   final Map<String, Future<bool> Function(ChatMessage)>
       _pendingContinuationHandlers = {};
+  final Map<String, int> _titleGenerationByConversation = {};
+  final Map<String, int> _latestCommittedTitleGenerationByConversation = {};
 
   /// Pages currently displaying a specific stream. A completed stream only
   /// needs its provider buffers retained while at least one page is attached.
@@ -109,35 +110,17 @@ class ChatStreamManager {
     String? fullReply,
     required List<String> reasoningSections,
     required bool hasAccumulatedToolCalls,
-    bool hasMediaAttachments = false,
   }) {
     return (textSections?.any((section) => section.isNotEmpty) ??
             (fullReply?.isNotEmpty ?? false)) ||
         reasoningSections.any((s) => s.isNotEmpty) ||
-        hasAccumulatedToolCalls ||
-        hasMediaAttachments;
-  }
-
-  @visibleForTesting
-  static void upsertPartialAssistantMessage(
-    List<ChatMessage> history,
-    ChatMessage partial,
-  ) {
-    final index = history.indexWhere((message) => message.id == partial.id);
-    if (index < 0) {
-      history.add(partial);
-    } else {
-      history[index] = partial;
-    }
+        hasAccumulatedToolCalls;
   }
 
   ChatStreamManager([this._ref])
       : _transportRetryPolicy = const TransportRetryPolicy(),
         _retryDelay = null {
-    _adapter = ChatAdapter(
-      routingRuntime: _ref == null ? null : AiGateway.sharedPlatform(),
-      localeOverride: () => _ref?.read(localeProvider),
-    );
+    _adapter = ChatAdapter(localeOverride: () => _ref?.read(localeProvider));
   }
 
   @visibleForTesting
@@ -148,10 +131,7 @@ class ChatStreamManager {
   })  : _ref = ref,
         _transportRetryPolicy = transportRetryPolicy,
         _retryDelay = retryDelay {
-    _adapter = ChatAdapter(
-      routingRuntime: _ref == null ? null : AiGateway.sharedPlatform(),
-      localeOverride: () => _ref?.read(localeProvider),
-    );
+    _adapter = ChatAdapter(localeOverride: () => _ref?.read(localeProvider));
   }
 
   // ── 公开 getter ──
@@ -371,7 +351,6 @@ class ChatStreamManager {
     String? streamingMsgId,
     Assistant? assistant,
     ProviderEntriesState? entriesStateOverride,
-    String? selectedAccountId,
   }) async {
     // If this conversation already has a stream running, return the
     // pending future so the caller awaits the same result.
@@ -413,17 +392,17 @@ class ChatStreamManager {
     state.lastReasoningUpdate = DateTime.now();
 
     // ── 上下文管理：请求前检查工具输出累计是否达到 prune 阈值 ──
-    // 对齐 opencode（PRUNE_PROTECT=40K / PRUNE_MINIMUM=20K）：
+    // 依据保护阈值与最小压缩量（40K / 20K）：
     // 从新到旧累计工具输出 token，超过保护窗后开始收集，
     // 可 prune 量超 20K 才执行；执行 = 软删除标记（compactedAt，
     // 数据保留），此后每次请求渲染占位符释放上下文。
     // 阈值基于"工具输出累计"而非模型 context——1M 模型在 100k+
-    // 上下文时工具输出也早已超阈值，与 opencode 行为一致。
-    // 可在设置页"上下文管理"关闭（opencode compaction.prune）。
+    // 上下文时工具输出也早已超阈值，符合当前压缩策略。
+    // 可在设置页"上下文管理"关闭（上下文压缩设置）。
     final ctxSettings = _ref?.read(contextManagementSettingsProvider) ??
         const ContextManagementSettings();
     if (ctxSettings.pruneEnabled) {
-      // 压缩边界（对齐 opencode summary break）：有摘要时扫描到
+      // 压缩边界（摘要边界）：有摘要时扫描到
       // 尾部起点即停止（其之前 = 已压缩内容）
       final tailStartId = _ref
           ?.read(conversationsProvider)
@@ -475,7 +454,6 @@ class ChatStreamManager {
       convId,
       assistant: assistant,
       entriesState: entriesStateOverride ?? _ref?.read(providerEntriesProvider),
-      selectedAccountId: selectedAccountId,
     );
 
     // ── 对话级计费累计（per-request 事件驱动） ──
@@ -494,7 +472,7 @@ class ChatStreamManager {
     // ── 上下文管理：摘要注入 + 发送量过滤 + 超限自动压缩 ──
     // 1. 每次请求都注入对话已有的压缩摘要（如有）
     // 2. 发送历史 = 有摘要时从"压缩时记录的尾部起点"起（固定快照，
-    //    对齐 opencode tail_start_id），无摘要时全量——这就是
+    //    尾部起点标记），无摘要时全量——这就是
     //    "上下文显示越来越少、存储还在"的机制
     // 3. 压缩触发基于**发送量**（非存储总量），超限时把
     //    [快照之后 .. 新尾部起点] 压缩为锚定摘要
@@ -504,7 +482,7 @@ class ChatStreamManager {
         .firstOrNull;
     snappedChatService?.setContextSummary(conv?.contextSummary);
 
-    // 发送历史过滤（对齐 opencode filterCompacted）：
+    // 发送历史过滤（过滤已压缩结果）：
     // 有摘要时从 compactionTailStartId（固定快照）起发送，
     // 快照之前 = 已压缩内容，存储保留但不发送。
     // 快照消息不在历史中（被删）时安全回退为全量。
@@ -600,7 +578,6 @@ class ChatStreamManager {
                 assistant: assistant,
                 entriesState:
                     entriesStateOverride ?? _ref?.read(providerEntriesProvider),
-                selectedAccountId: selectedAccountId,
                 onToolCallIntent: () => state.toolCallStarted = true,
                 onTextDelta: state.appendText,
                 onRequestBody: (body) => state.requestBodySnapshot = body,
@@ -640,8 +617,7 @@ class ChatStreamManager {
           break;
         } catch (e) {
           final fullReplySnapshot = state.fullReply;
-          final hasPartialOutput =
-              fullReplySnapshot.isNotEmpty || state.mediaAttachments.isNotEmpty;
+          final hasPartialOutput = fullReplySnapshot.isNotEmpty;
           final hasVisibleReasoning = state.reasoningBuffer.isNotEmpty ||
               state.reasoningSections.any((section) => section.isNotEmpty);
           final canContinuePartial = shouldAutoContinueStream(
@@ -673,11 +649,6 @@ class ChatStreamManager {
             cancellation: state.cancellationSignal.future,
           );
           if (state.cancelledByUser) rethrow;
-
-          // A retry is a new provider request whose contentOrder starts at
-          // zero. Keep its text/media after everything already received in
-          // this assistant reply, including outputs buffered before an error.
-          state.contentOrderOffset = state.nextContentOrder;
 
           if (hasPartialOutput) {
             final continuation = ChatMessage(
@@ -934,8 +905,8 @@ class ChatStreamManager {
     final tailStart = _findTailStart(requestHistory);
     var headStart = 0;
     if (tailStartId != null) {
-      final idx = requestHistory.indexWhere((m) => m.id == tailStartId);
-      if (idx >= 0) headStart = idx;
+      final index = requestHistory.indexWhere((message) => message.id == tailStartId);
+      if (index >= 0) headStart = index;
     }
     if (headStart >= tailStart) {
       return (head: const [], tail: const []);

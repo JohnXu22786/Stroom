@@ -14,13 +14,30 @@ import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/widgets/mermaid_render_widget.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stroom/l10n/app_localizations.dart';
+import '../../qa/round14_qa_font_loader.dart';
+
+const _round14FontDialogCaptureKey =
+    ValueKey('round14-font-dialog-scaled-capture');
 
 /// 构建测试应用，将 TextPreviewEditPage 放置在一个可以弹出返回的路径中
 Widget _buildTestApp(TextRecord file, String content,
-    {bool registerRecordOnSave = false}) {
+    {bool registerRecordOnSave = false,
+    TextScaler? textScaler,
+    Locale locale = const Locale('zh', 'CN')}) {
   return ProviderScope(
     child: MaterialApp(
-      locale: const Locale('zh', 'CN'),
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        fontFamily: 'Roboto',
+      ),
+      builder: (context, child) => textScaler == null
+          ? child!
+          : MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+              child: child!,
+            ),
+      locale: locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       initialRoute: '/',
@@ -81,6 +98,7 @@ Future<void> _withPlatform(
 }
 
 void main() {
+  setUpAll(loadRound14QaFonts);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
@@ -158,6 +176,64 @@ void main() {
       // Content is wrapped in SelectionArea (read-only) not TextField
       expect(find.byType(SelectionArea), findsOneWidget);
       expect(find.byType(TextField), findsNothing);
+    });
+
+    testWidgets('opens HTML in rendered preview and edits its source', (
+      tester,
+    ) async {
+      final previousPlatform = InAppWebViewPlatform.instance;
+      final platform = _TestMermaidWebViewPlatform();
+      InAppWebViewPlatform.instance = platform;
+      addTearDown(() => InAppWebViewPlatform.instance =
+          previousPlatform ?? _TestMermaidWebViewPlatform());
+
+      const htmlSource =
+          '<!doctype html><html><body><h1>Rendered</h1></body></html>';
+      final bytes = Uint8List.fromList(utf8.encode(htmlSource));
+      final htmlRecord = TextRecord(
+        name: 'page',
+        hash: computeTextHash(bytes),
+        format: 'html',
+        createdAt: DateTime.utc(2024),
+        size: bytes.length,
+      );
+      await TextManifest.writeText(htmlRecord.storageFileName, htmlSource);
+      await TextManifest.addRecord(htmlRecord);
+
+      await tester.pumpWidget(_buildTestApp(htmlRecord, htmlSource));
+      await tester.tap(find.text('Open Editor'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.byType(InAppWebView), findsOneWidget);
+      expect(find.byType(Dialog), findsOneWidget);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byTooltip('编辑'),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byType(TextField), findsOneWidget);
+
+      const changedSource = '<h1>Edited source</h1>';
+      await tester.enterText(find.byType(TextField), changedSource);
+      await tester.tap(find.byIcon(Icons.save));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      final savedRecord = (await TextManifest.loadRecords()).singleWhere(
+        (record) => record.format == 'html',
+      );
+      expect(savedRecord.format, 'html');
+      expect(
+        await TextManifest.readText(savedRecord.storagePath),
+        changedSource,
+      );
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.byType(InAppWebView), findsOneWidget);
     });
 
     // ==================== Edit Mode: Icon-Only Buttons ====================
@@ -779,6 +855,46 @@ void main() {
 
       // Default value 14 should be visible in the popup
       expect(find.text('14'), findsOneWidget);
+    });
+
+    testWidgets('font-size dialog grows for large text scaling', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: _round14FontDialogCaptureKey,
+          child: _buildTestApp(
+            testFile,
+            testContent,
+            textScaler: const TextScaler.linear(4),
+            locale: const Locale('de', 'DE'),
+          ),
+        ),
+      );
+      await navigateToEditor(tester);
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.format_size));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final content = find
+          .ancestor(
+            of: find.byType(Slider),
+            matching: find.byType(Column),
+          )
+          .first;
+      expect(tester.getSize(content).height, greaterThan(100));
+      expect(tester.takeException(), isNull);
+      await expectLater(
+        find.byKey(_round14FontDialogCaptureKey),
+        matchesGoldenFile(
+          '../../../docs/ui-constrained-text-qa/round14-scaled-controls/font-dialog-de-320x640-scale4-light.png',
+        ),
+      );
     });
 
     testWidgets('font size reset button restores font size to 14 after change',

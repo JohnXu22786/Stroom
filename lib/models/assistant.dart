@@ -46,7 +46,7 @@ class AssistantSettings {
 
   /// 工具结果发送给模型前的渲染截断上限（**字符数**，非 token/字节）。
   /// 默认 5000 字符；关闭开关（[enableMaxToolOutputChars] = false）时
-  /// 完整发送存储的工具结果（存储仍有 50KB 上限）。
+  /// 完整发送存储的工具结果。
   final int maxToolOutputChars;
   final bool enableMaxToolOutputChars;
   final double frequencyPenalty;
@@ -151,6 +151,7 @@ class AssistantSettings {
     double? presencePenalty,
     bool? enablePresencePenalty,
     int? seed,
+    bool clearSeed = false,
     bool? enableSeed,
     List<CustomParameter>? customParameters,
   }) =>
@@ -174,7 +175,7 @@ class AssistantSettings {
         presencePenalty: presencePenalty ?? this.presencePenalty,
         enablePresencePenalty:
             enablePresencePenalty ?? this.enablePresencePenalty,
-        seed: seed ?? this.seed,
+        seed: clearSeed ? null : seed ?? this.seed,
         enableSeed: enableSeed ?? this.enableSeed,
         customParameters: customParameters ?? this.customParameters,
       );
@@ -361,9 +362,13 @@ class Assistant {
     AssistantSettings? settings,
     String? modelId,
     String? defaultModelName,
+    bool clearDefaultModelName = false,
     String? defaultModelId,
+    bool clearDefaultModelId = false,
     String? defaultProviderName,
+    bool clearDefaultProviderName = false,
     Set<String>? defaultToolNames,
+    bool clearDefaultToolNames = false,
     String? remoteCatalogUrl,
     String? remoteFileUrl,
     String? remoteAssistantId,
@@ -384,10 +389,17 @@ class Assistant {
         description: description ?? this.description,
         settings: settings ?? this.settings,
         modelId: modelId ?? this.modelId,
-        defaultModelName: defaultModelName ?? this.defaultModelName,
-        defaultModelId: defaultModelId ?? this.defaultModelId,
-        defaultProviderName: defaultProviderName ?? this.defaultProviderName,
-        defaultToolNames: defaultToolNames ?? this.defaultToolNames,
+        defaultModelName: clearDefaultModelName
+            ? null
+            : defaultModelName ?? this.defaultModelName,
+        defaultModelId:
+            clearDefaultModelId ? null : defaultModelId ?? this.defaultModelId,
+        defaultProviderName: clearDefaultProviderName
+            ? null
+            : defaultProviderName ?? this.defaultProviderName,
+        defaultToolNames: clearDefaultToolNames
+            ? null
+            : defaultToolNames ?? this.defaultToolNames,
         remoteCatalogUrl: remoteCatalogUrl ?? this.remoteCatalogUrl,
         remoteFileUrl: remoteFileUrl ?? this.remoteFileUrl,
         remoteAssistantId: remoteAssistantId ?? this.remoteAssistantId,

@@ -64,7 +64,7 @@ List<Conversation> _createSearchConversations() {
 }
 
 /// Helper: create conversations page with seeded search conversations.
-Widget createSearchTestApp() {
+Widget createSearchTestApp({Locale locale = const Locale('zh', 'CN')}) {
   SharedPreferences.setMockInitialValues({});
   return ProviderScope(
     overrides: [
@@ -78,7 +78,7 @@ Widget createSearchTestApp() {
     child: MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      locale: const Locale('zh', 'CN'),
+      locale: locale,
       home: ConversationsPage(),
     ),
   );

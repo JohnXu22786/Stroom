@@ -20,8 +20,7 @@ import 'context_manager.dart'
     show
         kInterruptedToolResultPlaceholder,
         kToolOutputMaxChars,
-        kToolOutputTruncatedSuffix,
-        truncateUtf8;
+        kToolOutputTruncatedSuffix;
 import 'chat_service_shared.dart' show setNestedParam;
 import 'chat_retry_policy.dart' show retryRateLimitedStream;
 import 'mcp_client.dart';
@@ -61,6 +60,7 @@ class ChatService {
   final BaseChatProvider? _provider;
   final ModelConfig? _modelConfig;
   final Locale? Function()? _localeOverride;
+  final String? _conversationId;
 
   /// 工具结果存储上限（对齐 opencode tool-output-store MAX_BYTES = 50KB）。
   /// 50KB 内**完整保留**（UI 可展开查看、历史重建可发送），
@@ -79,8 +79,7 @@ class ChatService {
   /// 工具结果渲染截断上限（字符数）的可接受范围：
   /// 低于 [kToolOutputMaxCharsMin] 或高于 [kToolOutputMaxCharsMax]
   /// 的配置值（含持久化损坏数据）回退默认 [kToolOutputMaxChars]。
-  /// 上限取 100K 字符：超过存储上限（50KB 字节）的截断值没有意义，
-  /// 但也不至于在 UI 输入 100 万时把请求体直接撑爆。
+  /// 上限取 100K 字符，避免极大配置把请求体意外撑爆。
   static const int kToolOutputMaxCharsMin = 100;
   static const int kToolOutputMaxCharsMax = 100000;
 
@@ -89,7 +88,7 @@ class ChatService {
   /// - 无助手（settings 为 null）：使用默认上限 [kToolOutputMaxChars]
   ///   （保持"始终有兜底截断"的旧行为）；
   /// - 开关关闭（[AssistantSettings.enableMaxToolOutputChars] = false）：
-  ///   返回 0 = **不截断**，完整发送存储的工具结果（存储仍有 50KB 上限）；
+  ///   返回 0 = **不截断**，完整发送存储的工具结果；
   /// - 开关开启：使用配置值，仅接受 [kToolOutputMaxCharsMin,
   ///   kToolOutputMaxCharsMax] 范围内的值，越界/损坏回退默认值。
   static int getEffectiveToolOutputMaxChars(AssistantSettings? settings) {
@@ -215,9 +214,11 @@ class ChatService {
     String endpointType = 'openai',
     ChatProtocol? protocol,
     Locale? Function()? localeOverride,
+    String? conversationId,
   })  : _provider = provider,
         _modelConfig = modelConfig,
         _localeOverride = localeOverride,
+        _conversationId = conversationId,
         _providerConfig = providerConfig,
         _protocol = protocol ?? createChatProtocol(endpointType);
 
@@ -312,16 +313,18 @@ class ChatService {
     bool accumulateUsage = true,
     bool recordInputTokens = true,
   }) async {
-    final req = await _protocol.buildRequest(
-      history: history,
-      assistantPrompt: systemPrompt,
-      contextSummary: contextSummary,
-      toolOutputMaxChars: getEffectiveToolOutputMaxChars(_assistantSettings),
-    );
     final token = CancelToken();
     _internalTaskTokens.add(token);
-    final chunks = <String>[];
     try {
+      final req = await _protocol.buildRequest(
+        history: history,
+        assistantPrompt: systemPrompt,
+        contextSummary: contextSummary,
+        toolOutputMaxChars: getEffectiveToolOutputMaxChars(_assistantSettings),
+      );
+      if (token.isCancelled) return '';
+
+      final chunks = <String>[];
       await for (final event in _provider!.chatStream(
         req.messages,
         model: _modelConfig!.modelId,
@@ -332,19 +335,21 @@ class ChatService {
         if (event.isReasoning || event.isToolCallEvent) continue;
         // usage 计量事件（provider 流末尾产出，per-request 隔离）
         if (event.usage != null && accumulateUsage) {
-          onUsageEvent?.call(event.usage!,
-              recordInput: recordInputTokens,
-              costIncrement: event.usageCostIncrement);
+          onUsageEvent?.call(
+            event.usage!,
+            recordInput: recordInputTokens,
+            costIncrement: event.usageCostIncrement,
+          );
         }
         if (event.text.isNotEmpty) chunks.add(event.text);
       }
+      return chunks.join('').trim();
     } catch (e) {
       debugPrint('ChatService sendPrompt stream error: $e');
       rethrow;
     } finally {
       _internalTaskTokens.remove(token);
     }
-    return chunks.join('').trim();
   }
 
   // ── Tool execution ────────────────────────────────────────────────
@@ -431,6 +436,8 @@ class ChatService {
   void setAssistantSettings(AssistantSettings? settings) {
     _assistantSettings = settings;
   }
+
+  AssistantSettings? get assistantSettings => _assistantSettings;
 
   /// Filter out the `_OmittedSentinel` values (params that failed to coerce).
   /// Sentinel-mapped entries must be removed so they don't get re-serialized

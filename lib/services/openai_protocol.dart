@@ -58,6 +58,13 @@ class OpenAIProtocol implements ChatProtocol {
           parts.add({'type': 'text', 'text': messageContent});
         }
         for (final att in msg.attachments) {
+          if (msg.role == 'assistant' && att.fileType == 'image') {
+            parts.add({
+              'type': 'text',
+              'text': '[此前生成的图片已省略: ${att.fileName}]',
+            });
+            continue;
+          }
           if (att.fileType == 'image') {
             final outcome = await readAttachmentBase64(att);
             switch (outcome.status) {
@@ -76,13 +83,37 @@ class OpenAIProtocol implements ChatProtocol {
               case AttachmentReadStatus.ok:
                 break;
             }
-            final ext = imageExtension(outcome.mimeType ?? att.mimeType);
+            final mimeType = outcome.mimeType ?? att.mimeType;
+            final ext = imageExtension(mimeType);
+            if (ext == null) {
+              parts.add({
+                'type': 'text',
+                'text': '[不支持的图片格式已跳过: ${att.fileName} ($mimeType)]',
+              });
+              continue;
+            }
             parts.add({
               'type': 'image_url',
               'image_url': {'url': 'data:image/$ext;base64,${outcome.base64}'},
             });
           } else if (att.fileType == 'audio') {
             // ── Audio files: use input_audio format ──
+            final normalizedAudioMimeType =
+                att.mimeType.split(';').first.trim().toLowerCase();
+            if (!const {
+              'audio/mpeg',
+              'audio/mp3',
+              'audio/wav',
+              'audio/x-wav',
+              'audio/wave',
+            }.contains(normalizedAudioMimeType)) {
+              parts.add({
+                'type': 'text',
+                'text':
+                    '[OpenAI 不支持的音频格式已跳过: ${att.fileName} (${att.mimeType})]',
+              });
+              continue;
+            }
             final outcome = await readAttachmentBase64(att);
             switch (outcome.status) {
               case AttachmentReadStatus.tooLarge:
@@ -100,7 +131,8 @@ class OpenAIProtocol implements ChatProtocol {
               case AttachmentReadStatus.ok:
                 break;
             }
-            final audioFormat = audioFormatFromMimeType(att.mimeType);
+            final audioFormat =
+                audioFormatFromMimeType(normalizedAudioMimeType);
             parts.add({
               'type': 'input_audio',
               'input_audio': {'data': outcome.base64, 'format': audioFormat},

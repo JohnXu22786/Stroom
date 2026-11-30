@@ -6,6 +6,7 @@ import '../ast.dart';
 import '../charcode.dart';
 import '../document.dart';
 import '../inline_parser.dart';
+import '../patterns.dart';
 import '../util.dart';
 import 'delimiter_syntax.dart';
 import 'footnote_ref_syntax.dart';
@@ -24,6 +25,7 @@ class LinkContext {
 
 /// Matches links like `[blah][label]` and `[blah](url)`.
 class LinkSyntax extends DelimiterSyntax {
+  static const _maxReferenceLabelLength = 999;
   static final _entirelyWhitespacePattern = RegExp(r'^\s*$');
 
   final Resolver linkResolver;
@@ -115,6 +117,7 @@ class LinkSyntax extends DelimiterSyntax {
     String label,
     Map<String, LinkReference> linkReferences, {
     required List<Node> Function() getChildren,
+    required bool encodeHtml,
   }) {
     final linkReference = linkReferences[normalizeLinkLabel(label)];
     if (linkReference != null) {
@@ -122,6 +125,7 @@ class LinkSyntax extends DelimiterSyntax {
         linkReference.destination,
         linkReference.title,
         getChildren: getChildren,
+        encodeHtml: encodeHtml,
       );
     } else {
       // This link has no reference definition. But we allow users of the
@@ -150,6 +154,7 @@ class LinkSyntax extends DelimiterSyntax {
     String destination,
     String? title, {
     required List<Node> Function() getChildren,
+    bool encodeHtml = true,
   }) {
     final children = getChildren();
     final element = Element('a', children);
@@ -174,11 +179,17 @@ class LinkSyntax extends DelimiterSyntax {
   }) {
     final parser = context.parser;
     final getChildren = context.getChildren;
-    final link = _resolveReferenceLink(
-      label,
-      parser.document.linkReferences,
-      getChildren: getChildren,
-    );
+    // Secondary labels are unescaped while they are parsed. Shortcut and
+    // collapsed labels come from the link text and still need unescaping.
+    final referenceLabel = secondary == true ? label : escapePunctuation(label);
+    final link = referenceLabel.runes.length <= _maxReferenceLabelLength
+        ? _resolveReferenceLink(
+            referenceLabel,
+            parser.document.linkReferences,
+            getChildren: getChildren,
+            encodeHtml: parser.encodeHtml,
+          )
+        : null;
     if (link != null) {
       return [link];
     }
@@ -197,7 +208,12 @@ class LinkSyntax extends DelimiterSyntax {
     InlineLink link, {
     required List<Node> Function() getChildren,
   }) {
-    return createNode(link.destination, link.title, getChildren: getChildren);
+    return createNode(
+      link.destination,
+      link.title,
+      getChildren: getChildren,
+      encodeHtml: parser.encodeHtml,
+    );
   }
 
   /// Parse a reference link label at the current position.
@@ -212,26 +228,39 @@ class LinkSyntax extends DelimiterSyntax {
     if (parser.isDone) return null;
 
     final buffer = StringBuffer();
+    var labelLength = 0;
+    var lastWasHighSurrogate = false;
+
+    void writeChar(int char) {
+      final isHighSurrogate = char >= 0xD800 && char <= 0xDBFF;
+      final isLowSurrogate = char >= 0xDC00 && char <= 0xDFFF;
+      if (!(isLowSurrogate && lastWasHighSurrogate)) {
+        labelLength++;
+      }
+      lastWasHighSurrogate = isHighSurrogate;
+      buffer.writeCharCode(char);
+    }
+
     while (true) {
       final char = parser.charAt(parser.pos);
       if (char == $backslash) {
         parser.advanceBy(1);
         if (parser.isDone) return null;
         final next = parser.charAt(parser.pos);
-        if (next != $backslash && next != $rbracket) {
-          buffer.writeCharCode(char);
+        if (!asciiPunctuationCharacters.contains(String.fromCharCode(next))) {
+          writeChar(char);
         }
-        buffer.writeCharCode(next);
+        writeChar(next);
       } else if (char == $lbracket) {
         return null;
       } else if (char == $rbracket) {
         break;
       } else {
-        buffer.writeCharCode(char);
+        writeChar(char);
       }
       parser.advanceBy(1);
       if (parser.isDone) return null;
-      // TODO(srawlins): only check 999 characters, for performance reasons?
+      if (labelLength > _maxReferenceLabelLength) return null;
     }
 
     final label = buffer.toString();
@@ -295,6 +324,10 @@ class LinkSyntax extends DelimiterSyntax {
         return null;
       } else if (char == $space) {
         buffer.write('%20');
+      } else if (char == $lt) {
+        // An opening angle bracket in an angle-bracketed destination must be
+        // escaped.
+        return null;
       } else if (char == $gt) {
         break;
       } else {
@@ -308,7 +341,11 @@ class LinkSyntax extends DelimiterSyntax {
     parser.advanceBy(1);
     if (parser.isDone) return null;
     final char = parser.charAt(parser.pos);
-    if (char == $space || char == $lf || char == $cr || char == $ff) {
+    if (char == $space ||
+        char == $tab ||
+        char == $lf ||
+        char == $cr ||
+        char == $ff) {
       final title = _parseTitle(parser);
       if (title == null &&
           (parser.isDone || parser.charAt(parser.pos) != $rparen)) {
@@ -361,6 +398,8 @@ class LinkSyntax extends DelimiterSyntax {
           break;
 
         case $space:
+        case $tab:
+        case $vt:
         case $lf:
         case $cr:
         case $ff:
@@ -382,6 +421,9 @@ class LinkSyntax extends DelimiterSyntax {
           break;
 
         case $lparen:
+          // CommonMark limits nesting in a link destination to 32 levels.
+          // [parenCount] includes the parenthesis that opened the destination.
+          if (parenCount > 32) return null;
           parenCount++;
           buffer.writeCharCode(char);
           break;
@@ -394,6 +436,12 @@ class LinkSyntax extends DelimiterSyntax {
           }
           buffer.writeCharCode(char);
           break;
+
+        case $lt:
+        case $gt:
+          // Angle brackets are not allowed in a bare destination unless
+          // escaped (which is handled by the backslash case above).
+          return null;
 
         default:
           buffer.writeCharCode(char);

@@ -39,6 +39,7 @@ extension _BuildSectionsExt on _LlmModelConfigPageState {
         label: AppLocalizations.of(context)!.modelNameLabel,
         controller: _nameController,
         hintText: AppLocalizations.of(context)!.modelNameHint,
+        constrainedHint: true,
       ),
       const SizedBox(height: 16),
 
@@ -48,6 +49,7 @@ extension _BuildSectionsExt on _LlmModelConfigPageState {
         controller: _modelIdController,
         hintText: AppLocalizations.of(context)!.modelIdExample('gpt-4o'),
         required: true,
+        constrainedHint: true,
       ),
       const SizedBox(height: 16),
 
@@ -57,6 +59,7 @@ extension _BuildSectionsExt on _LlmModelConfigPageState {
         controller: _contextController,
         hintText: AppLocalizations.of(context)!.llmContextHint,
         required: true,
+        constrainedHint: true,
         keyboardType: TextInputType.number,
         description: AppLocalizations.of(context)!.llmContextHelp,
         suggestions: kContextLengthSuggestions,
@@ -133,17 +136,12 @@ extension _BuildSectionsExt on _LlmModelConfigPageState {
       const SizedBox(height: 8),
       Center(
         child: TextButton.icon(
-          icon: Icon(
-            Icons.add,
-            size: 16,
-            color: null,
-          ),
-          label: Text(
+          icon: Icon(Icons.add, size: 16, color: null),
+          label: ConstrainedText(
             AppLocalizations.of(context)!.llmAddReasoningParam,
-            style: TextStyle(
-              fontSize: 13,
-              color: null,
-            ),
+            style: TextStyle(fontSize: 13, color: null),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
           onPressed: _addReasoningParam,
         ),
@@ -198,8 +196,11 @@ extension _BuildSectionsExt on _LlmModelConfigPageState {
                     borderRadius: StroomMenuStyle.borderRadius,
                     initialValue: _apiProtocol,
                     decoration: InputDecoration(
-                      labelText: AppLocalizations.of(context)!
-                          .providerEndpointTypeLabel,
+                      label: ConstrainedText(
+                        AppLocalizations.of(context)!.providerEndpointTypeLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       border: OutlineInputBorder(),
                       prefixIcon: Icon(Icons.hub_outlined, color: Colors.blue),
                     ),
@@ -297,6 +298,7 @@ extension _BuildSectionsExt on _LlmModelConfigPageState {
         hintText: AppLocalizations.of(context)!.llmMaxTokensHint,
         keyboardType: TextInputType.number,
         description: AppLocalizations.of(context)!.llmTokensPerResponse,
+        constrainedHint: true,
       ),
 
       // Seed
@@ -308,6 +310,7 @@ extension _BuildSectionsExt on _LlmModelConfigPageState {
         hintText: AppLocalizations.of(context)!.llmSeedHint,
         keyboardType: TextInputType.number,
         description: AppLocalizations.of(context)!.llmSeedHelp,
+        constrainedHint: true,
       ),
 
       const SizedBox(height: 24),
@@ -322,15 +325,26 @@ extension _BuildSectionsExt on _LlmModelConfigPageState {
       // ==========================================================
       Row(
         children: [
-          Text(
-            AppLocalizations.of(context)!.chatCustomParameters,
-            style: TextStyle(fontWeight: FontWeight.w600),
+          Flexible(
+            child: ConstrainedText(
+              AppLocalizations.of(context)!.chatCustomParameters,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
           const Spacer(),
-          TextButton.icon(
-            icon: const Icon(Icons.add, size: 18),
-            label: Text(AppLocalizations.of(context)!.assistantAddParameter),
-            onPressed: _addCustomParam,
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 148),
+            child: TextButton.icon(
+              icon: const Icon(Icons.add, size: 18),
+              label: ConstrainedText(
+                AppLocalizations.of(context)!.assistantAddParameter,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              onPressed: _addCustomParam,
+            ),
           ),
         ],
       ),
@@ -377,8 +391,12 @@ extension _BuildSectionsExt on _LlmModelConfigPageState {
                         child: TextFormField(
                           initialValue: param.paramName,
                           decoration: InputDecoration(
-                            labelText: AppLocalizations.of(context)!
-                                .assistantParameterName,
+                            label: ConstrainedText(
+                              AppLocalizations.of(context)!
+                                  .assistantParameterName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                             border: const OutlineInputBorder(),
                             isDense: true,
                             errorText: hasInvalidName
@@ -412,16 +430,25 @@ extension _BuildSectionsExt on _LlmModelConfigPageState {
                           child: DropdownButton<String>(
                             dropdownColor: StroomMenuStyle.surface(context),
                             borderRadius: StroomMenuStyle.borderRadius,
-                            value: param.type,
+                            value: ParamType.values.any(
+                              (t) => t.value == param.type,
+                            )
+                                ? param.type
+                                : 'string',
                             isDense: true,
+                            isExpanded: true,
                             items: ParamType.values
                                 .map(
                                   (t) => DropdownMenuItem(
                                     value: t.value,
-                                    child: Text(
+                                    child: ConstrainedText(
                                       localizedParamTypeLabel(
-                                          AppLocalizations.of(context)!, t),
+                                        AppLocalizations.of(context)!,
+                                        t,
+                                      ),
                                       style: const TextStyle(fontSize: 13),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
                                 )
@@ -494,11 +521,16 @@ extension _BuildSectionsExt on _LlmModelConfigPageState {
                             ),
                             inputFormatters: const [CodeSmartInputFormatter()],
                             decoration: InputDecoration(
-                              labelText: AppLocalizations.of(context)!
-                                  .modelParamDefaultValue,
+                              label: ConstrainedText(
+                                AppLocalizations.of(context)!
+                                    .modelParamDefaultValue,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                               hintText: localizedParamTypeDefaultValueHint(
-                                  AppLocalizations.of(context)!,
-                                  param.paramType),
+                                AppLocalizations.of(context)!,
+                                param.paramType,
+                              ),
                               border: const OutlineInputBorder(),
                               errorBorder: OutlineInputBorder(
                                 borderSide: BorderSide(
@@ -532,8 +564,9 @@ extension _BuildSectionsExt on _LlmModelConfigPageState {
                               context,
                               initialValue: param.defaultValue,
                               hintText: localizedParamTypeDefaultValueHint(
-                                  AppLocalizations.of(context)!,
-                                  param.paramType),
+                                AppLocalizations.of(context)!,
+                                param.paramType,
+                              ),
                               type: param.type,
                               onSave: (result) {
                                 param.defaultValue = result;

@@ -39,7 +39,7 @@ class _EditDialogVars {
   bool enableMaxToolCalls;
 
   /// 工具结果渲染截断上限（字符数，非 token/字节），默认 5000；
-  /// [enableMaxToolOutputChars] 关闭时完整发送（存储仍有 50KB 上限）。
+  /// [enableMaxToolOutputChars] 关闭时完整发送。
   int maxToolOutputChars;
   bool enableMaxToolOutputChars;
   bool streamOutput;
@@ -50,6 +50,7 @@ class _EditDialogVars {
   bool enablePresencePenalty;
   int? seed;
   bool enableSeed;
+  final seedHintStates = WidgetStatesController();
   List<CustomParameter> customParameters;
 
   /// 默认模型显示名（新建话题时应用；null = 暂不设置，新话题回退到
@@ -303,6 +304,7 @@ Widget _buildEditParamsTab({
                 isDense: true,
               ),
               keyboardType: TextInputType.number,
+              statesController: vars.seedHintStates,
               controller: seedController,
               onChanged: (v) => setDlgState(() {
                 vars.seed = int.tryParse(v);

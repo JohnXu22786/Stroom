@@ -306,20 +306,22 @@ class CatCatchTask {
       return null;
     }
     final media = <MediaResource>[];
-    final mediaIndexByUrl = <String, int>{};
+    final mediaIndexByIdentity = <String, int>{};
     for (final resource in detectedMedia) {
-      if (mediaIndexByUrl.containsKey(resource.url)) continue;
-      mediaIndexByUrl[resource.url] = media.length;
+      final identity = resource.selectionIdentity;
+      if (mediaIndexByIdentity.containsKey(identity)) continue;
+      mediaIndexByIdentity[identity] = media.length;
       media.add(resource);
     }
     for (final resource in recoveredMedia) {
-      final existingIndex = mediaIndexByUrl[resource.url];
+      final identity = resource.selectionIdentity;
+      final existingIndex = mediaIndexByIdentity[identity];
       if (existingIndex == null) {
-        mediaIndexByUrl[resource.url] = media.length;
+        mediaIndexByIdentity[identity] = media.length;
         media.add(resource);
       } else {
-        // Browser recovery carries fresher MIME and initiator metadata for a
-        // URL that an earlier headless scan may have classified incompletely.
+        // Browser recovery carries fresher metadata for a selection that an
+        // earlier headless scan may have classified incompletely.
         media[existingIndex] = resource;
       }
     }
