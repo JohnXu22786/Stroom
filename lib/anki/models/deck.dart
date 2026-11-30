@@ -212,6 +212,9 @@ class Deck {
         'usn': usn,
         'dyn': kind == DeckKind.filtered ? 1 : 0,
         'conf': normalInfo?.configId ?? 1,
+        if (normalInfo?.reviewLimit != null)
+          'reviewLimit': normalInfo!.reviewLimit,
+        if (normalInfo?.newLimit != null) 'newLimit': normalInfo!.newLimit,
         'crt': creationDate,
         'lrnToday': [common.learningStudied, common.lastDayStudied],
         'revToday': [common.reviewStudied, common.lastDayStudied],
@@ -236,6 +239,8 @@ class Deck {
       normalInfo: NormalDeckInfo(
         configId: j['conf'] as int? ?? 1,
         description: j['desc'] as String? ?? '',
+        reviewLimit: j['reviewLimit'] as int?,
+        newLimit: j['newLimit'] as int?,
       ),
       common: DeckCommon(
         studyCollapsed: j['collapsed'] as bool? ?? false,
