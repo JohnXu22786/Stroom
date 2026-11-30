@@ -1071,7 +1071,7 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
         return;
       }
     } else if (Platform.isLinux) {
-      if (fileName.endsWith('.AppImage')) {
+      if (fileName.endsWith('.appimage')) {
         // Linux AppImage: 加执行权限后直接运行
         await Process.run('chmod', ['+x', filePath]);
         await Process.run(filePath, []);
