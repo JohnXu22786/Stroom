@@ -110,6 +110,21 @@ Future<String?> _resolveDefaultAssistantId(SharedPreferences prefs) async {
     } on FormatException catch (e) {
       debugPrint(
           'Ignoring malformed saved assistants while repairing chats: $e');
+      // Keep the only recoverable copy before replacing the malformed value
+      // with a newly-created default assistant.
+      try {
+        const backupPrefix = 'assistants_corrupt_backup';
+        var backupKey = backupPrefix;
+        var backupIndex = 1;
+        while (prefs.containsKey(backupKey)) {
+          backupKey = '${backupPrefix}_$backupIndex';
+          backupIndex++;
+        }
+        await prefs.setString(backupKey, assistantsJson);
+      } on Object catch (backupError) {
+        debugPrint('Could not back up malformed saved assistants: $backupError');
+        return null;
+      }
     }
   }
 

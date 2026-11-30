@@ -111,6 +111,7 @@ void main() {
 
       expect(changed, isTrue);
       expect(conversation.assistantId, isNotNull);
+      expect(prefs.getString('assistants_corrupt_backup'), '{malformed json');
       final assistants = jsonDecode(prefs.getString('assistants')!) as List;
       expect(assistants, hasLength(1));
       expect(assistants.single['id'], conversation.assistantId);
