@@ -108,21 +108,38 @@ class LinkParser extends TextParser {
     advance();
     final start = pos;
 
-    // A link label can have at most 999 characters inside the square brackets.
+    // A link label can have at most 999 Unicode code points inside the square
+    // brackets.
     // See https://spec.commonmark.org/0.30/#link-label.
-    var maxLoop = 999;
+    var labelLength = 0;
+    var lastWasHighSurrogate = false;
     while (true) {
-      if (maxLoop-- < 0) {
-        return false;
-      }
       final char = charAt(pos);
       if (char == $backslash) {
         advance();
+        if (isDone) {
+          return false;
+        }
       } else if (char == $lbracket) {
         return false;
       } else if (char == $rbracket) {
         break;
       }
+
+      // [TextParser] walks UTF-16 code units, so count a surrogate pair as a
+      // single Unicode code point. As with escaped punctuation, the escape
+      // backslash itself is not counted as part of the label.
+      final labelChar = charAt(pos);
+      final isHighSurrogate = labelChar >= 0xD800 && labelChar <= 0xDBFF;
+      final isLowSurrogate = labelChar >= 0xDC00 && labelChar <= 0xDFFF;
+      if (!(isLowSurrogate && lastWasHighSurrogate)) {
+        labelLength++;
+        if (labelLength > 999) {
+          return false;
+        }
+      }
+      lastWasHighSurrogate = isHighSurrogate;
+
       advance();
       if (isDone) {
         return false;
@@ -169,6 +186,9 @@ class LinkParser extends TextParser {
       final char = charAt();
       if (char == $backslash) {
         advance();
+        if (isDone) {
+          return false;
+        }
       } else if (char == $lf || char == $cr || char == $ff) {
         return false;
       } else if (char == $gt) {
@@ -200,11 +220,22 @@ class LinkParser extends TextParser {
       final char = charAt();
       if (char == $backslash) {
         advance();
-      } else if (char == $space || char == $lf || char == $cr || char == $ff) {
+        if (isDone) {
+          break;
+        }
+      } else if (char == $lt ||
+          char == $gt ||
+          (char <= 0x1f && char != $lf && char != $cr) ||
+          char == 0x7f) {
+        return false;
+      } else if (char == $space || char == $lf || char == $cr) {
         break;
       } else if (char == $lparen) {
         parenCount++;
       } else if (char == $rparen) {
+        if (parenCount == 0) {
+          break;
+        }
         parenCount--;
         if (parenCount == 0) {
           advance();
@@ -218,6 +249,10 @@ class LinkParser extends TextParser {
       if (isDone) {
         break;
       }
+    }
+
+    if (parenCount != 0) {
+      return false;
     }
 
     _destination = substring(start, pos);
@@ -248,6 +283,9 @@ class LinkParser extends TextParser {
       final char = charAt();
       if (char == $backslash) {
         advance();
+        if (isDone) {
+          return false;
+        }
       } else if (char == closeDelimiter) {
         break;
       }

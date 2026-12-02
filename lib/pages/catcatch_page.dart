@@ -23,6 +23,7 @@ class _TaskEntry {
   final TextEditingController hourController;
   final TextEditingController minuteController;
   final TextEditingController secondController;
+  final MaterialStatesController urlHintStates = MaterialStatesController();
 
   _TaskEntry({String? initialUrl, int? initialDurationSec})
       : urlController = TextEditingController(text: initialUrl ?? ''),
@@ -44,6 +45,7 @@ class _TaskEntry {
     hourController.dispose();
     minuteController.dispose();
     secondController.dispose();
+    urlHintStates.dispose();
   }
 }
 
@@ -204,7 +206,9 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
 
   bool _isValidUrl(String trimmed) {
     final uri = Uri.tryParse(trimmed);
-    return uri != null && uri.hasScheme && uri.hasAuthority;
+    return uri != null &&
+        uri.hasAuthority &&
+        const {'http', 'https'}.contains(uri.scheme.toLowerCase());
   }
 
   // ====================================================================
@@ -326,32 +330,41 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
   // ====================================================================
 
   Widget _buildEmptyState(ColorScheme colorScheme) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.add_circle_outline,
-            size: 64,
-            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            _l10n.catCatchEmptyState,
-            style: TextStyle(
-              fontSize: 16,
-              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        key: const Key('catcatch_empty_state_scroll'),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: Center(
+            child: Column(
+              key: const Key('catcatch_empty_state_content'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.add_circle_outline,
+                  size: 64,
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  _l10n.catCatchEmptyState,
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _l10n.catCatchEmptyStateHint,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            _l10n.catCatchEmptyStateHint,
-            style: TextStyle(
-              fontSize: 13,
-              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -404,24 +417,33 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: TextFormField(
-                      controller: task.urlController,
-                      decoration: InputDecoration(
-                        hintText: _l10n.catCatchUrlHint,
-                        prefixIcon: const Icon(Icons.link, size: 20),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(8),
+                    child: Semantics(
+                      hint: _l10n.catCatchUrlHint,
+                      child: TextFormField(
+                        controller: task.urlController,
+                        statesController: task.urlHintStates,
+                        decoration: InputDecoration(
+                          hint: ExcludeSemantics(
+                            child: ConstrainedInputHint(
+                              _l10n.catCatchUrlHint,
+                              statesController: task.urlHintStates,
+                            ),
+                          ),
+                          prefixIcon: const Icon(Icons.link, size: 20),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          filled: true,
+                          fillColor: colorScheme.surface,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
                         ),
-                        filled: true,
-                        fillColor: colorScheme.surface,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
+                        keyboardType: TextInputType.url,
+                        textInputAction: TextInputAction.next,
+                        onChanged: (_) => setState(() {}),
                       ),
-                      keyboardType: TextInputType.url,
-                      textInputAction: TextInputAction.next,
-                      onChanged: (_) => setState(() {}),
                     ),
                   ),
                   const SizedBox(width: 4),
@@ -615,6 +637,7 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
     return SafeArea(
       top: false,
       child: Container(
+        key: const Key('catcatch_bottom_bar'),
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
         decoration: BoxDecoration(

@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
@@ -31,6 +31,15 @@ class ModelConfigPage extends ConsumerStatefulWidget {
   final int modelIndex; // -1 for new model
   final ModelConfig?
       initialModel; // for editing pending models (configIndex == -1)
+  @visibleForTesting
+  final Future<Response<dynamic>> Function(
+    String host,
+    Map<String, dynamic> body,
+  )? testAudioRequest;
+  @visibleForTesting
+  final AudioPlayerAdapter Function()? testAudioPlayerFactory;
+  @visibleForTesting
+  final VoidCallback? testOnAudioResponseHandled;
 
   const ModelConfigPage({
     super.key,
@@ -38,6 +47,9 @@ class ModelConfigPage extends ConsumerStatefulWidget {
     required this.configIndex,
     required this.modelIndex,
     this.initialModel,
+    this.testAudioRequest,
+    this.testAudioPlayerFactory,
+    this.testOnAudioResponseHandled,
   });
 
   @override
@@ -52,6 +64,10 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
   final _speedMinController = TextEditingController();
   final _speedMaxController = TextEditingController();
   final _maxWordsController = TextEditingController();
+  final _nameHintStates = WidgetStatesController();
+  final _modelIdHintStates = WidgetStatesController();
+  final _maxWordsHintStates = WidgetStatesController();
+  final _customParamHintStates = <int, WidgetStatesController>{};
 
   List<VoiceEntry> _voices = [];
   List<CustomParam> _customParams = [];
@@ -308,6 +324,12 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
     _speedMinController.dispose();
     _speedMaxController.dispose();
     _maxWordsController.dispose();
+    _nameHintStates.dispose();
+    _modelIdHintStates.dispose();
+    _maxWordsHintStates.dispose();
+    for (final states in _customParamHintStates.values) {
+      states.dispose();
+    }
     _audioPlayer?.dispose();
 
     super.dispose();
@@ -324,6 +346,8 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
   void _showAddTrimPresetDialog() {
     final nameCtrl = TextEditingController();
     final durationCtrl = TextEditingController();
+    final nameHintStates = WidgetStatesController();
+    final durationHintStates = WidgetStatesController();
     String direction = 'head';
 
     showDialog(
@@ -340,11 +364,15 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
             children: [
               TextField(
                 controller: nameCtrl,
+                statesController: nameHintStates,
                 decoration: InputDecoration(
                   label: _boundedFieldLabel(
                     AppLocalizations.of(context)!.trimNameLabel,
                   ),
-                  hintText: AppLocalizations.of(context)!.trimNameHint,
+                  hint: ConstrainedInputHint(
+                    AppLocalizations.of(context)!.trimNameHint,
+                    statesController: nameHintStates,
+                  ),
                   border: OutlineInputBorder(),
                 ),
                 autofocus: true,
@@ -352,11 +380,15 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
               const SizedBox(height: 12),
               TextField(
                 controller: durationCtrl,
+                statesController: durationHintStates,
                 decoration: InputDecoration(
                   label: _boundedFieldLabel(
                     AppLocalizations.of(context)!.trimDurationLabel,
                   ),
-                  hintText: AppLocalizations.of(context)!.trimDurationHint,
+                  hint: ConstrainedInputHint(
+                    AppLocalizations.of(context)!.trimDurationHint,
+                    statesController: durationHintStates,
+                  ),
                   border: OutlineInputBorder(),
                 ),
                 keyboardType: const TextInputType.numberWithOptions(
@@ -444,7 +476,12 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
           ],
         ),
       ),
-    );
+    ).whenComplete(() {
+      nameCtrl.dispose();
+      durationCtrl.dispose();
+      nameHintStates.dispose();
+      durationHintStates.dispose();
+    });
   }
 
   void _showEditTrimPresetDialog(TrimPreset preset) {
@@ -648,11 +685,15 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
         ),
       );
 
-      final response = await dio.post(
-        host,
-        data: body,
-        options: Options(responseType: ResponseType.bytes),
-      );
+      final response = widget.testAudioRequest == null
+          ? await dio.post(
+              host,
+              data: body,
+              options: Options(responseType: ResponseType.bytes),
+            )
+          : await widget.testAudioRequest!(host, body);
+      if (!mounted) return;
+      widget.testOnAudioResponseHandled?.call();
 
       // 检查响应 Content-Type，若不是音频则按错误处理
       // 同时检查响应体是否以 { 或 [ 开头（JSON 错误响应）
@@ -708,7 +749,8 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
 
       // 播放音频
       _audioPlayer?.dispose();
-      _audioPlayer = AudioPlayerAdapter();
+      _audioPlayer =
+          widget.testAudioPlayerFactory?.call() ?? AudioPlayerAdapter();
       final audioUrl = createAudioUrl(playbackData, mimeType);
       await _audioPlayer!.load(audioUrl);
       await _audioPlayer!.play();
@@ -909,6 +951,30 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
       return;
     }
 
+    final volumeMin = volMinText.isEmpty ? null : double.tryParse(volMinText);
+    final volumeMax = volMaxText.isEmpty ? null : double.tryParse(volMaxText);
+    final speedMin = spdMinText.isEmpty ? null : double.tryParse(spdMinText);
+    final speedMax = spdMaxText.isEmpty ? null : double.tryParse(spdMaxText);
+    final hasInvalidRange = (volMinText.isNotEmpty && volumeMin == null) ||
+        (volMaxText.isNotEmpty && volumeMax == null) ||
+        (spdMinText.isNotEmpty && speedMin == null) ||
+        (spdMaxText.isNotEmpty && speedMax == null) ||
+        (volumeMin != null && !volumeMin.isFinite) ||
+        (volumeMax != null && !volumeMax.isFinite) ||
+        (volumeMin != null && volumeMax != null && volumeMin > volumeMax) ||
+        (speedMin != null && !speedMin.isFinite) ||
+        (speedMax != null && !speedMax.isFinite) ||
+        (speedMin != null && speedMax != null && speedMin > speedMax);
+    if (hasInvalidRange) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.ttsRangeInvalid),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     setState(() => _isSaving = true);
 
     // 自动填充：如果模型名称为空，使用模型ID
@@ -927,10 +993,10 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
       name: name,
       modelId: modelId,
       voices: _voices.map((v) => v.copy()).toList(),
-      volumeMin: double.tryParse(_volumeMinController.text) ?? 0.1,
-      volumeMax: double.tryParse(_volumeMaxController.text) ?? 2.0,
-      speedMin: double.tryParse(_speedMinController.text) ?? 0.5,
-      speedMax: double.tryParse(_speedMaxController.text) ?? 2.0,
+      volumeMin: volumeMin ?? 0.1,
+      volumeMax: volumeMax ?? 2.0,
+      speedMin: speedMin ?? 0.5,
+      speedMax: speedMax ?? 2.0,
       hasVolume: hasVolume,
       hasSpeed: hasSpeed,
       maxWordsPerRequest: maxWords,
@@ -980,6 +1046,7 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
       customParams: base.customParams,
       reasoningParams: base.reasoningParams,
       endpointType: base.endpointType,
+      enabled: base.enabled,
     );
 
     final updated = ProviderEntry(
@@ -989,7 +1056,21 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
       configs: configs,
     );
 
-    await ref.read(providerEntriesProvider.notifier).update(entry.id, updated);
+    try {
+      await ref
+          .read(providerEntriesProvider.notifier)
+          .update(entry.id, updated);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.taskFlowUiSaveFailed),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
 
     if (!mounted) return;
     setState(() => _isSaving = false);
@@ -1106,8 +1187,12 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
             const SizedBox(height: 8),
             TextField(
               controller: _nameController,
+              statesController: _nameHintStates,
               decoration: InputDecoration(
-                hintText: AppLocalizations.of(context)!.modelNameHint,
+                hint: ConstrainedInputHint(
+                  AppLocalizations.of(context)!.modelNameHint,
+                  statesController: _nameHintStates,
+                ),
                 border: OutlineInputBorder(),
               ),
             ),
@@ -1141,8 +1226,12 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
             const SizedBox(height: 8),
             TextField(
               controller: _modelIdController,
+              statesController: _modelIdHintStates,
               decoration: InputDecoration(
-                hintText: AppLocalizations.of(context)!.modelIdLabel,
+                hint: ConstrainedInputHint(
+                  AppLocalizations.of(context)!.modelIdLabel,
+                  statesController: _modelIdHintStates,
+                ),
                 border: OutlineInputBorder(),
               ),
             ),
@@ -1235,11 +1324,15 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
             // ==========================================================
             TextField(
               controller: _maxWordsController,
+              statesController: _maxWordsHintStates,
               decoration: InputDecoration(
                 label: _boundedFieldLabel(
                   AppLocalizations.of(context)!.ttsMaxAudioLength,
                 ),
-                hintText: AppLocalizations.of(context)!.ttsAudioLengthHint,
+                hint: ConstrainedInputHint(
+                  AppLocalizations.of(context)!.ttsAudioLengthHint,
+                  statesController: _maxWordsHintStates,
+                ),
                 border: OutlineInputBorder(),
               ),
               keyboardType: TextInputType.number,
@@ -1471,14 +1564,22 @@ class _ModelConfigPageState extends ConsumerState<ModelConfigPage> {
                         const SizedBox(height: 8),
                         TextFormField(
                           initialValue: param.defaultValue,
+                          statesController: _customParamHintStates.putIfAbsent(
+                            i,
+                            WidgetStatesController.new,
+                          ),
                           decoration: InputDecoration(
                             label: _boundedFieldLabel(
                               AppLocalizations.of(context)!
                                   .modelParamDefaultValue,
                             ),
-                            hintText: localizedParamTypeDefaultValueHint(
-                              AppLocalizations.of(context)!,
-                              param.paramType,
+                            hint: ConstrainedInputHint(
+                              localizedParamTypeDefaultValueHint(
+                                AppLocalizations.of(context)!,
+                                param.paramType,
+                              ),
+                              statesController: _customParamHintStates
+                                  .putIfAbsent(i, WidgetStatesController.new),
                             ),
                             border: const OutlineInputBorder(),
                             isDense: true,

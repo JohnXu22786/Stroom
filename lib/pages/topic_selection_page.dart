@@ -35,6 +35,8 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
   bool _selectionMode = false;
   final Set<String> _selectedIds = {};
   bool _checkedRemoteAssistant = false;
+  final _renameHintStates = WidgetStatesController();
+  final _renameController = TextEditingController();
 
   @override
   void initState() {
@@ -42,6 +44,13 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkSelectedAssistantForUpdate();
     });
+  }
+
+  @override
+  void dispose() {
+    _renameController.dispose();
+    _renameHintStates.dispose();
+    super.dispose();
   }
 
   Future<void> _checkSelectedAssistantForUpdate() async {
@@ -167,22 +176,9 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
       providerName: definition.defaultProviderName,
       displayName: definition.defaultModelName,
     );
-    final existingModel = resolveModelRef(
-      models: models,
-      modelId: assistant.defaultModelId,
-      providerName: assistant.defaultProviderName,
-      displayName: assistant.defaultModelName,
-    );
-    final replacement = Assistant(
-      name: definition.name,
-      description: definition.description,
-      emoji: definition.emoji,
-      prompt: definition.prompt,
-      settings: definition.settings,
-      defaultModelName: (remoteModel ?? existingModel)?.displayName,
-      defaultModelId: (remoteModel ?? existingModel)?.modelId,
-      defaultProviderName: (remoteModel ?? existingModel)?.providerName,
-      defaultToolNames: requestedTools ?? assistant.defaultToolNames,
+    final replacement = AssistantUpdateService.replacementFromDefinition(
+      definition,
+      resolvedModel: remoteModel,
     );
     ref.read(assistantProvider.notifier).updateRemoteAssistant(
           localId: assistant.id,
@@ -477,7 +473,7 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
 
   void _renameTopic(String id, String currentTitle) {
     final l10n = AppLocalizations.of(context)!;
-    final controller = TextEditingController(text: currentTitle);
+    _renameController.text = currentTitle;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -486,27 +482,34 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: l10n.conversationRenameHint,
-            border: OutlineInputBorder(),
+        content: Semantics(
+          hint: l10n.conversationRenameHint,
+          child: TextField(
+            controller: _renameController,
+            statesController: _renameHintStates,
+            autofocus: true,
+            decoration: InputDecoration(
+              hint: ExcludeSemantics(
+                child: ConstrainedInputHint(
+                  l10n.conversationRenameHint,
+                  statesController: _renameHintStates,
+                ),
+              ),
+              border: OutlineInputBorder(),
+            ),
+            onSubmitted: (value) {
+              if (value.trim().isNotEmpty) {
+                ref
+                    .read(conversationsProvider.notifier)
+                    .renameConversation(id, value.trim());
+              }
+              Navigator.of(ctx).pop();
+            },
           ),
-          onSubmitted: (value) {
-            if (value.trim().isNotEmpty) {
-              ref
-                  .read(conversationsProvider.notifier)
-                  .renameConversation(id, value.trim());
-            }
-            controller.dispose();
-            Navigator.of(ctx).pop();
-          },
         ),
         actions: [
           TextButton(
             onPressed: () {
-              controller.dispose();
               Navigator.of(ctx).pop();
             },
             child: ConstrainedText(
@@ -517,13 +520,12 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
           ),
           TextButton(
             onPressed: () {
-              final value = controller.text.trim();
+              final value = _renameController.text.trim();
               if (value.isNotEmpty) {
                 ref
                     .read(conversationsProvider.notifier)
                     .renameConversation(id, value);
               }
-              controller.dispose();
               Navigator.of(ctx).pop();
             },
             child: ConstrainedText(

@@ -1,5 +1,63 @@
 part of 'chat_page.dart';
 
+/// Builds Tier A's saved conversation list without schema-round-tripping
+/// unrelated records. Only understood raw diagnostic payloads are sanitized.
+@visibleForTesting
+List<dynamic> prepareConversationFallbackList(
+  List<dynamic> decoded, {
+  required String conversationId,
+  required Map<String, dynamic> targetMap,
+}) {
+  final list = decoded.map<dynamic>((item) {
+    if (item is! Map) return item;
+    final preserved = Map<String, dynamic>.from(item);
+    _sanitizeFallbackRawPayloads(preserved);
+    return preserved;
+  }).toList();
+
+  final existingIdx = list.indexWhere(
+    (item) => item is Map && item['id'] == conversationId,
+  );
+  final replacement = Map<String, dynamic>.from(targetMap);
+  if (existingIdx >= 0) {
+    final existing = list[existingIdx] as Map<String, dynamic>;
+    replacement
+      ..addAll(existing)
+      ..['id'] = conversationId
+      ..['updatedAt'] = targetMap['updatedAt']
+      ..['messages'] = targetMap['messages'];
+    list[existingIdx] = replacement;
+  } else {
+    list.insert(0, replacement);
+  }
+  return list;
+}
+
+void _sanitizeFallbackRawPayloads(Map<String, dynamic> conversation) {
+  final messages = conversation['messages'];
+  if (messages is! List) return;
+
+  conversation['messages'] = messages.map<dynamic>((message) {
+    if (message is! Map) return message;
+    final preserved = Map<String, dynamic>.from(message);
+    if (preserved['rawRequest'] is! Map && preserved['rawResponse'] is! Map) {
+      return preserved;
+    }
+
+    try {
+      final sanitized = ChatMessage.fromMap(preserved).toMap();
+      for (final key in ['rawRequest', 'rawResponse']) {
+        if (preserved[key] is Map && sanitized[key] is Map) {
+          preserved[key] = sanitized[key];
+        }
+      }
+    } catch (_) {
+      // Preserve the original message if its raw payload cannot be understood.
+    }
+    return preserved;
+  }).toList();
+}
+
 void _resetTemporaryExpiryOnMap(
   Map<String, dynamic> conversationMap,
   DateTime startedAt,
@@ -43,6 +101,24 @@ bool? applyTemporaryCountdownFallback(
   return null;
 }
 
+@visibleForTesting
+Future<bool> persistConversationFallbackIfRecovered(
+  SharedPreferences prefs,
+  String encodedConversations,
+) async {
+  final existingJson = prefs.getString('conversations');
+  if (existingJson != null) {
+    final hasMatchingBackup = prefs.getKeys().any(
+          (key) =>
+              key.startsWith('conversations.corrupt.') &&
+              prefs.getString(key) == existingJson,
+        );
+    if (!hasMatchingBackup) return false;
+  }
+
+  return prefs.setString('conversations', encodedConversations);
+}
+
 void _copyTemporaryCountdownState(
   Map<String, dynamic> target,
   Map<String, dynamic> source,
@@ -71,6 +147,21 @@ extension _ChatPagePersistenceExt on _ChatPageState {
     final convs = ref.read(conversationsProvider);
     final conv = convs.where((c) => c.id == convId).firstOrNull;
     if (conv == null) return;
+    // Keep preferences for tools temporarily hidden by an MCP ancestor. They
+    // reappear with the same selection when that ancestor is enabled again.
+    final entriesState = ref.read(providerEntriesProvider);
+    final mcpEntry =
+        entriesState.entries.where((entry) => entry.type == 'mcp').firstOrNull;
+    final configuredMcpNames = mcpPlaceholderToolNamesByConfigId(
+      mcpEntry?.configs ?? const <ProviderConfigItem>[],
+    ).values.toSet();
+    final currentTools = _adapter.getAllToolDefinitions();
+    final hiddenSavedNames = conv.enabledMcpToolNames.where((name) =>
+        !enabledTools.contains(name) &&
+        !currentTools.any((tool) => tool.name == name) &&
+        (configuredMcpNames.contains(name) ||
+            kMcpSearchToolNames.contains(name)));
+    final savedEnabledTools = {...enabledTools, ...hiddenSavedNames};
     // 从未配置过偏好的对话：运行时集与当前自动启用基线一致（用户没有
     // 手动偏离过）时不写入——保持"未配置"状态，MCP 总开关重新开启后
     // 下次解析会自动重新启用 MCP 工具；用户手动开关过（集合偏离基线，
@@ -84,15 +175,15 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       return;
     }
     // Only persist if the set actually changed to avoid unnecessary writes
-    if (conv.enabledMcpToolNames.length != enabledTools.length ||
-        !conv.enabledMcpToolNames.containsAll(enabledTools)) {
+    if (conv.enabledMcpToolNames.length != savedEnabledTools.length ||
+        !conv.enabledMcpToolNames.containsAll(savedEnabledTools)) {
       // We need to update the conversation's enabledMcpToolNames.
       // Since Conversation is mutable, we update it in-place and let
       // the existing _persist mechanism handle the save.
       // Access the notifier to trigger persistence.
       ref
           .read(conversationsProvider.notifier)
-          .updateEnabledTools(convId, enabledTools);
+          .updateEnabledTools(convId, savedEnabledTools);
     }
   }
 
@@ -148,37 +239,18 @@ extension _ChatPagePersistenceExt on _ChatPageState {
         final savedAt = DateTime.now();
 
         // Tier A: read existing, modify the target conversation, write back.
-        // We round-trip the other conversations through Conversation.fromMap →
-        // toMap so that any pre-existing unsanitized base64 in their
-        // rawRequest/rawResponse is stripped (this prevents the
-        // SharedPreferences file from being re-bloated by unsanitized data
-        // from older app versions or from a previous failed save).
+        // Preserve raw records and sanitize only understood message payloads;
+        // model round-trips can discard legacy and future schema fields.
+        var tierACanFallbackToTargetOnly = true;
         try {
           final allJson = prefs.getString('conversations');
           if (allJson != null && allJson.isNotEmpty) {
             final decoded = jsonDecode(allJson);
             if (decoded is List) {
-              final list = <Map<String, dynamic>>[];
-              for (final item in decoded) {
-                if (item is Map) {
-                  try {
-                    // Round-trip through fromMap/toMap to strip any
-                    // unsanitized large base64 in rawRequest/rawResponse.
-                    final conv = Conversation.fromMap(
-                      Map<String, dynamic>.from(item),
-                    );
-                    list.add(conv.toMap());
-                  } catch (_) {
-                    // If we can't round-trip this conversation, drop it.
-                    // The new conversation will be added below.
-                    debugPrint(
-                      '_saveMessages Tier A: dropping unparseable conversation',
-                    );
-                  }
-                }
-              }
-              // Find or insert the target conversation
-              final existingIdx = list.indexWhere((c) => c['id'] == convId);
+              // A decoded list is recoverable data. If preserving any value
+              // later makes encoding fail, never overwrite it with Tier B's
+              // target-only list.
+              tierACanFallbackToTargetOnly = false;
               final targetMap = <String, dynamic>{
                 'id': convId,
                 'title': '',
@@ -189,37 +261,27 @@ extension _ChatPagePersistenceExt on _ChatPageState {
                 'sortOrder': 0,
                 'draftText': '',
               };
-              if (existingIdx >= 0) {
-                final existing = list[existingIdx];
-                // 完整保留现有条目的全部字段（含上下文管理状态
-                // contextSummary / compactionTailStartId、usage 计量
-                // lastInputTokens / lastOutputTokens / totalCost、
-                // titleAutoGenerated / lastUsedModelName、assistantId、
-                // 工具偏好等），再覆盖新消息列表与时间戳。逐个字段
-                // 保留会漏掉新增字段（压缩/计量状态会被清零）。
-                targetMap
-                  ..addAll(Map<String, dynamic>.from(existing))
-                  ..['id'] = convId
-                  ..['updatedAt'] = savedAt.toIso8601String()
-                  ..['messages'] =
-                      historySnapshot.map((m) => m.toMap()).toList();
-                list[existingIdx] = targetMap;
-              } else {
-                list.insert(0, targetMap);
-              }
+              final list = prepareConversationFallbackList(
+                decoded.cast<dynamic>(),
+                conversationId: convId,
+                targetMap: targetMap,
+              );
+              final savedTarget = list.firstWhere(
+                (item) => item is Map && item['id'] == convId,
+              ) as Map<String, dynamic>;
               if (fallbackTemporaryState == false) {
                 applyTemporaryCountdownFallback(
-                  targetMap,
+                  savedTarget,
                   wasTemporary: false,
                   persistedStateIsAuthoritative: true,
                   startedAt: savedAt,
                 );
               } else if (fallbackTemporaryStateWasRead &&
                   fallbackTemporaryState == true &&
-                  targetMap['isTemporary'] != true &&
+                  savedTarget['isTemporary'] != true &&
                   capturedTemporaryState != null) {
                 _copyTemporaryCountdownState(
-                  targetMap,
+                  savedTarget,
                   capturedTemporaryState,
                 );
               }
@@ -246,6 +308,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
             eA,
             sA,
           );
+          if (!tierACanFallbackToTargetOnly) return false;
         }
 
         // Tier B: existing data is missing or corrupt — overwrite with just
@@ -268,7 +331,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
             _copyTemporaryCountdownState(convMap, capturedTemporaryState);
           }
           final json = jsonEncode([convMap]);
-          if (!await prefs.setString('conversations', json)) {
+          if (!await persistConversationFallbackIfRecovered(prefs, json)) {
             throw StateError('SharedPreferences Tier B save returned false');
           }
           await AppLogService.error(
@@ -384,14 +447,6 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       if (!mounted || ref.read(activeConversationIdProvider) != convId) {
         return null;
       }
-      final fullHistoryForRequest = historyForRequestPrefix == null
-          ? await ref
-                .read(conversationsProvider.notifier)
-                .loadFullMessagesForContext(convId)
-          : null;
-      if (!mounted || ref.read(activeConversationIdProvider) != convId) {
-        return null;
-      }
 
       // Save the current enabled tools to the conversation before sending.
       // This ensures the tool preferences are persisted even if the user
@@ -432,11 +487,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       // Persist the user message before starting the background stream. If the
       // page is disposed during generation, the next page instance can load
       // this message even before the manager's periodic partial save runs.
-      final historyForStream =
-          fullHistoryForRequest ?? List<ChatMessage>.from(_history);
-      if (fullHistoryForRequest != null) {
-        historyForStream.add(_history.last);
-      }
+      final historyForStream = List<ChatMessage>.from(_history);
       final requestHistory = historyForRequestPrefix == null
           ? null
           : <ChatMessage>[

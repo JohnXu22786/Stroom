@@ -138,7 +138,7 @@ const asciiPunctuationEscaped = r'''!"#$%&'()*+,\-./:;<=>?@\[\\\]^_`{|}~''';
 /// A pattern to match HTML entity references and numeric character references.
 // https://spec.commonmark.org/0.30/#entity-and-numeric-character-references
 final htmlCharactersPattern = RegExp(
-  '&(?:([a-z0-9]+)|#([0-9]{1,7})|#x([a-f0-9]{1,6}));',
+  '&(?:([a-z0-9]+)|#([0-9]+)|#x([a-f0-9]+));',
   caseSensitive: false,
 );
 
@@ -150,6 +150,6 @@ final linkReferenceDefinitionPattern = RegExp(r'^[ ]{0,3}\[');
 /// A alert block is similar to a blockquote, starts with `> [!TYPE]`, and only
 /// 5 types are supported (case-insensitive).
 final alertPattern = RegExp(
-  r'^\s{0,3}>\s{0,3}\\?\[!(note|tip|important|caution|warning)\\?\]\s*$',
+  r'^[ ]{0,3}>[ \t]?\[!(note|tip|important|caution|warning)\]$',
   caseSensitive: false,
 );

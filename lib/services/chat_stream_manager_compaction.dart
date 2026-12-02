@@ -6,14 +6,14 @@ extension _ChatStreamManagerCompactionExt on ChatStreamManager {
   /// 上下文管理：发送量超限时，用压缩助手把新增头部历史压缩为锚定摘要。
   ///
   /// [requestHistory] 为本次实际发送的消息子集（有摘要时 = 尾部快照起，
-  /// 对齐 opencode filterCompacted），触发判断与估算都基于它——
+  /// 过滤已压缩结果），触发判断与估算都基于它——
   /// 压缩后发送量回到小值，不会每次发送都重复压缩。
   ///
   /// 成功后：
   /// - 摘要持久化到 [Conversation.contextSummary]（含前次摘要合并）
   /// - [Conversation.compactionTailStartId] 更新为新尾部起点
   ///   （固定快照，后续请求从该消息起发送）
-  /// - [state.history] **不裁剪**（存储完整保留，对齐 opencode）
+  /// - [state.history] **不裁剪**（存储完整保留）
   /// - 当前 ChatService 注入摘要（后续请求走 system 级摘要）
   ///
   /// 任何失败（未配置、请求失败、结果为空、头部为空）都静默返回 false
@@ -60,13 +60,14 @@ extension _ChatStreamManagerCompactionExt on ChatStreamManager {
     final actualInput = conv?.lastInputTokens;
     final estimated = ContextManager.estimateHistoryTokens(
       requestHistory,
-      assistantPrompt: _adapter.assistantPrompt,
+      assistantPrompt: _adapter.assistantPromptFor(convId),
       tools: tools,
       contentCache: contentCache,
       // 与发送侧同一截断上限（字符数）：估算"实际会发送的内容"，
       // 关闭截断时 0 = 不截断，与协议层渲染一致。
       toolOutputMaxChars: ChatService.getEffectiveToolOutputMaxChars(
-          _adapter.assistantSettings),
+        _adapter.assistantSettingsFor(convId),
+      ),
     );
     final currentTokens = actualInput == null
         ? estimated
@@ -133,8 +134,16 @@ extension _ChatStreamManagerCompactionExt on ChatStreamManager {
           // 摘要转写仅需 200 字符的事实：用默认截断渲染即可，
           // 与助手配置的截断上限差异在此处无实质影响。
           final result = rebuildToolResultText(tc);
+          var end = 200;
+          if (result.length > end &&
+              result.codeUnitAt(end - 1) >= 0xD800 &&
+              result.codeUnitAt(end - 1) <= 0xDBFF &&
+              result.codeUnitAt(end) >= 0xDC00 &&
+              result.codeUnitAt(end) <= 0xDFFF) {
+            end--;
+          }
           final trimmed =
-              result.length > 200 ? '${result.substring(0, 200)}…' : result;
+              result.length > 200 ? '${result.substring(0, end)}…' : result;
           sb.writeln(
             strings.contextCompactionToolCall(trimmed, role, tc.name),
           );
@@ -191,7 +200,7 @@ extension _ChatStreamManagerCompactionExt on ChatStreamManager {
     if (summary.isEmpty) return false;
 
     // 6. 持久化摘要 + 尾部起点（prune 边界）+ 注入摘要。
-    //    注意：**不裁剪 state.history** —— 对齐 opencode：
+    //    注意：**不裁剪 state.history**：
     //    存储完整保留全部消息，发给 API 的只是"摘要 + 尾部"子集
     //    （由 startStreaming 的 requestHistory 过滤实现）。
     await ref.read(conversationsProvider.notifier).updateContextSummary(

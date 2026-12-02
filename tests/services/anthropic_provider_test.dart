@@ -223,6 +223,7 @@ void main() {
         temperature: 0.7,
         extraParams: {
           'thinking': {'type': 'enabled', 'budget_tokens': 1024},
+          'temperature': 0.7,
         },
       );
       expect(body['temperature'], isNull);
@@ -235,7 +236,7 @@ void main() {
           {'role': 'user', 'content': 'hi'},
         ],
         model: 'claude-3-5-sonnet',
-        temperature: 0.7,
+        extraParams: {'temperature': 0.7},
       );
       expect(body['temperature'], 0.7);
     });

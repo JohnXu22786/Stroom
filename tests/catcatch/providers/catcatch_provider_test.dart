@@ -131,6 +131,7 @@ class _CleanupCatCatchNotifier extends CatCatchNotifier {
   final taskCompletions = <Completer<void>>[];
   CatCatchTask? lastExecutedTask;
   CatCatchTask? lastRetriedTask;
+  StepType? lastRetriedFromStep;
   void Function(CatCatchTask)? lastTaskUpdate;
   void Function(CatCatchTask)? lastRetryTaskUpdate;
   final uncancelledTaskCompletions = <String>[];
@@ -181,6 +182,7 @@ class _CleanupCatCatchNotifier extends CatCatchNotifier {
   }) async {
     executorStarts++;
     lastRetriedTask = task;
+    lastRetriedFromStep = fromStep;
     lastRetryTaskUpdate = onUpdate;
     onUpdate(task.copyWith(status: TaskStatus.running));
     if (!executorStarted.isCompleted) executorStarted.complete();
@@ -389,6 +391,37 @@ void main() {
       }
     });
 
+    test('retry clears the previous media selection before execution',
+        () async {
+      const staleMedia = MediaResource(
+        url: 'https://example.com/old.mp4',
+        name: 'old',
+        ext: 'mp4',
+      );
+      final failed = task('retry-stale-selection').copyWith(
+        status: TaskStatus.failed,
+        selectedMedia: staleMedia,
+      );
+      notifier.setTasksForTest([failed]);
+      notifier.holdTaskExecutions = true;
+
+      try {
+        notifier.retryTask(failed.id);
+        await notifier.executorStarted.future.timeout(
+          const Duration(seconds: 2),
+        );
+
+        expect(notifier.lastExecutedTask!.selectedMedia, isNull);
+        expect(notifier.tasksForTest.single.selectedMedia, isNull);
+      } finally {
+        for (final release in notifier.taskReleases) {
+          if (!release.isCompleted) release.complete();
+        }
+        await Future.wait(notifier.taskCompletions.map((c) => c.future));
+        await notifier.removeTasksPersisted([failed.id]);
+      }
+    });
+
     for (final action in ['confirm', 'select', 'skip', 'retry', 'retryStep']) {
       test('duplicate continuation uses newest snapshot: $action', () async {
         const id = 'interactive-duplicate';
@@ -579,7 +612,8 @@ void main() {
         expect(notifier.executorStarts, 0);
         expect(servicePlatform.startCalls, 1);
         expect(preferences.getBool('background_service_enabled'), isFalse);
-        expect(await isWatchdogEnabled(), isTrue);
+        expect(await isWatchdogEnabled(), isFalse,
+            reason: 'task startup must not opt the watchdog in implicitly');
         expect(servicePlatform.running, isTrue);
         expect(servicePlatform.stopCalls, 0);
         expect(
@@ -661,7 +695,8 @@ void main() {
         expect(notifier.executorStarts, 0);
         expect(servicePlatform.startCalls, 1);
         expect(preferences.getBool('background_service_enabled'), isTrue);
-        expect(await isWatchdogEnabled(), isTrue);
+        expect(await isWatchdogEnabled(), isFalse,
+            reason: 'resuming a task must not opt the watchdog in implicitly');
         expect(servicePlatform.stopCalls, 0);
         final persisted = await _waitForPersistedTaskForTest(
           directory,
@@ -1981,6 +2016,42 @@ void main() {
         }
       });
     }
+
+    test('resume continues at saving after skipped conversion', () async {
+      const taskId = 'resume-skipped-conversion';
+      final paused = task(taskId).copyWith(
+        steps: StepType.values.map((type) {
+          if (type.index < StepType.converting.index) {
+            return StepStatus.done(type);
+          }
+          if (type == StepType.converting) return StepStatus.skipped(type);
+          return StepStatus.pending(type);
+        }).toList(),
+      );
+      notifier.holdRetryExecutions = true;
+      notifier.setTasksForTest([paused]);
+
+      try {
+        notifier.resumeTask(taskId);
+        await notifier.executorStarted.future.timeout(
+          const Duration(seconds: 2),
+        );
+
+        expect(notifier.lastRetriedFromStep, StepType.saving);
+        expect(
+          notifier.lastRetriedTask!.steps[StepType.converting.index].skipped,
+          isTrue,
+        );
+      } finally {
+        for (final release in notifier.retryReleases) {
+          if (!release.isCompleted) release.complete();
+        }
+        await Future.wait(
+          notifier.retryCompletions.map((item) => item.future),
+        );
+        await notifier.removeTasksPersisted([taskId]);
+      }
+    });
 
     test(
       'resuming duplicate IDs preserves the newest runtime snapshot',

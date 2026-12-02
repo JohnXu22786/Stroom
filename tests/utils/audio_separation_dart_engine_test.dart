@@ -1,10 +1,14 @@
+import 'dart:async' show Timer;
 import 'dart:isolate' show Isolate, ReceivePort, SendPort;
 import 'dart:math' show pi, sin;
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/utils/audio_separation_native.dart'
     show AudioSeparationEngine, extractAudioSync;
+import 'package:stroom/utils/audio_separation_web_audio.dart'
+    show extractAudioFromWebBytes;
 import 'package:stroom/utils/audio_utils.dart';
 
 /// Helper: read a little-endian 32-bit int from bytes at offset.
@@ -124,6 +128,19 @@ void _extractAudioInIsolateForTesting(List<Object?> args) {
   final response = args[0] as SendPort;
   try {
     extractAudioSync(videoBytes: args[1] as Uint8List, videoFormat: 'mp4');
+    response.send('returned');
+  } catch (error) {
+    response.send(error.toString());
+  }
+}
+
+Future<void> _extractAudioAsyncInIsolateForTesting(List<Object?> args) async {
+  final response = args[0] as SendPort;
+  try {
+    await AudioSeparationEngine().extractAudio(
+      videoBytes: args[1] as Uint8List,
+      videoFormat: 'mp4',
+    );
     response.send('returned');
   } catch (error) {
     response.send(error.toString());
@@ -567,6 +584,33 @@ void main() {
       return Uint8List.fromList([...ftyp, ...extendedMdat, ...moov]);
     }
 
+    Uint8List buildMp4WithExtendedSizeMoov({required Uint8List audioData}) {
+      final source = buildMinimalMp4WithPcmAudio(
+        pcmFrames: audioData.length ~/ 2,
+        dataPattern: audioData,
+      );
+      final moovStart = _findFourCc(source, 'moov') - 4;
+      final moovSize = _readUint32BE(source, moovStart);
+      final ftyp = source.sublist(0, moovStart);
+      final moovBody = source.sublist(moovStart + 8, moovStart + moovSize);
+      final mdat = source.sublist(moovStart + moovSize);
+      final extendedMoov = Uint8List.fromList([
+        ..._u32be(1),
+        ..._fourCc('moov'),
+        ..._u64be(moovBody.length + 16),
+        ...moovBody,
+      ]);
+      final result = Uint8List.fromList([...ftyp, ...extendedMoov, ...mdat]);
+      final stcoTypeOffset = _findFourCc(result, 'stco');
+      final oldAudioOffset = _readUint32BE(result, stcoTypeOffset + 12);
+      result.setRange(
+        stcoTypeOffset + 12,
+        stcoTypeOffset + 16,
+        _u32be(oldAudioOffset + 8),
+      );
+      return result;
+    }
+
     Uint8List buildMinimalMp4WithTwoPcmAudioTracks() {
       final firstAudio = Uint8List.fromList([0x11, 0x22, 0x33, 0x44]);
       final secondAudio = Uint8List.fromList([0xA1, 0xB2, 0xC3, 0xD4]);
@@ -953,6 +997,29 @@ void main() {
       return Uint8List.fromList(data.sublist(mdatTypeOffset + 4, mdatEnd));
     }
 
+    Uint8List withInvalidSecondAacChunkOffset(
+      List<Uint8List> sourceFrames, {
+      List<(int, int)>? editListEntries,
+      bool keepInvalidOffsetInFile = false,
+    }) {
+      final malformed = Uint8List.fromList(
+        buildMinimalMp4WithAacAudio(
+          asc: Uint8List.fromList([0x12, 0x10]),
+          sampleRate: 44100,
+          sourceFrames: sourceFrames,
+          sampleDescriptionIndicesPerChunk: List.filled(sourceFrames.length, 1),
+          editListEntries: editListEntries,
+        ),
+      );
+      final stcoTypeOffset = _findFourCc(malformed, 'stco');
+      malformed.setRange(
+        stcoTypeOffset + 16,
+        stcoTypeOffset + 20,
+        _u32be(keepInvalidOffsetInFile ? 8 : malformed.length - 1),
+      );
+      return malformed;
+    }
+
     test('writes 96 kHz AAC rate with an srat box', () async {
       // AAC-LC, 96 kHz, stereo.
       final asc = Uint8List.fromList([0x10, 0x10]);
@@ -1178,6 +1245,51 @@ void main() {
       },
     );
 
+    test('rejects an out-of-range selected AAC sample in both APIs', () async {
+      final sourceFrames = [
+        Uint8List.fromList([0x11, 0x22, 0x33]),
+        Uint8List.fromList([0x44, 0x55, 0x66]),
+      ];
+      for (final keepInvalidOffsetInFile in [false, true]) {
+        final malformed = withInvalidSecondAacChunkOffset(
+          sourceFrames,
+          keepInvalidOffsetInFile: keepInvalidOffsetInFile,
+        );
+
+        expect(
+          () => extractAudioSync(videoBytes: malformed, videoFormat: 'mp4'),
+          throwsA(isA<Exception>()),
+        );
+        await expectLater(
+          engine.extractAudio(videoBytes: malformed, videoFormat: 'mp4'),
+          throwsA(isA<Exception>()),
+        );
+      }
+    });
+
+    test('ignores an out-of-range AAC sample excluded by the edit list',
+        () async {
+      final sourceFrames = [
+        Uint8List.fromList([0x11, 0x22, 0x33]),
+        Uint8List.fromList([0x44, 0x55, 0x66]),
+        Uint8List.fromList([0x77, 0x88, 0x99]),
+      ];
+      final malformed = withInvalidSecondAacChunkOffset(
+        sourceFrames,
+        editListEntries: [(1024, 0), (1024, 2048)],
+      );
+
+      final result = await engine.extractAudio(
+        videoBytes: malformed,
+        videoFormat: 'mp4',
+      );
+
+      expect(
+        audioDataFromMp4(result),
+        Uint8List.fromList([...sourceFrames[0], ...sourceFrames[2]]),
+      );
+    });
+
     test('rejects a constant-size sample count beyond file capacity', () async {
       final malformed = Uint8List.fromList(
         buildMinimalMp4WithPcmAudio(pcmFrames: 2),
@@ -1214,7 +1326,7 @@ void main() {
             isA<Exception>().having(
               (error) => error.toString(),
               'message',
-              'Exception: No audio data extracted',
+              'Exception: Invalid selected audio sample',
             ),
           ),
         );
@@ -1229,6 +1341,54 @@ void main() {
         engine.extractAudio(videoBytes: malformed, videoFormat: 'mp4'),
         throwsA(isA<Exception>()),
       );
+    });
+
+    test('rejects oversized MP4 sample table counts promptly in both APIs',
+        () async {
+      for (final table in ['stts', 'stsc', 'stco', 'co64']) {
+        final malformed = Uint8List.fromList(
+          buildMinimalMp4WithPcmAudio(pcmFrames: 2, useCo64: table == 'co64'),
+        );
+        final tableTypeOffset = _findFourCc(malformed, table);
+        expect(tableTypeOffset, greaterThanOrEqualTo(0));
+        // Keep the table box short while claiming a million entries.
+        malformed.setRange(
+          tableTypeOffset + 8,
+          tableTypeOffset + 12,
+          _u32be(1000000),
+        );
+
+        for (final (extract, name) in [
+          (_extractAudioInIsolateForTesting, 'sync'),
+          (_extractAudioAsyncInIsolateForTesting, 'async'),
+        ]) {
+          final response = ReceivePort();
+          final stopwatch = Stopwatch()..start();
+          final isolate = await Isolate.spawn(extract, [
+            response.sendPort,
+            malformed,
+          ]);
+          final Object? result;
+          try {
+            result = await response.first.timeout(
+              const Duration(seconds: 5),
+              onTimeout: () => 'timed-out',
+            );
+          } finally {
+            isolate.kill(priority: Isolate.immediate);
+            response.close();
+          }
+          stopwatch.stop();
+
+          expect(result, startsWith('Exception:'), reason: '$table $name');
+          expect(result, isNot('timed-out'), reason: '$table $name');
+          expect(
+            stopwatch.elapsed,
+            lessThan(const Duration(seconds: 1)),
+            reason: '$table $name should reject before iterating the count',
+          );
+        }
+      }
     });
 
     test(
@@ -1289,6 +1449,67 @@ void main() {
 
       expect(result, equals('Exception: No audio track found in video'));
     });
+
+    test(
+      'rejects malformed unknown nested boxes in both parser paths',
+      () async {
+        final valid = buildMinimalMp4WithPcmAudio(pcmFrames: 2);
+        final minfHeader = _findFourCc(valid, 'minf') - 4;
+        final childHeader = minfHeader + 8;
+
+        for (final malformedSize in [0, 7, 0x1000]) {
+          final malformed = Uint8List.fromList(valid);
+          malformed.setRange(
+            childHeader,
+            childHeader + 4,
+            _u32be(malformedSize),
+          );
+          malformed.setRange(childHeader + 4, childHeader + 8, _fourCc('free'));
+
+          final response = ReceivePort();
+          final isolate = await Isolate.spawn(
+            _extractAudioInIsolateForTesting,
+            [response.sendPort, malformed],
+          );
+          final Object? syncResult;
+          try {
+            syncResult = await response.first.timeout(
+              const Duration(seconds: 5),
+              onTimeout: () => 'timed-out',
+            );
+          } finally {
+            isolate.kill(priority: Isolate.immediate);
+            response.close();
+          }
+
+          expect(
+            syncResult,
+            equals('Exception: No audio track found in video'),
+          );
+
+          final asyncResponse = ReceivePort();
+          final asyncIsolate = await Isolate.spawn(
+            _extractAudioAsyncInIsolateForTesting,
+            [asyncResponse.sendPort, malformed],
+          );
+          final Object? asyncResult;
+          try {
+            asyncResult = await asyncResponse.first.timeout(
+              const Duration(seconds: 5),
+              onTimeout: () => 'timed-out',
+            );
+          } finally {
+            asyncIsolate.kill(priority: Isolate.immediate);
+            asyncResponse.close();
+          }
+
+          expect(
+            asyncResult,
+            equals('Exception: No audio track found in video'),
+          );
+        }
+      },
+    );
 
     test('preserves HE-AAC/SBR config and output frame timing', () async {
       // Cover AOT 5 and the backward-compatible AOT 2 + sync-extension form.
@@ -1616,6 +1837,215 @@ void main() {
       expect(detectAudioFormat(result), equals('wav'));
     });
 
+    test('web extraction demuxes MP4 audio into WAV bytes', () async {
+      final mp4Bytes = buildMinimalMp4WithPcmAudio(
+        pcmFrames: 4,
+        dataPattern: Uint8List.fromList([0x12, 0x34]),
+      );
+
+      final result = await extractAudioFromWebBytes(mp4Bytes, 'mp4');
+
+      expect(String.fromCharCodes(result.sublist(0, 4)), 'RIFF');
+      expect(
+        extractPcmFromWav(result),
+        [0x12, 0x34, 0x12, 0x34, 0x12, 0x34, 0x12, 0x34],
+      );
+
+      final aacMp4 = buildMinimalMp4WithAacAudio(
+        asc: Uint8List.fromList([0x12, 0x10]),
+        sampleRate: 44100,
+        sourceFrames: [
+          Uint8List.fromList([0x10, 0x11]),
+          Uint8List.fromList([0x20, 0x21]),
+        ],
+      );
+      final webAac = await extractAudioFromWebBytes(aacMp4, 'mp4');
+      expect(
+        webAac,
+        extractAudioSync(videoBytes: aacMp4, videoFormat: 'mp4'),
+      );
+      expect(detectAudioFormat(webAac), 'm4a');
+
+      final editListFrames = [
+        Uint8List.fromList([0x30, 0x31]),
+        Uint8List.fromList([0x40, 0x41]),
+        Uint8List.fromList([0x50, 0x51]),
+      ];
+      final editedAacMp4 = buildMinimalMp4WithAacAudio(
+        asc: Uint8List.fromList([0x12, 0x10]),
+        sampleRate: 44100,
+        sourceFrames: editListFrames,
+        editListMediaTime: 1024,
+        editListSegmentDuration: 1024,
+      );
+      final webEditedAac = await extractAudioFromWebBytes(editedAacMp4, 'mp4');
+      expect(
+        webEditedAac,
+        extractAudioSync(videoBytes: editedAacMp4, videoFormat: 'mp4'),
+      );
+      expect(audioDataFromMp4(webEditedAac), editListFrames[1]);
+
+      final twosMov = buildMinimalMp4WithPcmAudio(
+        pcmFrames: 2,
+        dataPattern: Uint8List.fromList([0x12, 0x34]),
+        codec: 'twos',
+      );
+      final webTwos = await extractAudioFromWebBytes(twosMov, 'mov');
+      expect(
+        webTwos,
+        extractAudioSync(videoBytes: twosMov, videoFormat: 'mov'),
+      );
+    });
+
+    test('web extraction rejects malformed and no-audio MP4 input', () async {
+      await expectLater(
+        extractAudioFromWebBytes(Uint8List.fromList([1, 2, 3]), 'mp4'),
+        throwsA(isA<Exception>().having(
+          (error) => error.toString(),
+          'message',
+          contains('No audio track found in video'),
+        )),
+      );
+
+      final mp4WithoutAudio = Uint8List.fromList([
+        0x00,
+        0x00,
+        0x00,
+        0x14,
+        0x66,
+        0x74,
+        0x79,
+        0x70,
+        0x69,
+        0x73,
+        0x6F,
+        0x6D,
+        0x00,
+        0x00,
+        0x02,
+        0x00,
+        0x69,
+        0x73,
+        0x6F,
+        0x6D,
+      ]);
+      await expectLater(
+        extractAudioFromWebBytes(mp4WithoutAudio, 'mp4'),
+        throwsA(isA<Exception>().having(
+          (error) => error.toString(),
+          'message',
+          contains('No audio track found in video'),
+        )),
+      );
+    });
+
+    test('web extraction yields so cancellation can be observed mid-demux',
+        () async {
+      var cancelled = false;
+      Timer.run(() => cancelled = true);
+      final largeMp4 = buildMinimalMp4WithPcmAudio(pcmFrames: 1024);
+
+      await expectLater(
+        extractAudioFromWebBytes(
+          largeMp4,
+          'mp4',
+          isCancelled: () => cancelled,
+        ),
+        throwsA(isA<Exception>().having(
+          (error) => error.toString(),
+          'message',
+          contains('Audio extraction was cancelled'),
+        )),
+      );
+      expect(cancelled, isTrue);
+    });
+
+    test('web track parsing yields while reading variable sample sizes',
+        () async {
+      var cancellationChecks = 0;
+      final progress = <int>[];
+      final audioFrames = List.generate(
+        1024,
+        (index) => Uint8List.fromList([index & 0xFF, (index >> 8) & 0xFF]),
+      );
+      final mp4Bytes = buildMinimalMp4WithAacAudio(
+        asc: Uint8List.fromList([0x12, 0x10]),
+        sampleRate: 44100,
+        sourceFrames: audioFrames,
+      );
+
+      await expectLater(
+        extractAudioFromWebBytes(
+          mp4Bytes,
+          'mp4',
+          isCancelled: () => ++cancellationChecks > 1,
+          onProgress: progress.add,
+        ),
+        throwsA(isA<Exception>().having(
+          (error) => error.toString(),
+          'message',
+          contains('Audio extraction was cancelled'),
+        )),
+      );
+      expect(progress, isNot(contains(30)),
+          reason: 'The parser should yield before completing track parsing.');
+    });
+
+    test('web packaging yields and checks cancellation between chunks',
+        () async {
+      var cancelled = false;
+      final largeMp4 = buildMinimalMp4WithPcmAudio(pcmFrames: 1024);
+
+      await expectLater(
+        extractAudioFromWebBytes(
+          largeMp4,
+          'mp4',
+          isCancelled: () => cancelled,
+          onProgress: (progress) {
+            if (progress == 60) {
+              Timer.run(() => cancelled = true);
+            }
+          },
+        ),
+        throwsA(isA<Exception>().having(
+          (error) => error.toString(),
+          'message',
+          contains('Audio extraction was cancelled'),
+        )),
+      );
+      expect(cancelled, isTrue);
+    });
+
+    test('web AAC packaging yields while building its sample table', () async {
+      var cancelled = false;
+      final audioFrames = List.generate(
+        2048,
+        (index) => Uint8List.fromList([index & 0xFF, (index >> 8) & 0xFF]),
+      );
+      final aacMp4 = buildMinimalMp4WithAacAudio(
+        asc: Uint8List.fromList([0x12, 0x10]),
+        sampleRate: 44100,
+        sourceFrames: audioFrames,
+      );
+
+      await expectLater(
+        extractAudioFromWebBytes(
+          aacMp4,
+          'mp4',
+          isCancelled: () => cancelled,
+          onProgress: (progress) {
+            if (progress == 60) Timer.run(() => cancelled = true);
+          },
+        ),
+        throwsA(isA<Exception>().having(
+          (error) => error.toString(),
+          'message',
+          contains('Audio extraction was cancelled'),
+        )),
+      );
+      expect(cancelled, isTrue);
+    });
+
     test(
         'extractAudio reads audio after extended-size mdat before trailing moov',
         () async {
@@ -1630,6 +2060,24 @@ void main() {
       );
 
       expect(extractPcmFromWav(result), audioData);
+    });
+
+    test('extractAudio handles an extended-size moov with an audio track',
+        () async {
+      final audioData = Uint8List.fromList([0x11, 0x22, 0x33, 0x44]);
+      final mp4Bytes = buildMp4WithExtendedSizeMoov(audioData: audioData);
+
+      final syncResult = extractAudioSync(
+        videoBytes: mp4Bytes,
+        videoFormat: 'mp4',
+      );
+      final yieldingResult = await engine.extractAudio(
+        videoBytes: mp4Bytes,
+        videoFormat: 'mp4',
+      );
+
+      expect(extractPcmFromWav(syncResult), audioData);
+      expect(extractPcmFromWav(yieldingResult), audioData);
     });
 
     test('extractAudio preserves original PCM audio data in WAV output',
@@ -1668,6 +2116,44 @@ void main() {
       expect(foundPattern, isTrue,
           reason: 'Extracted audio data does not contain original pattern - '
               'data is corrupted or silent!');
+    });
+
+    test('extractAudio pads odd PCM payloads and preserves even WAV output',
+        () async {
+      final oddPcm = Uint8List.fromList([0x11, 0x22, 0x33]);
+      final oddMp4 = buildMinimalMp4WithPcmAudio(
+        pcmFrames: oddPcm.length,
+        bitsPerSample: 8,
+        dataPattern: oddPcm,
+      );
+      final oddWav = await engine.extractAudio(
+        videoBytes: oddMp4,
+        videoFormat: 'mp4',
+      );
+      final oddHeader = ByteData.sublistView(oddWav);
+
+      expect(oddHeader.getUint32(4, Endian.little), oddWav.length - 8);
+      expect(oddHeader.getUint32(40, Endian.little), oddPcm.length);
+      expect(oddWav.length, 44 + oddPcm.length + 1);
+      expect(oddWav.sublist(44, 47), oddPcm);
+      expect(oddWav[47], 0);
+
+      final evenPcm = Uint8List.fromList([0x44, 0x55]);
+      final evenMp4 = buildMinimalMp4WithPcmAudio(
+        pcmFrames: evenPcm.length,
+        bitsPerSample: 8,
+        dataPattern: evenPcm,
+      );
+      final evenWav = await engine.extractAudio(
+        videoBytes: evenMp4,
+        videoFormat: 'mp4',
+      );
+      final evenHeader = ByteData.sublistView(evenWav);
+
+      expect(evenHeader.getUint32(4, Endian.little), evenWav.length - 8);
+      expect(evenHeader.getUint32(40, Endian.little), evenPcm.length);
+      expect(evenWav.length, 44 + evenPcm.length);
+      expect(evenWav.sublist(44), evenPcm);
     });
 
     test('extractAudioSync selects the first supported audio track', () {
@@ -1786,6 +2272,95 @@ void main() {
       expect(progressValues.last, equals(100));
       // Output should still be valid
       expect(result.length, greaterThan(0));
+    });
+
+    test('extractAudio observes cancellation while extracting large audio',
+        () async {
+      final mp4Bytes = buildMinimalMp4WithPcmAudio(
+        pcmFrames: 20 * 1024,
+        dataPattern: Uint8List.fromList([0x12, 0x34]),
+      );
+      final cancelToken = CancelToken();
+      final progressValues = <int>[];
+
+      await expectLater(
+        engine.extractAudio(
+          videoBytes: mp4Bytes,
+          videoFormat: 'mp4',
+          cancelToken: cancelToken,
+          onProgress: (progress) {
+            progressValues.add(progress);
+            if (progress == 30) {
+              Timer.run(() => cancelToken.cancel('test cancellation'));
+            }
+          },
+        ),
+        throwsA(isA<Exception>()),
+      );
+
+      expect(progressValues, contains(30));
+      expect(progressValues, isNot(contains(60)));
+      expect(progressValues, isNot(contains(100)));
+    });
+
+    test('extractAudio observes cancellation while scanning MP4 movie boxes',
+        () async {
+      final source = buildMinimalMp4WithAacAudio(
+        asc: Uint8List.fromList([0x12, 0x10]),
+        sampleRate: 44100,
+      );
+      final moovStart = _findFourCc(source, 'moov') - 4;
+      final mvhdStart = _findFourCc(source, 'mvhd') - 4;
+      final padding = Uint8List(10 * 1024 * 8);
+      for (var offset = 0; offset < padding.length; offset += 8) {
+        padding.setRange(offset, offset + 8, _buildBoxHeader(8, 'free'));
+      }
+
+      final mp4Bytes = Uint8List(source.length + padding.length)
+        ..setRange(0, mvhdStart, source)
+        ..setRange(mvhdStart, mvhdStart + padding.length, padding)
+        ..setRange(
+          mvhdStart + padding.length,
+          source.length + padding.length,
+          source,
+          mvhdStart,
+        );
+      final data = ByteData.sublistView(mp4Bytes);
+      data.setUint32(
+        moovStart,
+        _readUint32BE(source, moovStart) + padding.length,
+        Endian.big,
+      );
+      final stcoTypeOffset = _findFourCc(mp4Bytes, 'stco');
+      data.setUint32(
+        stcoTypeOffset + 12,
+        _readUint32BE(mp4Bytes, stcoTypeOffset + 12) + padding.length,
+        Endian.big,
+      );
+
+      final cancelToken = CancelToken();
+      final progressValues = <int>[];
+
+      await expectLater(
+        engine.extractAudio(
+          videoBytes: mp4Bytes,
+          videoFormat: 'mp4',
+          cancelToken: cancelToken,
+          onProgress: (progress) {
+            progressValues.add(progress);
+            if (progress == 0) {
+              Timer(
+                const Duration(milliseconds: 1),
+                () => cancelToken.cancel('test cancellation'),
+              );
+            }
+          },
+        ),
+        throwsA(isA<Exception>()),
+      );
+
+      expect(progressValues, contains(0));
+      expect(progressValues, isNot(contains(30)));
     });
   });
 }

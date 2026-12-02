@@ -1017,6 +1017,84 @@ void main() {
       // Name was cleared, so it should be auto-filled from modelId
       expect(result!.name, equals('new-model-id'));
     });
+
+    testWidgets('keeps custom parameter fields with their rows when adding', (
+      tester,
+    ) async {
+      ModelConfig? result;
+      final existing = ModelConfig(
+        name: 'Model',
+        modelId: 'model-id',
+        customParams: [
+          CustomParam(paramName: 'alpha', defaultValue: 'one'),
+          CustomParam(paramName: 'beta', defaultValue: 'two'),
+        ],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                result = await Navigator.push<ModelConfig>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => SimpleModelConfigPage(model: existing),
+                  ),
+                );
+              },
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      final customFields = find.byType(TextFormField);
+      await tester.enterText(customFields.at(3), 'updated-two');
+      await tester.pump();
+      await tester.ensureVisible(find.text('添加参数'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('添加参数'));
+      await tester.pumpAndSettle();
+
+      List<String> customFieldTexts() => tester
+          .widgetList<EditableText>(find.byType(EditableText))
+          .skip(2)
+          .map((field) => field.controller.text)
+          .toList();
+
+      expect(customFieldTexts(), [
+        '',
+        '',
+        'alpha',
+        'one',
+        'beta',
+        'updated-two',
+      ]);
+
+      // A user editing the displayed alpha row must update alpha, even after
+      // a new row is inserted ahead of it.
+      await tester.enterText(find.byType(TextFormField).at(3), 'updated-one');
+      await tester.enterText(find.byType(TextFormField).at(0), 'gamma');
+      await tester.enterText(find.byType(TextFormField).at(1), 'three');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+
+      expect(result, isNotNull);
+      expect(
+        result!.customParams
+            .map((param) => (param.paramName, param.defaultValue))
+            .toList(),
+        [('gamma', 'three'), ('alpha', 'updated-one'), ('beta', 'updated-two')],
+      );
+    });
   });
 
   // ─────────────────────────────────────────────────────────────────────

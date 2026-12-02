@@ -15,6 +15,7 @@ import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/utils/emojis.dart'
     show EmojiCategories, EmojiCategoryType;
 import 'package:stroom/widgets/constrained_text.dart';
+import '../qa/round11_hint_measurement.dart';
 import 'package:stroom/widgets/llm/assistant_avatar.dart';
 
 /// Creates a test app wrapped in ProviderScope with optional overrides.
@@ -22,6 +23,9 @@ Widget createTestApp({
   List<Assistant>? assistants,
   Locale locale = const Locale('zh', 'CN'),
   Size? mediaQuerySize,
+  double? textScaleFactor,
+  bool darkMode = false,
+  bool? disableAnimations,
 }) {
   SharedPreferences.setMockInitialValues({});
   return ProviderScope(
@@ -45,12 +49,19 @@ Widget createTestApp({
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      builder: mediaQuerySize == null
-          ? null
-          : (context, child) => MediaQuery(
-                data: MediaQuery.of(context).copyWith(size: mediaQuerySize),
-                child: child!,
-              ),
+      theme: darkMode
+          ? ThemeData.dark(useMaterial3: true)
+          : ThemeData.light(useMaterial3: true),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          size: mediaQuerySize,
+          textScaler: textScaleFactor == null
+              ? null
+              : TextScaler.linear(textScaleFactor),
+          disableAnimations: disableAnimations,
+        ),
+        child: child!,
+      ),
       home: AssistantSelectionPage(),
     ),
   );
@@ -68,7 +79,218 @@ BuiltInPrompt _firstLocalizedPrompt(WidgetTester tester) {
   return localizedBuiltInPrompts(AppLocalizations.of(context)!).first;
 }
 
+Widget _assistantDefaultsTabForLengthTest({
+  int maxToolOutputChars = 5000,
+  ValueChanged<int>? onMaxToolOutputCharsChanged,
+}) =>
+    ProviderScope(
+      child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: AssistantDefaultsTab(
+            defaultModelName: null,
+            defaultModelId: null,
+            defaultProviderName: null,
+            defaultToolNames: null,
+            maxToolOutputChars: maxToolOutputChars,
+            enableMaxToolOutputChars: true,
+            onDefaultModelChanged: (_) {},
+            onDefaultToolsChanged: (_) {},
+            onEnableMaxToolOutputCharsChanged: (_) {},
+            onMaxToolOutputCharsChanged: onMaxToolOutputCharsChanged ?? (_) {},
+          ),
+        ),
+      ),
+    );
+
 void main() {
+  testWidgets('measures the tool-output default hint in the production tab', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          locale: const Locale('pt', 'BR'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: ThemeData(
+            useMaterial3: true,
+            inputDecorationTheme: InputDecorationTheme(
+              hintStyle: WidgetStateTextStyle.resolveWith((states) {
+                return TextStyle(
+                  color: states.contains(WidgetState.error)
+                      ? Colors.orange
+                      : states.contains(WidgetState.focused)
+                          ? Colors.red
+                          : Colors.blue,
+                );
+              }),
+            ),
+          ),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: AssistantDefaultsTab(
+              defaultModelName: null,
+              defaultModelId: null,
+              defaultProviderName: null,
+              defaultToolNames: null,
+              maxToolOutputChars: 5000,
+              enableMaxToolOutputChars: true,
+              onDefaultModelChanged: (_) {},
+              onDefaultToolsChanged: (_) {},
+              onEnableMaxToolOutputCharsChanged: (_) {},
+              onMaxToolOutputCharsChanged: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(AssistantDefaultsTab)),
+    )!;
+    final hint = l10n.assistantDefaultCharacterCount('5000');
+    final hintFinder = find.byWidgetPredicate(
+      (widget) => widget is ConstrainedText && widget.data == hint,
+    );
+    expect(hintFinder, findsOneWidget);
+    final hintWidget = tester.widget<ConstrainedText>(hintFinder);
+    final hintContext = tester.element(hintFinder);
+    final naturalHint = TextPainter(
+      text: TextSpan(text: hint, style: hintWidget.style),
+      textDirection: Directionality.of(hintContext),
+      textScaler: MediaQuery.textScalerOf(hintContext),
+    )..layout();
+    final slot = tester.getSize(find.byType(ConstrainedInputHint));
+    expect(naturalHint.width, greaterThan(slot.width));
+    debugPrint('tool-output hint=$hint slot=$slot width=${naturalHint.width}');
+
+    final field = find.byType(TextField).first;
+    final semantics = tester.ensureSemantics();
+    final editable = find.descendant(
+      of: field,
+      matching: find.byType(EditableText),
+    );
+    expect(tester.getSemantics(editable).getSemanticsData().hint, hint);
+    expect(hintWidget.style!.color, Colors.blue);
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    await tester.tap(field);
+    await tester.pump();
+    expect(
+      tester.widget<ConstrainedText>(hintFinder).style!.color,
+      Colors.red,
+    );
+    await tester.enterText(field, '1');
+    await tester.pump();
+    final erroredHint = tester.getSemantics(editable).getSemanticsData().hint;
+    expect(erroredHint, contains(hint));
+    expect(hint.allMatches(erroredHint).length, 1);
+    expect(
+      tester.widget<ConstrainedText>(hintFinder).style!.color,
+      Colors.orange,
+    );
+    expect(
+      tester
+          .widget<EditableText>(find.descendant(
+            of: field,
+            matching: find.byType(EditableText),
+          ))
+          .controller
+          .text,
+      '1',
+    );
+    semantics.dispose();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('short out-of-range truncation input remains visibly unapplied', (
+    tester,
+  ) async {
+    // ignore: invalid_use_of_visible_for_testing_member
+    SharedPreferences.setMockInitialValues({});
+    final savedValues = <int>[];
+    await tester.pumpWidget(
+      _assistantDefaultsTabForLengthTest(
+        onMaxToolOutputCharsChanged: savedValues.add,
+      ),
+    );
+    await tester.pump();
+
+    final field = find.byType(TextField);
+    await tester.enterText(field, '12');
+    await tester.pump();
+
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(AssistantDefaultsTab)),
+    )!;
+    expect(
+      find.text(l10n.assistantCharacterRange('100', '100000')),
+      findsOneWidget,
+    );
+    expect(savedValues, isEmpty);
+  });
+
+  testWidgets(
+    'correcting short invalid truncation input applies the valid value',
+    (tester) async {
+      // ignore: invalid_use_of_visible_for_testing_member
+      SharedPreferences.setMockInitialValues({});
+      final savedValues = <int>[];
+      await tester.pumpWidget(
+        _assistantDefaultsTabForLengthTest(
+          onMaxToolOutputCharsChanged: savedValues.add,
+        ),
+      );
+      await tester.pump();
+
+      final field = find.byType(TextField);
+      await tester.enterText(field, '12');
+      await tester.pump();
+      await tester.enterText(field, '1200');
+      await tester.pump();
+
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(AssistantDefaultsTab)),
+      )!;
+      expect(
+        find.text(l10n.assistantCharacterRange('100', '100000')),
+        findsNothing,
+      );
+      expect(savedValues, [1200]);
+    },
+  );
+
+  testWidgets('valid truncation input is passed through as the saved value', (
+    tester,
+  ) async {
+    // ignore: invalid_use_of_visible_for_testing_member
+    SharedPreferences.setMockInitialValues({});
+    var savedValue = 5000;
+    await tester.pumpWidget(
+      _assistantDefaultsTabForLengthTest(
+        onMaxToolOutputCharsChanged: (value) => savedValue = value,
+      ),
+    );
+    await tester.pump();
+
+    await tester.enterText(find.byType(TextField), '1500');
+    await tester.pump();
+
+    expect(savedValue, 1500);
+  });
+
   testWidgets('assistant editor labels keep native field editing', (
     tester,
   ) async {
@@ -91,6 +313,11 @@ void main() {
         locale: const Locale('de'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
         home: Scaffold(
           body: Padding(
             padding: const EdgeInsets.all(16),
@@ -100,6 +327,9 @@ void main() {
               promptController: promptController,
               selectedEmoji: '🤖',
               onEmojiSelected: (_) {},
+              nameHint: 'An example assistant name that needs a narrow slot',
+              descriptionHint:
+                  'A much longer assistant description that exceeds its two-line field slot at this text scale.',
             ),
           ),
         ),
@@ -119,6 +349,25 @@ void main() {
     );
 
     final nameField = find.byType(TextField).first;
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is ConstrainedInputHint &&
+            widget.data == 'An example assistant name that needs a narrow slot',
+      ),
+      findsOneWidget,
+    );
+    expectHintMeasurement(
+      tester,
+      hint: 'An example assistant name that needs a narrow slot',
+      clipped: true,
+    );
+    expectHintMeasurement(
+      tester,
+      hint:
+          'A much longer assistant description that exceeds its two-line field slot at this text scale.',
+      clipped: true,
+    );
     await tester.tap(nameField);
     await tester.enterText(nameField, 'Mein Assistent');
     await tester.pump();
@@ -675,9 +924,115 @@ void main() {
       );
     });
 
+    testWidgets('assistant card grows for 2x French text on a narrow screen', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const description =
+          'Un assistant qui aide à organiser les idées, comparer les options '
+          'et préparer des réponses claires pour chaque situation.';
+      await tester.pumpWidget(
+        createTestApp(
+          locale: const Locale('fr'),
+          textScaleFactor: 2,
+          assistants: [
+            Assistant(
+              name: 'Assistant de démonstration',
+              prompt: 'P1',
+              emoji: '🤖',
+              description: description,
+            ),
+          ],
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(assistant_shared.AssistantCard), findsOneWidget);
+      expect(find.byTooltip('Plus d’actions'), findsOneWidget);
+      final card = tester.getRect(find.byType(assistant_shared.AssistantCard));
+      expect(card.height, greaterThan(190));
+    });
+
+    testWidgets('assistant card keeps its standard-scale grid geometry', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        createTestApp(
+          textScaleFactor: 1,
+          assistants: [
+            Assistant(
+              name: 'Assistant',
+              prompt: 'P1',
+              emoji: '🤖',
+              description: 'Helper.',
+            ),
+          ],
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final card = tester.getRect(find.byType(assistant_shared.AssistantCard));
+      expect(card.height, closeTo(card.width / 0.85, 1));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'scaled assistant description stays readable in dark reduced motion', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const description =
+          'Un assistant qui aide à organiser les idées, comparer les options '
+          'et préparer des réponses claires pour chaque situation.';
+      await tester.pumpWidget(
+        createTestApp(
+          locale: const Locale('fr'),
+          textScaleFactor: 2,
+          darkMode: true,
+          disableAnimations: true,
+          assistants: [
+            Assistant(
+              name: 'Assistant de démonstration',
+              prompt: 'P1',
+              emoji: '🤖',
+              description: description,
+            ),
+          ],
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(assistant_shared.AssistantCard), findsOneWidget);
+      expect(find.byTooltip('Plus d’actions'), findsOneWidget);
+    });
+
     testWidgets('wide screen shows more columns than narrow screen', (
       tester,
     ) async {
+      Set<double> columnPositions() {
+        final cards = find.byType(assistant_shared.AssistantCard);
+        return {
+          for (var i = 0; i < cards.evaluate().length; i++)
+            tester.getTopLeft(cards.at(i)).dx,
+        };
+      }
+
       // First, test on a narrow screen
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -699,6 +1054,7 @@ void main() {
       // On a narrow screen, the grid should auto-calculate columns
       // (MaxCrossAxisExtent handles this automatically)
       expect(tester.takeException(), isNull);
+      final narrowColumnPositions = columnPositions();
 
       // Now test on a wide screen
       tester.view.physicalSize = const Size(1200, 800);
@@ -706,6 +1062,12 @@ void main() {
       // Rebuild with wide screen
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      final wideColumnPositions = columnPositions();
+
+      expect(
+        wideColumnPositions.length,
+        greaterThan(narrowColumnPositions.length),
+      );
     });
 
     testWidgets(
@@ -874,45 +1236,44 @@ void main() {
       expect(find.text('浏览可直接使用的内置助手，点击条目可预览后再添加。'), findsOneWidget);
     });
 
-    testWidgets(
-      'import instructions wrap naturally instead of being clipped',
-      (tester) async {
-        tester.view.physicalSize = const Size(320, 640);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets('import instructions wrap naturally instead of being clipped', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-        await tester.pumpWidget(
-          createTestApp(
-            assistants: [Assistant(name: '助手1', prompt: 'P1', emoji: '🤖')],
-          ),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Icons.storefront));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('导入助手'));
-        await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        createTestApp(
+          assistants: [Assistant(name: '助手1', prompt: 'P1', emoji: '🤖')],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.storefront));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('导入助手'));
+      await tester.pumpAndSettle();
 
-        final hint = AppLocalizations.of(
-          tester.element(find.byType(AssistantSelectionPage)),
-        )!
-            .assistantImportHint;
-        final hintText = tester.widget<Text>(
-          find.byWidgetPredicate(
-            (widget) => widget is Text && widget.data == hint,
-          ),
-        );
-        expect(hintText.maxLines, isNull);
-        expect(hintText.overflow, isNull);
-        expect(find.byType(SingleChildScrollView), findsWidgets);
-        final importAction = find.text('连接目录或导入文件');
-        expect(importAction, findsOneWidget);
-        await tester.ensureVisible(importAction);
-        await tester.pumpAndSettle();
-        expect(tester.getTopLeft(importAction).dy, greaterThanOrEqualTo(0));
-        expect(tester.takeException(), isNull);
-      },
-    );
+      final hint = AppLocalizations.of(
+        tester.element(find.byType(AssistantSelectionPage)),
+      )!
+          .assistantImportHint;
+      final hintText = tester.widget<Text>(
+        find.byWidgetPredicate(
+          (widget) => widget is Text && widget.data == hint,
+        ),
+      );
+      expect(hintText.maxLines, isNull);
+      expect(hintText.overflow, isNull);
+      expect(find.byType(SingleChildScrollView), findsWidgets);
+      final importAction = find.text('连接目录或导入文件');
+      expect(importAction, findsOneWidget);
+      await tester.ensureVisible(importAction);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(importAction).dy, greaterThanOrEqualTo(0));
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('market cards have no text editing fields', (tester) async {
       await tester.pumpWidget(
@@ -1225,7 +1586,8 @@ void main() {
         addTearDown(() => tester.binding.setSurfaceSize(null));
         tester.view.platformDispatcher.textScaleFactorTestValue = 1.8;
         addTearDown(
-            tester.view.platformDispatcher.clearTextScaleFactorTestValue);
+          tester.view.platformDispatcher.clearTextScaleFactorTestValue,
+        );
         const parameterName = 'very_long_parameter_name_for_layout';
         await tester.pumpWidget(
           createTestApp(
@@ -1264,12 +1626,8 @@ void main() {
         await tester.tap(find.text('Parameter'));
         await tester.pumpAndSettle();
         final heading = find.text('Benutzerdefinierte Parameter');
-        final headingRow = find
-            .ancestor(
-              of: heading,
-              matching: find.byType(Row),
-            )
-            .first;
+        final headingRow =
+            find.ancestor(of: heading, matching: find.byType(Row)).first;
         expect(
           tester.getSize(heading).width,
           greaterThan(tester.getSize(headingRow).width * 0.6),
@@ -1368,9 +1726,7 @@ void main() {
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
               builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                  disableAnimations: false,
-                ),
+                data: MediaQuery.of(context).copyWith(disableAnimations: false),
                 child: child!,
               ),
               home: Scaffold(
@@ -1450,9 +1806,9 @@ void main() {
         final helperPainter = TextPainter(
           text: TextSpan(
             text: l10n.assistantCharactersNotTokens,
-            style: DefaultTextStyle.of(helperContext).style.merge(
-                  helperWidget.style,
-                ),
+            style: DefaultTextStyle.of(helperContext)
+                .style
+                .merge(helperWidget.style),
           ),
           textDirection: Directionality.of(helperContext),
           textScaler: MediaQuery.textScalerOf(helperContext),
@@ -1538,9 +1894,9 @@ void main() {
             find.byIcon(Icons.visibility_outlined),
           );
           final headingContext = tester.element(heading);
-          final headingStyle = DefaultTextStyle.of(
-            headingContext,
-          ).style.merge(tester.widget<ConstrainedText>(heading).style);
+          final headingStyle = DefaultTextStyle.of(headingContext)
+              .style
+              .merge(tester.widget<ConstrainedText>(heading).style);
           final headingMeasure = TextPainter(
             text: TextSpan(text: title, style: headingStyle),
             textDirection: Directionality.of(headingContext),
@@ -1709,7 +2065,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       // 关闭后：副标题变为"不截断"，长度输入框隐藏
-      expect(find.text('完整发送（仍受 50 KB 存储上限约束）'), findsOneWidget);
+      expect(find.text('完整发送（模型输入不截断）'), findsOneWidget);
       expect(
         find.byWidgetPredicate(
           (w) =>

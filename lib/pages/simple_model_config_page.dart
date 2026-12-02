@@ -23,6 +23,9 @@ class SimpleModelConfigPage extends StatefulWidget {
 class _SimpleModelConfigPageState extends State<SimpleModelConfigPage> {
   late final TextEditingController _nameController;
   late final TextEditingController _modelIdController;
+  final _nameHintStates = WidgetStatesController();
+  final _modelIdHintStates = WidgetStatesController();
+  final _customParamHintStates = <CustomParam, WidgetStatesController>{};
   late List<CustomParam> _customParams;
   bool _isSaving = false;
 
@@ -41,6 +44,11 @@ class _SimpleModelConfigPageState extends State<SimpleModelConfigPage> {
   void dispose() {
     _nameController.dispose();
     _modelIdController.dispose();
+    _nameHintStates.dispose();
+    _modelIdHintStates.dispose();
+    for (final states in _customParamHintStates.values) {
+      states.dispose();
+    }
     super.dispose();
   }
 
@@ -56,7 +64,8 @@ class _SimpleModelConfigPageState extends State<SimpleModelConfigPage> {
 
   void _removeCustomParam(int index) {
     setState(() {
-      _customParams.removeAt(index);
+      final param = _customParams.removeAt(index);
+      _customParamHintStates.remove(param)?.dispose();
     });
   }
 
@@ -181,11 +190,20 @@ class _SimpleModelConfigPageState extends State<SimpleModelConfigPage> {
             style: TextStyle(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
-          TextField(
-            controller: _nameController,
-            decoration: InputDecoration(
-              hintText: AppLocalizations.of(context)!.modelNameHint,
-              border: OutlineInputBorder(),
+          Semantics(
+            hint: AppLocalizations.of(context)!.modelNameHint,
+            child: TextField(
+              controller: _nameController,
+              statesController: _nameHintStates,
+              decoration: InputDecoration(
+                hint: ExcludeSemantics(
+                  child: ConstrainedInputHint(
+                    AppLocalizations.of(context)!.modelNameHint,
+                    statesController: _nameHintStates,
+                  ),
+                ),
+                border: OutlineInputBorder(),
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -200,8 +218,12 @@ class _SimpleModelConfigPageState extends State<SimpleModelConfigPage> {
           const SizedBox(height: 8),
           TextField(
             controller: _modelIdController,
+            statesController: _modelIdHintStates,
             decoration: InputDecoration(
-              hintText: AppLocalizations.of(context)!.modelIdExample('gpt-4o'),
+              hint: ConstrainedInputHint(
+                AppLocalizations.of(context)!.modelIdExample('gpt-4o'),
+                statesController: _modelIdHintStates,
+              ),
               border: OutlineInputBorder(),
             ),
           ),
@@ -250,11 +272,16 @@ class _SimpleModelConfigPageState extends State<SimpleModelConfigPage> {
           else
             ...List.generate(_customParams.length, (i) {
               final param = _customParams[i];
+              final hintStates = _customParamHintStates.putIfAbsent(
+                param,
+                WidgetStatesController.new,
+              );
               final name = param.paramName.trim();
               final isDuplicate = name.isNotEmpty &&
                   _customParams.indexWhere((p) => p.paramName.trim() == name) !=
                       i;
               return Card(
+                key: ObjectKey(param),
                 margin: const EdgeInsets.only(bottom: 8),
                 child: Padding(
                   padding: const EdgeInsets.all(12),
@@ -299,7 +326,7 @@ class _SimpleModelConfigPageState extends State<SimpleModelConfigPage> {
                               child: DropdownButton<String>(
                                 dropdownColor: StroomMenuStyle.surface(context),
                                 borderRadius: StroomMenuStyle.borderRadius,
-                                value: param.type,
+                                value: param.paramType.value,
                                 isDense: true,
                                 isExpanded: true,
                                 items: ParamType.values
@@ -342,6 +369,7 @@ class _SimpleModelConfigPageState extends State<SimpleModelConfigPage> {
                       const SizedBox(height: 8),
                       TextFormField(
                         initialValue: param.defaultValue,
+                        statesController: hintStates,
                         decoration: InputDecoration(
                           label: ConstrainedText(
                             AppLocalizations.of(context)!

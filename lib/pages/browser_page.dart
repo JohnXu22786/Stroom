@@ -395,22 +395,12 @@ String? _userscriptMetadataName(String code) {
 
 Future<String> _fetchUserscript(String sourceUrl) async {
   var uri = Uri.parse(normalizeUserscriptUrl(sourceUrl));
-  bool isTrustedUri(Uri candidate) {
-    final host = candidate.host.toLowerCase();
-    return candidate.scheme == 'https' &&
-        candidate.port == 443 &&
-        candidate.userInfo.isEmpty &&
-        (host == 'greasyfork.org' ||
-            host == 'www.greasyfork.org' ||
-            host == 'update.greasyfork.org' ||
-            host == 'raw.githubusercontent.com');
-  }
 
   UserscriptHttpResponse? response;
   for (var redirects = 0; redirects <= 5; redirects++) {
     response = await fetchUserscriptHttp(uri.toString());
     if (response.responseUrl != uri) {
-      if (!isTrustedUri(response.responseUrl)) {
+      if (!isTrustedUserscriptUri(response.responseUrl)) {
         throw const FormatException('redirectedUrl');
       }
       uri = response.responseUrl;
@@ -425,9 +415,11 @@ Future<String> _fetchUserscript(String sourceUrl) async {
     } on FormatException {
       throw const FormatException('redirectedUrl');
     }
-    if (!isTrustedUri(uri)) throw const FormatException('redirectedUrl');
+    if (!isTrustedUserscriptUri(uri)) {
+      throw const FormatException('redirectedUrl');
+    }
   }
-  if (response == null || !response.isSuccess || !isTrustedUri(uri)) {
+  if (response == null || !response.isSuccess || !isTrustedUserscriptUri(uri)) {
     throw const FormatException('redirectedUrl');
   }
   final source = response.body;
@@ -478,6 +470,7 @@ class BrowserRecoveryResult {
 class _BrowserPageState extends State<BrowserPage> {
   InAppWebViewController? _webViewController;
   final _urlController = TextEditingController();
+  final _urlHintStates = MaterialStatesController();
   bool _isLoading = false;
   double _progress = 0;
   Timer? _mainFrameErrorTimer;
@@ -493,16 +486,10 @@ class _BrowserPageState extends State<BrowserPage> {
   final ValueNotifier<Set<String>> _scriptRuntimeErrors =
       ValueNotifier<Set<String>>({});
   final Set<String> _scriptInjectionsInFlight = {};
-
-  bool _isOAuthCallbackUrl(Uri? candidate) {
-    final expected = widget.oauthCallbackUri;
-    return expected != null &&
-        candidate != null &&
-        candidate.scheme == expected.scheme &&
-        candidate.host == expected.host &&
-        candidate.port == expected.port &&
-        candidate.path == expected.path;
-  }
+  final Set<String> _scriptCodeEvaluationsInFlight = {};
+  final Set<String> _scriptInjectionsPendingAfterManagerChange = {};
+  final Map<String, String> _scriptInjectionsByPage = {};
+  int _userscriptNavigationGeneration = 0;
 
   /// Whether to use desktop user agent.
   bool _isDesktopMode = false;
@@ -591,6 +578,7 @@ class _BrowserPageState extends State<BrowserPage> {
     _recoveryTimeoutTimer?.cancel();
     _recoveryNavigationFallbackTimer?.cancel();
     _urlController.dispose();
+    _urlHintStates.dispose();
     _scriptRuntimeErrors.dispose();
 
     unawaited(BrowserCookieService.handleBrowserClose());
@@ -725,6 +713,7 @@ class _BrowserPageState extends State<BrowserPage> {
           .whereType<Map<String, dynamic>>()
           .map(UserScript.fromMap)
           .toList();
+      if (mounted) _injectScripts();
       if (needsMigration) await _saveScripts();
     } catch (e) {
       debugPrint('_loadScripts failed: $e');
@@ -746,6 +735,7 @@ class _BrowserPageState extends State<BrowserPage> {
   /// Injects all user scripts whose match rules apply to [_currentUrl].
   /// An empty match list means "run everywhere".
   void _injectScripts() {
+    if (_isLoading || _currentUrl.isEmpty) return;
     Future<void> injectionChain = Future.value();
     for (final script in _scripts) {
       if (!script.shouldRunAt(_currentUrl)) continue;
@@ -754,12 +744,29 @@ class _BrowserPageState extends State<BrowserPage> {
     unawaited(injectionChain);
   }
 
-  Future<void> _injectUserScript(UserScript script) async {
+  Future<void> _injectUserScript(
+    UserScript script, {
+    bool requestedByManager = false,
+  }) async {
     final controller = _webViewController;
-    if (controller == null || !script.shouldRunAt(_currentUrl)) return;
+    if (controller == null || _isLoading || !script.shouldRunAt(_currentUrl)) {
+      return;
+    }
     final injectionUrl = _currentUrl;
-    final injectionKey = '${script.id}\n$injectionUrl';
-    if (!_scriptInjectionsInFlight.add(injectionKey)) return;
+    final navigationGeneration = _userscriptNavigationGeneration;
+    final pageKey = '${script.id}\n$injectionUrl';
+    final injectionKey = '$navigationGeneration\n$pageKey';
+    if (!requestedByManager &&
+        _scriptInjectionsByPage[pageKey] == script.code) {
+      return;
+    }
+    if (!_scriptInjectionsInFlight.add(injectionKey)) {
+      if (requestedByManager &&
+          _scriptCodeEvaluationsInFlight.contains(injectionKey)) {
+        _scriptInjectionsPendingAfterManagerChange.add(injectionKey);
+      }
+      return;
+    }
     final errorSource = 'stroom-userscript-${script.id}.js';
     String? evaluatedCode;
     final monitor = '''
@@ -798,23 +805,33 @@ class _BrowserPageState extends State<BrowserPage> {
         }
       }
       if (controller != _webViewController ||
+          navigationGeneration != _userscriptNavigationGeneration ||
           injectionUrl != _currentUrl ||
           currentScript == null ||
           !currentScript.shouldRunAt(_currentUrl)) {
         return;
       }
       evaluatedCode = currentScript.code;
+      _scriptCodeEvaluationsInFlight.add(injectionKey);
       await controller.evaluateJavascript(
         source: '$evaluatedCode\n//# sourceURL=$errorSource',
       );
-      _clearScriptRuntimeError(script.id);
+      if (controller == _webViewController &&
+          navigationGeneration == _userscriptNavigationGeneration &&
+          injectionUrl == _currentUrl) {
+        _scriptInjectionsByPage[pageKey] = evaluatedCode;
+        _clearScriptRuntimeError(script.id);
+      }
     } catch (_) {
       debugPrint('[BrowserPage] user-script evaluation failed');
-      if (injectionUrl == _currentUrl && controller == _webViewController) {
+      if (navigationGeneration == _userscriptNavigationGeneration &&
+          injectionUrl == _currentUrl &&
+          controller == _webViewController) {
         _markScriptRuntimeError(script.id);
       }
     } finally {
       _scriptInjectionsInFlight.remove(injectionKey);
+      _scriptCodeEvaluationsInFlight.remove(injectionKey);
       UserScript? latestScript;
       for (final candidate in _scripts) {
         if (candidate.id == script.id) {
@@ -822,7 +839,18 @@ class _BrowserPageState extends State<BrowserPage> {
           break;
         }
       }
-      if (injectionUrl == _currentUrl &&
+      final requestedAgain = _scriptInjectionsPendingAfterManagerChange.remove(
+        injectionKey,
+      );
+      if (requestedAgain &&
+          navigationGeneration == _userscriptNavigationGeneration &&
+          injectionUrl == _currentUrl &&
+          latestScript != null &&
+          latestScript.shouldRunAt(_currentUrl)) {
+        _scriptInjectionsByPage.remove(pageKey);
+        unawaited(_injectUserScript(latestScript));
+      } else if (navigationGeneration == _userscriptNavigationGeneration &&
+          injectionUrl == _currentUrl &&
           latestScript != null &&
           latestScript.shouldRunAt(_currentUrl) &&
           evaluatedCode != latestScript.code) {
@@ -1040,31 +1068,40 @@ class _BrowserPageState extends State<BrowserPage> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 4,
-        title: TextField(
-          controller: _urlController,
-          onChanged: (_) => _pauseRecoveryRetriesForUserAction(),
-          style: const TextStyle(fontSize: 14),
-          decoration: InputDecoration(
-            hintText: l10n.browserAddressHint,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(20),
-              borderSide: BorderSide.none,
+        title: Semantics(
+          hint: l10n.browserAddressHint,
+          child: TextField(
+            controller: _urlController,
+            statesController: _urlHintStates,
+            onChanged: (_) => _pauseRecoveryRetriesForUserAction(),
+            style: const TextStyle(fontSize: 14),
+            decoration: InputDecoration(
+              hint: ExcludeSemantics(
+                child: ConstrainedInputHint(
+                  l10n.browserAddressHint,
+                  statesController: _urlHintStates,
+                ),
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(20),
+                borderSide: BorderSide.none,
+              ),
+              filled: true,
+              fillColor: colorScheme.surfaceContainerHighest.withValues(
+                alpha: 0.5,
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 8,
+              ),
+              suffixIcon: IconButton(
+                icon: const Icon(Icons.arrow_forward, size: 18),
+                onPressed: () => _goToUrl(_urlController.text),
+              ),
             ),
-            filled: true,
-            fillColor: colorScheme.surfaceContainerHighest.withValues(
-              alpha: 0.5,
-            ),
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 8,
-            ),
-            suffixIcon: IconButton(
-              icon: const Icon(Icons.arrow_forward, size: 18),
-              onPressed: () => _goToUrl(_urlController.text),
-            ),
+            textInputAction: TextInputAction.go,
+            onSubmitted: _goToUrl,
           ),
-          textInputAction: TextInputAction.go,
-          onSubmitted: _goToUrl,
         ),
         actions: [
           if (widget.recoveryMode &&
@@ -1206,6 +1243,17 @@ class _BrowserPageState extends State<BrowserPage> {
                           }
                         },
                         onLoadStart: (controller, url) {
+                          final parsedUrl = Uri.tryParse(url.toString());
+                          final callbackUrl = widget.oauthCallbackUri;
+                          if (callbackUrl != null &&
+                              parsedUrl != null &&
+                              parsedUrl.scheme == callbackUrl.scheme &&
+                              parsedUrl.host == callbackUrl.host &&
+                              parsedUrl.port == callbackUrl.port &&
+                              parsedUrl.path == callbackUrl.path) {
+                            Navigator.of(context).pop(true);
+                            return;
+                          }
                           final urlString = url.toString();
                           _cancelPendingMainFrameError();
                           // Record the requested host before a redirect replaces
@@ -1217,6 +1265,8 @@ class _BrowserPageState extends State<BrowserPage> {
                             _progress = 0;
                           });
                           _currentUrl = urlString;
+                          _userscriptNavigationGeneration++;
+                          _scriptInjectionsByPage.clear();
                           _urlController.text = urlString;
                           if (_recoveryReloadAwaitingNavigation) {
                             _recoveryReloadAwaitingNavigation = false;
@@ -1249,10 +1299,6 @@ class _BrowserPageState extends State<BrowserPage> {
                           // Track the host so cookies can be persisted/displayed
                           // even on platforms without CookieManager.getAllCookies.
                           noteBrowserPageNavigationUrl(url.toString());
-                          if (_isOAuthCallbackUrl(url)) {
-                            Navigator.of(context).pop(true);
-                            return;
-                          }
                           _injectScripts();
                           // Re-inject cat-catch hook if somehow missed or if an
                           // earlier injection was for a previous page
@@ -1510,6 +1556,7 @@ class _BrowserPageState extends State<BrowserPage> {
                 !updated.enabled ||
                 updated.code != previous.code) {
               _clearScriptRuntimeError(previous.id);
+              _scriptInjectionsByPage.remove('${previous.id}\n$_currentUrl');
             }
           }
           final scriptsToInject = scriptsToInjectAfterManagerChange(
@@ -1520,7 +1567,7 @@ class _BrowserPageState extends State<BrowserPage> {
           setState(() => _scripts = scripts);
           _saveScripts();
           for (final script in scriptsToInject) {
-            unawaited(_injectUserScript(script));
+            unawaited(_injectUserScript(script, requestedByManager: true));
           }
         },
       ),
@@ -1537,6 +1584,7 @@ Future<bool?> confirmBrowserUserScriptDeletion(BuildContext context) {
   return showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
+      scrollable: true,
       title: ConstrainedText(
         l10n.browserDeleteScriptTitle,
         maxLines: 1,
@@ -1556,6 +1604,40 @@ Future<bool?> confirmBrowserUserScriptDeletion(BuildContext context) {
           onPressed: () => Navigator.pop(context, true),
           child: ConstrainedText(
             l10n.browserScriptDelete,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+Future<bool?> confirmBrowserUserScriptTrust(BuildContext context) {
+  final l10n = AppLocalizations.of(context)!;
+  return showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      scrollable: true,
+      title: ConstrainedText(
+        l10n.browserScriptTrustWarningTitle,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      content: Text(l10n.browserScriptTrustWarning),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: ConstrainedText(
+            l10n.browserCancel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: ConstrainedText(
+            l10n.browserContinue,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -1742,36 +1824,7 @@ class _ScriptManagerSheetState extends State<_ScriptManagerSheet> {
   }
 
   Future<void> _importScriptFromUrl() async {
-    final l10n = AppLocalizations.of(context)!;
-    final trusted = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: ConstrainedText(
-          l10n.browserScriptTrustWarningTitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        content: Text(l10n.browserScriptTrustWarning),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: ConstrainedText(
-              l10n.browserCancel,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: ConstrainedText(
-              l10n.browserContinue,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      ),
-    );
+    final trusted = await confirmBrowserUserScriptTrust(context);
     if (trusted != true || !mounted) return;
     final imported = await showBrowserUserScriptImportDialog(context);
     if (imported == null || !mounted) return;
@@ -1825,9 +1878,8 @@ Future<UserScript?> showBrowserUserScriptImportDialog(
 }) =>
     showDialog<UserScript>(
       context: context,
-      builder: (context) => _ScriptImportDialog(
-        fetchSource: fetchSource ?? _fetchUserscript,
-      ),
+      builder: (context) =>
+          _ScriptImportDialog(fetchSource: fetchSource ?? _fetchUserscript),
     );
 
 class _ScriptEditDialog extends StatefulWidget {
@@ -1952,6 +2004,7 @@ class _ScriptImportDialog extends StatefulWidget {
 
 class _ScriptImportDialogState extends State<_ScriptImportDialog> {
   final _urlCtrl = TextEditingController();
+  final _urlHintStates = MaterialStatesController();
   String? _source;
   String? _error;
   bool _loading = false;
@@ -1968,6 +2021,7 @@ class _ScriptImportDialogState extends State<_ScriptImportDialog> {
   @override
   void dispose() {
     _urlCtrl.dispose();
+    _urlHintStates.dispose();
     super.dispose();
   }
 
@@ -2027,23 +2081,32 @@ class _ScriptImportDialogState extends State<_ScriptImportDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TextField(
-                controller: _urlCtrl,
-                keyboardType: TextInputType.url,
-                readOnly: _loading,
-                decoration: InputDecoration(
-                  label: ConstrainedText(
-                    l10n.browserScriptImportUrl,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+              Semantics(
+                hint: 'https://greasyfork.org/scripts/…/script.user.js',
+                child: TextField(
+                  controller: _urlCtrl,
+                  statesController: _urlHintStates,
+                  keyboardType: TextInputType.url,
+                  readOnly: _loading,
+                  decoration: InputDecoration(
+                    label: ConstrainedText(
+                      l10n.browserScriptImportUrl,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    hint: ExcludeSemantics(
+                      child: ConstrainedInputHint(
+                        'https://greasyfork.org/scripts/…/script.user.js',
+                        statesController: _urlHintStates,
+                      ),
+                    ),
+                    border: const OutlineInputBorder(),
                   ),
-                  hintText: 'https://greasyfork.org/scripts/…/script.user.js',
-                  border: const OutlineInputBorder(),
+                  onChanged: (_) => setState(() {
+                    _source = null;
+                    _error = null;
+                  }),
                 ),
-                onChanged: (_) => setState(() {
-                  _source = null;
-                  _error = null;
-                }),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 8),

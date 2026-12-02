@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -147,6 +148,8 @@ class _FileManagerViewState<T extends FileRecord>
     extends State<FileManagerView<T>> {
   final _folderNameController = TextEditingController();
   final _renameController = TextEditingController();
+  final _folderNameHintStates = MaterialStatesController();
+  final _renameHintStates = MaterialStatesController();
 
   bool _selectionMode = false;
   final Set<String> _selectedIds = {};
@@ -221,6 +224,8 @@ class _FileManagerViewState<T extends FileRecord>
   void dispose() {
     _folderNameController.dispose();
     _renameController.dispose();
+    _folderNameHintStates.dispose();
+    _renameHintStates.dispose();
     super.dispose();
   }
 
@@ -852,22 +857,93 @@ class _FileManagerViewState<T extends FileRecord>
 
     final allItems = <dynamic>[for (final f in subFolders) f, ...currentFiles];
 
-    return GridView.builder(
-      padding: const EdgeInsets.all(8),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 130,
-        mainAxisSpacing: 4,
-        crossAxisSpacing: 4,
-        childAspectRatio: 1.0,
-      ),
-      itemCount: allItems.length,
-      itemBuilder: (context, index) {
-        final item = allItems[index];
-        if (item is String) {
-          return _buildGridFolderItem(item, grouped[item]?.length ?? 0);
-        } else {
-          return _buildGridFileItem(item as T);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const maxCrossAxisExtent = 130.0;
+        const spacing = 4.0;
+        const padding = 8.0;
+        final availableWidth = constraints.maxWidth - padding * 2;
+        final columnCount = math.max(
+          1,
+          (availableWidth / (maxCrossAxisExtent + spacing)).ceil(),
+        );
+        final tileWidth =
+            (availableWidth - spacing * (columnCount - 1)) / columnCount;
+        final contentWidth = math.max(0.0, tileWidth - 10);
+        final textScaler = MediaQuery.textScalerOf(context);
+        final textDirection = Directionality.of(context);
+        final locale = Localizations.localeOf(context);
+        final defaultTextStyle = DefaultTextStyle.of(context).style;
+
+        double textHeight(
+          String text,
+          TextStyle style, {
+          int? maxLines,
+          double? maxWidth,
+        }) {
+          final painter = TextPainter(
+            text: TextSpan(text: text, style: style),
+            textDirection: textDirection,
+            textScaler: textScaler,
+            locale: locale,
+            maxLines: maxLines,
+            ellipsis: maxLines == null ? null : '…',
+          )..layout(maxWidth: maxWidth ?? contentWidth);
+          return painter.height;
         }
+
+        var tileHeight = tileWidth;
+        for (final folder in subFolders) {
+          final folderName = widget.manifestBridge.getFolderBaseName(folder);
+          final folderLabelHeight = textHeight(
+            folderName,
+            defaultTextStyle.merge(
+              const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+            ),
+            maxLines: 2,
+          );
+          final fileCount = grouped[folder]?.length ?? 0;
+          final countHeight = fileCount > 0
+              ? textHeight(
+                  '$fileCount',
+                  defaultTextStyle.merge(const TextStyle(fontSize: 10)),
+                  maxWidth: math.max(0.0, tileWidth - 2),
+                )
+              : 0.0;
+          tileHeight = math.max(
+            tileHeight,
+            2 + 40 + 4 + folderLabelHeight + countHeight,
+          );
+        }
+
+        // Keep the file footer and its selection checkbox inside the grid row
+        // when the active text scale makes them taller than a square cell.
+        final fileLabelHeight = textHeight(
+          'file.format',
+          defaultTextStyle.merge(const TextStyle(fontSize: 10)),
+          maxLines: 1,
+        );
+        tileHeight =
+            math.max(tileHeight, math.max(20.0, fileLabelHeight) + 4 + 2);
+
+        return GridView.builder(
+          padding: const EdgeInsets.all(padding),
+          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+            maxCrossAxisExtent: maxCrossAxisExtent,
+            mainAxisSpacing: spacing,
+            crossAxisSpacing: spacing,
+            mainAxisExtent: tileHeight,
+          ),
+          itemCount: allItems.length,
+          itemBuilder: (context, index) {
+            final item = allItems[index];
+            if (item is String) {
+              return _buildGridFolderItem(item, grouped[item]?.length ?? 0);
+            } else {
+              return _buildGridFileItem(item as T);
+            }
+          },
+        );
       },
     );
   }
@@ -1333,27 +1409,31 @@ class _FileManagerViewState<T extends FileRecord>
                   onChanged: (_) => _toggleSelection(file.id),
                 ),
               // File icon / thumbnail (cached)
-              Container(
-                width: 44,
-                height: 44,
-                margin: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: hasThumbnailBuilder
-                      ? null
-                      : Theme.of(context)
-                          .colorScheme
-                          .primary
-                          .withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
+              if (!hasThumbnailBuilder && widget.config.allowFileIconExpansion)
+                widget.config.fileIconBuilder(file)
+              else
+                Container(
+                  width: 44,
+                  height: 44,
+                  margin: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: hasThumbnailBuilder
+                        ? null
+                        : Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  clipBehavior:
+                      hasThumbnailBuilder ? Clip.antiAlias : Clip.none,
+                  child: hasThumbnailBuilder
+                      ? _putThumbnailCache(
+                          file.id,
+                          () => widget.config.fileThumbnailBuilder!.call(file),
+                        )
+                      : widget.config.fileIconBuilder(file),
                 ),
-                clipBehavior: hasThumbnailBuilder ? Clip.antiAlias : Clip.none,
-                child: hasThumbnailBuilder
-                    ? _putThumbnailCache(
-                        file.id,
-                        () => widget.config.fileThumbnailBuilder!.call(file),
-                      )
-                    : widget.config.fileIconBuilder(file),
-              ),
               // File info
               Expanded(
                 child: Column(
@@ -2521,7 +2601,6 @@ class _FileManagerViewState<T extends FileRecord>
             hintText: AppLocalizations.of(context)!.fileManagerNewNameHint,
             border: OutlineInputBorder(),
           ),
-          autofocus: true,
         ),
         actions: [
           TextButton(
@@ -2952,6 +3031,13 @@ class _RenameFileDialog extends StatefulWidget {
 
 class _RenameFileDialogState extends State<_RenameFileDialog> {
   late String _selectedFormat = widget.initialFormat;
+  final _renameHintStates = MaterialStatesController();
+
+  @override
+  void dispose() {
+    _renameHintStates.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -2966,12 +3052,21 @@ class _RenameFileDialogState extends State<_RenameFileDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
-              key: const Key('fm_rename_file_input'),
-              controller: widget.controller,
-              decoration: InputDecoration(
-                hintText: AppLocalizations.of(context)!.fileManagerNewNameHint,
-                border: OutlineInputBorder(),
+            Semantics(
+              hint: AppLocalizations.of(context)!.fileManagerNewNameHint,
+              child: TextField(
+                key: const Key('fm_rename_file_input'),
+                controller: widget.controller,
+                statesController: _renameHintStates,
+                decoration: InputDecoration(
+                  hint: ExcludeSemantics(
+                    child: ConstrainedInputHint(
+                      AppLocalizations.of(context)!.fileManagerNewNameHint,
+                      statesController: _renameHintStates,
+                    ),
+                  ),
+                  border: OutlineInputBorder(),
+                ),
               ),
             ),
             if (widget.showFormatDropdown) ...[

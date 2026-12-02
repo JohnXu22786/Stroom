@@ -21,10 +21,33 @@ import '../utils/audio_utils.dart';
 import '../utils/system_pick_utils.dart';
 import '../widgets/app_media_picker_dialog.dart';
 import 'audio_player_shared.dart';
+import 'audio_source_header.dart';
 import 'audio_separation_shared.dart';
 import 'tts_create_page.dart';
 
 import '../widgets/constrained_text.dart';
+
+/// Builds the audio text picker's character-count and file-size metadata.
+Widget buildAudioTextPickerSubtitle(
+  BuildContext context, {
+  required String characterCount,
+  required String fileSize,
+}) {
+  final color = Theme.of(context).colorScheme.onSurfaceVariant;
+  return Wrap(
+    spacing: 8,
+    children: [
+      Text(
+        characterCount,
+        style: TextStyle(fontSize: 12, color: color),
+      ),
+      Text(
+        fileSize,
+        style: TextStyle(fontSize: 12, color: color),
+      ),
+    ],
+  );
+}
 
 /// 音频播放器页面
 /// 跨平台：Web 用 HTML5 AudioElement，Native 用 just_audio
@@ -231,24 +254,10 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
           loadFolders: TextManifest.getAllFolders,
           readFile: (record) => TextManifest.readFile(record.storagePath),
           displayName: (record) => record.name,
-          subtitleBuilder: (record) => Row(
-            children: [
-              Text(
-                _l10n.audioPlayerCharacterCount(record.textLength),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                formatFileSize(record.size),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
+          subtitleBuilder: (record) => buildAudioTextPickerSubtitle(
+            context,
+            characterCount: _l10n.audioPlayerCharacterCount(record.textLength),
+            fileSize: formatFileSize(record.size),
           ),
         ),
       );
@@ -603,12 +612,39 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
   }
 
   void _startStreamingPlayback(String text, StreamModelOption opt) {
-    // 使用 TTSStateNotifier 的 startStreaming 方法
-    ref.read(ttsStateProvider.notifier).startStreaming(
-          text,
-          providerConfig: opt.configItem,
-          modelConfig: opt.model,
-        );
+    final notifier = ref.read(ttsStateProvider.notifier);
+    unawaited(
+      notifier.startStreaming(
+        text,
+        providerConfig: opt.configItem,
+        modelConfig: opt.model,
+        playAudioStream: (chunks, format) async {
+          final player = _player;
+          if (player == null) {
+            throw StateError('Audio player is not initialized');
+          }
+          final needsUserGesture = await player.playStream(
+            chunks,
+            contentType: getMimeType(format),
+          );
+          if (needsUserGesture && mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(_l10n.audioPlayerStartStreaming(opt.model.name)),
+                action: SnackBarAction(
+                  label: _l10n.ttsPlay,
+                  onPressed: () => unawaited(player.play()),
+                ),
+              ),
+            );
+          }
+        },
+      ).then((_) {
+        if (!mounted) return;
+        final error = ref.read(ttsStateProvider).error;
+        if (error != null) _showSnackBar(error);
+      }),
+    );
     _showSnackBar(_l10n.audioPlayerStartStreaming(opt.model.name));
   }
 
@@ -689,151 +725,18 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Text(
-                          _l10n.audioPlayerSourceText,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const Spacer(),
-                        if (_sourceText.isEmpty)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                _l10n.audioPlayerNoSourceText,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey[400],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              InkWell(
-                                onTap: _uploadSourceText,
-                                borderRadius: BorderRadius.circular(8),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primary
-                                        .withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.upload_file,
-                                        size: 14,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        _l10n.audioPlayerUploadSourceText,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w500,
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .primary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        if (_sourceText.isNotEmpty)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              InkWell(
-                                onTap: _uploadSourceText,
-                                borderRadius: BorderRadius.circular(8),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primary
-                                        .withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.edit,
-                                        size: 14,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        _l10n.audioPlayerEditSourceText,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w500,
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .primary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                '${_fontSize.toInt()}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey[600],
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              InkWell(
-                                onTap: _fontSize > _minFontSize
-                                    ? _decreaseFontSize
-                                    : null,
-                                child: Icon(
-                                  Icons.text_decrease,
-                                  size: 20,
-                                  color: _fontSize > _minFontSize
-                                      ? Colors.grey[700]
-                                      : Colors.grey[300],
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              InkWell(
-                                onTap: _fontSize < _maxFontSize
-                                    ? _increaseFontSize
-                                    : null,
-                                child: Icon(
-                                  Icons.text_increase,
-                                  size: 20,
-                                  color: _fontSize < _maxFontSize
-                                      ? Colors.grey[700]
-                                      : Colors.grey[300],
-                                ),
-                              ),
-                            ],
-                          ),
-                      ],
+                    AudioSourceHeader(
+                      title: _l10n.audioPlayerSourceText,
+                      hasSource: _sourceText.isNotEmpty,
+                      emptyMessage: _l10n.audioPlayerNoSourceText,
+                      uploadLabel: _l10n.audioPlayerUploadSourceText,
+                      editLabel: _l10n.audioPlayerEditSourceText,
+                      fontSize: _fontSize.toInt(),
+                      onUpload: _uploadSourceText,
+                      onDecreaseFontSize: _decreaseFontSize,
+                      onIncreaseFontSize: _increaseFontSize,
+                      canDecreaseFontSize: _fontSize > _minFontSize,
+                      canIncreaseFontSize: _fontSize < _maxFontSize,
                     ),
                     const SizedBox(height: 8),
                     Expanded(
@@ -872,30 +775,11 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
             left: _playerMargin + 8,
             right: _playerMargin + 8,
             bottom: _textBottomPadding + 4,
-            child: Card(
-              elevation: 4,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AudioPlayerToolbarButton(
-                      icon: Icons.play_arrow,
-                      label: _l10n.audioPlayerPlaySelection,
-                      onPressed: _onPlaySelectedText,
-                    ),
-                    const SizedBox(width: 4),
-                    AudioPlayerToolbarButton(
-                      icon: Icons.auto_awesome,
-                      label: _l10n.audioPlayerGenerateSelection,
-                      onPressed: _onGenerateSelectedText,
-                    ),
-                  ],
-                ),
-              ),
+            child: AudioPlayerSelectionToolbar(
+              playLabel: _l10n.audioPlayerPlaySelection,
+              generateLabel: _l10n.audioPlayerGenerateSelection,
+              onPlay: _onPlaySelectedText,
+              onGenerate: _onGenerateSelectedText,
             ),
           ),
 

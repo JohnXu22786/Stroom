@@ -50,6 +50,11 @@ class _McpServerConfigDialogState
   final _argsController = TextEditingController();
   final _urlController = TextEditingController();
   final _apiKeyController = TextEditingController();
+  final _nameHintStates = MaterialStatesController();
+  final _commandHintStates = MaterialStatesController();
+  final _urlHintStates = MaterialStatesController();
+  final _apiKeyHintStates = MaterialStatesController();
+  final _descriptionHintStates = MaterialStatesController();
 
   McpTransportType _transportType = McpTransportType.sse;
   bool _isSaving = false;
@@ -254,6 +259,11 @@ class _McpServerConfigDialogState
     _argsController.dispose();
     _urlController.dispose();
     _apiKeyController.dispose();
+    _nameHintStates.dispose();
+    _commandHintStates.dispose();
+    _urlHintStates.dispose();
+    _apiKeyHintStates.dispose();
+    _descriptionHintStates.dispose();
     super.dispose();
   }
 
@@ -477,15 +487,26 @@ class _McpServerConfigDialogState
             widget.configIndex < configs.length
         ? configs[widget.configIndex]
         : null;
+    final targetGroupId = existingConfig?.groupId ??
+        widget.groupId ??
+        defaultMcpGroupIdForProvider(name);
+    final parentGroupEnabled = ref
+            .read(providerEntriesProvider)
+            .mcpGroups
+            .where((group) => group.id == targetGroupId)
+            .firstOrNull
+            ?.enabled ??
+        true;
     final newConfig = ProviderConfigItem(
       id: existingConfig?.id,
       providerName: name,
-      groupId: existingConfig == null ? widget.groupId : existingConfig.groupId,
+      groupId: targetGroupId,
       host: _transportType == McpTransportType.sse
           ? _urlController.text.trim()
           : '',
       key: '',
       models: [modelConfig],
+      enabled: existingConfig?.enabled ?? (entry.enabled && parentGroupEnabled),
     );
 
     if (existingConfig != null) {
@@ -511,7 +532,20 @@ class _McpServerConfigDialogState
       enabled: entry.enabled,
     );
 
-    await ref.read(providerEntriesProvider.notifier).update(entry.id, updated);
+    try {
+      await ref
+          .read(providerEntriesProvider.notifier)
+          .update(entry.id, updated);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.chatSaveFailed('$error')),
+        ),
+      );
+      return;
+    }
     if (!mounted) return;
     setState(() => _isSaving = false);
 
@@ -536,12 +570,53 @@ class _McpServerConfigDialogState
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final actionWidths = _measureAppBarActionWidths();
+    final appBarActionSpace = _appBarActionSpace;
+    final hasActions = actionWidths.normalWidth > 0;
+    final compactAppBar = hasActions &&
+        actionWidths.normalWidth > appBarActionSpace &&
+        actionWidths.condensedWidth > appBarActionSpace &&
+        actionWidths.minimalWidth > appBarActionSpace;
+    final condensedAppBarActions = hasActions &&
+        actionWidths.normalWidth > appBarActionSpace &&
+        actionWidths.condensedWidth <= appBarActionSpace;
+    final minimalPaddingAppBarActions = hasActions &&
+        actionWidths.normalWidth > appBarActionSpace &&
+        actionWidths.condensedWidth > appBarActionSpace &&
+        actionWidths.minimalWidth <= appBarActionSpace;
     final title = _isExistingConfig
         ? (_nameController.text.isNotEmpty
             ? _nameController.text
             : AppLocalizations.of(context)!.mcpEditServerTitle)
         : AppLocalizations.of(context)!.mcpCreateServerTitle;
-
+    final screenSize = MediaQuery.sizeOf(context);
+    final viewInsets = MediaQuery.viewInsetsOf(context);
+    final desiredDialogHeight = screenSize.height * 0.85;
+    final keyboardVisible = viewInsets.vertical > 0;
+    final dialogVerticalInsets = keyboardVisible ? 24.0 : 48.0;
+    final availableDialogHeight =
+        (screenSize.height - viewInsets.vertical - dialogVerticalInsets)
+            .clamp(0.0, double.infinity)
+            .toDouble();
+    final dialogHeight = desiredDialogHeight < availableDialogHeight
+        ? desiredDialogHeight
+        : availableDialogHeight;
+    final compactAppBarHeight = kToolbarHeight + _compactAppBarActionsHeight;
+    final tallCompactAppBar = compactAppBarHeight > kToolbarHeight + 120;
+    final scrollWholeDialog =
+        compactAppBar && screenSize.height <= 480 && tallCompactAppBar;
+    var compactActionsViewportHeight = _compactAppBarActionsHeight;
+    if (!scrollWholeDialog) {
+      final formReserve = keyboardVisible ? 140.0 : 0.0;
+      final availableActionHeight =
+          (dialogHeight - kToolbarHeight - formReserve)
+              .clamp(0.0, double.infinity);
+      if (availableActionHeight < compactActionsViewportHeight) {
+        compactActionsViewportHeight = availableActionHeight;
+      }
+    }
+    final scrollCompactActions =
+        compactActionsViewportHeight < _compactAppBarActionsHeight;
     return PopScope(
       canPop: !_isEditMode || !_hasUnsavedChanges,
       onPopInvokedWithResult: (didPop, _) async {
@@ -588,18 +663,54 @@ class _McpServerConfigDialogState
         }
       },
       child: Dialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-        child: SizedBox(
+        insetPadding: EdgeInsets.only(
+          left: 24,
+          top: 24,
+          right: 24,
+          bottom: keyboardVisible ? 0 : 24,
+        ),
+        child: _McpDialogContentScroller(
           width: 560,
-          height: MediaQuery.sizeOf(context).height * 0.85,
+          viewportHeight: dialogHeight,
+          scroll: scrollWholeDialog,
           child: Scaffold(
             appBar: AppBar(
+              primary: !scrollWholeDialog,
               title: ConstrainedText(
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              actions: _buildAppBarActions(),
+              actions: compactAppBar
+                  ? const []
+                  : _buildAppBarActions(
+                      horizontalPadding: condensedAppBarActions
+                          ? 8
+                          : minimalPaddingAppBarActions
+                              ? 0
+                              : null,
+                    ),
+              bottom: compactAppBar
+                  ? PreferredSize(
+                      preferredSize: Size.fromHeight(
+                        compactActionsViewportHeight,
+                      ),
+                      child: SizedBox(
+                        height: compactActionsViewportHeight,
+                        child: scrollCompactActions
+                            ? SingleChildScrollView(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: _buildCompactAppBarActions(),
+                                ),
+                              )
+                            : Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: _buildCompactAppBarActions(),
+                              ),
+                      ),
+                    )
+                  : null,
             ),
             body: ListView(
               padding: const EdgeInsets.all(16),
@@ -622,15 +733,24 @@ class _McpServerConfigDialogState
                 ),
                 const SizedBox(height: 8),
                 if (_isEditMode && !_isVendor)
-                  TextField(
-                    controller: _nameController,
-                    enabled: !_isSaving,
-                    decoration: InputDecoration(
-                      hintText: AppLocalizations.of(context)!.mcpServerNameHint,
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.label, color: Colors.teal),
+                  Semantics(
+                    hint: AppLocalizations.of(context)!.mcpServerNameHint,
+                    child: TextField(
+                      controller: _nameController,
+                      statesController: _nameHintStates,
+                      enabled: !_isSaving,
+                      decoration: InputDecoration(
+                        hint: ExcludeSemantics(
+                          child: ConstrainedInputHint(
+                            AppLocalizations.of(context)!.mcpServerNameHint,
+                            statesController: _nameHintStates,
+                          ),
+                        ),
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.label, color: Colors.teal),
+                      ),
+                      onChanged: (_) => _checkUnsavedChanges(),
                     ),
-                    onChanged: (_) => _checkUnsavedChanges(),
                   )
                 else
                   ReadOnlyField(
@@ -649,16 +769,27 @@ class _McpServerConfigDialogState
                   ),
                   const SizedBox(height: 8),
                   if (_isEditMode && !_isVendor)
-                    TextField(
-                      controller: _commandController,
-                      enabled: !_isSaving,
-                      decoration: InputDecoration(
-                        hintText:
-                            AppLocalizations.of(context)!.mcpCommandExample,
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.terminal, color: Colors.orange),
+                    Semantics(
+                      hint: AppLocalizations.of(context)!.mcpCommandExample,
+                      child: TextField(
+                        controller: _commandController,
+                        statesController: _commandHintStates,
+                        enabled: !_isSaving,
+                        decoration: InputDecoration(
+                          hint: ExcludeSemantics(
+                            child: ConstrainedInputHint(
+                              AppLocalizations.of(context)!.mcpCommandExample,
+                              statesController: _commandHintStates,
+                            ),
+                          ),
+                          border: OutlineInputBorder(),
+                          prefixIcon: Icon(
+                            Icons.terminal,
+                            color: Colors.orange,
+                          ),
+                        ),
+                        onChanged: (_) => _checkUnsavedChanges(),
                       ),
-                      onChanged: (_) => _checkUnsavedChanges(),
                     )
                   else
                     ReadOnlyField(
@@ -677,8 +808,13 @@ class _McpServerConfigDialogState
                       controller: _argsController,
                       enabled: !_isSaving,
                       decoration: InputDecoration(
-                        hintText:
-                            AppLocalizations.of(context)!.mcpArgumentsHint,
+                        helper: Text(
+                          AppLocalizations.of(context)!.mcpArgumentsHint,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodyLarge
+                              ?.copyWith(color: cs.onSurfaceVariant),
+                        ),
                         border: OutlineInputBorder(),
                         prefixIcon: Icon(Icons.list, color: Colors.purple),
                       ),
@@ -697,16 +833,24 @@ class _McpServerConfigDialogState
                   ),
                   const SizedBox(height: 8),
                   if (_isEditMode && !_isVendor)
-                    TextField(
-                      controller: _urlController,
-                      enabled: !_isSaving,
-                      decoration: InputDecoration(
-                        hintText:
-                            AppLocalizations.of(context)!.mcpSseUrlExample,
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.link, color: Colors.blue),
+                    Semantics(
+                      hint: AppLocalizations.of(context)!.mcpSseUrlExample,
+                      child: TextField(
+                        controller: _urlController,
+                        statesController: _urlHintStates,
+                        enabled: !_isSaving,
+                        decoration: InputDecoration(
+                          hint: ExcludeSemantics(
+                            child: ConstrainedInputHint(
+                              AppLocalizations.of(context)!.mcpSseUrlExample,
+                              statesController: _urlHintStates,
+                            ),
+                          ),
+                          border: OutlineInputBorder(),
+                          prefixIcon: Icon(Icons.link, color: Colors.blue),
+                        ),
+                        onChanged: (_) => _checkUnsavedChanges(),
                       ),
-                      onChanged: (_) => _checkUnsavedChanges(),
                     )
                   else
                     ReadOnlyField(
@@ -723,36 +867,46 @@ class _McpServerConfigDialogState
                 SectionHeader(title: AppLocalizations.of(context)!.mcpApiKey),
                 const SizedBox(height: 8),
                 if (_isEditMode)
-                  TextField(
-                    controller: _apiKeyController,
-                    enabled: !_isSaving,
-                    decoration: InputDecoration(
-                      hintText: AppLocalizations.of(context)!.mcpApiKeyHint,
-                      border: const OutlineInputBorder(),
-                      prefixIcon: const Icon(
-                        Icons.vpn_key,
-                        color: Colors.amber,
-                      ),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscureApiKey
-                              ? Icons.visibility_off
-                              : Icons.visibility,
-                          size: 20,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  Semantics(
+                    hint: AppLocalizations.of(context)!.mcpApiKeyHint,
+                    child: TextField(
+                      controller: _apiKeyController,
+                      statesController: _apiKeyHintStates,
+                      enabled: !_isSaving,
+                      decoration: InputDecoration(
+                        hint: ExcludeSemantics(
+                          child: ConstrainedInputHint(
+                            AppLocalizations.of(context)!.mcpApiKeyHint,
+                            statesController: _apiKeyHintStates,
+                          ),
                         ),
-                        tooltip: _obscureApiKey
-                            ? AppLocalizations.of(context)!.mcpShowKey
-                            : AppLocalizations.of(context)!.mcpHideKey,
-                        onPressed: _isSaving
-                            ? null
-                            : () => setState(
-                                  () => _obscureApiKey = !_obscureApiKey,
-                                ),
+                        border: const OutlineInputBorder(),
+                        prefixIcon: const Icon(
+                          Icons.vpn_key,
+                          color: Colors.amber,
+                        ),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscureApiKey
+                                ? Icons.visibility_off
+                                : Icons.visibility,
+                            size: 20,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                          tooltip: _obscureApiKey
+                              ? AppLocalizations.of(context)!.mcpShowKey
+                              : AppLocalizations.of(context)!.mcpHideKey,
+                          onPressed: _isSaving
+                              ? null
+                              : () => setState(
+                                    () => _obscureApiKey = !_obscureApiKey,
+                                  ),
+                        ),
                       ),
+                      obscureText: _obscureApiKey,
+                      onChanged: (_) => _checkUnsavedChanges(),
                     ),
-                    obscureText: _obscureApiKey,
-                    onChanged: (_) => _checkUnsavedChanges(),
                   )
                 else
                   ReadOnlyField(
@@ -771,18 +925,27 @@ class _McpServerConfigDialogState
                 ),
                 const SizedBox(height: 8),
                 if (_isEditMode && !_isVendor)
-                  TextField(
-                    controller: _descriptionController,
-                    enabled: !_isSaving,
-                    decoration: InputDecoration(
-                      hintText:
-                          AppLocalizations.of(context)!.mcpDescriptionHint,
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.description, color: Colors.teal),
+                  Semantics(
+                    hint: AppLocalizations.of(context)!.mcpDescriptionHint,
+                    child: TextField(
+                      controller: _descriptionController,
+                      statesController: _descriptionHintStates,
+                      enabled: !_isSaving,
+                      decoration: InputDecoration(
+                        hint: ExcludeSemantics(
+                          child: ConstrainedInputHint(
+                            AppLocalizations.of(context)!.mcpDescriptionHint,
+                            statesController: _descriptionHintStates,
+                            maxLines: 2,
+                          ),
+                        ),
+                        border: OutlineInputBorder(),
+                        prefixIcon: Icon(Icons.description, color: Colors.teal),
+                      ),
+                      maxLines: 2,
+                      minLines: 1,
+                      onChanged: (_) => _checkUnsavedChanges(),
                     ),
-                    maxLines: 2,
-                    minLines: 1,
-                    onChanged: (_) => _checkUnsavedChanges(),
                   )
                 else
                   ReadOnlyField(
@@ -915,10 +1078,136 @@ class _McpServerConfigDialogState
     );
   }
 
-  List<Widget> _buildAppBarActions() {
+  double get _compactAppBarActionsHeight {
     if (_isEditMode) {
+      final saveLabel = _isSaving
+          ? AppLocalizations.of(context)!.mcpSaving
+          : AppLocalizations.of(context)!.mermaidSaveButton;
+      return _compactActionHeight(saveLabel, iconHeight: _isSaving ? 16 : 20) +
+          _compactActionHeight(
+            AppLocalizations.of(context)!.taskFlowUiDiscard,
+            iconHeight: 20,
+          );
+    }
+    if (_isExistingConfig) {
+      return _compactActionHeight(
+        AppLocalizations.of(context)!.imagePreviewEdit,
+        iconHeight: 20,
+      );
+    }
+    return 0;
+  }
+
+  double _compactActionHeight(String label, {required double iconHeight}) {
+    final button = TextButton(
+      onPressed: null,
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        minimumSize: Size.zero,
+      ),
+      child: const SizedBox.shrink(),
+    );
+    final labelStyle = button.style?.textStyle?.resolve(const {}) ??
+        button.themeStyleOf(context)?.textStyle?.resolve(const {}) ??
+        button.defaultStyleOf(context).textStyle?.resolve(const {}) ??
+        Theme.of(context).textTheme.labelLarge;
+    final actionWidth =
+        (MediaQuery.sizeOf(context).width - 48).clamp(0.0, 560.0).toDouble();
+    final labelWidth = (actionWidth - 16 - iconHeight - 8)
+        .clamp(0.0, double.infinity)
+        .toDouble();
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: labelStyle),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.localeOf(context),
+    )..layout(maxWidth: labelWidth);
+    final contentHeight =
+        painter.height > iconHeight ? painter.height : iconHeight;
+    return contentHeight > 48 ? contentHeight : 48;
+  }
+
+  double get _appBarActionSpace {
+    final dialogWidth =
+        (MediaQuery.sizeOf(context).width - 48).clamp(0.0, 560.0).toDouble();
+    return dialogWidth - kToolbarHeight;
+  }
+
+  ({double normalWidth, double condensedWidth, double minimalWidth})
+      _measureAppBarActionWidths() {
+    final labels = _isEditMode
+        ? [
+            _isSaving
+                ? AppLocalizations.of(context)!.mcpSaving
+                : AppLocalizations.of(context)!.mermaidSaveButton,
+            AppLocalizations.of(context)!.taskFlowUiDiscard,
+          ]
+        : _isExistingConfig
+            ? [AppLocalizations.of(context)!.imagePreviewEdit]
+            : const <String>[];
+    if (labels.isEmpty) {
+      return (normalWidth: 0, condensedWidth: 0, minimalWidth: 0);
+    }
+
+    final textScaler = MediaQuery.textScalerOf(context);
+    return labels.fold<
+            ({double normalWidth, double condensedWidth, double minimalWidth})>(
+        (normalWidth: 0, condensedWidth: 0, minimalWidth: 0), (widths, label) {
+      final button = TextButton.icon(
+        onPressed: null,
+        icon: const Icon(Icons.save, size: 20),
+        label: Text(label),
+      );
+      final themeStyle = button.themeStyleOf(context);
+      final defaultStyle = button.defaultStyleOf(context);
+      final buttonPadding = (button.style?.padding?.resolve(const {}) ??
+              themeStyle?.padding?.resolve(const {}) ??
+              defaultStyle.padding?.resolve(const {}) ??
+              EdgeInsets.zero)
+          .resolve(Directionality.of(context));
+      final labelStyle = button.style?.textStyle?.resolve(const {}) ??
+          themeStyle?.textStyle?.resolve(const {}) ??
+          defaultStyle.textStyle?.resolve(const {}) ??
+          Theme.of(context).textTheme.labelLarge;
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: labelStyle),
+        textDirection: Directionality.of(context),
+        textScaler: textScaler,
+      )..layout();
+      final fontSize = labelStyle?.fontSize ?? 14.0;
+      final scale = (textScaler.scale(fontSize) / 14).clamp(1.0, 2.0) - 1.0;
+      final iconGap = 8 - 4 * scale;
+      final iconWidth =
+          _isSaving && label == AppLocalizations.of(context)!.mcpSaving
+              ? 16.0
+              : 20.0;
+      final contentWidth = painter.width + iconWidth + iconGap;
+      final minimumWidth =
+          (button.style?.minimumSize?.resolve(const {})?.width ??
+                  themeStyle?.minimumSize?.resolve(const {})?.width ??
+                  defaultStyle.minimumSize?.resolve(const {})?.width ??
+                  64.0)
+              .toDouble();
+      return (
+        normalWidth: widths.normalWidth +
+            (contentWidth + buttonPadding.horizontal)
+                .clamp(minimumWidth, double.infinity)
+                .toDouble(),
+        condensedWidth: widths.condensedWidth +
+            (contentWidth + 16).clamp(minimumWidth, double.infinity).toDouble(),
+        minimalWidth: widths.minimalWidth +
+            contentWidth.clamp(minimumWidth, double.infinity).toDouble(),
+      );
+    });
+  }
+
+  List<Widget> _buildCompactAppBarActions() {
+    if (_isEditMode) {
+      final saveLabel = _isSaving
+          ? AppLocalizations.of(context)!.mcpSaving
+          : AppLocalizations.of(context)!.mermaidSaveButton;
       return [
-        TextButton.icon(
+        _buildCompactAppBarAction(
           onPressed: _isSaving ? null : _save,
           icon: _isSaving
               ? const SizedBox(
@@ -927,19 +1216,69 @@ class _McpServerConfigDialogState
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.save, size: 20),
+          label: saveLabel,
+          iconHeight: _isSaving ? 16 : 20,
+        ),
+        _buildCompactAppBarAction(
+          onPressed: _isSaving ? null : _discardChanges,
+          icon: const Icon(Icons.close, size: 20),
+          label: AppLocalizations.of(context)!.taskFlowUiDiscard,
+          iconHeight: 20,
+        ),
+      ];
+    }
+    if (_isExistingConfig) {
+      return [
+        _buildCompactAppBarAction(
+          onPressed: _enterEditMode,
+          icon: const Icon(Icons.edit, size: 20),
+          label: AppLocalizations.of(context)!.imagePreviewEdit,
+          iconHeight: 20,
+        ),
+      ];
+    }
+    return const [];
+  }
+
+  List<Widget> _buildAppBarActions({required double? horizontalPadding}) {
+    final actionStyle = horizontalPadding != null
+        ? TextButton.styleFrom(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              horizontalPadding,
+              8,
+              horizontalPadding,
+              8,
+            ),
+          )
+        : null;
+    if (_isEditMode) {
+      final saveLabel = _isSaving
+          ? AppLocalizations.of(context)!.mcpSaving
+          : AppLocalizations.of(context)!.mermaidSaveButton;
+      final discardLabel = AppLocalizations.of(context)!.taskFlowUiDiscard;
+      return [
+        TextButton.icon(
+          onPressed: _isSaving ? null : _save,
+          style: actionStyle,
+          icon: _isSaving
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.save, size: 20),
           label: ConstrainedText(
-            _isSaving
-                ? AppLocalizations.of(context)!.mcpSaving
-                : AppLocalizations.of(context)!.mermaidSaveButton,
+            saveLabel,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
         ),
         TextButton.icon(
           onPressed: _isSaving ? null : _discardChanges,
+          style: actionStyle,
           icon: const Icon(Icons.close, size: 20),
           label: ConstrainedText(
-            AppLocalizations.of(context)!.taskFlowUiDiscard,
+            discardLabel,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -949,6 +1288,7 @@ class _McpServerConfigDialogState
     return [
       if (_isExistingConfig)
         TextButton.icon(
+          style: actionStyle,
           icon: const Icon(Icons.edit, size: 20),
           label: ConstrainedText(
             AppLocalizations.of(context)!.imagePreviewEdit,
@@ -958,5 +1298,87 @@ class _McpServerConfigDialogState
           onPressed: _enterEditMode,
         ),
     ];
+  }
+
+  Widget _buildCompactAppBarAction({
+    required VoidCallback? onPressed,
+    required Widget icon,
+    required String label,
+    required double iconHeight,
+  }) {
+    return SizedBox(
+      height: _compactActionHeight(label, iconHeight: iconHeight),
+      width: double.infinity,
+      child: TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          minimumSize: Size.zero,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            icon,
+            const SizedBox(width: 8),
+            Flexible(child: Text(label, textAlign: TextAlign.center)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _McpDialogContentScroller extends StatelessWidget {
+  const _McpDialogContentScroller({
+    required this.width,
+    required this.viewportHeight,
+    required this.scroll,
+    required this.child,
+  });
+
+  final double width;
+  final double viewportHeight;
+  final bool scroll;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scaffold = child as Scaffold;
+    if (!scroll) {
+      return SizedBox(
+        width: width,
+        height: viewportHeight,
+        child: child,
+      );
+    }
+
+    final body = scaffold.body! as ListView;
+    final scrollableBody = ListView.custom(
+      childrenDelegate: body.childrenDelegate,
+      padding: body.padding,
+      physics: const NeverScrollableScrollPhysics(),
+      shrinkWrap: true,
+      primary: false,
+    );
+    return SizedBox(
+      width: width,
+      height: viewportHeight,
+      child: SingleChildScrollView(
+        child: Material(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: scaffold.appBar!.preferredSize.height,
+                child: scaffold.appBar,
+              ),
+              scrollableBody,
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

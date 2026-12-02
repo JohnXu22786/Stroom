@@ -16,9 +16,11 @@ import 'context_manager.dart'
         kToolOutputTruncatedSuffix,
         truncateByChars;
 import 'openai_protocol.dart';
+import 'responses_protocol.dart';
 
 export 'anthropic_protocol.dart' show AnthropicProtocol;
 export 'openai_protocol.dart' show OpenAIProtocol;
+export 'responses_protocol.dart' show ResponsesProtocol;
 
 // ============================================================================
 // ChatProtocol — 聊天协议抽象层
@@ -224,8 +226,8 @@ bool attachmentHasReadyPayload(Attachment att, {required int maxBytes}) {
 /// [AttachmentReadStatus.tooLarge] 占位。
 ///
 /// 非图片附件（音频/视频等）超过 [maxAttachmentBytes] 仍返回
-/// [AttachmentReadStatus.tooLarge]（无法无损压缩，且提前按 fileSize
-/// 拦截可避免读取超大文件）。
+/// [AttachmentReadStatus.tooLarge]（无法无损压缩；缓存分块解码，磁盘读取也
+/// 按实际字节数设限）。
 ///
 /// 读取失败返回 [AttachmentReadStatus.unreadable]。
 Future<AttachmentReadOutcome> readAttachmentBase64(
@@ -469,8 +471,8 @@ const List<String> textAttachmentExtensions = [
 ///
 /// 超过 [maxAttachmentBytes]（10MB）硬顶的返回"文件过大已跳过"占位
 /// ——与视频/音频/文档等其余附件类型一致：内容要么完整发送、要么
-/// 明确提示跳过，绝不静默截断。超限附件按 [fileSize] 在读取前拦截，
-/// 避免把超大文件整包读入内存（与 readAttachmentBase64 一致）。
+/// 明确提示跳过，绝不静默截断。读取按实际存储字节数设限，避免把
+/// 超大文件整包读入内存；缓存的 fileSize 元数据可能过期。
 /// 失败返回 null。
 Future<String?> readTextAttachmentContent(
   String fileName,
@@ -603,8 +605,7 @@ Future<Uint8List?> readRawAttachmentBytes(Attachment att) async {
 
 /// 渲染截断工具结果（发送给模型用）。
 ///
-/// 存储保留完整结果（50KB 字节内），只在**发送给模型时**截断——
-/// 与 opencode toModelMessages 的 toolOutputMaxChars 语义一致。
+/// 工具结果保留完整，只在**发送给模型时**按设置截断。
 ///
 /// [maxChars] 为**字符数**上限（用户配置的单位是字符，非 token/字节；
 /// 对齐 [AssistantSettings.maxToolOutputChars] 的语义）。
@@ -624,7 +625,7 @@ String truncateToolOutput(String text, {int? maxChars}) {
 
 /// 解析历史中单个工具结果的重建文本。
 ///
-/// - 已压缩（compactedAt）：占位符（opencode compacted 渲染语义，
+/// - 已压缩（compactedAt）：占位符（压缩结果占位语义，
 ///   数据仍保留，仅发送时替换）
 /// - 完成且有结果：原文（渲染截断，[maxChars] 语义同 [truncateToolOutput]）
 /// - 未完成/失败/结果缺失：中断占位（OpenAI/Anthropic 都要求
@@ -644,7 +645,7 @@ String rebuildToolResultText(ToolCallData tc, {int? maxChars}) {
 // ============================================================================
 
 abstract class ChatProtocol {
-  /// 协议名称：'openai' | 'anthropic'
+  /// 协议名称：'openai' | 'anthropic' | 'responses'
   String get name;
 
   /// 将中立历史构建为 API 请求消息。
@@ -691,9 +692,11 @@ abstract class ChatProtocol {
 
 /// 根据端点类型创建协议实例。
 ///
-/// [endpointType] 取值 'anthropic' 或 'openai'（默认）。
+/// [endpointType] 取值 'anthropic'、'responses' 或 'openai'（默认）。
 ChatProtocol createChatProtocol(String endpointType) {
-  return endpointType == 'anthropic' ? AnthropicProtocol() : OpenAIProtocol();
+  if (endpointType == 'anthropic') return const AnthropicProtocol();
+  if (endpointType == 'responses') return const ResponsesProtocol();
+  return const OpenAIProtocol();
 }
 
 /// 计算有效端点类型：模型覆盖 > 供应商 > 'openai'。

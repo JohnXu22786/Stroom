@@ -47,11 +47,12 @@ extension _ProviderSettingsPanelCustomParamsExt on _ProviderSettingsPanelState {
                     AppLocalizations.of(context)!
                         .providerOptionIndexLabel((j + 1).toString()),
                   ),
-                  hintText: AppLocalizations.of(context)!
-                      .providerOptionExampleHint('low, enabled, true, max'),
                   border: const OutlineInputBorder(),
                   isDense: true,
                 ),
+                constrainedHint: true,
+                hintText: AppLocalizations.of(context)!
+                    .providerOptionExampleHint('low, enabled, true, max'),
                 onChanged: (v) {
                   param.options[j] = v;
                   setState(() {});
@@ -167,46 +168,27 @@ extension _ProviderSettingsPanelCustomParamsExt on _ProviderSettingsPanelState {
 
   List<Widget> _buildCustomParamsSection(ColorScheme cs) {
     return [
-      if (MediaQuery.sizeOf(context).width < 800)
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              AppLocalizations.of(context)!.chatCustomParameters,
-              style: TextStyle(fontWeight: FontWeight.w600),
+      Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        children: [
+          ConstrainedText(
+            AppLocalizations.of(context)!.chatCustomParameters,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          TextButton.icon(
+            icon: const Icon(Icons.add, size: 18),
+            label: ConstrainedText(
+              AppLocalizations.of(context)!.providerAddCustomParam,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-            TextButton.icon(
-              icon: const Icon(Icons.add, size: 18),
-              label: ConstrainedText(
-                AppLocalizations.of(context)!.providerAddCustomParam,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              onPressed: _addCustomParam,
-            ),
-          ],
-        )
-      else
-        Row(
-          children: [
-            Flexible(
-              child: Text(
-                AppLocalizations.of(context)!.chatCustomParameters,
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-            ),
-            const SizedBox(width: 8),
-            TextButton.icon(
-              icon: const Icon(Icons.add, size: 18),
-              label: ConstrainedText(
-                AppLocalizations.of(context)!.providerAddCustomParam,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              onPressed: _addCustomParam,
-            ),
-          ],
-        ),
+            onPressed: _addCustomParam,
+          ),
+        ],
+      ),
       const SizedBox(height: 8),
       if (_customParams.isEmpty)
         Padding(
@@ -279,7 +261,7 @@ extension _ProviderSettingsPanelCustomParamsExt on _ProviderSettingsPanelState {
                           child: DropdownButton<String>(
                             dropdownColor: StroomMenuStyle.surface(context),
                             borderRadius: StroomMenuStyle.borderRadius,
-                            value: param.type,
+                            value: param.paramType.value,
                             isDense: true,
                             isExpanded: true,
                             items: ParamType.values

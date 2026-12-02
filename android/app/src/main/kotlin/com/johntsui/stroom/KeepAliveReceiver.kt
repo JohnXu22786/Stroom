@@ -19,8 +19,8 @@ import id.flutter.flutter_background_service.BackgroundService
  * Android (especially Chinese ROMs) may kill the app process even when a
  * foreground service is active. This receiver schedules a periodic
  * keep-alive alarm that, when fired, tries to restart the foreground
- * service. If the process is already running with the service active,
- * the alarm is a no-op.
+ * service if needed and always schedules the next check while keep-alive
+ * remains enabled.
  *
  * Scheduling strategy:
  * - Prefer an **exact** alarm ([AlarmManager.setExactAndAllowWhileIdle])
@@ -104,6 +104,7 @@ class KeepAliveReceiver : BroadcastReceiver() {
 
         // MainActivity 的 rearmKeepAlive 需要读取失败计数。
         const val KEY_KEEP_ALIVE_FAILURES = "flutter.keep_alive_failures"
+        private const val KEY_KEEP_ALIVE_START_PENDING = "keep_alive_start_pending"
 
         /**
          * Schedule the next keep-alive alarm (one-shot, self-rescheduling).
@@ -144,7 +145,7 @@ class KeepAliveReceiver : BroadcastReceiver() {
                 isStillActive = {
                     prefs.getBoolean(KEY_KEEP_ALIVE_ACTIVE, false) &&
                         prefs.getBoolean(KEY_SERVICE_ENABLED, false) &&
-                        prefs.getBoolean(KEY_WATCHDOG_ENABLED, true)
+                        prefs.getBoolean(KEY_WATCHDOG_ENABLED, false)
                 },
                 retryLater = { retry ->
                     if (!Handler(Looper.getMainLooper()).postDelayed(retry, SCHEDULE_RETRY_DELAY_MS)) {
@@ -168,7 +169,7 @@ class KeepAliveReceiver : BroadcastReceiver() {
                 isStillActive = {
                     prefs.getBoolean(KEY_KEEP_ALIVE_ACTIVE, false) &&
                         prefs.getBoolean(KEY_SERVICE_ENABLED, false) &&
-                        prefs.getBoolean(KEY_WATCHDOG_ENABLED, true)
+                        prefs.getBoolean(KEY_WATCHDOG_ENABLED, false)
                 },
                 retryLater = { retry ->
                     if (!Handler(Looper.getMainLooper()).postDelayed(retry, SCHEDULE_RETRY_DELAY_MS)) {
@@ -186,7 +187,7 @@ class KeepAliveReceiver : BroadcastReceiver() {
         fun scheduleFailedStopRecoveryAlarm(context: Context, intervalMs: Long): Boolean {
             val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             return scheduleFailedStopRecovery(
-                watchdogEnabled = prefs.getBoolean(KEY_WATCHDOG_ENABLED, true),
+                watchdogEnabled = prefs.getBoolean(KEY_WATCHDOG_ENABLED, false),
                 persistEnabledIntent = {
                     prefs.edit().putBoolean(KEY_SERVICE_ENABLED, true).commit()
                 },
@@ -349,6 +350,10 @@ class KeepAliveReceiver : BroadcastReceiver() {
             // Persist cancellation before removing alarms so already-queued
             // deliveries cannot claim the old generation and rearm the watchdog.
             markActive(context, false)
+            context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_KEEP_ALIVE_START_PENDING, false)
+                .apply()
             cancelScheduledAlarms(context)
         }
 
@@ -364,16 +369,12 @@ class KeepAliveReceiver : BroadcastReceiver() {
 
         private fun cancelAlarmIntent(context: Context, action: String, requestCode: Int) {
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE
-            } else {
-                PendingIntent.FLAG_NO_CREATE
-            }
-            val pendingIntent = createPendingIntent(context, flags, action, requestCode)
-            if (pendingIntent != null) {
-                alarmManager.cancel(pendingIntent)
-                pendingIntent.cancel()
-            }
+            val pendingIntent = findExistingPendingIntent(context, action, requestCode)
+            cancelExistingAlarm(
+                pendingIntent = pendingIntent,
+                cancelAlarm = alarmManager::cancel,
+                cancelPendingIntent = PendingIntent::cancel,
+            )
         }
 
         private fun nextAlarmGeneration(context: Context): Long? {
@@ -397,6 +398,7 @@ class KeepAliveReceiver : BroadcastReceiver() {
             context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .putInt(KEY_KEEP_ALIVE_FAILURES, 0)
+                .putBoolean(KEY_KEEP_ALIVE_START_PENDING, false)
                 .apply()
         }
 
@@ -422,7 +424,7 @@ class KeepAliveReceiver : BroadcastReceiver() {
             return synchronized(ALARM_GENERATION_LOCK) {
                 val keepAliveActive = prefs.getBoolean(KEY_KEEP_ALIVE_ACTIVE, false) &&
                     prefs.getBoolean(KEY_SERVICE_ENABLED, false) &&
-                    prefs.getBoolean(KEY_WATCHDOG_ENABLED, true)
+                    prefs.getBoolean(KEY_WATCHDOG_ENABLED, false)
                 val currentGeneration = prefs.getLong(KEY_KEEP_ALIVE_ALARM_GENERATION, 0L)
                 val scheduledGeneration = if (intent.hasExtra(EXTRA_KEEP_ALIVE_ALARM_GENERATION)) {
                     intent.getLongExtra(EXTRA_KEEP_ALIVE_ALARM_GENERATION, currentGeneration)
@@ -458,6 +460,22 @@ class KeepAliveReceiver : BroadcastReceiver() {
                 PendingIntent.FLAG_IMMUTABLE or extraFlags
             } else {
                 extraFlags
+            }
+            return PendingIntent.getBroadcast(context, requestCode, intent, flags)
+        }
+
+        private fun findExistingPendingIntent(
+            context: Context,
+            action: String,
+            requestCode: Int,
+        ): PendingIntent? {
+            val intent = Intent(context, KeepAliveReceiver::class.java).apply {
+                this.action = action
+            }
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE
+            } else {
+                PendingIntent.FLAG_NO_CREATE
             }
             return PendingIntent.getBroadcast(context, requestCode, intent, flags)
         }
@@ -503,7 +521,7 @@ class KeepAliveReceiver : BroadcastReceiver() {
                 val serviceEnabled = prefs.getBoolean(KEY_SERVICE_ENABLED, false)
                 // 看门狗开关同样必须检查：用户关闭开关后若取消调用
                 // 未送达（进程被杀/超时），这里兜底取消闹钟。
-                val watchdogEnabled = prefs.getBoolean(KEY_WATCHDOG_ENABLED, true)
+                val watchdogEnabled = prefs.getBoolean(KEY_WATCHDOG_ENABLED, false)
                 if (prefs.getBoolean(KEY_KEEP_ALIVE_ACTIVE, false) &&
                     serviceEnabled && watchdogEnabled
                 ) {
@@ -529,7 +547,7 @@ class KeepAliveReceiver : BroadcastReceiver() {
                 // 看门狗开关同样是禁用条件：关闭开关后若取消调用未送达
                 // （进程被杀/超时），残留闹钟触发时必须在此兜底取消，
                 // 否则看门狗会永久运行且每次触发都自我续期。
-                val watchdogEnabled = prefs.getBoolean(KEY_WATCHDOG_ENABLED, true)
+                val watchdogEnabled = prefs.getBoolean(KEY_WATCHDOG_ENABLED, false)
                 if (!keepAliveActive || !serviceEnabled || !watchdogEnabled) {
                     // 用户已明确停止后台服务/关闭看门狗：取消闹钟，绝不复活服务。
                     Log.i(TAG, "Keep-alive alarm fired but service/watchdog disabled — cancelling watchdog")
@@ -563,16 +581,21 @@ class KeepAliveReceiver : BroadcastReceiver() {
                 val claimedGeneration = prefs.getLong(KEY_KEEP_ALIVE_ALARM_GENERATION, 0L)
                 // Preserve any still-pending paired alarm until a replacement
                 // succeeds; its generation token is updated during scheduling.
-                if (!prefs.getBoolean(KEY_KEEP_ALIVE_ACTIVE, false) ||
-                    !prefs.getBoolean(KEY_SERVICE_ENABLED, false) ||
-                    !prefs.getBoolean(KEY_WATCHDOG_ENABLED, true)
-                ) {
+                val serviceRunning = isServiceRunning(context)
+                val deliveryPlan = keepAliveAlarmDeliveryPlan(
+                    serviceRunning = serviceRunning,
+                    keepAliveActive = prefs.getBoolean(KEY_KEEP_ALIVE_ACTIVE, false),
+                    serviceEnabled = prefs.getBoolean(KEY_SERVICE_ENABLED, false),
+                    watchdogEnabled = prefs.getBoolean(KEY_WATCHDOG_ENABLED, false),
+                )
+                if (!deliveryPlan.shouldScheduleNextAlarm) {
                     cancelAlarm(context)
                     return
                 }
 
-                var startSucceeded = true
-                if (!isServiceRunning(context)) {
+                val startWasPending = prefs.getBoolean(KEY_KEEP_ALIVE_START_PENDING, false)
+                var startRequestFailed = false
+                if (deliveryPlan.shouldStartService) {
                     try {
                         // 进程被系统杀掉后，这里会冷启动进程并重建前台服务；
                         // 插件会重新初始化 Flutter engine 并恢复后台任务。
@@ -589,43 +612,35 @@ class KeepAliveReceiver : BroadcastReceiver() {
                         // 或 Android 15+ dataSync 6 小时/24 小时上限耗尽：
                         // 属于瞬时/上限失败 —— 用户授予电池优化豁免、冷启动
                         // 恢复或下一个周期会重新尝试。记录失败次数。
-                        startSucceeded = false
+                        startRequestFailed = true
                         Log.e(TAG, "Failed to start foreground service via keep-alive", e)
                     }
                 }
 
-                if (startSucceeded) {
-                    // 成功（服务已在运行或已启动）：重置连续失败计数。
-                    prefs.edit().putInt(KEY_KEEP_ALIVE_FAILURES, 0).apply()
+                val startState = keepAliveStartStateAfterAlarm(
+                    serviceRunning = serviceRunning,
+                    startWasPending = startWasPending,
+                    startRequestFailed = startRequestFailed,
+                    failures = prefs.getInt(KEY_KEEP_ALIVE_FAILURES, 0),
+                    maxFailures = MAX_CONSECUTIVE_FAILURES,
+                )
+                prefs.edit()
+                    .putInt(KEY_KEEP_ALIVE_FAILURES, startState.failures)
+                    .putBoolean(KEY_KEEP_ALIVE_START_PENDING, startState.startPending)
+                    .apply()
+                if (startState.failures >= MAX_CONSECUTIVE_FAILURES && !serviceRunning) {
+                    Log.w(
+                        TAG,
+                        "Keep-alive start failed ${startState.failures} times consecutively — " +
+                            "backing off to ${FAILURE_BACKOFF_INTERVAL_MS / 60000}min interval"
+                    )
+                }
+                if (deliveryPlan.shouldScheduleNextAlarm) {
                     scheduleReceiverAlarm(
                         context,
-                        KEEP_ALIVE_INTERVAL_MS,
+                        startState.nextIntervalMs,
                         generationToReuse = claimedGeneration,
                     )
-                } else {
-                    // 连续失败达到阈值后进入退避周期，避免看门狗持续
-                    // 唤醒设备做无效尝试。计数封顶，避免无限增长。
-                    val failures = (prefs.getInt(KEY_KEEP_ALIVE_FAILURES, 0) + 1)
-                        .coerceAtMost(MAX_CONSECUTIVE_FAILURES + 1)
-                    prefs.edit().putInt(KEY_KEEP_ALIVE_FAILURES, failures).apply()
-                    if (failures >= MAX_CONSECUTIVE_FAILURES) {
-                        Log.w(
-                            TAG,
-                            "Keep-alive start failed $failures times consecutively — " +
-                                "backing off to ${FAILURE_BACKOFF_INTERVAL_MS / 60000}min interval"
-                        )
-                        scheduleReceiverAlarm(
-                            context,
-                            FAILURE_BACKOFF_INTERVAL_MS,
-                            generationToReuse = claimedGeneration,
-                        )
-                    } else {
-                        scheduleReceiverAlarm(
-                            context,
-                            KEEP_ALIVE_INTERVAL_MS,
-                            generationToReuse = claimedGeneration,
-                        )
-                    }
                 }
             }
         }
@@ -648,7 +663,7 @@ class KeepAliveReceiver : BroadcastReceiver() {
         val isStillActive = {
             prefs.getBoolean(KEY_KEEP_ALIVE_ACTIVE, false) &&
                 prefs.getBoolean(KEY_SERVICE_ENABLED, false) &&
-                prefs.getBoolean(KEY_WATCHDOG_ENABLED, true) &&
+                prefs.getBoolean(KEY_WATCHDOG_ENABLED, false) &&
                 (generationToReuse == null ||
                     prefs.getLong(KEY_KEEP_ALIVE_ALARM_GENERATION, 0L) == generationToReuse)
         }

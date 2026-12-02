@@ -164,6 +164,7 @@ class AnkiDroidPage extends ConsumerWidget {
   void _showCreateDeckDialog(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final c = TextEditingController();
+    final hintStates = WidgetStatesController();
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -204,7 +205,12 @@ class AnkiDroidPage extends ConsumerWidget {
           ),
         ],
       ),
-    );
+    ).whenComplete(() {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        c.dispose();
+        hintStates.dispose();
+      });
+    });
   }
 
   void _showRenameDialog(
@@ -311,6 +317,7 @@ class AnkiDroidPage extends ConsumerWidget {
     final fc = TextEditingController();
     final bc = TextEditingController();
     final tc = TextEditingController();
+    final tagsHintStates = WidgetStatesController();
     int selectedModelId = 1;
 
     // Load models synchronously from the last known value.
@@ -453,7 +460,14 @@ class AnkiDroidPage extends ConsumerWidget {
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        fc.dispose();
+        bc.dispose();
+        tc.dispose();
+        tagsHintStates.dispose();
+      });
+    });
   }
 }
 
@@ -669,6 +683,10 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
   Note? _note;
   bool _showAnswer = false;
   bool _studying = true;
+  bool _initialLoadComplete = false;
+  Object? _initialLoadError;
+  bool _answering = false;
+  bool _currentAnswered = false;
   bool _whiteboardOn = false;
   final List<_DrawingStroke> _strokes = [];
   Color _penColor = Colors.orange;
@@ -677,33 +695,119 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _load().catchError((Object _) {});
+    });
   }
 
   Future<void> _load() async {
-    final card = await ref.read(ankiActionsProvider).getNextCard(widget.deckId);
-    Note? note;
-    if (card != null) {
-      try {
-        final dao = ref.read(ankiNoteDaoProvider).requireValue;
-        note = await dao.get(card.note_id);
-      } catch (_) {}
+    final isInitialLoad = !_initialLoadComplete;
+    try {
+      final previousCardId = _current?.id;
+      final previousCardAnswered = _currentAnswered;
+      final card =
+          await ref.read(ankiActionsProvider).getNextCard(widget.deckId);
+      Note? note;
+      if (card != null) {
+        try {
+          final dao = ref.read(ankiNoteDaoProvider).requireValue;
+          note = await dao.get(card.note_id);
+        } catch (_) {}
+      }
+      if (mounted) {
+        setState(() {
+          _current = card;
+          _note = note;
+          _showAnswer = false;
+          _studying = card != null;
+          _initialLoadComplete = true;
+          _initialLoadError = null;
+          _currentAnswered = previousCardAnswered && card?.id == previousCardId;
+        });
+      }
+    } catch (error) {
+      if (mounted && isInitialLoad) {
+        setState(() {
+          _initialLoadComplete = true;
+          _initialLoadError = error;
+        });
+      }
+      rethrow;
     }
-    if (mounted)
-      setState(() {
-        _current = card;
-        _note = note;
-        _showAnswer = false;
-        _studying = card != null;
-      });
   }
 
   Future<void> _answer(int rating) async {
-    if (_current == null) return;
-    await ref
-        .read(ankiActionsProvider)
-        .answerCard(_current!.id, rating, duration: 3);
-    await _load();
+    if (_current == null || _answering || _currentAnswered) return;
+    final answeredCardId = _current!.id;
+    setState(() => _answering = true);
+    var answerSaved = false;
+    try {
+      await ref
+          .read(ankiActionsProvider)
+          .answerCard(answeredCardId, rating, duration: 3);
+      answerSaved = true;
+      if (!mounted) return;
+      setState(() => _currentAnswered = true);
+      await _load();
+    } catch (error) {
+      if (!mounted) return;
+      if (!answerSaved) {
+        setState(() => _currentAnswered = true);
+        try {
+          await _load();
+        } catch (loadError) {
+          if (!mounted) return;
+          _showRetryLoadError(loadError);
+          return;
+        }
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.toString()),
+            action: _current?.id == answeredCardId
+                ? SnackBarAction(
+                    label: AppLocalizations.of(context)!.ankiBack,
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  )
+                : null,
+          ),
+        );
+        return;
+      }
+      _showRetryLoadError(error);
+    } finally {
+      if (mounted) setState(() => _answering = false);
+    }
+  }
+
+  void _showRetryLoadError(Object error) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error.toString()),
+        action: SnackBarAction(
+          label: AppLocalizations.of(context)!.actionRetry,
+          onPressed: () => _retryLoad(),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _retryLoad() async {
+    if (_answering) return;
+    final retryingInitialLoad = _initialLoadError != null;
+    setState(() => _answering = true);
+    try {
+      await _load();
+    } catch (error) {
+      if (!mounted) return;
+      if (retryingInitialLoad) {
+        setState(() => _initialLoadError = error);
+      } else {
+        _showRetryLoadError(error);
+      }
+    } finally {
+      if (mounted) setState(() => _answering = false);
+    }
   }
 
   String _frontText(String noCardContent) {
@@ -1009,7 +1113,8 @@ class _RatingBtn extends StatelessWidget {
   final String label;
   final Color color;
   final VoidCallback onTap;
-  const _RatingBtn(this.label, this.color, this.onTap);
+  final bool enabled;
+  const _RatingBtn(this.label, this.color, this.onTap, {this.enabled = true});
   @override
   Widget build(BuildContext context) {
     return SizedBox(

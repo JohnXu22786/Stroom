@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart' show kPrimaryButton;
 import 'package:flutter/material.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
+import 'package:stroom/widgets/constrained_text.dart';
 
 // ============================================================================
 // LabeledTextField — label + description + text field.
@@ -18,6 +19,8 @@ class LabeledTextField extends StatefulWidget {
   final TextInputType keyboardType;
   final int? maxLines;
   final List<String>? suggestions;
+  final bool constrainedHint;
+  final MaterialStatesController? hintStatesController;
 
   const LabeledTextField({
     super.key,
@@ -29,6 +32,8 @@ class LabeledTextField extends StatefulWidget {
     this.keyboardType = TextInputType.text,
     this.maxLines,
     this.suggestions,
+    this.constrainedHint = false,
+    this.hintStatesController,
   });
 
   @override
@@ -37,6 +42,7 @@ class LabeledTextField extends StatefulWidget {
 
 class _LabeledTextFieldState extends State<LabeledTextField>
     with WidgetsBindingObserver {
+  final MaterialStatesController _ownedHintStates = MaterialStatesController();
   final FocusNode _focusNode = FocusNode();
   final LayerLink _layerLink = LayerLink();
   final GlobalKey _popupKey = GlobalKey();
@@ -53,6 +59,9 @@ class _LabeledTextFieldState extends State<LabeledTextField>
 
   bool get _hasSuggestions =>
       widget.suggestions != null && widget.suggestions!.isNotEmpty;
+
+  MaterialStatesController get _hintStates =>
+      widget.hintStatesController ?? _ownedHintStates;
 
   /// Suggestions filtered by the current input; empty input shows all.
   List<String> get _filteredSuggestions {
@@ -92,6 +101,7 @@ class _LabeledTextFieldState extends State<LabeledTextField>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _focusNode.dispose();
+    _ownedHintStates.dispose();
     widget.controller.removeListener(_handleTextChange);
     _removeOverlay();
     super.dispose();
@@ -269,18 +279,41 @@ class _LabeledTextFieldState extends State<LabeledTextField>
                     if (e.buttons & kPrimaryButton != 0) _showOverlay();
                   }
                 : null,
-            child: TextField(
-              controller: widget.controller,
-              focusNode: _focusNode,
-              // 无备选值的字段不接管 onTapOutside，保持默认失焦行为。
-              onTapOutside: _hasSuggestions ? _handleTapOutside : null,
-              decoration: InputDecoration(
-                hintText: widget.hintText,
-                border: const OutlineInputBorder(),
-              ),
-              keyboardType: widget.keyboardType,
-              maxLines: widget.maxLines,
-            ),
+            child: widget.constrainedHint && widget.hintText != null
+                ? Semantics(
+                    hint: widget.hintText,
+                    child: TextField(
+                      controller: widget.controller,
+                      focusNode: _focusNode,
+                      statesController: _hintStates,
+                      // 无备选值的字段不接管 onTapOutside，保持默认失焦行为。
+                      onTapOutside: _hasSuggestions ? _handleTapOutside : null,
+                      decoration: InputDecoration(
+                        hint: ExcludeSemantics(
+                          child: ConstrainedInputHint(
+                            widget.hintText!,
+                            statesController: _hintStates,
+                            maxLines: widget.maxLines ?? 1,
+                          ),
+                        ),
+                        border: const OutlineInputBorder(),
+                      ),
+                      keyboardType: widget.keyboardType,
+                      maxLines: widget.maxLines,
+                    ),
+                  )
+                : TextField(
+                    controller: widget.controller,
+                    focusNode: _focusNode,
+                    // 无备选值的字段不接管 onTapOutside，保持默认失焦行为。
+                    onTapOutside: _hasSuggestions ? _handleTapOutside : null,
+                    decoration: InputDecoration(
+                      hintText: widget.hintText,
+                      border: const OutlineInputBorder(),
+                    ),
+                    keyboardType: widget.keyboardType,
+                    maxLines: widget.maxLines,
+                  ),
           ),
         ),
       ],
@@ -301,6 +334,8 @@ class SyncedValueField extends StatefulWidget {
   final ValueChanged<String> onChanged;
   final InputDecoration decoration;
   final bool readOnly;
+  final bool constrainedHint;
+  final String? hintText;
 
   const SyncedValueField({
     super.key,
@@ -308,6 +343,8 @@ class SyncedValueField extends StatefulWidget {
     required this.onChanged,
     required this.decoration,
     this.readOnly = false,
+    this.constrainedHint = false,
+    this.hintText,
   });
 
   @override
@@ -317,6 +354,7 @@ class SyncedValueField extends StatefulWidget {
 class _SyncedValueFieldState extends State<SyncedValueField> {
   late final TextEditingController _controller =
       TextEditingController(text: widget.value);
+  final MaterialStatesController _hintStates = MaterialStatesController();
 
   @override
   void didUpdateWidget(SyncedValueField oldWidget) {
@@ -330,17 +368,38 @@ class _SyncedValueFieldState extends State<SyncedValueField> {
   @override
   void dispose() {
     _controller.dispose();
+    _hintStates.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return TextFormField(
+    final hintText = widget.hintText;
+    final decoration = widget.constrainedHint && hintText != null
+        ? InputDecoration(
+            label: widget.decoration.label,
+            labelText: widget.decoration.labelText,
+            border: widget.decoration.border,
+            isDense: widget.decoration.isDense,
+            contentPadding: widget.decoration.contentPadding,
+            hint: ExcludeSemantics(
+              child: ConstrainedInputHint(
+                hintText,
+                statesController: _hintStates,
+              ),
+            ),
+          )
+        : widget.decoration;
+    final field = TextFormField(
       controller: _controller,
       readOnly: widget.readOnly,
-      decoration: widget.decoration,
+      statesController: widget.constrainedHint ? _hintStates : null,
+      decoration: decoration,
       onChanged: widget.onChanged,
     );
+    return widget.constrainedHint && hintText != null
+        ? Semantics(hint: hintText, child: field)
+        : field;
   }
 }
 
@@ -440,7 +499,7 @@ class LlmToggleSlider extends StatelessWidget {
 // LlmToggleTextField — text field with toggle switch
 // ============================================================================
 
-class LlmToggleTextField extends StatelessWidget {
+class LlmToggleTextField extends StatefulWidget {
   final String label;
   final String? description;
   final bool enabled;
@@ -449,6 +508,8 @@ class LlmToggleTextField extends StatelessWidget {
   final String? hintText;
   final bool required;
   final TextInputType keyboardType;
+  final bool constrainedHint;
+  final MaterialStatesController? hintStatesController;
 
   const LlmToggleTextField({
     super.key,
@@ -460,10 +521,36 @@ class LlmToggleTextField extends StatelessWidget {
     this.hintText,
     this.required = false,
     this.keyboardType = TextInputType.text,
+    this.constrainedHint = false,
+    this.hintStatesController,
   });
 
   @override
+  State<LlmToggleTextField> createState() => _LlmToggleTextFieldState();
+}
+
+class _LlmToggleTextFieldState extends State<LlmToggleTextField> {
+  final MaterialStatesController _ownedHintStates = MaterialStatesController();
+
+  MaterialStatesController get _hintStates =>
+      widget.hintStatesController ?? _ownedHintStates;
+
+  @override
+  void dispose() {
+    _ownedHintStates.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final hint = widget.constrainedHint && widget.hintText != null
+        ? ExcludeSemantics(
+            child: ConstrainedInputHint(
+              widget.hintText!,
+              statesController: _hintStates,
+            ),
+          )
+        : null;
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -474,36 +561,49 @@ class LlmToggleTextField extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text('$label${required ? ' *' : ''}',
-                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  child: Text(
+                    '${widget.label}${widget.required ? ' *' : ''}',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                 ),
-                Switch(
-                  value: enabled,
-                  onChanged: onToggle,
-                ),
+                Switch(value: widget.enabled, onChanged: widget.onToggle),
               ],
             ),
-            if (description != null)
+            if (widget.description != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
-                  description!,
+                  widget.description!,
                   style: TextStyle(
                     fontSize: 11,
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
-            if (enabled)
-              TextField(
-                controller: controller,
-                decoration: InputDecoration(
-                  hintText: hintText,
-                  border: const OutlineInputBorder(),
-                  isDense: true,
-                ),
-                keyboardType: keyboardType,
-              ),
+            if (widget.enabled)
+              widget.constrainedHint && widget.hintText != null
+                  ? Semantics(
+                      hint: widget.hintText,
+                      child: TextField(
+                        controller: widget.controller,
+                        statesController: _hintStates,
+                        decoration: InputDecoration(
+                          hint: hint,
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                        keyboardType: widget.keyboardType,
+                      ),
+                    )
+                  : TextField(
+                      controller: widget.controller,
+                      decoration: InputDecoration(
+                        hintText: widget.hintText,
+                        border: const OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      keyboardType: widget.keyboardType,
+                    ),
           ],
         ),
       ),

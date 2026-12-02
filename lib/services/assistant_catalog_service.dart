@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
+import 'assistant_catalog_transport.dart';
 import '../models/remote_assistant_catalog.dart';
 
 const String kDefaultAssistantCatalogUrl = String.fromEnvironment(
@@ -31,10 +33,23 @@ class DownloadedRemoteAssistant {
 /// Fetches Stroom catalogs and assistant definitions. It intentionally accepts
 /// only HTTPS and keeps catalog entries on the catalog's origin.
 class AssistantCatalogService {
-  AssistantCatalogService({http.Client? client})
-      : _client = client ?? http.Client();
+  AssistantCatalogService()
+      : _addressLookup = null,
+        _client = createAssistantCatalogClient(
+          lookup: lookupAssistantCatalogAddresses,
+          isBlockedAddress: _isLocalHost,
+        );
+
+  /// Creates a service with test transports; production callers should use the
+  /// guarded default constructor.
+  AssistantCatalogService.testing({
+    required http.Client client,
+    required AssistantCatalogAddressLookup addressLookup,
+  })  : _client = client,
+        _addressLookup = addressLookup;
 
   final http.Client _client;
+  final AssistantCatalogAddressLookup? _addressLookup;
 
   void close() => _client.close();
 
@@ -64,7 +79,8 @@ class AssistantCatalogService {
     final actualHash = sha256.convert(bytes).toString();
     if (actualHash != entry.sha256) {
       throw const FormatException(
-          'Assistant file SHA-256 does not match catalog.');
+        'Assistant file SHA-256 does not match catalog.',
+      );
     }
     final source = utf8.decode(bytes, allowMalformed: false);
     final definition = RemoteAssistantDefinition.parse(
@@ -132,6 +148,40 @@ class AssistantCatalogService {
     return bytes.takeBytes();
   }
 
+  Future<List<int>> _readBoundedBody(Stream<List<int>> stream) async {
+    final iterator = StreamIterator<List<int>>(stream);
+    final bytes = BytesBuilder(copy: false);
+    var length = 0;
+    var streamCompleted = false;
+    try {
+      while (await iterator.moveNext()) {
+        final chunk = iterator.current;
+        if (chunk.length > _maxCatalogBytes - length) {
+          throw const FormatException(
+            'Remote assistant files may not exceed 1 MiB.',
+          );
+        }
+        bytes.add(chunk);
+        length += chunk.length;
+      }
+      streamCompleted = true;
+      return bytes.takeBytes();
+    } finally {
+      if (!streamCompleted) await iterator.cancel();
+    }
+  }
+
+  Future<void> _cancelBody(Stream<List<int>> stream) async {
+    await stream.listen((_) {}, onError: (_) {}).cancel();
+  }
+
+  static bool _isRedirect(int statusCode) =>
+      statusCode == 301 ||
+      statusCode == 302 ||
+      statusCode == 303 ||
+      statusCode == 307 ||
+      statusCode == 308;
+
   static Uri _validateHttpsUri(String value) {
     final uri = Uri.tryParse(value.trim());
     if (uri == null ||
@@ -140,13 +190,17 @@ class AssistantCatalogService {
         uri.userInfo.isNotEmpty ||
         _isLocalHost(uri.host)) {
       throw const FormatException(
-          'Assistant URLs must be absolute HTTPS URLs.');
+        'Assistant URLs must be absolute HTTPS URLs.',
+      );
     }
     return uri;
   }
 
   static bool _isLocalHost(String rawHost) {
-    final host = rawHost.toLowerCase().replaceAll('[', '').replaceAll(']', '');
+    var host = rawHost.toLowerCase().replaceAll('[', '').replaceAll(']', '');
+    if (host.endsWith('.')) {
+      host = host.substring(0, host.length - 1);
+    }
     if (host == 'localhost' ||
         host.endsWith('.localhost') ||
         host.endsWith('.local') ||
@@ -294,7 +348,8 @@ class AssistantCatalogService {
       return kRemoteAssistantMarkdownFormat;
     }
     throw const FormatException(
-        'URL must point to a .json, .yaml, .yml, or .md file.');
+      'URL must point to a .json, .yaml, .yml, or .md file.',
+    );
   }
 
   static void _validateCatalogMatch(
@@ -307,7 +362,8 @@ class AssistantCatalogService {
         entry.description != definition.description ||
         entry.emoji != definition.emoji) {
       throw const FormatException(
-          'Catalog metadata does not match assistant file.');
+        'Catalog metadata does not match assistant file.',
+      );
     }
   }
 }

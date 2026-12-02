@@ -311,7 +311,7 @@ class ConnectivityTestService {
     return ConnectivityTestResult(
       succeeded: succeeded,
       summary: summary,
-      details: visibleDetails,
+      details: details,
       elapsed: stopwatch.elapsed,
     );
   }

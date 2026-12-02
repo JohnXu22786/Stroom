@@ -8,6 +8,84 @@ void main() {
     TodoToolService.reset();
   });
 
+  group('TodoToolService - conversation scoping', () {
+    test('isolates session lists and preserves replacement', () async {
+      const locale = Locale('en', 'US');
+      await Future.wait([
+        TodoToolService.handleTodo(
+          {
+            'todos': [
+              {
+                'content': 'Conversation A task',
+                'status': 'pending',
+                'priority': 'high',
+              },
+            ],
+          },
+          locale: locale,
+          sessionId: 'conversation-a',
+        ),
+        TodoToolService.handleTodo(
+          {
+            'todos': [
+              {
+                'content': 'Conversation B task',
+                'status': 'in_progress',
+                'priority': 'medium',
+              },
+            ],
+          },
+          locale: locale,
+          sessionId: 'conversation-b',
+        ),
+      ]);
+
+      final reads = await Future.wait([
+        TodoToolService.handleTodo(
+          {},
+          locale: locale,
+          sessionId: 'conversation-a',
+        ),
+        TodoToolService.handleTodo(
+          {},
+          locale: locale,
+          sessionId: 'conversation-b',
+        ),
+      ]);
+      expect(reads[0], contains('Conversation A task'));
+      expect(reads[0], isNot(contains('Conversation B task')));
+      expect(reads[1], contains('Conversation B task'));
+      expect(reads[1], isNot(contains('Conversation A task')));
+
+      await TodoToolService.handleTodo(
+        {
+          'todos': [
+            {
+              'content': 'Replacement in A',
+              'status': 'completed',
+              'priority': 'low',
+            },
+          ],
+        },
+        locale: locale,
+        sessionId: 'conversation-a',
+      );
+      final aReplacement = await TodoToolService.handleTodo(
+        {},
+        locale: locale,
+        sessionId: 'conversation-a',
+      );
+      final bAfterReplacement = await TodoToolService.handleTodo(
+        {},
+        locale: locale,
+        sessionId: 'conversation-b',
+      );
+      expect(aReplacement, contains('Replacement in A'));
+      expect(aReplacement, isNot(contains('Conversation A task')));
+      expect(bAfterReplacement, contains('Conversation B task'));
+    });
+  });
+
   group('TodoToolService - tool definitions', () {
     test('exposes a single todowrite tool (read/write merged)', () {
       expect(TodoToolService.toolDefinitions, hasLength(1));
@@ -153,6 +231,154 @@ void main() {
     });
 
     test(
+        'preserves the previous list when replacement contains an invalid field',
+        () async {
+      await TodoToolService.handleTodoWrite({
+        'todos': [
+          {'content': 'Existing task', 'status': 'pending', 'priority': 'high'},
+        ],
+      }, locale: const Locale('en', 'US'));
+
+      final result = await TodoToolService.handleTodoWrite({
+        'todos': [
+          {
+            'content': 'Partial replacement',
+            'status': 'pending',
+            'priority': 'medium',
+          },
+          {'content': 'Invalid task', 'status': 42, 'priority': 'low'},
+        ],
+      }, locale: const Locale('en', 'US'));
+
+      expect(result, contains('todos[1].status'));
+      expect(result, contains('pending, in_progress, completed, cancelled'));
+      final readResult = await TodoToolService.handleTodoRead(
+        {},
+        locale: const Locale('en', 'US'),
+      );
+      expect(readResult, contains('Existing task'));
+      expect(readResult, isNot(contains('Partial replacement')));
+    });
+
+    test('rejects each missing required field without replacing the list',
+        () async {
+      await TodoToolService.handleTodoWrite({
+        'todos': [
+          {'content': 'Existing task', 'status': 'pending', 'priority': 'high'},
+        ],
+      }, locale: const Locale('en', 'US'));
+
+      for (final testCase in [
+        (field: 'content', item: {'status': 'pending', 'priority': 'high'}),
+        (field: 'status', item: {'content': 'No status', 'priority': 'high'}),
+        (
+          field: 'priority',
+          item: {'content': 'No priority', 'status': 'pending'}
+        ),
+      ]) {
+        final result = await TodoToolService.handleTodoWrite(
+          {
+            'todos': [testCase.item]
+          },
+          locale: const Locale('en', 'US'),
+        );
+        expect(result, contains('todos[0].${testCase.field} is required'));
+
+        final readResult = await TodoToolService.handleTodoRead(
+          {},
+          locale: const Locale('en', 'US'),
+        );
+        expect(readResult, contains('Existing task'));
+        expect(readResult, isNot(contains('No status')));
+        expect(readResult, isNot(contains('No priority')));
+      }
+    });
+
+    test('rejects wrong field types without replacing the list', () async {
+      await TodoToolService.handleTodoWrite({
+        'todos': [
+          {'content': 'Existing task', 'status': 'pending', 'priority': 'high'},
+        ],
+      }, locale: const Locale('en', 'US'));
+
+      for (final field in ['content', 'status', 'priority']) {
+        final item = <String, dynamic>{
+          'content': 'Replacement',
+          'status': 'pending',
+          'priority': 'high',
+        };
+        item[field] = 7;
+        final result = await TodoToolService.handleTodoWrite({
+          'todos': [item],
+        }, locale: const Locale('en', 'US'));
+
+        expect(result, contains('todos[0].$field'));
+        expect(result,
+            anyOf(contains('must be a string'), contains('must be one of')));
+        final readResult = await TodoToolService.handleTodoRead(
+          {},
+          locale: const Locale('en', 'US'),
+        );
+        expect(readResult, contains('Existing task'));
+        expect(readResult, isNot(contains('Replacement')));
+      }
+    });
+
+    test('rejects unsupported priority without replacing the list', () async {
+      await TodoToolService.handleTodoWrite({
+        'todos': [
+          {'content': 'Existing task', 'status': 'pending', 'priority': 'high'},
+        ],
+      }, locale: const Locale('en', 'US'));
+
+      final result = await TodoToolService.handleTodoWrite({
+        'todos': [
+          {'content': 'Replacement', 'status': 'pending', 'priority': 'urgent'},
+        ],
+      }, locale: const Locale('en', 'US'));
+
+      expect(result, contains('todos[0].priority'));
+      expect(result, contains('high, medium, low'));
+      final readResult = await TodoToolService.handleTodoRead(
+        {},
+        locale: const Locale('en', 'US'),
+      );
+      expect(readResult, contains('Existing task'));
+      expect(readResult, isNot(contains('Replacement')));
+    });
+
+    test('replaces the previous list after validating a valid replacement',
+        () async {
+      await TodoToolService.handleTodoWrite({
+        'todos': [
+          {
+            'content': 'Existing task',
+            'status': 'pending',
+            'priority': 'medium',
+          },
+        ],
+      }, locale: const Locale('en', 'US'));
+
+      final result = await TodoToolService.handleTodoWrite({
+        'todos': [
+          {
+            'content': 'Replacement task',
+            'status': 'in_progress',
+            'priority': 'medium',
+          },
+        ],
+      }, locale: const Locale('en', 'US'));
+
+      expect(result, contains('Active todo items: 1'));
+      final readResult = await TodoToolService.handleTodoRead(
+        {},
+        locale: const Locale('en', 'US'),
+      );
+      expect(readResult, contains('Replacement task'));
+      expect(readResult, isNot(contains('Existing task')));
+    });
+
+    test(
         'returns formatted response with active count excluding completed and cancelled',
         () async {
       final result = await TodoToolService.handleTodoWrite({
@@ -182,13 +408,14 @@ void main() {
       expect(result, contains('Cancelled task')); // still in the list
     });
 
-    test('handles missing optional fields gracefully', () async {
-      // Missing required fields should not crash
+    test('accepts an empty content string when all fields are present',
+        () async {
       final result = await TodoToolService.handleTodoWrite({
         'todos': [
           {
-            'content': 'Task with defaults',
-            // status and priority missing
+            'content': '',
+            'status': 'pending',
+            'priority': 'medium',
           },
         ],
       }, locale: const Locale('en', 'US'));
@@ -198,7 +425,7 @@ void main() {
         {},
         locale: const Locale('en', 'US'),
       );
-      expect(readResult, contains('Task with defaults'));
+      expect(readResult, contains('"content":""'));
     });
   });
 
@@ -233,7 +460,11 @@ void main() {
       final englishWrite = await TodoToolService.handleTodoWrite(
         {
           'todos': [
-            {'content': 'Keep this text', 'status': 'pending'},
+            {
+              'content': 'Keep this text',
+              'status': 'pending',
+              'priority': 'medium',
+            },
           ],
         },
         locale: const Locale('en', 'US'),

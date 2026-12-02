@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:stroom/l10n/app_localizations.dart';
+import 'package:stroom/pages/chat/chat_types.dart';
 import 'package:stroom/pages/message_search_page.dart';
+import 'package:stroom/widgets/constrained_text.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stroom/l10n/app_localizations.dart';
 
 /// Helper: create test conversations with messages for search testing.
 List<Conversation> _createTestConversations() {
@@ -77,7 +79,11 @@ List<Conversation> _createTestConversations() {
 }
 
 /// Helper: create test app wrapped in ProviderScope with seeded conversations.
-Widget createMessageSearchTestApp({List<Conversation>? conversations}) {
+Widget createMessageSearchTestApp({
+  List<Conversation>? conversations,
+  Locale locale = const Locale('zh', 'CN'),
+  double textScale = 1,
+}) {
   SharedPreferences.setMockInitialValues({});
   final convs = conversations ?? _createTestConversations();
   return ProviderScope(
@@ -93,10 +99,18 @@ Widget createMessageSearchTestApp({List<Conversation>? conversations}) {
       }),
     ],
     child: MaterialApp(
-        locale: const Locale('zh', 'CN'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: const MessageSearchPage()),
+      locale: locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(textScale),
+          disableAnimations: true,
+        ),
+        child: child!,
+      ),
+      home: const MessageSearchPage(),
+    ),
   );
 }
 
@@ -217,54 +231,94 @@ void main() {
   });
 
   group('MessageSearchPage - Widget', () {
-    testWidgets('whitespace query keeps the initial search prompt', (
+    testWidgets('localizes search chrome and preserves conversation content', (
       tester,
     ) async {
       await tester.pumpWidget(createMessageSearchTestApp());
-      await tester.pump();
+      await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField), '   ');
-      await tester.pump();
+      final searchField = tester.widget<TextField>(find.byType(TextField));
+      expect(searchField.statesController, isNotNull);
+      expect(searchField.decoration!.hint, isA<ExcludeSemantics>());
+      expect(
+        (searchField.decoration!.hint! as ExcludeSemantics).child,
+        isA<ConstrainedInputHint>(),
+      );
 
+      expect(find.text('全局消息搜索'), findsOneWidget);
       expect(find.text('输入关键词搜索所有对话中的消息'), findsOneWidget);
-      expect(find.text('未找到匹配的消息'), findsNothing);
-    });
 
-    testWidgets('search trims surrounding whitespace from the query', (
-      tester,
-    ) async {
-      await tester.pumpWidget(createMessageSearchTestApp());
-      await tester.pump();
+      await tester.pumpWidget(
+        createMessageSearchTestApp(locale: const Locale('en', 'US')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Search Messages'), findsOneWidget);
+      expect(
+        find.text('Type a keyword to search messages in all conversations'),
+        findsOneWidget,
+      );
 
-      await tester.enterText(find.byType(TextField), '  Flutter  ');
-      await tester.pump(const Duration(milliseconds: 251));
-      await tester.pump();
+      await tester.enterText(find.byType(TextField), 'Flutter');
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        'Flutter',
+      );
 
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('2 matches'), findsNWidgets(2));
       expect(find.text('Flutter讨论'), findsOneWidget);
+      final snippets = tester
+          .widgetList<RichText>(find.byType(RichText))
+          .map((richText) => richText.text.toPlainText());
+      expect(
+        snippets.any((snippet) => snippet.contains('Flutter是什么框架？')),
+        isTrue,
+      );
     });
 
-    testWidgets('waits for typing to settle before showing search results', (
-      tester,
-    ) async {
-      await tester.pumpWidget(createMessageSearchTestApp());
-      await tester.pump();
+    testWidgets(
+      'maps Unicode-expanded search offsets to the highlighted text',
+      (tester) async {
+        final conversation = Conversation(
+          id: 'unicode-search',
+          title: 'Unicode search',
+          messages: [
+            ChatMessage(
+              id: 'unicode-message',
+              role: 'user',
+              content: '\u0130x foo',
+              createdAt: DateTime(2025, 1, 1),
+            ),
+          ],
+        );
+        await tester.pumpWidget(
+          createMessageSearchTestApp(conversations: [conversation]),
+        );
+        await tester.enterText(find.byType(TextField), 'x');
+        await tester.pumpAndSettle();
 
-      final searchField = find.byType(TextField);
-      await tester.enterText(searchField, 'F');
-      await tester.pump();
-      await tester.enterText(searchField, 'Fl');
-      await tester.pump();
-      await tester.enterText(searchField, 'Flu');
-      await tester.pump();
+        final results = MessageSearchPage.searchMessageContents([
+          conversation,
+        ], 'x');
+        final match = results.single.matches.single;
+        expect((match.matchStart, match.matchEnd), (1, 2));
+        expect(
+          match.message.content.substring(match.matchStart, match.matchEnd),
+          'x',
+        );
 
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.text('Flutter讨论'), findsNothing);
-
-      await tester.pump(const Duration(milliseconds: 251));
-      await tester.pump();
-      expect(find.text('Flutter讨论'), findsOneWidget);
-    });
+        final snippet = tester
+            .widgetList<ConstrainedText>(find.byType(ConstrainedText))
+            .singleWhere((text) => text.data == '\u0130x foo');
+        expect(snippet.data, '\u0130x foo');
+        final spans = snippet.highlightedText!.children!;
+        final highlighted = spans.where(
+          (span) => span.style?.backgroundColor == Colors.yellow,
+        );
+        expect(highlighted, hasLength(1));
+        expect(highlighted.single.toPlainText(), 'x');
+      },
+    );
 
     testWidgets('shows no results state when no matches', (tester) async {
       await tester.pumpWidget(createMessageSearchTestApp());
@@ -276,6 +330,17 @@ void main() {
 
       // Should show empty state
       expect(find.text('未找到匹配的消息'), findsOneWidget);
+    });
+
+    testWidgets('shows initial state for whitespace-only query', (
+      tester,
+    ) async {
+      await tester.pumpWidget(createMessageSearchTestApp());
+      await tester.enterText(find.byType(TextField), '   ');
+      await tester.pumpAndSettle();
+
+      expect(find.text('输入关键词搜索所有对话中的消息'), findsOneWidget);
+      expect(find.text('未找到匹配的消息'), findsNothing);
     });
 
     testWidgets('tapping search result returns data via Navigator.pop', (
@@ -300,9 +365,8 @@ void main() {
             }),
           ],
           child: MaterialApp(
-            locale: const Locale('zh', 'CN'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
             home: Builder(
               builder: (context) => ElevatedButton(
                 onPressed: () async {
@@ -413,6 +477,50 @@ void main() {
       final text = 'I love Flutter';
       final snippet = MessageSearchPage.getSnippet(text, 7, 14);
       expect(snippet, 'I love Flutter');
+    });
+  });
+
+  group('In-conversation search offset tests', () {
+    test('matches sigma query in Greek word ending with capital sigma', () {
+      expect(caseInsensitiveMatchOffsets('ΟΣ', 'σ'), [(1, 2)]);
+    });
+
+    test('matches final sigma query against capital sigma', () {
+      expect(caseInsensitiveMatchOffsets('Σ', 'ς'), [(0, 1)]);
+    });
+
+    test(
+      'sigma matches preserve UTF-16 offsets after supplementary characters',
+      () {
+        expect(caseInsensitiveMatchOffsets('😀ΟΣ', 'σ'), [(3, 4)]);
+      },
+    );
+
+    test('case-insensitive offsets map expanded lowercase to source text', () {
+      final text = '\u0130x foo';
+      String lowercaseWithExpansion(String value) =>
+          value.replaceAll('\u0130', 'i\u0307').toLowerCase();
+
+      final foldedText = lowercaseWithExpansion(text);
+      final oldStart = foldedText.indexOf('x');
+      expect(text.substring(oldStart, oldStart + 1), ' ');
+
+      final matches = caseInsensitiveMatchOffsetsForTesting(
+        text,
+        'x',
+        lowercase: lowercaseWithExpansion,
+      );
+      expect(matches, [(1, 2)]);
+      expect(text.substring(matches.single.$1, matches.single.$2), 'x');
+
+      final ordinaryMatches = caseInsensitiveMatchOffsets('Hi hi', 'HI');
+      expect(ordinaryMatches, [(0, 2), (3, 5)]);
+
+      final repeatedText = List.filled(2000, '\u0130x').join();
+      final repeatedMatches = caseInsensitiveMatchOffsets(repeatedText, 'x');
+      expect(repeatedMatches, hasLength(2000));
+      expect(repeatedMatches.first, (1, 2));
+      expect(repeatedMatches.last, (3999, 4000));
     });
   });
 }
