@@ -66,6 +66,52 @@ void main() {
     }
   });
 
+  testWidgets('account detail navigation fits narrow and wide viewports', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 720);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'responsive-account',
+        connectorType: 'openai-compatibility',
+        authType: 'none',
+        displayName: 'Responsive account',
+        status: LlmAccountStatus.unknown,
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.8)),
+          child: child!,
+        ),
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Responsive account');
+    expect(find.text('连接状态未知'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(1280, 900);
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Responsive account');
+    expect(find.text('连接状态未知'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'localized account editor stays usable on a narrow dark viewport with large text',
     (tester) async {
@@ -4107,6 +4153,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Local endpoint'), findsOneWidget);
+    expect(find.text('额度未知'), findsNothing);
+    await _openManagementDetail(tester, 'Local endpoint');
     expect(find.text('连接状态未知'), findsOneWidget);
     expect(find.text('额度未知'), findsOneWidget);
   });
@@ -4356,6 +4404,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await _openManagementDetail(tester, 'Reported quota account');
     expect(find.text('Remaining quota: 250 credits'), findsOneWidget);
     expect(find.text('Daily quota remaining: 75 percent'), findsOneWidget);
     expect(find.text('Quota unknown'), findsNothing);
@@ -4395,7 +4444,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await _openManagementDetail(tester, 'Bedrock static');
       expect(find.text('授权来源：AWS Bedrock 用户提供的静态凭据'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await _openManagementDetail(tester, 'Bedrock chain');
       expect(find.text('授权来源：AWS 默认凭据链'), findsOneWidget);
     },
   );
@@ -4889,6 +4942,224 @@ void main() {
     expect(saved.displayName, 'Renamed capability account');
     expect(saved.models.single.capabilities, capabilities);
   });
+
+  testWidgets(
+    'compact group actions cannot delete a stable legacy model identity',
+    (tester) async {
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
+      );
+      const accountId = 'legacy-group-account';
+      const localModelId = 'legacy-local-model';
+      final groupId = stableLlmModelGroupId(accountId, localModelId);
+      await service.saveAccount(
+        LlmAccount(
+          id: accountId,
+          connectorType: 'openai-compatibility',
+          authType: 'none',
+          displayName: 'Legacy group account',
+          models: const [
+            LlmUpstreamModel(
+              id: localModelId,
+              upstreamModelId: 'gpt-legacy',
+              displayName: 'Legacy model',
+            ),
+          ],
+        ),
+      );
+      await service.saveModelGroup(
+        LlmModelGroup(
+          id: groupId,
+          displayName: 'Legacy model group',
+          legacyModelId: 'gpt-legacy',
+          members: const [
+            LlmModelGroupMember(
+              accountId: accountId,
+              localModelId: localModelId,
+              upstreamModelId: 'gpt-legacy',
+            ),
+          ],
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LlmAccountManagementPage(gateway: _testGateway(service)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('模型组'));
+      await tester.pumpAndSettle();
+
+      Future<void> expectProtectedDeleteMenu() async {
+        await tester.tap(find.byType(PopupMenuButton<String>).last);
+        await tester.pumpAndSettle();
+        final deleteItem = tester.widget<PopupMenuItem<String>>(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is PopupMenuItem<String> && widget.value == 'delete',
+          ).last,
+        );
+        expect(deleteItem.enabled, isFalse);
+        expect(find.text('保留旧会话模型组'), findsOneWidget);
+        await tester.tapAt(const Offset(0, 0));
+        await tester.pumpAndSettle();
+      }
+
+      await expectProtectedDeleteMenu();
+      await tester.tap(find.text('Legacy model group'));
+      await tester.pumpAndSettle();
+      await expectProtectedDeleteMenu();
+      expect(await service.listModelGroups(), hasLength(1));
+    },
+  );
+
+  testWidgets(
+    'detail edits refresh the overview and deletions close the detail route',
+    (tester) async {
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
+      );
+      await service.saveAccount(
+        LlmAccount(
+          id: 'detail-mutation-account',
+          connectorType: 'openai-compatibility',
+          authType: 'none',
+          displayName: 'Account before edit',
+          status: LlmAccountStatus.ready,
+          models: const [
+            LlmUpstreamModel(
+              id: 'detail-mutation-model',
+              upstreamModelId: 'gpt-detail-mutation',
+              displayName: 'Detail mutation model',
+            ),
+          ],
+        ),
+      );
+      await service.saveModelGroup(
+        LlmModelGroup(
+          id: 'detail-mutation-group',
+          displayName: 'Group before edit',
+          members: const [
+            LlmModelGroupMember(
+              accountId: 'detail-mutation-account',
+              localModelId: 'detail-mutation-model',
+              upstreamModelId: 'gpt-detail-mutation',
+            ),
+          ],
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LlmAccountManagementPage(gateway: _testGateway(service)),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('模型组'));
+      await tester.pumpAndSettle();
+      await _openManagementDetail(tester, 'Group before edit');
+      await tester.tap(find.byType(PopupMenuButton<String>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('编辑模型组').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'Edited group');
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Edited group'), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_back), findsNothing);
+
+      await _openManagementDetail(tester, 'Edited group');
+      await tester.tap(find.byType(PopupMenuButton<String>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('删除模型组').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('删除').last);
+      await tester.pumpAndSettle();
+      expect(find.text('还没有模型组。'), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_back), findsNothing);
+
+      await tester.tap(find.text('账号'));
+      await tester.pumpAndSettle();
+      await _openManagementDetail(tester, 'Account before edit');
+      await tester.tap(find.byType(PopupMenuButton<String>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('编辑账号').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'Edited account');
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Edited account'), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_back), findsNothing);
+
+      await _openManagementDetail(tester, 'Edited account');
+      await tester.tap(find.byType(PopupMenuButton<String>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('删除账号').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('删除').last);
+      await tester.pumpAndSettle();
+      expect(find.text('还没有 LLM 账号。'), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_back), findsNothing);
+      expect(await service.listAccounts(), isEmpty);
+      expect(await service.listModelGroups(), isEmpty);
+    },
+  );
+
+  testWidgets(
+    'finishing a detail edit after backing out keeps the management page open',
+    (tester) async {
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
+      );
+      await service.saveAccount(
+        LlmAccount(
+          id: 'late-detail-edit-account',
+          connectorType: 'openai-compatibility',
+          authType: 'none',
+          displayName: 'Late edit account',
+        ),
+      );
+      final callbackStarted = Completer<void>();
+      final finishCallback = Completer<void>();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LlmAccountManagementPage(
+            gateway: _testGateway(service),
+            onAccountSaved: (_) async {
+              callbackStarted.complete();
+              await finishCallback.future;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _openManagementDetail(tester, 'Late edit account');
+      await tester.tap(find.byType(PopupMenuButton<String>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('编辑账号').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'Saved late account');
+      await tester.tap(find.text('保存').last);
+      await tester.pump();
+      await tester.pump();
+      await callbackStarted.future;
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      finishCallback.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Saved late account'), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_back), findsNothing);
+      expect(await service.listAccounts(), hasLength(1));
+    },
+  );
 
   testWidgets(
     'editing an anchor upstream model preserves its stable group mapping',
@@ -5656,6 +5927,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Legacy Codex API-key account'), findsOneWidget);
+    await _openManagementDetail(tester, 'Legacy Codex API-key account');
     expect(find.text('ChatAdapter 暂不支持此连接器。'), findsOneWidget);
   });
 
@@ -5696,6 +5968,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await _openManagementDetail(tester, 'Usage account');
     expect(find.text('本地观测用量'), findsOneWidget);
     expect(find.text('请求：1'), findsOneWidget);
     expect(find.text('tokens：14'), findsOneWidget);
@@ -5749,12 +6022,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Usage state account'), findsOneWidget);
+      await _openManagementDetail(tester, 'Usage state account');
       expect(find.text('本地观测用量未知（路由记录无法读取）'), findsOneWidget);
 
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       await tester.tap(find.text('模型组').first);
       await tester.pumpAndSettle();
 
       expect(find.text('Usage state group'), findsOneWidget);
+      await _openManagementDetail(tester, 'Usage state group');
       expect(find.text('模型组本地累计用量：未知（路由记录无法读取）'), findsOneWidget);
     },
   );
@@ -5841,6 +6118,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.text('5 hour window Minimum remaining quota: 5 USD'), findsNothing);
+    await _openManagementDetail(tester, 'Group usage account');
     expect(
       find.text('5 hour window Minimum remaining quota: 5 USD'),
       findsOneWidget,
@@ -5851,8 +6130,11 @@ void main() {
     expect(
         find.text('month window Minimum remaining quota: 10%'), findsOneWidget);
     expect(find.text('month window Window usage ceiling: 80%'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Model groups'));
     await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Group usage');
 
     expect(find.text('Local model-group usage: Request 1 · tokens 14'),
         findsOneWidget);
@@ -5890,7 +6172,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Usage account');
     expect(find.text('暂无本地记录（最近 62 天）'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await stateStore.recordUsage(
       LlmUsageEvent(
@@ -5910,6 +6195,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await _openManagementDetail(tester, 'Usage account');
     expect(find.text('tokens：8'), findsOneWidget);
     expect(find.text('暂无本地记录（最近 62 天）'), findsNothing);
   });
@@ -5939,6 +6225,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await _openManagementDetail(tester, 'Work subscription');
     expect(find.text('认证方式：订阅 OAuth'), findsOneWidget);
     expect(find.text('授权来源：OpenAI Codex OAuth'), findsOneWidget);
     expect(
@@ -5999,9 +6286,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await _openManagementDetail(tester, 'Failed account');
     expect(find.text('最近错误：上游认证失败'), findsOneWidget);
     expect(find.textContaining('provider-response-with-secret'), findsNothing);
   });
+}
+
+Future<void> _openManagementDetail(WidgetTester tester, String title) async {
+  final row = find.ancestor(
+    of: find.text(title).first,
+    matching: find.byType(ListTile),
+  );
+  await tester.tap(row.first);
+  await tester.pumpAndSettle();
 }
 
 LlmChatRoutingRuntime _testGateway(
