@@ -12877,7 +12877,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Aucune clé API n\'est requise ; la clé optionnelle est utilisée uniquement à des fins d’identification.';
 
   @override
-  String get llmAccountUiNoCertification => 'Aucune certification';
+  String get llmAccountUiNoCertification => 'Aucune authentification';
 
   @override
   String get llmAccountUiNoLocal =>
@@ -14071,6 +14071,98 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get llmAccountUiEditAccount => 'Modifier les paramètres du compte';
+
+  @override
+  String get llmAccountUiEditCredentials =>
+      'Mettre à jour les identifiants API';
+
+  @override
+  String llmGroupMemberCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count membres',
+      one: '1 membre',
+      zero: 'Aucun membre',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get llmAccountUiModelName => 'Nom du modèle';
+
+  @override
+  String get llmAccountUiRemainingQuota => 'Quota restant';
+
+  @override
+  String get llmAccountUiCatalogSource => 'Source du catalogue';
+
+  @override
+  String get llmAccountUiInheritProtocol =>
+      'Hériter du protocole par défaut du compte';
+
+  @override
+  String get llmGroupNeedsAttention => 'Un membre nécessite votre attention';
+
+  @override
+  String get llmAccountUiManageCatalog => 'Gérer le catalogue';
+
+  @override
+  String get llmAccountUiEditModel => 'Modifier le modèle';
+
+  @override
+  String get llmAccountUiPause => 'Suspendre le compte';
+
+  @override
+  String get llmAccountUiResume => 'Réactiver le compte';
+
+  @override
+  String get llmAccountUiSearchModels => 'Rechercher des modèles';
+
+  @override
+  String get llmAccountUiSearchModelsHint => 'Nom ou ID amont';
+
+  @override
+  String get llmAccountUiCatalogGuidance =>
+      'Les entrées du catalogue fournisseur peuvent être actualisées ; les paramètres locaux des modèles restent modifiables.';
+
+  @override
+  String get llmAccountUiManualGuidance =>
+      'Les modèles ajoutés manuellement peuvent être gérés dans l’éditeur du catalogue.';
+
+  @override
+  String get llmAccountUiNoMatchingModels => 'Aucun modèle correspondant.';
+
+  @override
+  String get llmAccountUiDuplicateAlias =>
+      'Ce compte utilise déjà cette référence de modèle locale dans ce groupe.';
+
+  @override
+  String get llmAccountCapabilityChat => 'Conversation';
+
+  @override
+  String get llmAccountCapabilityVision => 'Vision';
+
+  @override
+  String get llmAccountCapabilityTools => 'Outils';
+
+  @override
+  String get llmAccountCapabilityReasoning => 'Raisonnement';
+
+  @override
+  String get llmAccountCapabilityAudio => 'Audio';
+
+  @override
+  String get llmAccountCapabilityStreaming => 'Diffusion en continu';
+
+  @override
+  String get llmAccountCapabilityTextOnly => 'Texte uniquement';
+
+  @override
+  String get llmAccountUiSupportedProtocols => 'Protocoles pris en charge';
 }
 
 /// The translations for French, as used in France (`fr_FR`).
@@ -26933,7 +27025,7 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
       'Aucune clé API n\'est requise ; la clé optionnelle est utilisée uniquement à des fins d’identification.';
 
   @override
-  String get llmAccountUiNoCertification => 'Aucune certification';
+  String get llmAccountUiNoCertification => 'Aucune authentification';
 
   @override
   String get llmAccountUiNoLocal =>
@@ -28127,4 +28219,96 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get llmAccountUiEditAccount => 'Modifier les paramètres du compte';
+
+  @override
+  String get llmAccountUiEditCredentials =>
+      'Mettre à jour les identifiants API';
+
+  @override
+  String llmGroupMemberCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count membres',
+      one: '1 membre',
+      zero: 'Aucun membre',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get llmAccountUiModelName => 'Nom du modèle';
+
+  @override
+  String get llmAccountUiRemainingQuota => 'Quota restant';
+
+  @override
+  String get llmAccountUiCatalogSource => 'Source du catalogue';
+
+  @override
+  String get llmAccountUiInheritProtocol =>
+      'Hériter du protocole par défaut du compte';
+
+  @override
+  String get llmGroupNeedsAttention => 'Un membre nécessite votre attention';
+
+  @override
+  String get llmAccountUiManageCatalog => 'Gérer le catalogue';
+
+  @override
+  String get llmAccountUiEditModel => 'Modifier le modèle';
+
+  @override
+  String get llmAccountUiPause => 'Suspendre le compte';
+
+  @override
+  String get llmAccountUiResume => 'Réactiver le compte';
+
+  @override
+  String get llmAccountUiSearchModels => 'Rechercher des modèles';
+
+  @override
+  String get llmAccountUiSearchModelsHint => 'Nom ou ID amont';
+
+  @override
+  String get llmAccountUiCatalogGuidance =>
+      'Les entrées du catalogue fournisseur peuvent être actualisées ; les paramètres locaux des modèles restent modifiables.';
+
+  @override
+  String get llmAccountUiManualGuidance =>
+      'Les modèles ajoutés manuellement peuvent être gérés dans l’éditeur du catalogue.';
+
+  @override
+  String get llmAccountUiNoMatchingModels => 'Aucun modèle correspondant.';
+
+  @override
+  String get llmAccountUiDuplicateAlias =>
+      'Ce compte utilise déjà cette référence de modèle locale dans ce groupe.';
+
+  @override
+  String get llmAccountCapabilityChat => 'Conversation';
+
+  @override
+  String get llmAccountCapabilityVision => 'Vision';
+
+  @override
+  String get llmAccountCapabilityTools => 'Outils';
+
+  @override
+  String get llmAccountCapabilityReasoning => 'Raisonnement';
+
+  @override
+  String get llmAccountCapabilityAudio => 'Audio';
+
+  @override
+  String get llmAccountCapabilityStreaming => 'Diffusion en continu';
+
+  @override
+  String get llmAccountCapabilityTextOnly => 'Texte uniquement';
+
+  @override
+  String get llmAccountUiSupportedProtocols => 'Protocoles pris en charge';
 }

@@ -32,6 +32,11 @@ void main() {
       'Cross-account rollback range',
     );
     expect(
+      AppLocalizationsEn().llmAccountUiNoCertification,
+      'No authentication',
+    );
+    expect(AppLocalizationsEn().llmAccountUiReadyText, 'Ready');
+    expect(
       AppLocalizationsEn().llmAccountUiCrossAccount,
       'Cross-account fallback scope',
     );
@@ -44,6 +49,193 @@ void main() {
       'If macOS denies a keychain request, that entry is skipped.',
     );
   });
+
+  testWidgets('single-model edits persist through its detail route', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'single-model-edit-account',
+        connectorType: 'openai-compatibility',
+        authType: 'none',
+        displayName: 'Editable account',
+        status: LlmAccountStatus.ready,
+        models: const [
+          LlmUpstreamModel(
+            id: 'single-model-edit-local',
+            upstreamModelId: 'upstream-model',
+            displayName: 'Original model',
+            capabilities: {
+              'chat': true,
+              'contextLength': 8192,
+              'supportedApiProtocols': [
+                'openai.chat_completions',
+                'openai.responses',
+              ],
+            },
+          ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Editable account');
+    final row = find.ancestor(
+      of: find.text('Original model'),
+      matching: find.byType(ListTile),
+    );
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text('Context length'), findsOneWidget);
+    expect(find.text('8192'), findsOneWidget);
+    expect(find.text('Supported protocols'), findsOneWidget);
+    expect(find.text('OpenAI Chat Completions'), findsOneWidget);
+    expect(find.text('OpenAI Responses'), findsOneWidget);
+    expect(
+      find.text('Inherit account default · openai.chat_completions'),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.text('Edit model').first);
+    await tester.tap(find.text('Edit model'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Renamed model');
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('openai.chat_completions').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save').last);
+    await tester.pumpAndSettle();
+
+    final saved = (await service.listAccounts()).single.models.single;
+    expect(saved.displayName, 'Renamed model');
+    expect(saved.upstreamModelId, 'upstream-model');
+    expect(saved.config['apiProtocolOverride'], 'openai.chat_completions');
+    expect(find.text('Renamed model'), findsOneWidget);
+  });
+
+  testWidgets('failed model save keeps the draft open for correction', (
+    tester,
+  ) async {
+    final preferences = _MemoryPreferences();
+    final service = LlmAccountConnectorService(
+      preferences: preferences,
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'failed-single-model-edit-account',
+        connectorType: 'openai-compatibility',
+        authType: 'none',
+        displayName: 'Editable account',
+        models: const [
+          LlmUpstreamModel(
+            id: 'failed-single-model-edit-local',
+            upstreamModelId: 'upstream-model',
+            displayName: 'Original model',
+            capabilities: {
+              'chat': true,
+              'supportedApiProtocols': ['openai.chat_completions'],
+            },
+          ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Editable account');
+    final row = find.ancestor(
+      of: find.text('Original model'),
+      matching: find.byType(ListTile),
+    );
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit model').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Unsaved model');
+    preferences.failNextSet = true;
+    await tester.tap(find.text('Save').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit model').first, findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+      'Unsaved model',
+    );
+  });
+
+  testWidgets(
+    'account detail supports pause, resume, and model catalog search',
+    (tester) async {
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
+      );
+      await service.saveAccount(
+        LlmAccount(
+          id: 'catalog-search-account',
+          connectorType: 'openai-compatibility',
+          authType: 'none',
+          displayName: 'Catalog search account',
+          status: LlmAccountStatus.ready,
+          models: [
+            for (var i = 0; i < 5; i++)
+              LlmUpstreamModel(
+                id: 'local-$i',
+                upstreamModelId: 'upstream-$i',
+                displayName: 'Model $i',
+              ),
+          ],
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LlmAccountManagementPage(gateway: _testGateway(service)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _openManagementDetail(tester, 'Catalog search account');
+
+      await tester.tap(find.byType(PopupMenuButton<String>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pause account'));
+      await tester.pumpAndSettle();
+      expect(
+        (await service.listAccounts()).single.status,
+        LlmAccountStatus.paused,
+      );
+      expect(find.text('已暂停'), findsOneWidget);
+
+      await tester.tap(find.byType(PopupMenuButton<String>).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Resume account'));
+      await tester.pumpAndSettle();
+      expect(
+        (await service.listAccounts()).single.status,
+        LlmAccountStatus.unknown,
+      );
+      expect(find.text('连接状态未知'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).first, 'upstream-3');
+      await tester.pumpAndSettle();
+      expect(find.text('Model 3'), findsOneWidget);
+      expect(find.text('Model 2'), findsNothing);
+    },
+  );
 
   testWidgets('desktop account page offers Zed keychain import', (
     tester,
@@ -678,8 +870,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(PopupMenuButton<String>).first);
-      await tester.pumpAndSettle();
+      await _openFirstManagementDetail(tester);
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
 
@@ -717,8 +908,7 @@ void main() {
         'openai.chat_completions',
       );
 
-      await tester.tap(find.byType(PopupMenuButton<String>).first);
-      await tester.pumpAndSettle();
+      await _openFirstManagementDetail(tester);
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
       final nextPreset = tester.widget<DropdownButtonFormField<String>>(
@@ -801,8 +991,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(PopupMenuButton<String>).first);
-      await tester.pumpAndSettle();
+      await _openFirstManagementDetail(tester);
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
 
@@ -884,8 +1073,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
 
@@ -1015,8 +1203,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
 
@@ -1142,8 +1329,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
 
@@ -1243,8 +1429,7 @@ void main() {
         displayName: 'Fireworks account',
         endpointConfig: const {
           'baseUrl': 'https://api.fireworks.ai/inference/v1/chat/completions',
-          'modelsUrl':
-              'https://api.fireworks.ai/v1/accounts/fireworks/models?filter=supports_serverless=true',
+          'modelsUrl': 'https://api.fireworks.ai/v1/accounts/fireworks/models?filter=supports_serverless=true',
           'apiProtocol': 'openai.chat_completions',
           'providerPresetId': 'fireworks',
           'customHeader': 'retained',
@@ -1273,8 +1458,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
 
@@ -1431,8 +1615,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(PopupMenuButton<String>).first);
-      await tester.pumpAndSettle();
+      await _openFirstManagementDetail(tester);
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
 
@@ -1522,15 +1705,15 @@ void main() {
           );
         });
       final gateway = _testGateway(service, oauthDio: dio);
-      final authorization =
-          await gateway.oauthAuthorization.beginCursorAuthorization(
-        AiGatewayAccount(
-          id: 'cursor-vision-oauth',
-          connectorType: 'cursor',
-          authType: 'oauth',
-          displayName: 'Cursor',
-        ),
-      );
+      final authorization = await gateway.oauthAuthorization
+          .beginCursorAuthorization(
+            AiGatewayAccount(
+              id: 'cursor-vision-oauth',
+              connectorType: 'cursor',
+              authType: 'oauth',
+              displayName: 'Cursor',
+            ),
+          );
 
       final account = await authorization.completed;
       expect(account.models, isNotEmpty);
@@ -1628,12 +1811,13 @@ void main() {
             .map((item) => item.value),
         containsAll(['none', 'api_key']),
       );
-      final endpoint =
-          tester.widgetList<TextField>(find.byType(TextField)).firstWhere(
-                (field) =>
-                    field.decoration?.labelText ==
-                    'UncloseAI 使用固定 OpenAI Chat Completions 端点',
-              );
+      final endpoint = tester
+          .widgetList<TextField>(find.byType(TextField))
+          .firstWhere(
+            (field) =>
+                field.decoration?.labelText ==
+                'UncloseAI 使用固定 OpenAI Chat Completions 端点',
+          );
       expect(endpoint.enabled, isFalse);
       expect(endpoint.controller?.text, 'https://hermes.ai.unturf.com/v1');
       expect(find.text('无需 API key；可选 key 仅用于身份标识。'), findsOneWidget);
@@ -1668,8 +1852,9 @@ void main() {
       expect(oauthProvider.supportsChatAdapter, isTrue);
       expect(apiProvider.supportsChatAdapter, isTrue);
 
-      final connectorDropdown =
-          find.byType(DropdownButtonFormField<String>).at(0);
+      final connectorDropdown = find
+          .byType(DropdownButtonFormField<String>)
+          .at(0);
       final connectorButton = find.descendant(
         of: connectorDropdown,
         matching: find.byType(DropdownButton<String>),
@@ -1701,8 +1886,9 @@ void main() {
         ['oauth'],
       );
 
-      final updatedConnectorDropdown =
-          find.byType(DropdownButtonFormField<String>).at(0);
+      final updatedConnectorDropdown = find
+          .byType(DropdownButtonFormField<String>)
+          .at(0);
       tester
           .widget<DropdownButton<String>>(
             find.descendant(
@@ -1945,9 +2131,9 @@ void main() {
       );
       preferences.values[LlmAccountMigrationService.accountsPreferenceKey] =
           jsonEncode({
-        'version': 1,
-        'items': [account.toMap()],
-      });
+            'version': 1,
+            'items': [account.toMap()],
+          });
 
       await tester.pumpWidget(
         MaterialApp(
@@ -1955,8 +2141,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(PopupMenuButton<String>).first);
-      await tester.pumpAndSettle();
+      await _openFirstManagementDetail(tester);
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
 
@@ -2007,8 +2192,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
 
@@ -2135,8 +2319,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -2272,8 +2455,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(PopupMenuButton<String>).first);
-      await tester.pumpAndSettle();
+      await _openFirstManagementDetail(tester);
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
 
@@ -2315,9 +2497,8 @@ void main() {
       await tester.tap(modelProtocol);
       await tester.pumpAndSettle();
       Finder menuItem(String value) => find.byWidgetPredicate(
-            (widget) =>
-                widget is DropdownMenuItem<String> && widget.value == value,
-          );
+        (widget) => widget is DropdownMenuItem<String> && widget.value == value,
+      );
       expect(menuItem(''), findsOneWidget);
       expect(menuItem('anthropic.messages'), findsAtLeastNWidgets(1));
       expect(menuItem('openai.responses'), findsAtLeastNWidgets(1));
@@ -2371,8 +2552,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
     await tester.runAsync(() async {
@@ -2387,8 +2567,7 @@ void main() {
       'Existing Devin CLI',
     );
 
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('重新登录官方 Devin CLI'));
@@ -2431,8 +2610,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('重新登录官方 Devin CLI'));
@@ -2504,8 +2682,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
 
@@ -2562,8 +2739,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
     final fields = find.byType(DropdownButtonFormField<String>);
@@ -2629,8 +2805,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(PopupMenuButton<String>).first);
-      await tester.pumpAndSettle();
+      await _openFirstManagementDetail(tester);
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
       tester
@@ -2852,8 +3027,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
     final connector = find.byType(DropdownButtonFormField<String>).first;
@@ -2938,6 +3112,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.byType(PopupMenuButton<String>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('编辑账号').last);
@@ -2988,8 +3163,9 @@ void main() {
         provider.supportedAuthTypes,
         containsAll({'oauth', 'session_token'}),
       );
-      final connectorDropdown =
-          find.byType(DropdownButtonFormField<String>).at(0);
+      final connectorDropdown = find
+          .byType(DropdownButtonFormField<String>)
+          .at(0);
       final connectorButton = find.descendant(
         of: connectorDropdown,
         matching: find.byType(DropdownButton<String>),
@@ -3040,8 +3216,9 @@ void main() {
     final provider = gateway.providerCatalog.findProvider('kimi-coding')!;
     expect(provider.displayName, 'Kimi Code CLI');
     expect(provider.supportedAuthTypes, {'oauth'});
-    final connectorDropdown =
-        find.byType(DropdownButtonFormField<String>).at(0);
+    final connectorDropdown = find
+        .byType(DropdownButtonFormField<String>)
+        .at(0);
     final connectorButton = find.descendant(
       of: connectorDropdown,
       matching: find.byType(DropdownButton<String>),
@@ -3123,12 +3300,12 @@ void main() {
         ),
       );
 
-      final models =
-          await _testGateway(service).modelDiscovery.discoverGroupModels(
-        groupId: 'kilo-streaming-group',
-        localModelId: 'kilo-free',
-        requiredCapabilities: {'streaming'},
-      );
+      final models = await _testGateway(service).modelDiscovery
+          .discoverGroupModels(
+            groupId: 'kilo-streaming-group',
+            localModelId: 'kilo-free',
+            requiredCapabilities: {'streaming'},
+          );
 
       expect(models.map((model) => model.id), ['kilo-free']);
       expect(models.single.upstreamModelId, 'openrouter/free');
@@ -3159,8 +3336,9 @@ void main() {
 
     final provider = gateway.providerCatalog.findProvider('kilocode')!;
     expect(provider.supportedAuthTypes, {'oauth', 'api_key', 'none'});
-    final connectorDropdown =
-        find.byType(DropdownButtonFormField<String>).at(0);
+    final connectorDropdown = find
+        .byType(DropdownButtonFormField<String>)
+        .at(0);
     final connectorButton = find.descendant(
       of: connectorDropdown,
       matching: find.byType(DropdownButton<String>),
@@ -3272,8 +3450,9 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
     final provider = gateway.providerCatalog.findProvider('kilocode')!;
-    final connectorDropdown =
-        find.byType(DropdownButtonFormField<String>).at(0);
+    final connectorDropdown = find
+        .byType(DropdownButtonFormField<String>)
+        .at(0);
     final connectorButton = find.descendant(
       of: connectorDropdown,
       matching: find.byType(DropdownButton<String>),
@@ -3351,7 +3530,9 @@ void main() {
     );
     expect(
       oauthAuthorization
-          .metaMuseDeviceAuthorizationAccounts.single.connectorType,
+          .metaMuseDeviceAuthorizationAccounts
+          .single
+          .connectorType,
       'muse-code',
     );
     expect(find.text('META-1234'), findsOneWidget);
@@ -3401,8 +3582,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
 
@@ -3460,7 +3640,9 @@ void main() {
       if (connectorId == 'github') {
         expect(
           oauthAuthorization
-              .githubDeviceAuthorizationAccounts.last.connectorType,
+              .githubDeviceAuthorizationAccounts
+              .last
+              .connectorType,
           connectorId,
         );
         expect(find.text('GITHUB-1234'), findsOneWidget);
@@ -3498,8 +3680,9 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
     final provider = gateway.providerCatalog.findProvider('kimi-coding')!;
-    final connectorDropdown =
-        find.byType(DropdownButtonFormField<String>).at(0);
+    final connectorDropdown = find
+        .byType(DropdownButtonFormField<String>)
+        .at(0);
     final connectorButton = find.descendant(
       of: connectorDropdown,
       matching: find.byType(DropdownButton<String>),
@@ -3551,15 +3734,15 @@ void main() {
         credentialStore: credentials,
       );
       final gateway = _testGateway(service, oauthDio: dio);
-      final flow =
-          await gateway.oauthAuthorization.beginKimiCodeDeviceAuthorization(
-        AiGatewayAccount(
-          id: 'kimi-code-secure',
-          connectorType: 'kimi-coding',
-          authType: 'oauth',
-          displayName: 'Kimi Code',
-        ),
-      );
+      final flow = await gateway.oauthAuthorization
+          .beginKimiCodeDeviceAuthorization(
+            AiGatewayAccount(
+              id: 'kimi-code-secure',
+              connectorType: 'kimi-coding',
+              authType: 'oauth',
+              displayName: 'Kimi Code',
+            ),
+          );
 
       expect(await service.listAccounts(), isEmpty);
       tokenResponse.complete(
@@ -3630,11 +3813,12 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
 
-    final claudeProvider =
-        _testGateway(service).providerCatalog.findProvider('claude')!;
+    final claudeProvider = _testGateway(service).providerCatalog
+        .findProvider('claude')!;
     expect(claudeProvider.supportedAuthTypes, contains('setup_token'));
-    final connectorDropdown =
-        find.byType(DropdownButtonFormField<String>).at(0);
+    final connectorDropdown = find
+        .byType(DropdownButtonFormField<String>)
+        .at(0);
     await tester.ensureVisible(connectorDropdown);
     final connectorButton = find.descendant(
       of: connectorDropdown,
@@ -3706,8 +3890,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
 
@@ -3751,6 +3934,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.byType(PopupMenuButton<String>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('删除账号').last);
@@ -3791,6 +3975,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.byType(PopupMenuButton<String>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('删除账号').last);
@@ -3831,6 +4016,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.byType(PopupMenuButton<String>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('删除账号').last);
@@ -3991,15 +4177,15 @@ void main() {
           );
         });
       final gateway = _testGateway(service, oauthDio: oauthDio);
-      final authorization =
-          await gateway.oauthAuthorization.beginTencentDeviceAuthorization(
-        AiGatewayAccount(
-          id: 'workbuddy-cancel-discovery',
-          connectorType: 'workbuddy',
-          authType: 'oauth',
-          displayName: 'WorkBuddy',
-        ),
-      );
+      final authorization = await gateway.oauthAuthorization
+          .beginTencentDeviceAuthorization(
+            AiGatewayAccount(
+              id: 'workbuddy-cancel-discovery',
+              connectorType: 'workbuddy',
+              authType: 'oauth',
+              displayName: 'WorkBuddy',
+            ),
+          );
 
       await discoveryStarted.future;
       authorization.cancel();
@@ -4065,6 +4251,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.byType(PopupMenuButton<String>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('删除账号').last);
@@ -4114,6 +4301,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.byType(PopupMenuButton<String>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('删除账号').last);
@@ -4156,7 +4344,7 @@ void main() {
     expect(find.text('额度未知'), findsNothing);
     await _openManagementDetail(tester, 'Local endpoint');
     expect(find.text('连接状态未知'), findsOneWidget);
-    expect(find.text('额度未知'), findsOneWidget);
+    expect(find.text('未知'), findsOneWidget);
   });
 
   testWidgets(
@@ -4182,8 +4370,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(PopupMenuButton<String>).first);
-      await tester.pumpAndSettle();
+      await _openFirstManagementDetail(tester);
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(DropdownButtonFormField<String>).at(1));
@@ -4257,8 +4444,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(PopupMenuButton<String>).first);
-      await tester.pumpAndSettle();
+      await _openFirstManagementDetail(tester);
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -4318,8 +4504,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(PopupMenuButton<String>).first);
-      await tester.pumpAndSettle();
+      await _openFirstManagementDetail(tester);
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -4405,7 +4590,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await _openManagementDetail(tester, 'Reported quota account');
-    expect(find.text('Remaining quota: 250 credits'), findsOneWidget);
+    expect(find.text('Remaining quota 250 credits'), findsOneWidget);
     expect(find.text('Daily quota remaining: 75 percent'), findsOneWidget);
     expect(find.text('Quota unknown'), findsNothing);
   });
@@ -4469,8 +4654,9 @@ void main() {
 
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
-    final connectorDropdown =
-        find.byType(DropdownButtonFormField<String>).at(0);
+    final connectorDropdown = find
+        .byType(DropdownButtonFormField<String>)
+        .at(0);
     await tester.ensureVisible(connectorDropdown);
     await tester.tap(connectorDropdown);
     await tester.pumpAndSettle();
@@ -4515,8 +4701,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(3), '');
@@ -4549,8 +4734,9 @@ void main() {
         find.byType(TextField).at(0),
         'Production Bedrock',
       );
-      final connectorDropdown =
-          find.byType(DropdownButtonFormField<String>).at(0);
+      final connectorDropdown = find
+          .byType(DropdownButtonFormField<String>)
+          .at(0);
       await tester.ensureVisible(connectorDropdown);
       await tester.tap(connectorDropdown);
       await tester.pumpAndSettle();
@@ -4593,8 +4779,9 @@ void main() {
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).at(0), 'Vertex production');
-      final connectorDropdown =
-          find.byType(DropdownButtonFormField<String>).at(0);
+      final connectorDropdown = find
+          .byType(DropdownButtonFormField<String>)
+          .at(0);
       await tester.ensureVisible(connectorDropdown);
       await tester.tap(connectorDropdown);
       await tester.pumpAndSettle();
@@ -4648,8 +4835,9 @@ void main() {
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).at(0), 'Vertex partners');
-      final connectorDropdown =
-          find.byType(DropdownButtonFormField<String>).at(0);
+      final connectorDropdown = find
+          .byType(DropdownButtonFormField<String>)
+          .at(0);
       await tester.ensureVisible(connectorDropdown);
       await tester.tap(connectorDropdown);
       await tester.pumpAndSettle();
@@ -4687,8 +4875,9 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), 'Vertex OAuth policy');
-    final connectorDropdown =
-        find.byType(DropdownButtonFormField<String>).at(0);
+    final connectorDropdown = find
+        .byType(DropdownButtonFormField<String>)
+        .at(0);
     await tester.ensureVisible(connectorDropdown);
     await tester.tap(connectorDropdown);
     await tester.pumpAndSettle();
@@ -4700,8 +4889,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Google OAuth Access Token'), findsNothing);
     expect(
-      _testGateway(service)
-          .providerCatalog
+      _testGateway(service).providerCatalog
           .findProvider('vertex')!
           .authTypeLimitations['oauth'],
       contains('No public third-party OAuth inference flow'),
@@ -4743,8 +4931,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
 
@@ -4829,8 +5016,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
 
@@ -4927,8 +5113,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -4992,14 +5177,21 @@ void main() {
       await tester.tap(find.text('模型组'));
       await tester.pumpAndSettle();
 
+      expect(find.byType(PopupMenuButton<String>), findsNothing);
+      await tester.tap(find.text('Legacy model group'));
+      await tester.pumpAndSettle();
+
       Future<void> expectProtectedDeleteMenu() async {
+        await _openFirstManagementDetail(tester);
         await tester.tap(find.byType(PopupMenuButton<String>).last);
         await tester.pumpAndSettle();
         final deleteItem = tester.widget<PopupMenuItem<String>>(
-          find.byWidgetPredicate(
-            (widget) =>
-                widget is PopupMenuItem<String> && widget.value == 'delete',
-          ).last,
+          find
+              .byWidgetPredicate(
+                (widget) =>
+                    widget is PopupMenuItem<String> && widget.value == 'delete',
+              )
+              .last,
         );
         expect(deleteItem.enabled, isFalse);
         expect(find.text('保留旧会话模型组'), findsOneWidget);
@@ -5007,9 +5199,6 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await expectProtectedDeleteMenu();
-      await tester.tap(find.text('Legacy model group'));
-      await tester.pumpAndSettle();
       await expectProtectedDeleteMenu();
       expect(await service.listModelGroups(), hasLength(1));
     },
@@ -5062,17 +5251,15 @@ void main() {
       await tester.tap(find.text('模型组'));
       await tester.pumpAndSettle();
       await _openManagementDetail(tester, 'Group before edit');
-      await tester.tap(find.byType(PopupMenuButton<String>).first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('编辑模型组').last);
+      await tester.tap(find.byTooltip('编辑模型组'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'Edited group');
       await tester.tap(find.text('保存').last);
       await tester.pumpAndSettle();
-      expect(find.text('Edited group'), findsOneWidget);
-      expect(find.byIcon(Icons.arrow_back), findsNothing);
+      expect(find.text('Edited group'), findsNWidgets(2));
+      expect(find.byIcon(Icons.arrow_back), findsOneWidget);
 
-      await _openManagementDetail(tester, 'Edited group');
+      await _openFirstManagementDetail(tester);
       await tester.tap(find.byType(PopupMenuButton<String>).first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('删除模型组').last);
@@ -5085,17 +5272,15 @@ void main() {
       await tester.tap(find.text('账号'));
       await tester.pumpAndSettle();
       await _openManagementDetail(tester, 'Account before edit');
-      await tester.tap(find.byType(PopupMenuButton<String>).first);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('编辑账号').last);
+      await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'Edited account');
       await tester.tap(find.text('保存').last);
       await tester.pumpAndSettle();
-      expect(find.text('Edited account'), findsOneWidget);
-      expect(find.byIcon(Icons.arrow_back), findsNothing);
+      expect(find.text('Edited account'), findsNWidgets(2));
+      expect(find.byIcon(Icons.arrow_back), findsOneWidget);
 
-      await _openManagementDetail(tester, 'Edited account');
+      await _openFirstManagementDetail(tester);
       await tester.tap(find.byType(PopupMenuButton<String>).first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('删除账号').last);
@@ -5140,11 +5325,12 @@ void main() {
       );
       await tester.pumpAndSettle();
       await _openManagementDetail(tester, 'Late edit account');
-      await tester.tap(find.byType(PopupMenuButton<String>).first);
+      await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('编辑账号').last);
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).first, 'Saved late account');
+      await tester.enterText(
+        find.byType(TextField).first,
+        'Saved late account',
+      );
       await tester.tap(find.text('保存').last);
       await tester.pump();
       await tester.pump();
@@ -5210,8 +5396,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(PopupMenuButton<String>).first);
-      await tester.pumpAndSettle();
+      await _openFirstManagementDetail(tester);
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -5284,9 +5469,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('模型组'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(PopupMenuButton<String>).last);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('编辑模型组'));
+      await _openFirstManagementDetail(tester);
+      await tester.tap(find.byTooltip('编辑模型组'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('添加成员'));
       await tester.pumpAndSettle();
@@ -5306,16 +5490,40 @@ void main() {
         const ValueKey('local_alias_replacement-account_1'),
       );
       expect(tester.widget<TextFormField>(duplicateAlias).enabled, isTrue);
-      await tester.tap(find.byTooltip('移除成员'));
+      expect(
+        find.text(
+          'This account already uses that local model reference in this group.',
+        ),
+        findsWidgets,
+      );
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, '保存'))
+            .onPressed,
+        isNull,
+      );
+      await tester.enterText(duplicateAlias, 'secondary-local-model');
       await tester.pumpAndSettle();
-
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, '保存'))
+            .onPressed,
+        isNotNull,
+      );
       await tester.tap(find.text('保存').last);
       await tester.pumpAndSettle();
 
       final savedGroup = (await service.listModelGroups()).single;
       expect(savedGroup.id, groupId);
-      expect(savedGroup.members.single.accountId, 'replacement-account');
-      expect(savedGroup.members.single.localModelId, localModelId);
+      expect(savedGroup.members, hasLength(2));
+      expect(
+        savedGroup.members.any(
+          (member) =>
+              member.accountId == 'replacement-account' &&
+              member.localModelId == localModelId,
+        ),
+        isTrue,
+      );
     },
   );
 
@@ -5355,8 +5563,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(PopupMenuButton<String>).first);
-      await tester.pumpAndSettle();
+      await _openFirstManagementDetail(tester);
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -5419,8 +5626,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>).first);
-    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(1), '');
@@ -5476,19 +5682,23 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await _openFirstManagementDetail(tester);
       await tester.tap(find.byType(PopupMenuButton<String>).first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('额度与并发策略'));
       await tester.pumpAndSettle();
 
-      expect(find.text('并发上限'), findsOneWidget);
+      expect(find.text('并发上限'), findsWidgets);
       expect(find.text('同优先级选择'), findsNothing);
       expect(find.text('跨账号回退范围'), findsNothing);
 
       await tester.tap(find.text('取消'));
       await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('模型组'));
       await tester.pumpAndSettle();
+      await _openFirstManagementDetail(tester);
       await tester.tap(find.byType(PopupMenuButton<String>).first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('额度与回退策略'));
@@ -5543,9 +5753,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('模型组'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>).last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('编辑模型组'));
+    await _openFirstManagementDetail(tester);
+    await tester.tap(find.byTooltip('编辑模型组'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextFormField).first,
@@ -5614,9 +5823,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('模型组'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>).last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('编辑模型组'));
+    await _openFirstManagementDetail(tester);
+    await tester.tap(find.byTooltip('编辑模型组'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('添加成员'));
     await tester.pumpAndSettle();
@@ -5649,8 +5857,12 @@ void main() {
       accounts: await service.listAccounts(),
       groups: [saved],
     ).single;
-    final capabilityMetadata = selectorConfig
-        .models.single.legacyFields[kLlmModelCapabilitiesConfigField] as Map;
+    final capabilityMetadata =
+        selectorConfig
+                .models
+                .single
+                .legacyFields[kLlmModelCapabilitiesConfigField]
+            as Map;
     expect(capabilityMetadata['vision'], isFalse);
   });
 
@@ -5715,9 +5927,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('模型组'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>).last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('编辑模型组'));
+    await _openFirstManagementDetail(tester);
+    await tester.tap(find.byTooltip('编辑模型组'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('添加成员'));
     await tester.pumpAndSettle();
@@ -5802,9 +6013,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('模型组'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(PopupMenuButton<String>).last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('编辑模型组'));
+    await _openFirstManagementDetail(tester);
+    await tester.tap(find.byTooltip('编辑模型组'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('local_alias_openai-member_1')),
@@ -5928,7 +6138,7 @@ void main() {
 
     expect(find.text('Legacy Codex API-key account'), findsOneWidget);
     await _openManagementDetail(tester, 'Legacy Codex API-key account');
-    expect(find.text('ChatAdapter 暂不支持此连接器。'), findsOneWidget);
+    expect(find.textContaining('ChatAdapter'), findsOneWidget);
   });
 
   testWidgets('shows measured usage recorded by the routing state store', (
@@ -5970,9 +6180,12 @@ void main() {
 
     await _openManagementDetail(tester, 'Usage account');
     expect(find.text('本地观测用量'), findsOneWidget);
-    expect(find.text('请求：1'), findsOneWidget);
-    expect(find.text('tokens：14'), findsOneWidget);
-    expect(find.text('USD：0.03'), findsOneWidget);
+    expect(find.text('请求'), findsOneWidget);
+    expect(find.text('1'), findsWidgets);
+    expect(find.text('tokens'), findsOneWidget);
+    expect(find.text('14'), findsWidgets);
+    expect(find.text('USD'), findsOneWidget);
+    expect(find.text('0.03'), findsOneWidget);
   });
 
   testWidgets(
@@ -6118,17 +6331,24 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('5 hour window Minimum remaining quota: 5 USD'), findsNothing);
+    expect(
+      find.text('5 hour window Minimum remaining quota: 5 USD'),
+      findsNothing,
+    );
     await _openManagementDetail(tester, 'Group usage account');
     expect(
       find.text('5 hour window Minimum remaining quota: 5 USD'),
       findsOneWidget,
       reason: 'account-card policy floors must be visible',
     );
-    expect(find.text('5 hour window Window usage ceiling: 50 USD'),
-        findsOneWidget);
     expect(
-        find.text('month window Minimum remaining quota: 10%'), findsOneWidget);
+      find.text('5 hour window Window usage ceiling: 50 USD'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('month window Minimum remaining quota: 10%'),
+      findsOneWidget,
+    );
     expect(find.text('month window Window usage ceiling: 80%'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
@@ -6136,16 +6356,26 @@ void main() {
     await tester.pumpAndSettle();
     await _openManagementDetail(tester, 'Group usage');
 
-    expect(find.text('Local model-group usage: Request 1 · tokens 14'),
-        findsOneWidget);
-    expect(find.text('day window Minimum remaining quota: 20 tokens'),
-        findsOneWidget);
-    expect(find.text('day window Window usage ceiling: 100 tokens'),
-        findsOneWidget);
-    expect(find.text('weekly window Minimum remaining quota: 15%'),
-        findsOneWidget);
     expect(
-        find.text('weekly window Window usage ceiling: 90%'), findsOneWidget);
+      find.text('Local model-group usage: Request 1 · tokens 14'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('day window Minimum remaining quota: 20 tokens'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('day window Window usage ceiling: 100 tokens'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('weekly window Minimum remaining quota: 15%'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('weekly window Window usage ceiling: 90%'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('refreshes displayed usage when routing diagnostics change', (
@@ -6196,7 +6426,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await _openManagementDetail(tester, 'Usage account');
-    expect(find.text('tokens：8'), findsOneWidget);
+    expect(find.text('tokens'), findsOneWidget);
+    expect(find.text('8'), findsWidgets);
     expect(find.text('暂无本地记录（最近 62 天）'), findsNothing);
   });
 
@@ -6226,7 +6457,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await _openManagementDetail(tester, 'Work subscription');
-    expect(find.text('认证方式：订阅 OAuth'), findsOneWidget);
+    expect(find.text('认证方式'), findsOneWidget);
+    expect(find.text('订阅 OAuth'), findsOneWidget);
     expect(find.text('授权来源：OpenAI Codex OAuth'), findsOneWidget);
     expect(
       find.textContaining('oauth-secret-that-must-not-render'),
@@ -6301,19 +6533,24 @@ Future<void> _openManagementDetail(WidgetTester tester, String title) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _openFirstManagementDetail(WidgetTester tester) async {
+  if (find.byIcon(Icons.arrow_back).evaluate().isNotEmpty) return;
+  await tester.tap(find.byType(ListTile).first);
+  await tester.pumpAndSettle();
+}
+
 LlmChatRoutingRuntime _testGateway(
   LlmAccountConnectorService service, {
   Dio? oauthDio,
   AiGatewayOAuthAuthorization? oauthAuthorization,
   DevinCliAcpService? devinCliAcpService,
-}) =>
-    LlmChatRoutingRuntime(
-      accountService: service,
-      routingService: LlmRoutingService(accountService: service),
-      oauthDio: oauthDio,
-      oauthAuthorization: oauthAuthorization,
-      devinCliAcpService: devinCliAcpService,
-    );
+}) => LlmChatRoutingRuntime(
+  accountService: service,
+  routingService: LlmRoutingService(accountService: service),
+  oauthDio: oauthDio,
+  oauthAuthorization: oauthAuthorization,
+  devinCliAcpService: devinCliAcpService,
+);
 
 class _RecordingDevinCliAcpService extends DevinCliAcpService {
   final loginAccounts = <AiGatewayAccount>[];
@@ -6351,7 +6588,8 @@ class _RecordingOAuthAuthorization implements AiGatewayOAuthAuthorization {
       Uri authorizationUri,
       Uri callbackUri,
       Future<void> cancelSignal,
-    )? openInAppAuthorization,
+    )?
+    openInAppAuthorization,
   }) async {
     configurations.add(configuration);
     authorizedAccounts.add(account);
@@ -6427,10 +6665,9 @@ class _RecordingOAuthAuthorization implements AiGatewayOAuthAuthorization {
   @override
   Future<AiGatewayOAuthCursorAuthorization> beginCursorAuthorization(
     AiGatewayAccount account,
-  ) async =>
-      throw UnsupportedError(
-        'Cursor authorization is not configured in this test.',
-      );
+  ) async => throw UnsupportedError(
+    'Cursor authorization is not configured in this test.',
+  );
 
   @override
   Future<bool> deleteAccountAndRevoke(AiGatewayAccount account) async => false;
@@ -6444,9 +6681,9 @@ class _PendingOAuthDeviceAuthorization
   var cancelled = false;
 
   _PendingOAuthDeviceAuthorization({Uri? verificationUri, String? userCode})
-      : _verificationUri =
-            verificationUri ?? Uri.parse('https://www.kimi.com/code/verify'),
-        _userCode = userCode ?? 'ABCD-EFGH';
+    : _verificationUri =
+          verificationUri ?? Uri.parse('https://www.kimi.com/code/verify'),
+      _userCode = userCode ?? 'ABCD-EFGH';
 
   @override
   Uri get verificationUri => _verificationUri;
@@ -6479,8 +6716,7 @@ class _FunctionalAdapter implements HttpClientAdapter {
     RequestOptions options,
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
-  ) =>
-      onFetch(options);
+  ) => onFetch(options);
 
   @override
   void close({bool force = false}) {}

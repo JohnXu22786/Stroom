@@ -13420,6 +13420,88 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get llmAccountUiEditAccount => 'アカウント設定を編集';
+
+  @override
+  String get llmAccountUiEditCredentials => 'API認証情報を更新';
+
+  @override
+  String llmGroupMemberCount(int count) {
+    return '$count 件のメンバー';
+  }
+
+  @override
+  String get llmAccountUiModelName => 'モデル名';
+
+  @override
+  String get llmAccountUiRemainingQuota => '残りのクォータ';
+
+  @override
+  String get llmAccountUiCatalogSource => 'カタログのソース';
+
+  @override
+  String get llmAccountUiInheritProtocol => 'アカウントの既定プロトコルを継承';
+
+  @override
+  String get llmGroupNeedsAttention => '注意が必要なメンバーがいます';
+
+  @override
+  String get llmAccountUiManageCatalog => 'カタログを管理';
+
+  @override
+  String get llmAccountUiEditModel => 'モデルを編集';
+
+  @override
+  String get llmAccountUiPause => 'アカウントを一時停止';
+
+  @override
+  String get llmAccountUiResume => 'アカウントを再開';
+
+  @override
+  String get llmAccountUiSearchModels => 'モデルを検索';
+
+  @override
+  String get llmAccountUiSearchModelsHint => '名前または上流 ID';
+
+  @override
+  String get llmAccountUiCatalogGuidance =>
+      'プロバイダーのカタログ項目を更新できます。ローカルのモデル設定は引き続き編集できます。';
+
+  @override
+  String get llmAccountUiManualGuidance => '手動で追加したモデルはカタログエディターで管理できます。';
+
+  @override
+  String get llmAccountUiNoMatchingModels => '一致するモデルはありません。';
+
+  @override
+  String get llmAccountUiDuplicateAlias =>
+      'このアカウントは、このグループですでに同じローカルモデル参照を使用しています。';
+
+  @override
+  String get llmAccountCapabilityChat => 'チャット';
+
+  @override
+  String get llmAccountCapabilityVision => '画像認識';
+
+  @override
+  String get llmAccountCapabilityTools => 'ツール';
+
+  @override
+  String get llmAccountCapabilityReasoning => '推論';
+
+  @override
+  String get llmAccountCapabilityAudio => '音声';
+
+  @override
+  String get llmAccountCapabilityStreaming => 'ストリーミング';
+
+  @override
+  String get llmAccountCapabilityTextOnly => 'テキストのみ';
+
+  @override
+  String get llmAccountUiSupportedProtocols => '対応プロトコル';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -26825,4 +26907,86 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get llmAccountUiEditAccount => 'アカウント設定を編集';
+
+  @override
+  String get llmAccountUiEditCredentials => 'API認証情報を更新';
+
+  @override
+  String llmGroupMemberCount(int count) {
+    return '$count 件のメンバー';
+  }
+
+  @override
+  String get llmAccountUiModelName => 'モデル名';
+
+  @override
+  String get llmAccountUiRemainingQuota => '残りのクォータ';
+
+  @override
+  String get llmAccountUiCatalogSource => 'カタログのソース';
+
+  @override
+  String get llmAccountUiInheritProtocol => 'アカウントの既定プロトコルを継承';
+
+  @override
+  String get llmGroupNeedsAttention => '注意が必要なメンバーがいます';
+
+  @override
+  String get llmAccountUiManageCatalog => 'カタログを管理';
+
+  @override
+  String get llmAccountUiEditModel => 'モデルを編集';
+
+  @override
+  String get llmAccountUiPause => 'アカウントを一時停止';
+
+  @override
+  String get llmAccountUiResume => 'アカウントを再開';
+
+  @override
+  String get llmAccountUiSearchModels => 'モデルを検索';
+
+  @override
+  String get llmAccountUiSearchModelsHint => '名前または上流 ID';
+
+  @override
+  String get llmAccountUiCatalogGuidance =>
+      'プロバイダーのカタログ項目を更新できます。ローカルのモデル設定は引き続き編集できます。';
+
+  @override
+  String get llmAccountUiManualGuidance => '手動で追加したモデルはカタログエディターで管理できます。';
+
+  @override
+  String get llmAccountUiNoMatchingModels => '一致するモデルはありません。';
+
+  @override
+  String get llmAccountUiDuplicateAlias =>
+      'このアカウントは、このグループですでに同じローカルモデル参照を使用しています。';
+
+  @override
+  String get llmAccountCapabilityChat => 'チャット';
+
+  @override
+  String get llmAccountCapabilityVision => '画像認識';
+
+  @override
+  String get llmAccountCapabilityTools => 'ツール';
+
+  @override
+  String get llmAccountCapabilityReasoning => '推論';
+
+  @override
+  String get llmAccountCapabilityAudio => '音声';
+
+  @override
+  String get llmAccountCapabilityStreaming => 'ストリーミング';
+
+  @override
+  String get llmAccountCapabilityTextOnly => 'テキストのみ';
+
+  @override
+  String get llmAccountUiSupportedProtocols => '対応プロトコル';
 }

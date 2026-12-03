@@ -12627,7 +12627,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'No API key is required; the optional key is used for identification only.';
 
   @override
-  String get llmAccountUiNoCertification => 'No certification';
+  String get llmAccountUiNoCertification => 'No authentication';
 
   @override
   String get llmAccountUiNoLocal => 'No local records (last 62 days)';
@@ -12805,7 +12805,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get llmAccountUiReAuthentication => 'Re-authentication required';
 
   @override
-  String get llmAccountUiReadyText => 'ready';
+  String get llmAccountUiReadyText => 'Ready';
 
   @override
   String get llmAccountUiReauthenticateThe =>
@@ -13796,6 +13796,96 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get llmAccountUiEditAccount => 'Edit account settings';
+
+  @override
+  String get llmAccountUiEditCredentials => 'Update API credentials';
+
+  @override
+  String llmGroupMemberCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count members',
+      one: '1 member',
+      zero: 'No members',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get llmAccountUiModelName => 'Model name';
+
+  @override
+  String get llmAccountUiRemainingQuota => 'Remaining quota';
+
+  @override
+  String get llmAccountUiCatalogSource => 'Catalog source';
+
+  @override
+  String get llmAccountUiInheritProtocol => 'Inherit account default';
+
+  @override
+  String get llmGroupNeedsAttention => 'A member needs attention';
+
+  @override
+  String get llmAccountUiManageCatalog => 'Manage catalog';
+
+  @override
+  String get llmAccountUiEditModel => 'Edit model';
+
+  @override
+  String get llmAccountUiPause => 'Pause account';
+
+  @override
+  String get llmAccountUiResume => 'Resume account';
+
+  @override
+  String get llmAccountUiSearchModels => 'Search models';
+
+  @override
+  String get llmAccountUiSearchModelsHint => 'Name or upstream ID';
+
+  @override
+  String get llmAccountUiCatalogGuidance =>
+      'Provider catalog entries can be refreshed; local model settings remain editable.';
+
+  @override
+  String get llmAccountUiManualGuidance =>
+      'Manual model entries can be managed in the catalog editor.';
+
+  @override
+  String get llmAccountUiNoMatchingModels => 'No matching models.';
+
+  @override
+  String get llmAccountUiDuplicateAlias =>
+      'This account already uses that local model reference in this group.';
+
+  @override
+  String get llmAccountCapabilityChat => 'Chat';
+
+  @override
+  String get llmAccountCapabilityVision => 'Vision';
+
+  @override
+  String get llmAccountCapabilityTools => 'Tools';
+
+  @override
+  String get llmAccountCapabilityReasoning => 'Reasoning';
+
+  @override
+  String get llmAccountCapabilityAudio => 'Audio';
+
+  @override
+  String get llmAccountCapabilityStreaming => 'Streaming';
+
+  @override
+  String get llmAccountCapabilityTextOnly => 'Text only';
+
+  @override
+  String get llmAccountUiSupportedProtocols => 'Supported protocols';
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -26420,7 +26510,7 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
       'No API key is required; the optional key is used for identification only.';
 
   @override
-  String get llmAccountUiNoCertification => 'No certification';
+  String get llmAccountUiNoCertification => 'No authentication';
 
   @override
   String get llmAccountUiNoLocal => 'No local records (last 62 days)';
@@ -26598,7 +26688,7 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get llmAccountUiReAuthentication => 'Re-authentication required';
 
   @override
-  String get llmAccountUiReadyText => 'ready';
+  String get llmAccountUiReadyText => 'Ready';
 
   @override
   String get llmAccountUiReauthenticateThe =>
@@ -27589,4 +27679,94 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get llmAccountUiEditAccount => 'Edit account settings';
+
+  @override
+  String get llmAccountUiEditCredentials => 'Update API credentials';
+
+  @override
+  String llmGroupMemberCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count members',
+      one: '1 member',
+      zero: 'No members',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get llmAccountUiModelName => 'Model name';
+
+  @override
+  String get llmAccountUiRemainingQuota => 'Remaining quota';
+
+  @override
+  String get llmAccountUiCatalogSource => 'Catalog source';
+
+  @override
+  String get llmAccountUiInheritProtocol => 'Inherit account default';
+
+  @override
+  String get llmGroupNeedsAttention => 'A member needs attention';
+
+  @override
+  String get llmAccountUiManageCatalog => 'Manage catalog';
+
+  @override
+  String get llmAccountUiEditModel => 'Edit model';
+
+  @override
+  String get llmAccountUiPause => 'Pause account';
+
+  @override
+  String get llmAccountUiResume => 'Resume account';
+
+  @override
+  String get llmAccountUiSearchModels => 'Search models';
+
+  @override
+  String get llmAccountUiSearchModelsHint => 'Name or upstream ID';
+
+  @override
+  String get llmAccountUiCatalogGuidance =>
+      'Provider catalog entries can be refreshed; local model settings remain editable.';
+
+  @override
+  String get llmAccountUiManualGuidance =>
+      'Manual model entries can be managed in the catalog editor.';
+
+  @override
+  String get llmAccountUiNoMatchingModels => 'No matching models.';
+
+  @override
+  String get llmAccountUiDuplicateAlias =>
+      'This account already uses that local model reference in this group.';
+
+  @override
+  String get llmAccountCapabilityChat => 'Chat';
+
+  @override
+  String get llmAccountCapabilityVision => 'Vision';
+
+  @override
+  String get llmAccountCapabilityTools => 'Tools';
+
+  @override
+  String get llmAccountCapabilityReasoning => 'Reasoning';
+
+  @override
+  String get llmAccountCapabilityAudio => 'Audio';
+
+  @override
+  String get llmAccountCapabilityStreaming => 'Streaming';
+
+  @override
+  String get llmAccountCapabilityTextOnly => 'Text only';
+
+  @override
+  String get llmAccountUiSupportedProtocols => 'Supported protocols';
 }

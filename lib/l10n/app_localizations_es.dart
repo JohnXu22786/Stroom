@@ -12840,7 +12840,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se requiere ninguna clave API; La clave opcional se utiliza únicamente para identificación.';
 
   @override
-  String get llmAccountUiNoCertification => 'Sin certificación';
+  String get llmAccountUiNoCertification => 'Sin autenticación';
 
   @override
   String get llmAccountUiNoLocal => 'Sin registros locales (últimos 62 días)';
@@ -14028,6 +14028,97 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get llmAccountUiEditAccount => 'Editar configuración de la cuenta';
+
+  @override
+  String get llmAccountUiEditCredentials => 'Actualizar credenciales de API';
+
+  @override
+  String llmGroupMemberCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count miembros',
+      one: '1 miembro',
+      zero: 'Sin miembros',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get llmAccountUiModelName => 'Nombre del modelo';
+
+  @override
+  String get llmAccountUiRemainingQuota => 'Cuota restante';
+
+  @override
+  String get llmAccountUiCatalogSource => 'Origen del catálogo';
+
+  @override
+  String get llmAccountUiInheritProtocol =>
+      'Heredar el protocolo predeterminado de la cuenta';
+
+  @override
+  String get llmGroupNeedsAttention => 'Un miembro necesita atención';
+
+  @override
+  String get llmAccountUiManageCatalog => 'Administrar catálogo';
+
+  @override
+  String get llmAccountUiEditModel => 'Editar modelo';
+
+  @override
+  String get llmAccountUiPause => 'Pausar cuenta';
+
+  @override
+  String get llmAccountUiResume => 'Reanudar cuenta';
+
+  @override
+  String get llmAccountUiSearchModels => 'Buscar modelos';
+
+  @override
+  String get llmAccountUiSearchModelsHint => 'Nombre o ID de origen';
+
+  @override
+  String get llmAccountUiCatalogGuidance =>
+      'Se pueden actualizar las entradas del catálogo del proveedor; la configuración local de los modelos sigue siendo editable.';
+
+  @override
+  String get llmAccountUiManualGuidance =>
+      'Los modelos añadidos manualmente se pueden administrar en el editor del catálogo.';
+
+  @override
+  String get llmAccountUiNoMatchingModels => 'No hay modelos coincidentes.';
+
+  @override
+  String get llmAccountUiDuplicateAlias =>
+      'Esta cuenta ya usa esa referencia de modelo local en este grupo.';
+
+  @override
+  String get llmAccountCapabilityChat => 'Chat';
+
+  @override
+  String get llmAccountCapabilityVision => 'Visión';
+
+  @override
+  String get llmAccountCapabilityTools => 'Herramientas';
+
+  @override
+  String get llmAccountCapabilityReasoning => 'Razonamiento';
+
+  @override
+  String get llmAccountCapabilityAudio => 'Audio';
+
+  @override
+  String get llmAccountCapabilityStreaming => 'Transmisión en continuo';
+
+  @override
+  String get llmAccountCapabilityTextOnly => 'Solo texto';
+
+  @override
+  String get llmAccountUiSupportedProtocols => 'Protocolos compatibles';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -26854,7 +26945,7 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
       'No se requiere ninguna clave API; La clave opcional se utiliza únicamente para identificación.';
 
   @override
-  String get llmAccountUiNoCertification => 'Sin certificación';
+  String get llmAccountUiNoCertification => 'Sin autenticación';
 
   @override
   String get llmAccountUiNoLocal => 'Sin registros locales (últimos 62 días)';
@@ -28042,4 +28133,95 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get llmAccountUiEditAccount => 'Editar configuración de la cuenta';
+
+  @override
+  String get llmAccountUiEditCredentials => 'Actualizar credenciales de API';
+
+  @override
+  String llmGroupMemberCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count miembros',
+      one: '1 miembro',
+      zero: 'Sin miembros',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get llmAccountUiModelName => 'Nombre del modelo';
+
+  @override
+  String get llmAccountUiRemainingQuota => 'Cuota restante';
+
+  @override
+  String get llmAccountUiCatalogSource => 'Origen del catálogo';
+
+  @override
+  String get llmAccountUiInheritProtocol =>
+      'Heredar el protocolo predeterminado de la cuenta';
+
+  @override
+  String get llmGroupNeedsAttention => 'Un miembro necesita atención';
+
+  @override
+  String get llmAccountUiManageCatalog => 'Administrar catálogo';
+
+  @override
+  String get llmAccountUiEditModel => 'Editar modelo';
+
+  @override
+  String get llmAccountUiPause => 'Pausar cuenta';
+
+  @override
+  String get llmAccountUiResume => 'Reanudar cuenta';
+
+  @override
+  String get llmAccountUiSearchModels => 'Buscar modelos';
+
+  @override
+  String get llmAccountUiSearchModelsHint => 'Nombre o ID de origen';
+
+  @override
+  String get llmAccountUiCatalogGuidance =>
+      'Se pueden actualizar las entradas del catálogo del proveedor; la configuración local de los modelos sigue siendo editable.';
+
+  @override
+  String get llmAccountUiManualGuidance =>
+      'Los modelos añadidos manualmente se pueden administrar en el editor del catálogo.';
+
+  @override
+  String get llmAccountUiNoMatchingModels => 'No hay modelos coincidentes.';
+
+  @override
+  String get llmAccountUiDuplicateAlias =>
+      'Esta cuenta ya usa esa referencia de modelo local en este grupo.';
+
+  @override
+  String get llmAccountCapabilityChat => 'Chat';
+
+  @override
+  String get llmAccountCapabilityVision => 'Visión';
+
+  @override
+  String get llmAccountCapabilityTools => 'Herramientas';
+
+  @override
+  String get llmAccountCapabilityReasoning => 'Razonamiento';
+
+  @override
+  String get llmAccountCapabilityAudio => 'Audio';
+
+  @override
+  String get llmAccountCapabilityStreaming => 'Transmisión en continuo';
+
+  @override
+  String get llmAccountCapabilityTextOnly => 'Solo texto';
+
+  @override
+  String get llmAccountUiSupportedProtocols => 'Protocolos compatibles';
 }

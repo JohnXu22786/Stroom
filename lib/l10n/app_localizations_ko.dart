@@ -13395,6 +13395,88 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get llmAccountUiEditAccount => '계정 설정 편집';
+
+  @override
+  String get llmAccountUiEditCredentials => 'API 자격 증명 업데이트';
+
+  @override
+  String llmGroupMemberCount(int count) {
+    return '멤버 $count명';
+  }
+
+  @override
+  String get llmAccountUiModelName => '모델 이름';
+
+  @override
+  String get llmAccountUiRemainingQuota => '남은 할당량';
+
+  @override
+  String get llmAccountUiCatalogSource => '카탈로그 출처';
+
+  @override
+  String get llmAccountUiInheritProtocol => '계정 기본 프로토콜 상속';
+
+  @override
+  String get llmGroupNeedsAttention => '확인이 필요한 멤버가 있습니다';
+
+  @override
+  String get llmAccountUiManageCatalog => '카탈로그 관리';
+
+  @override
+  String get llmAccountUiEditModel => '모델 편집';
+
+  @override
+  String get llmAccountUiPause => '계정 일시 중지';
+
+  @override
+  String get llmAccountUiResume => '계정 재개';
+
+  @override
+  String get llmAccountUiSearchModels => '모델 검색';
+
+  @override
+  String get llmAccountUiSearchModelsHint => '이름 또는 업스트림 ID';
+
+  @override
+  String get llmAccountUiCatalogGuidance =>
+      '공급자 카탈로그 항목을 새로고침할 수 있으며 로컬 모델 설정은 계속 편집할 수 있습니다.';
+
+  @override
+  String get llmAccountUiManualGuidance => '직접 추가한 모델은 카탈로그 편집기에서 관리할 수 있습니다.';
+
+  @override
+  String get llmAccountUiNoMatchingModels => '일치하는 모델이 없습니다.';
+
+  @override
+  String get llmAccountUiDuplicateAlias =>
+      '이 계정은 이 그룹에서 해당 로컬 모델 참조를 이미 사용하고 있습니다.';
+
+  @override
+  String get llmAccountCapabilityChat => '채팅';
+
+  @override
+  String get llmAccountCapabilityVision => '이미지 인식';
+
+  @override
+  String get llmAccountCapabilityTools => '도구';
+
+  @override
+  String get llmAccountCapabilityReasoning => '추론';
+
+  @override
+  String get llmAccountCapabilityAudio => '오디오';
+
+  @override
+  String get llmAccountCapabilityStreaming => '스트리밍';
+
+  @override
+  String get llmAccountCapabilityTextOnly => '텍스트 전용';
+
+  @override
+  String get llmAccountUiSupportedProtocols => '지원 프로토콜';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -26775,4 +26857,86 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get llmAccountUiEditAccount => '계정 설정 편집';
+
+  @override
+  String get llmAccountUiEditCredentials => 'API 자격 증명 업데이트';
+
+  @override
+  String llmGroupMemberCount(int count) {
+    return '멤버 $count명';
+  }
+
+  @override
+  String get llmAccountUiModelName => '모델 이름';
+
+  @override
+  String get llmAccountUiRemainingQuota => '남은 할당량';
+
+  @override
+  String get llmAccountUiCatalogSource => '카탈로그 출처';
+
+  @override
+  String get llmAccountUiInheritProtocol => '계정 기본 프로토콜 상속';
+
+  @override
+  String get llmGroupNeedsAttention => '확인이 필요한 멤버가 있습니다';
+
+  @override
+  String get llmAccountUiManageCatalog => '카탈로그 관리';
+
+  @override
+  String get llmAccountUiEditModel => '모델 편집';
+
+  @override
+  String get llmAccountUiPause => '계정 일시 중지';
+
+  @override
+  String get llmAccountUiResume => '계정 재개';
+
+  @override
+  String get llmAccountUiSearchModels => '모델 검색';
+
+  @override
+  String get llmAccountUiSearchModelsHint => '이름 또는 업스트림 ID';
+
+  @override
+  String get llmAccountUiCatalogGuidance =>
+      '공급자 카탈로그 항목을 새로고침할 수 있으며 로컬 모델 설정은 계속 편집할 수 있습니다.';
+
+  @override
+  String get llmAccountUiManualGuidance => '직접 추가한 모델은 카탈로그 편집기에서 관리할 수 있습니다.';
+
+  @override
+  String get llmAccountUiNoMatchingModels => '일치하는 모델이 없습니다.';
+
+  @override
+  String get llmAccountUiDuplicateAlias =>
+      '이 계정은 이 그룹에서 해당 로컬 모델 참조를 이미 사용하고 있습니다.';
+
+  @override
+  String get llmAccountCapabilityChat => '채팅';
+
+  @override
+  String get llmAccountCapabilityVision => '이미지 인식';
+
+  @override
+  String get llmAccountCapabilityTools => '도구';
+
+  @override
+  String get llmAccountCapabilityReasoning => '추론';
+
+  @override
+  String get llmAccountCapabilityAudio => '오디오';
+
+  @override
+  String get llmAccountCapabilityStreaming => '스트리밍';
+
+  @override
+  String get llmAccountCapabilityTextOnly => '텍스트 전용';
+
+  @override
+  String get llmAccountUiSupportedProtocols => '지원 프로토콜';
 }

@@ -13007,6 +13007,86 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get assistantSchemaCharacterRangeBool => '100–100000 字符 / bool';
+
+  @override
+  String get llmAccountUiEditAccount => '编辑账号';
+
+  @override
+  String get llmAccountUiEditCredentials => '更新 API 凭据';
+
+  @override
+  String llmGroupMemberCount(int count) {
+    return '$count 位成员';
+  }
+
+  @override
+  String get llmAccountUiModelName => '模型名称';
+
+  @override
+  String get llmAccountUiRemainingQuota => '剩余额度';
+
+  @override
+  String get llmAccountUiCatalogSource => '目录来源';
+
+  @override
+  String get llmAccountUiInheritProtocol => '继承账号默认协议';
+
+  @override
+  String get llmGroupNeedsAttention => '有成员需要检查';
+
+  @override
+  String get llmAccountUiManageCatalog => '管理模型目录';
+
+  @override
+  String get llmAccountUiEditModel => '编辑模型';
+
+  @override
+  String get llmAccountUiPause => '暂停账号';
+
+  @override
+  String get llmAccountUiResume => '恢复账号';
+
+  @override
+  String get llmAccountUiSearchModels => '搜索模型';
+
+  @override
+  String get llmAccountUiSearchModelsHint => '名称或上游 ID';
+
+  @override
+  String get llmAccountUiCatalogGuidance => '供应商目录可以刷新；本地模型设置仍可编辑。';
+
+  @override
+  String get llmAccountUiManualGuidance => '手动添加的模型可在目录编辑器中管理。';
+
+  @override
+  String get llmAccountUiNoMatchingModels => '没有匹配的模型。';
+
+  @override
+  String get llmAccountUiDuplicateAlias => '此账号在当前模型组中已使用该本地模型引用。';
+
+  @override
+  String get llmAccountCapabilityChat => '对话';
+
+  @override
+  String get llmAccountCapabilityVision => '视觉';
+
+  @override
+  String get llmAccountCapabilityTools => '工具';
+
+  @override
+  String get llmAccountCapabilityReasoning => '推理';
+
+  @override
+  String get llmAccountCapabilityAudio => '音频';
+
+  @override
+  String get llmAccountCapabilityStreaming => '流式输出';
+
+  @override
+  String get llmAccountCapabilityTextOnly => '仅文本';
+
+  @override
+  String get llmAccountUiSupportedProtocols => '支持的协议';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -26011,4 +26091,84 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get assistantSchemaCharacterRangeBool => '100–100000 字符 / bool';
+
+  @override
+  String get llmAccountUiEditAccount => '编辑账号';
+
+  @override
+  String get llmAccountUiEditCredentials => '更新 API 凭据';
+
+  @override
+  String llmGroupMemberCount(int count) {
+    return '$count 位成员';
+  }
+
+  @override
+  String get llmAccountUiModelName => '模型名称';
+
+  @override
+  String get llmAccountUiRemainingQuota => '剩余额度';
+
+  @override
+  String get llmAccountUiCatalogSource => '目录来源';
+
+  @override
+  String get llmAccountUiInheritProtocol => '继承账号默认协议';
+
+  @override
+  String get llmGroupNeedsAttention => '有成员需要检查';
+
+  @override
+  String get llmAccountUiManageCatalog => '管理模型目录';
+
+  @override
+  String get llmAccountUiEditModel => '编辑模型';
+
+  @override
+  String get llmAccountUiPause => '暂停账号';
+
+  @override
+  String get llmAccountUiResume => '恢复账号';
+
+  @override
+  String get llmAccountUiSearchModels => '搜索模型';
+
+  @override
+  String get llmAccountUiSearchModelsHint => '名称或上游 ID';
+
+  @override
+  String get llmAccountUiCatalogGuidance => '供应商目录可以刷新；本地模型设置仍可编辑。';
+
+  @override
+  String get llmAccountUiManualGuidance => '手动添加的模型可在目录编辑器中管理。';
+
+  @override
+  String get llmAccountUiNoMatchingModels => '没有匹配的模型。';
+
+  @override
+  String get llmAccountUiDuplicateAlias => '此账号在当前模型组中已使用该本地模型引用。';
+
+  @override
+  String get llmAccountCapabilityChat => '对话';
+
+  @override
+  String get llmAccountCapabilityVision => '视觉';
+
+  @override
+  String get llmAccountCapabilityTools => '工具';
+
+  @override
+  String get llmAccountCapabilityReasoning => '推理';
+
+  @override
+  String get llmAccountCapabilityAudio => '音频';
+
+  @override
+  String get llmAccountCapabilityStreaming => '流式输出';
+
+  @override
+  String get llmAccountCapabilityTextOnly => '仅文本';
+
+  @override
+  String get llmAccountUiSupportedProtocols => '支持的协议';
 }

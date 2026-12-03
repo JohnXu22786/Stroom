@@ -12802,7 +12802,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Nenhuma chave de API é necessária; a chave opcional é usada apenas para identificação.';
 
   @override
-  String get llmAccountUiNoCertification => 'Sem certificação';
+  String get llmAccountUiNoCertification => 'Sem autenticação';
 
   @override
   String get llmAccountUiNoLocal => 'Nenhum registro local (últimos 62 dias)';
@@ -13986,6 +13986,96 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get llmAccountUiEditAccount => 'Editar configurações da conta';
+
+  @override
+  String get llmAccountUiEditCredentials => 'Atualizar credenciais da API';
+
+  @override
+  String llmGroupMemberCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count membros',
+      one: '1 membro',
+      zero: 'Nenhum membro',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get llmAccountUiModelName => 'Nome do modelo';
+
+  @override
+  String get llmAccountUiRemainingQuota => 'Cota restante';
+
+  @override
+  String get llmAccountUiCatalogSource => 'Origem do catálogo';
+
+  @override
+  String get llmAccountUiInheritProtocol => 'Herdar protocolo padrão da conta';
+
+  @override
+  String get llmGroupNeedsAttention => 'Um membro precisa de atenção';
+
+  @override
+  String get llmAccountUiManageCatalog => 'Gerenciar catálogo';
+
+  @override
+  String get llmAccountUiEditModel => 'Editar modelo';
+
+  @override
+  String get llmAccountUiPause => 'Pausar conta';
+
+  @override
+  String get llmAccountUiResume => 'Retomar conta';
+
+  @override
+  String get llmAccountUiSearchModels => 'Pesquisar modelos';
+
+  @override
+  String get llmAccountUiSearchModelsHint => 'Nome ou ID upstream';
+
+  @override
+  String get llmAccountUiCatalogGuidance =>
+      'As entradas do catálogo do provedor podem ser atualizadas; as configurações locais dos modelos continuam editáveis.';
+
+  @override
+  String get llmAccountUiManualGuidance =>
+      'Modelos adicionados manualmente podem ser gerenciados no editor do catálogo.';
+
+  @override
+  String get llmAccountUiNoMatchingModels => 'Nenhum modelo correspondente.';
+
+  @override
+  String get llmAccountUiDuplicateAlias =>
+      'Esta conta já usa essa referência de modelo local neste grupo.';
+
+  @override
+  String get llmAccountCapabilityChat => 'Chat';
+
+  @override
+  String get llmAccountCapabilityVision => 'Visão';
+
+  @override
+  String get llmAccountCapabilityTools => 'Ferramentas';
+
+  @override
+  String get llmAccountCapabilityReasoning => 'Raciocínio';
+
+  @override
+  String get llmAccountCapabilityAudio => 'Áudio';
+
+  @override
+  String get llmAccountCapabilityStreaming => 'Transmissão contínua';
+
+  @override
+  String get llmAccountCapabilityTextOnly => 'Somente texto';
+
+  @override
+  String get llmAccountUiSupportedProtocols => 'Protocolos compatíveis';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -26774,7 +26864,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Nenhuma chave de API é necessária; a chave opcional é usada apenas para identificação.';
 
   @override
-  String get llmAccountUiNoCertification => 'Sem certificação';
+  String get llmAccountUiNoCertification => 'Sem autenticação';
 
   @override
   String get llmAccountUiNoLocal => 'Nenhum registro local (últimos 62 dias)';
@@ -27958,4 +28048,94 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get llmAccountUiEditAccount => 'Editar configurações da conta';
+
+  @override
+  String get llmAccountUiEditCredentials => 'Atualizar credenciais da API';
+
+  @override
+  String llmGroupMemberCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count membros',
+      one: '1 membro',
+      zero: 'Nenhum membro',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get llmAccountUiModelName => 'Nome do modelo';
+
+  @override
+  String get llmAccountUiRemainingQuota => 'Cota restante';
+
+  @override
+  String get llmAccountUiCatalogSource => 'Origem do catálogo';
+
+  @override
+  String get llmAccountUiInheritProtocol => 'Herdar protocolo padrão da conta';
+
+  @override
+  String get llmGroupNeedsAttention => 'Um membro precisa de atenção';
+
+  @override
+  String get llmAccountUiManageCatalog => 'Gerenciar catálogo';
+
+  @override
+  String get llmAccountUiEditModel => 'Editar modelo';
+
+  @override
+  String get llmAccountUiPause => 'Pausar conta';
+
+  @override
+  String get llmAccountUiResume => 'Retomar conta';
+
+  @override
+  String get llmAccountUiSearchModels => 'Pesquisar modelos';
+
+  @override
+  String get llmAccountUiSearchModelsHint => 'Nome ou ID upstream';
+
+  @override
+  String get llmAccountUiCatalogGuidance =>
+      'As entradas do catálogo do provedor podem ser atualizadas; as configurações locais dos modelos continuam editáveis.';
+
+  @override
+  String get llmAccountUiManualGuidance =>
+      'Modelos adicionados manualmente podem ser gerenciados no editor do catálogo.';
+
+  @override
+  String get llmAccountUiNoMatchingModels => 'Nenhum modelo correspondente.';
+
+  @override
+  String get llmAccountUiDuplicateAlias =>
+      'Esta conta já usa essa referência de modelo local neste grupo.';
+
+  @override
+  String get llmAccountCapabilityChat => 'Chat';
+
+  @override
+  String get llmAccountCapabilityVision => 'Visão';
+
+  @override
+  String get llmAccountCapabilityTools => 'Ferramentas';
+
+  @override
+  String get llmAccountCapabilityReasoning => 'Raciocínio';
+
+  @override
+  String get llmAccountCapabilityAudio => 'Áudio';
+
+  @override
+  String get llmAccountCapabilityStreaming => 'Transmissão contínua';
+
+  @override
+  String get llmAccountCapabilityTextOnly => 'Somente texto';
+
+  @override
+  String get llmAccountUiSupportedProtocols => 'Protocolos compatíveis';
 }

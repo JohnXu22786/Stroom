@@ -12813,7 +12813,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Es ist kein API-Schlüssel erforderlich. Der optionale Schlüssel dient nur zur Identifizierung.';
 
   @override
-  String get llmAccountUiNoCertification => 'Keine Zertifizierung';
+  String get llmAccountUiNoCertification => 'Keine Authentifizierung';
 
   @override
   String get llmAccountUiNoLocal =>
@@ -14001,6 +14001,96 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get llmAccountUiEditAccount => 'Kontoeinstellungen bearbeiten';
+
+  @override
+  String get llmAccountUiEditCredentials => 'API-Zugangsdaten aktualisieren';
+
+  @override
+  String llmGroupMemberCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Mitglieder',
+      one: '1 Mitglied',
+      zero: 'Keine Mitglieder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get llmAccountUiModelName => 'Modellname';
+
+  @override
+  String get llmAccountUiRemainingQuota => 'Verbleibendes Kontingent';
+
+  @override
+  String get llmAccountUiCatalogSource => 'Katalogquelle';
+
+  @override
+  String get llmAccountUiInheritProtocol => 'Kontostandard übernehmen';
+
+  @override
+  String get llmGroupNeedsAttention => 'Ein Mitglied benötigt Aufmerksamkeit';
+
+  @override
+  String get llmAccountUiManageCatalog => 'Katalog verwalten';
+
+  @override
+  String get llmAccountUiEditModel => 'Modell bearbeiten';
+
+  @override
+  String get llmAccountUiPause => 'Konto pausieren';
+
+  @override
+  String get llmAccountUiResume => 'Konto fortsetzen';
+
+  @override
+  String get llmAccountUiSearchModels => 'Modelle suchen';
+
+  @override
+  String get llmAccountUiSearchModelsHint => 'Name oder Upstream-ID';
+
+  @override
+  String get llmAccountUiCatalogGuidance =>
+      'Einträge aus dem Anbieterkatalog können aktualisiert werden; lokale Modelleinstellungen bleiben bearbeitbar.';
+
+  @override
+  String get llmAccountUiManualGuidance =>
+      'Manuell hinzugefügte Modelle lassen sich im Katalogeditor verwalten.';
+
+  @override
+  String get llmAccountUiNoMatchingModels => 'Keine passenden Modelle.';
+
+  @override
+  String get llmAccountUiDuplicateAlias =>
+      'Dieses Konto verwendet diese lokale Modellreferenz bereits in dieser Gruppe.';
+
+  @override
+  String get llmAccountCapabilityChat => 'Chat';
+
+  @override
+  String get llmAccountCapabilityVision => 'Bildverarbeitung';
+
+  @override
+  String get llmAccountCapabilityTools => 'Werkzeuge';
+
+  @override
+  String get llmAccountCapabilityReasoning => 'Schlussfolgern';
+
+  @override
+  String get llmAccountCapabilityAudio => 'Audio';
+
+  @override
+  String get llmAccountCapabilityStreaming => 'Streaming';
+
+  @override
+  String get llmAccountCapabilityTextOnly => 'Nur Text';
+
+  @override
+  String get llmAccountUiSupportedProtocols => 'Unterstützte Protokolle';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -26799,7 +26889,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
       'Es ist kein API-Schlüssel erforderlich. Der optionale Schlüssel dient nur zur Identifizierung.';
 
   @override
-  String get llmAccountUiNoCertification => 'Keine Zertifizierung';
+  String get llmAccountUiNoCertification => 'Keine Authentifizierung';
 
   @override
   String get llmAccountUiNoLocal =>
@@ -27987,4 +28077,94 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get llmAccountUiEditAccount => 'Kontoeinstellungen bearbeiten';
+
+  @override
+  String get llmAccountUiEditCredentials => 'API-Zugangsdaten aktualisieren';
+
+  @override
+  String llmGroupMemberCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Mitglieder',
+      one: '1 Mitglied',
+      zero: 'Keine Mitglieder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get llmAccountUiModelName => 'Modellname';
+
+  @override
+  String get llmAccountUiRemainingQuota => 'Verbleibendes Kontingent';
+
+  @override
+  String get llmAccountUiCatalogSource => 'Katalogquelle';
+
+  @override
+  String get llmAccountUiInheritProtocol => 'Kontostandard übernehmen';
+
+  @override
+  String get llmGroupNeedsAttention => 'Ein Mitglied benötigt Aufmerksamkeit';
+
+  @override
+  String get llmAccountUiManageCatalog => 'Katalog verwalten';
+
+  @override
+  String get llmAccountUiEditModel => 'Modell bearbeiten';
+
+  @override
+  String get llmAccountUiPause => 'Konto pausieren';
+
+  @override
+  String get llmAccountUiResume => 'Konto fortsetzen';
+
+  @override
+  String get llmAccountUiSearchModels => 'Modelle suchen';
+
+  @override
+  String get llmAccountUiSearchModelsHint => 'Name oder Upstream-ID';
+
+  @override
+  String get llmAccountUiCatalogGuidance =>
+      'Einträge aus dem Anbieterkatalog können aktualisiert werden; lokale Modelleinstellungen bleiben bearbeitbar.';
+
+  @override
+  String get llmAccountUiManualGuidance =>
+      'Manuell hinzugefügte Modelle lassen sich im Katalogeditor verwalten.';
+
+  @override
+  String get llmAccountUiNoMatchingModels => 'Keine passenden Modelle.';
+
+  @override
+  String get llmAccountUiDuplicateAlias =>
+      'Dieses Konto verwendet diese lokale Modellreferenz bereits in dieser Gruppe.';
+
+  @override
+  String get llmAccountCapabilityChat => 'Chat';
+
+  @override
+  String get llmAccountCapabilityVision => 'Bildverarbeitung';
+
+  @override
+  String get llmAccountCapabilityTools => 'Werkzeuge';
+
+  @override
+  String get llmAccountCapabilityReasoning => 'Schlussfolgern';
+
+  @override
+  String get llmAccountCapabilityAudio => 'Audio';
+
+  @override
+  String get llmAccountCapabilityStreaming => 'Streaming';
+
+  @override
+  String get llmAccountCapabilityTextOnly => 'Nur Text';
+
+  @override
+  String get llmAccountUiSupportedProtocols => 'Unterstützte Protokolle';
 }

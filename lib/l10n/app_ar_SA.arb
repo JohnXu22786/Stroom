@@ -7759,7 +7759,7 @@
   "@llmAccountUiNoAPI": {
     "description": "Account management UI copy."
   },
-  "llmAccountUiNoCertification": "لا شهادة",
+  "llmAccountUiNoCertification": "بدون مصادقة",
   "@llmAccountUiNoCertification": {
     "description": "Account management UI copy."
   },
@@ -8774,5 +8774,31 @@
   "assistantSchemaOptionalStringListNoTools": "Optional string list (no tools currently available)",
   "assistantSchemaOptionalString": "Optional string",
   "assistantSchemaString": "String",
-  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool"
+  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool",
+  "llmAccountUiEditAccount": "تعديل إعدادات الحساب",
+  "llmAccountUiEditCredentials": "تحديث بيانات اعتماد API",
+  "llmGroupMemberCount": "{count, plural, =0{لا أعضاء} one{عضو واحد} two{عضوان} few{{count} أعضاء} many{{count} عضوًا} other{{count} عضو}}",
+  "llmAccountUiModelName": "اسم النموذج",
+  "llmAccountUiRemainingQuota": "الحصة المتبقية",
+  "llmAccountUiCatalogSource": "مصدر الفهرس",
+  "llmAccountUiInheritProtocol": "استخدام البروتوكول الافتراضي للحساب",
+  "llmGroupNeedsAttention": "أحد الأعضاء يحتاج إلى الانتباه",
+  "llmAccountUiManageCatalog": "إدارة الفهرس",
+  "llmAccountUiEditModel": "تعديل النموذج",
+  "llmAccountUiPause": "إيقاف الحساب مؤقتًا",
+  "llmAccountUiResume": "استئناف الحساب",
+  "llmAccountUiSearchModels": "البحث عن النماذج",
+  "llmAccountUiSearchModelsHint": "الاسم أو معرّف المصدر",
+  "llmAccountUiCatalogGuidance": "يمكن تحديث إدخالات فهرس المزوّد؛ وتظل إعدادات النماذج المحلية قابلة للتعديل.",
+  "llmAccountUiManualGuidance": "يمكن إدارة النماذج المضافة يدويًا في محرر الفهرس.",
+  "llmAccountUiNoMatchingModels": "لا توجد نماذج مطابقة.",
+  "llmAccountUiDuplicateAlias": "يستخدم هذا الحساب مرجع النموذج المحلي نفسه مسبقًا في هذه المجموعة.",
+  "llmAccountCapabilityChat": "الدردشة",
+  "llmAccountCapabilityVision": "الرؤية",
+  "llmAccountCapabilityTools": "الأدوات",
+  "llmAccountCapabilityReasoning": "الاستدلال",
+  "llmAccountCapabilityAudio": "الصوت",
+  "llmAccountCapabilityStreaming": "البث المباشر",
+  "llmAccountCapabilityTextOnly": "نص فقط",
+  "llmAccountUiSupportedProtocols": "البروتوكولات المدعومة"
 }
