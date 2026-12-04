@@ -441,6 +441,25 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     _persist();
   }
 
+  /// Marks [messageId] read if it is the latest successful assistant message
+  /// without clearing the conversation's explicit manual-unread override.
+  void markReplyRead(String id, {required String messageId}) {
+    final conversation = state.where((item) => item.id == id).firstOrNull;
+    final latestAssistant = conversation?.messages
+        .where((message) => message.role == 'assistant')
+        .lastOrNull;
+    if (latestAssistant == null ||
+        latestAssistant.id != messageId ||
+        latestAssistant.isError ||
+        latestAssistant.isStreaming) {
+      return;
+    }
+    if (_markLatestAssistantMessageRead(conversation)) {
+      state = List<Conversation>.from(state);
+      _persist();
+    }
+  }
+
   /// Renames a conversation.
   /// 手动改名会清除自动生成标记（AI 标题不再覆盖）。
   Future<void> renameConversation(String id, String title) async {
@@ -848,9 +867,6 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       if (c.id != conversationId) return c;
       c.messages = messages;
       c.updatedAt = DateTime.now();
-      if (c.id == _ref.read(activeConversationIdProvider)) {
-        _markLatestAssistantMessageRead(c);
-      }
       // Derive title from the conversation overview if title is empty.
       if (c.title.isEmpty && messages.isNotEmpty) {
         final firstUser = messages.firstWhere(

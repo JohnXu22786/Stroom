@@ -80,7 +80,8 @@ void main() {
     expect(conversation.lastReadMessageId, 'new');
   });
 
-  test('completed replies are read only in the active conversation', () async {
+  test('persisting a reply does not mark it read before the chat is visible',
+      () async {
     final activeConversation = Conversation(
       id: 'active',
       title: 'Active',
@@ -117,7 +118,7 @@ void main() {
       ChatMessage(id: 'reply-inactive', role: 'assistant', content: 'Reply'),
     ]);
 
-    expect(activeConversation.lastReadMessageId, 'reply-active');
+    expect(activeConversation.lastReadMessageId, 'old-active');
     expect(activeConversation.isManuallyUnread, isTrue);
     expect(inactiveConversation.lastReadMessageId, 'old-inactive');
   });

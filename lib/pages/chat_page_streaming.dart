@@ -264,7 +264,7 @@ extension _ChatPageStreamingExt on _ChatPageState {
   /// clears local streaming state + providers and reloads the finalized
   /// message from the DB (which now carries [toolCallRoundStarts] for
   /// correct multi-tool grouping).
-  void _handleStreamCompletion() {
+  Future<void> _handleStreamCompletion() async {
     if (!mounted) return;
     // Guard: in the NORMAL (non-re-entry) case, _startStreaming's post-stream
     // code runs synchronously after the manager returns and sets
@@ -275,6 +275,8 @@ extension _ChatPageStreamingExt on _ChatPageState {
     // true and we run the cleanup here.
     if (!_isStreamingActive) return;
     final msgId = _streamingMsgId;
+    final convId = ref.read(activeConversationIdProvider);
+    _markReplyReadIfVisible(conversationId: convId, messageId: msgId);
     AppLogService.info('ChatPage',
         '[STREAM-COMPLETION] _handleStreamCompletion: detected background stream completion for msgId=$msgId');
 
@@ -282,7 +284,6 @@ extension _ChatPageStreamingExt on _ChatPageState {
     _streamingMsgId = null;
     if (msgId != null) _convertedStreamingPlaceholderIds.remove(msgId);
     _detachStreamPage();
-    final convId = ref.read(activeConversationIdProvider);
     try {
       if (convId != null) {
         ref.read(isStreamingProvider(convId).notifier).state = false;
@@ -321,7 +322,7 @@ extension _ChatPageStreamingExt on _ChatPageState {
     // Reload from DB. _loadConversationMessages is now unguarded because
     // _isStreamingActive is false. It clears _chatSegments / _finalizedMessages
     // and rebuilds from the persisted message (including toolCallRoundStarts).
-    _loadConversationMessages();
+    await _loadConversationMessages();
     if (mounted) setState(() {});
   }
 
@@ -490,6 +491,17 @@ extension _ChatPageStreamingExt on _ChatPageState {
       if (mounted) setState(() {});
       rethrow;
     }
+    final finalMsg = result.assistantMessage;
+    if (!result.cancelled &&
+        !result.failed &&
+        finalMsg != null &&
+        !finalMsg.isError &&
+        !finalMsg.isStreaming) {
+      _markReplyReadIfVisible(
+        conversationId: effectiveConvId,
+        messageId: finalMsg.id,
+      );
+    }
     _detachStreamPageFor(effectiveConvId, aiMsgId);
 
     if (!mounted) return result;
@@ -577,7 +589,6 @@ extension _ChatPageStreamingExt on _ChatPageState {
     if (shouldApplyStreamResult &&
         mounted &&
         ref.read(activeConversationIdProvider) == effectiveConvId) {
-      final finalMsg = result.assistantMessage;
       if (finalMsg != null) {
         // Round boundaries are persisted on finalMsg.toolCallRoundStarts
         // (set by the manager during streaming). _buildFinalSegments reads
