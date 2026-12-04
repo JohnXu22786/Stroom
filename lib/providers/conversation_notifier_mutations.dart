@@ -848,6 +848,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       if (c.id != conversationId) return c;
       c.messages = messages;
       c.updatedAt = DateTime.now();
+      if (c.id == _ref.read(activeConversationIdProvider)) {
+        _markLatestAssistantMessageRead(c);
+      }
       // Derive title from the conversation overview if title is empty.
       if (c.title.isEmpty && messages.isNotEmpty) {
         final firstUser = messages.firstWhere(
