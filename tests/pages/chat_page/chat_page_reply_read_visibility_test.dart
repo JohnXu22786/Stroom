@@ -422,8 +422,8 @@ void main() {
       container.read(conversationsProvider).single.lastReadMessageId,
       manager.completedMessageId,
     );
-    expect(container.read(conversationsProvider).single.isManuallyUnread,
-        isTrue);
+    expect(
+        container.read(conversationsProvider).single.isManuallyUnread, isTrue);
   });
 
   testWidgets('marks a root-covered reply read when the chat is uncovered', (
@@ -459,8 +459,8 @@ void main() {
       container.read(conversationsProvider).single.lastReadMessageId,
       manager.completedMessageId,
     );
-    expect(container.read(conversationsProvider).single.isManuallyUnread,
-        isTrue);
+    expect(
+        container.read(conversationsProvider).single.isManuallyUnread, isTrue);
   });
 
   testWidgets('marks a re-entered visible chat reply read on completion', (
