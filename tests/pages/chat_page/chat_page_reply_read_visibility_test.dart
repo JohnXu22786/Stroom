@@ -10,6 +10,8 @@ import 'package:stroom/models/assistant.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/models/tool_call.dart' show ToolDefinition;
 import 'package:stroom/pages/chat/chat_types.dart' show isStreamingProvider;
+import 'package:stroom/pages/assistant_selection_page.dart'
+    show ChatTabVisibility;
 import 'package:stroom/pages/chat_page.dart';
 import 'package:stroom/providers/chat_manager_provider.dart';
 import 'package:stroom/providers/chat_stream_provider.dart';
@@ -125,6 +127,28 @@ class _TopicSelector extends StatelessWidget {
       );
 }
 
+class _TabVisibilityController extends StatefulWidget {
+  const _TabVisibilityController({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_TabVisibilityController> createState() =>
+      _TabVisibilityControllerState();
+}
+
+class _TabVisibilityControllerState extends State<_TabVisibilityController> {
+  bool _chatVisible = true;
+
+  void setChatVisible(bool visible) => setState(() => _chatVisible = visible);
+
+  @override
+  Widget build(BuildContext context) => ChatTabVisibility(
+        isVisible: _chatVisible,
+        child: widget.child,
+      );
+}
+
 const _conversationId = 'visibility-test';
 Conversation _conversation({String? lastReadMessageId = 'a-old'}) =>
     Conversation(
@@ -158,16 +182,18 @@ Widget _buildTestApp(
       activeConversationIdProvider.overrideWith((ref) => _conversationId),
       providerEntriesProvider.overrideWith((ref) => ProviderEntriesNotifier()),
     ],
-    child: const MaterialApp(
-      locale: Locale('en', 'US'),
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      home: _TopicSelector(),
+    child: _TabVisibilityController(
+      child: const MaterialApp(
+        locale: Locale('en', 'US'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: _TopicSelector(),
+      ),
     ),
   );
 }
@@ -243,6 +269,33 @@ void main() {
     final container = ProviderScope.containerOf(selector);
     final conversation = container.read(conversationsProvider).single;
     expect(conversation.lastReadMessageId, 'a-old');
+  });
+
+  testWidgets('keeps a reply unread when the retained chat tab is hidden', (
+    tester,
+  ) async {
+    final manager = _ControlledStreamManager();
+    await tester.pumpWidget(_buildTestApp(manager));
+    await _startReply(tester);
+
+    tester
+        .state<_TabVisibilityControllerState>(
+          find.byType(_TabVisibilityController),
+        )
+        .setChatVisible(false);
+    await tester.pump();
+    expect(find.byType(ChatPage), findsOneWidget);
+
+    await manager.finish();
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
+    expect(container.read(conversationsProvider).single.lastReadMessageId,
+        'a-old');
   });
 
   testWidgets('marks a re-entered visible chat reply read on completion', (

@@ -165,7 +165,9 @@ List<ChatMessage> mergeStreamingHistory(
 class _ChatPageState extends ConsumerState<ChatPage>
     with WidgetsBindingObserver {
   bool get _isChatRouteVisible =>
-      mounted && ModalRoute.of(context)?.isCurrent == true;
+      mounted &&
+      ModalRoute.of(context)?.isCurrent == true &&
+      ChatTabVisibility.of(context);
 
   void _markReplyReadIfVisible({
     required String? conversationId,
