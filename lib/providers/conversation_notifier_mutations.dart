@@ -103,6 +103,34 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     return changed;
   }
 
+  void _reconcileReadMarkerAfterHistoryReplacement(
+    Conversation conversation,
+    List<ChatMessage> previousMessages,
+    List<ChatMessage> nextMessages,
+  ) {
+    final markerId = conversation.lastReadMessageId;
+    if (markerId == null ||
+        nextMessages.any((message) => message.id == markerId)) {
+      return;
+    }
+
+    final markerIndex =
+        previousMessages.indexWhere((message) => message.id == markerId);
+    if (markerIndex < 0) return;
+
+    final nextIds = nextMessages.map((message) => message.id).toSet();
+    for (final message
+        in previousMessages.take(markerIndex).toList().reversed) {
+      if (message.role == 'assistant' &&
+          !message.isStreaming &&
+          !message.isError &&
+          nextIds.contains(message.id)) {
+        conversation.lastReadMessageId = message.id;
+        return;
+      }
+    }
+  }
+
   /// Creates a new conversation with an empty title and adds it to the list.
   ///
   /// By default the new conversation becomes the active one (the chat page
@@ -710,6 +738,12 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
               .intersection(removedIds.toSet());
 
       final previousMessages = List<ChatMessage>.from(current.messages);
+      final previousReadMessageId = current.lastReadMessageId;
+      _reconcileReadMarkerAfterHistoryReplacement(
+        current,
+        previousMessages,
+        messages,
+      );
       _replaceMessages(conversationId, messages);
       if (removedIds.isNotEmpty) {
         _addPendingMessageDeletions(conversationId, removedIds);
@@ -759,6 +793,12 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
                       ?.containsAll(removedIds) ??
                   false)) {
             _replaceMessages(conversationId, previousMessages);
+            final restored = state
+                .where((conversation) => conversation.id == conversationId)
+                .firstOrNull;
+            if (restored != null) {
+              restored.lastReadMessageId = previousReadMessageId;
+            }
             try {
               await _appendMessageRestorations(conversationId, removedIds);
             } catch (restoreError) {
