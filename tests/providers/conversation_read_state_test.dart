@@ -123,6 +123,45 @@ void main() {
     expect(inactiveConversation.lastReadMessageId, 'old-inactive');
   });
 
+  test('switching away preserves a reply that was not marked read', () {
+    final previousConversation = Conversation(
+      id: 'previous',
+      title: 'Previous',
+      messages: [
+        ChatMessage(id: 'old-previous', role: 'assistant', content: 'Old'),
+        ChatMessage(id: 'unseen-reply', role: 'assistant', content: 'New'),
+      ],
+      lastReadMessageId: 'old-previous',
+    );
+    final targetConversation = Conversation(
+      id: 'target',
+      title: 'Target',
+      messages: [
+        ChatMessage(id: 'target-reply', role: 'assistant', content: 'Target'),
+      ],
+      lastReadMessageId: null,
+      isManuallyUnread: true,
+    );
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer(overrides: [
+      conversationsProvider.overrideWith((ref) {
+        final notifier = ConversationsNotifier(ref);
+        notifier.state = [previousConversation, targetConversation];
+        return notifier;
+      }),
+      activeConversationIdProvider.overrideWith((ref) => 'previous'),
+    ]);
+    addTearDown(container.dispose);
+
+    container
+        .read(conversationsProvider.notifier)
+        .selectConversation('target');
+
+    expect(previousConversation.lastReadMessageId, 'old-previous');
+    expect(targetConversation.lastReadMessageId, 'target-reply');
+    expect(targetConversation.isManuallyUnread, isFalse);
+  });
+
   test('marking an errored conversation read preserves its error marker',
       () async {
     final conversation = Conversation(
