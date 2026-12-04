@@ -254,6 +254,35 @@ void main() {
     expect(targetConversation.isManuallyUnread, isFalse);
   });
 
+  test('creating a conversation preserves an unseen reply in the previous chat',
+      () {
+    final previousConversation = Conversation(
+      id: 'previous',
+      title: 'Previous',
+      messages: [
+        ChatMessage(id: 'old-previous', role: 'assistant', content: 'Old'),
+        ChatMessage(id: 'unseen-reply', role: 'assistant', content: 'New'),
+      ],
+      lastReadMessageId: 'old-previous',
+    );
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer(overrides: [
+      conversationsProvider.overrideWith((ref) {
+        final notifier = ConversationsNotifier(ref);
+        notifier.state = [previousConversation];
+        return notifier;
+      }),
+      activeConversationIdProvider.overrideWith((ref) => 'previous'),
+    ]);
+    addTearDown(container.dispose);
+
+    final newConversationId =
+        container.read(conversationsProvider.notifier).createConversation();
+
+    expect(previousConversation.lastReadMessageId, 'old-previous');
+    expect(container.read(activeConversationIdProvider), newConversationId);
+  });
+
   test('marking an errored conversation read preserves its error marker',
       () async {
     final conversation = Conversation(
