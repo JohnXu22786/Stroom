@@ -153,9 +153,7 @@ void main() {
     ]);
     addTearDown(container.dispose);
 
-    container
-        .read(conversationsProvider.notifier)
-        .selectConversation('target');
+    container.read(conversationsProvider.notifier).selectConversation('target');
 
     expect(previousConversation.lastReadMessageId, 'old-previous');
     expect(targetConversation.lastReadMessageId, 'target-reply');
