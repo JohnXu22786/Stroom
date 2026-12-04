@@ -11,6 +11,66 @@ import 'package:stroom/providers/conversation_provider.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('null read marker survives serialized reload with unread reply', () {
+    final conversation = Conversation(
+      id: 'unread-reply',
+      title: 'Unread reply',
+      messages: [
+        ChatMessage(id: 'assistant-1', role: 'assistant', content: 'Reply'),
+      ],
+      lastReadMessageId: null,
+      isManuallyUnread: true,
+    );
+
+    final serialized = jsonEncode(conversation.toMap());
+    final reloaded = Conversation.fromMap(
+      Map<String, dynamic>.from(jsonDecode(serialized) as Map),
+    );
+
+    expect(reloaded.lastReadMessageId, isNull);
+    expect(reloaded.isManuallyUnread, isTrue);
+  });
+
+  test(
+    'legacy record without read marker migrates to latest non-streaming reply',
+    () {
+      final legacyMap = <String, dynamic>{
+        'id': 'legacy',
+        'title': 'Legacy',
+        'messages': [
+          ChatMessage(id: 'assistant-1', role: 'assistant', content: 'Old')
+              .toMap(),
+          ChatMessage(
+            id: 'assistant-streaming',
+            role: 'assistant',
+            content: 'Still writing',
+            isStreaming: true,
+          ).toMap(),
+        ],
+      };
+
+      final reloaded = Conversation.fromMap(legacyMap);
+
+      expect(reloaded.lastReadMessageId, 'assistant-1');
+    },
+  );
+
+  test('malformed read marker keeps the existing legacy fallback', () {
+    final malformedMap = <String, dynamic>{
+      'id': 'malformed',
+      'title': 'Malformed',
+      'lastReadMessageId': 42,
+      'messages': [
+        ChatMessage(id: 'assistant-1', role: 'assistant', content: 'Reply')
+            .toMap(),
+      ],
+    };
+
+    final reloaded = Conversation.fromMap(malformedMap);
+
+    expect(reloaded.lastReadMessageId, 'assistant-1');
+  });
+
   test(
     'manual unread state survives persistence reload and opens as read',
     () async {

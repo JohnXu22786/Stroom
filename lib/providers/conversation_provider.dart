@@ -370,7 +370,9 @@ class Conversation {
         if (lastUsedProviderConfigId != null &&
             lastUsedProviderConfigId!.isNotEmpty)
           'lastUsedProviderConfigId': lastUsedProviderConfigId,
-        if (lastReadMessageId != null) 'lastReadMessageId': lastReadMessageId,
+        // Persist null explicitly so reload can distinguish an unread
+        // baseline from legacy records that never stored a read marker.
+        'lastReadMessageId': lastReadMessageId,
         if (isManuallyUnread) 'isManuallyUnread': true,
         if (lastInputTokens != null) 'lastInputTokens': lastInputTokens,
         if (lastOutputTokens != null) 'lastOutputTokens': lastOutputTokens,
@@ -483,7 +485,9 @@ class Conversation {
     final isManuallyUnreadRaw = map['isManuallyUnread'];
     var lastReadMessageId =
         lastReadMessageIdRaw is String ? lastReadMessageIdRaw : null;
-    if (lastReadMessageIdRaw is! String) {
+    if (lastReadMessageIdRaw is! String &&
+        (!map.containsKey('lastReadMessageId') ||
+            lastReadMessageIdRaw != null)) {
       for (final message in messages.reversed) {
         if (message.role == 'assistant' && !message.isStreaming) {
           lastReadMessageId = message.id;
