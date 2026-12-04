@@ -139,6 +139,34 @@ class ChatPage extends ConsumerStatefulWidget {
   ConsumerState<ChatPage> createState() => _ChatPageState();
 }
 
+class _ChatRouteVisibilityProbe extends StatefulWidget {
+  const _ChatRouteVisibilityProbe({required this.onVisibilityChanged});
+
+  final ValueChanged<bool> onVisibilityChanged;
+
+  @override
+  State<_ChatRouteVisibilityProbe> createState() =>
+      _ChatRouteVisibilityProbeState();
+}
+
+class _ChatRouteVisibilityProbeState extends State<_ChatRouteVisibilityProbe> {
+  bool? _isVisible;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final isVisible = ModalRoute.of(context)?.isCurrent ?? true;
+    if (_isVisible == isVisible) return;
+    _isVisible = isVisible;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onVisibilityChanged(isVisible);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
 /// Combines the last persisted history with the in-memory history owned by an
 /// active background stream. The live snapshot wins for an existing message,
 /// while newly sent messages that have not reached persistence are appended.
@@ -179,15 +207,52 @@ class _ChatPageState extends ConsumerState<ChatPage>
     required String? conversationId,
     required String? messageId,
   }) {
-    if (!_isChatRouteVisible ||
-        conversationId == null ||
-        ref.read(activeConversationIdProvider) != conversationId ||
-        messageId == null) {
+    if (!mounted || conversationId == null || messageId == null) {
+      return;
+    }
+    if (ref.read(activeConversationIdProvider) != conversationId) {
+      return;
+    }
+    if (!_isChatRouteVisible) {
+      _pendingReplyReadOnVisible = (
+        conversationId: conversationId,
+        messageId: messageId,
+      );
       return;
     }
     ref
         .read(conversationsProvider.notifier)
         .markReplyRead(conversationId, messageId: messageId);
+    if (_pendingReplyReadOnVisible?.messageId == messageId &&
+        _pendingReplyReadOnVisible?.conversationId == conversationId) {
+      _pendingReplyReadOnVisible = null;
+    }
+  }
+
+  ({String conversationId, String messageId})? _pendingReplyReadOnVisible;
+  bool _pendingReplyReadRetryScheduled = false;
+
+  void _retryPendingReplyReadWhenVisible() {
+    if (!mounted ||
+        _pendingReplyReadOnVisible == null ||
+        _pendingReplyReadRetryScheduled) {
+      return;
+    }
+    _pendingReplyReadRetryScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pendingReplyReadRetryScheduled = false;
+      if (!mounted) return;
+      final pendingReplyRead = _pendingReplyReadOnVisible;
+      if (pendingReplyRead == null) return;
+      _markReplyReadIfVisible(
+        conversationId: pendingReplyRead.conversationId,
+        messageId: pendingReplyRead.messageId,
+      );
+    });
+  }
+
+  void _onChatRouteVisibilityChanged(bool isVisible) {
+    if (isVisible) _retryPendingReplyReadWhenVisible();
   }
 
   InMemoryChatController? _controller;
@@ -574,8 +639,15 @@ class _ChatPageState extends ConsumerState<ChatPage>
 
   @override
   Widget build(BuildContext context) {
+    final isChatVisible =
+        ChatTabVisibility.of(context) && RootRouteVisibilityScope.of(context);
+
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final activeId = ref.watch(activeConversationIdProvider);
+    final pendingReplyRead = _pendingReplyReadOnVisible;
+    if (isChatVisible && pendingReplyRead?.conversationId == activeId) {
+      _retryPendingReplyReadWhenVisible();
+    }
     final streamingConvs = ref.watch(streamingConversationsProvider);
     final isStreaming = activeId != null && streamingConvs.contains(activeId);
     final streamingMsgId =
@@ -625,7 +697,6 @@ class _ChatPageState extends ConsumerState<ChatPage>
         currentConversation = conv;
       }
     }
-
     Widget buildPageLayout(
       bool shortKeyboardViewport, {
       required bool scrollConstrainedChrome,
@@ -834,11 +905,23 @@ class _ChatPageState extends ConsumerState<ChatPage>
             },
           );
 
-    return PopScope(
-      canPop: true,
-      child: SafeArea(
-        child: pageLayout,
-      ),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        PopScope(
+          canPop: true,
+          child: SafeArea(
+            child: pageLayout,
+          ),
+        ),
+        Positioned(
+          left: 0,
+          top: 0,
+          child: _ChatRouteVisibilityProbe(
+            onVisibilityChanged: _onChatRouteVisibilityChanged,
+          ),
+        ),
+      ],
     );
   }
 }

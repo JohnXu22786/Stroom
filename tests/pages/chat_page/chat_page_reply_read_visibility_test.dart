@@ -391,6 +391,167 @@ void main() {
         'a-old');
   });
 
+  testWidgets('marks a hidden-tab reply read when the chat becomes visible', (
+    tester,
+  ) async {
+    final manager = _ControlledStreamManager();
+    await tester.pumpWidget(_buildTestApp(manager));
+    await _startReply(tester);
+
+    final visibility = tester.state<_TabVisibilityControllerState>(
+      find.byType(_TabVisibilityController),
+    );
+    visibility.setChatVisible(false);
+    await tester.pump();
+    await manager.finish();
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
+    expect(container.read(conversationsProvider).single.lastReadMessageId,
+        'a-old');
+
+    visibility.setChatVisible(true);
+    await tester.pump();
+    await tester.pump();
+
+    expect(
+      container.read(conversationsProvider).single.lastReadMessageId,
+      manager.completedMessageId,
+    );
+    expect(
+        container.read(conversationsProvider).single.isManuallyUnread, isTrue);
+  });
+
+  testWidgets('retries a pending reply when its conversation becomes active', (
+    tester,
+  ) async {
+    final manager = _ControlledStreamManager();
+    await tester.pumpWidget(_buildTestApp(manager));
+    await _startReply(tester);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
+    tester
+        .state<_TabVisibilityControllerState>(
+          find.byType(_TabVisibilityController),
+        )
+        .setChatVisible(false);
+    await tester.pump();
+    await manager.finish();
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    container.read(activeConversationIdProvider.notifier).state = null;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    tester
+        .state<_TabVisibilityControllerState>(
+          find.byType(_TabVisibilityController),
+        )
+        .setChatVisible(true);
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(container.read(conversationsProvider).single.lastReadMessageId,
+        'a-old');
+
+    container.read(activeConversationIdProvider.notifier).state =
+        _conversationId;
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(
+      container.read(conversationsProvider).single.lastReadMessageId,
+      manager.completedMessageId,
+    );
+    expect(
+        container.read(conversationsProvider).single.isManuallyUnread, isTrue);
+  });
+
+  testWidgets('marks a root-covered reply read when the chat is uncovered', (
+    tester,
+  ) async {
+    final manager = _ControlledStreamManager();
+    await tester.pumpWidget(
+      _buildTestApp(
+        manager,
+        home: const RootRouteVisibility(child: _NestedChatHost()),
+      ),
+    );
+    await _startReply(tester, chatAlreadyOpen: true);
+
+    await tester.tap(find.byKey(const ValueKey('open-root-route')));
+    await tester.pumpAndSettle();
+    await manager.finish();
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage, skipOffstage: false)),
+    );
+    expect(container.read(conversationsProvider).single.lastReadMessageId,
+        'a-old');
+
+    Navigator.of(tester.element(find.text('Root route'))).pop();
+    await tester.pumpAndSettle();
+    await tester.pump();
+
+    expect(
+      container.read(conversationsProvider).single.lastReadMessageId,
+      manager.completedMessageId,
+    );
+    expect(
+        container.read(conversationsProvider).single.isManuallyUnread, isTrue);
+  });
+
+  testWidgets('marks a reply read when its covering nested route is popped', (
+    tester,
+  ) async {
+    final manager = _ControlledStreamManager();
+    await tester.pumpWidget(
+      _buildTestApp(
+        manager,
+        home: const RootRouteVisibility(child: _NestedChatHost()),
+      ),
+    );
+    await _startReply(tester, chatAlreadyOpen: true);
+
+    Navigator.of(tester.element(find.byType(ChatPage))).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('Nested route')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await manager.finish();
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage, skipOffstage: false)),
+    );
+    expect(container.read(conversationsProvider).single.lastReadMessageId,
+        'a-old');
+
+    Navigator.of(tester.element(find.text('Nested route'))).pop();
+    await tester.pumpAndSettle();
+
+    expect(
+      container.read(conversationsProvider).single.lastReadMessageId,
+      manager.completedMessageId,
+    );
+    expect(
+        container.read(conversationsProvider).single.isManuallyUnread, isTrue);
+  });
+
   testWidgets('marks a re-entered visible chat reply read on completion', (
     tester,
   ) async {
