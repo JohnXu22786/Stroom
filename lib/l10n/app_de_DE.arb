@@ -7759,7 +7759,7 @@
   "@llmAccountUiNoAPI": {
     "description": "Account management UI copy."
   },
-  "llmAccountUiNoCertification": "Keine Zertifizierung",
+  "llmAccountUiNoCertification": "Keine Authentifizierung",
   "@llmAccountUiNoCertification": {
     "description": "Account management UI copy."
   },
@@ -8774,5 +8774,31 @@
   "assistantSchemaOptionalStringListNoTools": "Optional string list (no tools currently available)",
   "assistantSchemaOptionalString": "Optional string",
   "assistantSchemaString": "String",
-  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool"
+  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool",
+  "llmAccountUiEditAccount": "Kontoeinstellungen bearbeiten",
+  "llmAccountUiEditCredentials": "API-Zugangsdaten aktualisieren",
+  "llmGroupMemberCount": "{count, plural, =0{Keine Mitglieder} one{1 Mitglied} other{{count} Mitglieder}}",
+  "llmAccountUiModelName": "Modellname",
+  "llmAccountUiRemainingQuota": "Verbleibendes Kontingent",
+  "llmAccountUiCatalogSource": "Katalogquelle",
+  "llmAccountUiInheritProtocol": "Kontostandard übernehmen",
+  "llmGroupNeedsAttention": "Ein Mitglied benötigt Aufmerksamkeit",
+  "llmAccountUiManageCatalog": "Katalog verwalten",
+  "llmAccountUiEditModel": "Modell bearbeiten",
+  "llmAccountUiPause": "Konto pausieren",
+  "llmAccountUiResume": "Konto fortsetzen",
+  "llmAccountUiSearchModels": "Modelle suchen",
+  "llmAccountUiSearchModelsHint": "Name oder Upstream-ID",
+  "llmAccountUiCatalogGuidance": "Einträge aus dem Anbieterkatalog können aktualisiert werden; lokale Modelleinstellungen bleiben bearbeitbar.",
+  "llmAccountUiManualGuidance": "Manuell hinzugefügte Modelle lassen sich im Katalogeditor verwalten.",
+  "llmAccountUiNoMatchingModels": "Keine passenden Modelle.",
+  "llmAccountUiDuplicateAlias": "Dieses Konto verwendet diese lokale Modellreferenz bereits in dieser Gruppe.",
+  "llmAccountCapabilityChat": "Chat",
+  "llmAccountCapabilityVision": "Bildverarbeitung",
+  "llmAccountCapabilityTools": "Werkzeuge",
+  "llmAccountCapabilityReasoning": "Schlussfolgern",
+  "llmAccountCapabilityAudio": "Audio",
+  "llmAccountCapabilityStreaming": "Streaming",
+  "llmAccountCapabilityTextOnly": "Nur Text",
+  "llmAccountUiSupportedProtocols": "Unterstützte Protokolle"
 }

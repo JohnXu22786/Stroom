@@ -20823,7 +20823,7 @@ abstract class AppLocalizations {
   /// Account management UI copy.
   ///
   /// In en, this message translates to:
-  /// **'No certification'**
+  /// **'No authentication'**
   String get llmAccountUiNoCertification;
 
   /// Account management UI copy.
@@ -21117,7 +21117,7 @@ abstract class AppLocalizations {
   /// Account management UI copy.
   ///
   /// In en, this message translates to:
-  /// **'ready'**
+  /// **'Ready'**
   String get llmAccountUiReadyText;
 
   /// Account management UI copy.
@@ -22739,6 +22739,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'100–100000 characters / bool'**
   String get assistantSchemaCharacterRangeBool;
+
+  /// No description provided for @llmAccountUiEditAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit account settings'**
+  String get llmAccountUiEditAccount;
+
+  /// No description provided for @llmAccountUiEditCredentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Update API credentials'**
+  String get llmAccountUiEditCredentials;
+
+  /// No description provided for @llmGroupMemberCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No members} one{1 member} other{{count} members}}'**
+  String llmGroupMemberCount(int count);
+
+  /// No description provided for @llmAccountUiModelName.
+  ///
+  /// In en, this message translates to:
+  /// **'Model name'**
+  String get llmAccountUiModelName;
+
+  /// No description provided for @llmAccountUiRemainingQuota.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining quota'**
+  String get llmAccountUiRemainingQuota;
+
+  /// No description provided for @llmAccountUiCatalogSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog source'**
+  String get llmAccountUiCatalogSource;
+
+  /// No description provided for @llmAccountUiInheritProtocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Inherit account default'**
+  String get llmAccountUiInheritProtocol;
+
+  /// No description provided for @llmGroupNeedsAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'A member needs attention'**
+  String get llmGroupNeedsAttention;
+
+  /// No description provided for @llmAccountUiManageCatalog.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage catalog'**
+  String get llmAccountUiManageCatalog;
+
+  /// No description provided for @llmAccountUiEditModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit model'**
+  String get llmAccountUiEditModel;
+
+  /// No description provided for @llmAccountUiPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause account'**
+  String get llmAccountUiPause;
+
+  /// No description provided for @llmAccountUiResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume account'**
+  String get llmAccountUiResume;
+
+  /// No description provided for @llmAccountUiSearchModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Search models'**
+  String get llmAccountUiSearchModels;
+
+  /// No description provided for @llmAccountUiSearchModelsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Name or upstream ID'**
+  String get llmAccountUiSearchModelsHint;
+
+  /// No description provided for @llmAccountUiCatalogGuidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider catalog entries can be refreshed; local model settings remain editable.'**
+  String get llmAccountUiCatalogGuidance;
+
+  /// No description provided for @llmAccountUiManualGuidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual model entries can be managed in the catalog editor.'**
+  String get llmAccountUiManualGuidance;
+
+  /// No description provided for @llmAccountUiNoMatchingModels.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching models.'**
+  String get llmAccountUiNoMatchingModels;
+
+  /// No description provided for @llmAccountUiDuplicateAlias.
+  ///
+  /// In en, this message translates to:
+  /// **'This account already uses that local model reference in this group.'**
+  String get llmAccountUiDuplicateAlias;
+
+  /// No description provided for @llmAccountCapabilityChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat'**
+  String get llmAccountCapabilityChat;
+
+  /// No description provided for @llmAccountCapabilityVision.
+  ///
+  /// In en, this message translates to:
+  /// **'Vision'**
+  String get llmAccountCapabilityVision;
+
+  /// No description provided for @llmAccountCapabilityTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get llmAccountCapabilityTools;
+
+  /// No description provided for @llmAccountCapabilityReasoning.
+  ///
+  /// In en, this message translates to:
+  /// **'Reasoning'**
+  String get llmAccountCapabilityReasoning;
+
+  /// No description provided for @llmAccountCapabilityAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get llmAccountCapabilityAudio;
+
+  /// No description provided for @llmAccountCapabilityStreaming.
+  ///
+  /// In en, this message translates to:
+  /// **'Streaming'**
+  String get llmAccountCapabilityStreaming;
+
+  /// No description provided for @llmAccountCapabilityTextOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Text only'**
+  String get llmAccountCapabilityTextOnly;
+
+  /// No description provided for @llmAccountUiSupportedProtocols.
+  ///
+  /// In en, this message translates to:
+  /// **'Supported protocols'**
+  String get llmAccountUiSupportedProtocols;
 }
 
 class _AppLocalizationsDelegate

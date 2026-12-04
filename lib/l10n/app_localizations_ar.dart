@@ -12745,7 +12745,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'لا يوجد مفتاح API مطلوب؛ يتم استخدام المفتاح الاختياري لتحديد الهوية فقط.';
 
   @override
-  String get llmAccountUiNoCertification => 'لا شهادة';
+  String get llmAccountUiNoCertification => 'بدون مصادقة';
 
   @override
   String get llmAccountUiNoLocal => 'لا توجد سجلات محلية (آخر 62 يومًا)';
@@ -13913,6 +13913,100 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get llmAccountUiEditAccount => 'تعديل إعدادات الحساب';
+
+  @override
+  String get llmAccountUiEditCredentials => 'تحديث بيانات اعتماد API';
+
+  @override
+  String llmGroupMemberCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count عضو',
+      many: '$count عضوًا',
+      few: '$count أعضاء',
+      two: 'عضوان',
+      one: 'عضو واحد',
+      zero: 'لا أعضاء',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get llmAccountUiModelName => 'اسم النموذج';
+
+  @override
+  String get llmAccountUiRemainingQuota => 'الحصة المتبقية';
+
+  @override
+  String get llmAccountUiCatalogSource => 'مصدر الفهرس';
+
+  @override
+  String get llmAccountUiInheritProtocol =>
+      'استخدام البروتوكول الافتراضي للحساب';
+
+  @override
+  String get llmGroupNeedsAttention => 'أحد الأعضاء يحتاج إلى الانتباه';
+
+  @override
+  String get llmAccountUiManageCatalog => 'إدارة الفهرس';
+
+  @override
+  String get llmAccountUiEditModel => 'تعديل النموذج';
+
+  @override
+  String get llmAccountUiPause => 'إيقاف الحساب مؤقتًا';
+
+  @override
+  String get llmAccountUiResume => 'استئناف الحساب';
+
+  @override
+  String get llmAccountUiSearchModels => 'البحث عن النماذج';
+
+  @override
+  String get llmAccountUiSearchModelsHint => 'الاسم أو معرّف المصدر';
+
+  @override
+  String get llmAccountUiCatalogGuidance =>
+      'يمكن تحديث إدخالات فهرس المزوّد؛ وتظل إعدادات النماذج المحلية قابلة للتعديل.';
+
+  @override
+  String get llmAccountUiManualGuidance =>
+      'يمكن إدارة النماذج المضافة يدويًا في محرر الفهرس.';
+
+  @override
+  String get llmAccountUiNoMatchingModels => 'لا توجد نماذج مطابقة.';
+
+  @override
+  String get llmAccountUiDuplicateAlias =>
+      'يستخدم هذا الحساب مرجع النموذج المحلي نفسه مسبقًا في هذه المجموعة.';
+
+  @override
+  String get llmAccountCapabilityChat => 'الدردشة';
+
+  @override
+  String get llmAccountCapabilityVision => 'الرؤية';
+
+  @override
+  String get llmAccountCapabilityTools => 'الأدوات';
+
+  @override
+  String get llmAccountCapabilityReasoning => 'الاستدلال';
+
+  @override
+  String get llmAccountCapabilityAudio => 'الصوت';
+
+  @override
+  String get llmAccountCapabilityStreaming => 'البث المباشر';
+
+  @override
+  String get llmAccountCapabilityTextOnly => 'نص فقط';
+
+  @override
+  String get llmAccountUiSupportedProtocols => 'البروتوكولات المدعومة';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -26643,7 +26737,7 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
       'لا يوجد مفتاح API مطلوب؛ يتم استخدام المفتاح الاختياري لتحديد الهوية فقط.';
 
   @override
-  String get llmAccountUiNoCertification => 'لا شهادة';
+  String get llmAccountUiNoCertification => 'بدون مصادقة';
 
   @override
   String get llmAccountUiNoLocal => 'لا توجد سجلات محلية (آخر 62 يومًا)';
@@ -27811,4 +27905,98 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get llmAccountUiEditAccount => 'تعديل إعدادات الحساب';
+
+  @override
+  String get llmAccountUiEditCredentials => 'تحديث بيانات اعتماد API';
+
+  @override
+  String llmGroupMemberCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count عضو',
+      many: '$count عضوًا',
+      few: '$count أعضاء',
+      two: 'عضوان',
+      one: 'عضو واحد',
+      zero: 'لا أعضاء',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get llmAccountUiModelName => 'اسم النموذج';
+
+  @override
+  String get llmAccountUiRemainingQuota => 'الحصة المتبقية';
+
+  @override
+  String get llmAccountUiCatalogSource => 'مصدر الفهرس';
+
+  @override
+  String get llmAccountUiInheritProtocol =>
+      'استخدام البروتوكول الافتراضي للحساب';
+
+  @override
+  String get llmGroupNeedsAttention => 'أحد الأعضاء يحتاج إلى الانتباه';
+
+  @override
+  String get llmAccountUiManageCatalog => 'إدارة الفهرس';
+
+  @override
+  String get llmAccountUiEditModel => 'تعديل النموذج';
+
+  @override
+  String get llmAccountUiPause => 'إيقاف الحساب مؤقتًا';
+
+  @override
+  String get llmAccountUiResume => 'استئناف الحساب';
+
+  @override
+  String get llmAccountUiSearchModels => 'البحث عن النماذج';
+
+  @override
+  String get llmAccountUiSearchModelsHint => 'الاسم أو معرّف المصدر';
+
+  @override
+  String get llmAccountUiCatalogGuidance =>
+      'يمكن تحديث إدخالات فهرس المزوّد؛ وتظل إعدادات النماذج المحلية قابلة للتعديل.';
+
+  @override
+  String get llmAccountUiManualGuidance =>
+      'يمكن إدارة النماذج المضافة يدويًا في محرر الفهرس.';
+
+  @override
+  String get llmAccountUiNoMatchingModels => 'لا توجد نماذج مطابقة.';
+
+  @override
+  String get llmAccountUiDuplicateAlias =>
+      'يستخدم هذا الحساب مرجع النموذج المحلي نفسه مسبقًا في هذه المجموعة.';
+
+  @override
+  String get llmAccountCapabilityChat => 'الدردشة';
+
+  @override
+  String get llmAccountCapabilityVision => 'الرؤية';
+
+  @override
+  String get llmAccountCapabilityTools => 'الأدوات';
+
+  @override
+  String get llmAccountCapabilityReasoning => 'الاستدلال';
+
+  @override
+  String get llmAccountCapabilityAudio => 'الصوت';
+
+  @override
+  String get llmAccountCapabilityStreaming => 'البث المباشر';
+
+  @override
+  String get llmAccountCapabilityTextOnly => 'نص فقط';
+
+  @override
+  String get llmAccountUiSupportedProtocols => 'البروتوكولات المدعومة';
 }

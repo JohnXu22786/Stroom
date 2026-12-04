@@ -207,7 +207,8 @@ class QoderCliPlan {
 
 class QoderCliService {
   final QoderCliRunner runner;
-  final Directory tempDirectory;
+  final Directory? _tempDirectory;
+  Directory get tempDirectory => _tempDirectory ?? Directory.systemTemp;
   final Future<String?> Function(String accountId)? readCredential;
 
   QoderCliService({
@@ -215,7 +216,8 @@ class QoderCliService {
     Directory? tempDirectory,
     this.readCredential,
   })  : runner = runner ?? const IoQoderCliRunner(),
-        tempDirectory = tempDirectory ?? Directory.systemTemp;
+        // ignore: prefer_initializing_formals
+        _tempDirectory = tempDirectory;
 
   Future<List<String>> listModels({required String token}) async {
     final workspace = await tempDirectory.createTemp('stroom-qoder-');

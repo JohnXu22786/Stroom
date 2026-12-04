@@ -7759,7 +7759,7 @@
   "@llmAccountUiNoAPI": {
     "description": "Account management UI copy."
   },
-  "llmAccountUiNoCertification": "Aucune certification",
+  "llmAccountUiNoCertification": "Aucune authentification",
   "@llmAccountUiNoCertification": {
     "description": "Account management UI copy."
   },
@@ -8774,5 +8774,31 @@
   "assistantSchemaOptionalStringListNoTools": "Optional string list (no tools currently available)",
   "assistantSchemaOptionalString": "Optional string",
   "assistantSchemaString": "String",
-  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool"
+  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool",
+  "llmAccountUiEditAccount": "Modifier les paramètres du compte",
+  "llmAccountUiEditCredentials": "Mettre à jour les identifiants API",
+  "llmGroupMemberCount": "{count, plural, =0{Aucun membre} one{1 membre} other{{count} membres}}",
+  "llmAccountUiModelName": "Nom du modèle",
+  "llmAccountUiRemainingQuota": "Quota restant",
+  "llmAccountUiCatalogSource": "Source du catalogue",
+  "llmAccountUiInheritProtocol": "Hériter du protocole par défaut du compte",
+  "llmGroupNeedsAttention": "Un membre nécessite votre attention",
+  "llmAccountUiManageCatalog": "Gérer le catalogue",
+  "llmAccountUiEditModel": "Modifier le modèle",
+  "llmAccountUiPause": "Suspendre le compte",
+  "llmAccountUiResume": "Réactiver le compte",
+  "llmAccountUiSearchModels": "Rechercher des modèles",
+  "llmAccountUiSearchModelsHint": "Nom ou ID amont",
+  "llmAccountUiCatalogGuidance": "Les entrées du catalogue fournisseur peuvent être actualisées ; les paramètres locaux des modèles restent modifiables.",
+  "llmAccountUiManualGuidance": "Les modèles ajoutés manuellement peuvent être gérés dans l’éditeur du catalogue.",
+  "llmAccountUiNoMatchingModels": "Aucun modèle correspondant.",
+  "llmAccountUiDuplicateAlias": "Ce compte utilise déjà cette référence de modèle locale dans ce groupe.",
+  "llmAccountCapabilityChat": "Conversation",
+  "llmAccountCapabilityVision": "Vision",
+  "llmAccountCapabilityTools": "Outils",
+  "llmAccountCapabilityReasoning": "Raisonnement",
+  "llmAccountCapabilityAudio": "Audio",
+  "llmAccountCapabilityStreaming": "Diffusion en continu",
+  "llmAccountCapabilityTextOnly": "Texte uniquement",
+  "llmAccountUiSupportedProtocols": "Protocoles pris en charge"
 }

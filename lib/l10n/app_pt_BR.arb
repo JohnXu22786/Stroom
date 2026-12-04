@@ -7759,7 +7759,7 @@
   "@llmAccountUiNoAPI": {
     "description": "Account management UI copy."
   },
-  "llmAccountUiNoCertification": "Sem certificação",
+  "llmAccountUiNoCertification": "Sem autenticação",
   "@llmAccountUiNoCertification": {
     "description": "Account management UI copy."
   },
@@ -8774,5 +8774,31 @@
   "assistantSchemaOptionalStringListNoTools": "Optional string list (no tools currently available)",
   "assistantSchemaOptionalString": "Optional string",
   "assistantSchemaString": "String",
-  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool"
+  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool",
+  "llmAccountUiEditAccount": "Editar configurações da conta",
+  "llmAccountUiEditCredentials": "Atualizar credenciais da API",
+  "llmGroupMemberCount": "{count, plural, =0{Nenhum membro} one{1 membro} other{{count} membros}}",
+  "llmAccountUiModelName": "Nome do modelo",
+  "llmAccountUiRemainingQuota": "Cota restante",
+  "llmAccountUiCatalogSource": "Origem do catálogo",
+  "llmAccountUiInheritProtocol": "Herdar protocolo padrão da conta",
+  "llmGroupNeedsAttention": "Um membro precisa de atenção",
+  "llmAccountUiManageCatalog": "Gerenciar catálogo",
+  "llmAccountUiEditModel": "Editar modelo",
+  "llmAccountUiPause": "Pausar conta",
+  "llmAccountUiResume": "Retomar conta",
+  "llmAccountUiSearchModels": "Pesquisar modelos",
+  "llmAccountUiSearchModelsHint": "Nome ou ID upstream",
+  "llmAccountUiCatalogGuidance": "As entradas do catálogo do provedor podem ser atualizadas; as configurações locais dos modelos continuam editáveis.",
+  "llmAccountUiManualGuidance": "Modelos adicionados manualmente podem ser gerenciados no editor do catálogo.",
+  "llmAccountUiNoMatchingModels": "Nenhum modelo correspondente.",
+  "llmAccountUiDuplicateAlias": "Esta conta já usa essa referência de modelo local neste grupo.",
+  "llmAccountCapabilityChat": "Chat",
+  "llmAccountCapabilityVision": "Visão",
+  "llmAccountCapabilityTools": "Ferramentas",
+  "llmAccountCapabilityReasoning": "Raciocínio",
+  "llmAccountCapabilityAudio": "Áudio",
+  "llmAccountCapabilityStreaming": "Transmissão contínua",
+  "llmAccountCapabilityTextOnly": "Somente texto",
+  "llmAccountUiSupportedProtocols": "Protocolos compatíveis"
 }

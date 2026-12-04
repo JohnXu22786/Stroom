@@ -7763,7 +7763,7 @@
   "@llmAccountUiNoAPI": {
     "description": "Account management UI copy."
   },
-  "llmAccountUiNoCertification": "No certification",
+  "llmAccountUiNoCertification": "No authentication",
   "@llmAccountUiNoCertification": {
     "description": "Account management UI copy."
   },
@@ -7959,7 +7959,7 @@
   "@llmAccountUiReAuthentication": {
     "description": "Account management UI copy."
   },
-  "llmAccountUiReadyText": "ready",
+  "llmAccountUiReadyText": "Ready",
   "@llmAccountUiReadyText": {
     "description": "Account management UI copy."
   },
@@ -8778,5 +8778,38 @@
   "assistantSchemaOptionalStringListNoTools": "Optional string list (no tools currently available)",
   "assistantSchemaOptionalString": "Optional string",
   "assistantSchemaString": "String",
-  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool"
+  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool",
+  "llmAccountUiEditAccount": "Edit account settings",
+  "llmAccountUiEditCredentials": "Update API credentials",
+  "llmGroupMemberCount": "{count, plural, =0{No members} one{1 member} other{{count} members}}",
+  "@llmGroupMemberCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "llmAccountUiModelName": "Model name",
+  "llmAccountUiRemainingQuota": "Remaining quota",
+  "llmAccountUiCatalogSource": "Catalog source",
+  "llmAccountUiInheritProtocol": "Inherit account default",
+  "llmGroupNeedsAttention": "A member needs attention",
+  "llmAccountUiManageCatalog": "Manage catalog",
+  "llmAccountUiEditModel": "Edit model",
+  "llmAccountUiPause": "Pause account",
+  "llmAccountUiResume": "Resume account",
+  "llmAccountUiSearchModels": "Search models",
+  "llmAccountUiSearchModelsHint": "Name or upstream ID",
+  "llmAccountUiCatalogGuidance": "Provider catalog entries can be refreshed; local model settings remain editable.",
+  "llmAccountUiManualGuidance": "Manual model entries can be managed in the catalog editor.",
+  "llmAccountUiNoMatchingModels": "No matching models.",
+  "llmAccountUiDuplicateAlias": "This account already uses that local model reference in this group.",
+  "llmAccountCapabilityChat": "Chat",
+  "llmAccountCapabilityVision": "Vision",
+  "llmAccountCapabilityTools": "Tools",
+  "llmAccountCapabilityReasoning": "Reasoning",
+  "llmAccountCapabilityAudio": "Audio",
+  "llmAccountCapabilityStreaming": "Streaming",
+  "llmAccountCapabilityTextOnly": "Text only",
+  "llmAccountUiSupportedProtocols": "Supported protocols"
 }

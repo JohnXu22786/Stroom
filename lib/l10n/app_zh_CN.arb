@@ -8778,5 +8778,38 @@
   "assistantSchemaOptionalStringListNoTools": "字符串列表（当前未发现可用工具）",
   "assistantSchemaOptionalString": "字符串，可省略",
   "assistantSchemaString": "字符串",
-  "assistantSchemaCharacterRangeBool": "100–100000 字符 / bool"
+  "assistantSchemaCharacterRangeBool": "100–100000 字符 / bool",
+  "llmAccountUiEditAccount": "编辑账号",
+  "llmAccountUiEditCredentials": "更新 API 凭据",
+  "llmAccountUiModelName": "模型名称",
+  "llmAccountUiRemainingQuota": "剩余额度",
+  "llmGroupMemberCount": "{count} 位成员",
+  "@llmGroupMemberCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "llmAccountUiCatalogSource": "目录来源",
+  "llmAccountUiInheritProtocol": "继承账号默认协议",
+  "llmGroupNeedsAttention": "有成员需要检查",
+  "llmAccountUiManageCatalog": "管理模型目录",
+  "llmAccountUiEditModel": "编辑模型",
+  "llmAccountUiPause": "暂停账号",
+  "llmAccountUiResume": "恢复账号",
+  "llmAccountUiSearchModels": "搜索模型",
+  "llmAccountUiSearchModelsHint": "名称或上游 ID",
+  "llmAccountUiCatalogGuidance": "供应商目录可以刷新；本地模型设置仍可编辑。",
+  "llmAccountUiManualGuidance": "手动添加的模型可在目录编辑器中管理。",
+  "llmAccountUiNoMatchingModels": "没有匹配的模型。",
+  "llmAccountUiDuplicateAlias": "此账号在当前模型组中已使用该本地模型引用。",
+  "llmAccountCapabilityChat": "对话",
+  "llmAccountCapabilityVision": "视觉",
+  "llmAccountCapabilityTools": "工具",
+  "llmAccountCapabilityReasoning": "推理",
+  "llmAccountCapabilityAudio": "音频",
+  "llmAccountCapabilityStreaming": "流式输出",
+  "llmAccountCapabilityTextOnly": "仅文本",
+  "llmAccountUiSupportedProtocols": "支持的协议"
 }
