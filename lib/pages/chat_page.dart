@@ -179,16 +179,30 @@ class _ChatPageState extends ConsumerState<ChatPage>
     required String? conversationId,
     required String? messageId,
   }) {
-    if (!_isChatRouteVisible ||
-        conversationId == null ||
-        ref.read(activeConversationIdProvider) != conversationId ||
-        messageId == null) {
+    if (!mounted || conversationId == null || messageId == null) {
+      return;
+    }
+    if (ref.read(activeConversationIdProvider) != conversationId) {
+      return;
+    }
+    if (!_isChatRouteVisible) {
+      _pendingReplyReadOnVisible = (
+        conversationId: conversationId,
+        messageId: messageId,
+      );
       return;
     }
     ref
         .read(conversationsProvider.notifier)
         .markReplyRead(conversationId, messageId: messageId);
+    if (_pendingReplyReadOnVisible?.messageId == messageId &&
+        _pendingReplyReadOnVisible?.conversationId == conversationId) {
+      _pendingReplyReadOnVisible = null;
+    }
   }
+
+  ({String conversationId, String messageId})? _pendingReplyReadOnVisible;
+  bool? _wasChatVisible;
 
   InMemoryChatController? _controller;
   late final User _currentUser;
@@ -574,6 +588,10 @@ class _ChatPageState extends ConsumerState<ChatPage>
 
   @override
   Widget build(BuildContext context) {
+    final isChatVisible = _isChatRouteVisible;
+    final becameVisible = _wasChatVisible == false && isChatVisible;
+    _wasChatVisible = isChatVisible;
+
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final activeId = ref.watch(activeConversationIdProvider);
     final streamingConvs = ref.watch(streamingConversationsProvider);
@@ -624,6 +642,15 @@ class _ChatPageState extends ConsumerState<ChatPage>
         currentDraftAttachments = conv.draftAttachments;
         currentConversation = conv;
       }
+    }
+    final pendingReplyRead = _pendingReplyReadOnVisible;
+    if (becameVisible && pendingReplyRead != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _markReplyReadIfVisible(
+          conversationId: pendingReplyRead.conversationId,
+          messageId: pendingReplyRead.messageId,
+        );
+      });
     }
 
     Widget buildPageLayout(
