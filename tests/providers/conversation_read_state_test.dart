@@ -80,6 +80,49 @@ void main() {
     expect(conversation.lastReadMessageId, 'new');
   });
 
+  test('persisting a reply does not mark it read before the chat is visible',
+      () async {
+    final activeConversation = Conversation(
+      id: 'active',
+      title: 'Active',
+      messages: [
+        ChatMessage(id: 'old-active', role: 'assistant', content: 'Old'),
+      ],
+      lastReadMessageId: 'old-active',
+      isManuallyUnread: true,
+    );
+    final inactiveConversation = Conversation(
+      id: 'inactive',
+      title: 'Inactive',
+      messages: [
+        ChatMessage(id: 'old-inactive', role: 'assistant', content: 'Old'),
+      ],
+      lastReadMessageId: 'old-inactive',
+    );
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer(overrides: [
+      conversationsProvider.overrideWith((ref) {
+        final notifier = ConversationsNotifier(ref);
+        notifier.state = [activeConversation, inactiveConversation];
+        return notifier;
+      }),
+      activeConversationIdProvider.overrideWith((ref) => 'active'),
+    ]);
+    addTearDown(container.dispose);
+
+    final notifier = container.read(conversationsProvider.notifier);
+    await notifier.updateMessages('active', [
+      ChatMessage(id: 'reply-active', role: 'assistant', content: 'Reply'),
+    ]);
+    await notifier.updateMessages('inactive', [
+      ChatMessage(id: 'reply-inactive', role: 'assistant', content: 'Reply'),
+    ]);
+
+    expect(activeConversation.lastReadMessageId, 'old-active');
+    expect(activeConversation.isManuallyUnread, isTrue);
+    expect(inactiveConversation.lastReadMessageId, 'old-inactive');
+  });
+
   test('marking an errored conversation read preserves its error marker',
       () async {
     final conversation = Conversation(
