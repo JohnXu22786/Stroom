@@ -10,10 +10,13 @@ import '../models/chat_message.dart';
 import '../models/mcp.dart';
 import '../models/tool_call.dart';
 import '../providers/chat_api_provider.dart';
+import '../providers/llm_routed_chat_provider.dart';
+import '../ai_gateway/ai_gateway.dart' hide stableLlmModelGroupLocalModelId;
+import 'llm_model_group_provider.dart';
 import '../providers/locale_provider.dart';
 import '../providers/provider_config.dart';
-import '../utils/provider_models.dart' show resolveProviderModel;
-import 'chat_protocol.dart';
+import '../utils/provider_models.dart'
+    show flattenProviderModels, resolveProviderModel;
 import 'chat_service.dart';
 import 'http_tool_service.dart';
 import 'mcp_client.dart';
@@ -93,10 +96,14 @@ class _ConversationAssistantConfig {
 }
 
 class ChatAdapter {
+  final Future<AiGatewayFacade>? _routingRuntime;
   final Locale? Function()? _localeOverride;
 
-  ChatAdapter({Locale? Function()? localeOverride})
-      : _localeOverride = localeOverride;
+  ChatAdapter(
+      {Future<AiGatewayFacade>? routingRuntime,
+      Locale? Function()? localeOverride})
+      : _routingRuntime = routingRuntime,
+        _localeOverride = localeOverride;
 
   /// Per-conversation ChatService instances, keyed by conversation ID.
   /// Each conversation gets its own independent HTTP connection, enabling
@@ -187,6 +194,120 @@ class ChatAdapter {
 
   bool get isConfigured => _cachedProvider != null;
 
+  bool get hasSelectedRoutedModel =>
+      _cachedProviderConfig != null &&
+      isLlmModelGroupProviderConfig(_cachedProviderConfig!);
+
+  /// Accounts in the selected model group that map the selected local model.
+  Future<List<AiGatewayAccount>> routedAccountChoicesForSelectedModel() async {
+    final config = _cachedProviderConfig;
+    final model = _cachedModelConfig;
+    if (config == null || model == null) return const [];
+    return _routedAccountChoices(config, model, _cachedEndpointType);
+  }
+
+  /// Accounts available to the model that [getOrCreateService] will use for
+  /// [assistant], including its bound model when one is configured.
+  Future<List<AiGatewayAccount>> routedAccountChoicesForAssistant(
+    Assistant? assistant,
+    ProviderEntriesState entriesState,
+  ) async {
+    final resolved = _routedModelForAssistant(assistant, entriesState);
+    if (resolved == null) return const [];
+    return _routedAccountChoices(resolved.$1, resolved.$2, resolved.$3);
+  }
+
+  /// Stable identity for the model/group that the next assistant send will
+  /// use. The chat page uses it to reject account choices made before a
+  /// conversation or assistant model changed.
+  (String, String, String)? routedModelIdentityForAssistant(
+    Assistant? assistant,
+    ProviderEntriesState entriesState,
+  ) {
+    final resolved = _routedModelForAssistant(assistant, entriesState);
+    if (resolved == null) return null;
+    final (config, model, endpointType) = resolved;
+    final groupId = llmModelGroupIdForConfig(config);
+    if (groupId == null) return null;
+    return (groupId, model.id, endpointType);
+  }
+
+  (ProviderConfigItem, ModelConfig, String)? _routedModelForAssistant(
+    Assistant? assistant,
+    ProviderEntriesState entriesState,
+  ) {
+    if (_hasConfiguredAssistantModelReference(assistant)) {
+      if (assistant == null) return null;
+      final useDefaultRef =
+          assistant.modelId == null || assistant.modelId!.isEmpty;
+      final hasBoundModelId = assistant.modelId?.isNotEmpty == true;
+      final modelRef = hasBoundModelId
+          ? assistant.modelId
+          : assistant.defaultModelId?.isNotEmpty == true
+              ? assistant.defaultModelId
+              : null;
+      final resolved = _resolveAssistantModel(
+        modelRef,
+        entriesState,
+        providerName: useDefaultRef ? assistant.defaultProviderName : null,
+        modelDisplayName:
+            hasBoundModelId ? assistant.modelId : assistant.defaultModelName,
+      );
+      if (resolved == null) return null;
+      final (config, model) = resolved;
+      return (
+        config,
+        model,
+        configuredApiProtocol(
+          modelOverride: model.apiProtocolOverride,
+          modelLegacyEndpointType: model.endpointType,
+          supplierProtocol: config.apiProtocol,
+          supplierLegacyEndpointType: config.endpointType,
+        ),
+      );
+    }
+
+    final config = _cachedProviderConfig;
+    final model = _cachedModelConfig;
+    if (config == null || model == null) return null;
+    return (config, model, _cachedEndpointType);
+  }
+
+  Future<List<AiGatewayAccount>> _routedAccountChoices(
+    ProviderConfigItem config,
+    ModelConfig model,
+    String endpointType,
+  ) async {
+    final runtime = _routingRuntime;
+    if (runtime == null || !isLlmModelGroupProviderConfig(config)) {
+      return const [];
+    }
+    final groupId = llmModelGroupIdForConfig(config)!;
+    final gateway = await runtime;
+    final groups = await gateway.accountManagement.listModelGroups();
+    final group = groups.where((item) => item.id == groupId).firstOrNull;
+    if (group == null) return const [];
+    final accounts = await gateway.accountManagement.listAccounts();
+    final accountsById = {for (final account in accounts) account.id: account};
+    final modelOverride = model.apiProtocolOverride ??
+        (model.endpointType == null
+            ? null
+            : apiProtocolFromLegacyEndpointType(model.endpointType));
+    final supportedConnectors =
+        llmRoutedChatSupportedConnectorTypesForModelOverride(
+      modelOverride,
+    );
+    return [
+      for (final member in group.members)
+        if ((member.localModelId ?? group.id) == model.id &&
+            accountsById[member.accountId] != null &&
+            supportedConnectors.contains(
+              accountsById[member.accountId]!.connectorType,
+            ))
+          accountsById[member.accountId]!,
+    ];
+  }
+
   /// Whether the current model has reasoning parameters configured.
   /// A model with only an empty toggle (all fields empty) has no reasoning
   /// params configured, so the chat page should not show the reasoning toggle.
@@ -270,8 +391,8 @@ class ChatAdapter {
   /// concurrently with different models/assistants. The assistant model
   /// resolution does NOT depend on the global cache: it works even in a
   /// fresh session where the chat page was never opened. If the
-  /// assistant's model cannot be resolved, it falls back to the global
-  /// config (still applying the assistant's prompt/settings).
+  /// assistant's explicit model cannot be resolved, it returns null instead
+  /// of silently switching to a different model.
   /// An explicit [modelReference] selects exact local config/model IDs from
   /// [entriesState], independently of the global cache. An unresolved explicit
   /// reference cannot fall back to another model.
@@ -280,7 +401,13 @@ class ChatAdapter {
     Assistant? assistant,
     ProviderEntriesState? entriesState,
     Map<String, String>? modelReference,
+    String? selectedAccountId,
+    bool updateAccountOverride = false,
   }) {
+    if (updateAccountOverride || selectedAccountId != null) {
+      _activeServices[convId]
+          ?.selectRoutedAccountForNextRequest(selectedAccountId);
+    }
     if (modelReference != null) {
       final selected = entriesState == null
           ? null
@@ -288,18 +415,18 @@ class ChatAdapter {
       if (selected == null) return null;
       final config = selected.config;
       final model = selected.model;
-      final endpointType =
-          effectiveEndpointType(model.endpointType, config.endpointType);
+      final endpointType = configuredApiProtocol(
+        modelOverride: model.apiProtocolOverride,
+        modelLegacyEndpointType: model.endpointType,
+        supplierProtocol: config.apiProtocol,
+        supplierLegacyEndpointType: config.endpointType,
+      );
       return _activeServices.putIfAbsent(
           convId,
           () => _buildService(
-                createChatProviderFromConfig(
-                  providerName: config.providerName,
-                  baseUrl: config.host,
-                  apiKey: config.key,
-                  endpointType: endpointType,
-                  localeOverride: _localeOverride,
-                ),
+                _providerForModel(config, model, endpointType,
+                    conversationId: convId,
+                    selectedAccountId: selectedAccountId),
                 model,
                 config,
                 endpointType,
@@ -318,26 +445,21 @@ class ChatAdapter {
       // 供应商信息，带上的话可能把同一 modelId 的错误供应商配对。
       final useDefaultRef =
           assistant.modelId == null || assistant.modelId!.isEmpty;
+      final hasBoundModelId = assistant.modelId?.isNotEmpty == true;
+      final modelRef =
+          hasBoundModelId ? assistant.modelId : assistant.defaultModelId;
       final resolved = _resolveAssistantModel(
-        assistant.modelId ??
-            assistant.defaultModelId ??
-            assistant.defaultModelName,
+        modelRef,
         entriesState,
         providerName: useDefaultRef ? assistant.defaultProviderName : null,
+        modelDisplayName:
+            hasBoundModelId ? assistant.modelId : assistant.defaultModelName,
       );
       if (resolved != null) {
         final (config, modelConfig) = resolved;
-        final endpointType = effectiveEndpointType(
-          modelConfig.endpointType,
-          config.endpointType,
-        );
-        final provider = createChatProviderFromConfig(
-          providerName: config.providerName,
-          baseUrl: config.host,
-          apiKey: config.key,
-          endpointType: endpointType,
-          localeOverride: _localeOverride,
-        );
+        final endpointType = _protocolForModel(config, modelConfig);
+        final provider = _providerForModel(config, modelConfig, endpointType,
+            conversationId: convId, selectedAccountId: selectedAccountId);
         return _activeServices.putIfAbsent(convId, () {
           return _buildService(
             provider,
@@ -351,6 +473,8 @@ class ChatAdapter {
       }
     }
 
+    if (_hasConfiguredAssistantModelReference(assistant)) return null;
+
     // Fallback: the global cached model (requires the adapter to have
     // been configured — e.g. the chat page opened this session).
     // 先返回该对话已有的 service（可能是带 assistant 绑定的路径创建的），
@@ -361,7 +485,12 @@ class ChatAdapter {
     if (_cachedProvider == null || _cachedModelConfig == null) return null;
     return _activeServices.putIfAbsent(convId, () {
       final svc = _buildService(
-        _cachedProvider!,
+        _cachedProviderConfig != null &&
+                isLlmModelGroupProviderConfig(_cachedProviderConfig!)
+            ? _providerForModel(_cachedProviderConfig!, _cachedModelConfig!,
+                _cachedEndpointType,
+                conversationId: convId, selectedAccountId: selectedAccountId)
+            : _cachedProvider!,
         _cachedModelConfig!,
         _cachedProviderConfig,
         _cachedEndpointType,
@@ -384,7 +513,7 @@ class ChatAdapter {
       provider: provider,
       modelConfig: modelConfig,
       providerConfig: providerConfig,
-      endpointType: endpointType,
+      endpointType: _chatServiceEndpointType(provider, endpointType),
       localeOverride: _localeOverride,
       conversationId: convId,
     );
@@ -431,21 +560,28 @@ class ChatAdapter {
     String? modelRef,
     ProviderEntriesState entriesState, {
     String? providerName,
+    String? modelDisplayName,
   }) {
-    if (modelRef == null || modelRef.isEmpty) return null;
+    if ((modelRef == null || modelRef.isEmpty) &&
+        (modelDisplayName == null || modelDisplayName.isEmpty)) {
+      return null;
+    }
     return _resolveModelRefPair(
       entriesState,
       modelId: modelRef,
       providerName: providerName,
-      modelDisplayName: modelRef,
+      modelDisplayName: modelDisplayName,
     );
   }
 
-  /// 按模型引用（绝对身份优先，显示名兜底）解析 (config, model) 对。
+  /// 按模型引用解析唯一的 (config, model) 对。
   ///
-  /// 两遍扫描：先按供应商名精确匹配；无供应商名（旧数据）或供应商名
-  /// 已过期时退化为按模型ID/显示名找第一个（与 resolveModelRef 一致）。
-  /// 不匹配时返回 null（调用方回退到对话页当前模型）。
+  /// Provider/model identity remains the primary match. If multiple stable
+  /// groups preserve that same legacy pair, the saved display name can
+  /// disambiguate them. Opaque custom-group member IDs already encode the
+  /// stable group identity, so they survive changes to the group's provider
+  /// display name. Unresolved ambiguity returns null instead of picking the
+  /// first group.
   (ProviderConfigItem, ModelConfig)? _resolveModelRefPair(
     ProviderEntriesState entriesState, {
     String? modelId,
@@ -456,26 +592,70 @@ class ChatAdapter {
         entriesState.entries.where((e) => e.type == 'llm').firstOrNull;
     if (llmEntry == null) return null;
 
-    final hasProvider = providerName != null && providerName.isNotEmpty;
-    for (var pass = 0; pass < (hasProvider ? 2 : 1); pass++) {
-      for (final config in llmEntry.configs) {
-        if (config.host.isEmpty || config.key.isEmpty) continue;
-        final providerMatches =
-            !hasProvider || pass == 1 || config.providerName == providerName;
-        if (!providerMatches) continue;
-        for (final model in config.models) {
-          final id = modelId;
-          if (id != null && id.isNotEmpty && model.modelId == id) {
-            return (config, model);
-          }
-          final displayName =
-              '${model.name.isNotEmpty ? model.name : model.modelId} | ${config.providerName}';
-          final name = modelDisplayName;
-          if (name != null && name.isNotEmpty && displayName == name) {
-            return (config, model);
-          }
-        }
+    final candidates = flattenProviderModels(
+      ProviderEntriesState(entries: [llmEntry]),
+      'llm',
+      includeUnavailableGroupModels: true,
+    ).map((selected) => (selected.config, selected.model)).toList();
+
+    bool matchesDisplayName((ProviderConfigItem, ModelConfig) pair) {
+      final (config, model) = pair;
+      final displayName =
+          '${model.name.isNotEmpty ? model.name : model.modelId} | ${config.providerName}';
+      return modelDisplayName != null &&
+          modelDisplayName.isNotEmpty &&
+          displayName == modelDisplayName;
+    }
+
+    final id = modelId;
+    if (id != null && id.isNotEmpty) {
+      final idMatches = candidates
+          .where((pair) => pair.$2.modelId == id)
+          .toList(growable: false);
+      final hasProvider = providerName != null && providerName.isNotEmpty;
+      final providerMatches = hasProvider
+          ? idMatches
+              .where((pair) => pair.$1.providerName == providerName)
+              .toList(growable: false)
+          : const <(ProviderConfigItem, ModelConfig)>[];
+      final groupReference = llmModelGroupMemberReferenceForModelId(id);
+      final stableGroupMatches = groupReference == null
+          ? const <(ProviderConfigItem, ModelConfig)>[]
+          : idMatches
+              .where(
+                (pair) =>
+                    llmModelGroupIdForConfig(pair.$1) ==
+                        groupReference.groupId &&
+                    pair.$2.id == groupReference.localModelId,
+              )
+              .toList(growable: false);
+      final preferred = hasProvider
+          ? providerMatches.isNotEmpty
+              ? providerMatches
+              : stableGroupMatches
+          : idMatches;
+      if (preferred.length == 1) return preferred.single;
+      if (preferred.length > 1) {
+        final byName = preferred.where(matchesDisplayName).toList();
+        return byName.length == 1 ? byName.single : null;
       }
+      // A saved stable ID is authoritative. Display-name lookup remains for
+      // legacy references that never stored an ID, not as a replacement when
+      // the referenced group has disappeared.
+      return null;
+    }
+
+    if (modelDisplayName != null && modelDisplayName.isNotEmpty) {
+      final byName = candidates
+          .where(matchesDisplayName)
+          .where(
+            (pair) =>
+                providerName == null ||
+                providerName.isEmpty ||
+                pair.$1.providerName == providerName,
+          )
+          .toList();
+      if (byName.length == 1) return byName.single;
     }
     return null;
   }
@@ -490,7 +670,12 @@ class ChatAdapter {
   ChatService? createTransientService({String? convId}) {
     if (_cachedProvider == null || _cachedModelConfig == null) return null;
     return _buildTransientService(
-      _cachedProvider!,
+      _cachedProviderConfig != null &&
+              isLlmModelGroupProviderConfig(_cachedProviderConfig!)
+          ? _providerForModel(
+              _cachedProviderConfig!, _cachedModelConfig!, _cachedEndpointType,
+              conversationId: convId)
+          : _cachedProvider!,
       _cachedModelConfig!,
       _cachedProviderConfig,
       _cachedEndpointType,
@@ -501,8 +686,8 @@ class ChatAdapter {
   /// 按系统助手任务的模型引用创建一次性 [ChatService]。
   ///
   /// 供标题生成 / 上下文压缩等内部任务使用：任务的模型与对话页当前
-  /// 模型独立（设置面板可单独指定）。未配置引用或引用已不存在时
-  /// 回退到 [createTransientService]（对话页当前选中模型）。
+  /// 模型独立（设置面板可单独指定）。仅未配置引用时回退到
+  /// [createTransientService]；已配置但无法解析时返回 null。
   /// 与 [createTransientService] 一样：不缓存、不进入 _activeServices。
   ///
   /// 传入 [convId] 时注册到 [_pendingTaskServices]，后续
@@ -525,15 +710,9 @@ class ChatAdapter {
     ChatService? svc;
     if (resolved != null) {
       final (config, modelConfig) = resolved;
-      final endpointType =
-          effectiveEndpointType(modelConfig.endpointType, config.endpointType);
-      final provider = createChatProviderFromConfig(
-        providerName: config.providerName,
-        baseUrl: config.host,
-        apiKey: config.key,
-        endpointType: endpointType,
-        localeOverride: _localeOverride,
-      );
+      final endpointType = _protocolForModel(config, modelConfig);
+      final provider = _providerForModel(config, modelConfig, endpointType,
+          conversationId: convId);
       svc = _buildTransientService(
         provider,
         modelConfig,
@@ -541,8 +720,11 @@ class ChatAdapter {
         endpointType,
         convId: convId,
       );
-    } else {
+    } else if ((modelId == null || modelId.isEmpty) &&
+        (modelDisplayName == null || modelDisplayName.isEmpty)) {
       svc = createTransientService(convId: convId);
+    } else {
+      return null;
     }
     if (svc == null) return null;
     if (convId != null && convId.isNotEmpty) {
@@ -556,6 +738,14 @@ class ChatAdapter {
     return svc;
   }
 
+  bool _hasConfiguredAssistantModelReference(Assistant? assistant) =>
+      assistant != null &&
+      ((assistant.modelId != null && assistant.modelId!.isNotEmpty) ||
+          (assistant.defaultModelId != null &&
+              assistant.defaultModelId!.isNotEmpty) ||
+          (assistant.defaultModelName != null &&
+              assistant.defaultModelName!.isNotEmpty));
+
   /// 用模板配置（缓存/覆盖值）构建一次性 [ChatService]。
   ChatService _buildTransientService(
     BaseChatProvider provider,
@@ -568,7 +758,7 @@ class ChatAdapter {
       provider: provider,
       modelConfig: modelConfig,
       providerConfig: providerConfig,
-      endpointType: endpointType,
+      endpointType: _chatServiceEndpointType(provider, endpointType),
       localeOverride: _localeOverride,
       conversationId: convId,
     );
@@ -643,7 +833,8 @@ class ChatAdapter {
   void configure(ProviderEntriesState entriesState) {
     final llmEntry =
         entriesState.entries.where((e) => e.type == 'llm').firstOrNull;
-    if (llmEntry == null || llmEntry.configs.isEmpty) {
+    final firstModel = availableLlmModels(entriesState).firstOrNull;
+    if (llmEntry == null || firstModel == null) {
       debugPrint('ChatAdapter.configure: no LLM entry or configs');
       _cachedProvider = null;
       _cachedModelConfig = null;
@@ -653,47 +844,25 @@ class ChatAdapter {
       currentModelIndex = -1;
       return;
     }
-    final config = llmEntry.configs.first;
-    if (config.host.isEmpty || config.key.isEmpty) {
-      debugPrint('ChatAdapter.configure: first config host or key empty');
-      _cachedProvider = null;
-      _cachedModelConfig = null;
-      _cachedProviderConfig = null;
-      _cachedEndpointType = 'openai';
-      currentConfigIndex = -1;
-      currentModelIndex = -1;
-      return;
-    }
-    final modelConfig = config.models.isNotEmpty ? config.models.first : null;
-    if (modelConfig == null) {
-      debugPrint('ChatAdapter.configure: no models in first config');
-      _cachedProvider = null;
-      _cachedModelConfig = null;
-      _cachedProviderConfig = null;
-      _cachedEndpointType = 'openai';
-      currentConfigIndex = -1;
-      currentModelIndex = -1;
-      return;
-    }
-    final endpointType =
-        effectiveEndpointType(modelConfig.endpointType, config.endpointType);
+    final config = llmEntry.configs[firstModel.configIndex];
+    final modelConfig = config.models[firstModel.modelIndex];
+    final endpointType = configuredApiProtocol(
+      modelOverride: modelConfig.apiProtocolOverride,
+      modelLegacyEndpointType: modelConfig.endpointType,
+      supplierProtocol: config.apiProtocol,
+      supplierLegacyEndpointType: config.endpointType,
+    );
     debugPrint(
       'ChatAdapter.configure: host=${config.host} model=${modelConfig.modelId} '
       'endpoint=$endpointType',
     );
-    final provider = createChatProviderFromConfig(
-      providerName: config.providerName,
-      baseUrl: config.host,
-      apiKey: config.key,
-      endpointType: endpointType,
-      localeOverride: _localeOverride,
-    );
+    final provider = _providerForModel(config, modelConfig, endpointType);
     _cachedProvider = provider;
     _cachedModelConfig = modelConfig;
     _cachedProviderConfig = config;
     _cachedEndpointType = endpointType;
-    currentConfigIndex = 0;
-    currentModelIndex = 0;
+    currentConfigIndex = firstModel.configIndex;
+    currentModelIndex = firstModel.modelIndex;
   }
 
   /// 根据 configIndex / modelIndex 更新模板配置
@@ -719,7 +888,8 @@ class ChatAdapter {
       return;
     }
     final config = llmEntry.configs[configIndex];
-    if (config.host.isEmpty || config.key.isEmpty) {
+    if (!isLlmModelGroupProviderConfig(config) &&
+        (config.host.isEmpty || config.key.isEmpty)) {
       debugPrint(
         'ChatAdapter.selectModel: config[$configIndex] host or key empty',
       );
@@ -742,19 +912,17 @@ class ChatAdapter {
       return;
     }
     final modelConfig = config.models[modelIndex];
-    final endpointType =
-        effectiveEndpointType(modelConfig.endpointType, config.endpointType);
+    final endpointType = configuredApiProtocol(
+      modelOverride: modelConfig.apiProtocolOverride,
+      modelLegacyEndpointType: modelConfig.endpointType,
+      supplierProtocol: config.apiProtocol,
+      supplierLegacyEndpointType: config.endpointType,
+    );
     debugPrint(
       'ChatAdapter.selectModel: using config[$configIndex] '
       'host=${config.host} model=${modelConfig.modelId} endpoint=$endpointType',
     );
-    final provider = createChatProviderFromConfig(
-      providerName: config.providerName,
-      baseUrl: config.host,
-      apiKey: config.key,
-      endpointType: endpointType,
-      localeOverride: _localeOverride,
-    );
+    final provider = _providerForModel(config, modelConfig, endpointType);
     _cachedProvider = provider;
     _cachedModelConfig = modelConfig;
     _cachedProviderConfig = config;
@@ -768,6 +936,59 @@ class ChatAdapter {
     for (final svc in _activeServices.values) {
       svc.cancel();
     }
+  }
+
+  String _protocolForModel(ProviderConfigItem config, ModelConfig model) =>
+      configuredApiProtocol(
+          modelOverride: model.apiProtocolOverride,
+          modelLegacyEndpointType: model.endpointType,
+          supplierProtocol: config.apiProtocol,
+          supplierLegacyEndpointType: config.endpointType);
+
+  // Gateway providers consume OpenAI-shaped intermediate messages and
+  // convert them to the selected account's actual protocol themselves.
+  // Direct providers, in contrast, must use their configured wire protocol.
+  String _chatServiceEndpointType(BaseChatProvider provider, String protocol) {
+    if (provider is LlmRoutedChatProvider) return 'openai';
+    return switch (protocol) {
+      'openai.responses' || 'responses' => 'responses',
+      _ => legacyEndpointTypeForApiProtocol(protocol),
+    };
+  }
+
+  BaseChatProvider _providerForModel(
+    ProviderConfigItem config,
+    ModelConfig model,
+    String endpointType, {
+    String? conversationId,
+    String? selectedAccountId,
+  }) {
+    if (isLlmModelGroupProviderConfig(config)) {
+      return LlmRoutedChatProvider(
+        runtime: _routingRuntime ?? AiGateway.sharedPlatform(),
+        groupId: llmModelGroupIdForConfig(config) ??
+            stableLlmModelGroupId(config.id, model.id),
+        localModelId: model.id,
+        endpointType: endpointType,
+        apiProtocol: endpointType,
+        apiProtocolOverride: model.apiProtocolOverride ??
+            (model.endpointType == null
+                ? null
+                : apiProtocolFromLegacyEndpointType(model.endpointType)),
+        conversationId: conversationId,
+        selectedAccountId: selectedAccountId,
+      );
+    }
+    return createChatProviderFromConfig(
+      providerName: config.providerName,
+      baseUrl: config.host,
+      apiKey: config.key,
+      endpointType: switch (endpointType) {
+        'openai.responses' || 'responses' => 'responses',
+        _ => legacyEndpointTypeForApiProtocol(endpointType),
+      },
+      localeOverride: _localeOverride,
+    );
   }
 
   /// Injects a [ChatService] instance for testing.
@@ -1014,33 +1235,37 @@ String? perConversationModelToRestore({
 /// 与 [ChatAdapter.availableModels] 等效；设置页等无适配器上下文的
 /// 调用方直接使用此顶层函数。
 ///
-/// 过滤掉 host/key 为空的配置：这类配置的模型无法发起任何请求
-/// （[selectModel] / [_resolveModelRefPair] 都会跳过），不应出现在
-/// 可选列表与设置面板中，否则显示与真实请求行为不一致。
+/// Legacy configs need host/key. Model-group configs intentionally omit both;
+/// the routed provider obtains endpoint credentials from the selected account.
 List<AvailableModel> availableLlmModels(ProviderEntriesState entriesState) {
   final llmEntry =
       entriesState.entries.where((e) => e.type == 'llm').firstOrNull;
-  if (llmEntry == null || llmEntry.configs.isEmpty) return const [];
+  if (llmEntry == null) return const [];
 
   final result = <AvailableModel>[];
-  for (var ci = 0; ci < llmEntry.configs.length; ci++) {
-    final config = llmEntry.configs[ci];
-    if (config.host.isEmpty || config.key.isEmpty) continue;
-    for (var mi = 0; mi < config.models.length; mi++) {
-      final model = config.models[mi];
-      final displayName =
-          '${model.name.isNotEmpty ? model.name : model.modelId} | ${config.providerName}';
-      result.add(
-        AvailableModel(
-          displayName: displayName,
-          modelId: model.modelId,
-          providerName: config.providerName,
-          providerConfigId: config.id,
-          configIndex: ci,
-          modelIndex: mi,
-        ),
-      );
-    }
+  for (final selected in flattenProviderModels(entriesState, 'llm')) {
+    final ci = llmEntry.configs.indexWhere(
+      (config) => identical(config, selected.config),
+    );
+    if (ci < 0) continue;
+    final mi = selected.config.models.indexWhere(
+      (model) => identical(model, selected.model),
+    );
+    if (mi < 0) continue;
+    final config = selected.config;
+    final model = selected.model;
+    final displayName =
+        '${model.name.isNotEmpty ? model.name : model.modelId} | ${config.providerName}';
+    result.add(
+      AvailableModel(
+        displayName: displayName,
+        modelId: model.modelId,
+        providerName: config.providerName,
+        providerConfigId: config.id,
+        configIndex: ci,
+        modelIndex: mi,
+      ),
+    );
   }
   return result;
 }
@@ -1060,6 +1285,17 @@ AvailableModel? resolveModelRef({
   String? providerConfigId,
   String? displayName,
 }) {
+  AvailableModel? selectUnique(Iterable<AvailableModel> candidates) {
+    final matches = candidates.toList(growable: false);
+    if (matches.length == 1) return matches.single;
+    if (matches.length < 2 || displayName == null || displayName.isEmpty) {
+      return null;
+    }
+    final named =
+        matches.where((model) => model.displayName == displayName).toList();
+    return named.length == 1 ? named.single : null;
+  }
+
   final id = modelId;
   if (id != null && id.isNotEmpty) {
     final configId = providerConfigId;
@@ -1067,22 +1303,38 @@ AvailableModel? resolveModelRef({
       final exactConfig = models.where(
         (m) => m.modelId == id && m.providerConfigId == configId,
       );
-      if (exactConfig.isNotEmpty) return exactConfig.first;
-      return null;
+      if (exactConfig.isNotEmpty) return selectUnique(exactConfig);
+      // Saved pre-migration conversations refer to the original provider
+      // config. Resolve only the corresponding stable model-group identity.
+      final migrated = models.where((m) {
+        final localId = stableLlmModelGroupLocalModelId(m.providerConfigId);
+        return localId != null &&
+            m.modelId == id &&
+            stableLlmModelGroupId(configId, localId) == m.providerConfigId;
+      }).toList(growable: false);
+      return migrated.length == 1 ? migrated.single : null;
     }
     final provider = providerName;
     if (provider != null && provider.isNotEmpty) {
       final exact = models.where(
         (m) => m.modelId == id && m.providerName == provider,
       );
-      if (exact.isNotEmpty) return exact.first;
+      if (exact.isNotEmpty) return selectUnique(exact);
+      final member = llmModelGroupMemberReferenceForModelId(id);
+      if (member != null) {
+        return selectUnique(models.where(
+            (m) => m.modelId == id && m.providerConfigId == member.groupId));
+      }
+      return null;
     }
-    final byId = models.where((m) => m.modelId == id);
-    if (byId.isNotEmpty) return byId.first;
+    return selectUnique(models.where((m) => m.modelId == id));
   }
   if (displayName != null && displayName.isNotEmpty) {
-    final byName = models.where((m) => m.displayName == displayName);
-    if (byName.isNotEmpty) return byName.first;
+    return selectUnique(models.where((m) =>
+        m.displayName == displayName &&
+        (providerName == null ||
+            providerName.isEmpty ||
+            m.providerName == providerName)));
   }
   return null;
 }

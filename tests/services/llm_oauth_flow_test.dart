@@ -825,7 +825,7 @@ void main() {
     'Devin OAuth is separate and uses its pinned PKCE callback contract',
     () {
       expect(LlmOAuthProviderPolicy.forProvider('devin').supported, isTrue);
-      expect(LlmOAuthProviderPolicy.forProvider('claude').supported, isTrue);
+      expect(LlmOAuthProviderPolicy.forProvider('claude').supported, isFalse);
       expect(
         LlmOAuthProviderPolicy.forProvider('session_token').supported,
         isFalse,
@@ -1792,7 +1792,7 @@ void main() {
             .code,
         'fragment-code',
       );
-      expect(LlmOAuthProviderPolicy.forProvider('claude').supported, isTrue);
+      expect(LlmOAuthProviderPolicy.forProvider('claude').supported, isFalse);
       expect(
         () => LlmOAuthAuthorizationAttempt.claudeCode(
           redirectUri: Uri.parse('http://127.0.0.1:49661/callback'),

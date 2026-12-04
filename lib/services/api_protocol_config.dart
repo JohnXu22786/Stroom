@@ -12,6 +12,7 @@ const kAntigravityProtocolId = 'google.antigravity.generate_content';
 String apiProtocolFromLegacyEndpointType(String? endpointType) =>
     switch (endpointType) {
       'anthropic' => 'anthropic.messages',
+      'responses' => 'openai.responses',
       'openai' || null || '' => 'openai.chat_completions',
       // Previously stored dedicated native adapter IDs are already stable.
       final value => value,

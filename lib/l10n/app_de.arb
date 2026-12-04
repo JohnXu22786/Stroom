@@ -7192,6 +7192,7 @@
   "llmAccountEditTitleEdit": "LLM-Konto bearbeiten",
   "llmAccountEmpty": "Noch keine LLM-Konten.",
   "llmAccountForThisRequest": "Konto für diese Anfrage",
+  "llmAccountOverrideFallbackNotice": "Das ausgewählte Konto wird für diesen Gesprächsschritt bevorzugt. Ist es nicht verfügbar, kann die Modellgruppe die Unterhaltung und Werkzeugergebnisse an ein anderes Mitgliedskonto senden.",
   "llmAccountGroupLoadError": "Konto oder Modellgruppe konnte nicht geladen werden.",
   "llmAccountGroupUsageSummary": "Lokale Nutzung der Modellgruppe: {usage}",
   "@llmAccountGroupUsageSummary": {

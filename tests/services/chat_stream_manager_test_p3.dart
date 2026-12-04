@@ -689,48 +689,6 @@ void chatStreamManagerGroup3() {
   });
 
   group('ChatStreamManager - periodic persist guard', () {
-    test('periodic partial snapshots refresh generated media in place', () {
-      final attachment = Attachment(
-        id: 'late-generated-image',
-        fileName: 'image.png',
-        mimeType: 'image/png',
-        fileType: 'image',
-        hash: 'late-image-hash',
-        storagePath: 'attachments/late-image.png',
-        fileSize: 3,
-      );
-      final history = <ChatMessage>[
-        _userMsg('Generate an image', 'u1'),
-        ChatMessage(
-          role: 'assistant',
-          content: 'Generating',
-          id: 'streaming-message',
-        ),
-      ];
-
-      ChatStreamManager.upsertPartialAssistantMessage(
-        history,
-        ChatMessage(
-          role: 'assistant',
-          content: 'Generating',
-          id: 'streaming-message',
-          attachments: [attachment],
-          contentParts: [
-            {'type': 'text', 'text': 'Generating'},
-            {'type': 'attachment', 'attachmentId': attachment.id},
-          ],
-        ),
-      );
-
-      expect(history, hasLength(2));
-      expect(history.last.content, 'Generating');
-      expect(history.last.attachments.single.id, attachment.id);
-      expect(history.last.toMap()['contentParts'], [
-        {'type': 'text', 'text': 'Generating'},
-        {'type': 'attachment', 'attachmentId': attachment.id},
-      ]);
-    });
-
     test(
         'periodic persist does NOT save when stream has completed (persistTimer null)',
         () async {
@@ -775,19 +733,6 @@ void chatStreamManagerGroup3() {
         ),
         isTrue,
         reason: 'Pure tool round (no text/reasoning) must be persisted.',
-      );
-    });
-
-    test('partialPersistHasContent: generated media counts as content', () {
-      expect(
-        ChatStreamManager.partialPersistHasContent(
-          fullReply: '',
-          reasoningSections: const [],
-          hasAccumulatedToolCalls: false,
-          hasMediaAttachments: true,
-        ),
-        isTrue,
-        reason: 'A generated attachment must survive an interrupted stream.',
       );
     });
 

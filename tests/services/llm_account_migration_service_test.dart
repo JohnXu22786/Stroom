@@ -135,6 +135,55 @@ void main() {
 
   group('LLM account migration', () {
     test(
+        'legacy chat streaming defaults preserve explicit account capabilities',
+        () async {
+      final source = _decodeList(_legacyProviderEntries());
+      final configs = _configsFor(source, 'llm');
+      final legacy = (configs[0]['models'] as List).single as Map;
+      legacy['supportStream'] = false;
+      final edited = (configs[1]['models'] as List).single as Map;
+      edited['supportStream'] = false;
+      edited['accountCapabilitiesEdited'] = true;
+      edited['capabilities'] = {'streaming': false, 'vision': true};
+      final preferences = _MemoryLlmPreferences({
+        'provider_entries': jsonEncode(source),
+      });
+      final credentials = _MemoryCredentialStore();
+      final service = _service(preferences, credentials);
+
+      await service.migrate();
+      var envelope = jsonDecode(preferences
+          .values[LlmAccountMigrationService.accountsPreferenceKey]!) as Map;
+      var accounts = envelope['items'] as List;
+      final first = accounts.singleWhere((a) => a['id'] == 'provider-config-1');
+      final second =
+          accounts.singleWhere((a) => a['id'] == 'provider-config-2');
+      expect(first['models'][0]['capabilities']['streaming'], isTrue);
+      expect(second['models'][0]['capabilities'], {
+        'streaming': false,
+        'vision': true,
+      });
+
+      // An account-side change has no reliable legacy provenance marker.
+      // Repeated migration must retain it instead of re-enabling streaming.
+      first['models'][0]['capabilities'] = {
+        'streaming': false,
+        'vision': true,
+      };
+      preferences.values[LlmAccountMigrationService.accountsPreferenceKey] =
+          jsonEncode(envelope);
+      await service.migrate();
+      envelope = jsonDecode(preferences
+          .values[LlmAccountMigrationService.accountsPreferenceKey]!) as Map;
+      accounts = envelope['items'] as List;
+      expect(
+        accounts.singleWhere((a) => a['id'] == 'provider-config-1')['models'][0]
+            ['capabilities'],
+        {'streaming': false, 'vision': true},
+      );
+    });
+
+    test(
       'migrates every LLM config and preserves legacy model identities',
       () async {
         final source = _legacyProviderEntries();

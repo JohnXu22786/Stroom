@@ -7196,6 +7196,7 @@
   "llmAccountEditTitleEdit": "编辑 LLM 账号",
   "llmAccountEmpty": "还没有 LLM 账号。",
   "llmAccountForThisRequest": "本次请求使用账号",
+  "llmAccountOverrideFallbackNotice": "本轮优先使用所选账号；如果该账号无法使用，模型组可能将对话和工具结果发送给组内其他账号。",
   "llmAccountGroupLoadError": "账号或模型组无法读取。",
   "llmAccountGroupUsageSummary": "模型组本地累计用量：{usage}",
   "@llmAccountGroupUsageSummary": {

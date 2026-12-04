@@ -7192,6 +7192,7 @@
   "llmAccountEditTitleEdit": "LLM アカウントを編集",
   "llmAccountEmpty": "LLM アカウントはまだありません。",
   "llmAccountForThisRequest": "このリクエストで使用するアカウント",
+  "llmAccountOverrideFallbackNotice": "このターンでは選択したアカウントを優先します。使用できない場合、モデルグループ内の別のアカウントに会話やツールの結果を送信することがあります。",
   "llmAccountGroupLoadError": "アカウントまたはモデルグループを読み込めませんでした。",
   "llmAccountGroupUsageSummary": "モデルグループのローカル使用量: {usage}",
   "@llmAccountGroupUsageSummary": {

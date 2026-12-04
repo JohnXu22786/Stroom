@@ -16,8 +16,13 @@ import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/task_provider_shared.dart';
 import 'package:stroom/services/chat_service.dart';
+import 'package:stroom/services/chat_adapter.dart';
 import 'package:stroom/services/chat_stream_manager.dart';
+import 'package:stroom/services/llm_account_migration_service.dart';
+import 'package:stroom/services/llm_chat_runtime.dart';
+import 'package:stroom/services/llm_connector_service.dart';
 import 'package:stroom/services/llm_credential_store.dart';
+import 'package:stroom/services/llm_routing_service.dart';
 import 'package:stroom/services/storage_service.dart';
 import 'package:stroom/task_flow/models/block_type_definition.dart';
 import 'package:stroom/task_flow/models/flow_launch_snapshot.dart';
@@ -53,8 +58,8 @@ class _MemoryCredentialStore implements LlmCredentialStore {
 }
 
 class _TestProviderEntriesNotifier extends ProviderEntriesNotifier {
-  _TestProviderEntriesNotifier()
-      : super(credentialStore: _MemoryCredentialStore()) {
+  _TestProviderEntriesNotifier(_MemoryCredentialStore credentials)
+      : super(credentialStore: credentials) {
     _load = load();
   }
 
@@ -62,6 +67,20 @@ class _TestProviderEntriesNotifier extends ProviderEntriesNotifier {
 
   @override
   Future<void> get ready => _load;
+}
+
+class _TestPreferences implements LlmAccountPreferences {
+  _TestPreferences(this.prefs);
+  final SharedPreferences prefs;
+
+  @override
+  Future<String?> getString(String key) async => prefs.getString(key);
+
+  @override
+  Future<bool> setString(String key, String value) => prefs.setString(key, value);
+
+  @override
+  Future<bool> remove(String key) => prefs.remove(key);
 }
 
 /// Runs production stream setup and records its actual service. Cancellation
@@ -87,12 +106,16 @@ class _InspectingManager extends ChatStreamManager {
     Assistant? assistant,
     Map<String, String>? customParamValues,
     ProviderEntriesState? entriesStateOverride,
+    String? selectedAccountId,
   }) {
     if (failStreamSetup) throw StateError('stream setup failed');
     final pending = super.startStreaming(
       text: text,
       convId: convId,
       history: history,
+      requestHistoryOverride: requestHistoryOverride,
+      historyOnSuccess: historyOnSuccess,
+      replaceHistoryOnError: replaceHistoryOnError,
       tools: tools,
       reasoning: reasoning,
       reasoningEffort: reasoningEffort,
@@ -101,6 +124,7 @@ class _InspectingManager extends ChatStreamManager {
       assistant: assistant,
       customParamValues: customParamValues,
       entriesStateOverride: entriesStateOverride,
+      selectedAccountId: selectedAccountId,
     );
     services.add(adapter.currentChatService);
     assistants.add(assistant);
@@ -192,6 +216,7 @@ void main() {
   late _InspectingManager manager;
   late ProviderContainer container;
   late TaskFlowScheduler scheduler;
+  late _MemoryCredentialStore credentials;
 
   Future<void> prepare(
     ProviderEntriesState providers, {
@@ -203,11 +228,12 @@ void main() {
       ),
     });
     manager = _InspectingManager();
+    credentials = _MemoryCredentialStore();
     scheduler = TaskFlowScheduler(coreCount: 4, rssBytes: () => 0);
     container = ProviderContainer(
       overrides: [
         providerEntriesProvider.overrideWith(
-          (ref) => _TestProviderEntriesNotifier(),
+          (ref) => _TestProviderEntriesNotifier(credentials),
         ),
         chatStreamManagerProvider.overrideWithValue(manager),
         taskFlowSchedulerProvider.overrideWithValue(scheduler),
@@ -480,23 +506,59 @@ void main() {
   test(
     'Task Flow snapshots restore credentials from migrated secure refs',
     () async {
+      final previousHttpOverrides = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = previousHttpOverrides);
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final authorization = Completer<String?>();
+      server.listen((request) async {
+        authorization.complete(request.headers.value('authorization'));
+        await utf8.decoder.bind(request).join();
+        request.response.headers.contentType =
+            ContentType('text', 'event-stream', charset: 'utf-8');
+        request.response.write(
+          'data: {"choices":[{"delta":{"content":"done"}}]}\n\n'
+          'data: [DONE]\n\n',
+        );
+        await request.response.close();
+      });
       final providers = _providers();
+      final original = providers.entries.single.configs.first;
+      original.host = 'http://${server.address.address}:${server.port}/v1';
+      original.typeConfig = {};
       await prepare(providers);
       final migrated = container.read(providerEntriesProvider);
+      final block = TaskFlowBlock(id: 'credential-chat', typeKey: BlockType.chat);
       final snapshot = FlowLaunchSnapshot.capture(
-        TaskFlowDefinition(blocks: [TaskFlowBlock(typeKey: BlockType.chat)]),
+        TaskFlowDefinition(blocks: [block]),
         migrated,
         [],
         selectedChatModel: _referenceA,
       );
 
       final resolved = snapshot.resolveProviders(migrated);
-      final config = resolved.entries
-          .expand((entry) => entry.configs)
-          .firstWhere((config) => config.id == 'config-A');
-
-      expect(config.credentialRef, isNotNull);
-      expect(config.key, 'old-key');
+      expect(jsonEncode(snapshot.toMap()), isNot(contains('old-key')));
+      final prefs = _TestPreferences(await SharedPreferences.getInstance());
+      final accountService = LlmAccountConnectorService(
+        preferences: prefs,
+        credentialStore: credentials,
+      );
+      final runtime = LlmChatRoutingRuntime(
+        accountService: accountService,
+        routingService: LlmRoutingService(accountService: accountService),
+      );
+      final adapter = ChatAdapter(routingRuntime: Future.value(runtime));
+      addTearDown(adapter.dispose);
+      final service = adapter.getOrCreateService(
+        'flow-credential-conversation',
+        entriesState: resolved,
+        modelReference: snapshot.chatModelReference(block.id),
+      )!;
+      await service.sendStreamWithTools('hello', history: [
+        ChatMessage(role: 'user', content: 'hello'),
+      ]).toList();
+      expect(await authorization.future, 'Bearer old-key');
     },
   );
 }

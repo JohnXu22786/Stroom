@@ -7192,6 +7192,7 @@
   "llmAccountEditTitleEdit": "Modifier le compte LLM",
   "llmAccountEmpty": "Aucun compte LLM pour le moment.",
   "llmAccountForThisRequest": "Compte pour cette requête",
+  "llmAccountOverrideFallbackNotice": "Le compte sélectionné est prioritaire pour ce tour. S’il est indisponible, le groupe de modèles peut envoyer la conversation et les résultats des outils à un autre compte membre.",
   "llmAccountGroupLoadError": "Impossible de charger le compte ou le groupe de modèles.",
   "llmAccountGroupUsageSummary": "Utilisation locale du groupe de modèles : {usage}",
   "@llmAccountGroupUsageSummary": {

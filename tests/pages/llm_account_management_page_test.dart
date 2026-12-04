@@ -3192,12 +3192,11 @@ void main() {
     },
   );
 
-  testWidgets('Kimi Code account uses the upstream device authorization flow', (
+  testWidgets('Kimi Code OAuth cannot start a new authorization', (
     tester,
   ) async {
-    final preferences = _MemoryPreferences();
     final service = LlmAccountConnectorService(
-      preferences: preferences,
+      preferences: _MemoryPreferences(),
       credentialStore: _MemoryCredentialStore(),
     );
     final oauthAuthorization = _RecordingOAuthAuthorization();
@@ -3205,61 +3204,25 @@ void main() {
       service,
       oauthAuthorization: oauthAuthorization,
     );
-
     await tester.pumpWidget(
       MaterialApp(home: LlmAccountManagementPage(gateway: gateway)),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
-
-    final provider = gateway.providerCatalog.findProvider('kimi-coding')!;
-    expect(provider.displayName, 'Kimi Code CLI');
-    expect(provider.supportedAuthTypes, {'oauth'});
-    final connectorDropdown = find
-        .byType(DropdownButtonFormField<String>)
-        .at(0);
-    final connectorButton = find.descendant(
-      of: connectorDropdown,
+    final dropdown = find.byType(DropdownButtonFormField<String>).at(0);
+    final button = find.descendant(
+      of: dropdown,
       matching: find.byType(DropdownButton<String>),
     );
-    tester.widget<DropdownButton<String>>(connectorButton).onChanged!(
-      provider.id,
-    );
+    tester.widget<DropdownButton<String>>(button).onChanged!('kimi-coding');
     await tester.pumpAndSettle();
-    final modelField = tester.widget<TextField>(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is TextField && widget.decoration?.labelText == '上游模型与能力',
-      ),
-    );
-    expect(modelField.readOnly, isTrue);
-    expect(modelField.controller!.text.split('\n'), [
-      'kimi-for-coding',
-      'kimi-for-coding-highspeed',
-    ]);
-    expect(find.text('订阅 OAuth').last, findsOneWidget);
     await tester.enterText(find.byType(TextField).at(0), 'Kimi Code account');
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
-
-    expect(oauthAuthorization.deviceAuthorizationAccounts, hasLength(1));
-    expect(
-      oauthAuthorization.deviceAuthorizationAccounts.single.connectorType,
-      'kimi-coding',
-    );
-    expect(find.text('ABCD-EFGH'), findsOneWidget);
-    expect(find.text('https://www.kimi.com/code/verify'), findsOneWidget);
-    expect(
-      await service.listAccounts(),
-      isEmpty,
-      reason: 'Do not persist the account before authorization completes.',
-    );
-
-    await tester.tap(find.text('取消'));
-    await tester.pumpAndSettle();
-    expect(oauthAuthorization.deviceAuthorization!.cancelled, isTrue);
+    expect(oauthAuthorization.deviceAuthorizationAccounts, isEmpty);
     expect(await service.listAccounts(), isEmpty);
+    expect(find.textContaining('personal interactive use'), findsWidgets);
   });
 
   test(
@@ -3660,141 +3623,65 @@ void main() {
     }
   });
 
-  testWidgets('Kimi Code system back cancels device authorization', (
-    tester,
-  ) async {
+  test(
+    'Kimi Code authorization is rejected without a network request',
+    () async {
+      var requests = 0;
+      final dio = Dio()
+        ..httpClientAdapter = _FunctionalAdapter((options) async {
+          requests++;
+          return ResponseBody.fromString('{}', 200);
+        });
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
+      );
+      final gateway = _testGateway(service, oauthDio: dio);
+      await expectLater(
+        gateway.oauthAuthorization.beginKimiCodeDeviceAuthorization(
+          AiGatewayAccount(
+            id: 'kimi',
+            connectorType: 'kimi-coding',
+            authType: 'oauth',
+            displayName: 'Kimi Code',
+          ),
+        ),
+        throwsA(isA<AiGatewayOAuthException>()),
+      );
+      expect(requests, 0);
+      expect(await service.listAccounts(), isEmpty);
+    },
+  );
+
+  test('preserves old Claude setup tokens while refusing new credentials',
+      () async {
     final service = LlmAccountConnectorService(
       preferences: _MemoryPreferences(),
       credentialStore: _MemoryCredentialStore(),
     );
-    final oauthAuthorization = _RecordingOAuthAuthorization();
-    final gateway = _testGateway(
-      service,
-      oauthAuthorization: oauthAuthorization,
+    await service.saveAccount(
+      LlmAccount(
+        id: 'legacy-claude-setup',
+        connectorType: 'claude',
+        authType: 'setup_token',
+        displayName: 'Legacy Claude',
+      ),
+      secret: 'old-token',
     );
-
-    await tester.pumpWidget(
-      MaterialApp(home: LlmAccountManagementPage(gateway: gateway)),
+    final gateway = _testGateway(service);
+    final legacy = (await gateway.accountManagement.listAccounts()).single;
+    await gateway.accountManagement.saveAccount(legacy);
+    expect(await service.readCredential(legacy.id), 'old-token');
+    await expectLater(
+      gateway.accountManagement.saveAccount(legacy, secret: 'new-token'),
+      throwsA(isA<AiGatewayOAuthException>()),
     );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('添加账号'));
-    await tester.pumpAndSettle();
-    final provider = gateway.providerCatalog.findProvider('kimi-coding')!;
-    final connectorDropdown = find
-        .byType(DropdownButtonFormField<String>)
-        .at(0);
-    final connectorButton = find.descendant(
-      of: connectorDropdown,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(connectorButton).onChanged!(
-      provider.id,
-    );
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).at(0), 'Kimi Code account');
-    await tester.tap(find.text('保存'));
-    await tester.pumpAndSettle();
-
-    // A system back event dismisses the authorization dialog.
-    // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-
-    expect(oauthAuthorization.deviceAuthorization!.cancelled, isTrue);
-    expect(await service.listAccounts(), isEmpty);
+    expect(await service.readCredential(legacy.id), 'old-token');
+    await gateway.accountManagement.deleteAccount(legacy.id);
+    expect(await service.readCredential(legacy.id), isNull);
   });
 
-  test(
-    'Kimi Code tokens stay in secure storage and expose coding models',
-    () async {
-      final tokenResponse = Completer<ResponseBody>();
-      final dio = Dio()
-        ..httpClientAdapter = _FunctionalAdapter((options) async {
-          if (options.uri.path.endsWith('/device_authorization')) {
-            return ResponseBody.fromString(
-              jsonEncode({
-                'device_code': 'fixture-device-code',
-                'user_code': 'ABCD-EFGH',
-                'verification_uri': 'https://www.kimi.com/code/verify',
-                'expires_in': 600,
-                'interval': 5,
-              }),
-              200,
-              headers: const {
-                'content-type': ['application/json'],
-              },
-            );
-          }
-          return tokenResponse.future;
-        });
-      final preferences = _MemoryPreferences();
-      final credentials = _MemoryCredentialStore();
-      final service = LlmAccountConnectorService(
-        preferences: preferences,
-        credentialStore: credentials,
-      );
-      final gateway = _testGateway(service, oauthDio: dio);
-      final flow = await gateway.oauthAuthorization
-          .beginKimiCodeDeviceAuthorization(
-            AiGatewayAccount(
-              id: 'kimi-code-secure',
-              connectorType: 'kimi-coding',
-              authType: 'oauth',
-              displayName: 'Kimi Code',
-            ),
-          );
-
-      expect(await service.listAccounts(), isEmpty);
-      tokenResponse.complete(
-        ResponseBody.fromString(
-          jsonEncode({
-            'access_token': 'fixture-access-token',
-            'refresh_token': 'fixture-refresh-token',
-            'token_type': 'Bearer',
-            'expires_in': 3600,
-          }),
-          200,
-          headers: const {
-            'content-type': ['application/json'],
-          },
-        ),
-      );
-      final saved = await flow.completed;
-      final rawCredential = await service.readCredential(saved.id);
-      final storedCredential = jsonDecode(rawCredential!);
-      final account = (await service.listAccounts()).single;
-
-      expect(account.connectorType, 'kimi-coding');
-      expect(account.models.map((model) => model.upstreamModelId), [
-        'kimi-for-coding',
-        'kimi-for-coding-highspeed',
-      ]);
-      expect(
-        (await gateway.modelDiscovery.discoverModels(saved))
-            .map((model) => model.upstreamModelId),
-        ['kimi-for-coding', 'kimi-for-coding-highspeed'],
-      );
-      expect(storedCredential['access_token'], 'fixture-access-token');
-      expect(storedCredential['refresh_token'], 'fixture-refresh-token');
-      expect(storedCredential['device_id'], isNotEmpty);
-      expect(
-        preferences.values.values.join(),
-        isNot(contains('fixture-access-token')),
-      );
-      expect(
-        preferences.values.values.join(),
-        isNot(contains('fixture-refresh-token')),
-      );
-      expect(
-        await gateway.oauthAuthorization.deleteAccountAndRevoke(saved),
-        isTrue,
-      );
-      expect(await service.listAccounts(), isEmpty);
-      expect(await service.readCredential(saved.id), isNull);
-    },
-  );
-
-  testWidgets('adds a Claude Setup Token account as a distinct auth mode', (
+  testWidgets('disables Claude subscription authentication methods', (
     tester,
   ) async {
     final preferences = _MemoryPreferences();
@@ -3813,12 +3700,11 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
 
-    final claudeProvider = _testGateway(service).providerCatalog
-        .findProvider('claude')!;
+    final claudeProvider =
+        _testGateway(service).providerCatalog.findProvider('claude')!;
     expect(claudeProvider.supportedAuthTypes, contains('setup_token'));
-    final connectorDropdown = find
-        .byType(DropdownButtonFormField<String>)
-        .at(0);
+    final connectorDropdown =
+        find.byType(DropdownButtonFormField<String>).at(0);
     await tester.ensureVisible(connectorDropdown);
     final connectorButton = find.descendant(
       of: connectorDropdown,
@@ -3840,28 +3726,26 @@ void main() {
     await tester.pumpAndSettle();
     final authDropdown = find.byType(DropdownButtonFormField<String>).at(1);
     await tester.ensureVisible(authDropdown);
-    await tester.tap(authDropdown);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Setup Token').last);
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextField).at(0), 'Claude setup');
-    await tester.enterText(find.byType(TextField).at(2), 'sk-ant-oat01-secret');
-    await tester.enterText(
-      find.byType(TextField).at(3),
-      'claude-sonnet-4-6,streaming',
+    final authButton = find.descendant(
+      of: authDropdown,
+      matching: find.byType(DropdownButton<String>),
     );
-    await tester.tap(find.text('保存'));
-    await tester.pumpAndSettle();
-
-    final account = (await service.listAccounts()).single;
-    expect(account.connectorType, 'claude');
-    expect(account.authType, 'setup_token');
-    expect(await service.readCredential(account.id), 'sk-ant-oat01-secret');
+    final authWidget = tester.widget<DropdownButton<String>>(authButton);
     expect(
-      preferences.values.values.join(),
-      isNot(contains('sk-ant-oat01-secret')),
+      authWidget.items!.singleWhere((item) => item.value == 'oauth').enabled,
+      isFalse,
     );
+    expect(
+      authWidget.items!
+          .singleWhere((item) => item.value == 'setup_token')
+          .enabled,
+      isFalse,
+    );
+    expect(
+      authWidget.items!.singleWhere((item) => item.value == 'api_key').enabled,
+      isTrue,
+    );
+    expect(await service.listAccounts(), isEmpty);
   });
 
   testWidgets('legacy AI Studio relay account can be explicitly reconfigured', (

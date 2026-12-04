@@ -297,7 +297,8 @@ class _Manager extends ChatStreamManager {
       String? streamingMsgId,
       Assistant? assistant,
       Map<String, String>? customParamValues,
-      ProviderEntriesState? entriesStateOverride}) async {
+      ProviderEntriesState? entriesStateOverride,
+      String? selectedAccountId}) async {
     assistants.add(assistant);
     entries.add(entriesStateOverride);
     final reply = ChatMessage(role: 'assistant', content: 'done');
@@ -832,14 +833,15 @@ void main() {
             ])
       ])
     ]);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('provider_entries',
-        jsonEncode(providers.entries.map((e) => e.toMap()).toList()));
     final manager = _Manager();
     manager.adapter.selectModel(providers, 0, 1);
     final container = make(
         manager: manager,
         runner: (b, input, id, step) async => const FlowPayload.text('done'));
+    await container.read(providerEntriesProvider.notifier).ready;
+    // Keep the in-memory credentials needed by this selection test; ordinary
+    // serialization intentionally redacts them.
+    container.read(providerEntriesProvider.notifier).state = providers;
     final ids = await container
         .read(taskFlowExecutionServiceProvider)
         .launchFlowMany('flow', [const FlowRunInput(text: 'input')]);

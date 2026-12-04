@@ -207,6 +207,11 @@ class LlmConnectorHttpClient {
         storedAccount.authType == 'relay') {
       throw const LlmConnectorAuthenticationRequired();
     }
+    if (LlmConnectorRegistry.canonicalId(storedAccount.connectorType) ==
+            'claude' &&
+        storedAccount.authType == 'setup_token') {
+      throw const LlmConnectorAuthenticationRequired();
+    }
     if (storedAccount.authType == 'oauth' &&
         !LlmOAuthProviderPolicy.forProvider(
           storedAccount.connectorType,
@@ -1008,6 +1013,9 @@ class LlmConnectorHttpClient {
             normalizedSource,
             headerObservation,
             completed,
+            requireResponsesCompletion:
+                storedAccount.connectorType == 'codex' &&
+                    storedAccount.authType == 'oauth',
           );
           return LlmConnectorResponse(
             statusCode: status,
@@ -1028,27 +1036,37 @@ class LlmConnectorHttpClient {
                 ?.toLowerCase()
                 .contains('text/event-stream') ??
             false;
+        if (storedAccount.connectorType == 'codex' &&
+            storedAccount.authType == 'oauth' &&
+            !isSseResponse) {
+          throw const LlmConnectorHttpException();
+        }
         final decoded = !stream &&
-                storedAccount.connectorType == 'ghe-copilot' &&
+                storedAccount.connectorType == 'codex' &&
+                storedAccount.authType == 'oauth' &&
                 isSseResponse
-            ? nativeFormat == 'anthropic'
-                ? _bufferAnthropicMessagesSse(rawResponse)
-                : nativeFormat == 'responses' ||
-                        (nativeFormat == null &&
-                            modelId.toLowerCase().contains('codex'))
-                    ? _bufferOpenAiResponsesSse(rawResponse)
-                    : _bufferOpenAiChatSse(rawResponse)
+            ? _bufferOpenAiResponsesSse(rawResponse, requireCompleted: true)
             : !stream &&
-                    const {
-                      'codebuddy-cn',
-                      'codebuddy-intl',
-                      'workbuddy',
-                      'cline',
-                      'clinepass',
-                    }.contains(storedAccount.connectorType) &&
+                    storedAccount.connectorType == 'ghe-copilot' &&
                     isSseResponse
-                ? _bufferOpenAiChatSse(rawResponse)
-                : _decodeResponseBody(rawResponse);
+                ? nativeFormat == 'anthropic'
+                    ? _bufferAnthropicMessagesSse(rawResponse)
+                    : nativeFormat == 'responses' ||
+                            (nativeFormat == null &&
+                                modelId.toLowerCase().contains('codex'))
+                        ? _bufferOpenAiResponsesSse(rawResponse)
+                        : _bufferOpenAiChatSse(rawResponse)
+                : !stream &&
+                        const {
+                          'codebuddy-cn',
+                          'codebuddy-intl',
+                          'workbuddy',
+                          'cline',
+                          'clinepass',
+                        }.contains(storedAccount.connectorType) &&
+                        isSseResponse
+                    ? _bufferOpenAiChatSse(rawResponse)
+                    : _decodeResponseBody(rawResponse);
         final bodyObservation = decoded is Uint8List || decoded is List<int>
             ? mergeLlmConnectorObservations(
                 parseLlmConnectorObservation(
@@ -1206,9 +1224,12 @@ class LlmConnectorHttpClient {
     String connectorType,
     Stream<List<int>> source,
     LlmConnectorObservation initialObservation,
-    Completer<LlmConnectorObservation> completed,
-  ) async* {
+    Completer<LlmConnectorObservation> completed, {
+    bool requireResponsesCompletion = false,
+  }) async* {
     var observation = initialObservation;
+    var sawCompleted = false;
+    var sawFailure = false;
     var partialLine = '';
     final dataLines = <String>[];
     var dataLinesLength = 0;
@@ -1247,10 +1268,34 @@ class LlmConnectorHttpClient {
       final data = dataLines.join('\n').trim();
       dataLines.clear();
       dataLinesLength = 0;
-      if (data.isEmpty || data == '[DONE]') return;
+      if (data.isEmpty) return;
+      if (data == '[DONE]') {
+        // Downstream consumers may stop immediately at this sentinel, which
+        // cancels the upstream stream before its end-of-stream check runs.
+        if (requireResponsesCompletion && (!sawCompleted || sawFailure)) {
+          throw const LlmConnectorHttpException();
+        }
+        return;
+      }
       try {
         final decoded = jsonDecode(data);
         if (decoded is Map) {
+          if (requireResponsesCompletion) {
+            final type = decoded['type'];
+            if (type == 'response.completed') {
+              final response = decoded['response'];
+              if (response is Map && response['status'] == 'completed') {
+                sawCompleted = true;
+              } else {
+                sawFailure = true;
+              }
+            }
+            if (type == 'response.failed' ||
+                type == 'response.incomplete' ||
+                type == 'error') {
+              sawFailure = true;
+            }
+          }
           observation = mergeLlmConnectorObservations(
             observation,
             usageAccumulator.observe(decoded),
@@ -1308,6 +1353,9 @@ class LlmConnectorHttpClient {
         partialLine = '';
       }
       observeFrame();
+      if (requireResponsesCompletion && (!sawCompleted || sawFailure)) {
+        throw const LlmConnectorHttpException();
+      }
     } on LlmConnectorRequestCancelled {
       rethrow;
     } on DioException catch (error) {
@@ -1606,7 +1654,10 @@ class LlmConnectorHttpClient {
     };
   }
 
-  static Map<String, dynamic> _bufferOpenAiResponsesSse(Object? data) {
+  static Map<String, dynamic> _bufferOpenAiResponsesSse(
+    Object? data, {
+    bool requireCompleted = false,
+  }) {
     final bytes = data is Uint8List
         ? data
         : data is List<int>
@@ -1630,11 +1681,16 @@ class LlmConnectorHttpClient {
         throw const LlmConnectorHttpException();
       }
       if (event['type'] == 'response.completed' ||
-          event['type'] == 'response.done') {
+          (!requireCompleted && event['type'] == 'response.done')) {
         final response = event['response'];
-        if (response is Map) return Map<String, dynamic>.from(response);
+        if (response is Map &&
+            (!requireCompleted || response['status'] == 'completed')) {
+          return Map<String, dynamic>.from(response);
+        }
       }
-      if (event['object'] == 'response' && event['status'] == 'completed') {
+      if (!requireCompleted &&
+          event['object'] == 'response' &&
+          event['status'] == 'completed') {
         return event;
       }
     }

@@ -273,7 +273,7 @@ void main() {
           'configId': account.id,
           'modelId': 'legacy-local-model',
         })?.config,
-        same(legacyConfig),
+        same(groupConfig),
       );
       expect(
         resolveProviderModel(state, 'llm', {
@@ -789,7 +789,7 @@ void main() {
   );
 
   test(
-    'old references resolve to a stable group when legacy config has no key',
+    'old references route through the stable group even when the legacy key remains',
     () {
       const accountId = 'local-account';
       const localModelId = 'local-model';
@@ -835,6 +835,7 @@ void main() {
                 id: accountId,
                 providerName: account.displayName,
                 host: 'http://localhost:1234/v1',
+                key: 'legacy-key',
                 models: [
                   ModelConfig(
                     id: localModelId,

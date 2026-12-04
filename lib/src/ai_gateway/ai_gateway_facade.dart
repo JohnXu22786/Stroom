@@ -2232,6 +2232,14 @@ class _LlmGatewayAccountManagement implements AiGatewayAccountManagement {
     final existing = (await _accounts.listAccounts())
         .where((item) => item.id == account.id)
         .firstOrNull;
+    if (LlmConnectorRegistry.canonicalId(account.connectorType) == 'claude' &&
+        account.authType == 'setup_token' &&
+        (existing?.authType != 'setup_token' ||
+            LlmConnectorRegistry.canonicalId(existing!.connectorType) !=
+                'claude' ||
+            secret != null)) {
+      throw const AiGatewayOAuthException();
+    }
     if (account.authType == 'oauth') {
       final alreadyOAuthForConnector = existing?.authType == 'oauth' &&
           existing?.connectorType == account.connectorType;
@@ -2340,7 +2348,11 @@ class _LlmGatewayProviderCatalog implements AiGatewayProviderCatalog {
     LlmConnectorDefinition connector,
   ) {
     final policy = LlmOAuthProviderPolicy.forProvider(connector.id);
-    return policy.supported ? const {} : {'oauth': policy.reason!};
+    return {
+      if (!policy.supported) 'oauth': policy.reason!,
+      if (LlmConnectorRegistry.canonicalId(connector.id) == 'claude')
+        'setup_token': policy.reason!,
+    };
   }
 }
 

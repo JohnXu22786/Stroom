@@ -35,6 +35,7 @@ class CapturingChatProvider extends BaseChatProvider {
   Map<String, dynamic>? capturedBody;
   List<Attachment>? mediaAttachments;
   String? inputTranscript;
+  int? contentOrder;
   String? reasoningText;
   bool throwError = false;
 
@@ -100,6 +101,7 @@ class CapturingChatProvider extends BaseChatProvider {
       '',
       inputTranscript: inputTranscript,
       mediaAttachments: mediaAttachments,
+      contentOrder: contentOrder,
     );
   }
 }

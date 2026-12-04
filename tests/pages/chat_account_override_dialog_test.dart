@@ -54,6 +54,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Account for this request'), findsOneWidget);
+      expect(
+        find.textContaining('the conversation and tool results to another'),
+        findsOneWidget,
+      );
       expect(find.text('Use model group routing'), findsOneWidget);
       expect(
         find.text('Second account with a long display name'),

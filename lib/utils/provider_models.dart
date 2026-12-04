@@ -110,8 +110,18 @@ ProviderModel? resolveProviderModel(
         entry.model.id == reference['modelId'],
   );
   final exactMatches = matches.toList(growable: false);
-  if (exactMatches.length == 1) return exactMatches.single;
-  if (exactMatches.isNotEmpty || !{'llm', 'ocr'}.contains(type)) return null;
+  if (exactMatches.length > 1) return null;
+  // A migrated legacy chat reference must resolve its stable routed group
+  // when available, rather than silently bypassing account policy with the
+  // old direct connection. Explicit group identities remain exact.
+  if (exactMatches.length == 1 &&
+      (type != 'llm' ||
+          isLlmModelGroupProviderConfig(exactMatches.single.config))) {
+    return exactMatches.single;
+  }
+  if (!{'llm', 'ocr'}.contains(type)) {
+    return exactMatches.isEmpty ? null : exactMatches.single;
+  }
 
   // A legacy model reference can outlive its provider config (or that config
   // can have no API key, as with a local endpoint). Resolve only its M1 stable
@@ -134,5 +144,7 @@ ProviderModel? resolveProviderModel(
                 entry.model.id == reference['modelId'],
           )
           .toList(growable: false);
-  return groupMatches.length == 1 ? groupMatches.single : null;
+  if (groupMatches.length == 1) return groupMatches.single;
+  if (groupMatches.isNotEmpty) return null;
+  return exactMatches.isEmpty ? null : exactMatches.single;
 }

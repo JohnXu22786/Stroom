@@ -12296,6 +12296,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get llmAccountForThisRequest => 'Conta para esta solicitação';
 
   @override
+  String get llmAccountOverrideFallbackNotice =>
+      'A conta selecionada tem prioridade neste turno. Se não estiver disponível, o grupo de modelos poderá enviar a conversa e os resultados das ferramentas para outra conta do grupo.';
+
+  @override
   String get llmAccountGroupLoadError =>
       'Não foi possível carregar a conta ou o grupo de modelos.';
 
@@ -26356,6 +26360,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get llmAccountForThisRequest => 'Conta para esta solicitação';
+
+  @override
+  String get llmAccountOverrideFallbackNotice =>
+      'A conta selecionada tem prioridade neste turno. Se não estiver disponível, o grupo de modelos poderá enviar a conversa e os resultados das ferramentas para outra conta do grupo.';
 
   @override
   String get llmAccountGroupLoadError =>

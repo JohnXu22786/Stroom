@@ -7192,6 +7192,7 @@
   "llmAccountEditTitleEdit": "تعديل حساب LLM",
   "llmAccountEmpty": "لا توجد حسابات LLM بعد.",
   "llmAccountForThisRequest": "الحساب المستخدم لهذا الطلب",
+  "llmAccountOverrideFallbackNotice": "يُفضَّل الحساب المحدد في هذا الدور. إذا تعذّر استخدامه، فقد ترسل مجموعة النماذج المحادثة ونتائج الأدوات إلى حساب آخر من أعضائها.",
   "llmAccountGroupLoadError": "تعذر تحميل الحساب أو مجموعة النماذج.",
   "llmAccountGroupUsageSummary": "الاستخدام المحلي لمجموعة النماذج: {usage}",
   "@llmAccountGroupUsageSummary": {

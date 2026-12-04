@@ -7,9 +7,12 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/models/llm_account.dart';
 import 'package:stroom/models/ai_stream_event.dart';
+import 'package:stroom/models/chat_message.dart';
+import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/llm_routed_chat_provider.dart';
 import 'package:stroom/services/chat_adapter.dart';
+import 'package:stroom/services/chat_service.dart';
 import 'package:stroom/services/llm_account_migration_service.dart';
 import 'package:stroom/services/llm_chat_runtime.dart';
 import 'package:stroom/services/llm_connector_http_client.dart';
@@ -810,6 +813,26 @@ void main() {
       final adapter = ChatAdapter(routingRuntime: Future.value(runtime))
         ..configure(entries);
       addTearDown(adapter.dispose);
+      // This is the actual chat selector and send path, not just a projection
+      // or a direct provider test. Group configs deliberately have no key/host.
+      expect(adapter.availableModels(entries), hasLength(1));
+      expect(adapter.isConfigured, isTrue);
+      final chatService = adapter.getOrCreateService('interactive-chat');
+      // ignore: invalid_use_of_visible_for_testing_member
+      expect(chatService?.provider, isA<LlmRoutedChatProvider>());
+      // If a send is cancelled during preparation, the override was never
+      // consumed by the provider. The next ordinary send must clear it.
+      final chatProviderForService =
+          // ignore: invalid_use_of_visible_for_testing_member
+          chatService!.provider as LlmRoutedChatProvider;
+      adapter.getOrCreateService('interactive-chat',
+          selectedAccountId: account.id, updateAccountOverride: true);
+      expect(chatProviderForService.selectedAccountId, account.id);
+      adapter.getOrCreateService('interactive-chat'); // Internal lookup.
+      expect(chatProviderForService.selectedAccountId, account.id);
+      adapter.getOrCreateService('interactive-chat',
+          updateAccountOverride: true);
+      expect(chatProviderForService.selectedAccountId, isNull);
       final taskFlowService = adapter.getOrCreateService(
         'codex-task-flow-conversation',
         entriesState: entries,
@@ -1121,9 +1144,9 @@ void main() {
     );
   });
   test(
-    'invokes Claude OAuth and Setup Token accounts through Anthropic Chat',
+    'Claude API keys route while legacy OAuth and setup tokens are rejected',
     () async {
-      for (final authType in ['oauth', 'setup_token']) {
+      for (final authType in ['api_key', 'oauth', 'setup_token']) {
         final preferences = _MemoryPreferences();
         final accounts = LlmAccountConnectorService(
           preferences: preferences,
@@ -1136,7 +1159,7 @@ void main() {
           LlmAccount(
             id: accountId,
             connectorType: 'claude',
-            authType: authType,
+            authType: 'api_key',
             displayName: 'Claude $authType',
             status: LlmAccountStatus.ready,
             models: [
@@ -1148,9 +1171,7 @@ void main() {
               ),
             ],
           ),
-          secret: authType == 'oauth'
-              ? jsonEncode({'access_token': 'claude-oauth-access'})
-              : 'sk-ant-oat01-setup-token',
+          secret: 'test-api-key',
         );
         await accounts.saveModelGroup(
           LlmModelGroup(
@@ -1165,6 +1186,15 @@ void main() {
             ],
           ),
         );
+        if (authType != 'api_key') {
+          // Simulate an account persisted by an older release: new setup-token
+          // accounts are rejected at save time, but legacy records must also
+          // be prevented from reaching a connector.
+          final key = LlmAccountMigrationService.accountsPreferenceKey;
+          final envelope = jsonDecode(preferences.values[key]!) as Map;
+          (envelope['items'] as List).single['authType'] = authType;
+          preferences.values[key] = jsonEncode(envelope);
+        }
         final connector = _FakeConnectorClient(
           accounts,
           responseBody: const {
@@ -1190,6 +1220,16 @@ void main() {
           endpointType: 'anthropic',
         );
 
+        if (authType != 'api_key') {
+          await expectLater(
+            provider.chat(const [
+              {'role': 'user', 'content': 'Hello Claude'},
+            ]),
+            throwsA(isA<AiGatewayRoutingException>()),
+          );
+          expect(connector.requestedAccountIds, isEmpty);
+          continue;
+        }
         final result = await provider.chat(const [
           {'role': 'user', 'content': 'Hello Claude'},
         ]);
@@ -2050,6 +2090,83 @@ void main() {
     expect(connector.requestedAccountIds, ['codex-route-account']);
     expect(connector.requestedModelIds, ['gpt-5-codex']);
     expect(connector.lastNativeFormat, 'responses');
+  });
+
+  test('ChatGPT plan route checks completion before DONE', () async {
+    for (final completed in [false, true]) {
+      final preferences = _MemoryPreferences();
+      final accounts = LlmAccountConnectorService(
+        preferences: preferences,
+        credentialStore: _MemoryCredentialStore(),
+      );
+      await accounts.saveAccount(
+        LlmAccount(
+          id: 'siwc-done-account',
+          connectorType: 'codex',
+          authType: 'oauth',
+          displayName: 'ChatGPT',
+          status: LlmAccountStatus.ready,
+          models: const [
+            LlmUpstreamModel(
+              id: 'siwc-done-model',
+              upstreamModelId: 'gpt-5-codex',
+              displayName: 'Codex',
+              capabilities: {'chat': true, 'streaming': true},
+            ),
+          ],
+        ),
+        secret: jsonEncode({'access_token': 'test-token'}),
+      );
+      await accounts.saveModelGroup(
+        LlmModelGroup(
+          id: 'siwc-done-group',
+          displayName: 'ChatGPT group',
+          members: const [
+            LlmModelGroupMember(
+              accountId: 'siwc-done-account',
+              localModelId: 'siwc-done-model',
+              upstreamModelId: 'gpt-5-codex',
+            ),
+          ],
+        ),
+      );
+      final adapter = _SseAdapter([
+        'data: {"type":"response.output_text.delta","delta":"partial"}\n\n',
+        if (completed)
+          'data: {"type":"response.completed","response":{"status":"completed"}}\n\n',
+        'data: [DONE]\n\n',
+      ]);
+      final dio = Dio()..httpClientAdapter = adapter;
+      final runtime = LlmChatRoutingRuntime(
+        accountService: accounts,
+        routingService: LlmRoutingService(
+          accountService: accounts,
+          stateStore: LlmRoutingStateStore(preferences: preferences),
+          concurrency: LlmConcurrencyReservations(),
+        ),
+        connectorClient:
+            LlmConnectorHttpClient(accountService: accounts, dio: dio),
+      );
+      final provider = LlmRoutedChatProvider(
+        runtime: Future.value(runtime),
+        groupId: 'siwc-done-group',
+        localModelId: 'siwc-done-model',
+        endpointType: 'openai',
+        apiProtocol: 'openai.responses',
+      );
+      final response = provider.chatStream(const [
+        {'role': 'user', 'content': 'hello'},
+      ]).toList();
+      if (completed) {
+        final events = await response;
+        expect(events.map((event) => event.text).join(), 'partial');
+      } else {
+        await expectLater(response, throwsA(anything));
+      }
+      expect(adapter.requestCount, 1);
+      expect(adapter.lastRequest?.data['stream'], isTrue);
+      expect(adapter.lastRequest?.data['store'], isFalse);
+    }
   });
 
   test(
@@ -3319,6 +3436,125 @@ void main() {
       },
     );
   }
+
+  test(
+      'Anthropic model group preserves image and tool history through ChatService',
+      () async {
+    final preferences = _MemoryPreferences();
+    final accounts = LlmAccountConnectorService(
+      preferences: preferences,
+      credentialStore: _MemoryCredentialStore(),
+    );
+    final account = await accounts.saveAccount(
+      LlmAccount(
+        id: 'adapter-claude',
+        connectorType: 'claude',
+        authType: 'api_key',
+        displayName: 'Claude',
+        status: LlmAccountStatus.ready,
+        endpointConfig: const {'apiProtocol': 'anthropic.messages'},
+        models: const [
+          LlmUpstreamModel(
+            id: 'adapter-claude-model',
+            upstreamModelId: 'claude-sonnet-4-6',
+            displayName: 'Claude',
+            capabilities: {
+              'chat': true,
+              'streaming': true,
+              'tools': true,
+              'vision': true,
+            },
+          ),
+        ],
+      ),
+      secret: 'test-key',
+    );
+    final group = LlmModelGroup(
+      id: 'adapter-claude-group',
+      displayName: 'Claude group',
+      members: const [
+        LlmModelGroupMember(
+          accountId: 'adapter-claude',
+          localModelId: 'adapter-claude-model',
+          upstreamModelId: 'claude-sonnet-4-6',
+        ),
+      ],
+    );
+    await accounts.saveModelGroup(group);
+    Stream<List<int>> responseStream() => Stream<List<int>>.value(utf8.encode(
+          'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"ok"}}\n\n'
+          'data: {"type":"message_stop"}\n\n',
+        ));
+    final connector = _FakeConnectorClient(
+      accounts,
+      streamBodies: [responseStream(), responseStream()],
+    );
+    final runtime = LlmChatRoutingRuntime(
+      accountService: accounts,
+      routingService: LlmRoutingService(
+        accountService: accounts,
+        stateStore: LlmRoutingStateStore(preferences: preferences),
+        concurrency: LlmConcurrencyReservations(),
+      ),
+      connectorClient: connector,
+    );
+    final groupConfig = buildLlmModelGroupProviderConfigs(
+      accounts: [account],
+      groups: [group],
+    ).single;
+    final entries = ProviderEntriesState(entries: [
+      ProviderEntry(
+          id: 'llm', type: 'llm', name: 'LLM', configs: [groupConfig]),
+    ]);
+    final adapter = ChatAdapter(routingRuntime: Future.value(runtime))
+      ..configure(entries);
+    addTearDown(adapter.dispose);
+    final service = adapter.getOrCreateService('claude-conversation')!;
+    final image = Attachment(
+      fileName: 'image.png',
+      mimeType: 'image/png',
+      fileType: 'image',
+      hash: 'image-hash',
+      storagePath: 'unused.png',
+      fileSize: 3,
+      base64Data: 'AQID',
+    );
+    await service.sendStreamWithTools('continue', history: [
+      ChatMessage(role: 'user', content: 'Look', attachments: [image]),
+      ChatMessage(role: 'assistant', content: '', toolCalls: const [
+        ToolCallData(
+          id: 'call-1',
+          name: 'lookup',
+          arguments: {'city': 'Paris'},
+          status: ToolCallStatus.completed,
+          result: '18 degrees',
+        ),
+      ]),
+      ChatMessage(role: 'user', content: 'continue'),
+    ]).toList();
+    expect(connector.lastNativeFormat, 'anthropic');
+    final messages = connector.requestBody!['messages'] as List;
+    final serialized = jsonEncode(messages);
+    expect(serialized, contains('"type":"image"'));
+    expect(serialized, contains('"data":"AQID"'));
+    expect(serialized, contains('"type":"tool_use"'));
+    expect(serialized, contains('"type":"tool_result"'));
+    expect(serialized, contains('18 degrees'));
+    final transient = adapter.createTransientServiceForModel(
+      entriesState: entries,
+      modelId: groupConfig.models.single.modelId,
+      providerName: groupConfig.providerName,
+    )!;
+    expect(
+      await transient.sendPrompt(
+        systemPrompt: 'Summarize',
+        history: [ChatMessage(role: 'user', content: 'hello')],
+      ),
+      'ok',
+    );
+    expect(connector.lastNativeFormat, 'anthropic');
+    expect(connector.requestBody!['system'], 'Summarize');
+  });
 
   test('Anthropic routed request converts OpenAI tool history', () async {
     final preferences = _MemoryPreferences();
@@ -6977,6 +7213,7 @@ class _FakeCodexSocketConnector implements CodexAppServerSocketConnector {
             'method': 'turn/completed',
             'params': {
               'turn': {
+                'status': 'completed',
                 'usage': {'input_tokens': 1},
               },
             },
@@ -6985,6 +7222,35 @@ class _FakeCodexSocketConnector implements CodexAppServerSocketConnector {
     };
     return socket;
   }
+}
+
+class _SseAdapter implements HttpClientAdapter {
+  final List<String> chunks;
+  var requestCount = 0;
+  RequestOptions? lastRequest;
+
+  _SseAdapter(this.chunks);
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requestCount++;
+    lastRequest = options;
+    return ResponseBody(
+      Stream.fromIterable(
+          chunks.map((chunk) => Uint8List.fromList(utf8.encode(chunk)))),
+      200,
+      headers: const {
+        'content-type': ['text/event-stream']
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
 }
 
 class _FakeCodexSocket implements CodexAppServerSocket {

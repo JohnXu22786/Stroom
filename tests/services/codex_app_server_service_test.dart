@@ -227,6 +227,38 @@ void main() {
   });
 
   group('Codex App Server JSON-RPC', () {
+    test('only completed turns are reported as successful', () {
+      for (final status in ['failed', 'interrupted', null, 'unknown']) {
+        final events = <CodexAppServerEvent>[];
+        final translator = CodexAppServerEventTranslator(events.add);
+        expect(
+          translator.notification('turn/completed', {
+            'turn': {
+              if (status != null) 'status': status,
+              if (status == 'failed')
+                'error': {'message': 'Bearer secret-value'},
+            },
+          }),
+          isTrue,
+        );
+        expect(events.single, isA<CodexAppServerFailed>());
+        expect((events.single as CodexAppServerFailed).message,
+            isNot(contains('secret-value')));
+      }
+
+      final events = <CodexAppServerEvent>[];
+      final translator = CodexAppServerEventTranslator(events.add);
+      translator.notification('turn/completed', {
+        'turn': {
+          'status': 'completed',
+          'usage': {'input_tokens': 2},
+        },
+      });
+      expect(events.single, isA<CodexAppServerCompleted>());
+      expect((events.single as CodexAppServerCompleted).usage,
+          {'input_tokens': 2});
+    });
+
     test('correlates out-of-order replies by id', () async {
       final peer = FakeCodexAppServerSocket();
       final client = CodexAppServerRpcClient(
@@ -461,6 +493,7 @@ void main() {
                 'method': 'turn/completed',
                 'params': {
                   'turn': {
+                    'status': 'completed',
                     'usage': {'input_tokens': 2},
                   },
                 },

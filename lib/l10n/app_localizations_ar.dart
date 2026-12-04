@@ -12243,6 +12243,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get llmAccountForThisRequest => 'الحساب المستخدم لهذا الطلب';
 
   @override
+  String get llmAccountOverrideFallbackNotice =>
+      'يُفضَّل الحساب المحدد في هذا الدور. إذا تعذّر استخدامه، فقد ترسل مجموعة النماذج المحادثة ونتائج الأدوات إلى حساب آخر من أعضائها.';
+
+  @override
   String get llmAccountGroupLoadError => 'تعذر تحميل الحساب أو مجموعة النماذج.';
 
   @override
@@ -26233,6 +26237,10 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get llmAccountForThisRequest => 'الحساب المستخدم لهذا الطلب';
+
+  @override
+  String get llmAccountOverrideFallbackNotice =>
+      'يُفضَّل الحساب المحدد في هذا الدور. إذا تعذّر استخدامه، فقد ترسل مجموعة النماذج المحادثة ونتائج الأدوات إلى حساب آخر من أعضائها.';
 
   @override
   String get llmAccountGroupLoadError => 'تعذر تحميل الحساب أو مجموعة النماذج.';

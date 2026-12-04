@@ -28,6 +28,8 @@ extension ChatServiceStreamingExt on ChatService {
     cancel();
     _isCancelledByUser = false;
     _reasoningBuffer.clear();
+    _lastInputTranscript = null;
+    _lastMediaAttachments = const [];
 
     final cancelToken = CancelToken();
     _cancelToken = cancelToken;
@@ -112,6 +114,11 @@ extension ChatServiceStreamingExt on ChatService {
           isCancelled: () => cancelToken.isCancelled,
         ).listen(
           (event) {
+            _recordInputTranscript(history, event.inputTranscript);
+            final attachments = event.mediaAttachments;
+            if (attachments != null && attachments.isNotEmpty) {
+              _captureMediaAttachments(attachments);
+            }
             if (event.isReasoning) {
               _reasoningBuffer.write(event.text);
             } else if (event.usage != null) {
@@ -122,7 +129,7 @@ extension ChatServiceStreamingExt on ChatService {
                 recordInput: true,
                 costIncrement: event.usageCostIncrement,
               );
-            } else if (!controller.isClosed) {
+            } else if (event.text.isNotEmpty && !controller.isClosed) {
               controller.add(event.text);
             }
           },
@@ -191,6 +198,17 @@ extension ChatServiceStreamingExt on ChatService {
     _contentBuffer.clear();
     _lastReasoningLength = 0;
     _thinkingSignature = '';
+    _lastInputTranscript = null;
+    _lastMediaAttachments = const [];
+
+    // A chat turn may make several model requests around tool calls. Preserve
+    // the user's one-turn account preference across every request in this turn;
+    // the routed provider consumes its field when each request starts.
+    final routedProvider = _provider is LlmRoutedChatProvider
+        ? _provider as LlmRoutedChatProvider
+        : null;
+    final selectedAccountForTurn = routedProvider?.selectedAccountId;
+    if (routedProvider != null) routedProvider.selectedAccountId = null;
 
     Completer<void>? pendingRoundBoundary;
     late final StreamController<ChatEvent> controller;
@@ -326,18 +344,23 @@ extension ChatServiceStreamingExt on ChatService {
           // 上限内的每一轮工具都保持可用（与 AI SDK stepCountIs 语义一致：
           // 所有 step 均携带 tools，达限即停，无额外"收尾轮"）。
           _streamSubscription = retryRateLimitedStream<AIStreamEvent>(
-            () => _provider!.chatStream(
-              messages,
-              model: _modelConfig!.modelId,
-              reasoning: reasoning,
-              reasoningEffort: reasoningEffort,
-              maxTokens: _effectiveMaxTokens, // null when toggle is OFF
-              temperature: _effectiveTemperature, // null when toggle is OFF
-              tools: toolDefs.isEmpty ? null : toolDefs,
-              system: req.system,
-              extraParams: extraParams,
-              cancelToken: cancelToken,
-            ),
+            () {
+              if (routedProvider != null) {
+                routedProvider.selectedAccountId = selectedAccountForTurn;
+              }
+              return _provider!.chatStream(
+                messages,
+                model: _modelConfig!.modelId,
+                reasoning: reasoning,
+                reasoningEffort: reasoningEffort,
+                maxTokens: _effectiveMaxTokens, // null when toggle is OFF
+                temperature: _effectiveTemperature, // null when toggle is OFF
+                tools: toolDefs.isEmpty ? null : toolDefs,
+                system: req.system,
+                extraParams: extraParams,
+                cancelToken: cancelToken,
+              );
+            },
             cancellation: cancelToken.whenCancel.then<void>((_) {}),
             isCancelled: () => cancelToken.isCancelled,
           ).listen(
@@ -363,6 +386,21 @@ extension ChatServiceStreamingExt on ChatService {
               if (event.thinkingSignature != null &&
                   event.thinkingSignature!.isNotEmpty) {
                 _thinkingSignature = event.thinkingSignature!;
+              }
+              final inputTranscript = event.inputTranscript?.trim();
+              if (inputTranscript != null && inputTranscript.isNotEmpty) {
+                _recordInputTranscript(history, inputTranscript);
+                controller.add(InputTranscriptEvent(inputTranscript));
+              }
+              final mediaAttachments = event.mediaAttachments;
+              if (mediaAttachments != null && mediaAttachments.isNotEmpty) {
+                _captureMediaAttachments(mediaAttachments);
+                controller.add(
+                  MediaAttachmentsEvent(
+                    mediaAttachments,
+                    contentOrder: event.contentOrder,
+                  ),
+                );
               }
               if (event.images != null) {
                 for (final image in event.images!) {
@@ -393,6 +431,7 @@ extension ChatServiceStreamingExt on ChatService {
                 controller.add(
                   TextEvent(
                     event.text,
+                    contentOrder: event.contentOrder,
                     alreadyAccumulated: onTextDelta != null,
                   ),
                 );
@@ -604,6 +643,24 @@ extension ChatServiceStreamingExt on ChatService {
     });
 
     return controller.stream;
+  }
+
+  void _recordInputTranscript(List<ChatMessage> history, String? input) {
+    final transcript = input?.trim();
+    if (transcript == null || transcript.isEmpty) return;
+    _lastInputTranscript = transcript;
+    final index = history.lastIndexWhere((message) => message.role == 'user');
+    if (index < 0) return;
+    final message = history[index];
+    final content = message.content.trim();
+    if (content == transcript || content.endsWith(transcript)) return;
+    try {
+      history[index] = message.copyWith(
+        content: content.isEmpty ? transcript : '$content\n$transcript',
+      );
+    } on UnsupportedError {
+      // Immutable history still exposes the transcript through the event.
+    }
   }
 
   void _releaseResponseBuffers() {

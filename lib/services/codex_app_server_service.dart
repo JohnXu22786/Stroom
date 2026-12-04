@@ -359,6 +359,19 @@ class CodexAppServerEventTranslator {
         return false;
       case 'turn/completed':
         final turn = params['turn'];
+        final status = turn is Map ? turn['status'] : null;
+        if (status != 'completed') {
+          final error = turn is Map ? turn['error'] : null;
+          final message = error is Map && error['message'] is String
+              ? error['message'] as String
+              : status == 'interrupted'
+                  ? 'Codex App Server turn was interrupted.'
+                  : status == 'failed'
+                      ? 'Codex App Server turn failed.'
+                      : 'Codex App Server turn ended without a successful status.';
+          emit(CodexAppServerFailed(_safeError(message)));
+          return true;
+        }
         final rawUsage = turn is Map ? turn['usage'] : params['usage'];
         emit(
           CodexAppServerCompleted(
