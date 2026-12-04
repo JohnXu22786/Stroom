@@ -101,7 +101,8 @@ class RootRouteVisibilityScope extends InheritedWidget {
   static bool of(BuildContext context) =>
       context
           .dependOnInheritedWidgetOfExactType<RootRouteVisibilityScope>()
-          ?.visibility.value ??
+          ?.visibility
+          .value ??
       true;
 
   @override

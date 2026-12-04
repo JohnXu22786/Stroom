@@ -156,7 +156,8 @@ class _NestedChatHost extends StatelessWidget {
   static List<Route<void>> _initialChatRoute(
     NavigatorState navigator,
     String initialRoute,
-  ) => [MaterialPageRoute<void>(builder: (_) => const ChatPage())];
+  ) =>
+      [MaterialPageRoute<void>(builder: (_) => const ChatPage())];
 
   static Route<void> _chatRoute(RouteSettings settings) =>
       MaterialPageRoute<void>(builder: (_) => const ChatPage());
