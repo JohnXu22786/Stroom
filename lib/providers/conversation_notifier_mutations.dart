@@ -405,13 +405,12 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
 
   /// Selects a conversation by [id], setting it as the active one.
   void selectConversation(String id) {
-    final previousId = _ref.read(activeConversationIdProvider);
     var markedRead = false;
     for (final conversation in state) {
-      if (conversation.id != id && conversation.id != previousId) continue;
+      if (conversation.id != id) continue;
       markedRead = _markLatestAssistantMessageRead(
             conversation,
-            clearManualUnread: conversation.id == id,
+            clearManualUnread: true,
           ) ||
           markedRead;
     }
