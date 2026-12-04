@@ -183,6 +183,40 @@ void main() {
     expect(inactiveConversation.lastReadMessageId, 'old-inactive');
   });
 
+  test('removing the latest read reply preserves the previous read baseline',
+      () async {
+    final conversation = Conversation(
+      id: 'removed-read-reply',
+      title: 'Removed read reply',
+      messages: [
+        ChatMessage(id: 'older-read', role: 'assistant', content: 'Older'),
+        ChatMessage(id: 'latest-read', role: 'assistant', content: 'Latest'),
+      ],
+      lastReadMessageId: 'latest-read',
+      isManuallyUnread: true,
+    );
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer(overrides: [
+      conversationsProvider.overrideWith((ref) {
+        final notifier = ConversationsNotifier(ref);
+        notifier.state = [conversation];
+        return notifier;
+      }),
+    ]);
+    addTearDown(container.dispose);
+
+    await container.read(conversationsProvider.notifier).updateMessages(
+      'removed-read-reply',
+      [
+        ChatMessage(id: 'older-read', role: 'assistant', content: 'Older'),
+        ChatMessage(id: 'new-reply', role: 'assistant', content: 'New'),
+      ],
+    );
+
+    expect(conversation.lastReadMessageId, 'older-read');
+    expect(conversation.isManuallyUnread, isTrue);
+  });
+
   test('switching away preserves a reply that was not marked read', () {
     final previousConversation = Conversation(
       id: 'previous',
