@@ -193,13 +193,6 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       lastUsedModelId: assistant?.defaultModelId,
       lastUsedProviderName: assistant?.defaultProviderName,
     );
-    if (activate) {
-      final previousActiveId = _ref.read(activeConversationIdProvider);
-      final previousActive = previousActiveId == null
-          ? null
-          : state.where((c) => c.id == previousActiveId).firstOrNull;
-      _markLatestAssistantMessageRead(previousActive);
-    }
     state = pinnedFirstStable([conv, ...state]);
     unawaited(_appendJournalBarrier({
       'kind': 'conversationCreated',
