@@ -11,7 +11,7 @@ import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/models/tool_call.dart' show ToolDefinition;
 import 'package:stroom/pages/chat/chat_types.dart' show isStreamingProvider;
 import 'package:stroom/pages/assistant_selection_page.dart'
-    show ChatTabVisibility;
+    show ChatTabVisibility, RootRouteVisibility, rootRouteObserver;
 import 'package:stroom/pages/chat_page.dart';
 import 'package:stroom/providers/chat_manager_provider.dart';
 import 'package:stroom/providers/chat_stream_provider.dart';
@@ -127,6 +127,42 @@ class _TopicSelector extends StatelessWidget {
       );
 }
 
+class _NestedChatHost extends StatelessWidget {
+  const _NestedChatHost();
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Column(
+          children: [
+            TextButton(
+              key: const ValueKey('open-root-route'),
+              onPressed: () => Navigator.of(context, rootNavigator: true).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const Scaffold(body: Text('Root route')),
+                ),
+              ),
+              child: const Text('Open root route'),
+            ),
+            const Expanded(
+              child: Navigator(
+                onGenerateInitialRoutes: _initialChatRoute,
+                onGenerateRoute: _chatRoute,
+              ),
+            ),
+          ],
+        ),
+      );
+
+  static List<Route<void>> _initialChatRoute(
+    NavigatorState navigator,
+    String initialRoute,
+  ) =>
+      [MaterialPageRoute<void>(builder: (_) => const ChatPage())];
+
+  static Route<void> _chatRoute(RouteSettings settings) =>
+      MaterialPageRoute<void>(builder: (_) => const ChatPage());
+}
+
 class _TabVisibilityController extends StatefulWidget {
   const _TabVisibilityController({required this.child});
 
@@ -164,6 +200,7 @@ Conversation _conversation({String? lastReadMessageId = 'a-old'}) =>
 Widget _buildTestApp(
   _ControlledStreamManager manager, {
   String? lastReadMessageId = 'a-old',
+  Widget home = const _TopicSelector(),
 }) {
   SharedPreferences.setMockInitialValues({});
   return ProviderScope(
@@ -183,7 +220,8 @@ Widget _buildTestApp(
       providerEntriesProvider.overrideWith((ref) => ProviderEntriesNotifier()),
     ],
     child: _TabVisibilityController(
-      child: const MaterialApp(
+      child: MaterialApp(
+        navigatorObservers: [rootRouteObserver],
         locale: Locale('en', 'US'),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: [
@@ -192,14 +230,19 @@ Widget _buildTestApp(
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        home: _TopicSelector(),
+        home: home,
       ),
     ),
   );
 }
 
-Future<void> _startReply(WidgetTester tester) async {
-  await tester.tap(find.byKey(const ValueKey('open-chat')));
+Future<void> _startReply(
+  WidgetTester tester, {
+  bool chatAlreadyOpen = false,
+}) async {
+  if (!chatAlreadyOpen) {
+    await tester.tap(find.byKey(const ValueKey('open-chat')));
+  }
   for (var i = 0; i < 30; i++) {
     await tester.pump(const Duration(milliseconds: 50));
   }
@@ -247,6 +290,56 @@ void main() {
     final conversation = container.read(conversationsProvider).single;
     expect(conversation.lastReadMessageId, manager.completedMessageId);
     expect(conversation.isManuallyUnread, isTrue);
+  });
+
+  testWidgets('keeps a reply unread under a root navigator route', (
+    tester,
+  ) async {
+    final manager = _ControlledStreamManager();
+    await tester.pumpWidget(
+      _buildTestApp(
+        manager,
+        home: const RootRouteVisibility(child: _NestedChatHost()),
+      ),
+    );
+    await _startReply(tester, chatAlreadyOpen: true);
+
+    await tester.tap(find.byKey(const ValueKey('open-root-route')));
+    await tester.pumpAndSettle();
+    await manager.finish();
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage, skipOffstage: false)),
+    );
+    expect(container.read(conversationsProvider).single.lastReadMessageId,
+        'a-old');
+  });
+
+  testWidgets('marks a reply read in a visible nested chat route', (
+    tester,
+  ) async {
+    final manager = _ControlledStreamManager();
+    await tester.pumpWidget(
+      _buildTestApp(
+        manager,
+        home: const RootRouteVisibility(child: _NestedChatHost()),
+      ),
+    );
+    await _startReply(tester, chatAlreadyOpen: true);
+
+    await manager.finish();
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ChatPage)),
+    );
+    expect(container.read(conversationsProvider).single.lastReadMessageId,
+        manager.completedMessageId);
   });
 
   testWidgets('keeps a reply unread when chat is popped before completion', (

@@ -62,7 +62,8 @@ import 'files_page_shared.dart' show filesRefreshSignalProvider;
 import 'chat/dialogs/message_save_destination_dialog.dart'
     show MessageSaveDestination, showMessageSaveDestinationDialog;
 import 'message_search_page.dart';
-import 'assistant_selection_page.dart' show ChatTabVisibility;
+import 'assistant_selection_page.dart'
+    show ChatTabVisibility, RootRouteVisibilityScope;
 import 'provider_config_page.dart';
 
 import 'chat/chat_types.dart';
@@ -164,10 +165,15 @@ List<ChatMessage> mergeStreamingHistory(
 
 class _ChatPageState extends ConsumerState<ChatPage>
     with WidgetsBindingObserver {
-  bool get _isChatRouteVisible =>
-      mounted &&
-      ModalRoute.of(context)?.isCurrent == true &&
-      ChatTabVisibility.of(context);
+  bool get _isChatRouteVisible {
+    if (!mounted ||
+        ModalRoute.of(context)?.isCurrent != true ||
+        !ChatTabVisibility.of(context) ||
+        !RootRouteVisibilityScope.of(context)) {
+      return false;
+    }
+    return true;
+  }
 
   void _markReplyReadIfVisible({
     required String? conversationId,
