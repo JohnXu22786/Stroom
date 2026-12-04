@@ -11806,6 +11806,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get llmAccountForThisRequest => '이번 요청에 사용할 계정';
 
   @override
+  String get llmAccountOverrideFallbackNotice =>
+      '이번 대화 차례에서는 선택한 계정을 우선 사용합니다. 사용할 수 없으면 모델 그룹의 다른 계정으로 대화와 도구 결과를 전송할 수 있습니다.';
+
+  @override
   String get llmAccountGroupLoadError => '계정 또는 모델 그룹을 불러오지 못했습니다.';
 
   @override
@@ -25266,6 +25270,10 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get llmAccountForThisRequest => '이번 요청에 사용할 계정';
+
+  @override
+  String get llmAccountOverrideFallbackNotice =>
+      '이번 대화 차례에서는 선택한 계정을 우선 사용합니다. 사용할 수 없으면 모델 그룹의 다른 계정으로 대화와 도구 결과를 전송할 수 있습니다.';
 
   @override
   String get llmAccountGroupLoadError => '계정 또는 모델 그룹을 불러오지 못했습니다.';

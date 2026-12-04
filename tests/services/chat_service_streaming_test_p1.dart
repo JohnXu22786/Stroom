@@ -31,6 +31,7 @@ void chatServiceStreamingGroup1() {
           fileSize: 4,
         );
         provider.mediaAttachments = [attachment];
+        provider.contentOrder = 7;
         final service = ChatService(
           provider: provider,
           modelConfig: modelConfig,
@@ -44,8 +45,32 @@ void chatServiceStreamingGroup1() {
           mediaEvent.attachments.single.storagePath,
           attachment.storagePath,
         );
+        expect(mediaEvent.contentOrder, 7);
+        expect(service.lastMediaAttachments.single.id, attachment.id);
       },
     );
+
+    test('tool stream forwards realtime transcript with immutable history',
+        () async {
+      provider.inputTranscript = 'spoken words';
+      final service = ChatService(provider: provider, modelConfig: modelConfig);
+
+      final events = await service
+          .sendStreamWithTools(
+            'Ask this',
+            history: List.unmodifiable([
+              ChatMessage(
+                  id: 'user-message', role: 'user', content: 'Ask this'),
+            ]),
+          )
+          .toList();
+
+      expect(
+        events.whereType<InputTranscriptEvent>().single.text,
+        'spoken words',
+      );
+      expect(service.lastInputTranscript, 'spoken words');
+    });
 
     test(
       'non-streaming send exposes streamed provider media attachments',
@@ -101,7 +126,7 @@ void chatServiceStreamingGroup1() {
       },
     );
 
-    test('sendStreamWithTools retains reasoning for direct callers', () async {
+    test('sendStreamWithTools emits reasoning for direct callers', () async {
       provider.reasoningText = 'private reasoning';
       final service = ChatService(
         provider: provider,
@@ -116,7 +141,6 @@ void chatServiceStreamingGroup1() {
         events.whereType<ReasoningEvent>().single.text,
         'private reasoning',
       );
-      expect(service.reasoningContent, 'private reasoning');
     });
 
     test(

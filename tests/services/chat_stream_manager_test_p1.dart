@@ -103,18 +103,14 @@ void chatStreamManagerGroup1() {
         hash: 'generated-hash',
         storagePath: 'attachments/generated.png',
         fileSize: 3,
-        extraFields: const {'stroom.contentOrder': 1},
+        extraFields: const {'stroom.contentOrder': 0},
       );
       final provider = _MockProvider([
+        [AIStreamEvent('Before', contentOrder: 0)],
         [
-          AIStreamEvent('Before', contentOrder: 0),
-          AIStreamEvent(
-            '',
-            contentOrder: 1,
-            mediaAttachments: [attachment],
-          ),
+          AIStreamEvent('', contentOrder: 0, mediaAttachments: [attachment]),
+          AIStreamEvent(' after', contentOrder: 1),
         ],
-        [AIStreamEvent(' after', contentOrder: 0)],
       ])
         ..errorsAfterCall[1] = networkFailure;
       manager.adapter.forceService(_makeChatService(provider));
@@ -173,7 +169,7 @@ void chatStreamManagerGroup1() {
       manager.dispose();
     });
 
-    test('continues after a media-only partial transport interruption',
+    test('does not retry after a media-only partial transport interruption',
         () async {
       final networkFailure = DioException(
         requestOptions: RequestOptions(path: '/chat'),
@@ -211,7 +207,7 @@ void chatStreamManagerGroup1() {
         history: [_userMsg('Generate an image', 'u-media-only')],
       );
 
-      expect(provider.callCount, 2);
+      expect(provider.callCount, 1);
       expect(result.assistantMessage!.attachments, hasLength(1));
       expect(result.assistantMessage!.attachments.single.id, attachment.id);
       manager.dispose();

@@ -1461,7 +1461,8 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one:
+          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -12300,6 +12301,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get llmAccountForThisRequest => 'Konto für diese Anfrage';
 
   @override
+  String get llmAccountOverrideFallbackNotice =>
+      'Das ausgewählte Konto wird für diesen Gesprächsschritt bevorzugt. Ist es nicht verfügbar, kann die Modellgruppe die Unterhaltung und Werkzeugergebnisse an ein anderes Mitgliedskonto senden.';
+
+  @override
   String get llmAccountGroupLoadError =>
       'Konto oder Modellgruppe konnte nicht geladen werden.';
 
@@ -15549,7 +15554,8 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one:
+          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -26374,6 +26380,10 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get llmAccountForThisRequest => 'Konto für diese Anfrage';
+
+  @override
+  String get llmAccountOverrideFallbackNotice =>
+      'Das ausgewählte Konto wird für diesen Gesprächsschritt bevorzugt. Ist es nicht verfügbar, kann die Modellgruppe die Unterhaltung und Werkzeugergebnisse an ein anderes Mitgliedskonto senden.';
 
   @override
   String get llmAccountGroupLoadError =>

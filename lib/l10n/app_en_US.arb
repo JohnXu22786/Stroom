@@ -7196,6 +7196,7 @@
   "llmAccountEditTitleEdit": "Edit LLM account",
   "llmAccountEmpty": "No LLM accounts yet.",
   "llmAccountForThisRequest": "Account for this request",
+  "llmAccountOverrideFallbackNotice": "The selected account is preferred for this turn. If it cannot be used, the model group may send the conversation and tool results to another member account.",
   "llmAccountGroupLoadError": "The account or model group could not be loaded.",
   "llmAccountGroupUsageSummary": "Local model-group usage: {usage}",
   "@llmAccountGroupUsageSummary": {

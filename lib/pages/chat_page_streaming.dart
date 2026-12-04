@@ -6,6 +6,25 @@ part of 'chat_page.dart';
 // ignore_for_file: invalid_use_of_protected_member
 
 extension _ChatPageStreamingExt on _ChatPageState {
+  void _resetNextRequestAccount() {
+    _nextRequestAccountId = null;
+    _nextRequestAccountName = null;
+    _nextRequestAccountConversationId = null;
+    _nextRequestAccountModelIdentity = null;
+  }
+
+  void _clearNextRequestAccountId() {
+    if (_nextRequestAccountId == null &&
+        _nextRequestAccountName == null &&
+        _nextRequestAccountConversationId == null &&
+        _nextRequestAccountModelIdentity == null) return;
+    if (mounted) {
+      setState(_resetNextRequestAccount);
+    } else {
+      _resetNextRequestAccount();
+    }
+  }
+
   void _attachStreamPage(
       ChatStreamManager manager, String convId, String msgId) {
     _detachStreamPage();
@@ -449,6 +468,14 @@ extension _ChatPageStreamingExt on _ChatPageState {
     if (mounted) setState(() {});
     _registerContinuationHandler(manager, effectiveConvId, aiMsgId);
 
+    // A pending choice belongs to this conversation and model only.
+    final selectedAccountId = _nextRequestAccountConversationId ==
+                effectiveConvId &&
+            _nextRequestAccountModelIdentity == _effectiveRoutedModelIdentity()
+        ? _nextRequestAccountId
+        : null;
+    _clearNextRequestAccountId();
+
     late final StreamResult result;
     try {
       final streamFuture = manager.startStreaming(
@@ -464,6 +491,7 @@ extension _ChatPageStreamingExt on _ChatPageState {
         reasoningParamValues: reasoningParamValues,
         customParamValues: customParamValues,
         streamingMsgId: aiMsgId,
+        selectedAccountId: selectedAccountId,
       );
       _attachStreamPage(manager, effectiveConvId, aiMsgId);
       result = await streamFuture;

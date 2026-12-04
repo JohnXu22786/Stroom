@@ -370,7 +370,6 @@ extension _ChatPagePersistenceExt on _ChatPageState {
     ConversationsNotifier? temporaryCountdownNotifier;
     var countdownPaused = false;
     var countdownResolved = false;
-    var pendingSendReserved = false;
     if (convId != null &&
         ref.read(streamingConversationsProvider).contains(convId)) {
       return null;
@@ -379,45 +378,87 @@ extension _ChatPagePersistenceExt on _ChatPageState {
     // during the async gap between the guard above and the synchronous
     // _streams insertion inside manager.startStreaming.
     if (convId != null && _pendingSendConvIds.contains(convId)) return null;
-    try {
-      if (convId != null) {
-        _pendingSendConvIds.add(convId);
-        pendingSendReserved = true;
-        final conversationsNotifier = ref.read(conversationsProvider.notifier);
-        temporaryCountdownNotifier = conversationsNotifier;
-        final temporaryConversation = ref
-            .read(conversationsProvider)
-            .where(
-              (conversation) =>
-                  conversation.id == convId && conversation.isTemporary,
-            )
-            .firstOrNull;
-        if (temporaryConversation != null) {
-          countdownPaused = true;
-          await conversationsNotifier.pauseTemporaryCountdown(convId);
-        }
+    // The composer clears its input immediately after this callback returns.
+    // Give a new draft its own identity before the first await, so navigation
+    // cannot redirect its message to the conversation opened in the meantime.
+    if (convId == null) {
+      final draftAccountId = _nextRequestAccountConversationId == null
+          ? _nextRequestAccountId
+          : null;
+      final draftAccountName = _nextRequestAccountName;
+      final draftModelIdentity = _nextRequestAccountModelIdentity;
+      final draftModel = _getCurrentAvailableModel();
+      final createdId =
+          ref.read(conversationsProvider.notifier).createConversation();
+      convId = createdId;
+      if (draftModel != null) {
+        ref.read(conversationsProvider.notifier).updateLastUsedModel(
+              createdId,
+              draftModel.displayName,
+              modelId: draftModel.modelId,
+              providerName: draftModel.providerName,
+              providerConfigId: draftModel.providerConfigId,
+            );
       }
-      await AppLogService.info(
-        'ChatPage',
-        '发送消息, convId=$convId, text长度=${text.length}, '
-            'attachments=${attachments.length}',
-      );
-      if (convId == null) {
-        await AppLogService.info('ChatPage', '无活跃对话，创建新对话');
-        ref.read(conversationsProvider.notifier).createConversation();
-        convId = ref.read(activeConversationIdProvider);
-        await AppLogService.info('ChatPage', '新对话创建完成: $convId');
+      if (draftAccountId != null &&
+          draftModelIdentity != null &&
+          _effectiveRoutedModelIdentity() == draftModelIdentity) {
+        setState(() {
+          _nextRequestAccountId = draftAccountId;
+          _nextRequestAccountName = draftAccountName;
+          _nextRequestAccountConversationId = createdId;
+          _nextRequestAccountModelIdentity = draftModelIdentity;
+        });
       }
-      if (convId == null) return null;
-      // 登记在 convId 解析**之后**（含新建对话路径）：否则无活跃对话
-      // 时两次极速回车都不会被 pending 拦截，第二条消息已入库却在
-      // _startStreaming 的流式守卫处被静默丢弃（孤儿消息）。
-      if (!pendingSendReserved) {
-        if (_pendingSendConvIds.contains(convId)) return null;
-        _pendingSendConvIds.add(convId);
-        pendingSendReserved = true;
-      }
+    }
+    final sendConversationId = convId;
+    var sendConversationChanged = false;
+    final conversationSubscription = ref.listenManual<String?>(
+      activeConversationIdProvider,
+      (previous, next) {
+        if (next != sendConversationId) sendConversationChanged = true;
+      },
+    );
+    final conversationsNotifier = ref.read(conversationsProvider.notifier);
+    final draftAttachments = attachments
+        .map((attachment) => Attachment.fromMap(
+              attachment.toMap(includeBase64Data: true),
+            ))
+        .toList();
 
+    Future<void> preserveUnsentDraft() async {
+      // Wait for the initial load to merge any newly created conversation
+      // before requesting a durable draft save.
+      await conversationsNotifier.ready;
+      // ignore: invalid_use_of_protected_member
+      final conversation = conversationsNotifier.state
+          .where((item) => item.id == sendConversationId)
+          .firstOrNull;
+      if (conversation == null) return;
+      // A user may have returned and already typed a new draft while this
+      // send was waiting. Preserve both inputs and their attachment snapshots.
+      final currentText = conversation.draftText;
+      final recoveredText = currentText.isEmpty ? text : '$text\n$currentText';
+      final currentAttachments = conversation.draftAttachments;
+      final recoveredIds = draftAttachments.map((item) => item.id).toSet();
+      final saved = await conversationsNotifier.saveDraftAndWait(
+        sendConversationId,
+        recoveredText,
+        draftAttachments: [
+          ...draftAttachments,
+          ...currentAttachments
+              .where((item) => !recoveredIds.contains(item.id)),
+        ],
+      );
+      if (!saved) {
+        await AppLogService.error(
+            'ChatPage', 'Unable to persist interrupted draft');
+      }
+    }
+
+    try {
+      _pendingSendConvIds.add(convId);
+      temporaryCountdownNotifier = conversationsNotifier;
       final temporaryConversation = ref
           .read(conversationsProvider)
           .where(
@@ -425,9 +466,29 @@ extension _ChatPagePersistenceExt on _ChatPageState {
                 conversation.id == convId && conversation.isTemporary,
           )
           .firstOrNull;
-      final conversationsNotifier = ref.read(conversationsProvider.notifier);
-      temporaryCountdownNotifier = conversationsNotifier;
-      if (temporaryConversation != null && !countdownPaused) {
+      if (temporaryConversation != null) {
+        countdownPaused = true;
+        await conversationsNotifier.pauseTemporaryCountdown(convId);
+      }
+      await AppLogService.info(
+        'ChatPage',
+        '发送消息, convId=$convId, text长度=${text.length}, '
+            'attachments=${attachments.length}',
+      );
+      if (!mounted ||
+          sendConversationChanged ||
+          ref.read(activeConversationIdProvider) != convId) {
+        await preserveUnsentDraft();
+        return null;
+      }
+      final activeTemporaryAtSend = ref
+          .read(conversationsProvider)
+          .where(
+            (conversation) =>
+                conversation.id == convId && conversation.isTemporary,
+          )
+          .firstOrNull;
+      if (activeTemporaryAtSend != null && !countdownPaused) {
         countdownPaused = true;
         await conversationsNotifier.pauseTemporaryCountdown(convId);
       }
@@ -444,7 +505,10 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       }
 
       await _ensureHistoryLoaded(convId);
-      if (!mounted || ref.read(activeConversationIdProvider) != convId) {
+      if (!mounted ||
+          ref.read(activeConversationIdProvider) != convId ||
+          sendConversationChanged) {
+        await preserveUnsentDraft();
         return null;
       }
 
@@ -538,6 +602,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       } catch (_) {}
       return result;
     } finally {
+      conversationSubscription.close();
       if (countdownPaused && !countdownResolved) {
         countdownResolved = true;
         await temporaryCountdownNotifier?.finishTemporaryCountdown(

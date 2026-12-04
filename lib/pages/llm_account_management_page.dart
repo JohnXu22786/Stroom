@@ -4661,6 +4661,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           ? 'pat'
           : authTypes.first;
     }
+    final authLimitation = connector.authTypeLimitations[_authType];
     final commandCodeModels = _commandCodeModels;
     final commandCodeProtocols = _commandCodeProtocolsForSelectedModel();
     final selectedCommandCodeProtocol =
@@ -4939,8 +4940,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                       value: type,
                       enabled:
                           type != 'relay' &&
-                          (type != 'oauth' ||
-                              connector.authTypeLimitations[type] == null),
+                          connector.authTypeLimitations[type] == null,
                       child: Text(
                         _authLabel(
                           type,
@@ -5081,17 +5081,17 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     _draftChanged = true;
                   }),
                 ),
-              if (_authType == 'oauth' && oauthLimitation != null)
+              if (authLimitation != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    oauthLimitation,
+                    authLimitation,
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
                     ),
                   ),
                 ),
-              if (_authType == 'oauth' && oauthLimitation != null)
+              if (authLimitation != null)
                 Padding(
                   padding: EdgeInsets.only(top: 6),
                   child: Text(
@@ -5988,7 +5988,6 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         return;
       }
     }
-    final oauthLimitation = connector.authTypeLimitations['oauth'];
     final previousGoogleClientId = widget.account?.endpointConfig['clientId'];
     final isGoogleGenerativeLanguageAccount =
         _connectorType == 'gemini' || _connectorType == 'aistudio';
@@ -6100,10 +6099,11 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         return;
       }
     }
-    if (_authType == 'oauth' && oauthLimitation != null) {
+    final authLimitation = connector.authTypeLimitations[_authType];
+    if (authLimitation != null) {
       setState(
         () => _error =
-            '$oauthLimitation\n${AppLocalizations.of(context)?.llmAccountUiPleaseSelect ?? '请选择受支持的认证方式后再保存此账号。'}',
+            '$authLimitation\n${AppLocalizations.of(context)?.llmAccountUiPleaseSelect ?? '请选择受支持的认证方式后再保存此账号。'}',
       );
       return;
     }

@@ -12131,6 +12131,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get llmAccountForThisRequest => 'Account for this request';
 
   @override
+  String get llmAccountOverrideFallbackNotice =>
+      'The selected account is preferred for this turn. If it cannot be used, the model group may send the conversation and tool results to another member account.';
+
+  @override
   String get llmAccountGroupLoadError =>
       'The account or model group could not be loaded.';
 
@@ -26012,6 +26016,10 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get llmAccountForThisRequest => 'Account for this request';
+
+  @override
+  String get llmAccountOverrideFallbackNotice =>
+      'The selected account is preferred for this turn. If it cannot be used, the model group may send the conversation and tool results to another member account.';
 
   @override
   String get llmAccountGroupLoadError =>

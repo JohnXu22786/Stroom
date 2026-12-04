@@ -2246,7 +2246,7 @@ void main() {
       expect(LlmOAuthProviderPolicy.forProvider('meta').supported, isFalse);
       expect(
         LlmOAuthProviderPolicy.forProvider('kimi-coding').supported,
-        isTrue,
+        isFalse,
       );
       expect(
         LlmOAuthProviderPolicy.forProvider('kimi').supported,
@@ -2263,7 +2263,7 @@ void main() {
           'kimi-coding',
           'oauth',
         ),
-        isTrue,
+        isFalse,
       );
       expect(LlmConnectorRegistry.find('kimi-coding')!.modelCatalog.toSet(), {
         'kimi-for-coding',
@@ -2461,14 +2461,14 @@ void main() {
         'oauth',
         'setup_token',
       });
-      expect(LlmOAuthProviderPolicy.forProvider('claude').supported, isTrue);
+      expect(LlmOAuthProviderPolicy.forProvider('claude').supported, isFalse);
       for (final authType in ['oauth', 'setup_token']) {
         expect(
           LlmConnectorRegistry.isChatAdapterAuthTypeSupported(
             'claude',
             authType,
           ),
-          isTrue,
+          isFalse,
         );
       }
       expect(LlmConnectorRegistry.find('aistudio')!.authTypes, {
@@ -3979,13 +3979,12 @@ void main() {
         );
         expect(credentials.values, hasLength(1));
         expect(await service.refreshCredential(account), isFalse);
-        expect(
-          (await service.discoverModels(
-            account,
-          ))
-              .map((model) => model.upstreamModelId),
-          contains('claude-sonnet-4-6'),
+        await expectLater(
+          service.discoverModels(account),
+          throwsA(isA<LlmAccountConnectorException>()),
         );
+        expect(
+            await service.readCredential(account.id), 'sk-ant-oat01-rotated');
       },
     );
 
@@ -7163,7 +7162,7 @@ void main() {
     );
 
     test(
-      'refreshes Claude Code OAuth and retains refreshed account identity',
+      'retains Claude OAuth credentials without refreshing them',
       () async {
         RequestOptions? captured;
         final dio = Dio()
@@ -7201,25 +7200,16 @@ void main() {
           }),
         );
 
-        expect(await refreshService.refreshCredential(account), isTrue);
+        expect(await refreshService.refreshCredential(account), isFalse);
 
         final refreshed =
             jsonDecode((await refreshService.readCredential(account.id))!)
                 as Map;
-        expect(
-          captured?.uri.toString(),
-          'https://platform.claude.com/v1/oauth/token',
-        );
-        expect(
-          captured?.data,
-          containsPair('refresh_token', 'old-claude-refresh'),
-        );
-        expect(refreshed['access_token'], 'fresh-claude-access');
-        expect(refreshed['refresh_token'], 'rotated-claude-refresh');
-        expect(refreshed['account_uuid'], 'refreshed-account-id');
-        expect(refreshed['email'], 'user@example.test');
-        expect(refreshed['organization_uuid'], 'refreshed-org-id');
-        expect(refreshed['organization_name'], 'Claude Org');
+        expect(captured, isNull);
+        expect(refreshed['access_token'], 'expired-claude-access');
+        expect(refreshed['refresh_token'], 'old-claude-refresh');
+        expect(refreshed['account_uuid'], 'claude-account-id');
+        expect(refreshed['organization_uuid'], 'claude-org-id');
       },
     );
 
@@ -7387,7 +7377,7 @@ void main() {
     );
 
     test(
-      'refreshes Kimi Code OAuth through its device-flow token endpoint',
+      'retains Kimi Code OAuth credentials without refreshing them',
       () async {
         RequestOptions? captured;
         final dio = Dio()
@@ -7420,20 +7410,14 @@ void main() {
           }),
         );
 
-        expect(await refreshService.refreshCredential(account), isTrue);
+        expect(await refreshService.refreshCredential(account), isFalse);
 
         final refreshed =
             jsonDecode((await refreshService.readCredential(account.id))!)
                 as Map;
-        expect(
-          captured?.uri.toString(),
-          'https://auth.kimi.com/api/oauth/token',
-        );
-        expect(captured?.data.toString(), contains('old-kimi-code-refresh'));
-        expect(captured?.headers['X-Msh-Platform'], 'CLIProxyAPI');
-        expect(captured?.headers['X-Msh-Device-Id'], 'kimi-device-1');
-        expect(refreshed['access_token'], 'fresh-kimi-code-access');
-        expect(refreshed['refresh_token'], 'rotated-kimi-code-refresh');
+        expect(captured, isNull);
+        expect(refreshed['access_token'], 'old-kimi-code-access');
+        expect(refreshed['refresh_token'], 'old-kimi-code-refresh');
         expect(refreshed['device_id'], 'kimi-device-1');
       },
     );
@@ -8438,6 +8422,87 @@ void main() {
       }
     });
 
+    test('ChatGPT plan requests use the supported Responses contract', () {
+      final account = _account('chatgpt-plan', 'codex', authType: 'oauth');
+      final request = builder.build(
+        account: account,
+        credential: jsonEncode({'access_token': 'test-token'}),
+        modelId: 'model-1',
+        body: const {
+          'input': 'hello',
+          'temperature': 0.7,
+          'max_output_tokens': 100,
+          'store': true,
+          'stream': false,
+        },
+      );
+      final body = request.body as Map;
+      expect(body['input'], [
+        {'role': 'user', 'content': 'hello'},
+      ]);
+      expect(body['stream'], isTrue);
+      expect(body['store'], isFalse);
+      expect(body, isNot(contains('temperature')));
+      expect(body, isNot(contains('max_output_tokens')));
+      expect(request.headers['Accept'], 'text/event-stream');
+      for (final base in [
+        'https://chatgpt.com/backend-api',
+        'https://api.openai.com/custom',
+      ]) {
+        expect(
+          () => builder.build(
+            account: _account('bad-plan-endpoint', 'codex',
+                authType: 'oauth', endpointConfig: {'baseUrl': base}),
+            credential: jsonEncode({'access_token': 'test-token'}),
+            modelId: 'model-1',
+            body: const {'input': []},
+          ),
+          throwsA(isA<LlmAccountConnectorException>()),
+        );
+      }
+      final namespaceRequest = builder.build(
+        account: account,
+        credential: jsonEncode({'access_token': 'test-token'}),
+        modelId: 'model-1',
+        body: const {
+          'input': [],
+          'tools': [
+            {
+              'type': 'namespace',
+              'name': 'local',
+              'tools': [
+                {'type': 'function', 'name': 'lookup'},
+              ],
+            },
+          ],
+        },
+      );
+      expect((namespaceRequest.body as Map)['tools'], isNotEmpty);
+      expect(
+        () => builder.build(
+          account: account,
+          credential: jsonEncode({'access_token': 'test-token'}),
+          modelId: 'model-1',
+          body: const {'input': [], 'previous_response_id': 'old'},
+        ),
+        throwsA(isA<LlmAccountConnectorException>()),
+      );
+      expect(
+        () => builder.build(
+          account: account,
+          credential: jsonEncode({'access_token': 'test-token'}),
+          modelId: 'model-1',
+          body: const {
+            'input': [],
+            'tools': [
+              {'type': 'function', 'name': 'lookup'},
+            ],
+          },
+        ),
+        throwsA(isA<LlmAccountConnectorException>()),
+      );
+    });
+
     test('uses public xAI and Meta API-key Responses requests', () {
       for (final connector in ['xai', 'meta']) {
         final account = _account('$connector-api-key', connector);
@@ -8601,7 +8666,10 @@ void main() {
           account: account,
           credential: credential,
           modelId: 'model-1',
-          body: const {'stream': false},
+          body: {
+            'stream': false,
+            if (account.connectorType == 'codex') 'input': [],
+          },
           stream: true,
           nativeFormat: nativeFormat,
         );
@@ -8977,66 +9045,7 @@ void main() {
       expect(regular.headers['Api-Revision'], isNull);
     });
 
-    test('wraps Antigravity payloads with the pinned request metadata', () {
-      final request = builder.build(
-        account: LlmAccount(
-          id: 'antigravity-envelope',
-          connectorType: 'antigravity',
-          authType: 'oauth',
-          displayName: 'Antigravity',
-          endpointConfig: const {'projectId': 'antigravity-project'},
-        ),
-        credential: jsonEncode({'access_token': 'antigravity-access'}),
-        modelId: 'gemini-3.1-pro',
-        body: const {
-          'request': {
-            'contents': [
-              {
-                'role': 'user',
-                'parts': [
-                  {'text': 'hello'},
-                ],
-              },
-            ],
-          },
-        },
-      );
-
-      final body = request.body as Map;
-      expect(request.uri.path, '/v1internal:generateContent');
-      expect(request.headers['Authorization'], 'Bearer antigravity-access');
-      expect(
-        request.headers['User-Agent'],
-        'antigravity/hub/2.9.1 darwin/arm64',
-      );
-      expect(body['model'], 'gemini-3.1-pro');
-      expect(body['userAgent'], 'antigravity');
-      expect(body['requestType'], 'agent');
-      expect(body['project'], 'antigravity-project');
-      expect(body['request']['contents'], isNotEmpty);
-      expect(body['request']['sessionId'], '-3238736544897475342');
-      expect(body['requestId'], startsWith('agent-'));
-
-      final fallback = builder.build(
-        account: LlmAccount(
-          id: 'antigravity-fallback-session',
-          connectorType: 'antigravity',
-          authType: 'oauth',
-          displayName: 'Antigravity',
-        ),
-        credential: jsonEncode({'access_token': 'antigravity-access'}),
-        modelId: 'gemini-3.1-pro',
-        body: const {
-          'request': {'contents': []},
-        },
-      );
-      expect(
-        ((fallback.body as Map)['request'] as Map)['sessionId'],
-        matches(RegExp(r'^-\d+$')),
-      );
-    });
-
-    test('uses native Antigravity image and web-search envelope variants', () {
+    test('rejects Antigravity requests for all legacy payload variants', () {
       final account = LlmAccount(
         id: 'antigravity-variants',
         connectorType: 'antigravity',
@@ -9044,38 +9053,48 @@ void main() {
         displayName: 'Antigravity',
         endpointConfig: const {'projectId': 'antigravity-project'},
       );
+      final variants = <(String, Map<String, dynamic>)>[
+        (
+          'gemini-3.1-pro',
+          {
+            'request': {
+              'contents': [
+                {
+                  'role': 'user',
+                  'parts': [
+                    {'text': 'hello'},
+                  ],
+                },
+              ],
+            },
+          }
+        ),
+        (
+          'gemini-image-generation',
+          {
+            'request': {'contents': []},
+          }
+        ),
+        (
+          'gemini-3.1-pro',
+          {
+            'requestType': 'web_search',
+            'request': {'contents': []},
+          }
+        ),
+      ];
 
-      final image = builder.build(
-        account: account,
-        credential: jsonEncode({'access_token': 'antigravity-access'}),
-        modelId: 'gemini-image-generation',
-        body: const {
-          'request': {'contents': []},
-        },
-      );
-      final webSearch = builder.build(
-        account: account,
-        credential: jsonEncode({'access_token': 'antigravity-access'}),
-        modelId: 'gemini-3.1-pro',
-        body: const {
-          'requestType': 'web_search',
-          'request': {'contents': []},
-        },
-      );
-      final imageBody = image.body as Map;
-      final webSearchBody = webSearch.body as Map;
-
-      expect(
-        imageBody['requestId'],
-        matches(RegExp(r'^image_gen/\d+/[^/]+/12$')),
-      );
-      expect(imageBody['request']['sessionId'], isNull);
-      expect(webSearchBody['requestType'], 'web_search');
-      expect(webSearchBody.containsKey('requestId'), isFalse);
-      expect(
-        (webSearchBody['request'] as Map).containsKey('sessionId'),
-        isFalse,
-      );
+      for (final (modelId, body) in variants) {
+        expect(
+          () => builder.build(
+            account: account,
+            credential: jsonEncode({'access_token': 'antigravity-access'}),
+            modelId: modelId,
+            body: body,
+          ),
+          throwsA(isA<LlmAccountConnectorException>()),
+        );
+      }
     });
 
     test('prepares API-key AI Studio requests for Generative Language HTTP',
@@ -9660,6 +9679,83 @@ void main() {
           ),
         ),
       );
+    });
+
+    test('buffers ChatGPT plan SSE for non-streaming callers', () async {
+      RequestOptions? captured;
+      final dio = Dio()
+        ..httpClientAdapter = _FunctionalAdapter((options) async {
+          captured = options;
+          return ResponseBody.fromString(
+            'data: {"type":"response.output_text.delta","delta":"answer"}\n\n'
+            'data: {"type":"response.completed","response":{"id":"resp-1","status":"completed","output":[]}}\n\n',
+            200,
+            headers: const {
+              'content-type': ['text/event-stream']
+            },
+          );
+        });
+      final accounts = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentials(),
+      );
+      final account = await accounts.saveAccount(
+        _account('chatgpt-plan-buffer', 'codex', authType: 'oauth'),
+        secret: jsonEncode({'access_token': 'test-token'}),
+      );
+      final response = await LlmConnectorHttpClient(
+        accountService: accounts,
+        dio: dio,
+      ).request(
+        account: account,
+        modelId: 'model-1',
+        body: const {'input': []},
+      );
+      expect(captured?.data['stream'], isTrue);
+      expect(captured?.data['store'], isFalse);
+      expect((response.body as Map)['id'], 'resp-1');
+    });
+
+    test('ChatGPT plan stream rejects incomplete and failed terminal events',
+        () async {
+      for (final terminal in [
+        '{"type":"response.incomplete"}',
+        '{"type":"response.completed","response":{"status":"failed"}}',
+        '{"type":"response.output_text.done"}',
+      ]) {
+        final dio = Dio()
+          ..httpClientAdapter = _FunctionalAdapter((_) async {
+            return ResponseBody.fromString(
+              'data: {"type":"response.output_text.delta","delta":"partial"}\n\n'
+              'data: $terminal\n\n',
+              200,
+              headers: const {
+                'content-type': ['text/event-stream']
+              },
+            );
+          });
+        final accounts = LlmAccountConnectorService(
+          preferences: _MemoryPreferences(),
+          credentialStore: _MemoryCredentials(),
+        );
+        final account = await accounts.saveAccount(
+          _account('chatgpt-plan-incomplete', 'codex', authType: 'oauth'),
+          secret: jsonEncode({'access_token': 'test-token'}),
+        );
+        final response = await LlmConnectorHttpClient(
+          accountService: accounts,
+          dio: dio,
+        ).request(
+          account: account,
+          modelId: 'model-1',
+          body: const {'input': []},
+          stream: true,
+        );
+        await expectLater(
+          (response.body as Stream<List<int>>).drain<void>(),
+          throwsA(isA<LlmConnectorHttpException>()),
+        );
+      }
     });
 
     test('buffers Cline streaming output for completed-response callers',
@@ -10626,6 +10722,15 @@ void main() {
       final dio = Dio()
         ..httpClientAdapter = _FunctionalAdapter((options) async {
           requests.add(options);
+          if (options.uri.host == 'api.openai.com') {
+            return ResponseBody.fromString(
+              'data: {"type":"response.completed","response":{"status":"completed"}}\n\n',
+              200,
+              headers: const {
+                'content-type': ['text/event-stream']
+              },
+            );
+          }
           return ResponseBody.fromString(
             '{}',
             200,
@@ -11570,17 +11675,21 @@ void main() {
         ..httpClientAdapter = _FunctionalAdapter((options) async {
           captured = options;
           return ResponseBody.fromString(
-            jsonEncode({
-              'id': 'resp-1',
-              'usage': {
-                'input_tokens': 7,
-                'output_tokens': 5,
-                'total_tokens': 12,
-              },
-            }),
+            'data: ${jsonEncode({
+                  'type': 'response.completed',
+                  'response': {
+                    'id': 'resp-1',
+                    'status': 'completed',
+                    'usage': {
+                      'input_tokens': 7,
+                      'output_tokens': 5,
+                      'total_tokens': 12,
+                    },
+                  },
+                })}\n\n',
             200,
             headers: const {
-              'content-type': ['application/json'],
+              'content-type': ['text/event-stream'],
             },
           );
         });
@@ -11652,7 +11761,7 @@ void main() {
         expect(response.body, isA<Stream<List<int>>>());
         final event = utf8.encode(
           'data: {"type":"codex.rate_limits","rate_limits":{"primary":{"used_percent":65}}}\n\n'
-          'data: {"type":"response.completed","response":{"usage":{"input_tokens":7,"output_tokens":5,"total_tokens":12}}}\n\n',
+          'data: {"type":"response.completed","response":{"status":"completed","usage":{"input_tokens":7,"output_tokens":5,"total_tokens":12}}}\n\n',
         );
         source.add(Uint8List.fromList(event));
         source.close();
@@ -11665,7 +11774,8 @@ void main() {
       },
     );
 
-    test('routes Claude Code OAuth through the Messages API', () async {
+    test('rejects Claude Code OAuth before contacting the Messages API',
+        () async {
       RequestOptions? captured;
       final dio = Dio()
         ..httpClientAdapter = _FunctionalAdapter((options) async {
@@ -11681,19 +11791,39 @@ void main() {
         secret: jsonEncode({'access_token': 'claude-stream-token'}),
       );
 
-      await LlmConnectorHttpClient(accountService: accounts, dio: dio).request(
-        account: account,
-        modelId: 'claude-sonnet-4-6',
-        body: const {'model': 'claude-sonnet-4-6', 'messages': []},
-        stream: true,
+      await expectLater(
+        LlmConnectorHttpClient(accountService: accounts, dio: dio).request(
+          account: account,
+          modelId: 'claude-sonnet-4-6',
+          body: const {'model': 'claude-sonnet-4-6', 'messages': []},
+          stream: true,
+        ),
+        throwsA(isA<LlmConnectorAuthenticationRequired>()),
       );
-      expect(captured?.uri.path, '/v1/messages');
-      expect(captured?.uri.queryParameters['beta'], 'true');
-      expect(captured?.headers['Authorization'], 'Bearer claude-stream-token');
-      expect(
-        captured?.headers['anthropic-beta'],
-        contains('claude-code-20250219'),
+      expect(captured, isNull);
+    });
+
+    test('does not discover models using a Claude setup token', () async {
+      var requests = 0;
+      final dio = Dio()
+        ..httpClientAdapter = _FunctionalAdapter((_) async {
+          requests++;
+          return ResponseBody.fromString('{}', 200);
+        });
+      final accounts = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentials(),
+        dio: dio,
       );
+      final account = await accounts.saveAccount(
+        _account('claude-models', 'claude', authType: 'setup_token'),
+        secret: 'sk-ant-oat01-example',
+      );
+      await expectLater(
+        accounts.discoverModels(account, refreshRemote: true),
+        throwsA(isA<LlmAccountConnectorException>()),
+      );
+      expect(requests, 0);
     });
 
     test(
@@ -11928,7 +12058,13 @@ void main() {
               );
             }
             providerRequest = options;
-            return ResponseBody.fromString('{}', 200);
+            return ResponseBody.fromString(
+              'data: {"type":"response.completed","response":{"status":"completed"}}\n\n',
+              200,
+              headers: const {
+                'content-type': ['text/event-stream']
+              },
+            );
           });
         final accounts = LlmAccountConnectorService(
           preferences: _MemoryPreferences(),
@@ -12050,10 +12186,10 @@ void main() {
               'Bearer rotated-access-token',
             );
             return ResponseBody.fromString(
-              '{}',
+              'data: {"type":"response.completed","response":{"status":"completed"}}\n\n',
               200,
               headers: const {
-                'content-type': ['application/json'],
+                'content-type': ['text/event-stream'],
               },
             );
           });
@@ -12331,6 +12467,53 @@ void main() {
 
       expect(captured, isNull);
       expect(observation.remainingQuota.isKnown, isFalse);
+    });
+
+    test('does not query Antigravity quota for legacy session credentials',
+        () async {
+      var requestCount = 0;
+      final dio = Dio()
+        ..httpClientAdapter = _FunctionalAdapter((options) async {
+          requestCount++;
+          return ResponseBody.fromString('{}', 200);
+        });
+      final preferences = _MemoryPreferences();
+      final credentials = _MemoryCredentials();
+      final accounts = LlmAccountConnectorService(
+        preferences: preferences,
+        credentialStore: credentials,
+      );
+      // Current account validation only admits OAuth, but old or imported
+      // records may contain a session token and bypass that validation.
+      preferences.values[LlmAccountMigrationService.accountsPreferenceKey] =
+          jsonEncode({
+        'version': 1,
+        'items': [
+          {
+            'id': 'legacy-antigravity-session',
+            'connectorType': 'antigravity',
+            'authType': 'session_token',
+            'displayName': 'Legacy Antigravity',
+            'credentialRef': 'legacy-antigravity-secret',
+          },
+        ],
+      });
+      credentials.values['legacy-antigravity-secret'] = 'legacy-access-token';
+      final account =
+          (await accounts.getAccount('legacy-antigravity-session'))!;
+
+      final observation = await LlmConnectorQuotaService(
+        accountService: accounts,
+        dio: dio,
+      ).observeAccountQuota(account);
+
+      expect(requestCount, 0);
+      expect(observation.remainingQuota.isKnown, isFalse);
+      expect(observation.quotaSignals, isEmpty);
+      expect(
+        LlmConnectorRegistry.find('antigravity')?.quotaAvailability,
+        LlmQuotaAvailability.unknown,
+      );
     });
 
     test(

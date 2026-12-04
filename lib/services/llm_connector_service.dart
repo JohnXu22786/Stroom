@@ -449,7 +449,7 @@ abstract final class LlmConnectorRegistry {
       authTypes: {'oauth'},
       modelCatalog: kPinnedAntigravityModels,
       canRefreshCredentials: true,
-      quotaAvailability: LlmQuotaAvailability.accountQuota,
+      quotaAvailability: LlmQuotaAvailability.unknown,
     ),
     LlmConnectorDefinition(
       id: 'kimi',
@@ -927,6 +927,8 @@ abstract final class LlmConnectorRegistry {
     return switch (canonicalId(connectorType)) {
       'codex' => authType == 'oauth',
       'codex-app-server' => authType == 'none',
+      'claude' => authType == 'api_key',
+      'kimi-coding' => false,
       'zcode-cli' => authType == 'none',
       'xai' || 'meta' => authType == 'api_key',
       'muse-code' => authType == 'oauth',
@@ -1722,6 +1724,10 @@ class LlmAccountConnectorService {
     }
     final connector = LlmConnectorRegistry.find(account.connectorType);
     if (connector == null || connector.id != account.connectorType) {
+      throw const LlmAccountConnectorException();
+    }
+    if (account.connectorType == 'claude' &&
+        account.authType == 'setup_token') {
       throw const LlmAccountConnectorException();
     }
     if (account.connectorType == 'auggie') {
@@ -6786,7 +6792,10 @@ class LlmNativeRequestBuilder {
     if (nativeFormat == 'anthropic') {
       headers.putIfAbsent('anthropic-version', () => '2023-06-01');
     }
+    final isChatGptPlan =
+        account.connectorType == 'codex' && account.authType == 'oauth';
     final upstreamStream = stream ||
+        isChatGptPlan ||
         account.connectorType == 'ghe-copilot' ||
         account.connectorType == 'cline' ||
         account.connectorType == 'clinepass';
@@ -6846,6 +6855,60 @@ class LlmNativeRequestBuilder {
                           );
 
     Object? requestBody = baseRequestBody;
+    if (isChatGptPlan) {
+      if (requestBody is! Map ||
+          requestBody.containsKey('previous_response_id') ||
+          requestBody.containsKey('conversation')) {
+        throw const LlmAccountConnectorException();
+      }
+      final payload = Map<String, dynamic>.from(requestBody);
+      for (final key in const {
+        'background',
+        'max_output_tokens',
+        'max_tool_calls',
+        'metadata',
+        'moderation',
+        'multi_agent',
+        'prompt',
+        'prompt_cache_retention',
+        'safety_identifier',
+        'temperature',
+        'top_logprobs',
+        'top_p',
+        'truncation',
+        'user',
+      }) {
+        payload.remove(key);
+      }
+      final input = payload['input'];
+      if (input is String) {
+        payload['input'] = [
+          {'role': 'user', 'content': input},
+        ];
+      } else if (input is! List) {
+        throw const LlmAccountConnectorException();
+      }
+      final tools = payload['tools'];
+      if (tools != null) {
+        if (tools is! List) throw const LlmAccountConnectorException();
+        for (final tool in tools) {
+          if (tool is! Map) throw const LlmAccountConnectorException();
+          if (tool['type'] == 'web_search') continue;
+          if (tool['type'] != 'namespace' || tool['tools'] is! List) {
+            throw const LlmAccountConnectorException();
+          }
+          for (final nested in tool['tools'] as List) {
+            if (nested is! Map ||
+                !const {'function', 'custom'}.contains(nested['type'])) {
+              throw const LlmAccountConnectorException();
+            }
+          }
+        }
+      }
+      payload['store'] = false;
+      payload['stream'] = true;
+      requestBody = payload;
+    }
     if (account.connectorType == 'kilocode' && account.authType == 'none') {
       if (baseRequestBody is! Map) {
         throw const LlmAccountConnectorException();
@@ -7964,6 +8027,17 @@ class LlmNativeRequestBuilder {
       return;
     }
     final host = base.host.toLowerCase();
+    if (account.connectorType == 'codex' && account.authType == 'oauth') {
+      if (base.scheme != 'https' ||
+          host != 'api.openai.com' ||
+          (base.path != '/v1' && base.path != '/v1/') ||
+          base.hasPort && base.port != 443 ||
+          base.hasQuery ||
+          base.hasFragment) {
+        throw const LlmAccountConnectorException();
+      }
+      return;
+    }
     final hasCustomBaseUrl =
         _configString(account.endpointConfig, 'baseUrl') != null;
     if (hasCustomBaseUrl &&

@@ -43,92 +43,11 @@ class LlmConnectorQuotaService {
       return LlmConnectorObservation();
     }
     switch (stored.connectorType) {
-      case 'antigravity':
-        return _observeAntigravity(stored);
       case 'devin':
         return _observeDevin(stored);
       default:
         return LlmConnectorObservation();
     }
-  }
-
-  Future<LlmConnectorObservation> _observeAntigravity(
-    LlmAccount account, {
-    bool didRefresh = false,
-  }) async {
-    final token = _credentialToken(
-      account,
-      await accountService.readCredential(account.id),
-      const ['access_token', 'accessToken'],
-    );
-    final base = _httpsBase(account, 'https://cloudcode-pa.googleapis.com');
-    final uri = base.replace(
-      path: _joinPath(base.path, '/v1internal:loadCodeAssist'),
-      query: null,
-      fragment: null,
-    );
-    final configuredAgent = account.endpointConfig['userAgent'];
-    final userAgent =
-        configuredAgent is String && configuredAgent.trim().isNotEmpty
-            ? configuredAgent.trim()
-            : kLlmAntigravityRequestUserAgent;
-    Object? body;
-    try {
-      body = await _post(
-        uri,
-        data: const {
-          'metadata': {'ideType': 'ANTIGRAVITY'},
-        },
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Accept': '*/*',
-          'Content-Type': 'application/json',
-          'User-Agent': userAgent,
-        },
-        binary: false,
-      );
-    } on LlmConnectorQuotaException catch (error) {
-      if (didRefresh || error.statusCode != 401) rethrow;
-      try {
-        if (await accountService.refreshCredential(account)) {
-          return _observeAntigravity(account, didRefresh: true);
-        }
-      } catch (_) {
-        throw const LlmConnectorQuotaException();
-      }
-      rethrow;
-    }
-    if (body is! Map) return LlmConnectorObservation();
-    final paidTier = body['paidTier'];
-    if (paidTier is! Map || paidTier['availableCredits'] is! List) {
-      return LlmConnectorObservation();
-    }
-    final availableCredits = paidTier['availableCredits'] as List;
-    for (final raw in availableCredits) {
-      if (raw is! Map || raw['creditType'] != 'GOOGLE_ONE_AI') continue;
-      final amount = _number(raw['creditAmount']);
-      final minimum = _number(raw['minimumCreditAmountForUsage']);
-      if (amount == null) continue;
-      final observedAt = _clock().toUtc();
-      return LlmConnectorObservation(
-        remainingQuota: LlmMetricObservation.reported(
-          amount,
-          unit: 'credits',
-          source: 'antigravity.GOOGLE_ONE_AI',
-          observedAt: observedAt,
-        ),
-        quotaSignals: {
-          if (minimum != null)
-            'minimumCreditsForUsage': LlmMetricObservation.reported(
-              minimum,
-              unit: 'credits',
-              source: 'antigravity.GOOGLE_ONE_AI',
-              observedAt: observedAt,
-            ),
-        },
-      );
-    }
-    return LlmConnectorObservation();
   }
 
   Future<LlmConnectorObservation> _observeDevin(LlmAccount account) async {
@@ -162,7 +81,6 @@ class LlmConnectorQuotaService {
         'Accept': '*/*',
         'User-Agent': '',
       },
-      binary: true,
     );
     if (body is! Uint8List) return LlmConnectorObservation();
     final status = _parseDevinQuotaResponse(body);
@@ -218,7 +136,6 @@ class LlmConnectorQuotaService {
     Uri uri, {
     required Object? data,
     required Map<String, String> headers,
-    required bool binary,
   }) async {
     try {
       final response = await _dio.postUri<Object?>(
@@ -234,34 +151,16 @@ class LlmConnectorQuotaService {
       if (status < 200 || status >= 300) {
         throw LlmConnectorQuotaException(statusCode: status);
       }
-      if (binary) {
-        if (response.data is Uint8List) return response.data;
-        if (response.data is List<int>) {
-          return Uint8List.fromList(response.data as List<int>);
-        }
-        return null;
+      if (response.data is Uint8List) return response.data;
+      if (response.data is List<int>) {
+        return Uint8List.fromList(response.data as List<int>);
       }
-      return _decodeJson(response.data);
+      return null;
     } on LlmConnectorQuotaException {
       rethrow;
     } catch (_) {
       throw const LlmConnectorQuotaException();
     }
-  }
-
-  static Object? _decodeJson(Object? data) {
-    try {
-      if (data is Map) return data;
-      if (data is Uint8List) return jsonDecode(utf8.decode(data));
-      if (data is List<int>) {
-        return jsonDecode(utf8.decode(Uint8List.fromList(data)));
-      }
-      if (data is String) return jsonDecode(data);
-      if (data is List) return data;
-    } catch (_) {
-      return null;
-    }
-    return null;
   }
 
   static String _credentialToken(
@@ -324,12 +223,6 @@ class LlmConnectorQuotaService {
   static String _joinPath(String base, String suffix) {
     if (base.isEmpty || base == '/') return suffix;
     return '${base.replaceFirst(RegExp(r'/+$'), '')}$suffix';
-  }
-
-  static num? _number(Object? value) {
-    if (value is num) return value;
-    if (value is String) return num.tryParse(value.trim());
-    return null;
   }
 }
 

@@ -165,6 +165,19 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
                   onTap: _showModelPanel,
                 ),
               ),
+              if (widget.onAccountOverrideTap != null)
+                Semantics(
+                  selected: widget.accountOverrideName != null,
+                  child: SettingsChip(
+                    icon: Icons.account_circle_outlined,
+                    label: widget.accountOverrideName ??
+                        AppLocalizations.of(context)!.llmAccountLabel,
+                    color: widget.accountOverrideName == null
+                        ? cs.onSurfaceVariant
+                        : cs.secondary,
+                    onTap: widget.onAccountOverrideTap!,
+                  ),
+                ),
               _SettingsChip(
                 icon: Icons.build_outlined,
                 label: AppLocalizations.of(context)!.chatTools,

@@ -149,7 +149,10 @@ extension _ChatPageModelsExt on _ChatPageState {
     final model = models[idx];
     final selectedName = model.displayName;
     _adapter.selectModel(entriesState, model.configIndex, model.modelIndex);
-    setState(() => _selectedModelIndex = idx);
+    setState(() {
+      _selectedModelIndex = idx;
+      _resetNextRequestAccount();
+    });
     // Persist the choice for THIS conversation so the user's switch survives
     // re-entry, without affecting other conversations. 同时记录绝对身份
     // （模型ID + 供应商名）：显示名重命名后该记录仍能解析回同一模型。
@@ -173,6 +176,65 @@ extension _ChatPageModelsExt on _ChatPageState {
         debugPrint('_onModelSelectionChanged save index failed: $e');
       }
     });
+  }
+
+  Future<void> _chooseAccountOverride() async {
+    final conversationId = ref.read(activeConversationIdProvider);
+    final entriesState = ref.read(providerEntriesProvider);
+    final selectedModelIdentity =
+        _adapter.routedModelIdentityForAssistant(null, entriesState);
+    if (selectedModelIdentity == null) return;
+    final accounts = await _adapter.routedAccountChoicesForSelectedModel();
+    if (!mounted ||
+        accounts.isEmpty ||
+        ref.read(activeConversationIdProvider) != conversationId ||
+        _effectiveRoutedModelIdentity() != selectedModelIdentity) {
+      return;
+    }
+    final currentAccountId =
+        _nextRequestAccountConversationId == conversationId &&
+                _nextRequestAccountModelIdentity == selectedModelIdentity
+            ? _nextRequestAccountId
+            : null;
+    final selectedAccountId = await showDialog<String>(
+      context: context,
+      builder: (_) => ChatAccountOverrideDialog(
+        accounts: [
+          for (final account in accounts)
+            ChatAccountOverrideChoice(
+              id: account.id,
+              name: account.displayName,
+              connectorType: account.connectorType,
+            ),
+        ],
+        selectedAccountId: currentAccountId,
+      ),
+    );
+    if (selectedAccountId == null ||
+        !mounted ||
+        ref.read(activeConversationIdProvider) != conversationId ||
+        _effectiveRoutedModelIdentity() != selectedModelIdentity) {
+      return;
+    }
+    final selectedAccount = accounts
+        .where((account) => account.id == selectedAccountId)
+        .firstOrNull;
+    setState(() {
+      _nextRequestAccountId = selectedAccount?.id;
+      _nextRequestAccountName = selectedAccount?.displayName;
+      _nextRequestAccountConversationId =
+          selectedAccount == null ? null : conversationId;
+      _nextRequestAccountModelIdentity =
+          selectedAccount == null ? null : selectedModelIdentity;
+    });
+  }
+
+  (String, String, String)? _effectiveRoutedModelIdentity() {
+    final entriesState = ref.read(providerEntriesProvider);
+    return _adapter.routedModelIdentityForAssistant(
+      null,
+      entriesState,
+    );
   }
 
   void _onModelIdentitySelected(String identity) {
@@ -239,8 +301,14 @@ extension _ChatPageModelsExt on _ChatPageState {
     if (displayIdx < 0) return;
 
     final model = resolved;
+    final previousIdentity = _effectiveRoutedModelIdentity();
     _adapter.selectModel(entriesState, model.configIndex, model.modelIndex);
-    setState(() => _selectedModelIndex = displayIdx);
+    setState(() {
+      _selectedModelIndex = displayIdx;
+      if (_effectiveRoutedModelIdentity() != previousIdentity) {
+        _resetNextRequestAccount();
+      }
+    });
     // Restore per-model settings for this model
     SharedPreferences.getInstance().then((prefs) {
       try {
@@ -581,6 +649,10 @@ extension _ChatPageModelsExt on _ChatPageState {
       selectedModelIndex: _selectedModelIndex,
       onModelSelected: _onModelSelected,
       onModelIdentitySelected: _onModelIdentitySelected,
+      onAccountOverrideTap: _effectiveRoutedModelIdentity() != null
+          ? _chooseAccountOverride
+          : null,
+      accountOverrideName: _nextRequestAccountName,
       onModelsReordered: _onModelsReordered,
       onModelIdentitiesReordered: _onModelIdentitiesReordered,
       reasoningParams: _adapter.reasoningParams,

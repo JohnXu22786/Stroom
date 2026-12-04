@@ -6,6 +6,7 @@
 
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stroom/ai_gateway/ai_gateway.dart' show stableLlmModelGroupId;
 import 'package:stroom/models/assistant.dart';
 import 'package:stroom/models/mcp.dart';
 import 'package:stroom/models/tool_call.dart';
@@ -1620,14 +1621,13 @@ void main() {
       expect(svc!.modelConfig!.modelId, 'claude-3-haiku');
     });
 
-    test('引用无法解析时回退到对话页当前（全局缓存）模型', () {
+    test('明确配置的模型引用无法解析时不会切换到其他模型', () {
       final svc = adapter.createTransientServiceForModel(
         entriesState: entriesState,
         modelId: 'missing-model',
         modelDisplayName: '不存在 | 任意供应商',
       );
-      expect(svc, isNotNull);
-      expect(svc!.modelConfig!.modelId, 'gpt-4o', reason: '未命中时回到全局缓存的第一个模型');
+      expect(svc, isNull);
     });
 
     test('无引用时直接跟随对话页当前模型', () {
@@ -1684,8 +1684,7 @@ void main() {
         entriesState: partialState,
         modelId: 'empty-model',
       );
-      expect(svc, isNotNull);
-      expect(svc!.modelConfig!.modelId, 'gpt-4o', reason: '空配置不参与匹配，回退到全局模型');
+      expect(svc, isNull, reason: '空配置不参与匹配，已配置的引用不能切换到其他模型');
     });
 
     test('availableLlmModels 过滤 host/key 为空的配置（显示与请求一致）', () {
@@ -1752,14 +1751,15 @@ void main() {
     });
 
     test('service with assistant resolves its modelId and applies prompt', () {
-      // Assistant bound to 'claude-3' (config 1, model 0).
+      // Assistant bound to 'claude-3-opus' (config 1, model 0).
       final svc = adapter.getOrCreateService(
         'conv-assistant',
-        assistant: _assistant(modelId: 'claude-3'),
+        assistant: _assistant(modelId: 'claude-3-opus'),
         entriesState: entriesState,
       );
       expect(svc, isNotNull);
       expect(svc!.assistantPrompt, '你是测试助手');
+      expect(svc.modelConfig!.modelId, 'claude-3-opus');
       // The global selection must NOT have changed.
       expect(adapter.currentConfigIndex, equals(0));
       expect(adapter.currentModelIndex, equals(0));
@@ -1814,15 +1814,14 @@ void main() {
     });
 
     test(
-        'service with unresolvable assistant model falls back to global '
-        'config but still applies the prompt', () {
+        'service with an unresolvable assistant model does not silently '
+        'switch to a different model', () {
       final svc = adapter.getOrCreateService(
         'conv-fallback',
         assistant: _assistant(modelId: 'does-not-exist'),
         entriesState: entriesState,
       );
-      expect(svc, isNotNull);
-      expect(svc!.assistantPrompt, '你是测试助手');
+      expect(svc, isNull);
       adapter.cancelService('conv-fallback');
     });
     test('per-conversation services are independent (concurrent flows)', () {
@@ -2030,13 +2029,14 @@ void main() {
           modelIndex: 0,
         ),
       ];
-      // Without a provider discriminator, the first match wins.
+      // Without a provider discriminator, ambiguous identities must not pick
+      // a different provider by list position.
       expect(
         perConversationModelToRestore(
           lastUsedModelId: 'gpt-4o',
           availableModels: twoProviders,
         ),
-        'gpt-4o | OpenAI',
+        isNull,
       );
       // With the provider name, the exact provider wins.
       expect(
@@ -2098,6 +2098,26 @@ void main() {
       expect(
         resolveModelRef(models: models, displayName: 'missing | X'),
         isNull,
+      );
+    });
+
+    test('old conversation config identity resolves to its migrated group', () {
+      final groupId = stableLlmModelGroupId('old-account', 'local-model');
+      final group = AvailableModel(
+        displayName: 'Chat | New group',
+        modelId: 'upstream-model',
+        providerName: 'New group',
+        providerConfigId: groupId,
+        configIndex: 1,
+        modelIndex: 0,
+      );
+      expect(
+        resolveModelRef(
+          models: [group],
+          modelId: 'upstream-model',
+          providerConfigId: 'old-account',
+        ),
+        same(group),
       );
     });
 

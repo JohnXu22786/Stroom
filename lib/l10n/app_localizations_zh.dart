@@ -11491,6 +11491,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llmAccountForThisRequest => '本次请求使用账号';
 
   @override
+  String get llmAccountOverrideFallbackNotice =>
+      '本轮优先使用所选账号；如果该账号无法使用，模型组可能将对话和工具结果发送给组内其他账号。';
+
+  @override
   String get llmAccountGroupLoadError => '账号或模型组无法读取。';
 
   @override
@@ -24573,6 +24577,10 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get llmAccountForThisRequest => '本次请求使用账号';
+
+  @override
+  String get llmAccountOverrideFallbackNotice =>
+      '本轮优先使用所选账号；如果该账号无法使用，模型组可能将对话和工具结果发送给组内其他账号。';
 
   @override
   String get llmAccountGroupLoadError => '账号或模型组无法读取。';

@@ -19,6 +19,7 @@ import '../providers/system_assistant_provider.dart';
 import '../providers/locale_provider.dart'
     show appLocalizationsForLocale, localeProvider;
 import '../providers/provider_config.dart';
+import '../ai_gateway/ai_gateway.dart' show AiGateway;
 import 'app_log_service.dart';
 import 'chat_adapter.dart';
 import 'chat_protocol.dart' show rebuildToolResultText;
@@ -120,7 +121,10 @@ class ChatStreamManager {
   ChatStreamManager([this._ref])
       : _transportRetryPolicy = const TransportRetryPolicy(),
         _retryDelay = null {
-    _adapter = ChatAdapter(localeOverride: () => _ref?.read(localeProvider));
+    _adapter = ChatAdapter(
+      routingRuntime: _ref == null ? null : AiGateway.sharedPlatform(),
+      localeOverride: () => _ref?.read(localeProvider),
+    );
   }
 
   @visibleForTesting
@@ -131,7 +135,10 @@ class ChatStreamManager {
   })  : _ref = ref,
         _transportRetryPolicy = transportRetryPolicy,
         _retryDelay = retryDelay {
-    _adapter = ChatAdapter(localeOverride: () => _ref?.read(localeProvider));
+    _adapter = ChatAdapter(
+      routingRuntime: _ref == null ? null : AiGateway.sharedPlatform(),
+      localeOverride: () => _ref?.read(localeProvider),
+    );
   }
 
   // ── 公开 getter ──
@@ -351,6 +358,7 @@ class ChatStreamManager {
     String? streamingMsgId,
     Assistant? assistant,
     ProviderEntriesState? entriesStateOverride,
+    String? selectedAccountId,
   }) async {
     // If this conversation already has a stream running, return the
     // pending future so the caller awaits the same result.
@@ -454,6 +462,8 @@ class ChatStreamManager {
       convId,
       assistant: assistant,
       entriesState: entriesStateOverride ?? _ref?.read(providerEntriesProvider),
+      selectedAccountId: selectedAccountId,
+      updateAccountOverride: true,
     );
 
     // ── 对话级计费累计（per-request 事件驱动） ──
@@ -562,29 +572,30 @@ class ChatStreamManager {
     // await-for loop subscribes below.
     //
     // requestHistory 已在上方上下文管理块计算（有摘要时 = 尾部快照起）。
-    Stream<ChatEvent> createStream(List<ChatMessage> streamHistory) =>
-        state.cancelledByUser
-            ? const Stream<ChatEvent>.empty()
-            : _adapter.sendStreamWithTools(
-                text,
-                history: streamHistory,
-                contentCache: requestContentCache,
-                reasoning: reasoning,
-                reasoningEffort: reasoningEffort,
-                reasoningParamValues: reasoningParamValues,
-                customParamValues: customParamValues,
-                tools: tools,
-                convId: convId,
-                assistant: assistant,
-                entriesState:
-                    entriesStateOverride ?? _ref?.read(providerEntriesProvider),
-                onToolCallIntent: () => state.toolCallStarted = true,
-                onTextDelta: state.appendText,
-                onRequestBody: (body) => state.requestBodySnapshot = body,
-                takeCompletedToolCallRound: state.takeCompletedToolCallRound,
-                takeCompletedToolCallReasoning:
-                    state.takeCompletedToolCallReasoning,
-              );
+    Stream<ChatEvent> createStream(List<ChatMessage> streamHistory) {
+      if (state.cancelledByUser) return const Stream<ChatEvent>.empty();
+      // A transport retry is still part of the same user turn.
+      snappedChatService?.selectRoutedAccountForNextRequest(selectedAccountId);
+      return _adapter.sendStreamWithTools(
+        text,
+        history: streamHistory,
+        contentCache: requestContentCache,
+        reasoning: reasoning,
+        reasoningEffort: reasoningEffort,
+        reasoningParamValues: reasoningParamValues,
+        customParamValues: customParamValues,
+        tools: tools,
+        convId: convId,
+        assistant: assistant,
+        entriesState:
+            entriesStateOverride ?? _ref?.read(providerEntriesProvider),
+        onToolCallIntent: () => state.toolCallStarted = true,
+        onTextDelta: state.appendText,
+        onRequestBody: (body) => state.requestBodySnapshot = body,
+        takeCompletedToolCallRound: state.takeCompletedToolCallRound,
+        takeCompletedToolCallReasoning: state.takeCompletedToolCallReasoning,
+      );
+    }
 
     // Now safe to yield to event loop — all state is established and the
     // provider stream is already created.
@@ -618,6 +629,8 @@ class ChatStreamManager {
         } catch (e) {
           final fullReplySnapshot = state.fullReply;
           final hasPartialOutput = fullReplySnapshot.isNotEmpty;
+          final hasMediaOutput = state.mediaAttachments.isNotEmpty ||
+              state.generatedImages.isNotEmpty;
           final hasVisibleReasoning = state.reasoningBuffer.isNotEmpty ||
               state.reasoningSections.any((section) => section.isNotEmpty);
           final canContinuePartial = shouldAutoContinueStream(
@@ -626,6 +639,7 @@ class ChatStreamManager {
             hasToolHistory: state.toolCalls.isNotEmpty || state.toolCallStarted,
           );
           if (state.cancelledByUser ||
+              hasMediaOutput ||
               state.toolCalls.isNotEmpty ||
               state.toolCallStarted ||
               hasVisibleReasoning ||
@@ -649,6 +663,9 @@ class ChatStreamManager {
             cancellation: state.cancellationSignal.future,
           );
           if (state.cancelledByUser) rethrow;
+
+          // Each provider request starts content ordering at zero.
+          state.contentOrderOffset = state.nextContentOrder;
 
           if (hasPartialOutput) {
             final continuation = ChatMessage(
@@ -905,7 +922,8 @@ class ChatStreamManager {
     final tailStart = _findTailStart(requestHistory);
     var headStart = 0;
     if (tailStartId != null) {
-      final index = requestHistory.indexWhere((message) => message.id == tailStartId);
+      final index =
+          requestHistory.indexWhere((message) => message.id == tailStartId);
       if (index >= 0) headStart = index;
     }
     if (headStart >= tailStart) {

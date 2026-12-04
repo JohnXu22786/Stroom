@@ -244,7 +244,11 @@ class LlmAccountMigrationService {
             config['credentialRef'] = reference;
           }
 
-          final modelMappings = _mapModels(accountId, config);
+          final modelMappings = _mapModels(
+            accountId,
+            config,
+            existingModels: oldAccount['models'],
+          );
           final oldAccountFields = Map<String, dynamic>.from(oldAccount)
             ..remove('credentialRef');
           final endpointConfigFields = Map<String, dynamic>.from(config)
@@ -809,8 +813,9 @@ class LlmAccountMigrationService {
 
   List<Map<String, dynamic>> _mapModels(
     String accountId,
-    Map<String, dynamic> config,
-  ) {
+    Map<String, dynamic> config, {
+    Object? existingModels,
+  }) {
     final rawModels = config['models'];
     if (rawModels == null) return const [];
     if (rawModels is! List) throw const LlmAccountMigrationException();
@@ -847,11 +852,29 @@ class LlmAccountMigrationService {
           ? rawModelId
           : (rawName is String && rawName.trim().isNotEmpty ? rawName : '');
       if (modelId.isEmpty) throw const LlmAccountMigrationException();
-      final capabilities = <String, dynamic>{
-        if (raw['supportStream'] is bool) 'streaming': raw['supportStream'],
-        if (raw['supportInstruction'] is bool)
-          'instruction': raw['supportInstruction']
-      };
+      final existing = existingModels is List
+          ? existingModels.whereType<Map>().where((model) =>
+              model['id'] == localId && model['upstreamModelId'] == modelId)
+          : const Iterable<Map>.empty();
+      final priorCapabilities =
+          existing.length == 1 ? existing.single['capabilities'] : null;
+      final edited = raw['accountCapabilitiesEdited'] == true;
+      final explicitCapabilities = raw['capabilities'];
+      final capabilities = edited && explicitCapabilities is Map
+          ? Map<String, dynamic>.from(explicitCapabilities)
+          : !edited && priorCapabilities is Map
+              ? Map<String, dynamic>.from(priorCapabilities)
+              : <String, dynamic>{
+                  // The old LLM editor did not use this field. Its serialized
+                  // false was the shared TTS model's default, while legacy
+                  // chat always issued streaming requests.
+                  if (!edited)
+                    'streaming': true
+                  else if (raw['supportStream'] is bool)
+                    'streaming': raw['supportStream'],
+                  if (raw['supportInstruction'] is bool)
+                    'instruction': raw['supportInstruction'],
+                };
       models.add({
         'id': localId,
         'upstreamModelId': modelId,

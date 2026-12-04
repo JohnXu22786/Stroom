@@ -11815,6 +11815,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get llmAccountForThisRequest => 'このリクエストで使用するアカウント';
 
   @override
+  String get llmAccountOverrideFallbackNotice =>
+      'このターンでは選択したアカウントを優先します。使用できない場合、モデルグループ内の別のアカウントに会話やツールの結果を送信することがあります。';
+
+  @override
   String get llmAccountGroupLoadError => 'アカウントまたはモデルグループを読み込めませんでした。';
 
   @override
@@ -25300,6 +25304,10 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get llmAccountForThisRequest => 'このリクエストで使用するアカウント';
+
+  @override
+  String get llmAccountOverrideFallbackNotice =>
+      'このターンでは選択したアカウントを優先します。使用できない場合、モデルグループ内の別のアカウントに会話やツールの結果を送信することがあります。';
 
   @override
   String get llmAccountGroupLoadError => 'アカウントまたはモデルグループを読み込めませんでした。';

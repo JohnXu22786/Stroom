@@ -28,7 +28,12 @@ class LlmOAuthProviderPolicy {
       providerId: 'aistudio',
       supported: true,
     ),
-    'claude': LlmOAuthProviderPolicy._(providerId: 'claude', supported: true),
+    'claude': LlmOAuthProviderPolicy._(
+      providerId: 'claude',
+      supported: false,
+      reason:
+          'Anthropic does not permit third-party applications to use Claude subscription credentials. Use a Claude Console API key instead.',
+    ),
     'antigravity': LlmOAuthProviderPolicy._(
       providerId: 'antigravity',
       supported: false,
@@ -114,7 +119,9 @@ class LlmOAuthProviderPolicy {
     ),
     'kimi-coding': LlmOAuthProviderPolicy._(
       providerId: 'kimi-coding',
-      supported: true,
+      supported: false,
+      reason:
+          'Kimi Code restricts subscriptions to personal interactive use and prohibits client impersonation. This third-party CLI OAuth integration is unavailable; use a separately supported API key.',
     ),
     'google-code-assist': LlmOAuthProviderPolicy._(
       providerId: 'google-code-assist',

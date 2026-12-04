@@ -39,6 +39,13 @@ class ChatAccountOverrideDialog extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text(
+                    localizations?.llmAccountOverrideFallbackNotice ??
+                        '本轮优先使用所选账号；如果该账号无法使用，模型组可能将对话和工具结果发送给组内其他账号。',
+                  ),
+                ),
                 ListTile(
                   selected: selectedAccountId == null,
                   title: Text(
