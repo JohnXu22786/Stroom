@@ -12,6 +12,7 @@ import 'dart:io' show exit, Platform;
 
 import 'l10n/app_localizations.dart';
 import 'pages/home_page.dart';
+import 'pages/assistant_selection_page.dart' show rootRouteObserver;
 import 'pages/chat_page.dart';
 import 'pages/files_page.dart';
 import 'pages/settings_page.dart';
@@ -538,6 +539,7 @@ class _ApplicationState extends ConsumerState<Application>
               MaterialApp(
                 title: 'Stroom',
                 navigatorKey: _navigatorKey,
+                navigatorObservers: [rootRouteObserver],
                 theme: ThemeData(
                   useMaterial3: true,
                   colorScheme: colorScheme,

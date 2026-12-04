@@ -29,6 +29,86 @@ part 'assistant_selection_page_edit_custom_param.dart';
 /// Carries whether the retained chat tab is currently visible to its routes.
 /// Offstage routes stay mounted, so loading animations must pause in the
 /// background to let the surrounding UI settle.
+final rootRouteObserver = RouteObserver<ModalRoute<dynamic>>();
+
+/// Tracks whether the route containing the app shell is covered by a route in
+/// the root navigator. Nested navigators do not receive those route changes.
+class RootRouteVisibility extends StatefulWidget {
+  const RootRouteVisibility({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  State<RootRouteVisibility> createState() => _RootRouteVisibilityState();
+}
+
+class _RootRouteVisibilityState extends State<RootRouteVisibility>
+    with RouteAware {
+  ModalRoute<dynamic>? _route;
+  bool _isVisible = true;
+  final ValueNotifier<bool> _visibility = ValueNotifier(true);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (identical(route, _route)) return;
+    if (_route != null) rootRouteObserver.unsubscribe(this);
+    _route = route;
+    _isVisible = route?.isCurrent ?? true;
+    _visibility.value = _isVisible;
+    if (route != null) rootRouteObserver.subscribe(this, route);
+  }
+
+  @override
+  void didPushNext() => _setVisibility(false);
+
+  @override
+  void didPopNext() => _setVisibility(true);
+
+  void _setVisibility(bool visible) {
+    if (_isVisible == visible) return;
+    _visibility.value = visible;
+    setState(() => _isVisible = visible);
+  }
+
+  @override
+  Widget build(BuildContext context) => RootRouteVisibilityScope(
+        isVisible: _isVisible,
+        visibility: _visibility,
+        child: widget.child,
+      );
+
+  @override
+  void dispose() {
+    rootRouteObserver.unsubscribe(this);
+    _visibility.dispose();
+    super.dispose();
+  }
+}
+
+class RootRouteVisibilityScope extends InheritedWidget {
+  const RootRouteVisibilityScope({
+    required this.isVisible,
+    required this.visibility,
+    required super.child,
+    super.key,
+  });
+
+  final bool isVisible;
+  final ValueNotifier<bool> visibility;
+
+  static bool of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<RootRouteVisibilityScope>()
+          ?.visibility.value ??
+      true;
+
+  @override
+  bool updateShouldNotify(RootRouteVisibilityScope oldWidget) =>
+      isVisible != oldWidget.isVisible;
+}
+
 class ChatTabVisibility extends InheritedWidget {
   const ChatTabVisibility({
     required this.isVisible,
