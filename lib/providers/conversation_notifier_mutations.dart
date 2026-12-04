@@ -119,7 +119,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     if (markerIndex < 0) return;
 
     final nextIds = nextMessages.map((message) => message.id).toSet();
-    for (final message in previousMessages.take(markerIndex).toList().reversed) {
+    for (final message
+        in previousMessages.take(markerIndex).toList().reversed) {
       if (message.role == 'assistant' &&
           !message.isStreaming &&
           !message.isError &&
