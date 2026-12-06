@@ -415,6 +415,8 @@ abstract final class LlmConnectorRegistry {
       displayName: 'OpenAI Codex',
       protocol: LlmNativeProtocol.openAIResponses,
       authTypes: {'oauth', 'api_key'},
+      // SIWC catalogs are account scoped and fetched from /v1/models.
+      // Static models below remain for non-SIWC API-key setup only.
       modelCatalog: kPinnedCodexModels,
       canRefreshCredentials: true,
       quotaAvailability: LlmQuotaAvailability.accountQuota,
@@ -968,6 +970,7 @@ class LlmAccountConnectorService {
   final QoderCliService? _qoderCliOverride;
   final AuggieCliService _auggieCli;
   final ZcodeCliService _zcodeCli;
+  final Map<String, _SharedCredentialRefresh> _credentialRefreshes = {};
   late final QoderCliService _qoderCli =
       _qoderCliOverride ?? QoderCliService(readCredential: readCredential);
 
@@ -1960,6 +1963,45 @@ class LlmAccountConnectorService {
           .toList();
       return _mergeModelMappings(discovered, account.models);
     }
+    if (account.connectorType == 'codex' && account.authType == 'oauth') {
+      try {
+        return await _discoverCodexSubscriptionModels(account);
+      } catch (_) {
+        // Retain this account's last-known mappings for offline use, marked as
+        // unknown. A discovery failure never changes account or billing path.
+        if (account.models.isEmpty) rethrow;
+        return List.unmodifiable([
+          for (final model in account.models)
+            LlmUpstreamModel(
+              id: model.id,
+              upstreamModelId: model.upstreamModelId,
+              displayName: model.displayName,
+              capabilities: model.capabilities,
+              config: {
+                ...model.config,
+                'catalogSource': 'siwc_account_cache',
+                'availability': 'unknown',
+              },
+            ),
+        ]);
+      }
+    }
+    if (account.connectorType == 'codex' && account.authType == 'api_key') {
+      if (account.models.isNotEmpty) return List.unmodifiable(account.models);
+      return List.unmodifiable([
+        for (final (index, modelId) in connector.modelCatalog.indexed)
+          LlmUpstreamModel(
+            id: '${account.id}:codex-static:$index',
+            upstreamModelId: modelId,
+            displayName: modelId,
+            capabilities: const {'chat': true, 'streaming': true},
+            config: const {
+              'catalogSource': 'pinned_non_authoritative',
+              'availability': 'unknown',
+            },
+          ),
+      ]);
+    }
     final hasRemoteCatalog = {
       'aihorde',
       'uncloseai',
@@ -2597,6 +2639,45 @@ class LlmAccountConnectorService {
   /// Refreshes an OAuth credential using the provider's pinned refresh flow.
   /// Returns false for connectors that do not advertise token refresh.
   Future<bool> refreshCredential(
+    LlmAccount suppliedAccount, {
+    CancelToken? cancelToken,
+  }) async {
+    if (cancelToken?.isCancelled ?? false) throw cancelToken!.cancelError!;
+    suppliedAccount = _canonicalAccount(suppliedAccount);
+    final refresh = _credentialRefreshes.putIfAbsent(suppliedAccount.id, () {
+      final shared = _SharedCredentialRefresh();
+      shared.future = _refreshCredential(
+        suppliedAccount,
+        cancelToken: shared.cancelToken,
+      );
+      shared.future.then<void>(
+        (_) => _completeSharedRefresh(suppliedAccount.id, shared),
+        onError: (Object error, StackTrace stackTrace) =>
+            _completeSharedRefresh(suppliedAccount.id, shared),
+      );
+      return shared;
+    });
+    refresh.waiters++;
+    try {
+      if (cancelToken == null) return await refresh.future;
+      return await Future.any<bool>([
+        refresh.future,
+        cancelToken.whenCancel.then<bool>((error) => throw error),
+      ]);
+    } finally {
+      refresh.waiters--;
+      if (!refresh.completed && refresh.waiters == 0) refresh.cancelToken.cancel();
+    }
+  }
+
+  void _completeSharedRefresh(String accountId, _SharedCredentialRefresh shared) {
+    shared.completed = true;
+    if (identical(_credentialRefreshes[accountId], shared)) {
+      _credentialRefreshes.remove(accountId);
+    }
+  }
+
+  Future<bool> _refreshCredential(
     LlmAccount suppliedAccount, {
     CancelToken? cancelToken,
   }) async {
@@ -4511,6 +4592,117 @@ class LlmAccountConnectorService {
     } catch (_) {
       throw const LlmAccountConnectorException();
     }
+  }
+
+  Future<List<LlmUpstreamModel>> _discoverCodexSubscriptionModels(
+    LlmAccount account,
+  ) async {
+    if (account.credentialRef == null) {
+      throw const LlmAccountConnectorException();
+    }
+    var credential = _decodeCredentialBundle(
+      await _readSecureValue(account.credentialRef!) ?? '',
+    );
+    var token = _firstString(credential, const ['access_token', 'accessToken']);
+    final expiresAt = _firstString(credential, const [
+      'expires_at',
+      'expiresAt',
+      'oauth_expires_at',
+    ]);
+    final expiry = expiresAt == null ? null : DateTime.tryParse(expiresAt);
+    if (token == null ||
+        (expiresAt != null &&
+            (expiry == null ||
+                !expiry.isAfter(
+                  DateTime.now().toUtc().add(const Duration(minutes: 1)),
+                )))) {
+      if (!await refreshCredential(account)) {
+        throw const LlmAccountConnectorException();
+      }
+      credential = _decodeCredentialBundle(
+        await _readSecureValue(account.credentialRef!) ?? '',
+      );
+      token = _firstString(credential, const ['access_token', 'accessToken']);
+    }
+    if (token == null) throw const LlmAccountConnectorException();
+    Future<Response<Object?>> fetch() => _dio.getUri<Object?>(
+          Uri.https('api.openai.com', '/v1/models'),
+          options: Options(
+            responseType: ResponseType.json,
+            followRedirects: false,
+            validateStatus: (status) => status != null,
+            headers: {
+              'Authorization': 'Bearer $token',
+            },
+          ),
+        );
+    var response = await fetch();
+    if (response.statusCode == 401 && await refreshCredential(account)) {
+      credential = _decodeCredentialBundle(
+        await _readSecureValue(account.credentialRef!) ?? '',
+      );
+      token = _firstString(credential, const ['access_token', 'accessToken']);
+      if (token == null) throw const LlmAccountConnectorException();
+      response = await fetch();
+    }
+    if ((response.statusCode ?? 0) < 200 ||
+        (response.statusCode ?? 0) >= 300) {
+      throw const LlmAccountConnectorException();
+    }
+    final body = _asJsonMap(response.data);
+    final models = body?['models'];
+    if (models is! List) throw const LlmAccountConnectorException();
+    final discovered = <LlmUpstreamModel>[];
+    for (final entry in models) {
+      if (entry is! Map || entry['visibility'] != 'list') continue;
+      final slug = entry['slug'];
+      final name = entry['display_name'];
+      if (slug is! String || slug.isEmpty || name is! String || name.isEmpty) {
+        continue;
+      }
+      discovered.add(LlmUpstreamModel(
+        id: '${account.id}:siwc:$slug',
+        upstreamModelId: slug,
+        displayName: name,
+        capabilities: const {'chat': true, 'streaming': true},
+        config: const {
+          'catalogSource': 'siwc_account_models',
+          'availability': 'listed',
+        },
+      ));
+    }
+    final configuredByModel = {
+      for (final model in account.models) model.upstreamModelId: model,
+    };
+    final listedIds = discovered.map((model) => model.upstreamModelId).toSet();
+    return List.unmodifiable([
+      for (final model in discovered)
+        if (configuredByModel[model.upstreamModelId] case final configured?)
+          LlmUpstreamModel(
+            id: configured.id,
+            upstreamModelId: model.upstreamModelId,
+            displayName: model.displayName,
+            capabilities: configured.capabilities.isEmpty
+                ? model.capabilities
+                : configured.capabilities,
+            config: {...configured.config, ...model.config},
+          )
+        else
+          model,
+      for (final configured in account.models)
+        if (!listedIds.contains(configured.upstreamModelId))
+          LlmUpstreamModel(
+            id: configured.id,
+            upstreamModelId: configured.upstreamModelId,
+            displayName: configured.displayName,
+            capabilities: configured.capabilities,
+            config: {
+              ...configured.config,
+              'catalogSource': 'siwc_account_cache',
+              'availability': 'unknown',
+            },
+          ),
+    ]);
   }
 
   Future<List<LlmUpstreamModel>> _discoverClineModels(
@@ -8254,6 +8446,13 @@ String _cursorAccessTokenExpiry(String token) {
     // Cursor may return an opaque token; use its one-hour fallback.
   }
   return DateTime.now().toUtc().add(const Duration(hours: 1)).toIso8601String();
+}
+
+class _SharedCredentialRefresh {
+  final CancelToken cancelToken = CancelToken();
+  late final Future<bool> future;
+  int waiters = 0;
+  bool completed = false;
 }
 
 class _LlmTokenRefreshRequest {
