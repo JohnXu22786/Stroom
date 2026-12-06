@@ -67,7 +67,7 @@ void main() {
     expect(LlmConnectorRegistry.find('codex')!.modelCatalog, isNotEmpty);
     expect(requests.single.uri.toString(), 'https://api.openai.com/v1/models');
     expect(requests.single.headers['Authorization'], 'Bearer token-first');
-    expect(requests.single.headers['Chatgpt-Account-Id'], 'acct-first');
+    expect(requests.single.headers, isNot(contains('Chatgpt-Account-Id')));
     expect(models.map((model) => model.upstreamModelId), [
       'gpt-z',
       'gpt-a',
@@ -91,6 +91,23 @@ void main() {
     expect(staticModels, isNotEmpty);
     expect(staticModels.first.config['catalogSource'], 'pinned_non_authoritative');
     expect(staticModels.first.config['availability'], 'unknown');
+    final savedApiModel = const LlmUpstreamModel(
+      id: 'saved-api-model',
+      upstreamModelId: 'custom-codex-api-model',
+      displayName: 'Saved API model',
+      capabilities: {'vision': true},
+      config: {'route': 'preserve'},
+    );
+    final savedApiKeyAccount = await service.saveAccount(
+      _account('codex-api-key-saved', 'codex', authType: 'api_key', models: [
+        savedApiModel,
+      ]),
+      secret: 'api-key-value',
+    );
+    final savedApiModels = await service.discoverModels(savedApiKeyAccount);
+    expect(savedApiModels.single.id, 'saved-api-model');
+    expect(savedApiModels.single.capabilities['vision'], isTrue);
+    expect(savedApiModels.single.config['route'], 'preserve');
   });
 
   test('SIWC failure returns only that account cache as unknown', () async {

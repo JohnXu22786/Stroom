@@ -1987,6 +1987,7 @@ class LlmAccountConnectorService {
       }
     }
     if (account.connectorType == 'codex' && account.authType == 'api_key') {
+      if (account.models.isNotEmpty) return List.unmodifiable(account.models);
       return List.unmodifiable([
         for (final (index, modelId) in connector.modelCatalog.indexed)
           LlmUpstreamModel(
@@ -4624,8 +4625,6 @@ class LlmAccountConnectorService {
       token = _firstString(credential, const ['access_token', 'accessToken']);
     }
     if (token == null) throw const LlmAccountConnectorException();
-    var accountId =
-        _firstString(credential, const ['account_id', 'accountId']);
     Future<Response<Object?>> fetch() => _dio.getUri<Object?>(
           Uri.https('api.openai.com', '/v1/models'),
           options: Options(
@@ -4634,7 +4633,6 @@ class LlmAccountConnectorService {
             validateStatus: (status) => status != null,
             headers: {
               'Authorization': 'Bearer $token',
-              ...?accountId == null ? null : {'Chatgpt-Account-Id': accountId},
             },
           ),
         );
@@ -4644,8 +4642,6 @@ class LlmAccountConnectorService {
         await _readSecureValue(account.credentialRef!) ?? '',
       );
       token = _firstString(credential, const ['access_token', 'accessToken']);
-      accountId =
-          _firstString(credential, const ['account_id', 'accountId']);
       if (token == null) throw const LlmAccountConnectorException();
       response = await fetch();
     }
