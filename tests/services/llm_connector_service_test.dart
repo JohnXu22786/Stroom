@@ -24,6 +24,111 @@ import 'package:stroom/src/ai_gateway/ai_gateway_facade.dart';
 import '../fixtures/vertex_service_account.dart';
 
 void main() {
+  test('SIWC discovery uses the selected account and server order', () async {
+    final requests = <RequestOptions>[];
+    final credentials = _MemoryCredentials();
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: credentials,
+      dio: Dio()
+        ..httpClientAdapter = _FunctionalAdapter((options) async {
+          requests.add(options);
+          return ResponseBody.fromString(
+            jsonEncode({
+              'models': [
+                {'slug': 'gpt-z', 'display_name': 'Zulu', 'visibility': 'list'},
+                {'slug': 'gpt-hidden', 'display_name': 'Hidden', 'visibility': 'hidden'},
+                {'slug': 'gpt-a', 'display_name': 'Alpha', 'visibility': 'list'},
+              ],
+            }),
+            200,
+            headers: const {'content-type': ['application/json']},
+          );
+        }),
+    );
+    final account = await service.saveAccount(
+      _account('siwc-first', 'codex', authType: 'oauth', models: [
+        const LlmUpstreamModel(
+          id: 'saved-model-z',
+          upstreamModelId: 'gpt-z',
+          displayName: 'Saved title',
+          capabilities: {'tools': true},
+        ),
+        const LlmUpstreamModel(
+          id: 'saved-model-old',
+          upstreamModelId: 'gpt-legacy',
+          displayName: 'Legacy selected',
+          capabilities: {'vision': true},
+        ),
+      ]),
+      secret: jsonEncode({'access_token': 'token-first', 'account_id': 'acct-first'}),
+    );
+    final models = await service.discoverModels(account, refreshRemote: true);
+    expect(LlmConnectorRegistry.find('codex')!.modelCatalog, isNotEmpty);
+    expect(requests.single.uri.toString(), 'https://api.openai.com/v1/models');
+    expect(requests.single.headers['Authorization'], 'Bearer token-first');
+    expect(requests.single.headers['Chatgpt-Account-Id'], 'acct-first');
+    expect(models.map((model) => model.upstreamModelId), [
+      'gpt-z',
+      'gpt-a',
+      'gpt-legacy',
+    ]);
+    expect(models.map((model) => model.displayName), [
+      'Zulu',
+      'Alpha',
+      'Legacy selected',
+    ]);
+    expect(models.first.id, 'saved-model-z');
+    expect(models.first.capabilities['tools'], isTrue);
+    expect(models.last.id, 'saved-model-old');
+    expect(models.last.config['availability'], 'unknown');
+
+    final apiKeyAccount = await service.saveAccount(
+      _account('codex-api-key', 'codex', authType: 'api_key'),
+      secret: 'api-key-value',
+    );
+    final staticModels = await service.discoverModels(apiKeyAccount);
+    expect(staticModels, isNotEmpty);
+    expect(staticModels.first.config['catalogSource'], 'pinned_non_authoritative');
+    expect(staticModels.first.config['availability'], 'unknown');
+  });
+
+  test('SIWC failure returns only that account cache as unknown', () async {
+    final credentials = _MemoryCredentials();
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: credentials,
+      dio: Dio()
+        ..httpClientAdapter = _FunctionalAdapter((options) async =>
+            ResponseBody.fromString('{}', 503)),
+    );
+    final cached = LlmUpstreamModel(
+      id: 'account-one:gpt-old',
+      upstreamModelId: 'gpt-old',
+      displayName: 'Previously selected',
+      capabilities: const {'vision': true},
+      config: const {'catalogSource': 'legacy-pinned'},
+    );
+    final first = await service.saveAccount(
+      _account('siwc-one', 'codex', authType: 'oauth', models: [cached]),
+      secret: jsonEncode({'access_token': 'token-one'}),
+    );
+    await service.saveAccount(
+      _account('siwc-two', 'codex', authType: 'oauth', models: [
+        const LlmUpstreamModel(
+          id: 'account-two:gpt-other',
+          upstreamModelId: 'gpt-other',
+          displayName: 'Other account',
+        ),
+      ]),
+      secret: jsonEncode({'access_token': 'token-two'}),
+    );
+    final models = await service.discoverModels(first, refreshRemote: true);
+    expect(models.map((model) => model.upstreamModelId), ['gpt-old']);
+    expect(models.single.config['availability'], 'unknown');
+    expect(models.single.capabilities['vision'], isTrue);
+  });
+
   _registerZedHostedHttpRetryTest();
   test(
     'Amazon Q refresh registers a regional client for token-only imports',
@@ -7035,7 +7140,18 @@ void main() {
           }),
         );
 
-        final didRefresh = await refreshService.refreshCredential(account);
+        final firstRefreshCancel = CancelToken();
+        final firstRefresh = refreshService.refreshCredential(
+          account,
+          cancelToken: firstRefreshCancel,
+        );
+        final secondRefresh = refreshService.refreshCredential(account);
+        firstRefreshCancel.cancel();
+        final firstRefreshResult = expectLater(
+          firstRefresh,
+          throwsA(isA<DioException>()),
+        );
+        final secondRefreshResult = await secondRefresh;
         final refreshed =
             jsonDecode((await refreshService.readCredential(account.id))!)
                 as Map;
@@ -7043,7 +7159,9 @@ void main() {
           preferences.values[LlmAccountMigrationService.accountsPreferenceKey],
         );
 
-        expect(didRefresh, isTrue);
+        await firstRefreshResult;
+        expect(secondRefreshResult, isTrue);
+        expect(captured, isNotNull);
         expect(
           captured?.uri.toString(),
           'https://auth.openai.com/api/accounts/oauth/token',
@@ -7052,6 +7170,16 @@ void main() {
         expect(refreshed['access_token'], 'fresh-access-token');
         expect(refreshed['refresh_token'], 'fresh-refresh-token');
         expect(storedAccounts, isNot(contains('fresh-access-token')));
+        final cancelledRefresh = CancelToken()..cancel();
+        await expectLater(
+          refreshService.refreshCredential(
+            account,
+            cancelToken: cancelledRefresh,
+          ),
+          throwsA(isA<DioException>()),
+        );
+        expect(captured?.uri.toString(),
+            'https://auth.openai.com/api/accounts/oauth/token');
       },
     );
 
