@@ -7206,6 +7206,12 @@
   "assistantSchemaOptionalStringListNoTools": "Optional string list (no tools currently available)",
   "assistantSchemaOptionalString": "Optional string",
   "assistantSchemaString": "String",
-  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool"
-
+  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool",
+  "providerSetupTitle": "Añadir un proveedor de IA",
+  "providerSetupDescription": "Elige una API compatible y añade su endpoint y su clave API si es necesario.",
+  "providerSetupChooseProvider": "Elige un proveedor",
+  "providerSetupSearchProviders": "Buscar proveedores",
+  "providerSetupFilterAll": "Todos",
+  "providerSetupCustomEndpoint": "Endpoint personalizado",
+  "providerSetupNoProviders": "No hay proveedores que coincidan con la búsqueda."
 }

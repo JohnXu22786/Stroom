@@ -6281,7 +6281,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get ttsRangeInvalid =>
-      "أدخل قيمتين رقميتين لكل نطاق، على ألا تتجاوز القيمة الدنيا القيمة العليا.";
+      'أدخل قيمتين رقميتين لكل نطاق، على ألا تتجاوز القيمة الدنيا القيمة العليا.';
 
   @override
   String ttsRangePair(String kind) {
@@ -12273,6 +12273,28 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get providerSetupTitle => 'Add an AI provider';
+
+  @override
+  String get providerSetupDescription =>
+      'Choose a supported API, then enter its endpoint and, if needed, its API key.';
+
+  @override
+  String get providerSetupChooseProvider => 'Choose a provider';
+
+  @override
+  String get providerSetupSearchProviders => 'Search providers';
+
+  @override
+  String get providerSetupFilterAll => 'All';
+
+  @override
+  String get providerSetupCustomEndpoint => 'Custom endpoint';
+
+  @override
+  String get providerSetupNoProviders => 'No providers match your search.';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -18551,7 +18573,7 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get ttsRangeInvalid =>
-      "أدخل قيمتين رقميتين لكل نطاق، على ألا تتجاوز القيمة الدنيا القيمة العليا.";
+      'أدخل قيمتين رقميتين لكل نطاق، على ألا تتجاوز القيمة الدنيا القيمة العليا.';
 
   @override
   String ttsRangePair(String kind) {
@@ -24543,4 +24565,26 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get providerSetupTitle => 'إضافة مزود ذكاء اصطناعي';
+
+  @override
+  String get providerSetupDescription =>
+      'اختر واجهة API مدعومة ثم أدخل نقطة النهاية ومفتاح API عند الحاجة.';
+
+  @override
+  String get providerSetupChooseProvider => 'اختر مزودًا';
+
+  @override
+  String get providerSetupSearchProviders => 'البحث عن مزودين';
+
+  @override
+  String get providerSetupFilterAll => 'الكل';
+
+  @override
+  String get providerSetupCustomEndpoint => 'نقطة نهاية مخصصة';
+
+  @override
+  String get providerSetupNoProviders => 'لا توجد مزودات مطابقة.';
 }

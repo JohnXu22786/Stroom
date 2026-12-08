@@ -5941,7 +5941,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ocrJsonSizePositive => '请求 JSON 大小必须是大于 0 的 MiB 数值。';
 
   @override
-  String get ttsRangeInvalid => "请为每个范围输入数值最小值和最大值，且最小值不能大于最大值。";
+  String get ttsRangeInvalid => '请为每个范围输入数值最小值和最大值，且最小值不能大于最大值。';
 
   @override
   String ttsRangePair(String kind) {
@@ -11514,6 +11514,28 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get assistantSchemaCharacterRangeBool => '100–100000 字符 / bool';
+
+  @override
+  String get providerSetupTitle => 'Add an AI provider';
+
+  @override
+  String get providerSetupDescription =>
+      'Choose a supported API, then enter its endpoint and, if needed, its API key.';
+
+  @override
+  String get providerSetupChooseProvider => 'Choose a provider';
+
+  @override
+  String get providerSetupSearchProviders => 'Search providers';
+
+  @override
+  String get providerSetupFilterAll => 'All';
+
+  @override
+  String get providerSetupCustomEndpoint => 'Custom endpoint';
+
+  @override
+  String get providerSetupNoProviders => 'No providers match your search.';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -17452,7 +17474,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get ocrJsonSizePositive => '请求 JSON 大小必须是大于 0 的 MiB 数值。';
 
   @override
-  String get ttsRangeInvalid => "请为每个范围输入数值最小值和最大值，且最小值不能大于最大值。";
+  String get ttsRangeInvalid => '请为每个范围输入数值最小值和最大值，且最小值不能大于最大值。';
 
   @override
   String ttsRangePair(String kind) {
@@ -23025,4 +23047,25 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get assistantSchemaCharacterRangeBool => '100–100000 字符 / bool';
+
+  @override
+  String get providerSetupTitle => '添加 AI 供应商';
+
+  @override
+  String get providerSetupDescription => '选择受支持的 API，然后填写端点，并在需要时填写 API 密钥。';
+
+  @override
+  String get providerSetupChooseProvider => '选择供应商';
+
+  @override
+  String get providerSetupSearchProviders => '搜索供应商';
+
+  @override
+  String get providerSetupFilterAll => '全部';
+
+  @override
+  String get providerSetupCustomEndpoint => '自定义端点';
+
+  @override
+  String get providerSetupNoProviders => '没有匹配的供应商。';
 }

@@ -6338,7 +6338,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get ttsRangeInvalid =>
-      "Introduce valores numéricos mínimo y máximo para cada rango; el mínimo no puede superar el máximo.";
+      'Introduce valores numéricos mínimo y máximo para cada rango; el mínimo no puede superar el máximo.';
 
   @override
   String ttsRangePair(String kind) {
@@ -12362,6 +12362,28 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get providerSetupTitle => 'Add an AI provider';
+
+  @override
+  String get providerSetupDescription =>
+      'Choose a supported API, then enter its endpoint and, if needed, its API key.';
+
+  @override
+  String get providerSetupChooseProvider => 'Choose a provider';
+
+  @override
+  String get providerSetupSearchProviders => 'Search providers';
+
+  @override
+  String get providerSetupFilterAll => 'All';
+
+  @override
+  String get providerSetupCustomEndpoint => 'Custom endpoint';
+
+  @override
+  String get providerSetupNoProviders => 'No providers match your search.';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -18697,7 +18719,7 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get ttsRangeInvalid =>
-      "Introduce valores numéricos mínimo y máximo para cada rango; el mínimo no puede superar el máximo.";
+      'Introduce valores numéricos mínimo y máximo para cada rango; el mínimo no puede superar el máximo.';
 
   @override
   String ttsRangePair(String kind) {
@@ -24722,4 +24744,27 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get providerSetupTitle => 'Añadir un proveedor de IA';
+
+  @override
+  String get providerSetupDescription =>
+      'Elige una API compatible y añade su endpoint y su clave API si es necesario.';
+
+  @override
+  String get providerSetupChooseProvider => 'Elige un proveedor';
+
+  @override
+  String get providerSetupSearchProviders => 'Buscar proveedores';
+
+  @override
+  String get providerSetupFilterAll => 'Todos';
+
+  @override
+  String get providerSetupCustomEndpoint => 'Endpoint personalizado';
+
+  @override
+  String get providerSetupNoProviders =>
+      'No hay proveedores que coincidan con la búsqueda.';
 }

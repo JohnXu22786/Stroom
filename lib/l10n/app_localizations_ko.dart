@@ -6082,7 +6082,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get ttsRangeInvalid =>
-      "각 범위의 최소값과 최대값을 숫자로 입력하세요. 최소값은 최대값보다 클 수 없습니다.";
+      '각 범위의 최소값과 최대값을 숫자로 입력하세요. 최소값은 최대값보다 클 수 없습니다.';
 
   @override
   String ttsRangePair(String kind) {
@@ -11836,6 +11836,28 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get providerSetupTitle => 'Add an AI provider';
+
+  @override
+  String get providerSetupDescription =>
+      'Choose a supported API, then enter its endpoint and, if needed, its API key.';
+
+  @override
+  String get providerSetupChooseProvider => 'Choose a provider';
+
+  @override
+  String get providerSetupSearchProviders => 'Search providers';
+
+  @override
+  String get providerSetupFilterAll => 'All';
+
+  @override
+  String get providerSetupCustomEndpoint => 'Custom endpoint';
+
+  @override
+  String get providerSetupNoProviders => 'No providers match your search.';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -17915,7 +17937,7 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get ttsRangeInvalid =>
-      "각 범위의 최소값과 최대값을 숫자로 입력하세요. 최소값은 최대값보다 클 수 없습니다.";
+      '각 범위의 최소값과 최대값을 숫자로 입력하세요. 최소값은 최대값보다 클 수 없습니다.';
 
   @override
   String ttsRangePair(String kind) {
@@ -23669,4 +23691,26 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get providerSetupTitle => 'AI 공급자 추가';
+
+  @override
+  String get providerSetupDescription =>
+      '지원되는 API를 선택한 다음 엔드포인트와 필요한 경우 API 키를 입력하세요.';
+
+  @override
+  String get providerSetupChooseProvider => '공급자 선택';
+
+  @override
+  String get providerSetupSearchProviders => '공급자 검색';
+
+  @override
+  String get providerSetupFilterAll => '전체';
+
+  @override
+  String get providerSetupCustomEndpoint => '사용자 지정 엔드포인트';
+
+  @override
+  String get providerSetupNoProviders => '검색 결과가 없습니다.';
 }

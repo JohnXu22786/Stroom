@@ -1461,8 +1461,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one:
-          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -6335,7 +6334,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get ttsRangeInvalid =>
-      "Gib für jeden Bereich zwei Zahlen ein. Der Mindestwert darf nicht größer als der Höchstwert sein.";
+      'Gib für jeden Bereich zwei Zahlen ein. Der Mindestwert darf nicht größer als der Höchstwert sein.';
 
   @override
   String ttsRangePair(String kind) {
@@ -12333,6 +12332,28 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get providerSetupTitle => 'Add an AI provider';
+
+  @override
+  String get providerSetupDescription =>
+      'Choose a supported API, then enter its endpoint and, if needed, its API key.';
+
+  @override
+  String get providerSetupChooseProvider => 'Choose a provider';
+
+  @override
+  String get providerSetupSearchProviders => 'Search providers';
+
+  @override
+  String get providerSetupFilterAll => 'All';
+
+  @override
+  String get providerSetupCustomEndpoint => 'Custom endpoint';
+
+  @override
+  String get providerSetupNoProviders => 'No providers match your search.';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -13791,8 +13812,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one:
-          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -18665,7 +18685,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get ttsRangeInvalid =>
-      "Gib für jeden Bereich zwei Zahlen ein. Der Mindestwert darf nicht größer als der Höchstwert sein.";
+      'Gib für jeden Bereich zwei Zahlen ein. Der Mindestwert darf nicht größer als der Höchstwert sein.';
 
   @override
   String ttsRangePair(String kind) {
@@ -24663,4 +24683,26 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get providerSetupTitle => 'KI-Anbieter hinzufügen';
+
+  @override
+  String get providerSetupDescription =>
+      'Wähle eine unterstützte API und gib Endpunkt sowie bei Bedarf den API-Schlüssel ein.';
+
+  @override
+  String get providerSetupChooseProvider => 'Anbieter auswählen';
+
+  @override
+  String get providerSetupSearchProviders => 'Anbieter suchen';
+
+  @override
+  String get providerSetupFilterAll => 'Alle';
+
+  @override
+  String get providerSetupCustomEndpoint => 'Eigener Endpunkt';
+
+  @override
+  String get providerSetupNoProviders => 'Keine passenden Anbieter gefunden.';
 }

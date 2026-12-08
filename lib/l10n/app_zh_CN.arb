@@ -7206,6 +7206,12 @@
   "assistantSchemaOptionalStringListNoTools": "字符串列表（当前未发现可用工具）",
   "assistantSchemaOptionalString": "字符串，可省略",
   "assistantSchemaString": "字符串",
-  "assistantSchemaCharacterRangeBool": "100–100000 字符 / bool"
-
+  "assistantSchemaCharacterRangeBool": "100–100000 字符 / bool",
+  "providerSetupTitle": "添加 AI 供应商",
+  "providerSetupDescription": "选择受支持的 API，然后填写端点，并在需要时填写 API 密钥。",
+  "providerSetupChooseProvider": "选择供应商",
+  "providerSetupSearchProviders": "搜索供应商",
+  "providerSetupFilterAll": "全部",
+  "providerSetupCustomEndpoint": "自定义端点",
+  "providerSetupNoProviders": "没有匹配的供应商。"
 }

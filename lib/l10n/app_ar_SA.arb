@@ -7206,6 +7206,12 @@
   "assistantSchemaOptionalStringListNoTools": "Optional string list (no tools currently available)",
   "assistantSchemaOptionalString": "Optional string",
   "assistantSchemaString": "String",
-  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool"
-
+  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool",
+  "providerSetupTitle": "إضافة مزود ذكاء اصطناعي",
+  "providerSetupDescription": "اختر واجهة API مدعومة ثم أدخل نقطة النهاية ومفتاح API عند الحاجة.",
+  "providerSetupChooseProvider": "اختر مزودًا",
+  "providerSetupSearchProviders": "البحث عن مزودين",
+  "providerSetupFilterAll": "الكل",
+  "providerSetupCustomEndpoint": "نقطة نهاية مخصصة",
+  "providerSetupNoProviders": "لا توجد مزودات مطابقة."
 }

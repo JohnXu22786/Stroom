@@ -1,0 +1,263 @@
+// ignore_for_file: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stroom/l10n/app_localizations.dart';
+import 'package:stroom/pages/provider_config_detail_page.dart';
+import 'package:stroom/pages/provider_connection_setup.dart';
+import 'package:stroom/providers/provider_config.dart';
+
+class _ProviderEntriesNotifier extends ProviderEntriesNotifier {
+  _ProviderEntriesNotifier() {
+    state = ProviderEntriesState(
+      entries: [
+        ProviderEntry(id: 'llm', type: 'llm', name: 'LLM', configs: const []),
+      ],
+    );
+  }
+
+  @override
+  Future<void> update(
+    String id,
+    ProviderEntry updated, {
+    bool requirePersistence = false,
+  }) async {
+    state = ProviderEntriesState(
+      entries: [
+        for (final entry in state.entries) entry.id == id ? updated : entry,
+      ],
+    );
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'catalog search and protocol filters handle matching and no results',
+    () {
+      expect(
+        filterProviderConnectionPresets(
+          'openai',
+          ProviderEndpointFilter.all,
+        ).map((preset) => preset.id),
+        containsAll(['openai', 'openai_responses']),
+      );
+      expect(
+        filterProviderConnectionPresets(
+          '',
+          ProviderEndpointFilter.anthropic,
+        ).map((preset) => preset.id),
+        ['anthropic'],
+      );
+      expect(
+        filterProviderConnectionPresets(
+          '',
+          ProviderEndpointFilter.openAi,
+        ).map((preset) => preset.id),
+        ['openai'],
+      );
+      expect(
+        filterProviderConnectionPresets(
+          'not-a-provider',
+          ProviderEndpointFilter.all,
+        ),
+        isEmpty,
+      );
+    },
+  );
+
+  testWidgets(
+    'selected preset saves editable endpoint and API key then opens model list',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            providerEntriesProvider.overrideWith(
+              (ref) => _ProviderEntriesNotifier(),
+            ),
+          ],
+          child: MaterialApp(
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: const ProviderConfigDetailPage(
+              entryId: 'llm',
+              configIndex: -1,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('provider_preset_openai')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('provider_setup_api_key')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('provider_setup_endpoint')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('provider_setup_endpoint_type')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('provider_setup_selected_summary')),
+        findsOneWidget,
+      );
+
+      await tester.enterText(
+        find.byKey(const ValueKey('provider_setup_api_key')),
+        'old-provider-key',
+      );
+      tester.testTextInput.hide();
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('provider_setup_change_provider')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('provider_preset_anthropic')));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(
+              find.byKey(const ValueKey('provider_setup_api_key')),
+            )
+            .controller!
+            .text,
+        isEmpty,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('provider_setup_change_provider')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('provider_preset_openai')));
+      await tester.pumpAndSettle();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('provider_picker_search')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('provider_setup_api_key')),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const ValueKey('provider_preset_openai')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('provider_setup_api_key')),
+        'test-key',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('provider_setup_endpoint')),
+        'not a URL',
+      );
+      tester.testTextInput.hide();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('provider_setup_save')));
+      await tester.pumpAndSettle();
+      final endpointField = tester.widget<TextField>(
+        find.byKey(const ValueKey('provider_setup_endpoint')),
+      );
+      expect(
+        endpointField.decoration!.errorText,
+        'Enter the full API endpoint URL',
+      );
+
+      await tester.enterText(
+        find.byKey(const ValueKey('provider_setup_endpoint')),
+        'https://gateway.example/v1',
+      );
+      await tester.tap(find.byKey(const ValueKey('provider_setup_save')));
+      await tester.pumpAndSettle();
+
+      final state = ProviderScope.containerOf(
+        tester.element(find.byType(ProviderConfigDetailPage)),
+      ).read(providerEntriesProvider);
+      final saved = state.entries.single.configs.single;
+      expect(saved.providerName, 'OpenAI');
+      expect(saved.endpointType, 'openai');
+      expect(saved.host, 'https://gateway.example/v1');
+      expect(saved.key, 'test-key');
+      expect(find.byType(ProviderConfigDetailPage), findsOneWidget);
+      expect(find.byKey(const ValueKey('provider_setup_save')), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'setup remains usable at narrow width and large text in both themes',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      for (final brightness in [Brightness.light, Brightness.dark]) {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              providerEntriesProvider.overrideWith(
+                (ref) => _ProviderEntriesNotifier(),
+              ),
+            ],
+            child: MaterialApp(
+              theme: ThemeData(
+                colorScheme: ColorScheme.fromSeed(
+                  seedColor: Colors.indigo,
+                  brightness: brightness,
+                ),
+              ),
+              supportedLocales: AppLocalizations.supportedLocales,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(1.7)),
+                child: child!,
+              ),
+              home: const ProviderConfigDetailPage(
+                entryId: 'llm',
+                configIndex: -1,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('provider_picker_search')),
+          findsOneWidget,
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('provider_picker_search')),
+          'no-match',
+        );
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pumpAndSettle();
+        expect(find.text('No providers match your search.'), findsOneWidget);
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('provider_picker_clear')),
+        );
+        await tester.tap(find.byKey(const ValueKey('provider_picker_clear')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const ValueKey('provider_picker_search')),
+          'Anthropic',
+        );
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pumpAndSettle();
+        final preset = find.byKey(const ValueKey('provider_preset_anthropic'));
+        expect(preset, findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+}

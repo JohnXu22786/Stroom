@@ -6082,7 +6082,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ocrJsonSizePositive => 'リクエストの JSON サイズは正の MiB 値である必要があります。';
 
   @override
-  String get ttsRangeInvalid => "各範囲に数値の最小値と最大値を入力してください。最小値は最大値を超えられません。";
+  String get ttsRangeInvalid => '各範囲に数値の最小値と最大値を入力してください。最小値は最大値を超えられません。';
 
   @override
   String ttsRangePair(String kind) {
@@ -11844,6 +11844,28 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get providerSetupTitle => 'Add an AI provider';
+
+  @override
+  String get providerSetupDescription =>
+      'Choose a supported API, then enter its endpoint and, if needed, its API key.';
+
+  @override
+  String get providerSetupChooseProvider => 'Choose a provider';
+
+  @override
+  String get providerSetupSearchProviders => 'Search providers';
+
+  @override
+  String get providerSetupFilterAll => 'All';
+
+  @override
+  String get providerSetupCustomEndpoint => 'Custom endpoint';
+
+  @override
+  String get providerSetupNoProviders => 'No providers match your search.';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -17923,7 +17945,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get ocrJsonSizePositive => 'リクエストの JSON サイズは正の MiB 値である必要があります。';
 
   @override
-  String get ttsRangeInvalid => "各範囲に数値の最小値と最大値を入力してください。最小値は最大値を超えられません。";
+  String get ttsRangeInvalid => '各範囲に数値の最小値と最大値を入力してください。最小値は最大値を超えられません。';
 
   @override
   String ttsRangePair(String kind) {
@@ -23685,4 +23707,26 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get providerSetupTitle => 'AI プロバイダーを追加';
+
+  @override
+  String get providerSetupDescription =>
+      '対応する API を選び、エンドポイントと必要に応じて API キーを入力します。';
+
+  @override
+  String get providerSetupChooseProvider => 'プロバイダーを選択';
+
+  @override
+  String get providerSetupSearchProviders => 'プロバイダーを検索';
+
+  @override
+  String get providerSetupFilterAll => 'すべて';
+
+  @override
+  String get providerSetupCustomEndpoint => 'カスタムエンドポイント';
+
+  @override
+  String get providerSetupNoProviders => '一致するプロバイダーはありません。';
 }

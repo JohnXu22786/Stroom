@@ -6313,7 +6313,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get ttsRangeInvalid =>
-      "Insira valores numéricos mínimo e máximo para cada intervalo; o mínimo não pode ser maior que o máximo.";
+      'Insira valores numéricos mínimo e máximo para cada intervalo; o mínimo não pode ser maior que o máximo.';
 
   @override
   String ttsRangePair(String kind) {
@@ -12328,6 +12328,28 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get providerSetupTitle => 'Add an AI provider';
+
+  @override
+  String get providerSetupDescription =>
+      'Choose a supported API, then enter its endpoint and, if needed, its API key.';
+
+  @override
+  String get providerSetupChooseProvider => 'Choose a provider';
+
+  @override
+  String get providerSetupSearchProviders => 'Search providers';
+
+  @override
+  String get providerSetupFilterAll => 'All';
+
+  @override
+  String get providerSetupCustomEndpoint => 'Custom endpoint';
+
+  @override
+  String get providerSetupNoProviders => 'No providers match your search.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -18638,7 +18660,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get ttsRangeInvalid =>
-      "Insira valores numéricos mínimo e máximo para cada intervalo; o mínimo não pode ser maior que o máximo.";
+      'Insira valores numéricos mínimo e máximo para cada intervalo; o mínimo não pode ser maior que o máximo.';
 
   @override
   String ttsRangePair(String kind) {
@@ -24654,4 +24676,26 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get providerSetupTitle => 'Adicionar provedor de IA';
+
+  @override
+  String get providerSetupDescription =>
+      'Escolha uma API compatível e informe o endpoint e, se necessário, a chave de API.';
+
+  @override
+  String get providerSetupChooseProvider => 'Escolha um provedor';
+
+  @override
+  String get providerSetupSearchProviders => 'Buscar provedores';
+
+  @override
+  String get providerSetupFilterAll => 'Todos';
+
+  @override
+  String get providerSetupCustomEndpoint => 'Endpoint personalizado';
+
+  @override
+  String get providerSetupNoProviders => 'Nenhum provedor corresponde à busca.';
 }

@@ -610,14 +610,14 @@ void main() {
       expect(savedConfig.typeConfig['fallbackMethod'], 'specific');
     });
 
-    testWidgets('opens settings panel auto for new config with 3 TextFields', (
+    testWidgets('opens the provider picker automatically for a new LLM config', (
       tester,
     ) async {
       await tester.pumpDetailPage(configIndex: -1);
       await tester.pumpAndSettle();
 
-      // Settings panel opened with TextFields for provider name, host, key
-      expect(find.byType(TextField), findsNWidgets(3));
+      expect(find.byKey(const ValueKey('provider_picker_search')), findsOneWidget);
+      expect(find.byKey(const ValueKey('provider_setup_api_key')), findsNothing);
     });
 
     testWidgets('new LLM config keeps the selected Anthropic endpoint type', (
@@ -626,23 +626,15 @@ void main() {
       await tester.pumpDetailPage(configIndex: -1);
       await tester.pumpAndSettle();
 
-      final endpointDropdown = find.byType(DropdownButtonFormField<String>);
-      expect(endpointDropdown, findsOneWidget);
-      await tester.tap(endpointDropdown);
+      await tester.tap(find.byKey(const ValueKey('provider_preset_anthropic')));
       await tester.pumpAndSettle();
 
-      final pageContext = tester.element(find.byType(ProviderConfigDetailPage));
-      final anthropicLabel =
-          AppLocalizations.of(pageContext)!.providerEndpointAnthropic;
-      await tester.tap(find.text(anthropicLabel).last);
-      await tester.pumpAndSettle();
-
-      await tester.enterText(find.byType(TextField).at(0), 'AnthropicProvider');
+      await tester.enterText(find.byKey(const ValueKey('provider_setup_name')), 'AnthropicProvider');
       await tester.enterText(
-        find.byType(TextField).at(1),
+        find.byKey(const ValueKey('provider_setup_endpoint')),
         'https://api.anthropic.test',
       );
-      await tester.enterText(find.byType(TextField).at(2), 'test-key');
+      await tester.enterText(find.byKey(const ValueKey('provider_setup_api_key')), 'test-key');
       await tester.tap(find.text('保存'));
       await tester.pumpAndSettle();
 
@@ -664,16 +656,18 @@ void main() {
       await tester.pumpDetailPage(configIndex: -1);
       await tester.pumpAndSettle();
 
-      // Settings panel auto-opened with the provider fields
-      expect(find.byType(TextField), findsNWidgets(3));
+      expect(find.byKey(const ValueKey('provider_picker_search')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('provider_preset_custom')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('provider_setup_endpoint_type')), findsOneWidget);
 
       // Fill in the required provider info
-      await tester.enterText(find.byType(TextField).at(0), 'NewProvider');
+      await tester.enterText(find.byKey(const ValueKey('provider_setup_name')), 'NewProvider');
       await tester.enterText(
-        find.byType(TextField).at(1),
+        find.byKey(const ValueKey('provider_setup_endpoint')),
         'https://api.new.com',
       );
-      await tester.enterText(find.byType(TextField).at(2), 'new-key');
+      await tester.enterText(find.byKey(const ValueKey('provider_setup_api_key')), 'new-key');
 
       // Save the new provider
       await tester.tap(find.text('保存'));
@@ -695,6 +689,7 @@ void main() {
       expect(state.entries.single.configs.first.providerName, 'NewProvider');
       expect(state.entries.single.configs.first.host, 'https://api.new.com');
       expect(state.entries.single.configs.first.key, 'new-key');
+      expect(state.entries.single.configs.first.endpointType, 'openai');
     });
 
     testWidgets(
@@ -706,13 +701,15 @@ void main() {
       await tester.pumpDetailPage(configIndex: -1);
       await tester.pumpAndSettle();
 
-      expect(find.byType(TextField), findsNWidgets(3));
-      await tester.enterText(find.byType(TextField).at(0), 'NewProvider');
+      expect(find.byKey(const ValueKey('provider_picker_search')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('provider_preset_custom')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('provider_setup_name')), 'NewProvider');
       await tester.enterText(
-        find.byType(TextField).at(1),
+        find.byKey(const ValueKey('provider_setup_endpoint')),
         'https://api.new.com',
       );
-      await tester.enterText(find.byType(TextField).at(2), 'new-key');
+      await tester.enterText(find.byKey(const ValueKey('provider_setup_api_key')), 'new-key');
       await tester.tap(find.text('保存'));
       await tester.pumpAndSettle();
 
