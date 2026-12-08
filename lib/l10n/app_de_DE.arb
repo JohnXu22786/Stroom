@@ -8801,5 +8801,15 @@
   "llmAccountCapabilityAudio": "Audio",
   "llmAccountCapabilityStreaming": "Streaming",
   "llmAccountCapabilityTextOnly": "Nur Text",
-  "llmAccountUiSupportedProtocols": "Unterstützte Protokolle"
+  "llmAccountUiSupportedProtocols": "Unterstützte Protokolle",
+  "providerSetupTitle": "KI-Anbieter hinzufügen",
+  "providerSetupDescription": "Wähle eine unterstützte API und gib Endpunkt sowie bei Bedarf den API-Schlüssel ein.",
+  "providerSetupChooseProvider": "Anbieter auswählen",
+  "providerSetupSearchProviders": "Anbieter suchen",
+  "providerSetupFilterAll": "Alle",
+  "providerSetupCustomEndpoint": "Eigener Endpunkt",
+  "providerSetupNoProviders": "Keine passenden Anbieter gefunden.",
+  "providerSetupFilterOpenAi": "OpenAI Chat",
+  "providerSetupFilterAnthropic": "Anthropic Messages",
+  "providerSetupFilterResponses": "Responses API"
 }

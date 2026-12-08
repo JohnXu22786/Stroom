@@ -8812,5 +8812,15 @@
   "llmAccountCapabilityAudio": "音频",
   "llmAccountCapabilityStreaming": "流式输出",
   "llmAccountCapabilityTextOnly": "仅文本",
-  "llmAccountUiSupportedProtocols": "支持的协议"
+  "llmAccountUiSupportedProtocols": "支持的协议",
+  "providerSetupTitle": "添加 AI 供应商",
+  "providerSetupDescription": "选择受支持的 API，然后填写端点，并在需要时填写 API 密钥。",
+  "providerSetupChooseProvider": "选择供应商",
+  "providerSetupSearchProviders": "搜索供应商",
+  "providerSetupFilterAll": "全部",
+  "providerSetupCustomEndpoint": "自定义端点",
+  "providerSetupNoProviders": "没有匹配的供应商。",
+  "providerSetupFilterOpenAi": "OpenAI Chat",
+  "providerSetupFilterAnthropic": "Anthropic 消息",
+  "providerSetupFilterResponses": "Responses API"
 }

@@ -8812,5 +8812,15 @@
   "llmAccountCapabilityAudio": "Audio",
   "llmAccountCapabilityStreaming": "Streaming",
   "llmAccountCapabilityTextOnly": "Text only",
-  "llmAccountUiSupportedProtocols": "Supported protocols"
+  "llmAccountUiSupportedProtocols": "Supported protocols",
+  "providerSetupTitle": "Add an AI provider",
+  "providerSetupDescription": "Choose a supported API, then enter its endpoint and, if needed, its API key.",
+  "providerSetupChooseProvider": "Choose a provider",
+  "providerSetupSearchProviders": "Search providers",
+  "providerSetupFilterAll": "All",
+  "providerSetupCustomEndpoint": "Custom endpoint",
+  "providerSetupNoProviders": "No providers match your search.",
+  "providerSetupFilterOpenAi": "OpenAI Chat",
+  "providerSetupFilterAnthropic": "Anthropic Messages",
+  "providerSetupFilterResponses": "Responses API"
 }

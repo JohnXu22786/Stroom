@@ -1461,8 +1461,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one:
-          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -14096,6 +14095,37 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get llmAccountUiSupportedProtocols => 'Unterstützte Protokolle';
+
+  @override
+  String get providerSetupTitle => 'KI-Anbieter hinzufügen';
+
+  @override
+  String get providerSetupDescription =>
+      'Wähle eine unterstützte API und gib Endpunkt sowie bei Bedarf den API-Schlüssel ein.';
+
+  @override
+  String get providerSetupChooseProvider => 'Anbieter auswählen';
+
+  @override
+  String get providerSetupSearchProviders => 'Anbieter suchen';
+
+  @override
+  String get providerSetupFilterAll => 'Alle';
+
+  @override
+  String get providerSetupCustomEndpoint => 'Eigener Endpunkt';
+
+  @override
+  String get providerSetupNoProviders => 'Keine passenden Anbieter gefunden.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Anthropic Messages';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -15554,8 +15584,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one:
-          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -28177,4 +28206,35 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get llmAccountUiSupportedProtocols => 'Unterstützte Protokolle';
+
+  @override
+  String get providerSetupTitle => 'KI-Anbieter hinzufügen';
+
+  @override
+  String get providerSetupDescription =>
+      'Wähle eine unterstützte API und gib Endpunkt sowie bei Bedarf den API-Schlüssel ein.';
+
+  @override
+  String get providerSetupChooseProvider => 'Anbieter auswählen';
+
+  @override
+  String get providerSetupSearchProviders => 'Anbieter suchen';
+
+  @override
+  String get providerSetupFilterAll => 'Alle';
+
+  @override
+  String get providerSetupCustomEndpoint => 'Eigener Endpunkt';
+
+  @override
+  String get providerSetupNoProviders => 'Keine passenden Anbieter gefunden.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Anthropic Messages';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
 }

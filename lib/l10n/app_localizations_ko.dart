@@ -13481,6 +13481,37 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get llmAccountUiSupportedProtocols => '지원 프로토콜';
+
+  @override
+  String get providerSetupTitle => 'AI 공급자 추가';
+
+  @override
+  String get providerSetupDescription =>
+      '지원되는 API를 선택한 다음 엔드포인트와 필요한 경우 API 키를 입력하세요.';
+
+  @override
+  String get providerSetupChooseProvider => '공급자 선택';
+
+  @override
+  String get providerSetupSearchProviders => '공급자 검색';
+
+  @override
+  String get providerSetupFilterAll => '전체';
+
+  @override
+  String get providerSetupCustomEndpoint => '사용자 지정 엔드포인트';
+
+  @override
+  String get providerSetupNoProviders => '검색 결과가 없습니다.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Anthropic 메시지';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -26947,4 +26978,35 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get llmAccountUiSupportedProtocols => '지원 프로토콜';
+
+  @override
+  String get providerSetupTitle => 'AI 공급자 추가';
+
+  @override
+  String get providerSetupDescription =>
+      '지원되는 API를 선택한 다음 엔드포인트와 필요한 경우 API 키를 입력하세요.';
+
+  @override
+  String get providerSetupChooseProvider => '공급자 선택';
+
+  @override
+  String get providerSetupSearchProviders => '공급자 검색';
+
+  @override
+  String get providerSetupFilterAll => '전체';
+
+  @override
+  String get providerSetupCustomEndpoint => '사용자 지정 엔드포인트';
+
+  @override
+  String get providerSetupNoProviders => '검색 결과가 없습니다.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Anthropic 메시지';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
 }

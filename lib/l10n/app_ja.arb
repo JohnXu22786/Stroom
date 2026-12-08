@@ -8801,5 +8801,15 @@
   "llmAccountCapabilityAudio": "音声",
   "llmAccountCapabilityStreaming": "ストリーミング",
   "llmAccountCapabilityTextOnly": "テキストのみ",
-  "llmAccountUiSupportedProtocols": "対応プロトコル"
+  "llmAccountUiSupportedProtocols": "対応プロトコル",
+  "providerSetupTitle": "AI プロバイダーを追加",
+  "providerSetupDescription": "対応する API を選び、エンドポイントと必要に応じて API キーを入力します。",
+  "providerSetupChooseProvider": "プロバイダーを選択",
+  "providerSetupSearchProviders": "プロバイダーを検索",
+  "providerSetupFilterAll": "すべて",
+  "providerSetupCustomEndpoint": "カスタムエンドポイント",
+  "providerSetupNoProviders": "一致するプロバイダーはありません。",
+  "providerSetupFilterOpenAi": "OpenAI Chat",
+  "providerSetupFilterAnthropic": "Anthropic Messages",
+  "providerSetupFilterResponses": "Responses API"
 }

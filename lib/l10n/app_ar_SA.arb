@@ -8801,5 +8801,15 @@
   "llmAccountCapabilityAudio": "الصوت",
   "llmAccountCapabilityStreaming": "البث المباشر",
   "llmAccountCapabilityTextOnly": "نص فقط",
-  "llmAccountUiSupportedProtocols": "البروتوكولات المدعومة"
+  "llmAccountUiSupportedProtocols": "البروتوكولات المدعومة",
+  "providerSetupTitle": "إضافة مزود ذكاء اصطناعي",
+  "providerSetupDescription": "اختر واجهة API مدعومة ثم أدخل نقطة النهاية ومفتاح API عند الحاجة.",
+  "providerSetupChooseProvider": "اختر مزودًا",
+  "providerSetupSearchProviders": "البحث عن مزودين",
+  "providerSetupFilterAll": "الكل",
+  "providerSetupCustomEndpoint": "نقطة نهاية مخصصة",
+  "providerSetupNoProviders": "لا توجد مزودات مطابقة.",
+  "providerSetupFilterOpenAi": "OpenAI Chat",
+  "providerSetupFilterAnthropic": "رسائل Anthropic",
+  "providerSetupFilterResponses": "Responses API"
 }

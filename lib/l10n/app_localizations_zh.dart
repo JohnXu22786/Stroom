@@ -13091,6 +13091,36 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get llmAccountUiSupportedProtocols => '支持的协议';
+
+  @override
+  String get providerSetupTitle => '添加 AI 供应商';
+
+  @override
+  String get providerSetupDescription => '选择受支持的 API，然后填写端点，并在需要时填写 API 密钥。';
+
+  @override
+  String get providerSetupChooseProvider => '选择供应商';
+
+  @override
+  String get providerSetupSearchProviders => '搜索供应商';
+
+  @override
+  String get providerSetupFilterAll => '全部';
+
+  @override
+  String get providerSetupCustomEndpoint => '自定义端点';
+
+  @override
+  String get providerSetupNoProviders => '没有匹配的供应商。';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Anthropic 消息';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -26179,4 +26209,34 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get llmAccountUiSupportedProtocols => '支持的协议';
+
+  @override
+  String get providerSetupTitle => '添加 AI 供应商';
+
+  @override
+  String get providerSetupDescription => '选择受支持的 API，然后填写端点，并在需要时填写 API 密钥。';
+
+  @override
+  String get providerSetupChooseProvider => '选择供应商';
+
+  @override
+  String get providerSetupSearchProviders => '搜索供应商';
+
+  @override
+  String get providerSetupFilterAll => '全部';
+
+  @override
+  String get providerSetupCustomEndpoint => '自定义端点';
+
+  @override
+  String get providerSetupNoProviders => '没有匹配的供应商。';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Anthropic 消息';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
 }

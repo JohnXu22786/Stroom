@@ -13506,6 +13506,37 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get llmAccountUiSupportedProtocols => '対応プロトコル';
+
+  @override
+  String get providerSetupTitle => 'AI プロバイダーを追加';
+
+  @override
+  String get providerSetupDescription =>
+      '対応する API を選び、エンドポイントと必要に応じて API キーを入力します。';
+
+  @override
+  String get providerSetupChooseProvider => 'プロバイダーを選択';
+
+  @override
+  String get providerSetupSearchProviders => 'プロバイダーを検索';
+
+  @override
+  String get providerSetupFilterAll => 'すべて';
+
+  @override
+  String get providerSetupCustomEndpoint => 'カスタムエンドポイント';
+
+  @override
+  String get providerSetupNoProviders => '一致するプロバイダーはありません。';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Anthropic Messages';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -26997,4 +27028,35 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get llmAccountUiSupportedProtocols => '対応プロトコル';
+
+  @override
+  String get providerSetupTitle => 'AI プロバイダーを追加';
+
+  @override
+  String get providerSetupDescription =>
+      '対応する API を選び、エンドポイントと必要に応じて API キーを入力します。';
+
+  @override
+  String get providerSetupChooseProvider => 'プロバイダーを選択';
+
+  @override
+  String get providerSetupSearchProviders => 'プロバイダーを検索';
+
+  @override
+  String get providerSetupFilterAll => 'すべて';
+
+  @override
+  String get providerSetupCustomEndpoint => 'カスタムエンドポイント';
+
+  @override
+  String get providerSetupNoProviders => '一致するプロバイダーはありません。';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Anthropic Messages';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
 }
