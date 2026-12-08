@@ -7206,6 +7206,12 @@
   "assistantSchemaOptionalStringListNoTools": "Optional string list (no tools currently available)",
   "assistantSchemaOptionalString": "Optional string",
   "assistantSchemaString": "String",
-  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool"
-
+  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool",
+  "providerSetupTitle": "Add an AI provider",
+  "providerSetupDescription": "Choose a supported API, then enter its endpoint and, if needed, its API key.",
+  "providerSetupChooseProvider": "Choose a provider",
+  "providerSetupSearchProviders": "Search providers",
+  "providerSetupFilterAll": "All",
+  "providerSetupCustomEndpoint": "Custom endpoint",
+  "providerSetupNoProviders": "No providers match your search."
 }
