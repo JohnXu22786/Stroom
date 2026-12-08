@@ -1494,7 +1494,13 @@ class TaskFlowExecutionService {
           bgNotifier: _ref.read(backgroundTasksProvider.notifier),
           taskListNotifier: _ref.read(taskListProvider.notifier),
           providerEntries: providerEntries,
-          inputDurationSec: input.durationSec,
+          inputDurationSec:
+              input.hasDurationSecOverride ? 0 : input.durationSec,
+          catCatchDurationOverride: input.hasDurationSecOverride
+              ? input.durationSec
+              : input.durationSec > 0
+                  ? input.durationSec
+                  : null,
           nextInputType: nextInputType,
           temporaryOutput: temporaryOutput,
           onCatCatchTaskCreated: (taskId) async {
@@ -1626,6 +1632,65 @@ class TaskFlowExecutionService {
     return FlowPayload.collection(outputs, type: outputs.first.type);
   }
 
+  List<FlowRunInput> _parseMiddleCatCatchInputs(
+    String value,
+    BlockTypeDefinition def,
+  ) {
+    final inputs = <FlowRunInput>[];
+    final lines = value.split(RegExp(r'\r\n|\n|\r'));
+    BlockExecutionException invalid(int line, String reason) =>
+        BlockExecutionException(
+          '第 $line 行：$reason',
+          blockType: def.typeKey.name,
+          blockTitle: def.label,
+        );
+
+    for (var index = 0; index < lines.length; index++) {
+      final rawLine = lines[index];
+      if (rawLine.trim().isEmpty) continue;
+      // Trim surrounding spaces while preserving tab delimiters so an empty
+      // duration column remains invalid instead of collapsing into a URL.
+      final line = rawLine.replaceAll(RegExp(r'^ +| +$'), '');
+      final columns = line.split('\t');
+      if (columns.length > 2) {
+        throw invalid(index + 1, '每行只能包含 URL 和可选的 durationSec');
+      }
+      final url = columns.first;
+      if (url.isEmpty || RegExp(r'\s').hasMatch(url)) {
+        throw invalid(index + 1, '请输入有效的 HTTP 或 HTTPS URL');
+      }
+      final uri = Uri.tryParse(url);
+      if (uri == null ||
+          !const {'http', 'https'}.contains(uri.scheme.toLowerCase()) ||
+          uri.host.isEmpty) {
+        throw invalid(index + 1, '请输入包含主机名的 HTTP 或 HTTPS URL');
+      }
+
+      var durationSec = 0;
+      if (columns.length == 2) {
+        final match = RegExp(r'^durationSec=(\d+)$').firstMatch(columns[1]);
+        if (match == null) {
+          throw invalid(index + 1, '时长格式应为 durationSec=非负整数');
+        }
+        final parsed = int.tryParse(match.group(1)!);
+        if (parsed == null) {
+          throw invalid(index + 1, '时长必须是非负整数');
+        }
+        durationSec = parsed;
+      }
+      inputs.add(
+        FlowRunInput(
+          text: url,
+          durationSec: durationSec,
+          hasDurationSecOverride: columns.length == 2,
+          sourceIndex: index,
+        ),
+      );
+    }
+    if (inputs.isEmpty) throw invalid(1, '未提供 URL');
+    return inputs;
+  }
+
   Future<bool> _clearTemporaryTaskFileReference(FlowSubTask step) async {
     for (final taskId in step.temporaryFileReferenceTaskIdsToClear) {
       final cleared = switch (step.subTaskType) {
@@ -1754,6 +1819,29 @@ class TaskFlowExecutionService {
             }
           } else if (runner != null) {
             result = await runner(block, current, id, step);
+          } else if (block.typeKey == BlockType.catcatch &&
+              i > 0 &&
+              current.type == IOType.text) {
+            try {
+              result = await _executeInitialCatCatchCollection(
+                executionId: id,
+                block: block,
+                step: step,
+                notifier: _notifier,
+                catcatchNotifier: _ref.read(catcatchTasksProvider.notifier),
+                providerEntries: snapshot.resolveProviders(
+                  _ref.read(providerEntriesProvider),
+                  blocks: [block],
+                ),
+                nextInputType: i + 1 < flow.blocks.length
+                    ? flow.blocks[i + 1].getDefinition()?.inputType
+                    : null,
+                temporaryOutput: temporaryOutput,
+                inputs: _parseMiddleCatCatchInputs(current.text, def),
+              );
+            } finally {
+              _stopActions.remove(id);
+            }
           } else {
             result = await _executeBlock(
               def,
@@ -2005,11 +2093,165 @@ class TaskFlowExecutionService {
     required TaskListNotifier taskListNotifier,
     required ProviderEntriesState providerEntries,
     int inputDurationSec = 0,
+    int? catCatchDurationOverride,
     IOType? nextInputType,
     bool temporaryOutput = false,
     Future<void> Function(String taskId)? onCatCatchTaskCreated,
   }) async {
-    if (!def.acceptsInput(input.type)) {
+    final collectionItems = input.items;
+    if (collectionItems != null) {
+      if (collectionItems.isEmpty) {
+        throw BlockExecutionException(
+          '上一步没有可处理的集合结果',
+          blockType: def.typeKey.name,
+          blockTitle: def.label,
+        );
+      }
+      for (var index = 0; index < collectionItems.length; index++) {
+        final item = collectionItems[index];
+        if (!def.acceptsInput(item.type)) {
+          throw BlockExecutionException(
+            '第 ${index + 1} 项输出为${item.type.label}，「${def.label}」不支持此输入类型',
+            blockType: def.typeKey.name,
+            blockTitle: def.label,
+          );
+        }
+      }
+      // Chat receives one ordered collection and makes one assistant call.
+      // Other compatible blocks map over each item and persist item results,
+      // so retry can reuse successes and rerun only failed items.
+      if (def.typeKey != BlockType.chat) {
+        final outputs = <FlowPayload>[];
+        final errors = <String>[];
+        for (var index = 0; index < collectionItems.length; index++) {
+          final child = collectionItems[index];
+          final existing = _execution(execId)
+              ?.subTasks
+              .where((step) => step.id == flowSubTask.id)
+              .firstOrNull
+              ?.childOperations
+              .where((operation) => operation.sourceIndex == index)
+              .firstOrNull;
+          if (existing?.outcome == FlowStepOutcome.succeeded &&
+              existing?.result != null) {
+            outputs.add(existing!.result!);
+            continue;
+          }
+
+          final operation = FlowChildOperation(
+            sourceIndex: index,
+            input: child.value,
+            durationSec: 0,
+            taskId: existing?.taskId,
+            outcome: FlowStepOutcome.running,
+          );
+          if (!await execNotifier.updateChildOperation(
+            execId,
+            flowSubTask.id,
+            operation,
+          )) {
+            throw const TaskFlowPersistenceException('无法保存集合子项启动状态');
+          }
+          execNotifier.updateSubTaskStatus(
+            execId,
+            flowSubTask.id,
+            TaskStatus.running,
+          );
+
+          try {
+            var output = await _executeBlockInner(
+              def,
+              block,
+              child,
+              execId,
+              execNotifier,
+              flowSubTask: flowSubTask,
+              catcatchNotifier: catcatchNotifier,
+              bgNotifier: bgNotifier,
+              taskListNotifier: taskListNotifier,
+              providerEntries: providerEntries,
+              inputDurationSec: inputDurationSec,
+              nextInputType: nextInputType,
+              temporaryOutput: temporaryOutput,
+            );
+            if (temporaryOutput && output.fileReference != null) {
+              if (!await FlowTemporaryArtifactStorage.ownsReference(
+                executionId: execId,
+                blockId: block.id,
+                reference: output.fileReference!,
+              )) {
+                throw BlockExecutionException(
+                  '集合第 ${index + 1} 项临时文件未写入任务流专属存储',
+                  blockType: def.typeKey.name,
+                  blockTitle: def.label,
+                );
+              }
+              output = output.withTemporaryArtifact(
+                FlowTemporaryArtifact(
+                  executionId: execId,
+                  blockId: block.id,
+                  reference: output.fileReference!,
+                ),
+              );
+            }
+            outputs.add(output);
+            final liveStep = _execution(execId)
+                ?.subTasks
+                .where((step) => step.id == flowSubTask.id)
+                .firstOrNull;
+            final succeeded = operation.copyWith(
+              taskId: liveStep?.subTaskId,
+              outcome: FlowStepOutcome.succeeded,
+              result: output,
+              clearError: true,
+            );
+            if (!await execNotifier.updateChildOperation(
+              execId,
+              flowSubTask.id,
+              succeeded,
+            )) {
+              throw const TaskFlowPersistenceException('无法保存集合子项结果');
+            }
+          } catch (error) {
+            if (error is TaskFlowPersistenceException ||
+                error is FlowSchedulerCancelledException) {
+              rethrow;
+            }
+            final liveStep = _execution(execId)
+                ?.subTasks
+                .where((step) => step.id == flowSubTask.id)
+                .firstOrNull;
+            final failed = operation.copyWith(
+              taskId: liveStep?.subTaskId,
+              outcome: FlowStepOutcome.failed,
+              error: error.toString(),
+              clearResult: true,
+            );
+            if (!await execNotifier.updateChildOperation(
+              execId,
+              flowSubTask.id,
+              failed,
+            )) {
+              throw const TaskFlowPersistenceException('无法保存集合子项失败状态');
+            }
+            errors.add('第 ${index + 1} 项：$error');
+          }
+        }
+        if (errors.isNotEmpty) {
+          throw BlockExecutionException(
+            errors.join('\n'),
+            blockType: def.typeKey.name,
+            blockTitle: def.label,
+          );
+        }
+        return FlowPayload.collection(
+          outputs,
+          type: outputs.map((item) => item.type).toSet().length == 1
+              ? outputs.first.type
+              : IOType.any,
+        );
+      }
+    } else if (!def.acceptsInput(input.type)) {
       execNotifier.updateSubTaskStatus(
         execId,
         flowSubTask.id,
@@ -2040,9 +2282,9 @@ class TaskFlowExecutionService {
           taskFailedFallback: appLocalizationsForLocale(
             _ref.read(localeProvider),
           ).notificationBannerTaskFailedHeading,
-          // Per-run duration from the run-mode input box wins over the
-          // block's configured duration (0 = use the configured value).
-          durationSecOverride: inputDurationSec,
+          // Explicit middle-block overrides take precedence, including zero.
+          durationSecOverride: catCatchDurationOverride ??
+              (inputDurationSec > 0 ? inputDurationSec : null),
           nextInputType: nextInputType,
           onManualWait: (taskId) => _releaseManualCatCatchSlot(execId, taskId),
           onManualActionInProgress: (taskId) =>
