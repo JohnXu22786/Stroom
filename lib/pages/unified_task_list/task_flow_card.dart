@@ -60,7 +60,8 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
     _viewState = widget.viewState ?? TaskFlowCardViewState();
     if (!_viewState.initialized) {
       // A restored failed run has no status transition for ref.listen to catch.
-      final initialStatus = ref
+      final initialStatus =
+          ref
               .read(taskFlowExecutionsProvider)
               .where((execution) => execution.id == widget.execution.id)
               .firstOrNull
@@ -335,11 +336,13 @@ class _ExpandedContent extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
     final strings = AppLocalizations.of(context)!;
-    final restoreReady = ref.watch(taskFlowExecutionRestoreStatusProvider) ==
+    final restoreReady =
+        ref.watch(taskFlowExecutionRestoreStatusProvider) ==
         FlowExecutionRestoreStatus.ready;
     final executions = ref.watch(taskFlowExecutionsProvider);
     final execution = executions.where((e) => e.id == executionId).firstOrNull;
-    final hasBatchWork = execution != null &&
+    final hasBatchWork =
+        execution != null &&
         hasUnfinishedFlowBatchMember(execution, executions);
 
     final catcatchTasks = ref.watch(catcatchTasksProvider);
@@ -615,7 +618,8 @@ class _ExpandedContent extends ConsumerWidget {
         .where((e) => e.id == execId)
         .firstOrNull;
     final isRunning = execution != null && !execution.isTerminal;
-    final cancelsBatch = execution != null &&
+    final cancelsBatch =
+        execution != null &&
         hasUnfinishedFlowBatchMember(
           execution,
           ref.read(taskFlowExecutionsProvider),
@@ -690,8 +694,9 @@ class _ExpandedContent extends ConsumerWidget {
                   )) {
                     continue;
                   }
-                  final latest =
-                      snapshot.where((e) => e.id == execId).firstOrNull;
+                  final latest = snapshot
+                      .where((e) => e.id == execId)
+                      .firstOrNull;
                   if (latest != null && !latest.isTerminal) {
                     throw StateError(strings.taskFlowCardStillRunning);
                   }
@@ -773,6 +778,31 @@ class _ExpandedContent extends ConsumerWidget {
     ColorScheme cs,
     AppLocalizations strings,
   ) {
+    final childIds = subTask.childOperations
+        .map((child) => child.taskId)
+        .whereType<String>()
+        .toList(growable: false);
+    if (childIds.isNotEmpty) {
+      final children = <Widget>[];
+      for (final id in childIds) {
+        final child = tasks.where((task) => task.id == id).firstOrNull;
+        if (child == null) continue;
+        children.add(
+          CatCatchTaskCard(
+            key: ValueKey('catcatch_${child.id}'),
+            task: child,
+            isUnread: false,
+            isFlowManaged: true,
+            taskListViewportHeight: taskListViewportHeight,
+            viewState: catCatchCardViewStates.putIfAbsent(
+              child.id,
+              CatCatchTaskCardViewState.new,
+            ),
+          ),
+        );
+      }
+      if (children.isNotEmpty) return Column(children: children);
+    }
     final task = tasks.where((t) => t.id == subTask.subTaskId).firstOrNull;
     if (task != null) {
       return CatCatchTaskCard(
@@ -878,10 +908,7 @@ class _ExpandedContent extends ConsumerWidget {
                   ),
                   child: ConstrainedText(
                     _stepLabel(subTask.outcome, strings),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: cs.onSurfaceVariant,
-                    ),
+                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

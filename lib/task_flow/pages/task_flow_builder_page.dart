@@ -166,7 +166,9 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       _isRunMode = widget.startInRunMode;
       _enteredFromRunMode = widget.startInRunMode;
 
-      final flow = ref.read(taskFlowListProvider).firstWhere(
+      final flow = ref
+          .read(taskFlowListProvider)
+          .firstWhere(
             (f) => f.id == widget.flowId,
             orElse: () => TaskFlowDefinition(name: ''),
           );
@@ -567,9 +569,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
             ),
             maxLines: 2,
             minLines: 1,
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium
+            style: Theme.of(context).textTheme.bodyMedium
                 ?.copyWith(color: cs.onSurfaceVariant),
           ),
         ],
@@ -673,8 +673,9 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     }
 
     final notifier = ref.read(taskFlowListProvider.notifier);
-    final current =
-        _editingFlowId == null ? null : notifier.getFlow(_editingFlowId!);
+    final current = _editingFlowId == null
+        ? null
+        : notifier.getFlow(_editingFlowId!);
     final flow = TaskFlowDefinition(
       id: _editingFlowId,
       name: name,
@@ -847,9 +848,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
             const SizedBox(height: 4),
             Text(
               _descController.text.trim(),
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
+              style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: cs.onSurfaceVariant),
             ),
           ],
@@ -942,8 +941,9 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                 width: double.infinity,
                 height: 44,
                 child: FilledButton.icon(
-                  onPressed:
-                      !_isStarting && _canStartFlow() ? _startFlow : null,
+                  onPressed: !_isStarting && _canStartFlow()
+                      ? _startFlow
+                      : null,
                   icon: const Icon(Icons.play_arrow, size: 18),
                   label: ConstrainedText(
                     AppLocalizations.of(context)!.taskFlowUiStart,
@@ -1066,8 +1066,8 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                         _catcatchInputs.removeAt(index);
                       });
                     },
-                    tooltip:
-                        AppLocalizations.of(context)!.taskFlowUiDeleteInput,
+                    tooltip: AppLocalizations.of(context)!
+                        .taskFlowUiDeleteInput,
                     padding: EdgeInsets.zero,
                   ),
                 ),
@@ -1171,9 +1171,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                         Expanded(
                           child: ConstrainedText(
                             AppLocalizations.of(context)!.taskFlowUiPreview,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
+                            style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(color: cs.onSurfaceVariant),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -1539,8 +1537,9 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                 ),
                 const SizedBox(height: 4),
                 ...block.params.entries.map((e) {
-                  final paramDef =
-                      def?.params.where((p) => p.key == e.key).firstOrNull;
+                  final paramDef = def?.params
+                      .where((p) => p.key == e.key)
+                      .firstOrNull;
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Row(
@@ -1549,9 +1548,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                         Flexible(
                           child: Text(
                             '${paramDef == null ? e.key : localizedBlockParamLabel(def!, paramDef, strings)}: ',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
+                            style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(color: cs.primary),
                           ),
                         ),
@@ -1566,9 +1563,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                               strings: strings,
                               params: block.params,
                             ),
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
+                            style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(color: cs.onSurfaceVariant),
                           ),
                         ),
@@ -1891,16 +1886,26 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
-  /// Collects the run inputs in the first block's style and fans the flow
-  /// out — one execution per input.
+  /// Collects run input cards according to the first block's input style.
   List<FlowRunInput> _collectRunInputs() {
     if (_firstBlockDef?.typeKey == BlockType.catcatch) {
-      return [
-        for (final entry in _catcatchInputs)
-          if (entry.urlController.text.trim().isNotEmpty)
+      final urls = [
+        for (var index = 0; index < _catcatchInputs.length; index++)
+          if (_catcatchInputs[index].urlController.text.trim().isNotEmpty)
             FlowRunInput(
-              text: entry.urlController.text.trim(),
-              durationSec: _catcatchEntrySeconds(entry),
+              text: _catcatchInputs[index].urlController.text.trim(),
+              durationSec: _catcatchEntrySeconds(_catcatchInputs[index]),
+              sourceIndex: index,
+            ),
+      ];
+      if (urls.isEmpty) return const [];
+      // One submission is one logical execution: URL count must never fan out
+      // TaskFlowExecution records or downstream assistant conversations.
+      return [
+            FlowRunInput(
+          text: urls.first.text,
+          durationSec: urls.first.durationSec,
+          childInputs: urls,
             ),
       ];
     }
@@ -1931,8 +1936,9 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
         ? null
         : _blocks.where((item) => item.id == error.blockId).firstOrNull;
     final definition = block?.getDefinition();
-    final blockLabel =
-        definition == null ? '' : localizedBlockTypeLabel(definition, strings);
+    final blockLabel = definition == null
+        ? ''
+        : localizedBlockTypeLabel(definition, strings);
 
     switch (message) {
       case '任务流没有步骤，请先添加功能块':
@@ -1960,8 +1966,9 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     if (error.inputIndex != null) {
       final inputNumber = (error.inputIndex! + 1).toString();
       final separator = message.indexOf('：');
-      final detail =
-          separator < 0 ? message : message.substring(separator + 1).trim();
+      final detail = separator < 0
+          ? message
+          : message.substring(separator + 1).trim();
       if (detail == '文件不存在、为空或无法读取，请重新选择文件') {
         return strings.taskFlowValidationInputFileUnavailable(inputNumber);
       }
@@ -1989,8 +1996,8 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       if (detail == '文本附件不是有效的 UTF-8 编码，请转换后重试') {
         return strings.taskFlowValidationTextEncodingFailed(inputNumber);
       }
-      final typeMismatch =
-          RegExp(r'^文件实际类型为(.+)，需要(.+)，请重新选择文件$').firstMatch(detail);
+      final typeMismatch = RegExp(r'^文件实际类型为(.+)，需要(.+)，请重新选择文件$')
+          .firstMatch(detail);
       if (typeMismatch != null) {
         return strings.taskFlowValidationFileTypeMismatch(
           inputNumber,
@@ -2006,8 +2013,8 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
           imageMime.group(1)!,
         );
       }
-      final audioMime =
-          RegExp(r'^助手对话不支持 (.+) 音频附件，请转换为 MP3、WAV 或 M4A$').firstMatch(detail);
+      final audioMime = RegExp(r'^助手对话不支持 (.+) 音频附件，请转换为 MP3、WAV 或 M4A$')
+          .firstMatch(detail);
       if (audioMime != null) {
         return strings.taskFlowValidationAudioMimeUnsupported(
           inputNumber,

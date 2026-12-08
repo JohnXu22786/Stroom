@@ -53,11 +53,15 @@ class FlowPayload {
   /// Present only when [fileReference] is owned by a temporary flow step.
   final FlowTemporaryArtifact? temporaryArtifact;
 
+  /// Ordered outputs produced by a grouped step.
+  final List<FlowPayload>? items;
+
   const FlowPayload.text(this.text, {this.type = IOType.text})
       : fileReference = null,
         fileName = null,
         mimeType = null,
-        temporaryArtifact = null;
+      temporaryArtifact = null,
+      items = null;
 
   const FlowPayload.file({
     required this.fileReference,
@@ -66,7 +70,15 @@ class FlowPayload {
     this.fileName,
     this.mimeType,
     this.temporaryArtifact,
-  });
+  }) : items = null;
+
+  FlowPayload.collection(List<FlowPayload> items, {this.type = IOType.any})
+    : items = List.unmodifiable(items),
+      text = '',
+      fileReference = null,
+      fileName = null,
+      mimeType = null,
+      temporaryArtifact = null;
 
   factory FlowPayload.fromValue(
     String value,
@@ -74,17 +86,18 @@ class FlowPayload {
     String? mimeType,
     String? fileName,
     FlowTemporaryArtifact? temporaryArtifact,
-  }) =>
-      isFileType(type)
+  }) => isFileType(type)
           ? FlowPayload.file(
               fileReference: value,
               type: type,
               mimeType: mimeType,
               fileName: fileName,
-              temporaryArtifact: temporaryArtifact)
+          temporaryArtifact: temporaryArtifact,
+        )
           : FlowPayload.text(value, type: type);
 
   bool get isFile => fileReference != null;
+  bool get isCollection => items != null;
   String get value => fileReference ?? text;
 
   static bool isFileType(IOType type) => const [
@@ -102,6 +115,7 @@ class FlowPayload {
         if (mimeType != null) 'mimeType': mimeType,
         if (temporaryArtifact != null)
           'temporaryArtifact': temporaryArtifact!.toMap(),
+    if (items != null) 'items': items!.map((item) => item.toMap()).toList(),
       };
 
   FlowPayload withTemporaryArtifact(FlowTemporaryArtifact? artifact) =>
@@ -118,6 +132,11 @@ class FlowPayload {
     final type = IOType.fromJson(map['type'] as String? ?? 'text');
     final text = map['text'] as String? ?? '';
     final reference = map['fileReference'] as String?;
+    final items = (map['items'] as List?)
+        ?.whereType<Map>()
+        .map((item) => FlowPayload.fromMap(Map<String, dynamic>.from(item)))
+        .toList(growable: false);
+    if (items != null) return FlowPayload.collection(items, type: type);
     return reference == null
         ? FlowPayload.text(text, type: type)
         : FlowPayload.file(
@@ -128,7 +147,8 @@ class FlowPayload {
             mimeType: map['mimeType'] as String?,
             temporaryArtifact: map['temporaryArtifact'] is Map
                 ? FlowTemporaryArtifact.fromMap(
-                    Map<String, dynamic>.from(map['temporaryArtifact'] as Map))
+                    Map<String, dynamic>.from(map['temporaryArtifact'] as Map),
+                  )
                 : null,
           );
   }
@@ -137,9 +157,13 @@ class FlowPayload {
 /// Preserve verified track metadata only within the detected container family.
 /// Shared container magic cannot distinguish audio from video; strongly
 /// different headers, such as PNG, WAV or MP3, still take precedence.
-String flowFileMimeType(String reference,
-    {List<int>? headerBytes, String? mimeType}) {
-  final detected = lookupMimeType(reference, headerBytes: headerBytes) ??
+String flowFileMimeType(
+  String reference, {
+  List<int>? headerBytes,
+  String? mimeType,
+}) {
+  final detected =
+      lookupMimeType(reference, headerBytes: headerBytes) ??
       'application/octet-stream';
   String normalized(String mime) => mime.split(';').first.trim().toLowerCase();
   String? containerFamily(String mime) => switch (normalized(mime)) {
@@ -147,14 +171,12 @@ String flowFileMimeType(String reference,
         'audio/x-m4a' ||
         'video/mp4' ||
         'audio/quicktime' ||
-        'video/quicktime' =>
-          'iso',
+    'video/quicktime' => 'iso',
         'audio/webm' ||
         'audio/weba' ||
         'video/webm' ||
         'audio/x-matroska' ||
-        'video/x-matroska' =>
-          'ebml',
+    'video/x-matroska' => 'ebml',
         'audio/x-msvideo' || 'video/x-msvideo' => 'avi',
         'audio/x-flv' || 'video/x-flv' => 'flv',
         'audio/ogg' || 'video/ogg' || 'application/ogg' => 'ogg',

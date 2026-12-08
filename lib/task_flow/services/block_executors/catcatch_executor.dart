@@ -47,6 +47,7 @@ Future<String> executeCatCatchBlock({
   bool Function(String taskId)? onManualActionInProgress,
   void Function(String taskId, List<MediaResource> candidates)?
       onManualWaitWithCandidates,
+  Future<void> Function(String taskId)? onTaskCreated,
   void Function(IOType type)? onOutputType,
   void Function(FlowPayload payload)? onOutputPayload,
 }) async {
@@ -62,8 +63,9 @@ Future<String> executeCatCatchBlock({
       blockTitle: def.label,
     );
   }
-  final resolvedOutputType =
-      outputTypes.length == 1 ? outputTypes.single : null;
+  final resolvedOutputType = outputTypes.length == 1
+      ? outputTypes.single
+      : null;
   final desiredType = resolvedOutputType;
   final selectionPolicy = block.catCatchResourceSelectionPolicy;
   final automatic = selectionPolicy != 'manual';
@@ -73,31 +75,23 @@ Future<String> executeCatCatchBlock({
   final flowManagedSelection = automaticWithPrompt || filteredManualFollow;
   final deferSingleResourceSelection = automatic || filteredManualFollow;
   final taskId = const Uuid().v4();
-  if (temporaryOutput) {
-    if (!await execNotifier.updateSubTaskIdPersisted(
-      execId,
-      flowSubTask.id,
-      taskId,
-    )) {
-      throw BlockExecutionException(
-        '无法保存临时任务标识',
-        blockType: def.typeKey.name,
-        blockTitle: def.label,
-      );
-    }
-    if (!execNotifier.startSubTaskIfActive(execId, flowSubTask.id, taskId)) {
-      throw BlockExecutionException(
-        '任务流已暂停或结束，未启动临时下载任务',
-        blockType: def.typeKey.name,
-        blockTitle: def.label,
-      );
-    }
-  } else {
-    execNotifier.updateSubTaskId(execId, flowSubTask.id, taskId);
-    execNotifier.updateSubTaskStatus(
-      execId,
-      flowSubTask.id,
-      TaskStatus.running,
+  if (!await execNotifier.updateSubTaskIdPersisted(
+    execId,
+    flowSubTask.id,
+    taskId,
+  )) {
+    throw BlockExecutionException(
+      '无法保存任务标识',
+      blockType: def.typeKey.name,
+      blockTitle: def.label,
+    );
+  }
+  await onTaskCreated?.call(taskId);
+  if (!execNotifier.startSubTaskIfActive(execId, flowSubTask.id, taskId)) {
+    throw BlockExecutionException(
+      '任务流已暂停或结束，未启动下载任务',
+      blockType: def.typeKey.name,
+      blockTitle: def.label,
     );
   }
   final durationSec = durationSecOverride > 0
@@ -170,8 +164,9 @@ Future<String> executeCatCatchBlock({
         blockTitle: def.label,
       );
     }
-    final task =
-        catcatchNotifier.state.where((t) => t.id == taskId).firstOrNull;
+    final task = catcatchNotifier.state
+        .where((t) => t.id == taskId)
+        .firstOrNull;
 
     if (task == null) {
       execNotifier.updateSubTaskStatus(
@@ -187,7 +182,8 @@ Future<String> executeCatCatchBlock({
     }
 
     final signature = _progressSignatureOf(task);
-    final awaitingSelection = task.selectedMedia == null &&
+    final awaitingSelection =
+        task.selectedMedia == null &&
         task.steps.any(
           (step) =>
               step.type == catcatch.StepType.userSelecting &&
@@ -274,7 +270,8 @@ Future<String> executeCatCatchBlock({
         manualPickerOpen = true;
       }
     }
-    final intentionallyWaiting = task.status == catcatch.TaskStatus.paused ||
+    final intentionallyWaiting =
+        task.status == catcatch.TaskStatus.paused ||
         promptOpen ||
         (!automatic && (awaitingSelection || awaitingConfirmation));
     if (!automatic &&
@@ -587,8 +584,9 @@ List<MediaResource> catCatchPromptResourceCandidates(
     resources,
     desiredType: desiredType,
   );
-  final safeCandidateIdentities =
-      safeCandidates.map((media) => media.selectionIdentity).toSet();
+  final safeCandidateIdentities = safeCandidates
+      .map((media) => media.selectionIdentity)
+      .toSet();
   bool matchesResolvedType(MediaResource media) {
     if (desiredType == null) return true;
     final hint = catCatchResourceKindHint(media);

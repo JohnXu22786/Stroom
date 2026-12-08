@@ -85,6 +85,7 @@ class FlowTemporaryArtifactStorage {
     required String sourcePath,
     required String executionId,
     required String blockId,
+    String fileNamePrefix = '',
     bool Function()? cancelled,
     Future<void> Function()? afterPublish,
   }) async {
@@ -99,7 +100,10 @@ class FlowTemporaryArtifactStorage {
     final directory =
         Directory(await _nativeBlockDirectory(executionId, blockId));
     await directory.create(recursive: true);
-    final target = File(p.join(directory.path, _safeFileName(sourcePath)));
+    final target = File(p.join(
+      directory.path,
+      _safeFileName('$fileNamePrefix${p.basename(sourcePath)}'),
+    ));
     await AtomicFile.writeFrom(
       target,
       (stagedFile) async {

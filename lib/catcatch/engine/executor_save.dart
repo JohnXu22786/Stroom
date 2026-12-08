@@ -93,6 +93,7 @@ Future<String> executeSave({
         sourcePath: sourcePath,
         executionId: temporaryExecutionId,
         blockId: temporaryBlockId,
+        fileNamePrefix: '${task.id}_',
         cancelled: cancelled,
         afterPublish: () async => finishStep(),
       );
