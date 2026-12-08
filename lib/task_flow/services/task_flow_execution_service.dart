@@ -1494,9 +1494,8 @@ class TaskFlowExecutionService {
           bgNotifier: _ref.read(backgroundTasksProvider.notifier),
           taskListNotifier: _ref.read(taskListProvider.notifier),
           providerEntries: providerEntries,
-          inputDurationSec: input.hasDurationSecOverride
-              ? 0
-              : input.durationSec,
+          inputDurationSec:
+              input.hasDurationSecOverride ? 0 : input.durationSec,
           catCatchDurationOverride: input.hasDurationSecOverride
               ? input.durationSec
               : input.durationSec > 0
