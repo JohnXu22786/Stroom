@@ -1101,6 +1101,8 @@ class TaskFlowExecutionService {
     if (e == null || e.isTerminal) {
       return;
     }
+    final worker = _workers[id];
+    final workerStopsOnCancellation = _stopActions.containsKey(id);
     _notifier.cancelExecution(id);
     _notifier.invalidateTemporaryChildResults(id);
     _stopUnderlying(e, remove: true);
@@ -1112,14 +1114,24 @@ class TaskFlowExecutionService {
       );
       throw const TaskFlowPersistenceException('已取消，但无法保存取消状态，重新启动后请检查此执行');
     }
-    await (_workers[id] ?? Future<void>.value());
-    await FlowTemporaryArtifactStorage.deleteExecution(id);
+    await _cleanupCancelledArtifacts(
+      id,
+      worker,
+      waitForWorker: workerStopsOnCancellation,
+    );
   }
 
   Future<void> cancelBatch(String batchId) async {
     final records = _notifier.executions
         .where((e) => e.batchId == batchId && !e.isTerminal)
         .toList();
+    final workers = {
+      for (final execution in records)
+        execution.id: (
+          _workers[execution.id],
+          _stopActions.containsKey(execution.id),
+        ),
+    };
     for (final e in records) {
       _notifier.cancelExecution(e.id);
       _notifier.invalidateTemporaryChildResults(e.id);
@@ -1135,12 +1147,48 @@ class TaskFlowExecutionService {
       }
       throw const TaskFlowPersistenceException('批次已取消，但无法保存取消状态，重新启动后请检查队列');
     }
-    await Future.wait(records.map(
-      (execution) => _workers[execution.id] ?? Future<void>.value(),
-    ));
     for (final execution in records) {
-      await FlowTemporaryArtifactStorage.deleteExecution(execution.id);
+      final (worker, waitForWorker) = workers[execution.id]!;
+      await _cleanupCancelledArtifacts(
+        execution.id,
+        worker,
+        waitForWorker: waitForWorker,
+      );
     }
+  }
+
+  Future<void> _cleanupCancelledArtifacts(
+    String executionId,
+    Future<void>? worker, {
+    required bool waitForWorker,
+  }) async {
+    if (worker != null && waitForWorker) {
+      try {
+        await worker;
+      } catch (error) {
+        debugPrint(
+            '[TaskFlow] Cancelled worker failed to stop cleanly: $error');
+      }
+    }
+    await FlowTemporaryArtifactStorage.deleteExecution(executionId);
+    if (worker == null || waitForWorker) return;
+
+    // Injected or otherwise non-cancellable runners can remain pending after
+    // the execution is cancelled. Delete now, then remove any late temporary
+    // output again if that worker eventually unwinds.
+    unawaited(
+      worker.whenComplete(() async {
+        try {
+          await FlowTemporaryArtifactStorage.deleteExecution(executionId);
+        } catch (error) {
+          debugPrint(
+            '[TaskFlow] Failed to clean late cancelled artifacts: $error',
+          );
+        }
+      }).catchError((Object error) {
+        debugPrint('[TaskFlow] Cancelled worker ended with an error: $error');
+      }),
+    );
   }
 
   void _stopUnderlying(

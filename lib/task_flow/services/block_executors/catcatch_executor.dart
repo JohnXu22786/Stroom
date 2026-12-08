@@ -79,8 +79,12 @@ Future<String> executeCatCatchBlock({
     flowSubTask.id,
     taskId,
   )) {
+    final message =
+        !execNotifier.mounted || !isFlowExecutionActive(execNotifier, execId)
+            ? '任务流已删除或已停止'
+            : '无法保存任务标识';
     throw BlockExecutionException(
-      '无法保存任务标识',
+      message,
       blockType: def.typeKey.name,
       blockTitle: def.label,
     );
