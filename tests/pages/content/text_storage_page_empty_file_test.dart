@@ -38,8 +38,10 @@ class _EmptyTextPicker extends FilePickerPlatform {
 
   @override
   Future<Uri?> saveFile({
+    List<String>? allowedExtensions,
     required String fileName,
     required Uint8List bytes,
+    DarwinOptions darwinOptions = const DarwinOptions(),
     String mimeType = 'application/octet-stream',
     String? dialogTitle,
     String? initialDirectory,
