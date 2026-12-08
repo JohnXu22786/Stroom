@@ -60,8 +60,7 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
     _viewState = widget.viewState ?? TaskFlowCardViewState();
     if (!_viewState.initialized) {
       // A restored failed run has no status transition for ref.listen to catch.
-      final initialStatus =
-          ref
+      final initialStatus = ref
               .read(taskFlowExecutionsProvider)
               .where((execution) => execution.id == widget.execution.id)
               .firstOrNull
@@ -336,13 +335,11 @@ class _ExpandedContent extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final cs = Theme.of(context).colorScheme;
     final strings = AppLocalizations.of(context)!;
-    final restoreReady =
-        ref.watch(taskFlowExecutionRestoreStatusProvider) ==
+    final restoreReady = ref.watch(taskFlowExecutionRestoreStatusProvider) ==
         FlowExecutionRestoreStatus.ready;
     final executions = ref.watch(taskFlowExecutionsProvider);
     final execution = executions.where((e) => e.id == executionId).firstOrNull;
-    final hasBatchWork =
-        execution != null &&
+    final hasBatchWork = execution != null &&
         hasUnfinishedFlowBatchMember(execution, executions);
 
     final catcatchTasks = ref.watch(catcatchTasksProvider);
@@ -618,8 +615,7 @@ class _ExpandedContent extends ConsumerWidget {
         .where((e) => e.id == execId)
         .firstOrNull;
     final isRunning = execution != null && !execution.isTerminal;
-    final cancelsBatch =
-        execution != null &&
+    final cancelsBatch = execution != null &&
         hasUnfinishedFlowBatchMember(
           execution,
           ref.read(taskFlowExecutionsProvider),
@@ -694,9 +690,8 @@ class _ExpandedContent extends ConsumerWidget {
                   )) {
                     continue;
                   }
-                  final latest = snapshot
-                      .where((e) => e.id == execId)
-                      .firstOrNull;
+                  final latest =
+                      snapshot.where((e) => e.id == execId).firstOrNull;
                   if (latest != null && !latest.isTerminal) {
                     throw StateError(strings.taskFlowCardStillRunning);
                   }

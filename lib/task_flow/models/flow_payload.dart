@@ -60,8 +60,8 @@ class FlowPayload {
       : fileReference = null,
         fileName = null,
         mimeType = null,
-      temporaryArtifact = null,
-      items = null;
+        temporaryArtifact = null,
+        items = null;
 
   const FlowPayload.file({
     required this.fileReference,
@@ -73,12 +73,12 @@ class FlowPayload {
   }) : items = null;
 
   FlowPayload.collection(List<FlowPayload> items, {this.type = IOType.any})
-    : items = List.unmodifiable(items),
-      text = '',
-      fileReference = null,
-      fileName = null,
-      mimeType = null,
-      temporaryArtifact = null;
+      : items = List.unmodifiable(items),
+        text = '',
+        fileReference = null,
+        fileName = null,
+        mimeType = null,
+        temporaryArtifact = null;
 
   factory FlowPayload.fromValue(
     String value,
@@ -86,14 +86,15 @@ class FlowPayload {
     String? mimeType,
     String? fileName,
     FlowTemporaryArtifact? temporaryArtifact,
-  }) => isFileType(type)
+  }) =>
+      isFileType(type)
           ? FlowPayload.file(
               fileReference: value,
               type: type,
               mimeType: mimeType,
               fileName: fileName,
-          temporaryArtifact: temporaryArtifact,
-        )
+              temporaryArtifact: temporaryArtifact,
+            )
           : FlowPayload.text(value, type: type);
 
   bool get isFile => fileReference != null;
@@ -115,7 +116,7 @@ class FlowPayload {
         if (mimeType != null) 'mimeType': mimeType,
         if (temporaryArtifact != null)
           'temporaryArtifact': temporaryArtifact!.toMap(),
-    if (items != null) 'items': items!.map((item) => item.toMap()).toList(),
+        if (items != null) 'items': items!.map((item) => item.toMap()).toList(),
       };
 
   FlowPayload withTemporaryArtifact(FlowTemporaryArtifact? artifact) =>
@@ -162,8 +163,7 @@ String flowFileMimeType(
   List<int>? headerBytes,
   String? mimeType,
 }) {
-  final detected =
-      lookupMimeType(reference, headerBytes: headerBytes) ??
+  final detected = lookupMimeType(reference, headerBytes: headerBytes) ??
       'application/octet-stream';
   String normalized(String mime) => mime.split(';').first.trim().toLowerCase();
   String? containerFamily(String mime) => switch (normalized(mime)) {
@@ -171,12 +171,14 @@ String flowFileMimeType(
         'audio/x-m4a' ||
         'video/mp4' ||
         'audio/quicktime' ||
-    'video/quicktime' => 'iso',
+        'video/quicktime' =>
+          'iso',
         'audio/webm' ||
         'audio/weba' ||
         'video/webm' ||
         'audio/x-matroska' ||
-    'video/x-matroska' => 'ebml',
+        'video/x-matroska' =>
+          'ebml',
         'audio/x-msvideo' || 'video/x-msvideo' => 'avi',
         'audio/x-flv' || 'video/x-flv' => 'flv',
         'audio/ogg' || 'video/ogg' || 'application/ogg' => 'ogg',

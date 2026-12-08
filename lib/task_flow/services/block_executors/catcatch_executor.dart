@@ -63,9 +63,8 @@ Future<String> executeCatCatchBlock({
       blockTitle: def.label,
     );
   }
-  final resolvedOutputType = outputTypes.length == 1
-      ? outputTypes.single
-      : null;
+  final resolvedOutputType =
+      outputTypes.length == 1 ? outputTypes.single : null;
   final desiredType = resolvedOutputType;
   final selectionPolicy = block.catCatchResourceSelectionPolicy;
   final automatic = selectionPolicy != 'manual';
@@ -164,9 +163,8 @@ Future<String> executeCatCatchBlock({
         blockTitle: def.label,
       );
     }
-    final task = catcatchNotifier.state
-        .where((t) => t.id == taskId)
-        .firstOrNull;
+    final task =
+        catcatchNotifier.state.where((t) => t.id == taskId).firstOrNull;
 
     if (task == null) {
       execNotifier.updateSubTaskStatus(
@@ -182,8 +180,7 @@ Future<String> executeCatCatchBlock({
     }
 
     final signature = _progressSignatureOf(task);
-    final awaitingSelection =
-        task.selectedMedia == null &&
+    final awaitingSelection = task.selectedMedia == null &&
         task.steps.any(
           (step) =>
               step.type == catcatch.StepType.userSelecting &&
@@ -270,8 +267,7 @@ Future<String> executeCatCatchBlock({
         manualPickerOpen = true;
       }
     }
-    final intentionallyWaiting =
-        task.status == catcatch.TaskStatus.paused ||
+    final intentionallyWaiting = task.status == catcatch.TaskStatus.paused ||
         promptOpen ||
         (!automatic && (awaitingSelection || awaitingConfirmation));
     if (!automatic &&
@@ -584,9 +580,8 @@ List<MediaResource> catCatchPromptResourceCandidates(
     resources,
     desiredType: desiredType,
   );
-  final safeCandidateIdentities = safeCandidates
-      .map((media) => media.selectionIdentity)
-      .toSet();
+  final safeCandidateIdentities =
+      safeCandidates.map((media) => media.selectionIdentity).toSet();
   bool matchesResolvedType(MediaResource media) {
     if (desiredType == null) return true;
     final hint = catCatchResourceKindHint(media);

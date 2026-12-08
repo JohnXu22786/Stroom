@@ -59,14 +59,14 @@ Future<String> resolveTaskFlowInputReference(FlowRunInput input) async {
   if (manifestPath != null && manifestType != null) {
     final path = switch (manifestType) {
       FlowInputManifestType.image => await ImageManifest.readFilePath(
-        manifestPath,
-      ),
+          manifestPath,
+        ),
       FlowInputManifestType.audio => await FileManifest.readFilePath(
-        manifestPath,
-      ),
+          manifestPath,
+        ),
       FlowInputManifestType.video => await VideoManifest.readFilePath(
-        manifestPath,
-      ),
+          manifestPath,
+        ),
     };
     if (path == null || path.isEmpty) {
       throw FileSystemException('Manifest input is missing', manifestPath);
@@ -274,12 +274,10 @@ Future<void> validateTaskFlow(
           mimeType: mimeType,
           headerBytes: header,
         );
-        checkLargeImage =
-            error == null &&
+        checkLargeImage = error == null &&
             actualType == IOType.image &&
             length > maxAttachmentBytes;
-        checkTextEncoding =
-            error == null &&
+        checkTextEncoding = error == null &&
             actualType == IOType.file &&
             initialChatEndpointType != 'anthropic' &&
             flowChatIsTextFileName(inputName);
@@ -296,8 +294,7 @@ Future<void> validateTaskFlow(
           IOType.file,
         ].contains(inputType)) {
       try {
-        final webStoreReference =
-            kIsWeb ||
+        final webStoreReference = kIsWeb ||
             (WebFileStore.isTestMode && await WebFileStore.exists(text));
         if (webStoreReference) {
           final bytes = await WebFileStore.read(text);
