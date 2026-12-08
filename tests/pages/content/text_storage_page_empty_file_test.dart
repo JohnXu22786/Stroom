@@ -38,10 +38,8 @@ class _EmptyTextPicker extends FilePickerPlatform {
 
   @override
   Future<Uri?> saveFile({
-    List<String>? allowedExtensions,
     required String fileName,
     required Uint8List bytes,
-    DarwinOptions darwinOptions = const DarwinOptions(),
     String mimeType = 'application/octet-stream',
     String? dialogTitle,
     String? initialDirectory,
@@ -147,9 +145,8 @@ void main() {
     expect(await TextManifest.readText(records.single.storagePath), '');
   });
 
-  testWidgets('imports HTML text files using the supported format allowlist', (
-    tester,
-  ) async {
+  testWidgets('imports HTML text files using the supported format allowlist',
+      (tester) async {
     const content = '<h1>Notes</h1>';
     final picker = _TextFilesPicker([
       FakePlatformFile(
@@ -353,9 +350,8 @@ void main() {
     expect(start.dx - tester.getTopLeft(text).dx, closeTo(7.2, 1.5));
   });
 
-  testWidgets('shows saved files after a later import item fails', (
-    tester,
-  ) async {
+  testWidgets('shows saved files after a later import item fails',
+      (tester) async {
     final picker = _TextFilesPicker([
       FakePlatformFile(name: 'first.txt', bytes: Uint8List.fromList([65])),
       FakePlatformFile(name: 'invalid.txt', bytes: Uint8List.fromList([0xff])),
@@ -413,44 +409,42 @@ void main() {
     expect(find.textContaining('读取失败'), findsNothing);
   });
 
-  testWidgets(
-    'keeps batch copy selection when text record registration fails',
-    (tester) async {
-      await TextManifest.saveTextRecord(
-        TextRecord(
-          id: 'source',
-          name: 'source',
-          hash: 'source-hash',
-          format: 'txt',
-          createdAt: DateTime.utc(2024),
-          size: 1,
-        ),
-        'x',
-      );
-      await TextManifest.addFolder('destination');
-      ManifestDatabase.beforeJsonRecordRegistrationForTesting = () {
-        throw StateError('disk error');
-      };
+  testWidgets('keeps batch copy selection when text record registration fails',
+      (tester) async {
+    await TextManifest.saveTextRecord(
+      TextRecord(
+        id: 'source',
+        name: 'source',
+        hash: 'source-hash',
+        format: 'txt',
+        createdAt: DateTime.utc(2024),
+        size: 1,
+      ),
+      'x',
+    );
+    await TextManifest.addFolder('destination');
+    ManifestDatabase.beforeJsonRecordRegistrationForTesting = () {
+      throw StateError('disk error');
+    };
 
-      await tester.pumpWidget(_buildApp());
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(_buildApp());
+    await tester.pumpAndSettle();
 
-      await tester.longPress(find.byKey(const Key('fm_file_source')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('fm_selection_copy_btn')));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.descendant(
-          of: find.byType(FolderPickerDialog),
-          matching: find.text('destination'),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('确定'));
-      await tester.pumpAndSettle();
+    await tester.longPress(find.byKey(const Key('fm_file_source')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('fm_selection_copy_btn')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(FolderPickerDialog),
+        matching: find.text('destination'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
 
-      expect(find.text('批量复制失败: Bad state: disk error'), findsOneWidget);
-      expect(find.text('已选择 1 项'), findsOneWidget);
-    },
-  );
+    expect(find.text('批量复制失败: Bad state: disk error'), findsOneWidget);
+    expect(find.text('已选择 1 项'), findsOneWidget);
+  });
 }
