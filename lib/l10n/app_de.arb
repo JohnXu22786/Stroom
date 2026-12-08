@@ -7206,15 +7206,6 @@
   "assistantSchemaOptionalStringListNoTools": "Optional string list (no tools currently available)",
   "assistantSchemaOptionalString": "Optional string",
   "assistantSchemaString": "String",
-  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool",
-  "providerSetupTitle": "KI-Anbieter hinzufügen",
-  "providerSetupDescription": "Wähle eine unterstützte API und gib Endpunkt sowie bei Bedarf den API-Schlüssel ein.",
-  "providerSetupChooseProvider": "Anbieter auswählen",
-  "providerSetupSearchProviders": "Anbieter suchen",
-  "providerSetupFilterAll": "Alle",
-  "providerSetupCustomEndpoint": "Eigener Endpunkt",
-  "providerSetupNoProviders": "Keine passenden Anbieter gefunden.",
-  "providerSetupFilterOpenAi": "OpenAI Chat",
-  "providerSetupFilterAnthropic": "Anthropic Messages",
-  "providerSetupFilterResponses": "Responses API"
+  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool"
+
 }
