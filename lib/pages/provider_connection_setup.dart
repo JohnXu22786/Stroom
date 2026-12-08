@@ -76,27 +76,24 @@ List<ProviderConnectionPreset> filterProviderConnectionPresets(
   String? customEndpointLabel,
 }) {
   final normalizedQuery = query.trim().toLowerCase();
-  return providerConnectionPresets
-      .where((preset) {
-        final matchesFilter =
-            filter == ProviderEndpointFilter.all ||
-            (!preset.isCustom &&
-                filter == ProviderEndpointFilter.openAi &&
-                preset.endpointType == 'openai') ||
-            (!preset.isCustom &&
-                filter == ProviderEndpointFilter.anthropic &&
-                preset.endpointType == 'anthropic') ||
-            (!preset.isCustom &&
-                filter == ProviderEndpointFilter.responses &&
-                preset.endpointType == 'responses');
-        final searchText = preset.isCustom
-            ? '${customEndpointLabel ?? preset.name} ${preset.vendor}'
-            : preset.searchText;
-        return matchesFilter &&
-            (normalizedQuery.isEmpty ||
-                searchText.toLowerCase().contains(normalizedQuery));
-      })
-      .toList(growable: false);
+  return providerConnectionPresets.where((preset) {
+    final matchesFilter = filter == ProviderEndpointFilter.all ||
+        (!preset.isCustom &&
+            filter == ProviderEndpointFilter.openAi &&
+            preset.endpointType == 'openai') ||
+        (!preset.isCustom &&
+            filter == ProviderEndpointFilter.anthropic &&
+            preset.endpointType == 'anthropic') ||
+        (!preset.isCustom &&
+            filter == ProviderEndpointFilter.responses &&
+            preset.endpointType == 'responses');
+    final searchText = preset.isCustom
+        ? '${customEndpointLabel ?? preset.name} ${preset.vendor}'
+        : preset.searchText;
+    return matchesFilter &&
+        (normalizedQuery.isEmpty ||
+            searchText.toLowerCase().contains(normalizedQuery));
+  }).toList(growable: false);
 }
 
 Future<ProviderConfigItem?> showProviderConnectionSetup({
@@ -324,8 +321,8 @@ class _ProviderConnectionSetupDialogState
                 ? null
                 : IconButton(
                     key: const ValueKey('provider_picker_clear'),
-                    tooltip: MaterialLocalizations.of(context)
-                        .clearButtonTooltip,
+                    tooltip:
+                        MaterialLocalizations.of(context).clearButtonTooltip,
                     onPressed: () {
                       _searchController.clear();
                       setState(() {});
@@ -379,7 +376,9 @@ class _ProviderConnectionSetupDialogState
                 entry.key == 'Custom'
                     ? l10n.providerSetupCustomEndpoint
                     : entry.key,
-                style: Theme.of(context).textTheme.labelLarge
+                style: Theme.of(context)
+                    .textTheme
+                    .labelLarge
                     ?.copyWith(color: cs.onSurfaceVariant),
               ),
             ),
@@ -541,9 +540,8 @@ class _ProviderConnectionSetupDialogState
     required double size,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final provider = preset.endpointType == 'anthropic'
-        ? 'anthropic'
-        : 'openai';
+    final provider =
+        preset.endpointType == 'anthropic' ? 'anthropic' : 'openai';
     final variant = isDark ? '_white' : '';
     return SvgPicture.asset(
       'assets/images/providers/$provider$variant.svg',
