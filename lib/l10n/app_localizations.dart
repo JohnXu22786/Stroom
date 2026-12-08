@@ -10566,7 +10566,10 @@ abstract class AppLocalizations {
   /// **'Request JSON size must be a positive MiB value.'**
   String get ocrJsonSizePositive;
 
-  /// Validates numeric ranges and displays the existing form error feedback.
+  /// No description provided for @ttsRangeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter numeric minimum and maximum values for each range; the minimum must not exceed the maximum.'**
   String get ttsRangeInvalid;
 
   /// No description provided for @ttsRangePair.
@@ -20000,6 +20003,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'100–100000 characters / bool'**
   String get assistantSchemaCharacterRangeBool;
+
+  /// No description provided for @providerSetupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an AI provider'**
+  String get providerSetupTitle;
+
+  /// No description provided for @providerSetupDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a supported API, then enter its endpoint and, if needed, its API key.'**
+  String get providerSetupDescription;
+
+  /// No description provided for @providerSetupChooseProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a provider'**
+  String get providerSetupChooseProvider;
+
+  /// No description provided for @providerSetupSearchProviders.
+  ///
+  /// In en, this message translates to:
+  /// **'Search providers'**
+  String get providerSetupSearchProviders;
+
+  /// No description provided for @providerSetupFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get providerSetupFilterAll;
+
+  /// No description provided for @providerSetupCustomEndpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom endpoint'**
+  String get providerSetupCustomEndpoint;
+
+  /// No description provided for @providerSetupNoProviders.
+  ///
+  /// In en, this message translates to:
+  /// **'No providers match your search.'**
+  String get providerSetupNoProviders;
+
+  /// No description provided for @providerSetupFilterOpenAi.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenAI Chat'**
+  String get providerSetupFilterOpenAi;
+
+  /// No description provided for @providerSetupFilterAnthropic.
+  ///
+  /// In en, this message translates to:
+  /// **'Anthropic Messages'**
+  String get providerSetupFilterAnthropic;
+
+  /// No description provided for @providerSetupFilterResponses.
+  ///
+  /// In en, this message translates to:
+  /// **'Responses API'**
+  String get providerSetupFilterResponses;
 }
 
 class _AppLocalizationsDelegate

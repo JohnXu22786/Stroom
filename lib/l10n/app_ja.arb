@@ -7206,6 +7206,15 @@
   "assistantSchemaOptionalStringListNoTools": "Optional string list (no tools currently available)",
   "assistantSchemaOptionalString": "Optional string",
   "assistantSchemaString": "String",
-  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool"
-
+  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool",
+  "providerSetupTitle": "AI プロバイダーを追加",
+  "providerSetupDescription": "対応する API を選び、エンドポイントと必要に応じて API キーを入力します。",
+  "providerSetupChooseProvider": "プロバイダーを選択",
+  "providerSetupSearchProviders": "プロバイダーを検索",
+  "providerSetupFilterAll": "すべて",
+  "providerSetupCustomEndpoint": "カスタムエンドポイント",
+  "providerSetupNoProviders": "一致するプロバイダーはありません。",
+  "providerSetupFilterOpenAi": "OpenAI Chat",
+  "providerSetupFilterAnthropic": "Anthropic Messages",
+  "providerSetupFilterResponses": "Responses API"
 }
