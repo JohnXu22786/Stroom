@@ -149,6 +149,13 @@ flutter:
 
   assets:
     - assets/images/
+    # Official prompts are versioned and loaded through this explicit
+    # integration point; filenames are declared by catalog.json.
+    - assets/official_assistants/
+    # Flutter does not recurse into nested asset directories, so each
+    # catalog-declared versioned prompt is listed explicitly here.
+    - assets/official_assistants/homework/1.1.1/assistant.md
+    - assets/official_assistants/shige/1.1.1/assistant.md
     - assets/vendor/
     - assets/vendor/native/
     - assets/vendor/mermaid/

@@ -232,6 +232,9 @@ class Assistant {
   final String? remoteUpdatePolicy;
   final bool remoteSecurityReview;
   final Map<String, dynamic>? remoteExtensions;
+  /// True when managed by the bundled Stroom catalog.
+  final bool official;
+  final String? officialCatalogId;
 
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -257,6 +260,8 @@ class Assistant {
     this.remoteUpdatePolicy,
     this.remoteSecurityReview = false,
     this.remoteExtensions,
+    this.official = false,
+    this.officialCatalogId,
     DateTime? createdAt,
     DateTime? updatedAt,
   })  : id = id ?? const Uuid().v4(),
@@ -291,6 +296,8 @@ class Assistant {
           'remoteUpdatePolicy': remoteUpdatePolicy,
         if (remoteSecurityReview) 'remoteSecurityReview': true,
         if (remoteExtensions != null) 'remoteExtensions': remoteExtensions,
+        if (official) 'official': true,
+        if (officialCatalogId != null) 'officialCatalogId': officialCatalogId,
         'createdAt': createdAt.toIso8601String(),
         'updatedAt': updatedAt.toIso8601String(),
       };
@@ -344,6 +351,8 @@ class Assistant {
       remoteExtensions: map['remoteExtensions'] == null
           ? null
           : Map<String, dynamic>.from(map['remoteExtensions'] as Map),
+      official: (map['official'] as bool?) ?? false,
+      officialCatalogId: map['officialCatalogId'] as String?,
       createdAt: map['createdAt'] != null
           ? DateTime.parse(map['createdAt'] as String)
           : null,
@@ -378,6 +387,8 @@ class Assistant {
     String? remoteUpdatePolicy,
     bool? remoteSecurityReview,
     Map<String, dynamic>? remoteExtensions,
+    bool? official,
+    String? officialCatalogId,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) =>
@@ -409,6 +420,8 @@ class Assistant {
         remoteUpdatePolicy: remoteUpdatePolicy ?? this.remoteUpdatePolicy,
         remoteSecurityReview: remoteSecurityReview ?? this.remoteSecurityReview,
         remoteExtensions: remoteExtensions ?? this.remoteExtensions,
+        official: official ?? this.official,
+        officialCatalogId: officialCatalogId ?? this.officialCatalogId,
         createdAt: createdAt ?? this.createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
       );
