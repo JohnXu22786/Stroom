@@ -52,7 +52,14 @@ class FlowTemporaryArtifactStorage {
   static String _safeFileName(String fileName) {
     final basename = p.basename(fileName);
     final safe = basename.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-    return safe.isEmpty || safe == '.' || safe == '..' ? 'output.bin' : safe;
+    if (safe.isEmpty || safe == '.' || safe == '..') return 'output.bin';
+    const maxComponentLength = 240;
+    if (safe.length <= maxComponentLength) return safe;
+    final extension = p.extension(safe);
+    if (extension.length >= maxComponentLength) {
+      return safe.substring(0, maxComponentLength);
+    }
+    return '${safe.substring(0, maxComponentLength - extension.length)}$extension';
   }
 
   /// Saves bytes under the given execution/block owner and returns the
@@ -85,6 +92,7 @@ class FlowTemporaryArtifactStorage {
     required String sourcePath,
     required String executionId,
     required String blockId,
+    String fileNamePrefix = '',
     bool Function()? cancelled,
     Future<void> Function()? afterPublish,
   }) async {
@@ -99,7 +107,10 @@ class FlowTemporaryArtifactStorage {
     final directory =
         Directory(await _nativeBlockDirectory(executionId, blockId));
     await directory.create(recursive: true);
-    final target = File(p.join(directory.path, _safeFileName(sourcePath)));
+    final target = File(p.join(
+      directory.path,
+      _safeFileName('$fileNamePrefix${p.basename(sourcePath)}'),
+    ));
     await AtomicFile.writeFrom(
       target,
       (stagedFile) async {

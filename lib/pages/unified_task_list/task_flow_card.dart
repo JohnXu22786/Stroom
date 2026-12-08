@@ -773,6 +773,31 @@ class _ExpandedContent extends ConsumerWidget {
     ColorScheme cs,
     AppLocalizations strings,
   ) {
+    final childIds = subTask.childOperations
+        .map((child) => child.taskId)
+        .whereType<String>()
+        .toList(growable: false);
+    if (childIds.isNotEmpty) {
+      final children = <Widget>[];
+      for (final id in childIds) {
+        final child = tasks.where((task) => task.id == id).firstOrNull;
+        if (child == null) continue;
+        children.add(
+          CatCatchTaskCard(
+            key: ValueKey('catcatch_${child.id}'),
+            task: child,
+            isUnread: false,
+            isFlowManaged: true,
+            taskListViewportHeight: taskListViewportHeight,
+            viewState: catCatchCardViewStates.putIfAbsent(
+              child.id,
+              CatCatchTaskCardViewState.new,
+            ),
+          ),
+        );
+      }
+      if (children.isNotEmpty) return Column(children: children);
+    }
     final task = tasks.where((t) => t.id == subTask.subTaskId).firstOrNull;
     if (task != null) {
       return CatCatchTaskCard(
@@ -878,10 +903,7 @@ class _ExpandedContent extends ConsumerWidget {
                   ),
                   child: ConstrainedText(
                     _stepLabel(subTask.outcome, strings),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: cs.onSurfaceVariant,
-                    ),
+                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

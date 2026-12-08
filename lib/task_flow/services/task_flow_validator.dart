@@ -58,12 +58,15 @@ Future<String> resolveTaskFlowInputReference(FlowRunInput input) async {
   final manifestType = input.manifestType;
   if (manifestPath != null && manifestType != null) {
     final path = switch (manifestType) {
-      FlowInputManifestType.image =>
-        await ImageManifest.readFilePath(manifestPath),
-      FlowInputManifestType.audio =>
-        await FileManifest.readFilePath(manifestPath),
-      FlowInputManifestType.video =>
-        await VideoManifest.readFilePath(manifestPath),
+      FlowInputManifestType.image => await ImageManifest.readFilePath(
+          manifestPath,
+        ),
+      FlowInputManifestType.audio => await FileManifest.readFilePath(
+          manifestPath,
+        ),
+      FlowInputManifestType.video => await VideoManifest.readFilePath(
+          manifestPath,
+        ),
     };
     if (path == null || path.isEmpty) {
       throw FileSystemException('Manifest input is missing', manifestPath);
@@ -226,6 +229,7 @@ Future<void> validateTaskFlow(
   final firstType = flow.blocks.first.getDefinition()!.inputType;
   final inputType = firstType == IOType.any ? flow.inputType : firstType;
   for (var i = 0; i < inputs.length; i++) {
+    final sourceIndex = inputs[i].sourceIndex ?? i;
     String? error;
     var storageError = false;
     late final String text;
@@ -335,11 +339,11 @@ Future<void> validateTaskFlow(
     }
     if (error != null) {
       throw TaskFlowValidationException(
-        '第 ${i + 1} 个输入：$error',
+        '第 ${sourceIndex + 1} 个输入：$error',
         flowId: flow.id,
         blockId: flow.blocks.first.id,
         blockIndex: 0,
-        inputIndex: i,
+        inputIndex: sourceIndex,
         isInputError: true,
         isStorageError: storageError,
       );
