@@ -663,10 +663,15 @@ void main() {
 
       expect(
           find.byKey(const ValueKey('provider_picker_search')), findsOneWidget);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('provider_preset_custom')),
+      );
       await tester.tap(find.byKey(const ValueKey('provider_preset_custom')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('provider_setup_endpoint_type')),
-          findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('provider_setup_endpoint_type')),
+        findsOneWidget,
+      );
 
       // Fill in the required provider info
       await tester.enterText(
@@ -712,6 +717,9 @@ void main() {
 
       expect(
           find.byKey(const ValueKey('provider_picker_search')), findsOneWidget);
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('provider_preset_custom')),
+      );
       await tester.tap(find.byKey(const ValueKey('provider_preset_custom')));
       await tester.pumpAndSettle();
       await tester.enterText(
