@@ -2098,7 +2098,160 @@ class TaskFlowExecutionService {
     bool temporaryOutput = false,
     Future<void> Function(String taskId)? onCatCatchTaskCreated,
   }) async {
-    if (!def.acceptsInput(input.type)) {
+    final collectionItems = input.items;
+    if (collectionItems != null) {
+      if (collectionItems.isEmpty) {
+        throw BlockExecutionException(
+          '上一步没有可处理的集合结果',
+          blockType: def.typeKey.name,
+          blockTitle: def.label,
+        );
+      }
+      for (var index = 0; index < collectionItems.length; index++) {
+        final item = collectionItems[index];
+        if (!def.acceptsInput(item.type)) {
+          throw BlockExecutionException(
+            '第 ${index + 1} 项输出为${item.type.label}，「${def.label}」不支持此输入类型',
+            blockType: def.typeKey.name,
+            blockTitle: def.label,
+          );
+        }
+      }
+      // Chat receives one ordered collection and makes one assistant call.
+      // Other compatible blocks map over each item and persist item results,
+      // so retry can reuse successes and rerun only failed items.
+      if (def.typeKey != BlockType.chat) {
+        final outputs = <FlowPayload>[];
+        final errors = <String>[];
+        for (var index = 0; index < collectionItems.length; index++) {
+          final child = collectionItems[index];
+          final existing = _execution(execId)
+              ?.subTasks
+              .where((step) => step.id == flowSubTask.id)
+              .firstOrNull
+              ?.childOperations
+              .where((operation) => operation.sourceIndex == index)
+              .firstOrNull;
+          if (existing?.outcome == FlowStepOutcome.succeeded &&
+              existing?.result != null) {
+            outputs.add(existing!.result!);
+            continue;
+          }
+
+          final operation = FlowChildOperation(
+            sourceIndex: index,
+            input: child.value,
+            durationSec: 0,
+            taskId: existing?.taskId,
+            outcome: FlowStepOutcome.running,
+          );
+          if (!await execNotifier.updateChildOperation(
+            execId,
+            flowSubTask.id,
+            operation,
+          )) {
+            throw const TaskFlowPersistenceException('无法保存集合子项启动状态');
+          }
+          execNotifier.updateSubTaskStatus(
+            execId,
+            flowSubTask.id,
+            TaskStatus.running,
+          );
+
+          try {
+            var output = await _executeBlockInner(
+              def,
+              block,
+              child,
+              execId,
+              execNotifier,
+              flowSubTask: flowSubTask,
+              catcatchNotifier: catcatchNotifier,
+              bgNotifier: bgNotifier,
+              taskListNotifier: taskListNotifier,
+              providerEntries: providerEntries,
+              inputDurationSec: inputDurationSec,
+              nextInputType: nextInputType,
+              temporaryOutput: temporaryOutput,
+            );
+            if (temporaryOutput && output.fileReference != null) {
+              if (!await FlowTemporaryArtifactStorage.ownsReference(
+                executionId: execId,
+                blockId: block.id,
+                reference: output.fileReference!,
+              )) {
+                throw BlockExecutionException(
+                  '集合第 ${index + 1} 项临时文件未写入任务流专属存储',
+                  blockType: def.typeKey.name,
+                  blockTitle: def.label,
+                );
+              }
+              output = output.withTemporaryArtifact(
+                FlowTemporaryArtifact(
+                  executionId: execId,
+                  blockId: block.id,
+                  reference: output.fileReference!,
+                ),
+              );
+            }
+            outputs.add(output);
+            final liveStep = _execution(execId)
+                ?.subTasks
+                .where((step) => step.id == flowSubTask.id)
+                .firstOrNull;
+            final succeeded = operation.copyWith(
+              taskId: liveStep?.subTaskId,
+              outcome: FlowStepOutcome.succeeded,
+              result: output,
+              clearError: true,
+            );
+            if (!await execNotifier.updateChildOperation(
+              execId,
+              flowSubTask.id,
+              succeeded,
+            )) {
+              throw const TaskFlowPersistenceException('无法保存集合子项结果');
+            }
+          } catch (error) {
+            if (error is TaskFlowPersistenceException ||
+                error is FlowSchedulerCancelledException) {
+              rethrow;
+            }
+            final liveStep = _execution(execId)
+                ?.subTasks
+                .where((step) => step.id == flowSubTask.id)
+                .firstOrNull;
+            final failed = operation.copyWith(
+              taskId: liveStep?.subTaskId,
+              outcome: FlowStepOutcome.failed,
+              error: error.toString(),
+              clearResult: true,
+            );
+            if (!await execNotifier.updateChildOperation(
+              execId,
+              flowSubTask.id,
+              failed,
+            )) {
+              throw const TaskFlowPersistenceException('无法保存集合子项失败状态');
+            }
+            errors.add('第 ${index + 1} 项：$error');
+          }
+        }
+        if (errors.isNotEmpty) {
+          throw BlockExecutionException(
+            errors.join('\n'),
+            blockType: def.typeKey.name,
+            blockTitle: def.label,
+          );
+        }
+        return FlowPayload.collection(
+          outputs,
+          type: outputs.map((item) => item.type).toSet().length == 1
+              ? outputs.first.type
+              : IOType.any,
+        );
+      }
+    } else if (!def.acceptsInput(input.type)) {
       execNotifier.updateSubTaskStatus(
         execId,
         flowSubTask.id,
