@@ -34,11 +34,9 @@ Future<String> executeCatCatchBlock({
   bool temporaryOutput = false,
   String? taskFailedFallback,
 
-  /// Per-run duration (seconds) from the run-mode input box. When > 0 it
-  /// overrides the block's configured `durationSec`; 0 = use the block's
-  /// configured value. Lets a CatCatch-first flow reuse the CatCatch
-  /// page's URL + 时/分/秒 input box semantics.
-  int durationSecOverride = 0,
+  /// Explicit per-run duration in seconds. A supplied zero disables the
+  /// configured duration filter; null uses the block's configured value.
+  int? durationSecOverride,
   Duration stallTimeout = const Duration(minutes: 10),
   Duration pollInterval = const Duration(milliseconds: 500),
   @visibleForTesting void Function()? onFallbackRegistration,
@@ -100,9 +98,8 @@ Future<String> executeCatCatchBlock({
       blockTitle: def.label,
     );
   }
-  final durationSec = durationSecOverride > 0
-      ? durationSecOverride
-      : asIntParam(block.params, 'durationSec', 0);
+  final durationSec =
+      durationSecOverride ?? asIntParam(block.params, 'durationSec', 0);
   if (temporaryOutput) {
     catcatchNotifier.addTemporaryTask(
       input,
