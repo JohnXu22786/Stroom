@@ -79,10 +79,12 @@ Future<String> executeCatCatchBlock({
     flowSubTask.id,
     taskId,
   )) {
-    final message =
-        !execNotifier.mounted || !isFlowExecutionActive(execNotifier, execId)
-            ? '任务流已删除或已停止'
-            : '无法保存任务标识';
+    final isActive =
+        execNotifier.mounted && isFlowExecutionActive(execNotifier, execId);
+    if (!isActive && catcatchNotifier.mounted) {
+      catcatchNotifier.removeTask(taskId);
+    }
+    final message = isActive ? '无法保存任务标识' : '任务流已删除或已停止';
     throw BlockExecutionException(
       message,
       blockType: def.typeKey.name,
@@ -91,6 +93,7 @@ Future<String> executeCatCatchBlock({
   }
   await onTaskCreated?.call(taskId);
   if (!execNotifier.startSubTaskIfActive(execId, flowSubTask.id, taskId)) {
+    if (catcatchNotifier.mounted) catcatchNotifier.removeTask(taskId);
     throw BlockExecutionException(
       '任务流已暂停或结束，未启动下载任务',
       blockType: def.typeKey.name,
