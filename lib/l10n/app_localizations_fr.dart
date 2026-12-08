@@ -6347,7 +6347,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get ttsRangeInvalid =>
-      "Saisissez des valeurs numériques minimale et maximale pour chaque plage ; le minimum ne doit pas dépasser le maximum.";
+      'Saisissez des valeurs numériques minimale et maximale pour chaque plage ; le minimum ne doit pas dépasser le maximum.';
 
   @override
   String ttsRangePair(String kind) {
@@ -12394,6 +12394,37 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get providerSetupTitle => 'Ajouter un fournisseur d’IA';
+
+  @override
+  String get providerSetupDescription =>
+      'Choisissez une API compatible, puis saisissez son endpoint et sa clé API si nécessaire.';
+
+  @override
+  String get providerSetupChooseProvider => 'Choisir un fournisseur';
+
+  @override
+  String get providerSetupSearchProviders => 'Rechercher des fournisseurs';
+
+  @override
+  String get providerSetupFilterAll => 'Tous';
+
+  @override
+  String get providerSetupCustomEndpoint => 'Endpoint personnalisé';
+
+  @override
+  String get providerSetupNoProviders => 'Aucun fournisseur correspondant.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Messages Anthropic';
+
+  @override
+  String get providerSetupFilterResponses => 'API Responses';
 }
 
 /// The translations for French, as used in France (`fr_FR`).
@@ -18738,7 +18769,7 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get ttsRangeInvalid =>
-      "Saisissez des valeurs numériques minimale et maximale pour chaque plage ; le minimum ne doit pas dépasser le maximum.";
+      'Saisissez des valeurs numériques minimale et maximale pour chaque plage ; le minimum ne doit pas dépasser le maximum.';
 
   @override
   String ttsRangePair(String kind) {
@@ -24785,4 +24816,35 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get providerSetupTitle => 'Ajouter un fournisseur d’IA';
+
+  @override
+  String get providerSetupDescription =>
+      'Choisissez une API compatible, puis saisissez son endpoint et sa clé API si nécessaire.';
+
+  @override
+  String get providerSetupChooseProvider => 'Choisir un fournisseur';
+
+  @override
+  String get providerSetupSearchProviders => 'Rechercher des fournisseurs';
+
+  @override
+  String get providerSetupFilterAll => 'Tous';
+
+  @override
+  String get providerSetupCustomEndpoint => 'Endpoint personnalisé';
+
+  @override
+  String get providerSetupNoProviders => 'Aucun fournisseur correspondant.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Messages Anthropic';
+
+  @override
+  String get providerSetupFilterResponses => 'API Responses';
 }

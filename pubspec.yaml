@@ -149,6 +149,7 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/images/providers/
     - assets/vendor/
     - assets/vendor/native/
     - assets/vendor/mermaid/
