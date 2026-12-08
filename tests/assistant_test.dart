@@ -27,6 +27,19 @@ class _FailingAssistantCorruptBackupStore
 
 void main() {
   group('AssistantModel', () {
+    test('official catalog identity survives persistence', () {
+      final assistant = Assistant(
+        name: 'Official',
+        prompt: 'Prompt',
+        official: true,
+        officialCatalogId: 'stroom.official',
+        remoteVersion: '2.0.0',
+      );
+      final restored = Assistant.fromMap(assistant.toMap());
+      expect(restored.official, isTrue);
+      expect(restored.officialCatalogId, 'stroom.official');
+      expect(restored.remoteVersion, '2.0.0');
+    });
     test('settings serialization round-trip', () {
       final original = AssistantSettings(
         temperature: 0.7,
@@ -409,6 +422,28 @@ void main() {
   });
 
   group('AssistantProvider', () {
+    test('cannot delete official assistants but can delete custom assistants',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final notifier = AssistantsNotifier();
+      notifier.loadFromJson(jsonEncode([
+        Assistant(
+          id: 'official-local-id',
+          name: 'Official',
+          prompt: 'Prompt',
+          official: true,
+          officialCatalogId: 'stroom.official',
+        ).toMap(),
+        Assistant(id: 'custom-id', name: 'Custom', prompt: 'Prompt').toMap(),
+      ]));
+
+      notifier.deleteAssistant('official-local-id');
+      expect(notifier.state.map((assistant) => assistant.id),
+          ['official-local-id', 'custom-id']);
+      notifier.deleteAssistant('custom-id');
+      expect(notifier.state.map((assistant) => assistant.id),
+          ['official-local-id']);
+    });
     test('recovers valid rows and backs up malformed assistant data', () async {
       final validAssistant = Assistant(
         id: 'recoverable-assistant',

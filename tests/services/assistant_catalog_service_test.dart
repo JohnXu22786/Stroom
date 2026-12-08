@@ -94,6 +94,53 @@ void main() {
       expect(result.sha256, sha256.convert(utf8.encode(body)).toString());
     });
 
+    test('detects JSON at an extensionless HTTPS source', () async {
+      final body = _assistantJson(version: '1.0.0');
+      final service = AssistantCatalogService.testing(
+        client: MockClient((request) async => http.Response.bytes(
+              utf8.encode(body),
+              200,
+              request: request,
+            )),
+        addressLookup: _publicAddressLookup,
+      );
+
+      final result = await service.fetchDirectAssistant(
+        'https://example.com/prompts/assistant',
+      );
+      service.close();
+
+      expect(result.definition.id, 'stroom.test');
+      expect(result.format, 'stroom-json-v1');
+    });
+
+    test('detects extensionless YAML document markers as YAML', () async {
+      const body = '''
+---
+schemaVersion: 1
+id: stroom.test
+name: Test assistant
+version: 1.0.0
+prompt: Be helpful.
+''';
+      final service = AssistantCatalogService.testing(
+        client: MockClient((request) async => http.Response.bytes(
+              utf8.encode(body),
+              200,
+              request: request,
+            )),
+        addressLookup: _publicAddressLookup,
+      );
+
+      final result = await service.fetchDirectAssistant(
+        'https://example.com/prompts/assistant',
+      );
+      service.close();
+
+      expect(result.definition.id, 'stroom.test');
+      expect(result.format, 'stroom-yaml-v1');
+    });
+
     test(
       'stops reading a successful response after it exceeds the size cap',
       () async {

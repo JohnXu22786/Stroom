@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "catalogId": "johnxu22786.stroom-prompts",
+  "assistants": [
+    {
+      "id": "stroom.homework-tutor",
+      "name": "作业辅导老师",
+      "description": "引导学生识别并解答高中数理化题目",
+      "emoji": "📚",
+      "version": "1.1.1",
+      "file": "homework/1.1.1/assistant.md",
+      "format": "stroom-markdown-yaml-v1",
+      "sha256": "694c931df6701be83467bac2b9d895815666ab0c327d80552f82932a8010e510",
+      "requiresCapabilities": [
+        "stroom.assistant.v1"
+      ]
+    },
+    {
+      "id": "stroom.shige-guide",
+      "name": "古代诗词阅读",
+      "description": "用实战三步法引导中学生分析古代诗词",
+      "emoji": "📜",
+      "version": "1.1.1",
+      "file": "shige/1.1.1/assistant.md",
+      "format": "stroom-markdown-yaml-v1",
+      "sha256": "11ec529f4b3f01000897334c69a9aa00b651d517c40b0723b8baf8cf5de09b89",
+      "requiresCapabilities": [
+        "stroom.assistant.v1"
+      ]
+    }
+  ]
+}
