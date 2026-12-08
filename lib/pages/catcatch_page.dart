@@ -79,6 +79,7 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
   final List<_TaskEntry> _tasks = [];
   String _videoFolder = '';
   String _audioFolder = '';
+  bool _isSubmitting = false;
 
   @override
   void initState() {
@@ -208,6 +209,7 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
     final uri = Uri.tryParse(trimmed);
     return uri != null &&
         uri.hasAuthority &&
+        uri.host.isNotEmpty &&
         const {'http', 'https'}.contains(uri.scheme.toLowerCase());
   }
 
@@ -215,14 +217,32 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
   // 启动任务
   // ====================================================================
 
-  void _startTask() {
-    // 过滤出有效任务
-    final validEntries = <_TaskEntry>[];
-    for (final task in _tasks) {
+  Future<void> _startTask() async {
+    if (_isSubmitting) return;
+    final validEntries = <({String url, int expectedDurationSec})>[];
+    for (var i = 0; i < _tasks.length; i++) {
+      final task = _tasks[i];
       final url = task.urlController.text.trim();
-      if (url.isNotEmpty && _isValidUrl(url)) {
-        validEntries.add(task);
+      if (url.isEmpty) continue;
+      if (!_isValidUrl(url)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${_l10n.catCatchInvalidCapturedUrl} (card ${i + 1})',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
       }
+      validEntries.add((
+        url: url,
+        expectedDurationSec: totalSeconds(
+          hours: _parseInt(task.hourController.text),
+          minutes: _parseInt(task.minuteController.text),
+          seconds: _parseInt(task.secondController.text),
+        ),
+      ));
     }
 
     if (validEntries.isEmpty) {
@@ -235,35 +255,17 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
       return;
     }
 
-    int successCount = 0;
-    for (final entry in validEntries) {
-      final url = entry.urlController.text.trim();
-      final h = _parseInt(entry.hourController.text);
-      final m = _parseInt(entry.minuteController.text);
-      final s = _parseInt(entry.secondController.text);
-      final totalSec = totalSeconds(hours: h, minutes: m, seconds: s);
-
-      try {
-        ref.read(catcatchTasksProvider.notifier).addTask(
-              url,
-              totalSec,
-              videoFolder: _videoFolder,
-              audioFolder: _audioFolder,
-            );
-        successCount++;
-      } catch (e) {
-        // Continue with other URLs even if one fails
-      }
-    }
-
-    if (successCount > 0) {
+    setState(() => _isSubmitting = true);
+    try {
+      await ref.read(catcatchTasksProvider.notifier).addTaskGroup(
+            validEntries,
+            videoFolder: _videoFolder,
+            audioFolder: _audioFolder,
+          );
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            successCount == 1
-                ? _l10n.catCatchTaskAdded
-                : _l10n.catCatchTasksAdded(successCount),
-          ),
+          content: Text(_l10n.catCatchTaskAdded),
           duration: const Duration(seconds: 2),
           behavior: SnackBarBehavior.floating,
           action: SnackBarAction(
@@ -276,6 +278,8 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
           ),
         ),
       );
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
@@ -629,9 +633,9 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
 
   Widget _buildBottomBar(ColorScheme colorScheme) {
     final taskCount = _tasks.length;
-    final hasValidUrl = _tasks.any((t) {
+    final hasNonEmptyUrl = _tasks.any((t) {
       final url = t.urlController.text.trim();
-      return url.isNotEmpty && _isValidUrl(url);
+      return url.isNotEmpty;
     });
 
     return SafeArea(
@@ -698,7 +702,7 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
               width: double.infinity,
               height: 48,
               child: FilledButton.icon(
-                onPressed: hasValidUrl ? _startTask : null,
+                onPressed: hasNonEmptyUrl && !_isSubmitting ? _startTask : null,
                 icon: const Icon(Icons.search, size: 20),
                 label: ConstrainedText(
                   _l10n.catCatchStartAnalysis,

@@ -151,6 +151,51 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
         deferSingleResourceSelection: deferSingleResourceSelection);
   }
 
+  /// Creates one persisted parent task whose URL entries run sequentially.
+  /// Multiple URL cards submitted together are one parent task with one child
+  /// download per URL; each child keeps its own duration filter.
+  Future<String> addTaskGroup(
+    List<({String url, int expectedDurationSec})> entries, {
+    String videoFolder = '',
+    String audioFolder = '',
+  }) async {
+    if (entries.isEmpty) return '';
+    final parentId = const Uuid().v4();
+    final childIds = [for (var _ in entries) const Uuid().v4()];
+    final now = DateTime.now();
+    final parent = CatCatchTask(
+      id: parentId,
+      url: entries.first.url,
+      expectedDurationSec: 0,
+      title: 'URL group (${entries.length})',
+      createdAt: now,
+      metadata: {
+        CatCatchTask.groupTaskKey: 'true',
+        CatCatchTask.groupChildIdsKey: jsonEncode(childIds),
+      },
+    );
+    final children = [
+      for (var i = 0; i < entries.length; i++)
+        CatCatchTask(
+          id: childIds[i],
+          url: entries[i].url,
+          expectedDurationSec: entries[i].expectedDurationSec,
+          title: inferTitleFromUrl(entries[i].url),
+          status: TaskStatus.waiting,
+          createdAt: now.add(Duration(microseconds: i + 1)),
+          metadata: {
+            if (videoFolder.isNotEmpty) 'videoFolder': videoFolder,
+            if (audioFolder.isNotEmpty) 'audioFolder': audioFolder,
+            CatCatchTask.groupParentIdKey: parentId,
+          },
+        ),
+    ];
+    state = [...state, parent, ...children];
+    await _persistTasks();
+    _advanceTaskGroup(parentId);
+    return parentId;
+  }
+
   String _addTask(String url, int expectedDurationSec,
       {String videoFolder = '',
       String audioFolder = '',
@@ -195,6 +240,10 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
   void pauseTask(String id) {
     final index = state.lastIndexWhere((t) => t.id == id);
     if (index < 0) return;
+    if (state[index].isGroupTask) {
+      pauseTaskGroup(id);
+      return;
+    }
 
     // 取消当前操作
     final cancelToken = _cancelTokens.remove(id);
@@ -216,6 +265,10 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
   void resumeTask(String id) {
     final index = state.lastIndexWhere((t) => t.id == id);
     if (index < 0) return;
+    if (state[index].isGroupTask) {
+      resumeTaskGroup(id);
+      return;
+    }
     if (state[index].status != TaskStatus.paused) return;
 
     final task = state[index];
@@ -307,6 +360,10 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
   void retryTask(String id) {
     final index = state.lastIndexWhere((t) => t.id == id);
     if (index < 0) return;
+    if (state[index].isGroupTask) {
+      retryFailedGroupTasks(id);
+      return;
+    }
     if (state[index].status != TaskStatus.failed) return;
 
     final task = state[index].copyWith(
@@ -363,6 +420,11 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
 
   /// 删除任务
   void removeTask(String id) {
+    final groupIndex = state.lastIndexWhere((task) => task.id == id);
+    if (groupIndex >= 0 && state[groupIndex].isGroupTask) {
+      removeTaskGroup(id);
+      return;
+    }
     _removedTaskIdsDuringRestore.add(id);
 
     // 如果任务正在运行，取消
@@ -380,6 +442,144 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
 
     state = remainingTasks;
     _persistTasks();
+  }
+
+  void pauseTaskGroup(String parentId) {
+    final parent = _groupTask(parentId);
+    if (parent == null) return;
+    for (final child in _groupChildren(parent)) {
+      if (child.status == TaskStatus.running) pauseTask(child.id);
+    }
+    _updateGroupStatus(parentId, TaskStatus.paused, error: '已暂停');
+  }
+
+  void resumeTaskGroup(String parentId) {
+    final parent = _groupTask(parentId);
+    if (parent == null || parent.status != TaskStatus.paused) return;
+    _updateGroupStatus(parentId, TaskStatus.running, clearError: true);
+    final pausedChildren =
+        _groupChildren(parent).where((child) => child.status == TaskStatus.paused);
+    if (pausedChildren.isNotEmpty) {
+      resumeTask(pausedChildren.first.id);
+    } else {
+      _advanceTaskGroup(parentId);
+    }
+  }
+
+  void retryFailedGroupTasks(String parentId) {
+    final parent = _groupTask(parentId);
+    if (parent == null) return;
+    state = [
+      for (final task in state)
+        if (task.groupParentId == parentId && task.status == TaskStatus.failed)
+          _resetGroupChild(task)
+        else
+          task,
+    ];
+    if (!_groupChildren(parent).any((child) => child.status == TaskStatus.waiting)) {
+      return;
+    }
+    _updateGroupStatus(parentId, TaskStatus.running, clearError: true);
+    unawaited(_persistTasks());
+    _advanceTaskGroup(parentId);
+  }
+
+  Future<void> removeTaskGroup(String parentId) async {
+    final parent = _groupTask(parentId);
+    if (parent == null) return;
+    final ids = {parentId, ...parent.groupChildIds};
+    for (final id in ids) {
+      _removedTaskIdsDuringRestore.add(id);
+      final token = _cancelTokens.remove(id);
+      if (token != null && !token.isCancelled) token.cancel();
+    }
+    final removed = state.where((task) => ids.contains(task.id)).toList();
+    final remaining = state.where((task) => !ids.contains(task.id)).toList();
+    for (final task in removed) {
+      unawaited(_cleanupTaskFiles(task, remainingTasks: remaining));
+    }
+    state = remaining;
+    await _persistTasks();
+  }
+
+  CatCatchTask? _groupTask(String parentId) {
+    for (final task in state.reversed) {
+      if (task.id == parentId && task.isGroupTask) return task;
+    }
+    return null;
+  }
+
+  List<CatCatchTask> _groupChildren(CatCatchTask parent) => [
+        for (final id in parent.groupChildIds)
+          for (final task in state)
+            if (task.id == id) task,
+      ];
+
+  CatCatchTask _resetGroupChild(CatCatchTask task) => task.copyWith(
+        status: TaskStatus.waiting,
+        progress: 0,
+        clearError: true,
+        clearCompletedAt: true,
+        clearDownloadedFilePath: true,
+        clearSelectedMedia: true,
+        steps: StepType.values.map((type) => StepStatus.pending(type)).toList(),
+      );
+
+  void _updateGroupStatus(String parentId, TaskStatus status,
+      {String? error, bool clearError = false}) {
+    final index = state.lastIndexWhere((task) => task.id == parentId);
+    if (index < 0) return;
+    state = [
+      for (var i = 0; i < state.length; i++)
+        if (i == index)
+          state[i].copyWith(
+            status: status,
+            error: error,
+            clearError: clearError,
+            completedAt: status == TaskStatus.completed ? DateTime.now() : null,
+            clearCompletedAt: status != TaskStatus.completed,
+          )
+        else
+          state[i],
+    ];
+    unawaited(_persistTasks());
+  }
+
+  void _advanceTaskGroup(String parentId) {
+    final parent = _groupTask(parentId);
+    if (parent == null || parent.status != TaskStatus.running) return;
+    final children = _groupChildren(parent);
+    if (children.any((child) => child.status == TaskStatus.running)) return;
+    final next = children.where((child) => child.status == TaskStatus.waiting);
+    if (next.isEmpty) {
+      final failedCount =
+          children.where((child) => child.status == TaskStatus.failed).length;
+      _updateGroupStatus(
+        parentId,
+        failedCount == 0 ? TaskStatus.completed : TaskStatus.failed,
+        error: failedCount == 0 ? null : '$failedCount child download(s) failed',
+      );
+      return;
+    }
+    final child = next.first.copyWith(status: TaskStatus.running, clearError: true);
+    state = [
+      for (final task in state)
+        if (task.id == child.id) child else task,
+    ];
+    unawaited(_persistTasks());
+    unawaited(_executeTask(child));
+  }
+
+  void _advanceOwningGroupIfTerminal(String childId) {
+    final childIndex = state.lastIndexWhere((task) => task.id == childId);
+    if (childIndex < 0) return;
+    final child = state[childIndex];
+    if (child.groupParentId == null ||
+        (child.status != TaskStatus.completed &&
+            child.status != TaskStatus.failed)) {
+      return;
+    }
+    _advanceTaskGroup(child.groupParentId!);
   }
 
   Future<bool> clearDownloadedFilePath(String id) async {
@@ -1104,6 +1304,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
       }
       if (isBackgroundServiceSupported() && !serviceStarted) {
         _markTaskFailedAfterBackgroundServiceStartup(task.id);
+        _advanceOwningGroupIfTerminal(task.id);
         return;
       }
 
@@ -1147,6 +1348,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
         debugPrint(
             '[CatCatchNotifier] Task waiting for user selection: ${task.id}');
       }
+      _advanceOwningGroupIfTerminal(task.id);
     } catch (e) {
       if (!mounted ||
           cancelToken.isCancelled ||
@@ -1168,6 +1370,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
               state[i],
         ];
         _persistTasks();
+        _advanceOwningGroupIfTerminal(task.id);
       }
     } finally {
       if (_cancelTokens[task.id] == cancelToken) {
@@ -1207,6 +1410,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
       }
       if (isBackgroundServiceSupported() && !serviceStarted) {
         _markTaskFailedAfterBackgroundServiceStartup(task.id);
+        _advanceOwningGroupIfTerminal(task.id);
         return;
       }
 
@@ -1264,6 +1468,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
         debugPrint(
             '[CatCatchNotifier] Task retry completed: ${task.id} → $result');
       }
+      _advanceOwningGroupIfTerminal(task.id);
     } catch (e) {
       if (!mounted ||
           cancelToken.isCancelled ||
@@ -1284,6 +1489,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
               state[i],
         ];
         _persistTasks();
+        _advanceOwningGroupIfTerminal(task.id);
       }
     } finally {
       if (_cancelTokens[task.id] == cancelToken) {

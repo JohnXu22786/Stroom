@@ -10,6 +10,7 @@ import '../task_flow/models/task_flow_execution.dart';
 import '../task_flow/providers/task_flow_execution_provider.dart';
 import '../task_flow/services/task_flow_execution_service.dart';
 import 'unified_task_list/catcatch_task_card.dart';
+import 'unified_task_list/catcatch_task_group_card.dart';
 import 'unified_task_list/synthesis_task_card.dart';
 import 'unified_task_list/background_task_card.dart';
 import 'unified_task_list/task_flow_card.dart';
@@ -445,6 +446,9 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
     };
     final filteredByFlow = allTasks.where((item) {
       if (item.isTaskFlow) return true; // always show flow cards
+      if (item.isCatCatch && item.catCatchTask!.groupParentId != null) {
+        return false;
+      }
       return !flowSubTaskIds.contains(item.id);
     }).toList();
 
@@ -1000,6 +1004,14 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
         }
         if (item.isCatCatch) {
           final t = item.catCatchTask!;
+          if (t.isGroupTask) {
+            return CatCatchTaskGroupCard(
+              key: ValueKey(item.id),
+              task: t,
+              isUnread: t.createdAt.isAfter(lastRead) ||
+                  (t.statusChangedAt?.isAfter(lastRead) ?? false),
+            );
+          }
           final isUnread = t.createdAt.isAfter(lastRead) ||
               (t.statusChangedAt?.isAfter(lastRead) ?? false);
           return CatCatchTaskCard(

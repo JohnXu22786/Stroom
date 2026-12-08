@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'media_resource.dart';
 
 // =============================================================================
@@ -150,6 +152,18 @@ enum TaskStatus {
 
 /// 猫抓下载任务
 class CatCatchTask {
+  static const groupTaskKey = 'catcatchGroupTask';
+  static const groupParentIdKey = 'catcatchGroupParentId';
+  static const groupChildIdsKey = 'catcatchGroupChildIds';
+
+  bool get isGroupTask => metadata[groupTaskKey] == 'true';
+  String? get groupParentId => metadata[groupParentIdKey];
+  List<String> get groupChildIds => isGroupTask
+      ? (jsonDecode(metadata[groupChildIdsKey] ?? '[]') as List)
+          .whereType<String>()
+          .toList()
+      : const [];
+
   /// Marks a flow-owned ambiguity picker so the global CatCatch dialog stays
   /// closed while the task-flow card presents its scoped choices.
   static const flowManagedSelectionKey = 'flowManagedSelection';
