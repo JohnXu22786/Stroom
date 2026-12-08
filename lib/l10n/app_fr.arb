@@ -7213,5 +7213,8 @@
   "providerSetupSearchProviders": "Rechercher des fournisseurs",
   "providerSetupFilterAll": "Tous",
   "providerSetupCustomEndpoint": "Endpoint personnalisé",
-  "providerSetupNoProviders": "Aucun fournisseur correspondant."
+  "providerSetupNoProviders": "Aucun fournisseur correspondant.",
+  "providerSetupFilterOpenAi": "OpenAI Chat",
+  "providerSetupFilterAnthropic": "Messages Anthropic",
+  "providerSetupFilterResponses": "API Responses"
 }

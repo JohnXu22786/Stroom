@@ -12354,6 +12354,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get providerSetupNoProviders => 'Keine passenden Anbieter gefunden.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Anthropic Messages';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -24705,4 +24714,13 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get providerSetupNoProviders => 'Keine passenden Anbieter gefunden.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Anthropic Messages';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
 }

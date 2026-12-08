@@ -11858,6 +11858,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get providerSetupNoProviders => '검색 결과가 없습니다.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Anthropic 메시지';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -23713,4 +23722,13 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get providerSetupNoProviders => '검색 결과가 없습니다.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Anthropic 메시지';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
 }

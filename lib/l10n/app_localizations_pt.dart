@@ -12350,6 +12350,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get providerSetupNoProviders => 'Nenhum provedor corresponde à busca.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Mensagens Anthropic';
+
+  @override
+  String get providerSetupFilterResponses => 'API Responses';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -24698,4 +24707,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get providerSetupNoProviders => 'Nenhum provedor corresponde à busca.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Mensagens Anthropic';
+
+  @override
+  String get providerSetupFilterResponses => 'API Responses';
 }

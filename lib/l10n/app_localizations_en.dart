@@ -12182,6 +12182,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get providerSetupNoProviders => 'No providers match your search.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Anthropic Messages';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -24361,4 +24370,13 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get providerSetupNoProviders => 'No providers match your search.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Anthropic Messages';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
 }

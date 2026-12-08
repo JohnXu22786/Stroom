@@ -7213,5 +7213,8 @@
   "providerSetupSearchProviders": "Buscar proveedores",
   "providerSetupFilterAll": "Todos",
   "providerSetupCustomEndpoint": "Endpoint personalizado",
-  "providerSetupNoProviders": "No hay proveedores que coincidan con la búsqueda."
+  "providerSetupNoProviders": "No hay proveedores que coincidan con la búsqueda.",
+  "providerSetupFilterOpenAi": "OpenAI Chat",
+  "providerSetupFilterAnthropic": "Mensajes de Anthropic",
+  "providerSetupFilterResponses": "API Responses"
 }

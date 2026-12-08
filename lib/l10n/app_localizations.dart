@@ -20045,6 +20045,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No providers match your search.'**
   String get providerSetupNoProviders;
+
+  /// No description provided for @providerSetupFilterOpenAi.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenAI Chat'**
+  String get providerSetupFilterOpenAi;
+
+  /// No description provided for @providerSetupFilterAnthropic.
+  ///
+  /// In en, this message translates to:
+  /// **'Anthropic Messages'**
+  String get providerSetupFilterAnthropic;
+
+  /// No description provided for @providerSetupFilterResponses.
+  ///
+  /// In en, this message translates to:
+  /// **'Responses API'**
+  String get providerSetupFilterResponses;
 }
 
 class _AppLocalizationsDelegate

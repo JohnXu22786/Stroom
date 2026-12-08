@@ -7213,5 +7213,8 @@
   "providerSetupSearchProviders": "공급자 검색",
   "providerSetupFilterAll": "전체",
   "providerSetupCustomEndpoint": "사용자 지정 엔드포인트",
-  "providerSetupNoProviders": "검색 결과가 없습니다."
+  "providerSetupNoProviders": "검색 결과가 없습니다.",
+  "providerSetupFilterOpenAi": "OpenAI Chat",
+  "providerSetupFilterAnthropic": "Anthropic 메시지",
+  "providerSetupFilterResponses": "Responses API"
 }

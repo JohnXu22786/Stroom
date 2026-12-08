@@ -7213,5 +7213,8 @@
   "providerSetupSearchProviders": "プロバイダーを検索",
   "providerSetupFilterAll": "すべて",
   "providerSetupCustomEndpoint": "カスタムエンドポイント",
-  "providerSetupNoProviders": "一致するプロバイダーはありません。"
+  "providerSetupNoProviders": "一致するプロバイダーはありません。",
+  "providerSetupFilterOpenAi": "OpenAI Chat",
+  "providerSetupFilterAnthropic": "Anthropic Messages",
+  "providerSetupFilterResponses": "Responses API"
 }

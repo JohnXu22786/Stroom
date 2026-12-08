@@ -12416,6 +12416,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get providerSetupNoProviders => 'Aucun fournisseur correspondant.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Messages Anthropic';
+
+  @override
+  String get providerSetupFilterResponses => 'API Responses';
 }
 
 /// The translations for French, as used in France (`fr_FR`).
@@ -24829,4 +24838,13 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get providerSetupNoProviders => 'Aucun fournisseur correspondant.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Messages Anthropic';
+
+  @override
+  String get providerSetupFilterResponses => 'API Responses';
 }

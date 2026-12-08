@@ -7213,5 +7213,8 @@
   "providerSetupSearchProviders": "البحث عن مزودين",
   "providerSetupFilterAll": "الكل",
   "providerSetupCustomEndpoint": "نقطة نهاية مخصصة",
-  "providerSetupNoProviders": "لا توجد مزودات مطابقة."
+  "providerSetupNoProviders": "لا توجد مزودات مطابقة.",
+  "providerSetupFilterOpenAi": "OpenAI Chat",
+  "providerSetupFilterAnthropic": "رسائل Anthropic",
+  "providerSetupFilterResponses": "Responses API"
 }

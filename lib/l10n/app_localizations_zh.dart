@@ -11535,6 +11535,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get providerSetupNoProviders => '没有匹配的供应商。';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Anthropic 消息';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -23067,4 +23076,13 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get providerSetupNoProviders => '没有匹配的供应商。';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Anthropic 消息';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
 }

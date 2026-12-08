@@ -12295,6 +12295,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get providerSetupNoProviders => 'لا توجد مزودات مطابقة.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'رسائل Anthropic';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -24587,4 +24596,13 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get providerSetupNoProviders => 'لا توجد مزودات مطابقة.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'رسائل Anthropic';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
 }

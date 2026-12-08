@@ -112,7 +112,9 @@ void main() {
         findsOneWidget,
       );
       expect(
-          find.byKey(const ValueKey('provider_logo_openai')), findsOneWidget);
+        find.byKey(const ValueKey('provider_logo_openai')),
+        findsOneWidget,
+      );
       expect(find.byType(SvgPicture), findsOneWidget);
 
       await tester.enterText(
@@ -206,25 +208,30 @@ void main() {
           locale: const Locale('de', 'DE'),
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: Builder(builder: (context) {
-            return Scaffold(
-              body: TextButton(
-                key: const ValueKey('open_provider_setup_test'),
-                onPressed: () {
-                  resultFuture = showProviderConnectionSetup(
-                    context: context,
-                    config: ProviderConfigItem(),
-                  );
-                },
-                child: const Text('Open setup'),
-              ),
-            );
-          }),
+          home: Builder(
+            builder: (context) {
+              return Scaffold(
+                body: TextButton(
+                  key: const ValueKey('open_provider_setup_test'),
+                  onPressed: () {
+                    resultFuture = showProviderConnectionSetup(
+                      context: context,
+                      config: ProviderConfigItem(),
+                    );
+                  },
+                  child: const Text('Open setup'),
+                ),
+              );
+            },
+          ),
         ),
       );
       await tester.tap(find.byKey(const ValueKey('open_provider_setup_test')));
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('provider_preset_custom')),
+      );
       await tester.tap(find.byKey(const ValueKey('provider_preset_custom')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'custom setup layout');
@@ -286,6 +293,9 @@ void main() {
           find.byKey(const ValueKey('provider_picker_search')),
           findsOneWidget,
         );
+        expect(find.byType(ChoiceChip), findsNWidgets(4));
+        expect(find.text('Anthropic Messages'), findsOneWidget);
+        expect(tester.takeException(), isNull);
         await tester.enterText(
           find.byKey(const ValueKey('provider_picker_search')),
           'no-match',

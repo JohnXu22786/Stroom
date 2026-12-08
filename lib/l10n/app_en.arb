@@ -7197,5 +7197,8 @@
   "providerSetupSearchProviders": "Search providers",
   "providerSetupFilterAll": "All",
   "providerSetupCustomEndpoint": "Custom endpoint",
-  "providerSetupNoProviders": "No providers match your search."
+  "providerSetupNoProviders": "No providers match your search.",
+  "providerSetupFilterOpenAi": "OpenAI Chat",
+  "providerSetupFilterAnthropic": "Anthropic Messages",
+  "providerSetupFilterResponses": "Responses API"
 }

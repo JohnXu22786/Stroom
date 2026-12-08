@@ -11866,6 +11866,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get providerSetupNoProviders => '一致するプロバイダーはありません。';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Anthropic Messages';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -23729,4 +23738,13 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get providerSetupNoProviders => '一致するプロバイダーはありません。';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Anthropic Messages';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
 }

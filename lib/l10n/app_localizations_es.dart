@@ -12385,6 +12385,15 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get providerSetupNoProviders =>
       'No hay proveedores que coincidan con la búsqueda.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Mensajes de Anthropic';
+
+  @override
+  String get providerSetupFilterResponses => 'API Responses';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -24768,4 +24777,13 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   @override
   String get providerSetupNoProviders =>
       'No hay proveedores que coincidan con la búsqueda.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Mensajes de Anthropic';
+
+  @override
+  String get providerSetupFilterResponses => 'API Responses';
 }
