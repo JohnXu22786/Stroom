@@ -47,6 +47,7 @@ Future<String> executeCatCatchBlock({
   bool Function(String taskId)? onManualActionInProgress,
   void Function(String taskId, List<MediaResource> candidates)?
       onManualWaitWithCandidates,
+  Future<void> Function(String taskId)? onTaskCreated,
   void Function(IOType type)? onOutputType,
   void Function(FlowPayload payload)? onOutputPayload,
 }) async {
@@ -73,31 +74,30 @@ Future<String> executeCatCatchBlock({
   final flowManagedSelection = automaticWithPrompt || filteredManualFollow;
   final deferSingleResourceSelection = automatic || filteredManualFollow;
   final taskId = const Uuid().v4();
-  if (temporaryOutput) {
-    if (!await execNotifier.updateSubTaskIdPersisted(
-      execId,
-      flowSubTask.id,
-      taskId,
-    )) {
-      throw BlockExecutionException(
-        '无法保存临时任务标识',
-        blockType: def.typeKey.name,
-        blockTitle: def.label,
-      );
+  if (!await execNotifier.updateSubTaskIdPersisted(
+    execId,
+    flowSubTask.id,
+    taskId,
+  )) {
+    final isActive =
+        execNotifier.mounted && isFlowExecutionActive(execNotifier, execId);
+    if (!isActive && catcatchNotifier.mounted) {
+      catcatchNotifier.removeTask(taskId);
     }
-    if (!execNotifier.startSubTaskIfActive(execId, flowSubTask.id, taskId)) {
-      throw BlockExecutionException(
-        '任务流已暂停或结束，未启动临时下载任务',
-        blockType: def.typeKey.name,
-        blockTitle: def.label,
-      );
-    }
-  } else {
-    execNotifier.updateSubTaskId(execId, flowSubTask.id, taskId);
-    execNotifier.updateSubTaskStatus(
-      execId,
-      flowSubTask.id,
-      TaskStatus.running,
+    final message = isActive ? '无法保存任务标识' : '任务流已删除或已停止';
+    throw BlockExecutionException(
+      message,
+      blockType: def.typeKey.name,
+      blockTitle: def.label,
+    );
+  }
+  await onTaskCreated?.call(taskId);
+  if (!execNotifier.startSubTaskIfActive(execId, flowSubTask.id, taskId)) {
+    if (catcatchNotifier.mounted) catcatchNotifier.removeTask(taskId);
+    throw BlockExecutionException(
+      '任务流已暂停或结束，未启动下载任务',
+      blockType: def.typeKey.name,
+      blockTitle: def.label,
     );
   }
   final durationSec = durationSecOverride > 0

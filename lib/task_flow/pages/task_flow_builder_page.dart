@@ -1891,17 +1891,27 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
-  /// Collects the run inputs in the first block's style and fans the flow
-  /// out — one execution per input.
+  /// Collects run input cards according to the first block's input style.
   List<FlowRunInput> _collectRunInputs() {
     if (_firstBlockDef?.typeKey == BlockType.catcatch) {
-      return [
-        for (final entry in _catcatchInputs)
-          if (entry.urlController.text.trim().isNotEmpty)
+      final urls = [
+        for (var index = 0; index < _catcatchInputs.length; index++)
+          if (_catcatchInputs[index].urlController.text.trim().isNotEmpty)
             FlowRunInput(
-              text: entry.urlController.text.trim(),
-              durationSec: _catcatchEntrySeconds(entry),
+              text: _catcatchInputs[index].urlController.text.trim(),
+              durationSec: _catcatchEntrySeconds(_catcatchInputs[index]),
+              sourceIndex: index,
             ),
+      ];
+      if (urls.isEmpty) return const [];
+      // One submission is one logical execution: URL count must never fan out
+      // TaskFlowExecution records or downstream assistant conversations.
+      return [
+        FlowRunInput(
+          text: urls.first.text,
+          durationSec: urls.first.durationSec,
+          childInputs: urls,
+        ),
       ];
     }
     if (_isFileRunInput) {
