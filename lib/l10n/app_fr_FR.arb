@@ -8801,5 +8801,15 @@
   "llmAccountCapabilityAudio": "Audio",
   "llmAccountCapabilityStreaming": "Diffusion en continu",
   "llmAccountCapabilityTextOnly": "Texte uniquement",
-  "llmAccountUiSupportedProtocols": "Protocoles pris en charge"
+  "llmAccountUiSupportedProtocols": "Protocoles pris en charge",
+  "providerSetupTitle": "Ajouter un fournisseur d’IA",
+  "providerSetupDescription": "Choisissez une API compatible, puis saisissez son endpoint et sa clé API si nécessaire.",
+  "providerSetupChooseProvider": "Choisir un fournisseur",
+  "providerSetupSearchProviders": "Rechercher des fournisseurs",
+  "providerSetupFilterAll": "Tous",
+  "providerSetupCustomEndpoint": "Endpoint personnalisé",
+  "providerSetupNoProviders": "Aucun fournisseur correspondant.",
+  "providerSetupFilterOpenAi": "OpenAI Chat",
+  "providerSetupFilterAnthropic": "Messages Anthropic",
+  "providerSetupFilterResponses": "API Responses"
 }

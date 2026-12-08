@@ -14011,6 +14011,37 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get llmAccountUiSupportedProtocols => 'البروتوكولات المدعومة';
+
+  @override
+  String get providerSetupTitle => 'إضافة مزود ذكاء اصطناعي';
+
+  @override
+  String get providerSetupDescription =>
+      'اختر واجهة API مدعومة ثم أدخل نقطة النهاية ومفتاح API عند الحاجة.';
+
+  @override
+  String get providerSetupChooseProvider => 'اختر مزودًا';
+
+  @override
+  String get providerSetupSearchProviders => 'البحث عن مزودين';
+
+  @override
+  String get providerSetupFilterAll => 'الكل';
+
+  @override
+  String get providerSetupCustomEndpoint => 'نقطة نهاية مخصصة';
+
+  @override
+  String get providerSetupNoProviders => 'لا توجد مزودات مطابقة.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'رسائل Anthropic';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -28007,4 +28038,35 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get llmAccountUiSupportedProtocols => 'البروتوكولات المدعومة';
+
+  @override
+  String get providerSetupTitle => 'إضافة مزود ذكاء اصطناعي';
+
+  @override
+  String get providerSetupDescription =>
+      'اختر واجهة API مدعومة ثم أدخل نقطة النهاية ومفتاح API عند الحاجة.';
+
+  @override
+  String get providerSetupChooseProvider => 'اختر مزودًا';
+
+  @override
+  String get providerSetupSearchProviders => 'البحث عن مزودين';
+
+  @override
+  String get providerSetupFilterAll => 'الكل';
+
+  @override
+  String get providerSetupCustomEndpoint => 'نقطة نهاية مخصصة';
+
+  @override
+  String get providerSetupNoProviders => 'لا توجد مزودات مطابقة.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'رسائل Anthropic';
+
+  @override
+  String get providerSetupFilterResponses => 'Responses API';
 }

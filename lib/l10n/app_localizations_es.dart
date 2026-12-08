@@ -14123,6 +14123,38 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get llmAccountUiSupportedProtocols => 'Protocolos compatibles';
+
+  @override
+  String get providerSetupTitle => 'Añadir un proveedor de IA';
+
+  @override
+  String get providerSetupDescription =>
+      'Elige una API compatible y añade su endpoint y su clave API si es necesario.';
+
+  @override
+  String get providerSetupChooseProvider => 'Elige un proveedor';
+
+  @override
+  String get providerSetupSearchProviders => 'Buscar proveedores';
+
+  @override
+  String get providerSetupFilterAll => 'Todos';
+
+  @override
+  String get providerSetupCustomEndpoint => 'Endpoint personalizado';
+
+  @override
+  String get providerSetupNoProviders =>
+      'No hay proveedores que coincidan con la búsqueda.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Mensajes de Anthropic';
+
+  @override
+  String get providerSetupFilterResponses => 'API Responses';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -28232,4 +28264,36 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get llmAccountUiSupportedProtocols => 'Protocolos compatibles';
+
+  @override
+  String get providerSetupTitle => 'Añadir un proveedor de IA';
+
+  @override
+  String get providerSetupDescription =>
+      'Elige una API compatible y añade su endpoint y su clave API si es necesario.';
+
+  @override
+  String get providerSetupChooseProvider => 'Elige un proveedor';
+
+  @override
+  String get providerSetupSearchProviders => 'Buscar proveedores';
+
+  @override
+  String get providerSetupFilterAll => 'Todos';
+
+  @override
+  String get providerSetupCustomEndpoint => 'Endpoint personalizado';
+
+  @override
+  String get providerSetupNoProviders =>
+      'No hay proveedores que coincidan con la búsqueda.';
+
+  @override
+  String get providerSetupFilterOpenAi => 'OpenAI Chat';
+
+  @override
+  String get providerSetupFilterAnthropic => 'Mensajes de Anthropic';
+
+  @override
+  String get providerSetupFilterResponses => 'API Responses';
 }
