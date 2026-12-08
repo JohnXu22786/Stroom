@@ -160,12 +160,14 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
           continue;
         }
         final existing = next[index];
-        final changed = existing.remoteVersion != item.assistant.remoteVersion ||
-            existing.remoteSha256 != item.assistant.remoteSha256;
+        final changed =
+            existing.remoteVersion != item.assistant.remoteVersion ||
+                existing.remoteSha256 != item.assistant.remoteSha256;
         next[index] = existing.copyWith(
           name: changed ? item.assistant.name : existing.name,
           prompt: changed ? item.assistant.prompt : existing.prompt,
-          description: changed ? item.assistant.description : existing.description,
+          description:
+              changed ? item.assistant.description : existing.description,
           emoji: changed ? item.assistant.emoji : existing.emoji,
           official: true,
           officialCatalogId: item.catalogId,
