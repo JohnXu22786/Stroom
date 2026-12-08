@@ -1280,6 +1280,47 @@ class TaskFlowExecutionService {
       payload?.temporaryArtifact != null ||
       (payload?.items?.any((item) => item.temporaryArtifact != null) ?? false);
 
+  Future<bool> _temporaryArtifactsAreReadable(
+    FlowPayload payload, {
+    required String executionId,
+    required String blockId,
+    required String flowId,
+  }) async {
+    if (payload.items != null) {
+      for (final item in payload.items!) {
+        if (!await _temporaryArtifactsAreReadable(
+          item,
+          executionId: executionId,
+          blockId: blockId,
+          flowId: flowId,
+        )) {
+          return false;
+        }
+      }
+      return true;
+    }
+    final artifact = payload.temporaryArtifact;
+    if (artifact == null ||
+        artifact.executionId != executionId ||
+        artifact.blockId != blockId ||
+        artifact.reference != payload.fileReference) {
+      return false;
+    }
+    try {
+      if (!await FlowTemporaryArtifactStorage.ownsReference(
+        executionId: executionId,
+        blockId: blockId,
+        reference: artifact.reference,
+      )) {
+        return false;
+      }
+      await _readable(payload, flowId);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _cleanupTemporaryArtifact(
     String executionId,
     String expectedBlockId,
@@ -1402,7 +1443,7 @@ class TaskFlowExecutionService {
       }
       final input = inputs[index];
       final sourceIndex = input.sourceIndex ?? index;
-      final saved = _execution(executionId)!
+      var saved = _execution(executionId)!
           .subTasks
           .firstWhere((candidate) => candidate.id == step.id)
           .childOperations
@@ -1410,8 +1451,31 @@ class TaskFlowExecutionService {
           .firstOrNull;
       if (saved?.outcome == FlowStepOutcome.succeeded &&
           saved!.result != null) {
-        outputs.add(saved.result!);
-        continue;
+        final reusable = !temporaryOutput ||
+            await _temporaryArtifactsAreReadable(
+              saved.result!,
+              executionId: executionId,
+              blockId: block.id,
+              flowId: notifier.execution(executionId)?.flowId ?? '',
+            );
+        if (reusable) {
+          outputs.add(saved.result!);
+          continue;
+        }
+        saved = saved.copyWith(
+          outcome: FlowStepOutcome.pending,
+          clearResult: true,
+          clearError: true,
+        );
+        if (!await notifier.updateChildOperation(
+          executionId,
+          step.id,
+          saved,
+        )) {
+          throw const TaskFlowPersistenceException(
+            '无法保存失效 URL 子任务的重试状态',
+          );
+        }
       }
       if (saved?.taskId != null) {
         // A previous process may have left this child running after its

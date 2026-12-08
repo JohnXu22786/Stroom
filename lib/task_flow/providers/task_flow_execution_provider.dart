@@ -446,7 +446,6 @@ class TaskFlowExecutionNotifier extends StateNotifier<List<TaskFlowExecution>>
                   (child) => child.outcome == FlowStepOutcome.succeeded
                       ? child
                       : child.copyWith(
-                          taskId: null,
                           outcome: FlowStepOutcome.pending,
                           clearError: true,
                         ),
