@@ -232,6 +232,7 @@ class Assistant {
   final String? remoteUpdatePolicy;
   final bool remoteSecurityReview;
   final Map<String, dynamic>? remoteExtensions;
+
   /// True when managed by the bundled Stroom catalog.
   final bool official;
   final String? officialCatalogId;
