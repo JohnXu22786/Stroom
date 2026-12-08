@@ -457,8 +457,8 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     final parent = _groupTask(parentId);
     if (parent == null || parent.status != TaskStatus.paused) return;
     _updateGroupStatus(parentId, TaskStatus.running, clearError: true);
-    final pausedChildren =
-        _groupChildren(parent).where((child) => child.status == TaskStatus.paused);
+    final pausedChildren = _groupChildren(parent)
+        .where((child) => child.status == TaskStatus.paused);
     if (pausedChildren.isNotEmpty) {
       resumeTask(pausedChildren.first.id);
     } else {
@@ -476,7 +476,8 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
         else
           task,
     ];
-    if (!_groupChildren(parent).any((child) => child.status == TaskStatus.waiting)) {
+    if (!_groupChildren(parent)
+        .any((child) => child.status == TaskStatus.waiting)) {
       return;
     }
     _updateGroupStatus(parentId, TaskStatus.running, clearError: true);
@@ -557,11 +558,13 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
       _updateGroupStatus(
         parentId,
         failedCount == 0 ? TaskStatus.completed : TaskStatus.failed,
-        error: failedCount == 0 ? null : '$failedCount child download(s) failed',
+        error:
+            failedCount == 0 ? null : '$failedCount child download(s) failed',
       );
       return;
     }
-    final child = next.first.copyWith(status: TaskStatus.running, clearError: true);
+    final child =
+        next.first.copyWith(status: TaskStatus.running, clearError: true);
     state = [
       for (final task in state)
         if (task.id == child.id) child else task,

@@ -40,9 +40,8 @@ class _CatCatchTaskGroupCardState extends ConsumerState<CatCatchTaskGroupCard> {
       TaskStatus.paused => Colors.orange,
       TaskStatus.waiting => Colors.purple,
     };
-    final completed = children
-        .where((task) => task.status == TaskStatus.completed)
-        .length;
+    final completed =
+        children.where((task) => task.status == TaskStatus.completed).length;
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
