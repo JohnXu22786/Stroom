@@ -72,6 +72,51 @@ class ToolCallResult {
   const ToolCallResult({required this.toolCallId, required this.result});
 }
 
+/// Returns the text and attachment segments in their persisted source order.
+/// Messages without explicit ordering retain Chat's existing text-first order.
+List<ChatMessagePart> orderedMessageParts(
+  ChatMessage message, {
+  required String messageContent,
+}) {
+  final storedParts = message.orderedParts;
+  if (storedParts == null || messageContent != message.content) {
+    return [
+      if (messageContent.isNotEmpty) ChatMessagePart.text(messageContent),
+      for (final attachment in message.attachments)
+        ChatMessagePart.attachment(
+          attachmentId: attachment.id,
+          attachmentName: attachment.fileName,
+        ),
+    ];
+  }
+  final parts = List<ChatMessagePart>.of(storedParts);
+  final included = storedParts
+      .where((part) => part.attachmentId != null)
+      .map((part) => part.attachmentId)
+      .toSet();
+  for (final attachment in message.attachments) {
+    if (!included.contains(attachment.id)) {
+      parts.add(
+        ChatMessagePart.attachment(
+          attachmentId: attachment.id,
+          attachmentName: attachment.fileName,
+        ),
+      );
+    }
+  }
+  return parts;
+}
+
+Attachment? attachmentForMessagePart(
+  ChatMessage message,
+  ChatMessagePart part,
+) {
+  for (final attachment in message.attachments) {
+    if (attachment.id == part.attachmentId) return attachment;
+  }
+  return null;
+}
+
 /// 将 provider 事件里的工具调用（OpenAI 形状或 Anthropic 形状）
 /// 归一化为 [NeutralToolCall]。
 NeutralToolCall normalizeToolCall(Map<String, dynamic> tc) {
@@ -112,26 +157,84 @@ class AttachmentReadOutcome {
   const AttachmentReadOutcome(this.status, this.base64, {this.mimeType});
 }
 
-/// 单个附件允许的最大字节数（10 MB，与既有逻辑一致）。
-///
-/// 这是**硬顶**：图片压缩后仍超过该值（无法解码的 HEIC/损坏文件、
-/// 病理级超大图）时，跳过该附件以保住整条请求。
-const int maxAttachmentBytes = 10 * 1024 * 1024;
+/// Anthropic's first-party documented maximum base64 image payload is 10 MiB.
+/// Account for base64's 4:3 expansion when checking the source bytes.
+const int maxAnthropicImageBase64Bytes = 10 * 1024 * 1024;
+const int maxAnthropicImageBytes = (maxAnthropicImageBase64Bytes ~/ 4) * 3;
+
+/// Anthropic's first-party Messages API request-body limit.
+const int maxAnthropicRequestBodyBytes = 128 * 1024 * 1024;
+
+/// Returns a documented Anthropic limit only for a recognized endpoint host.
+/// Unknown compatibility endpoints may have their own limits.
+int? anthropicImageInputBytesForEndpoint(String? endpoint) {
+  final host = _endpointHost(endpoint);
+  if (host == null) return null;
+  final encodedLimit = host.contains('amazonaws.com')
+      ? 5 * 1024 * 1024
+      : _isAnthropicHost(host) ||
+              _isFoundryHost(host) ||
+              host.contains('aiplatform.googleapis.com')
+          ? maxAnthropicImageBase64Bytes
+          : null;
+  return encodedLimit == null ? null : (encodedLimit ~/ 4) * 3;
+}
+
+int? anthropicRequestBodyBytesForEndpoint(String? endpoint) {
+  final host = _endpointHost(endpoint);
+  if (host == null) return null;
+  if (host.contains('amazonaws.com')) return 20 * 1024 * 1024;
+  if (host.contains('aiplatform.googleapis.com')) return 30 * 1024 * 1024;
+  if (_isFoundryHost(host)) return 32 * 1024 * 1024;
+  if (_isAnthropicHost(host)) return maxAnthropicRequestBodyBytes;
+  return null;
+}
+
+/// OpenAI's first-party Images & Vision guide documents a 512 MiB total
+/// request payload limit. Compatibility endpoints may impose different caps.
+int? openAiRequestBodyBytesForEndpoint(String? endpoint) {
+  final host = _endpointHost(endpoint);
+  return host == 'api.openai.com' ? 512 * 1024 * 1024 : null;
+}
+
+/// The first-party Responses schema caps `ResponseInputImage.image_url` at
+/// 20,971,520 characters. This applies to its encoded data URL string.
+int? openAiResponsesImageUrlMaxLengthForEndpoint(String? endpoint) {
+  final host = _endpointHost(endpoint);
+  return host == 'api.openai.com' ? 20971520 : null;
+}
+
+bool _isAnthropicHost(String host) =>
+    host == 'anthropic.com' ||
+    host.endsWith('.anthropic.com') ||
+    host == 'claude.googleapis.com';
+
+bool _isFoundryHost(String host) =>
+    host.endsWith('.services.ai.azure.com') ||
+    host.endsWith('.cognitiveservices.azure.com');
+
+String? _endpointHost(String? endpoint) {
+  if (endpoint == null || endpoint.trim().isEmpty) return null;
+  final value = endpoint.contains('://') ? endpoint : 'https://$endpoint';
+  final host = Uri.tryParse(value)?.host.toLowerCase();
+  return host == null || host.isEmpty ? null : host;
+}
+
+/// Legacy callers may still use this name as a byte-size fixture. Protocols
+/// intentionally do not apply it as a generic attachment limit.
+@Deprecated('Use provider-specific limits such as maxAnthropicImageBytes')
+const int maxAttachmentBytes = maxAnthropicImageBytes;
 
 /// 图片发送压缩的**通用阈值**（2 MB，原始字节）。
 ///
-/// 所有超过该值的图片在发送前都会被压缩到不超过该值——不做逐供应商
-/// 优化，因为各家 API 对请求体总量的容忍度都有限：
-/// - Anthropic Messages API：请求体上限 32MB，单图 base64 上限 10MB
-///   （Bedrock/GCP 5MB）；
-/// - Google Gemini：inline 数据总量上限约 20MB；
-/// - OpenAI：512MB 总量（宽松）；
-/// - OpenRouter：透传上游，部分模型的请求体上限甚至低至 4.5MB
-///   （2 张以上图片或多轮历史时仍可能 413，属上游模型限制）。
+/// 所有超过该值的图片在发送前都会尝试压缩；实际输入上限由已识别的
+/// provider endpoint 决定。Anthropic Messages body limits vary by platform
+/// (first-party 128 MiB, Foundry 32 MiB, Bedrock 20 MiB, Google 30 MiB).
 /// base64 还会让载荷膨胀约 33%，且多轮对话每轮都会重发历史图片，
 /// 所以单图目标压缩到 2MB 以内（base64 ≈ 2.7MB）：
 /// 12MP 照片 ≈ q60（约 1.9MB，模型侧本来就会内部缩放），
-/// 每轮 5-7 张图片的总量仍在 Anthropic 32MB / Gemini 20MB 之内。
+/// 每轮可重发多张历史图片，因此 endpoint-specific request checks run
+/// separately where the provider documents a request-body limit.
 const int imageCompressThresholdBytes = 2 * 1024 * 1024;
 
 /// 图片选中后立即后台预压缩（供 composer 在图片选中时调用）。
@@ -206,9 +309,8 @@ bool attachmentHasReadyPayload(Attachment att, {required int maxBytes}) {
 /// 优先使用附件内存缓存（[Attachment.base64Data]），避免重复读取磁盘。
 ///
 /// **所有图片都会尽量压缩到 [maxBytes]（默认通用阈值 2MB）以内**：
-/// 用户已选择的图片必须发送，而大多数服务器不接受总量过大的请求
-/// （Anthropic Messages API 请求体上限 32MB、Gemini inline 约 20MB、
-/// base64 膨胀 33%、多轮对话每轮重发历史图片），因此超过阈值的图片
+/// 用户已选择的图片必须发送，base64 膨胀 33%，且多轮对话会重发历史图片，
+/// 因此超过阈值的图片
 /// 会在发送前自动压缩（无损优先、JPEG 渐进降级，见
 /// [compressImageForSend]）。未超过阈值的图片字节原样保留（真正无损、
 /// 零开销）。压缩结果回写 [Attachment.base64Data]，同一会话内后续轮次
@@ -217,18 +319,14 @@ bool attachmentHasReadyPayload(Attachment att, {required int maxBytes}) {
 /// 图片载荷的实际格式（PNG/JPEG）总是通过 [AttachmentReadOutcome.mimeType]
 /// 告知协议层——包括缓存复用、压缩无收益等路径——避免 API 收到
 /// "宣称 PNG 实为 JPEG" 的不一致载荷（Anthropic 会整条 400）。
-/// 无法解码或压缩无收益的图片在 2MB~10MB 硬顶之间按原字节尽力发送；
-/// 超过 [maxAttachmentBytes]（10MB）硬顶的才返回
-/// [AttachmentReadStatus.tooLarge] 占位。
-///
-/// 非图片附件（音频/视频等）超过 [maxAttachmentBytes] 仍返回
-/// [AttachmentReadStatus.tooLarge]（无法无损压缩；缓存分块解码，磁盘读取也
-/// 按实际字节数设限）。
+/// 无法解码或压缩无收益的图片按原字节发送；只有调用方传入实际 endpoint
+/// limit 时才会返回 [AttachmentReadStatus.tooLarge]。
 ///
 /// 读取失败返回 [AttachmentReadStatus.unreadable]。
 Future<AttachmentReadOutcome> readAttachmentBase64(
   Attachment att, {
   int maxBytes = imageCompressThresholdBytes,
+  int? maxAllowedBytes,
 }) async {
   Uint8List? loadedBytes;
   if (att.fileType == 'image') {
@@ -261,11 +359,11 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
       }
     }
   } else {
-    // 非图片没有压缩路径。忽略可能过期的 fileSize 元数据，并对缓存和
-    // 磁盘都用同一硬上限，避免解码或读取后才发现载荷过大。
+    // Non-images have no compression path. Use the provider-specific limit
+    // when one applies; otherwise read the complete attachment.
     final outcome = await readRawAttachmentBytesBounded(
       att,
-      maxBytes: maxAttachmentBytes,
+      maxBytes: maxAllowedBytes,
     );
     if (outcome.status == AttachmentReadStatus.tooLarge) {
       return const AttachmentReadOutcome(AttachmentReadStatus.tooLarge, null);
@@ -330,13 +428,11 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
           }
         }
       }
-      // 压缩后仍超过 10MB 硬顶（无法解码的 HEIC/损坏文件，或病理级
-      // 超大图在极限压缩下仍超限）：发送必然整条请求被 API 拒绝，且
-      // 白白撑大请求体 → 保持"过大跳过"占位，让其余图片/文本正常发送。
-      if (bytes.length > maxAttachmentBytes) {
+      // Respect only a limit documented by the selected provider endpoint.
+      if (maxAllowedBytes != null && bytes.length > maxAllowedBytes) {
         return const AttachmentReadOutcome(AttachmentReadStatus.tooLarge, null);
       }
-      // 压缩后 > 阈值但 ≤ 硬顶（如 48MP 照片）：尽力发送
+      // 压缩后仍大于目标时保留压缩结果，交由所选 endpoint limit 校验。
     }
   } else if (att.fileType == 'image' &&
       !att.compressedCachePersisted &&
@@ -360,7 +456,7 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
     }
   }
 
-  if (bytes.length > maxAttachmentBytes && att.fileType != 'image') {
+  if (maxAllowedBytes != null && bytes.length > maxAllowedBytes) {
     return const AttachmentReadOutcome(AttachmentReadStatus.tooLarge, null);
   }
 
@@ -465,10 +561,8 @@ const List<String> textAttachmentExtensions = [
 
 /// 读取文本类附件的内容，**完整返回、不截断**。
 ///
-/// 超过 [maxAttachmentBytes]（10MB）硬顶的返回"文件过大已跳过"占位
-/// ——与视频/音频/文档等其余附件类型一致：内容要么完整发送、要么
-/// 明确提示跳过，绝不静默截断。读取按实际存储字节数设限，避免把
-/// 超大文件整包读入内存；缓存的 fileSize 元数据可能过期。
+/// 内容要么完整发送、要么报告读取失败，绝不静默截断。 The provider
+/// request path is responsible for honoring actual endpoint limits.
 /// 失败返回 null。
 Future<String?> readTextAttachmentContent(
   String fileName,
@@ -478,15 +572,9 @@ Future<String?> readTextAttachmentContent(
   try {
     final bytes = await AttachmentStorage.readFile(
       storagePath,
-      maxBytes: maxAttachmentBytes,
     );
     if (bytes == null || bytes.isEmpty) return null;
-    if (bytes.length > maxAttachmentBytes) {
-      return '[文件过大已跳过: $fileName]';
-    }
     return utf8.decode(bytes);
-  } on AttachmentTooLargeException {
-    return '[文件过大已跳过: $fileName]';
   } catch (_) {
     return null;
   }
@@ -660,6 +748,8 @@ abstract class ChatProtocol {
     String? assistantPrompt,
     String? contextSummary,
     int? toolOutputMaxChars,
+    int? maxImageInputBytes,
+    int? maxImageUrlLength,
     RequestContentCache? contentCache,
   });
 

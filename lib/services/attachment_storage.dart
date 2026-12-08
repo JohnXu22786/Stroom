@@ -162,6 +162,7 @@ class AttachmentStorage {
 
     await AppLogService.info(
         'AttachmentStorage', '保存文件: $fileName, 大小: ${bytes.length} 字节');
+    String? pendingTemporaryPath;
     try {
       final ext = _extractExtension(fileName);
       final hash = computeHash(bytes);
@@ -169,15 +170,29 @@ class AttachmentStorage {
       final storagePath = '$_storageDirName/$storageName';
 
       if (kIsWeb) {
+        // IndexedDB writes are transactional; the storage name includes a
+        // fresh UUID, so a failed write cannot target an existing attachment.
         await WebFileStore.write(_webKey(storagePath), bytes);
       } else {
         final dir = await _storageDir;
         final filePath = p.join(dir, storageName);
-        await File(filePath).writeAsBytes(bytes);
+        final temporaryName = '$storageName.pending.${_uuid.v4()}';
+        final temporaryPath = p.join(dir, temporaryName);
+        pendingTemporaryPath = '$_storageDirName/$temporaryName';
+        await File(temporaryPath).writeAsBytes(bytes, flush: true);
+        await File(temporaryPath).rename(filePath);
+        pendingTemporaryPath = null;
       }
 
       return storagePath;
     } catch (e) {
+      if (pendingTemporaryPath != null) {
+        try {
+          await deleteFile(pendingTemporaryPath);
+        } catch (_) {
+          // Preserve the original write error; callers can retry the source.
+        }
+      }
       await AppLogService.error('AttachmentStorage', '保存文件失败: $fileName', e);
       rethrow;
     }

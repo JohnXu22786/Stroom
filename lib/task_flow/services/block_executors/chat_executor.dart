@@ -15,14 +15,9 @@ import '../../../services/app_log_service.dart';
 import '../../../services/chat_stream_manager.dart';
 import '../../../services/attachment_storage.dart';
 import '../../../services/chat_protocol.dart'
-    show
-        maxAttachmentBytes,
-        imageCompressThresholdBytes,
-        effectiveEndpointType,
-        textAttachmentExtensions;
+    show effectiveEndpointType, textAttachmentExtensions;
 import '../../../services/chat_adapter.dart'
     show availableLlmModels, resolveModelRef;
-import '../../../utils/image_send_compressor.dart';
 import '../../../utils/web_file_store.dart';
 import '../../../utils/provider_models.dart' show resolveProviderModel;
 import '../../models/block_type_definition.dart';
@@ -170,24 +165,9 @@ String? flowChatInputError(
   return null;
 }
 
-/// Chat's protocol replaces uncompressible images over 10 MB with skipped
-/// text. Reject them before a flow can report a successful response.
-Future<String?> flowChatImageSizeError(Uint8List bytes) async {
-  if (bytes.length <= maxAttachmentBytes) return null;
-  final compressed = await compressImageForSend(
-    bytes,
-    maxBytes: imageCompressThresholdBytes,
-  );
-  if (compressed.compressed != null &&
-      compressed.compressed!.bytes.length <= maxAttachmentBytes) {
-    return null;
-  }
-  return '助手对话图片无法压缩到 10 MB 以下，请选择较小图片';
-}
-
 /// Text attachments are decoded as strict UTF-8 by the shared protocol. It
-/// substitutes an unreadable placeholder on decoding failure, which a flow
-/// must surface as an input error before starting the assistant exchange.
+/// reports unreadable data, which a flow must surface as an input error before
+/// starting the assistant exchange.
 bool flowChatIsTextFileName(String name) => textAttachmentExtensions.contains(
       p.basename(name).split('.').last.toLowerCase(),
     );
@@ -218,14 +198,13 @@ Future<Uint8List?> readFlowChatWebAttachment(
   try {
     return await WebFileStore.read(
       reference,
-      maxBytes:
-          isImage(headerBytes) ? maxFlowImageInputBytes : maxAttachmentBytes,
+      maxBytes: isImage(headerBytes) ? maxFlowImageInputBytes : null,
     );
   } on WebFileStoreReadLimitExceededException catch (error) {
     if (isImage(error.headerBytes ?? headerBytes)) {
       throw const FormatException('助手对话图片超过 20 MB，请选择较小图片');
     }
-    throw const FormatException('助手对话附件超过 10 MB，请选择较小文件');
+    rethrow;
   }
 }
 
@@ -237,57 +216,133 @@ Future<ChatMessage> prepareFlowChatMessage(
   String conversationId, {
   String endpointType = 'openai',
 }) async {
-  if (!BlockTypeDefinition.chat.acceptsInput(payload.type)) {
-    throw const FormatException('助手对话不支持此输入类型，请指定文本或媒体类型');
+  final attachments = <Attachment>[];
+  final orderedParts = <ChatMessagePart>[];
+  try {
+    final content = await _prepareFlowChatPayload(
+      payload,
+      conversationId,
+      endpointType,
+      attachments,
+      orderedParts,
+    );
+    if (content.trim().isEmpty && attachments.isEmpty) {
+      throw const FormatException('助手对话输入为空');
+    }
+    return ChatMessage(
+      role: 'user',
+      content: content,
+      attachments: attachments,
+      orderedParts: orderedParts,
+    );
+  } catch (_) {
+    for (final attachment in attachments) {
+      try {
+        await AttachmentStorage.deleteFile(attachment.storagePath);
+      } catch (_) {}
+    }
+    rethrow;
   }
-  final unsupported = flowChatInputError(payload.type, endpointType);
-  if (unsupported != null) throw FormatException(unsupported);
-  if (!FlowPayload.isFileType(payload.type)) {
-    return ChatMessage(role: 'user', content: payload.text);
-  }
-  final reference = payload.fileReference;
-  if (reference == null || reference.isEmpty) {
-    throw const FormatException('媒体文件路径为空，请重新选择文件');
-  }
-  final Uint8List bytes;
-  if (kIsWeb) {
-    bytes = await readFlowChatWebAttachment(
-          reference,
-          mimeType: payload.mimeType,
-        ) ??
-        Uint8List(0);
-  } else {
-    final file = File(reference);
-    // A generic file can actually be an image, which the chat pipeline
-    // compresses. Sniff only its header before a large read so documents,
-    // audio and video still fail without loading the whole file.
-    final length = await file.length();
-    if (length > maxAttachmentBytes) {
-      final header = await file.openRead(0, 32).first;
-      final detectedType = flowMimeType(
-        flowFileMimeType(
-          reference,
-          headerBytes: header,
-          mimeType: payload.mimeType,
-        ),
+}
+
+Future<String> _prepareFlowChatPayload(
+  FlowPayload payload,
+  String conversationId,
+  String endpointType,
+  List<Attachment> attachments,
+  List<ChatMessagePart> orderedParts,
+) async {
+  if (payload.items != null) {
+    final textParts = <String>[];
+    if (payload.text.isNotEmpty) {
+      textParts.add(payload.text);
+      orderedParts.add(ChatMessagePart.text(payload.text));
+    }
+    for (final item in payload.items!) {
+      final itemPartsStart = orderedParts.length;
+      final text = await _prepareFlowChatPayload(
+        item,
+        conversationId,
+        endpointType,
+        attachments,
+        orderedParts,
       );
-      if (payload.type != IOType.file && detectedType != payload.type) {
-        throw FormatException(
-          '文件实际类型为${detectedType.label}，需要${payload.type.label}，请重新选择文件',
-        );
-      }
-      if (detectedType != IOType.image) {
-        throw const FormatException('助手对话附件超过 10 MB，请选择较小文件');
-      }
-      if (length > maxFlowImageInputBytes) {
-        throw const FormatException('助手对话图片超过 20 MB，请选择较小图片');
+      if (text.isNotEmpty) {
+        if (textParts.isNotEmpty) {
+          for (var index = itemPartsStart;
+              index < orderedParts.length;
+              index++) {
+            if (orderedParts[index].isText) {
+              orderedParts.insert(index, const ChatMessagePart.text('\n\n'));
+              break;
+            }
+          }
+        }
+        textParts.add(text);
       }
     }
-    bytes = await file.readAsBytes();
+    return textParts.join('\n\n');
   }
-  if (bytes.isEmpty) {
-    throw const FormatException('媒体文件为空或无法读取，请重新选择文件');
+  final itemName = payload.fileName ??
+      (payload.fileReference == null
+          ? '未命名'
+          : p.basename(payload.fileReference!));
+  if (!BlockTypeDefinition.chat.acceptsInput(payload.type)) {
+    throw FormatException('附件 $itemName：助手对话不支持此输入类型');
   }
+  final unsupported = flowChatInputError(payload.type, endpointType);
+  if (unsupported != null) throw FormatException('附件 $itemName：$unsupported');
+  if (!FlowPayload.isFileType(payload.type)) {
+    if (payload.text.isNotEmpty)
+      orderedParts.add(ChatMessagePart.text(payload.text));
+    return payload.text;
+  }
+
+  final reference = payload.fileReference;
+  if (reference == null || reference.isEmpty) {
+    throw FormatException('附件 $itemName 的路径为空，请重新选择文件');
+  }
+  final name = p.basename(itemName);
+  final Uint8List bytes;
+  if (kIsWeb) {
+    try {
+      bytes = await readFlowChatWebAttachment(
+            reference,
+            mimeType: payload.mimeType,
+          ) ??
+          Uint8List(0);
+    } catch (error) {
+      throw FormatException('附件 $name 无法读取：$error');
+    }
+  } else {
+    try {
+      final file = File(reference);
+      final length = await file.length();
+      if (length > maxFlowImageInputBytes) {
+        final header = await file.openRead(0, 32).first;
+        final detectedType = flowMimeType(
+          flowFileMimeType(
+            reference,
+            headerBytes: header,
+            mimeType: payload.mimeType,
+          ),
+        );
+        if (payload.type != IOType.file && detectedType != payload.type) {
+          throw FormatException(
+            '附件 $name 实际类型为${detectedType.label}，需要${payload.type.label}，请重新选择文件',
+          );
+        }
+        if (detectedType == IOType.image) {
+          throw FormatException('附件 $name 超过 Task Flow 图片 20 MB 限制');
+        }
+      }
+      bytes = await file.readAsBytes();
+    } catch (error) {
+      if (error is FormatException) rethrow;
+      throw FormatException('附件 $name 无法读取：$error');
+    }
+  }
+  if (bytes.isEmpty) throw FormatException('附件 $name 为空或无法读取');
   final mimeType = flowFileMimeType(
     reference,
     headerBytes: bytes,
@@ -295,14 +350,11 @@ Future<ChatMessage> prepareFlowChatMessage(
   );
   final actualType = flowMimeType(mimeType);
   if (actualType == IOType.image && bytes.length > maxFlowImageInputBytes) {
-    throw const FormatException('助手对话图片超过 20 MB，请选择较小图片');
-  }
-  if (actualType != IOType.image && bytes.length > maxAttachmentBytes) {
-    throw const FormatException('助手对话附件超过 10 MB，请选择较小文件');
+    throw FormatException('附件 $name 超过 Task Flow 图片 20 MB 限制');
   }
   if (payload.type != IOType.file && actualType != payload.type) {
     throw FormatException(
-      '文件实际类型为${actualType.label}，需要${payload.type.label}，请重新选择文件',
+      '附件 $name 实际类型为${actualType.label}，需要${payload.type.label}，请重新选择文件',
     );
   }
   final unsupportedFile = flowChatInputError(
@@ -311,15 +363,12 @@ Future<ChatMessage> prepareFlowChatMessage(
     mimeType: mimeType,
     headerBytes: bytes,
   );
-  if (unsupportedFile != null) throw FormatException(unsupportedFile);
-  if (actualType == IOType.image) {
-    final imageSizeError = await flowChatImageSizeError(bytes);
-    if (imageSizeError != null) throw FormatException(imageSizeError);
+  if (unsupportedFile != null) {
+    throw FormatException('附件 $name：$unsupportedFile');
   }
-  final name = p.basename(payload.fileName ?? reference);
   if (actualType == IOType.file && endpointType != 'anthropic') {
     final textError = flowChatTextFileError(name, bytes);
-    if (textError != null) throw FormatException(textError);
+    if (textError != null) throw FormatException('附件 $name：$textError');
   }
   final storagePath = await AttachmentStorage.saveFile(name, bytes);
   final attachment = Attachment(
@@ -331,11 +380,15 @@ Future<ChatMessage> prepareFlowChatMessage(
     fileSize: bytes.length,
     conversationId: conversationId,
   );
-  return ChatMessage(
-    role: 'user',
-    content: payload.text,
-    attachments: [attachment],
-  );
+  attachments.add(attachment);
+  if (payload.text.isNotEmpty) {
+    orderedParts.add(ChatMessagePart.text(payload.text));
+  }
+  orderedParts.add(ChatMessagePart.attachment(
+    attachmentId: attachment.id,
+    attachmentName: attachment.fileName,
+  ));
+  return payload.text;
 }
 
 /// Executes a chat (assistant conversation) block.

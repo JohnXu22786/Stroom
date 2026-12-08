@@ -63,6 +63,12 @@ extension ChatServiceStreamingExt on ChatService {
           toolOutputMaxChars: ChatService.getEffectiveToolOutputMaxChars(
             _assistantSettings,
           ),
+          maxImageInputBytes:
+              anthropicImageInputBytesForEndpoint(_providerConfig?.host),
+          maxImageUrlLength: _protocol.name == 'responses'
+              ? openAiResponsesImageUrlMaxLengthForEndpoint(
+                  _providerConfig?.host)
+              : null,
         );
         if (cancelToken.isCancelled ||
             !identical(_cancelToken, cancelToken) ||
@@ -90,12 +96,25 @@ extension ChatServiceStreamingExt on ChatService {
             : {
                 'model': _modelConfig?.modelId,
                 'messages': apiMessages,
+                if (req.system != null) 'system': req.system,
                 if (_effectiveMaxTokens != null)
                   'max_tokens': _effectiveMaxTokens,
                 if (_effectiveTemperature != null)
                   'temperature': _effectiveTemperature,
+                'stream': true,
                 ...extraParams,
               };
+        final requestLimit = _protocol.name == 'anthropic'
+            ? anthropicRequestBodyBytesForEndpoint(_providerConfig?.host)
+            : openAiRequestBodyBytesForEndpoint(_providerConfig?.host);
+        if (requestLimit != null) {
+          _ensureRequestSize(
+            _lastRequestBody!,
+            history,
+            requestLimit,
+            _protocol.name == 'anthropic' ? 'Anthropic' : 'OpenAI',
+          );
+        }
         _streamSubscription = retryRateLimitedStream<AIStreamEvent>(
           () => _provider!.chatStream(
             apiMessages,
@@ -233,6 +252,12 @@ extension ChatServiceStreamingExt on ChatService {
             assistantPrompt: _assistantPrompt,
             contextSummary: _contextSummary,
             toolOutputMaxChars: toolOutputMaxChars,
+            maxImageInputBytes:
+                anthropicImageInputBytesForEndpoint(_providerConfig?.host),
+            maxImageUrlLength: _protocol.name == 'responses'
+                ? openAiResponsesImageUrlMaxLengthForEndpoint(
+                    _providerConfig?.host)
+                : null,
             contentCache: contentCache,
           );
         } finally {
@@ -264,13 +289,26 @@ extension ChatServiceStreamingExt on ChatService {
             : {
                 'model': _modelConfig?.modelId,
                 'messages': messages,
+                if (req.system != null) 'system': req.system,
                 if (_effectiveMaxTokens != null)
                   'max_tokens': _effectiveMaxTokens,
                 if (_effectiveTemperature != null)
                   'temperature': _effectiveTemperature,
                 if (toolDefs.isNotEmpty) 'tools': toolDefs,
+                'stream': true,
                 ...extraParams,
               };
+        final requestLimit = _protocol.name == 'anthropic'
+            ? anthropicRequestBodyBytesForEndpoint(_providerConfig?.host)
+            : openAiRequestBodyBytesForEndpoint(_providerConfig?.host);
+        if (requestLimit != null) {
+          _ensureRequestSize(
+            _lastRequestBody!,
+            history,
+            requestLimit,
+            _protocol.name == 'anthropic' ? 'Anthropic' : 'OpenAI',
+          );
+        }
         onRequestBody?.call(_lastRequestBody!);
         int loopProtection = 0;
         // ── 工具循环上限 ──

@@ -54,6 +54,49 @@ part 'chat_service_params.dart';
 typedef UsageEventCallback = void Function(Map<String, dynamic> usage,
     {required bool recordInput, double? costIncrement});
 
+class _JsonByteCountSink implements Sink<List<int>> {
+  int length = 0;
+
+  @override
+  void add(List<int> chunk) => length += chunk.length;
+
+  @override
+  void close() {}
+}
+
+int _encodedJsonUtf8Length(Object? value) {
+  final byteSink = _JsonByteCountSink();
+  final jsonSink = const JsonEncoder().startChunkedConversion(
+    utf8.encoder.startChunkedConversion(byteSink),
+  );
+  jsonSink.add(value);
+  jsonSink.close();
+  return byteSink.length;
+}
+
+void _ensureRequestSize(
+  Map<String, dynamic> requestBody,
+  List<ChatMessage> history,
+  int? maxBytes,
+  String endpointName,
+) {
+  if (maxBytes == null || _encodedJsonUtf8Length(requestBody) <= maxBytes) {
+    return;
+  }
+  final attachments = history
+      .where((message) => message.role == 'user')
+      .expand((message) => message.attachments)
+      .toList()
+    ..sort((a, b) => b.fileSize.compareTo(a.fileSize));
+  final largest = attachments.isEmpty ? null : attachments.first;
+  final limitMiB = (maxBytes / (1024 * 1024)).round();
+  throw FormatException(
+    largest == null
+        ? '$endpointName 请求体超过 $limitMiB MiB 服务端限制'
+        : '$endpointName 请求体超过 $limitMiB MiB 服务端限制；最大附件为 ${largest.fileName}',
+  );
+}
+
 class ChatService {
   // ── Instance fields (used when constructed with a provider) ─────
   final BaseChatProvider? _provider;
@@ -289,7 +332,38 @@ class ChatService {
         assistantPrompt: systemPrompt,
         contextSummary: contextSummary,
         toolOutputMaxChars: getEffectiveToolOutputMaxChars(_assistantSettings),
+        maxImageInputBytes:
+            anthropicImageInputBytesForEndpoint(_providerConfig?.host),
+        maxImageUrlLength: _protocol.name == 'responses'
+            ? openAiResponsesImageUrlMaxLengthForEndpoint(_providerConfig?.host)
+            : null,
       );
+      final requestLimit = _protocol.name == 'anthropic'
+          ? anthropicRequestBodyBytesForEndpoint(_providerConfig?.host)
+          : openAiRequestBodyBytesForEndpoint(_providerConfig?.host);
+      if (requestLimit != null) {
+        final body = _protocol.name == 'responses'
+            ? {
+                'model': _modelConfig?.modelId,
+                'input': req.messages,
+                if (req.system != null) 'instructions': req.system,
+                if (maxTokens != null) 'max_output_tokens': maxTokens,
+                'stream': true,
+              }
+            : {
+                'model': _modelConfig?.modelId,
+                'messages': req.messages,
+                if (req.system != null) 'system': req.system,
+                if (maxTokens != null) 'max_tokens': maxTokens,
+                'stream': true,
+              };
+        _ensureRequestSize(
+          body,
+          history,
+          requestLimit,
+          _protocol.name == 'anthropic' ? 'Anthropic' : 'OpenAI',
+        );
+      }
       if (token.isCancelled) return '';
 
       final chunks = <String>[];

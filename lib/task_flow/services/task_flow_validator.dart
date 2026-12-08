@@ -6,7 +6,6 @@ import 'package:path/path.dart' as p;
 import '../../models/assistant.dart';
 import '../../providers/provider_config.dart';
 import '../../services/attachment_storage.dart';
-import '../../services/chat_protocol.dart' show maxAttachmentBytes;
 import '../../utils/file_manifest.dart';
 import '../../utils/image_manifest.dart';
 import '../../utils/provider_models.dart';
@@ -21,7 +20,6 @@ import 'block_executors/chat_executor.dart'
     show
         flowChatEndpointType,
         flowChatInputError,
-        flowChatImageSizeError,
         flowChatIsTextFileName,
         flowChatTextFileError;
 
@@ -240,7 +238,6 @@ Future<void> validateTaskFlow(
       error = '文件不存在、为空或无法读取，请重新选择文件';
       text = inputs[i].text;
     }
-    var checkLargeImage = false;
     var checkTextEncoding = false;
     final inputName = inputs[i].fileName ?? text;
     void checkFile(List<int> header, int length) {
@@ -256,12 +253,6 @@ Future<void> validateTaskFlow(
         error = '助手对话图片超过 20 MB，请选择较小图片';
         return;
       }
-      if (initialChatEndpointType != null &&
-          actualType != IOType.image &&
-          length > maxAttachmentBytes) {
-        error = '助手对话附件超过 10 MB，请选择较小文件';
-        return;
-      }
       if (inputType != IOType.file && actualType != inputType) {
         error = '文件实际类型为${actualType.label}，需要${inputType.label}，请重新选择文件';
       } else if (initialChatEndpointType != null) {
@@ -274,9 +265,6 @@ Future<void> validateTaskFlow(
           mimeType: mimeType,
           headerBytes: header,
         );
-        checkLargeImage = error == null &&
-            actualType == IOType.image &&
-            length > maxAttachmentBytes;
         checkTextEncoding = error == null &&
             actualType == IOType.file &&
             initialChatEndpointType != 'anthropic' &&
@@ -300,7 +288,6 @@ Future<void> validateTaskFlow(
           final bytes = await WebFileStore.read(text);
           if (bytes?.isNotEmpty != true) throw const FileSystemException();
           checkFile(bytes!, bytes.length);
-          if (checkLargeImage) error = await flowChatImageSizeError(bytes);
           if (checkTextEncoding) {
             error = flowChatTextFileError(inputName, bytes);
           }
@@ -313,11 +300,7 @@ Future<void> validateTaskFlow(
           } finally {
             await file.close();
           }
-          if (checkLargeImage) {
-            error = await flowChatImageSizeError(
-              await File(text).readAsBytes(),
-            );
-          } else if (checkTextEncoding) {
+          if (checkTextEncoding) {
             error = flowChatTextFileError(
               inputName,
               await File(text).readAsBytes(),

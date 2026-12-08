@@ -23,6 +23,8 @@ class ResponsesProtocol implements ChatProtocol {
     String? assistantPrompt,
     String? contextSummary,
     int? toolOutputMaxChars,
+    int? maxImageInputBytes,
+    int? maxImageUrlLength,
     RequestContentCache? contentCache,
   }) async {
     final instructions = <String>[];
@@ -39,13 +41,20 @@ class ResponsesProtocol implements ChatProtocol {
       final calls = msg.toolCalls;
       final hasToolCalls = calls != null && calls.isNotEmpty;
       final parts = <Map<String, dynamic>>[];
-      if (!hasToolCalls && messageContent.isNotEmpty) {
-        parts.add({
-          'type': 'input_text',
-          'text': messageContent,
-        });
-      }
-      for (final att in msg.attachments) {
+      for (final part in orderedMessageParts(
+        msg,
+        messageContent: hasToolCalls ? '' : messageContent,
+      )) {
+        if (part.isText) {
+          if (part.text!.isNotEmpty) {
+            parts.add({'type': 'input_text', 'text': part.text});
+          }
+          continue;
+        }
+        final att = attachmentForMessagePart(msg, part);
+        if (att == null) {
+          throw FormatException('附件 ${part.attachmentName ?? ''} 不存在');
+        }
         if (att.fileType == 'image') {
           if (msg.role == 'assistant') {
             parts.add({
@@ -54,51 +63,53 @@ class ResponsesProtocol implements ChatProtocol {
             });
             continue;
           }
-          final outcome = await readAttachmentBase64(att);
+          final outcome = await readAttachmentBase64(
+            att,
+            maxAllowedBytes: maxImageInputBytes,
+          );
           switch (outcome.status) {
             case AttachmentReadStatus.tooLarge:
-              parts.add({
-                'type': 'input_text',
-                'text': '[图片过大已跳过: ${att.fileName}]',
-              });
-              continue;
+              throw FormatException('图片附件 ${att.fileName} 超过 Responses 服务端限制');
             case AttachmentReadStatus.unreadable:
-              parts.add({
-                'type': 'input_text',
-                'text': '[图片加载失败: ${att.fileName}]',
-              });
-              continue;
+              throw FormatException('图片附件 ${att.fileName} 无法读取');
             case AttachmentReadStatus.ok:
               break;
           }
           final mime = outcome.mimeType ?? att.mimeType;
+          final normalizedMime = mime.split(';').first.trim().toLowerCase();
+          if (!const {
+            'image/png',
+            'image/jpeg',
+            'image/gif',
+            'image/webp',
+          }.contains(normalizedMime)) {
+            throw FormatException(
+              'Responses 不支持图片附件 ${att.fileName} 的格式 $mime',
+            );
+          }
+          final imageUrl = 'data:$mime;base64,${outcome.base64}';
+          if (maxImageUrlLength != null &&
+              imageUrl.length > maxImageUrlLength) {
+            throw FormatException(
+              '图片附件 ${att.fileName} 超过 Responses image_url 字段长度限制',
+            );
+          }
           parts.add({
             'type': 'input_image',
-            'image_url': 'data:$mime;base64,${outcome.base64}',
+            'image_url': imageUrl,
           });
         } else if (att.fileType == 'audio') {
           final format = _responsesAudioFormat(att.mimeType);
           if (format == null) {
-            parts.add({
-              'type': 'input_text',
-              'text': '[Responses 格式暂不支持此音频格式，已跳过: ${att.fileName}]',
-            });
-            continue;
+            throw FormatException(
+                'Responses 格式不支持音频附件 ${att.fileName} (${att.mimeType})');
           }
           final outcome = await readAttachmentBase64(att);
           switch (outcome.status) {
             case AttachmentReadStatus.tooLarge:
-              parts.add({
-                'type': 'input_text',
-                'text': '[音频文件过大已跳过: ${att.fileName}]',
-              });
-              continue;
+              throw FormatException('音频附件 ${att.fileName} 超过 Responses 服务端限制');
             case AttachmentReadStatus.unreadable:
-              parts.add({
-                'type': 'input_text',
-                'text': '[音频加载失败: ${att.fileName}]',
-              });
-              continue;
+              throw FormatException('音频附件 ${att.fileName} 无法读取');
             case AttachmentReadStatus.ok:
               break;
           }
@@ -110,41 +121,30 @@ class ResponsesProtocol implements ChatProtocol {
             },
           });
         } else if (att.fileType == 'video') {
-          parts.add({
-            'type': 'input_text',
-            'text': '[Responses 格式暂不支持视频输入，已跳过: ${att.fileName}]',
-          });
+          throw FormatException('Responses 格式不支持视频附件 ${att.fileName}');
         } else if (isTextAttachment(att)) {
           final text = await readTextAttachmentContent(
             att.fileName,
             att.storagePath,
             att.fileSize,
           );
+          if (text == null) {
+            throw FormatException('文本附件 ${att.fileName} 无法读取或不是有效 UTF-8');
+          }
           parts.add({
             'type': 'input_text',
-            'text': text == null
-                ? '[${att.fileName} - 无法读取文件内容]'
-                : '以下为文件 ${att.fileName} 的内容:\n$text',
+            'text': '以下为文件 ${att.fileName} 的内容:\n$text',
           });
         } else {
           final outcome = await readRawAttachmentBytesBounded(
             att,
-            maxBytes: maxAttachmentBytes,
           );
           if (outcome.status == AttachmentReadStatus.tooLarge) {
-            parts.add({
-              'type': 'input_text',
-              'text': '[文件过大已跳过: ${att.fileName}]',
-            });
-            continue;
+            throw FormatException('文件附件 ${att.fileName} 超过 Responses 服务端限制');
           }
           final bytes = outcome.bytes;
           if (bytes == null || bytes.isEmpty) {
-            parts.add({
-              'type': 'input_text',
-              'text': '[${att.fileName} - 无法读取文件内容]',
-            });
-            continue;
+            throw FormatException('文件附件 ${att.fileName} 无法读取');
           }
           parts.add({
             'type': 'input_file',
