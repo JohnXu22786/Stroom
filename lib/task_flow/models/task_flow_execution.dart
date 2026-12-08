@@ -9,6 +9,7 @@ import 'io_type.dart';
 class FlowRunInput {
   final String text;
   final int durationSec;
+  final bool hasDurationSecOverride;
   final String? mimeType;
   final String? fileName;
 
@@ -29,6 +30,7 @@ class FlowRunInput {
   const FlowRunInput({
     required this.text,
     this.durationSec = 0,
+    this.hasDurationSecOverride = false,
     this.mimeType,
     this.fileName,
     this.ownedStoragePath,
@@ -41,6 +43,7 @@ class FlowRunInput {
   Map<String, dynamic> toMap() => {
         'text': text,
         if (durationSec != 0) 'durationSec': durationSec,
+        if (hasDurationSecOverride) 'hasDurationSecOverride': true,
         if (mimeType != null) 'mimeType': mimeType,
         if (fileName != null) 'fileName': fileName,
         if (ownedStoragePath != null) 'ownedStoragePath': ownedStoragePath,
@@ -55,6 +58,7 @@ class FlowRunInput {
   factory FlowRunInput.fromMap(Map<String, dynamic> map) => FlowRunInput(
         text: map['text'] as String? ?? '',
         durationSec: map['durationSec'] as int? ?? 0,
+        hasDurationSecOverride: map['hasDurationSecOverride'] as bool? ?? false,
         mimeType: map['mimeType'] as String?,
         fileName: map['fileName'] as String?,
         ownedStoragePath: map['ownedStoragePath'] as String?,

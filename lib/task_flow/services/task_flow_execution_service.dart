@@ -1494,7 +1494,13 @@ class TaskFlowExecutionService {
           bgNotifier: _ref.read(backgroundTasksProvider.notifier),
           taskListNotifier: _ref.read(taskListProvider.notifier),
           providerEntries: providerEntries,
-          inputDurationSec: input.durationSec,
+          inputDurationSec:
+              input.hasDurationSecOverride ? 0 : input.durationSec,
+          catCatchDurationOverride: input.hasDurationSecOverride
+              ? input.durationSec
+              : input.durationSec > 0
+                  ? input.durationSec
+                  : null,
           nextInputType: nextInputType,
           temporaryOutput: temporaryOutput,
           onCatCatchTaskCreated: (taskId) async {
@@ -1626,6 +1632,65 @@ class TaskFlowExecutionService {
     return FlowPayload.collection(outputs, type: outputs.first.type);
   }
 
+  List<FlowRunInput> _parseMiddleCatCatchInputs(
+    String value,
+    BlockTypeDefinition def,
+  ) {
+    final inputs = <FlowRunInput>[];
+    final lines = value.split(RegExp(r'\r\n|\n|\r'));
+    BlockExecutionException invalid(int line, String reason) =>
+        BlockExecutionException(
+          '第 $line 行：$reason',
+          blockType: def.typeKey.name,
+          blockTitle: def.label,
+        );
+
+    for (var index = 0; index < lines.length; index++) {
+      final rawLine = lines[index];
+      if (rawLine.trim().isEmpty) continue;
+      // Trim surrounding spaces while preserving tab delimiters so an empty
+      // duration column remains invalid instead of collapsing into a URL.
+      final line = rawLine.replaceAll(RegExp(r'^ +| +$'), '');
+      final columns = line.split('\t');
+      if (columns.length > 2) {
+        throw invalid(index + 1, '每行只能包含 URL 和可选的 durationSec');
+      }
+      final url = columns.first;
+      if (url.isEmpty || RegExp(r'\s').hasMatch(url)) {
+        throw invalid(index + 1, '请输入有效的 HTTP 或 HTTPS URL');
+      }
+      final uri = Uri.tryParse(url);
+      if (uri == null ||
+          !const {'http', 'https'}.contains(uri.scheme.toLowerCase()) ||
+          uri.host.isEmpty) {
+        throw invalid(index + 1, '请输入包含主机名的 HTTP 或 HTTPS URL');
+      }
+
+      var durationSec = 0;
+      if (columns.length == 2) {
+        final match = RegExp(r'^durationSec=(\d+)$').firstMatch(columns[1]);
+        if (match == null) {
+          throw invalid(index + 1, '时长格式应为 durationSec=非负整数');
+        }
+        final parsed = int.tryParse(match.group(1)!);
+        if (parsed == null) {
+          throw invalid(index + 1, '时长必须是非负整数');
+        }
+        durationSec = parsed;
+      }
+      inputs.add(
+        FlowRunInput(
+          text: url,
+          durationSec: durationSec,
+          hasDurationSecOverride: columns.length == 2,
+          sourceIndex: index,
+        ),
+      );
+    }
+    if (inputs.isEmpty) throw invalid(1, '未提供 URL');
+    return inputs;
+  }
+
   Future<bool> _clearTemporaryTaskFileReference(FlowSubTask step) async {
     for (final taskId in step.temporaryFileReferenceTaskIdsToClear) {
       final cleared = switch (step.subTaskType) {
@@ -1754,6 +1819,29 @@ class TaskFlowExecutionService {
             }
           } else if (runner != null) {
             result = await runner(block, current, id, step);
+          } else if (block.typeKey == BlockType.catcatch &&
+              i > 0 &&
+              current.type == IOType.text) {
+            try {
+              result = await _executeInitialCatCatchCollection(
+                executionId: id,
+                block: block,
+                step: step,
+                notifier: _notifier,
+                catcatchNotifier: _ref.read(catcatchTasksProvider.notifier),
+                providerEntries: snapshot.resolveProviders(
+                  _ref.read(providerEntriesProvider),
+                  blocks: [block],
+                ),
+                nextInputType: i + 1 < flow.blocks.length
+                    ? flow.blocks[i + 1].getDefinition()?.inputType
+                    : null,
+                temporaryOutput: temporaryOutput,
+                inputs: _parseMiddleCatCatchInputs(current.text, def),
+              );
+            } finally {
+              _stopActions.remove(id);
+            }
           } else {
             result = await _executeBlock(
               def,
@@ -2005,6 +2093,7 @@ class TaskFlowExecutionService {
     required TaskListNotifier taskListNotifier,
     required ProviderEntriesState providerEntries,
     int inputDurationSec = 0,
+    int? catCatchDurationOverride,
     IOType? nextInputType,
     bool temporaryOutput = false,
     Future<void> Function(String taskId)? onCatCatchTaskCreated,
@@ -2040,9 +2129,9 @@ class TaskFlowExecutionService {
           taskFailedFallback: appLocalizationsForLocale(
             _ref.read(localeProvider),
           ).notificationBannerTaskFailedHeading,
-          // Per-run duration from the run-mode input box wins over the
-          // block's configured duration (0 = use the configured value).
-          durationSecOverride: inputDurationSec,
+          // Explicit middle-block overrides take precedence, including zero.
+          durationSecOverride: catCatchDurationOverride ??
+              (inputDurationSec > 0 ? inputDurationSec : null),
           nextInputType: nextInputType,
           onManualWait: (taskId) => _releaseManualCatCatchSlot(execId, taskId),
           onManualActionInProgress: (taskId) =>
