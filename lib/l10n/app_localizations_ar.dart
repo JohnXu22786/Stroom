@@ -12275,26 +12275,26 @@ class AppLocalizationsAr extends AppLocalizations {
       '100–100000 characters / bool';
 
   @override
-  String get providerSetupTitle => 'Add an AI provider';
+  String get providerSetupTitle => 'إضافة مزود ذكاء اصطناعي';
 
   @override
   String get providerSetupDescription =>
-      'Choose a supported API, then enter its endpoint and, if needed, its API key.';
+      'اختر واجهة API مدعومة ثم أدخل نقطة النهاية ومفتاح API عند الحاجة.';
 
   @override
-  String get providerSetupChooseProvider => 'Choose a provider';
+  String get providerSetupChooseProvider => 'اختر مزودًا';
 
   @override
-  String get providerSetupSearchProviders => 'Search providers';
+  String get providerSetupSearchProviders => 'البحث عن مزودين';
 
   @override
-  String get providerSetupFilterAll => 'All';
+  String get providerSetupFilterAll => 'الكل';
 
   @override
-  String get providerSetupCustomEndpoint => 'Custom endpoint';
+  String get providerSetupCustomEndpoint => 'نقطة نهاية مخصصة';
 
   @override
-  String get providerSetupNoProviders => 'No providers match your search.';
+  String get providerSetupNoProviders => 'لا توجد مزودات مطابقة.';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).

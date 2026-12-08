@@ -11846,26 +11846,26 @@ class AppLocalizationsJa extends AppLocalizations {
       '100–100000 characters / bool';
 
   @override
-  String get providerSetupTitle => 'Add an AI provider';
+  String get providerSetupTitle => 'AI プロバイダーを追加';
 
   @override
   String get providerSetupDescription =>
-      'Choose a supported API, then enter its endpoint and, if needed, its API key.';
+      '対応する API を選び、エンドポイントと必要に応じて API キーを入力します。';
 
   @override
-  String get providerSetupChooseProvider => 'Choose a provider';
+  String get providerSetupChooseProvider => 'プロバイダーを選択';
 
   @override
-  String get providerSetupSearchProviders => 'Search providers';
+  String get providerSetupSearchProviders => 'プロバイダーを検索';
 
   @override
-  String get providerSetupFilterAll => 'All';
+  String get providerSetupFilterAll => 'すべて';
 
   @override
-  String get providerSetupCustomEndpoint => 'Custom endpoint';
+  String get providerSetupCustomEndpoint => 'カスタムエンドポイント';
 
   @override
-  String get providerSetupNoProviders => 'No providers match your search.';
+  String get providerSetupNoProviders => '一致するプロバイダーはありません。';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).

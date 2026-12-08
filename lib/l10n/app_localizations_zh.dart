@@ -11516,26 +11516,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get assistantSchemaCharacterRangeBool => '100–100000 字符 / bool';
 
   @override
-  String get providerSetupTitle => 'Add an AI provider';
+  String get providerSetupTitle => '添加 AI 供应商';
 
   @override
-  String get providerSetupDescription =>
-      'Choose a supported API, then enter its endpoint and, if needed, its API key.';
+  String get providerSetupDescription => '选择受支持的 API，然后填写端点，并在需要时填写 API 密钥。';
 
   @override
-  String get providerSetupChooseProvider => 'Choose a provider';
+  String get providerSetupChooseProvider => '选择供应商';
 
   @override
-  String get providerSetupSearchProviders => 'Search providers';
+  String get providerSetupSearchProviders => '搜索供应商';
 
   @override
-  String get providerSetupFilterAll => 'All';
+  String get providerSetupFilterAll => '全部';
 
   @override
-  String get providerSetupCustomEndpoint => 'Custom endpoint';
+  String get providerSetupCustomEndpoint => '自定义端点';
 
   @override
-  String get providerSetupNoProviders => 'No providers match your search.';
+  String get providerSetupNoProviders => '没有匹配的供应商。';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).

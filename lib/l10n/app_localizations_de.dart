@@ -12334,26 +12334,26 @@ class AppLocalizationsDe extends AppLocalizations {
       '100–100000 characters / bool';
 
   @override
-  String get providerSetupTitle => 'Add an AI provider';
+  String get providerSetupTitle => 'KI-Anbieter hinzufügen';
 
   @override
   String get providerSetupDescription =>
-      'Choose a supported API, then enter its endpoint and, if needed, its API key.';
+      'Wähle eine unterstützte API und gib Endpunkt sowie bei Bedarf den API-Schlüssel ein.';
 
   @override
-  String get providerSetupChooseProvider => 'Choose a provider';
+  String get providerSetupChooseProvider => 'Anbieter auswählen';
 
   @override
-  String get providerSetupSearchProviders => 'Search providers';
+  String get providerSetupSearchProviders => 'Anbieter suchen';
 
   @override
-  String get providerSetupFilterAll => 'All';
+  String get providerSetupFilterAll => 'Alle';
 
   @override
-  String get providerSetupCustomEndpoint => 'Custom endpoint';
+  String get providerSetupCustomEndpoint => 'Eigener Endpunkt';
 
   @override
-  String get providerSetupNoProviders => 'No providers match your search.';
+  String get providerSetupNoProviders => 'Keine passenden Anbieter gefunden.';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).

@@ -12396,26 +12396,26 @@ class AppLocalizationsFr extends AppLocalizations {
       '100–100000 characters / bool';
 
   @override
-  String get providerSetupTitle => 'Add an AI provider';
+  String get providerSetupTitle => 'Ajouter un fournisseur d’IA';
 
   @override
   String get providerSetupDescription =>
-      'Choose a supported API, then enter its endpoint and, if needed, its API key.';
+      'Choisissez une API compatible, puis saisissez son endpoint et sa clé API si nécessaire.';
 
   @override
-  String get providerSetupChooseProvider => 'Choose a provider';
+  String get providerSetupChooseProvider => 'Choisir un fournisseur';
 
   @override
-  String get providerSetupSearchProviders => 'Search providers';
+  String get providerSetupSearchProviders => 'Rechercher des fournisseurs';
 
   @override
-  String get providerSetupFilterAll => 'All';
+  String get providerSetupFilterAll => 'Tous';
 
   @override
-  String get providerSetupCustomEndpoint => 'Custom endpoint';
+  String get providerSetupCustomEndpoint => 'Endpoint personnalisé';
 
   @override
-  String get providerSetupNoProviders => 'No providers match your search.';
+  String get providerSetupNoProviders => 'Aucun fournisseur correspondant.';
 }
 
 /// The translations for French, as used in France (`fr_FR`).

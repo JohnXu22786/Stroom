@@ -12330,26 +12330,26 @@ class AppLocalizationsPt extends AppLocalizations {
       '100–100000 characters / bool';
 
   @override
-  String get providerSetupTitle => 'Add an AI provider';
+  String get providerSetupTitle => 'Adicionar provedor de IA';
 
   @override
   String get providerSetupDescription =>
-      'Choose a supported API, then enter its endpoint and, if needed, its API key.';
+      'Escolha uma API compatível e informe o endpoint e, se necessário, a chave de API.';
 
   @override
-  String get providerSetupChooseProvider => 'Choose a provider';
+  String get providerSetupChooseProvider => 'Escolha um provedor';
 
   @override
-  String get providerSetupSearchProviders => 'Search providers';
+  String get providerSetupSearchProviders => 'Buscar provedores';
 
   @override
-  String get providerSetupFilterAll => 'All';
+  String get providerSetupFilterAll => 'Todos';
 
   @override
-  String get providerSetupCustomEndpoint => 'Custom endpoint';
+  String get providerSetupCustomEndpoint => 'Endpoint personalizado';
 
   @override
-  String get providerSetupNoProviders => 'No providers match your search.';
+  String get providerSetupNoProviders => 'Nenhum provedor corresponde à busca.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).

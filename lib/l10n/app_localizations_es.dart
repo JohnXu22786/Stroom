@@ -12364,26 +12364,27 @@ class AppLocalizationsEs extends AppLocalizations {
       '100–100000 characters / bool';
 
   @override
-  String get providerSetupTitle => 'Add an AI provider';
+  String get providerSetupTitle => 'Añadir un proveedor de IA';
 
   @override
   String get providerSetupDescription =>
-      'Choose a supported API, then enter its endpoint and, if needed, its API key.';
+      'Elige una API compatible y añade su endpoint y su clave API si es necesario.';
 
   @override
-  String get providerSetupChooseProvider => 'Choose a provider';
+  String get providerSetupChooseProvider => 'Elige un proveedor';
 
   @override
-  String get providerSetupSearchProviders => 'Search providers';
+  String get providerSetupSearchProviders => 'Buscar proveedores';
 
   @override
-  String get providerSetupFilterAll => 'All';
+  String get providerSetupFilterAll => 'Todos';
 
   @override
-  String get providerSetupCustomEndpoint => 'Custom endpoint';
+  String get providerSetupCustomEndpoint => 'Endpoint personalizado';
 
   @override
-  String get providerSetupNoProviders => 'No providers match your search.';
+  String get providerSetupNoProviders =>
+      'No hay proveedores que coincidan con la búsqueda.';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
