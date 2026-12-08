@@ -370,34 +370,32 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
       };
       final catcatchIds = flowStatus == null
           ? ref
-                .read(catcatchTasksProvider)
-                .where(
-                  (t) =>
-                      t.status.name == status.name && !nestedIds.contains(t.id),
-                )
-                .map((t) => t.id)
-                .toList()
+              .read(catcatchTasksProvider)
+              .where(
+                (t) =>
+                    t.status.name == status.name && !nestedIds.contains(t.id),
+              )
+              .map((t) => t.id)
+              .toList()
           : <String>[];
       final synthesisIds = flowStatus == null
           ? ref
-                .read(taskListProvider)
-                .where((t) => t.status == status && !nestedIds.contains(t.id))
-                .map((t) => t.id)
-                .toList()
+              .read(taskListProvider)
+              .where((t) => t.status == status && !nestedIds.contains(t.id))
+              .map((t) => t.id)
+              .toList()
           : <String>[];
       final backgroundIds = flowStatus == null
           ? ref
-                .read(backgroundTasksProvider)
-                .where((t) => t.status == status && !nestedIds.contains(t.id))
-                .map((t) => t.id)
-                .toList()
+              .read(backgroundTasksProvider)
+              .where((t) => t.status == status && !nestedIds.contains(t.id))
+              .map((t) => t.id)
+              .toList()
           : <String>[];
       final executionsNotifier = ref.read(taskFlowExecutionsProvider.notifier);
       final selectedIds = selectedExecutions.map((e) => e.id).toSet();
-      final batchIds = selectedExecutions
-          .map((e) => e.batchId)
-          .whereType<String>()
-          .toSet();
+      final batchIds =
+          selectedExecutions.map((e) => e.batchId).whereType<String>().toSet();
       if (batchIds.isNotEmpty && flowStatus == null) {
         final service = ref.read(taskFlowExecutionServiceProvider);
         while (mounted) {
@@ -459,9 +457,7 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
 
   Future<void> _retryTaskFlows(FlowExecutionStatus status) async {
     final strings = AppLocalizations.of(context)!;
-    final executions = ref
-        .read(taskFlowExecutionsProvider)
-        .where(
+    final executions = ref.read(taskFlowExecutionsProvider).where(
           (execution) => execution.status == status && execution.isTerminal,
         );
     var succeeded = 0;
@@ -580,15 +576,15 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
     final tabHeight = taskTabData.fold<double>(46, (height, tab) {
       final labelHeight = labelStyles
           .map(
-            (style) => TextPainter(
-              text: TextSpan(text: tab.label, style: style),
-              textDirection: textDirection,
-              textScaler: textScaler,
-            )..layout(),
-          )
+        (style) => TextPainter(
+          text: TextSpan(text: tab.label, style: style),
+          textDirection: textDirection,
+          textScaler: textScaler,
+        )..layout(),
+      )
           .fold<double>(0, (maxHeight, painter) {
-            return painter.height > maxHeight ? painter.height : maxHeight;
-          });
+        return painter.height > maxHeight ? painter.height : maxHeight;
+      });
       final contentHeight = 18 + 2 + labelHeight;
       return contentHeight > height ? contentHeight : height;
     });
@@ -712,9 +708,9 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
                       content: Text(
                         status == FlowExecutionStatus.cancelled
                             ? strings
-                                  .unifiedTaskListConfirmRetryCancelledMessage(
-                                    count,
-                                  )
+                                .unifiedTaskListConfirmRetryCancelledMessage(
+                                count,
+                              )
                             : strings.unifiedTaskListConfirmRetryFailedMessage(
                                 count,
                               ),
@@ -975,8 +971,8 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
                               );
                               if (!await executionsNotifier
                                   .removeExecutionsPersisted(
-                                    executionsToClear.map((e) => e.id),
-                                  )) {
+                                executionsToClear.map((e) => e.id),
+                              )) {
                                 throw const TaskFlowPersistenceException(
                                   '任务流记录删除状态无法保存，请重试清除',
                                 );
@@ -1204,13 +1200,11 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
             return CatCatchTaskGroupCard(
               key: ValueKey(item.id),
               task: t,
-              isUnread:
-                  t.createdAt.isAfter(lastRead) ||
+              isUnread: t.createdAt.isAfter(lastRead) ||
                   (t.statusChangedAt?.isAfter(lastRead) ?? false),
             );
           }
-          final isUnread =
-              t.createdAt.isAfter(lastRead) ||
+          final isUnread = t.createdAt.isAfter(lastRead) ||
               (t.statusChangedAt?.isAfter(lastRead) ?? false);
           return CatCatchTaskCard(
             key: ValueKey(item.id),
@@ -1225,8 +1219,7 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
         }
         if (item.isBackground) {
           final t = item.backgroundTask!;
-          final isUnread =
-              t.createdAt.isAfter(lastRead) ||
+          final isUnread = t.createdAt.isAfter(lastRead) ||
               (t.statusChangedAt?.isAfter(lastRead) ?? false);
           return BackgroundTaskCard(
             key: ValueKey(item.id),
@@ -1239,8 +1232,7 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
           );
         }
         final t = item.synthesisTask!;
-        final isUnread =
-            t.createdAt.isAfter(lastRead) ||
+        final isUnread = t.createdAt.isAfter(lastRead) ||
             (t.statusChangedAt?.isAfter(lastRead) ?? false);
         return SynthesisTaskCard(
           key: ValueKey(item.id),
