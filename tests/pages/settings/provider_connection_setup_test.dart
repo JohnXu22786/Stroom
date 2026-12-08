@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
@@ -110,6 +111,9 @@ void main() {
         find.byKey(const ValueKey('provider_setup_selected_summary')),
         findsOneWidget,
       );
+      expect(
+          find.byKey(const ValueKey('provider_logo_openai')), findsOneWidget);
+      expect(find.byType(SvgPicture), findsOneWidget);
 
       await tester.enterText(
         find.byKey(const ValueKey('provider_setup_api_key')),
@@ -194,6 +198,52 @@ void main() {
   );
 
   testWidgets(
+    'blank custom account name saves the localized custom endpoint label',
+    (tester) async {
+      late Future<ProviderConfigItem?> resultFuture;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('de', 'DE'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Builder(builder: (context) {
+            return Scaffold(
+              body: TextButton(
+                key: const ValueKey('open_provider_setup_test'),
+                onPressed: () {
+                  resultFuture = showProviderConnectionSetup(
+                    context: context,
+                    config: ProviderConfigItem(),
+                  );
+                },
+                child: const Text('Open setup'),
+              ),
+            );
+          }),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('open_provider_setup_test')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('provider_preset_custom')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'custom setup layout');
+      await tester.enterText(
+        find.byKey(const ValueKey('provider_setup_endpoint')),
+        'https://gateway.example/v1',
+      );
+      tester.testTextInput.hide();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'after endpoint input');
+      await tester.tap(find.byKey(const ValueKey('provider_setup_save')));
+      await tester.pumpAndSettle();
+
+      expect((await resultFuture)?.providerName, 'Eigener Endpunkt');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'setup remains usable at narrow width and large text in both themes',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
@@ -256,6 +306,10 @@ void main() {
         await tester.pumpAndSettle();
         final preset = find.byKey(const ValueKey('provider_preset_anthropic'));
         expect(preset, findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('provider_logo_anthropic')),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
       }
     },

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 
 import '../models/tts_models.dart';
@@ -181,11 +182,13 @@ class _ProviderConnectionSetupDialogState
     }
     final preset = _selected!;
     final name = _nameController.text.trim();
-    if (name.isEmpty) {
-      _nameController.text = preset.name;
-    }
+    final fallbackName = preset.isCustom
+        ? AppLocalizations.of(context)!.providerSetupCustomEndpoint
+        : preset.name;
+    final effectiveName = name.isEmpty ? fallbackName : name;
+    _nameController.text = effectiveName;
     final result = widget.config.copy()
-      ..providerName = name.isEmpty ? preset.name : name
+      ..providerName = effectiveName
       ..host = endpoint
       ..key = _keyController.text.trim()
       ..endpointType = _endpointType;
@@ -424,10 +427,10 @@ class _ProviderConnectionSetupDialogState
         ),
         child: Row(
           children: [
-            Icon(
-              preset.isCustom ? Icons.add_link : Icons.hub_outlined,
-              color: cs.primary,
-            ),
+            if (preset.isCustom)
+              Icon(Icons.add_link, color: cs.primary)
+            else
+              _providerLogo(context, preset, size: 24),
             const SizedBox(width: 10),
             Expanded(
               child: ConstrainedText(
@@ -455,10 +458,9 @@ class _ProviderConnectionSetupDialogState
           margin: EdgeInsets.zero,
           color: cs.secondaryContainer,
           child: ListTile(
-            leading: Icon(
-              preset.isCustom ? Icons.add_link : Icons.hub_outlined,
-              color: cs.onSecondaryContainer,
-            ),
+            leading: preset.isCustom
+                ? Icon(Icons.add_link, color: cs.onSecondaryContainer)
+                : _providerLogo(context, preset, size: 28),
             title: Text(
               preset.isCustom ? l10n.providerSetupCustomEndpoint : preset.name,
             ),
@@ -480,6 +482,7 @@ class _ProviderConnectionSetupDialogState
           DropdownButtonFormField<String>(
             key: const ValueKey('provider_setup_endpoint_type'),
             initialValue: _endpointType,
+            isExpanded: true,
             decoration: InputDecoration(
               label: Text(l10n.providerEndpointTypeLabel),
               border: const OutlineInputBorder(),
@@ -530,6 +533,25 @@ class _ProviderConnectionSetupDialogState
           ),
         ),
       ],
+    );
+  }
+
+  Widget _providerLogo(
+    BuildContext context,
+    ProviderConnectionPreset preset, {
+    required double size,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final provider =
+        preset.endpointType == 'anthropic' ? 'anthropic' : 'openai';
+    final variant = isDark ? '_white' : '';
+    return SvgPicture.asset(
+      'assets/images/providers/$provider$variant.svg',
+      key: ValueKey('provider_logo_${preset.id}'),
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      excludeFromSemantics: true,
     );
   }
 }
