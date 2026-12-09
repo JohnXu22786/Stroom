@@ -342,20 +342,20 @@ FUNCTIONAL_SUITES: dict[str, tuple[str, ...]] = {
 # their own groups, while functional ownership remains attached to each test.
 FUNCTIONAL_TO_CI_GROUP: dict[str, str] = {
     "component-integrations": "component-integrations",
-    "chat-ai-core": "chat-taskflow-core",
+    "chat-ai-core": "chat-ai-core",
     "chat-ai-ui": "chat-ai-ui",
     "files-data": "files-data",
     "media-processing": "built-in-components",
     "text-math": "built-in-components",
-    "tasks-workflow": "chat-taskflow-core",
+    "tasks-workflow": "tasks-workflow",
     "application-shared": "application-shared",
 }
 
 # These tests require a browser runtime and are executed by dedicated Chrome
 # steps in .github/workflows/ci.yml, not by the native Flutter test runner.
 BROWSER_ONLY_TESTS: dict[str, str] = {
-    "task_flow/task_flow_scheduler_web_test.dart": "chat-taskflow-core",
-    "services/sse_client_web_connect_test.dart": "chat-taskflow-core",
+    "task_flow/task_flow_scheduler_web_test.dart": "tasks-workflow",
+    "services/sse_client_web_connect_test.dart": "chat-ai-core",
     "services/userscript_http_web_test.dart": "component-integrations",
     "utils/tts_storage_service_test.dart": "application-shared",
     "utils/web_file_store_blob_web_test.dart": "built-in-components",
@@ -364,7 +364,8 @@ BROWSER_ONLY_TESTS: dict[str, str] = {
 CI_GROUPS: tuple[str, ...] = (
     "component-integrations",
     "built-in-components",
-    "chat-taskflow-core",
+    "chat-ai-core",
+    "tasks-workflow",
     "files-data",
     "application-shared",
     "chat-ai-ui",
