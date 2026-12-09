@@ -59,7 +59,7 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
       await ref.read(assistantInitialLoadProvider.future);
       if (!mounted) return;
       final assistant = ref.read(selectedAssistantProvider);
-      if (assistant == null || assistant.remoteAssistantId == null) return;
+      if (assistant == null) return;
       if (assistant.pendingOfficialPrompt != null &&
           assistant.pendingOfficialVersion != null) {
         final isZh = Localizations.localeOf(context).languageCode == 'zh';
@@ -73,9 +73,13 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    isZh
-                        ? '旧版本缺少可验证的提示词基线。请审阅来源版本 ${assistant.pendingOfficialVersion} 后确认更新。'
-                        : 'This older assistant has no trusted prompt baseline. Review the bundled version ${assistant.pendingOfficialVersion} before applying it.',
+                    assistant.remoteSecurityReview
+                        ? (isZh
+                            ? '来源版本 ${assistant.pendingOfficialVersion} 需要安全审查。请审阅提示词差异并通过安全审查后再更新。'
+                            : 'The bundled version ${assistant.pendingOfficialVersion} requires a safety review. Review the prompt diff and pass the safety review before updating.')
+                        : (isZh
+                            ? '旧版本缺少可验证的提示词基线。请审阅来源版本 ${assistant.pendingOfficialVersion} 后确认更新。'
+                            : 'This older assistant has no trusted prompt baseline. Review the bundled version ${assistant.pendingOfficialVersion} before applying it.'),
                   ),
                   const SizedBox(height: 12),
                   SelectableText(
@@ -97,6 +101,16 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
           ),
         );
         if (applyPending == true && mounted) {
+          final prompt = assistant.pendingOfficialPrompt!;
+          final approved = await _reviewPromptIfRequired(
+            assistant,
+            assistantId: assistant.officialCatalogId ??
+                assistant.remoteAssistantId ??
+                assistant.id,
+            prompt: prompt,
+            settings: assistant.settings.toMap(),
+          );
+          if (!approved) return;
           final saved = await ref
               .read(assistantProvider.notifier)
               .applyPendingOfficialUpdate(assistant.id);
@@ -104,6 +118,7 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
         }
         return;
       }
+      if (assistant.remoteAssistantId == null) return;
       final update = await AssistantUpdateService.checkForUpdate(assistant);
       if (!mounted || update == null) return;
       final promptEdited = AssistantUpdateService.promptWasEdited(assistant);
@@ -202,43 +217,13 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
     if (requestedTools != null && !supportedTools.containsAll(requestedTools)) {
       throw FormatException('Update contains unsupported Stroom tool names.');
     }
-    if (assistant.remoteSecurityReview) {
-      final entries = ref.read(providerEntriesProvider);
-      final review = await AssistantPromptSafetyReview.review(
-        adapter: ref.read(chatStreamManagerProvider).adapter,
-        entriesState: entries,
-        assistantId: definition.id,
-        prompt: definition.prompt,
-        settings: definition.settings.toMap(),
-      );
-      if (!review.approved) {
-        if (mounted) {
-          final isZh = Localizations.localeOf(context).languageCode == 'zh';
-          await showDialog<void>(
-            context: context,
-            builder: (dialogContext) => AlertDialog(
-              title: ConstrainedText(
-                isZh ? '安全审查未通过' : 'Safety review rejected update',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              content: Text(review.reason),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: ConstrainedText(
-                    isZh ? '关闭' : 'Close',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-        return;
-      }
-    }
+    final approved = await _reviewPromptIfRequired(
+      assistant,
+      assistantId: definition.id,
+      prompt: definition.prompt,
+      settings: definition.settings.toMap(),
+    );
+    if (!approved) return;
 
     final replacement = AssistantUpdateService.replacementFromDefinition(
       definition,
@@ -261,6 +246,48 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
         SnackBar(content: Text(isZh ? '助手已更新' : 'Assistant updated')),
       );
     }
+  }
+
+  Future<bool> _reviewPromptIfRequired(
+    Assistant assistant, {
+    required String assistantId,
+    required String prompt,
+    required Map<String, dynamic> settings,
+  }) async {
+    if (!assistant.remoteSecurityReview) return true;
+    final review = await AssistantPromptSafetyReview.review(
+      adapter: ref.read(chatStreamManagerProvider).adapter,
+      entriesState: ref.read(providerEntriesProvider),
+      assistantId: assistantId,
+      prompt: prompt,
+      settings: settings,
+    );
+    if (review.approved) return true;
+    if (mounted) {
+      final isZh = Localizations.localeOf(context).languageCode == 'zh';
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: ConstrainedText(
+            isZh ? '安全审查未通过' : 'Safety review rejected update',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          content: Text(review.reason),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: ConstrainedText(
+                isZh ? '关闭' : 'Close',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return false;
   }
 
   /// 置顶优先、块内保持原有顺序（稳定排序——Dart 的 List.sort 在元素

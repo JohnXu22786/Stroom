@@ -132,4 +132,47 @@ void main() {
       expect(notifier.state.single.settings.temperature, 0.2);
     },
   );
+
+  test('official updates wait for an enabled safety review', () async {
+    SharedPreferences.setMockInitialValues({});
+    final notifier = AssistantsNotifier();
+    final local = Assistant(
+      id: 'reviewed-official-id',
+      name: 'Reviewed official assistant',
+      prompt: 'Prompt one',
+      remoteVersion: '1.0.0',
+      remotePromptFingerprint: AssistantUpdateService.promptFingerprint(
+        'Prompt one',
+      ),
+      remoteSecurityReview: true,
+      official: true,
+      officialCatalogId: 'official-reviewed',
+    );
+    notifier.state = [local];
+
+    await notifier.syncBundledOfficialAssistants(
+      catalogLoader: () async => [
+        BundledOfficialAssistant(
+          'official-reviewed',
+          Assistant(
+            name: 'Reviewed official assistant v2',
+            prompt: 'Prompt two',
+            remoteVersion: '2.0.0',
+            remotePromptFingerprint: AssistantUpdateService.promptFingerprint(
+              'Prompt two',
+            ),
+            official: true,
+            officialCatalogId: 'official-reviewed',
+          ),
+        ),
+      ],
+    );
+
+    final updated = notifier.state.single;
+    expect(updated.prompt, 'Prompt one');
+    expect(updated.remoteVersion, '1.0.0');
+    expect(updated.pendingOfficialPrompt, 'Prompt two');
+    expect(updated.pendingOfficialVersion, '2.0.0');
+    expect(updated.remoteSecurityReview, isTrue);
+  });
 }

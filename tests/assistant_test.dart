@@ -722,6 +722,29 @@ void main() {
       expect(updated.pendingOfficialPrompt, isNull);
     });
 
+    test('bundled update can apply without a published digest', () async {
+      SharedPreferences.setMockInitialValues({});
+      final notifier = AssistantsNotifier();
+      final local = notifier.createAssistant(
+        name: 'Official',
+        prompt: 'Old prompt',
+        official: true,
+        remoteSha256: 'old-digest-metadata',
+      );
+      notifier.state = [
+        local.copyWith(
+          pendingOfficialPrompt: 'New prompt',
+          pendingOfficialVersion: '2.0.0',
+          pendingOfficialSha256: null,
+        ),
+      ];
+
+      expect(await notifier.applyPendingOfficialUpdate(local.id), isTrue);
+      expect(notifier.state.single.prompt, 'New prompt');
+      expect(notifier.state.single.remoteVersion, '2.0.0');
+      expect(notifier.state.single.remoteSha256, isNull);
+    });
+
     test(
       'official rollback remembers the update version to suppress',
       () async {
@@ -782,6 +805,11 @@ void main() {
         ),
         isTrue,
       );
+      notifier.updateAssistantDefaults(
+        id: local.id,
+        defaultModelName: 'new local model',
+        defaultToolNames: {'web_search'},
+      );
       expect(await notifier.restoreRemoteAssistant(local.id), isTrue);
       final restored = notifier.state.single;
       expect(restored.prompt, 'Original prompt');
@@ -793,6 +821,7 @@ void main() {
       expect(restored.remoteFormat, 'json');
       expect(restored.remoteSha256, 'sha-old');
       expect(restored.remoteExtensions, {'owner': 'old'});
+      expect(restored.defaultModelName, 'new local model');
       expect(
         Assistant.fromMap(restored.toMap()).remoteExtensions,
         {'owner': 'old'},

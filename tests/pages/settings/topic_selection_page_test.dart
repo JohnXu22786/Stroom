@@ -150,6 +150,34 @@ void main() {
     },
   );
 
+  testWidgets('pending official update exposes required safety review', (
+    tester,
+  ) async {
+    await tester.pumpWidget(createTestApp(
+      locale: const Locale('en', 'US'),
+      assistants: [
+        Assistant(
+          id: 'reviewed-official',
+          name: 'Reviewed official assistant',
+          prompt: 'Current prompt',
+          official: true,
+          officialCatalogId: 'official-reviewed',
+          remoteSecurityReview: true,
+          pendingOfficialPrompt: 'Updated prompt',
+          pendingOfficialVersion: '2.0.0',
+          pendingOfficialSha256: 'catalog-metadata-only',
+        ),
+      ],
+      selectedAssistantId: 'reviewed-official',
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Official assistant update'), findsOneWidget);
+    expect(find.textContaining('requires a safety review'), findsOneWidget);
+    expect(find.textContaining('Current prompt'), findsOneWidget);
+    expect(find.textContaining('Updated prompt'), findsOneWidget);
+  });
+
   group('Topic selection localization', () {
     for (final locale in [const Locale('en', 'US'), const Locale('zh', 'CN')]) {
       testWidgets('localizes selection controls and empty state for $locale', (

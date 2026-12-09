@@ -187,16 +187,22 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
           existing.suppressedOfficialVersion,
           item.assistant.remoteVersion!,
         );
-        final changed =
-            newer && trustedBaseline && !edited && !suppressesCandidate;
+        final requiresSecurityReview =
+            newer && existing.remoteSecurityReview && !suppressesCandidate;
+        final changed = newer &&
+            trustedBaseline &&
+            !edited &&
+            !suppressesCandidate &&
+            !requiresSecurityReview;
         final pendingConfirmation = !suppressesCandidate &&
-            AssistantUpdateService.requiresOfficialUpdateConfirmation(
-              currentVersion: existing.remoteVersion,
-              candidateVersion: item.assistant.remoteVersion!,
-              promptChanged: existing.prompt != item.assistant.prompt,
-              hasTrustedBaseline: trustedBaseline,
-              promptEdited: edited,
-            );
+            (requiresSecurityReview ||
+                AssistantUpdateService.requiresOfficialUpdateConfirmation(
+                  currentVersion: existing.remoteVersion,
+                  candidateVersion: item.assistant.remoteVersion!,
+                  promptChanged: existing.prompt != item.assistant.prompt,
+                  hasTrustedBaseline: trustedBaseline,
+                  promptEdited: edited,
+                ));
         next[index] = existing.copyWith(
           name: changed ? item.assistant.name : existing.name,
           prompt: changed ? item.assistant.prompt : existing.prompt,
@@ -455,10 +461,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       final prompt = assistant.pendingOfficialPrompt;
       final version = assistant.pendingOfficialVersion;
       final digest = assistant.pendingOfficialSha256;
-      if (assistant.id != localId ||
-          prompt == null ||
-          version == null ||
-          digest == null) {
+      if (assistant.id != localId || prompt == null || version == null) {
         return assistant;
       }
       return assistant.copyWith(
@@ -479,6 +482,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         clearPreviousRemoteExtensions: assistant.remoteExtensions == null,
         remoteVersion: version,
         remoteSha256: digest,
+        clearRemoteSha256: digest == null,
         remotePromptFingerprint: sha256.convert(utf8.encode(prompt)).toString(),
         clearPendingOfficialUpdate: true,
         clearOfficialRollbackSuppression: true,
@@ -684,6 +688,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteName: a.previousRemoteName,
         previousRemoteDescription: a.previousRemoteDescription,
         previousRemoteEmoji: a.previousRemoteEmoji,
+        previousRemoteExtensions: a.previousRemoteExtensions,
         pendingOfficialPrompt: a.pendingOfficialPrompt,
         pendingOfficialVersion: a.pendingOfficialVersion,
         pendingOfficialName: a.pendingOfficialName,
