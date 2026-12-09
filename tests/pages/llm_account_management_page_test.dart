@@ -186,6 +186,41 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('connector browser searches by displayed authentication label', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('API 密钥'), findsWidgets);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'API 密钥',
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('llm_connector_choice_oneminai')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('API 密钥'), findsWidgets);
+  });
+
   testWidgets('account connector dropdown sorts by display name', (
     tester,
   ) async {
