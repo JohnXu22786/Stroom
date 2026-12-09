@@ -7773,8 +7773,11 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
     final matches =
         widget.providers.where((provider) {
           final vendor = _connectorVendor(provider.id, provider.displayName);
+          final authLabels = provider.supportedAuthTypes
+              .map((type) => _connectorAuthLabel(type, l10n: l10n))
+              .join(' ');
           final haystack =
-              '${provider.displayName} ${provider.id} $vendor ${provider.supportedAuthTypes.join(' ')}'
+              '${provider.displayName} ${provider.id} $vendor ${provider.supportedAuthTypes.join(' ')} $authLabels'
                   .toLowerCase();
           return query.isEmpty || haystack.contains(query);
         }).toList()..sort((a, b) {
