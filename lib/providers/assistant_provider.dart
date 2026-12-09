@@ -183,14 +183,13 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
                 sha256.convert(utf8.encode(existing.prompt)).toString();
         final changed = newer && trustedBaseline && !edited;
         final pendingConfirmation =
-            existing.prompt != item.assistant.prompt &&
-            ((newer && (edited || !trustedBaseline)) ||
-                (existing.remoteVersion == null ||
-                    AssistantUpdateService.compareVersions(
-                          existing.remoteVersion!,
-                          item.assistant.remoteVersion!,
-                        ) !=
-                        1));
+            AssistantUpdateService.requiresOfficialUpdateConfirmation(
+              currentVersion: existing.remoteVersion,
+              candidateVersion: item.assistant.remoteVersion!,
+              promptChanged: existing.prompt != item.assistant.prompt,
+              hasTrustedBaseline: trustedBaseline,
+              promptEdited: edited,
+            );
         next[index] = existing.copyWith(
           name: changed ? item.assistant.name : existing.name,
           prompt: changed ? item.assistant.prompt : existing.prompt,

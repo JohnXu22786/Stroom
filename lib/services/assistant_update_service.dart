@@ -61,6 +61,19 @@ class AssistantUpdateService {
     return baseline == null || baseline != promptFingerprint(assistant.prompt);
   }
 
+  static bool requiresOfficialUpdateConfirmation({
+    required String? currentVersion,
+    required String candidateVersion,
+    required bool promptChanged,
+    required bool hasTrustedBaseline,
+    required bool promptEdited,
+  }) {
+    if (!promptChanged) return false;
+    if (currentVersion == null) return true;
+    return compareVersions(currentVersion, candidateVersion) == -1 &&
+        (promptEdited || !hasTrustedBaseline);
+  }
+
   static bool _validPrerelease(String? prerelease) {
     if (prerelease == null) return true;
     final identifiers = prerelease.split('.');

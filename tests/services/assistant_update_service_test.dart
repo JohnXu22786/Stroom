@@ -67,6 +67,29 @@ void main() {
         isTrue,
       );
     });
+
+    test('manual official confirmation still requires a monotonic version', () {
+      expect(
+        AssistantUpdateService.requiresOfficialUpdateConfirmation(
+          currentVersion: '1.0.0',
+          candidateVersion: '1.0.0',
+          promptChanged: true,
+          hasTrustedBaseline: false,
+          promptEdited: false,
+        ),
+        isFalse,
+      );
+      expect(
+        AssistantUpdateService.requiresOfficialUpdateConfirmation(
+          currentVersion: null,
+          candidateVersion: '1.0.0',
+          promptChanged: true,
+          hasTrustedBaseline: false,
+          promptEdited: false,
+        ),
+        isTrue,
+      );
+    });
     test('returns null for local assistants without a remote source', () async {
       final assistant = Assistant(id: 'local', name: 'Local', prompt: 'Prompt');
 
