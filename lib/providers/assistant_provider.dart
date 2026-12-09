@@ -391,9 +391,12 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteName: assistant.name,
         previousRemoteDescription: assistant.description,
         previousRemoteEmoji: assistant.emoji,
+        previousRemoteExtensions: assistant.remoteExtensions,
+        clearPreviousRemoteExtensions: assistant.remoteExtensions == null,
         remotePromptFingerprint:
             sha256.convert(utf8.encode(replacement.prompt)).toString(),
         remoteExtensions: remoteExtensions,
+        clearRemoteExtensions: remoteExtensions == null,
       );
     }).toList();
     final saved = await _persist();
@@ -432,6 +435,10 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteName: assistant.name,
         previousRemoteDescription: assistant.description,
         previousRemoteEmoji: assistant.emoji,
+        previousRemoteExtensions: assistant.remoteExtensions,
+        clearPreviousRemoteExtensions: assistant.remoteExtensions == null,
+        remoteExtensions: assistant.previousRemoteExtensions,
+        clearRemoteExtensions: assistant.previousRemoteExtensions == null,
         suppressedOfficialVersion: assistant.official
             ? assistant.remoteVersion
             : assistant.suppressedOfficialVersion,
@@ -468,6 +475,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteName: assistant.name,
         previousRemoteDescription: assistant.description,
         previousRemoteEmoji: assistant.emoji,
+        previousRemoteExtensions: assistant.remoteExtensions,
+        clearPreviousRemoteExtensions: assistant.remoteExtensions == null,
         remoteVersion: version,
         remoteSha256: digest,
         remotePromptFingerprint: sha256.convert(utf8.encode(prompt)).toString(),
@@ -512,9 +521,12 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteName: assistant.name,
         previousRemoteDescription: assistant.description,
         previousRemoteEmoji: assistant.emoji,
+        previousRemoteExtensions: assistant.remoteExtensions,
+        clearPreviousRemoteExtensions: assistant.remoteExtensions == null,
         remotePromptFingerprint:
             sha256.convert(utf8.encode(replacement.prompt)).toString(),
         remoteExtensions: remoteExtensions,
+        clearRemoteExtensions: remoteExtensions == null,
       );
     }).toList();
     final saved = await _persist();

@@ -763,6 +763,7 @@ void main() {
         remoteVersion: '1.0.0',
         remoteFormat: 'json',
         remoteSha256: 'sha-old',
+        remoteExtensions: {'owner': 'old'},
       );
       expect(
         await notifier.refreshRemoteAssistantSource(
@@ -777,6 +778,7 @@ void main() {
           remoteFileUrl: 'https://example.com/new.md',
           remoteFormat: 'markdown',
           remoteSha256: 'sha-new',
+          remoteExtensions: {'owner': 'new'},
         ),
         isTrue,
       );
@@ -790,6 +792,11 @@ void main() {
       expect(restored.remoteFileUrl, 'https://example.com/old.json');
       expect(restored.remoteFormat, 'json');
       expect(restored.remoteSha256, 'sha-old');
+      expect(restored.remoteExtensions, {'owner': 'old'});
+      expect(
+        Assistant.fromMap(restored.toMap()).remoteExtensions,
+        {'owner': 'old'},
+      );
     });
 
     test('updateAssistantDefaults stores the absolute model identity', () {

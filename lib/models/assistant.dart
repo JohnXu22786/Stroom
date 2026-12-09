@@ -241,6 +241,7 @@ class Assistant {
   final String? previousRemoteName;
   final String? previousRemoteDescription;
   final String? previousRemoteEmoji;
+  final Map<String, dynamic>? previousRemoteExtensions;
   final String? pendingOfficialPrompt;
   final String? pendingOfficialVersion;
   final String? pendingOfficialName;
@@ -289,6 +290,7 @@ class Assistant {
     this.previousRemoteName,
     this.previousRemoteDescription,
     this.previousRemoteEmoji,
+    this.previousRemoteExtensions,
     this.pendingOfficialPrompt,
     this.pendingOfficialVersion,
     this.pendingOfficialName,
@@ -350,6 +352,8 @@ class Assistant {
           'previousRemoteDescription': previousRemoteDescription,
         if (previousRemoteEmoji != null)
           'previousRemoteEmoji': previousRemoteEmoji,
+        if (previousRemoteExtensions != null)
+          'previousRemoteExtensions': previousRemoteExtensions,
         if (pendingOfficialPrompt != null)
           'pendingOfficialPrompt': pendingOfficialPrompt,
         if (pendingOfficialVersion != null)
@@ -429,6 +433,9 @@ class Assistant {
       previousRemoteName: map['previousRemoteName'] as String?,
       previousRemoteDescription: map['previousRemoteDescription'] as String?,
       previousRemoteEmoji: map['previousRemoteEmoji'] as String?,
+      previousRemoteExtensions: map['previousRemoteExtensions'] == null
+          ? null
+          : Map<String, dynamic>.from(map['previousRemoteExtensions'] as Map),
       pendingOfficialPrompt: map['pendingOfficialPrompt'] as String?,
       pendingOfficialVersion: map['pendingOfficialVersion'] as String?,
       pendingOfficialName: map['pendingOfficialName'] as String?,
@@ -489,6 +496,8 @@ class Assistant {
     String? previousRemoteName,
     String? previousRemoteDescription,
     String? previousRemoteEmoji,
+    Map<String, dynamic>? previousRemoteExtensions,
+    bool clearPreviousRemoteExtensions = false,
     String? pendingOfficialPrompt,
     String? pendingOfficialVersion,
     String? pendingOfficialName,
@@ -501,6 +510,7 @@ class Assistant {
     String? remoteUpdatePolicy,
     bool? remoteSecurityReview,
     Map<String, dynamic>? remoteExtensions,
+    bool clearRemoteExtensions = false,
     bool? official,
     String? officialCatalogId,
     DateTime? createdAt,
@@ -551,6 +561,9 @@ class Assistant {
         previousRemoteDescription:
             previousRemoteDescription ?? this.previousRemoteDescription,
         previousRemoteEmoji: previousRemoteEmoji ?? this.previousRemoteEmoji,
+        previousRemoteExtensions: clearPreviousRemoteExtensions
+            ? null
+            : previousRemoteExtensions ?? this.previousRemoteExtensions,
         pendingOfficialPrompt: clearPendingOfficialUpdate
             ? null
             : pendingOfficialPrompt ?? this.pendingOfficialPrompt,
@@ -574,7 +587,9 @@ class Assistant {
             : suppressedOfficialVersion ?? this.suppressedOfficialVersion,
         remoteUpdatePolicy: remoteUpdatePolicy ?? this.remoteUpdatePolicy,
         remoteSecurityReview: remoteSecurityReview ?? this.remoteSecurityReview,
-        remoteExtensions: remoteExtensions ?? this.remoteExtensions,
+        remoteExtensions: clearRemoteExtensions
+            ? null
+            : remoteExtensions ?? this.remoteExtensions,
         official: official ?? this.official,
         officialCatalogId: officialCatalogId ?? this.officialCatalogId,
         createdAt: createdAt ?? this.createdAt,
