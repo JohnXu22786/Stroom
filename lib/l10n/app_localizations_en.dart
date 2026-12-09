@@ -2784,13 +2784,56 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get taskFlowCardRetryInfo =>
-      'Starting over downloads files and calls models again. Retry with the configuration used at launch, or explicitly choose the latest configuration. To reuse completed steps, choose “Resume from interrupted step.”';
+      'Starting over downloads files and calls models again. Retry with the configuration used at launch, or explicitly choose the latest configuration. To reuse completed steps, choose “Continue this execution.”';
 
   @override
   String get taskFlowCardRunLatest => 'Run with latest configuration';
 
   @override
   String get taskFlowCardRetryOriginal => 'Retry with original configuration';
+
+  @override
+  String get taskFlowCardContinueExecution => 'Continue this execution';
+
+  @override
+  String get taskFlowCardRetryAsNew => 'Retry as new execution';
+
+  @override
+  String get taskFlowCheckpointTitle => 'Saved checkpoints';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return 'Last successful step: $step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => 'Starting input';
+
+  @override
+  String get taskFlowCheckpointOutput => 'saved output';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return 'Item outcomes for $step';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return 'Item $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · unavailable';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return 'Saved checkpoint “$name” is unavailable. You can retry as a new execution.';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => 'file';
 
   @override
   String get taskFlowCardDeleteRecord => 'Delete task flow record';
@@ -6241,7 +6284,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ttsRangeInvalid =>
-      "Enter numeric minimum and maximum values for each range; the minimum must not exceed the maximum.";
+      'Enter numeric minimum and maximum values for each range; the minimum must not exceed the maximum.';
 
   @override
   String ttsRangePair(String kind) {
@@ -14941,13 +14984,56 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get taskFlowCardRetryInfo =>
-      'Starting over downloads files and calls models again. Retry with the configuration used at launch, or explicitly choose the latest configuration. To reuse completed steps, choose “Resume from interrupted step.”';
+      'Starting over downloads files and calls models again. Retry with the configuration used at launch, or explicitly choose the latest configuration. To reuse completed steps, choose “Continue this execution.”';
 
   @override
   String get taskFlowCardRunLatest => 'Run with latest configuration';
 
   @override
   String get taskFlowCardRetryOriginal => 'Retry with original configuration';
+
+  @override
+  String get taskFlowCardContinueExecution => 'Continue this execution';
+
+  @override
+  String get taskFlowCardRetryAsNew => 'Retry as new execution';
+
+  @override
+  String get taskFlowCheckpointTitle => 'Saved checkpoints';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return 'Last successful step: $step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => 'Starting input';
+
+  @override
+  String get taskFlowCheckpointOutput => 'saved output';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return 'Item outcomes for $step';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return 'Item $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · unavailable';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return 'Saved checkpoint “$name” is unavailable. You can retry as a new execution.';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => 'file';
 
   @override
   String get taskFlowCardDeleteRecord => 'Delete task flow record';
@@ -18398,7 +18484,7 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get ttsRangeInvalid =>
-      "Enter numeric minimum and maximum values for each range; the minimum must not exceed the maximum.";
+      'Enter numeric minimum and maximum values for each range; the minimum must not exceed the maximum.';
 
   @override
   String ttsRangePair(String kind) {
