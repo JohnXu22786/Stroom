@@ -15,6 +15,11 @@ import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/assistant_catalog_service.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
+Future<void> _pumpDialogFrames(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -279,6 +284,7 @@ void main() {
   ) async {
     final container = ProviderContainer(
       overrides: [
+        assistantProvider.overrideWith((ref) => AssistantsNotifier()),
         providerEntriesProvider.overrideWith(
           (ref) => _ProviderEntriesNotifier(
             ProviderEntriesState(
@@ -307,7 +313,6 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
-    await container.read(assistantProvider.notifier).ready;
     const assistantJson = '''
 {
   "schemaVersion": 1,
@@ -354,14 +359,14 @@ void main() {
     );
 
     await tester.tap(find.text('open remote source'));
-    await tester.pumpAndSettle();
+    await _pumpDialogFrames(tester);
     await tester.enterText(
       find.byType(TextField).first,
       'https://example.com/assistant.json',
     );
     await tester.pump();
     await tester.tap(find.text('Import file'));
-    await tester.pumpAndSettle();
+    await _pumpDialogFrames(tester);
     expect(
       container.read(assistantProvider).where(
             (assistant) =>
@@ -387,9 +392,12 @@ void main() {
   testWidgets('does not import after the dialog is dismissed during download', (
     tester,
   ) async {
-    final container = ProviderContainer();
+    final container = ProviderContainer(
+      overrides: [
+        assistantProvider.overrideWith((ref) => AssistantsNotifier()),
+      ],
+    );
     addTearDown(container.dispose);
-    await container.read(assistantProvider.notifier).ready;
     final assistantsBefore = container
         .read(assistantProvider)
         .map((assistant) => assistant.toMap())
@@ -442,7 +450,7 @@ void main() {
     );
 
     await tester.tap(find.text('open remote source'));
-    await tester.pumpAndSettle();
+    await _pumpDialogFrames(tester);
     await tester.enterText(
       find.byType(TextField).first,
       'https://example.com/assistant.json',
@@ -475,7 +483,7 @@ void main() {
           .toList(),
       assistantsBefore,
     );
-    await tester.pumpAndSettle();
+    await _pumpDialogFrames(tester);
     expect(find.byType(AlertDialog), findsNothing);
   });
 
