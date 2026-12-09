@@ -327,6 +327,9 @@ class ChatService {
     final token = CancelToken();
     _internalTaskTokens.add(token);
     try {
+      final requestLimit = _protocol.name == 'anthropic'
+          ? anthropicRequestBodyBytesForEndpoint(_providerConfig?.host)
+          : openAiRequestBodyBytesForEndpoint(_providerConfig?.host);
       final req = await _protocol.buildRequest(
         history: history,
         assistantPrompt: systemPrompt,
@@ -337,10 +340,8 @@ class ChatService {
         maxImageUrlLength: _protocol.name == 'responses'
             ? openAiResponsesImageUrlMaxLengthForEndpoint(_providerConfig?.host)
             : null,
+        maxRequestBodyBytes: requestLimit,
       );
-      final requestLimit = _protocol.name == 'anthropic'
-          ? anthropicRequestBodyBytesForEndpoint(_providerConfig?.host)
-          : openAiRequestBodyBytesForEndpoint(_providerConfig?.host);
       if (requestLimit != null) {
         final body = _protocol.name == 'responses'
             ? {

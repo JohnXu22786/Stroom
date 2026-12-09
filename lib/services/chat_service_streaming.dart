@@ -56,6 +56,9 @@ extension ChatServiceStreamingExt on ChatService {
     Future.microtask(() async {
       try {
         if (_isCancelledByUser || cancelToken.isCancelled) return;
+        final requestLimit = _protocol.name == 'anthropic'
+            ? anthropicRequestBodyBytesForEndpoint(_providerConfig?.host)
+            : openAiRequestBodyBytesForEndpoint(_providerConfig?.host);
         final req = await _protocol.buildRequest(
           history: history,
           assistantPrompt: _assistantPrompt,
@@ -69,6 +72,7 @@ extension ChatServiceStreamingExt on ChatService {
               ? openAiResponsesImageUrlMaxLengthForEndpoint(
                   _providerConfig?.host)
               : null,
+          maxRequestBodyBytes: requestLimit,
         );
         if (cancelToken.isCancelled ||
             !identical(_cancelToken, cancelToken) ||
@@ -104,9 +108,6 @@ extension ChatServiceStreamingExt on ChatService {
                 'stream': true,
                 ...extraParams,
               };
-        final requestLimit = _protocol.name == 'anthropic'
-            ? anthropicRequestBodyBytesForEndpoint(_providerConfig?.host)
-            : openAiRequestBodyBytesForEndpoint(_providerConfig?.host);
         if (requestLimit != null) {
           _ensureRequestSize(
             _lastRequestBody!,
@@ -242,6 +243,9 @@ extension ChatServiceStreamingExt on ChatService {
     Future.microtask(() async {
       try {
         if (_isCancelledByUser) return;
+        final requestLimit = _protocol.name == 'anthropic'
+            ? anthropicRequestBodyBytesForEndpoint(_providerConfig?.host)
+            : openAiRequestBodyBytesForEndpoint(_providerConfig?.host);
         final toolOutputMaxChars = ChatService.getEffectiveToolOutputMaxChars(
           _assistantSettings,
         );
@@ -258,6 +262,7 @@ extension ChatServiceStreamingExt on ChatService {
                 ? openAiResponsesImageUrlMaxLengthForEndpoint(
                     _providerConfig?.host)
                 : null,
+            maxRequestBodyBytes: requestLimit,
             contentCache: contentCache,
           );
         } finally {
@@ -298,9 +303,6 @@ extension ChatServiceStreamingExt on ChatService {
                 'stream': true,
                 ...extraParams,
               };
-        final requestLimit = _protocol.name == 'anthropic'
-            ? anthropicRequestBodyBytesForEndpoint(_providerConfig?.host)
-            : openAiRequestBodyBytesForEndpoint(_providerConfig?.host);
         if (requestLimit != null) {
           _ensureRequestSize(
             _lastRequestBody!,

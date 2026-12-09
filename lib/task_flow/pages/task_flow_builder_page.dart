@@ -1743,8 +1743,13 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
           imageTooLarge();
         }
         await handle.setPosition(0);
-        bytes = await handle.read(length);
-        if (bytes.length != length) {
+        bytes = await handle.read(length + 1);
+        final finalLength = await handle.length();
+        if (isImage(bytes.take(32).toList()) &&
+            bytes.length > maxFlowImageInputBytes) {
+          imageTooLarge();
+        }
+        if (bytes.length != length || finalLength != length) {
           throw StateError(strings.taskFlowUiFileUnreadable(file.name));
         }
       } finally {

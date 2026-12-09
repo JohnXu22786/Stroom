@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../models/chat_message.dart';
 import '../models/tool_call.dart';
+import 'attachment_storage.dart';
 import 'chat_protocol.dart';
 import 'chat_service_shared.dart' show audioFormatFromMimeType;
 
@@ -25,6 +26,7 @@ class ResponsesProtocol implements ChatProtocol {
     int? toolOutputMaxChars,
     int? maxImageInputBytes,
     int? maxImageUrlLength,
+    int? maxRequestBodyBytes,
     RequestContentCache? contentCache,
   }) async {
     final instructions = <String>[];
@@ -36,6 +38,7 @@ class ResponsesProtocol implements ChatProtocol {
     }
 
     final input = <Map<String, dynamic>>[];
+    final attachmentBudget = RequestAttachmentBudget(maxRequestBodyBytes);
     for (final msg in history) {
       final messageContent = contentCache?.contentFor(msg) ?? msg.content;
       final calls = msg.toolCalls;
@@ -94,6 +97,11 @@ class ResponsesProtocol implements ChatProtocol {
               '图片附件 ${att.fileName} 超过 Responses image_url 字段长度限制',
             );
           }
+          if (!attachmentBudget.reserveJsonString(imageUrl)) {
+            throw FormatException(
+              '图片附件 ${att.fileName} 超过 OpenAI 服务端请求体限制',
+            );
+          }
           parts.add({
             'type': 'input_image',
             'image_url': imageUrl,
@@ -104,7 +112,10 @@ class ResponsesProtocol implements ChatProtocol {
             throw FormatException(
                 'Responses 格式不支持音频附件 ${att.fileName} (${att.mimeType})');
           }
-          final outcome = await readAttachmentBase64(att);
+          final outcome = await readAttachmentBase64(
+            att,
+            maxAllowedBytes: attachmentBudget.maxRawBytes,
+          );
           switch (outcome.status) {
             case AttachmentReadStatus.tooLarge:
               throw FormatException('音频附件 ${att.fileName} 超过 Responses 服务端限制');
@@ -112,6 +123,11 @@ class ResponsesProtocol implements ChatProtocol {
               throw FormatException('音频附件 ${att.fileName} 无法读取');
             case AttachmentReadStatus.ok:
               break;
+          }
+          if (!attachmentBudget.reserveBase64(outcome.base64!)) {
+            throw FormatException(
+              '音频附件 ${att.fileName} 超过 OpenAI 服务端请求体限制',
+            );
           }
           parts.add({
             'type': 'input_audio',
@@ -123,21 +139,36 @@ class ResponsesProtocol implements ChatProtocol {
         } else if (att.fileType == 'video') {
           throw FormatException('Responses 格式不支持视频附件 ${att.fileName}');
         } else if (isTextAttachment(att)) {
-          final text = await readTextAttachmentContent(
-            att.fileName,
-            att.storagePath,
-            att.fileSize,
-          );
+          final String? text;
+          try {
+            text = await readTextAttachmentContent(
+              att.fileName,
+              att.storagePath,
+              att.fileSize,
+              maxBytes: attachmentBudget.maxTextBytes,
+            );
+          } on AttachmentTooLargeException {
+            throw FormatException(
+              '文本附件 ${att.fileName} 超过 OpenAI 服务端请求体限制',
+            );
+          }
           if (text == null) {
             throw FormatException('文本附件 ${att.fileName} 无法读取或不是有效 UTF-8');
           }
+          final fileText = '以下为文件 ${att.fileName} 的内容:\n$text';
+          if (!attachmentBudget.reserveJsonString(fileText)) {
+            throw FormatException(
+              '文本附件 ${att.fileName} 超过 OpenAI 服务端请求体限制',
+            );
+          }
           parts.add({
             'type': 'input_text',
-            'text': '以下为文件 ${att.fileName} 的内容:\n$text',
+            'text': fileText,
           });
         } else {
           final outcome = await readRawAttachmentBytesBounded(
             att,
+            maxBytes: attachmentBudget.maxRawBytes,
           );
           if (outcome.status == AttachmentReadStatus.tooLarge) {
             throw FormatException('文件附件 ${att.fileName} 超过 Responses 服务端限制');
@@ -146,10 +177,16 @@ class ResponsesProtocol implements ChatProtocol {
           if (bytes == null || bytes.isEmpty) {
             throw FormatException('文件附件 ${att.fileName} 无法读取');
           }
+          final fileData = 'data:${att.mimeType};base64,${base64Encode(bytes)}';
+          if (!attachmentBudget.reserveJsonString(fileData)) {
+            throw FormatException(
+              '文件附件 ${att.fileName} 超过 OpenAI 服务端请求体限制',
+            );
+          }
           parts.add({
             'type': 'input_file',
             'filename': att.fileName,
-            'file_data': 'data:${att.mimeType};base64,${base64Encode(bytes)}',
+            'file_data': fileData,
           });
         }
       }

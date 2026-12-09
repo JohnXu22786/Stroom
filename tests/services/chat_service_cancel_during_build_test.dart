@@ -115,6 +115,7 @@ class _DelayedFirstBuildProtocol implements ChatProtocol {
     int? toolOutputMaxChars,
     int? maxImageInputBytes,
     int? maxImageUrlLength,
+    int? maxRequestBodyBytes,
     RequestContentCache? contentCache,
   }) {
     _buildCount++;

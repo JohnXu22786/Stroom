@@ -157,6 +157,56 @@ class AttachmentReadOutcome {
   const AttachmentReadOutcome(this.status, this.base64, {this.mimeType});
 }
 
+/// Bounds binary and text attachment materialization while a protocol builds
+/// a request for an endpoint with a documented whole-body limit.
+class RequestAttachmentBudget {
+  RequestAttachmentBudget(int? maxBytes) : _remainingBytes = maxBytes;
+
+  int? _remainingBytes;
+
+  /// Maximum raw bytes whose base64 representation fits in the remaining
+  /// budget, before small JSON structure overhead is checked on the full body.
+  int? get maxRawBytes =>
+      _remainingBytes == null ? null : (_remainingBytes! * 3 ~/ 4);
+
+  /// Text content is sent as JSON text, without base64 expansion.
+  int? get maxTextBytes => _remainingBytes;
+
+  bool reserveBase64(String payload) => reserveJsonString(payload);
+
+  bool reserveJsonString(String value) {
+    final remaining = _remainingBytes;
+    if (remaining == null) return true;
+    final length = _jsonStringUtf8Length(value);
+    if (length > remaining) return false;
+    _remainingBytes = remaining - length;
+    return true;
+  }
+}
+
+int _jsonStringUtf8Length(String value) {
+  var length = 2; // JSON quotes
+  for (final rune in value.runes) {
+    if (rune == 0x22 || rune == 0x5c) {
+      length += 2;
+    } else if (rune == 0x08 || rune == 0x09 || rune == 0x0a ||
+        rune == 0x0c || rune == 0x0d) {
+      length += 2;
+    } else if (rune < 0x20) {
+      length += 6;
+    } else if (rune <= 0x7f) {
+      length++;
+    } else if (rune <= 0x7ff) {
+      length += 2;
+    } else if (rune <= 0xffff) {
+      length += 3;
+    } else {
+      length += 4;
+    }
+  }
+  return length;
+}
+
 /// Anthropic's first-party documented maximum base64 image payload is 10 MiB.
 /// Account for base64's 4:3 expansion when checking the source bytes.
 const int maxAnthropicImageBase64Bytes = 10 * 1024 * 1024;
@@ -567,14 +617,18 @@ const List<String> textAttachmentExtensions = [
 Future<String?> readTextAttachmentContent(
   String fileName,
   String storagePath,
-  int fileSize,
-) async {
+  int fileSize, {
+  int? maxBytes,
+}) async {
   try {
     final bytes = await AttachmentStorage.readFile(
       storagePath,
+      maxBytes: maxBytes,
     );
     if (bytes == null || bytes.isEmpty) return null;
     return utf8.decode(bytes);
+  } on AttachmentTooLargeException {
+    rethrow;
   } catch (_) {
     return null;
   }
@@ -750,6 +804,7 @@ abstract class ChatProtocol {
     int? toolOutputMaxChars,
     int? maxImageInputBytes,
     int? maxImageUrlLength,
+    int? maxRequestBodyBytes,
     RequestContentCache? contentCache,
   });
 
