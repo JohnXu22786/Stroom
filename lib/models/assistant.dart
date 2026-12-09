@@ -234,6 +234,9 @@ class Assistant {
   final String? previousRemoteSha256;
   final String? previousRemoteFileUrl;
   final String? previousRemoteFormat;
+  final String? previousRemoteName;
+  final String? previousRemoteDescription;
+  final String? previousRemoteEmoji;
   final String? pendingOfficialPrompt;
   final String? pendingOfficialVersion;
   final String? pendingOfficialName;
@@ -279,6 +282,9 @@ class Assistant {
     this.previousRemoteSha256,
     this.previousRemoteFileUrl,
     this.previousRemoteFormat,
+    this.previousRemoteName,
+    this.previousRemoteDescription,
+    this.previousRemoteEmoji,
     this.pendingOfficialPrompt,
     this.pendingOfficialVersion,
     this.pendingOfficialName,
@@ -334,6 +340,10 @@ class Assistant {
       'previousRemoteFileUrl': previousRemoteFileUrl,
     if (previousRemoteFormat != null)
       'previousRemoteFormat': previousRemoteFormat,
+    if (previousRemoteName != null) 'previousRemoteName': previousRemoteName,
+    if (previousRemoteDescription != null)
+      'previousRemoteDescription': previousRemoteDescription,
+    if (previousRemoteEmoji != null) 'previousRemoteEmoji': previousRemoteEmoji,
     if (pendingOfficialPrompt != null)
       'pendingOfficialPrompt': pendingOfficialPrompt,
     if (pendingOfficialVersion != null)
@@ -408,6 +418,9 @@ class Assistant {
       previousRemoteSha256: map['previousRemoteSha256'] as String?,
       previousRemoteFileUrl: map['previousRemoteFileUrl'] as String?,
       previousRemoteFormat: map['previousRemoteFormat'] as String?,
+      previousRemoteName: map['previousRemoteName'] as String?,
+      previousRemoteDescription: map['previousRemoteDescription'] as String?,
+      previousRemoteEmoji: map['previousRemoteEmoji'] as String?,
       pendingOfficialPrompt: map['pendingOfficialPrompt'] as String?,
       pendingOfficialVersion: map['pendingOfficialVersion'] as String?,
       pendingOfficialName: map['pendingOfficialName'] as String?,
@@ -465,6 +478,9 @@ class Assistant {
     String? previousRemoteSha256,
     String? previousRemoteFileUrl,
     String? previousRemoteFormat,
+    String? previousRemoteName,
+    String? previousRemoteDescription,
+    String? previousRemoteEmoji,
     String? pendingOfficialPrompt,
     String? pendingOfficialVersion,
     String? pendingOfficialName,
@@ -521,6 +537,10 @@ class Assistant {
     previousRemoteSha256: previousRemoteSha256 ?? this.previousRemoteSha256,
     previousRemoteFileUrl: previousRemoteFileUrl ?? this.previousRemoteFileUrl,
     previousRemoteFormat: previousRemoteFormat ?? this.previousRemoteFormat,
+    previousRemoteName: previousRemoteName ?? this.previousRemoteName,
+    previousRemoteDescription:
+        previousRemoteDescription ?? this.previousRemoteDescription,
+    previousRemoteEmoji: previousRemoteEmoji ?? this.previousRemoteEmoji,
     pendingOfficialPrompt: clearPendingOfficialUpdate
         ? null
         : pendingOfficialPrompt ?? this.pendingOfficialPrompt,

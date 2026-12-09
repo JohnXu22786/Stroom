@@ -228,6 +228,15 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
           previousRemoteSha256: changed
               ? existing.remoteSha256
               : existing.previousRemoteSha256,
+          previousRemoteName: changed
+              ? existing.name
+              : existing.previousRemoteName,
+          previousRemoteDescription: changed
+              ? existing.description
+              : existing.previousRemoteDescription,
+          previousRemoteEmoji: changed
+              ? existing.emoji
+              : existing.previousRemoteEmoji,
           pendingOfficialPrompt: pendingConfirmation
               ? item.assistant.prompt
               : null,
@@ -395,6 +404,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteSha256: assistant.remoteSha256,
         previousRemoteFileUrl: assistant.remoteFileUrl,
         previousRemoteFormat: assistant.remoteFormat,
+        previousRemoteName: assistant.name,
+        previousRemoteDescription: assistant.description,
+        previousRemoteEmoji: assistant.emoji,
         remotePromptFingerprint: sha256
             .convert(utf8.encode(replacement.prompt))
             .toString(),
@@ -414,6 +426,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       }
       return assistant.copyWith(
         prompt: assistant.previousPrompt,
+        name: assistant.previousRemoteName,
+        description: assistant.previousRemoteDescription,
+        emoji: assistant.previousRemoteEmoji,
         remoteVersion: assistant.previousRemoteVersion,
         remoteSha256: assistant.previousRemoteSha256,
         clearRemoteSha256: assistant.previousRemoteSha256 == null,
@@ -429,6 +444,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteVersion: assistant.remoteVersion,
         previousRemotePromptFingerprint: assistant.remotePromptFingerprint,
         previousRemoteSha256: assistant.remoteSha256,
+        previousRemoteName: assistant.name,
+        previousRemoteDescription: assistant.description,
+        previousRemoteEmoji: assistant.emoji,
         previousRemoteFileUrl: assistant.remoteFileUrl,
         previousRemoteFormat: assistant.remoteFormat,
         suppressedOfficialVersion: assistant.official
@@ -464,6 +482,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteSha256: assistant.remoteSha256,
         previousRemoteFileUrl: assistant.remoteFileUrl,
         previousRemoteFormat: assistant.remoteFormat,
+        previousRemoteName: assistant.name,
+        previousRemoteDescription: assistant.description,
+        previousRemoteEmoji: assistant.emoji,
         remoteVersion: version,
         remoteSha256: digest,
         remotePromptFingerprint: sha256.convert(utf8.encode(prompt)).toString(),
@@ -503,6 +524,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteVersion: assistant.remoteVersion,
         previousRemotePromptFingerprint: assistant.remotePromptFingerprint,
         previousRemoteSha256: assistant.remoteSha256,
+        previousRemoteName: assistant.name,
+        previousRemoteDescription: assistant.description,
+        previousRemoteEmoji: assistant.emoji,
         remotePromptFingerprint: sha256
             .convert(utf8.encode(replacement.prompt))
             .toString(),
@@ -661,6 +685,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteSha256: a.previousRemoteSha256,
         previousRemoteFileUrl: a.previousRemoteFileUrl,
         previousRemoteFormat: a.previousRemoteFormat,
+        previousRemoteName: a.previousRemoteName,
+        previousRemoteDescription: a.previousRemoteDescription,
+        previousRemoteEmoji: a.previousRemoteEmoji,
         pendingOfficialPrompt: a.pendingOfficialPrompt,
         pendingOfficialVersion: a.pendingOfficialVersion,
         pendingOfficialName: a.pendingOfficialName,

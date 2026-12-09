@@ -80,7 +80,9 @@ void main() {
         BundledOfficialAssistant(
           'official-test',
           Assistant(
-            name: 'Official assistant',
+            name: 'Official $version',
+            description: 'Description $version',
+            emoji: version == '2.0.0' ? '🧭' : '🚀',
             prompt: prompt,
             remoteVersion: version,
             remotePromptFingerprint: AssistantUpdateService.promptFingerprint(
@@ -96,6 +98,7 @@ void main() {
         catalogLoader: () => bundled('2.0.0', 'Prompt two'),
       );
       expect(notifier.state.single.prompt, 'Prompt two');
+      expect(notifier.state.single.name, 'Official 2.0.0');
       expect(notifier.state.single.id, local.id);
       expect(notifier.state.single.settings.temperature, 0.2);
       expect(notifier.state.single.defaultModelName, 'local model');
@@ -106,6 +109,9 @@ void main() {
       );
       expect(notifier.state.single.prompt, 'Prompt one');
       expect(notifier.state.single.remoteVersion, '1.0.0');
+      expect(notifier.state.single.name, 'Official assistant');
+      expect(notifier.state.single.description, isEmpty);
+      expect(notifier.state.single.emoji, '🤖');
       expect(notifier.state.single.suppressedOfficialVersion, '2.0.0');
       expect(
         notifier.state.single.remotePromptFingerprint,
@@ -117,6 +123,7 @@ void main() {
       );
       expect(notifier.state.single.remoteVersion, '3.0.0');
       expect(notifier.state.single.prompt, 'Prompt three');
+      expect(notifier.state.single.name, 'Official 3.0.0');
       expect(notifier.state.single.remoteVersion, '3.0.0');
       expect(notifier.state.single.id, local.id);
       expect(notifier.state.single.settings.temperature, 0.2);
