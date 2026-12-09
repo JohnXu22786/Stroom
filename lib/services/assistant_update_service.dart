@@ -74,6 +74,13 @@ class AssistantUpdateService {
         (promptEdited || !hasTrustedBaseline);
   }
 
+  static bool isHigherVersion(
+    String? currentVersion,
+    String candidateVersion,
+  ) =>
+      currentVersion != null &&
+      compareVersions(currentVersion, candidateVersion) == -1;
+
   static bool _validPrerelease(String? prerelease) {
     if (prerelease == null) return true;
     final identifiers = prerelease.split('.');
@@ -129,11 +136,7 @@ class AssistantUpdateService {
           catalogUrl: catalogUrl,
           entry: entry,
         );
-        if (!_isNewer(assistant.remoteVersion, remote.definition.version)) {
-          return null;
-        }
-        if (remote.definition.version == assistant.remoteVersion &&
-            remote.sha256 == assistant.remoteSha256) {
+        if (!_hasUpdate(assistant, remote)) {
           return null;
         }
         return remote;
@@ -147,11 +150,7 @@ class AssistantUpdateService {
           'Remote assistant id changed unexpectedly.',
         );
       }
-      if (!_isNewer(assistant.remoteVersion, remote.definition.version)) {
-        return null;
-      }
-      if (remote.definition.version == assistant.remoteVersion &&
-          remote.sha256 == assistant.remoteSha256) {
+      if (!_hasUpdate(assistant, remote)) {
         return null;
       }
       return remote;
@@ -160,7 +159,25 @@ class AssistantUpdateService {
     }
   }
 
-  static bool _isNewer(String? current, String candidate) => current == null
-      ? compareVersions(candidate, candidate) == 0
-      : compareVersions(current, candidate) == -1;
+  static bool _hasUpdate(
+    Assistant assistant,
+    DownloadedRemoteAssistant remote,
+  ) {
+    final comparison = assistant.remoteVersion == null
+        ? (compareVersions(
+                    remote.definition.version,
+                    remote.definition.version,
+                  ) ==
+                  0
+              ? -1
+              : null)
+        : compareVersions(assistant.remoteVersion!, remote.definition.version);
+    if (comparison == null || comparison > 0) return false;
+    if (comparison < 0) return true;
+    final sourceFingerprint = promptFingerprint(remote.definition.prompt);
+    final localBaseline =
+        assistant.remotePromptFingerprint ??
+        promptFingerprint(assistant.prompt);
+    return sourceFingerprint != localBaseline;
+  }
 }

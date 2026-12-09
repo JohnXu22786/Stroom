@@ -107,8 +107,16 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
       final update = await AssistantUpdateService.checkForUpdate(assistant);
       if (!mounted || update == null) return;
       final promptEdited = AssistantUpdateService.promptWasEdited(assistant);
-      if ((assistant.official || assistant.remoteUpdatePolicy == 'automatic') &&
-          !promptEdited) {
+      final officialVersionIsHigher =
+          assistant.official &&
+          AssistantUpdateService.isHigherVersion(
+            assistant.remoteVersion,
+            update.definition.version,
+          );
+      final shouldAutoApply = assistant.official
+          ? officialVersionIsHigher
+          : assistant.remoteUpdatePolicy == 'automatic';
+      if (shouldAutoApply && !promptEdited) {
         await _applyRemoteUpdate(assistant, update);
       } else {
         final isZh = Localizations.localeOf(context).languageCode == 'zh';

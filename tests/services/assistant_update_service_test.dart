@@ -23,6 +23,9 @@ void main() {
         -1,
       );
       expect(AssistantUpdateService.compareVersions('latest', '2.0.0'), isNull);
+      expect(AssistantUpdateService.isHigherVersion('1.0.0', '1.0.1'), isTrue);
+      expect(AssistantUpdateService.isHigherVersion('1.0.0', '1.0.0'), isFalse);
+      expect(AssistantUpdateService.isHigherVersion(null, '1.0.0'), isFalse);
       expect(
         AssistantUpdateService.compareVersions('1.2.3-a..b', '1.2.3'),
         isNull,
@@ -129,7 +132,7 @@ void main() {
       },
     );
 
-    test('ignores same-version prompt content changes', () async {
+    test('detects same-version source changes using prompt content', () async {
       final oldBody = _assistantJson(id: 'stroom.test', version: '1.0.0');
       final body = oldBody.replaceFirst('Be helpful.', 'Updated prompt.');
       final service = AssistantCatalogService.testing(
@@ -154,7 +157,8 @@ void main() {
       );
       service.close();
 
-      expect(update, isNull);
+      expect(update, isNotNull);
+      expect(update!.definition.prompt, 'Updated prompt.');
     });
 
     test('detects catalog prompt changes without a catalog digest', () async {
@@ -200,7 +204,39 @@ void main() {
       );
       service.close();
 
-      expect(update, isNull);
+      expect(update, isNotNull);
+      expect(update!.definition.prompt, 'Updated prompt.');
+    });
+
+    test('ignores source SHA changes when prompt is unchanged', () async {
+      final body = _assistantJson(id: 'stroom.test', version: '1.0.0');
+      final service = AssistantCatalogService.testing(
+        client: MockClient(
+          (request) async => http.Response(body, 200, request: request),
+        ),
+        addressLookup: _publicAddressLookup,
+      );
+      final assistant = Assistant(
+        id: 'local-id',
+        name: 'Test assistant',
+        prompt: 'Be helpful.',
+        remoteFileUrl: 'https://example.com/test.json',
+        remoteAssistantId: 'stroom.test',
+        remoteVersion: '1.0.0',
+        remoteSha256: 'different-source-sha',
+        remotePromptFingerprint: AssistantUpdateService.promptFingerprint(
+          'Be helpful.',
+        ),
+      );
+
+      expect(
+        await AssistantUpdateService.checkForUpdate(
+          assistant,
+          catalogService: service,
+        ),
+        isNull,
+      );
+      service.close();
     });
 
     test('rejects a direct file whose stable assistant ID changed', () async {
