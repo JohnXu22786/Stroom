@@ -215,6 +215,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
           previousRemotePromptFingerprint: changed
               ? existing.remotePromptFingerprint
               : existing.previousRemotePromptFingerprint,
+          previousRemoteSha256: changed
+              ? existing.remoteSha256
+              : existing.previousRemoteSha256,
           pendingOfficialPrompt: pendingConfirmation
               ? item.assistant.prompt
               : null,
@@ -227,6 +230,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
               : null,
           pendingOfficialEmoji: pendingConfirmation
               ? item.assistant.emoji
+              : null,
+          pendingOfficialSha256: pendingConfirmation
+              ? item.assistant.remoteSha256
               : null,
           clearPendingOfficialUpdate: !pendingConfirmation,
         );
@@ -375,6 +381,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousPrompt: assistant.prompt,
         previousRemoteVersion: assistant.remoteVersion,
         previousRemotePromptFingerprint: assistant.remotePromptFingerprint,
+        previousRemoteSha256: assistant.remoteSha256,
         remotePromptFingerprint: sha256
             .convert(utf8.encode(replacement.prompt))
             .toString(),
@@ -395,6 +402,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       return assistant.copyWith(
         prompt: assistant.previousPrompt,
         remoteVersion: assistant.previousRemoteVersion,
+        remoteSha256: assistant.previousRemoteSha256,
+        clearRemoteSha256: assistant.previousRemoteSha256 == null,
         clearRemoteVersion: assistant.previousRemoteVersion == null,
         remotePromptFingerprint: assistant.previousRemotePromptFingerprint,
         clearRemotePromptFingerprint:
@@ -402,6 +411,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousPrompt: assistant.prompt,
         previousRemoteVersion: assistant.remoteVersion,
         previousRemotePromptFingerprint: assistant.remotePromptFingerprint,
+        previousRemoteSha256: assistant.remoteSha256,
       );
     }).toList();
     final saved = await _persist();
@@ -414,7 +424,11 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
     state = state.map((assistant) {
       final prompt = assistant.pendingOfficialPrompt;
       final version = assistant.pendingOfficialVersion;
-      if (assistant.id != localId || prompt == null || version == null) {
+      final digest = assistant.pendingOfficialSha256;
+      if (assistant.id != localId ||
+          prompt == null ||
+          version == null ||
+          digest == null) {
         return assistant;
       }
       return assistant.copyWith(
@@ -425,7 +439,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousPrompt: assistant.prompt,
         previousRemoteVersion: assistant.remoteVersion,
         previousRemotePromptFingerprint: assistant.remotePromptFingerprint,
+        previousRemoteSha256: assistant.remoteSha256,
         remoteVersion: version,
+        remoteSha256: digest,
         remotePromptFingerprint: sha256.convert(utf8.encode(prompt)).toString(),
         clearPendingOfficialUpdate: true,
       );
@@ -461,6 +477,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousPrompt: assistant.prompt,
         previousRemoteVersion: assistant.remoteVersion,
         previousRemotePromptFingerprint: assistant.remotePromptFingerprint,
+        previousRemoteSha256: assistant.remoteSha256,
         remotePromptFingerprint: sha256
             .convert(utf8.encode(replacement.prompt))
             .toString(),
@@ -616,11 +633,13 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousPrompt: a.previousPrompt,
         previousRemoteVersion: a.previousRemoteVersion,
         previousRemotePromptFingerprint: a.previousRemotePromptFingerprint,
+        previousRemoteSha256: a.previousRemoteSha256,
         pendingOfficialPrompt: a.pendingOfficialPrompt,
         pendingOfficialVersion: a.pendingOfficialVersion,
         pendingOfficialName: a.pendingOfficialName,
         pendingOfficialDescription: a.pendingOfficialDescription,
         pendingOfficialEmoji: a.pendingOfficialEmoji,
+        pendingOfficialSha256: a.pendingOfficialSha256,
         remoteUpdatePolicy: a.remoteUpdatePolicy,
         remoteSecurityReview: a.remoteSecurityReview,
         remoteExtensions: a.remoteExtensions,

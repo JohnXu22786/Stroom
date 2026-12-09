@@ -673,6 +673,7 @@ void main() {
         expect(updated.defaultToolNames, {'web_search'});
         expect(updated.previousPrompt, 'Old prompt');
         expect(updated.previousRemoteVersion, isNull);
+        expect(updated.remoteSha256, 'abc123');
         expect(updated.remoteUpdatePolicy, 'manual');
         expect(updated.remoteSecurityReview, isTrue);
 
@@ -681,6 +682,7 @@ void main() {
         expect(restored.prompt, 'Old prompt');
         expect(restored.remoteVersion, isNull);
         expect(restored.remotePromptFingerprint, isNull);
+        expect(restored.remoteSha256, isNull);
         expect(restored.defaultModelId, 'gpt-4o');
         expect(restored.defaultToolNames, {'web_search'});
       },
@@ -701,6 +703,7 @@ void main() {
           pendingOfficialName: 'New name',
           pendingOfficialDescription: 'New description',
           pendingOfficialEmoji: '🧭',
+          pendingOfficialSha256: 'digest-2',
           pendingOfficialPrompt: 'New prompt',
           pendingOfficialVersion: '2.0.0',
         ),
@@ -713,6 +716,7 @@ void main() {
       expect(updated.emoji, '🧭');
       expect(updated.prompt, 'New prompt');
       expect(updated.remoteVersion, '2.0.0');
+      expect(updated.remoteSha256, 'digest-2');
       expect(updated.pendingOfficialPrompt, isNull);
     });
 

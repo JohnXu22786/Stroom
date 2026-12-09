@@ -231,11 +231,13 @@ class Assistant {
   final String? previousPrompt;
   final String? previousRemoteVersion;
   final String? previousRemotePromptFingerprint;
+  final String? previousRemoteSha256;
   final String? pendingOfficialPrompt;
   final String? pendingOfficialVersion;
   final String? pendingOfficialName;
   final String? pendingOfficialDescription;
   final String? pendingOfficialEmoji;
+  final String? pendingOfficialSha256;
   final String? remoteUpdatePolicy;
   final bool remoteSecurityReview;
   final Map<String, dynamic>? remoteExtensions;
@@ -269,11 +271,13 @@ class Assistant {
     this.previousPrompt,
     this.previousRemoteVersion,
     this.previousRemotePromptFingerprint,
+    this.previousRemoteSha256,
     this.pendingOfficialPrompt,
     this.pendingOfficialVersion,
     this.pendingOfficialName,
     this.pendingOfficialDescription,
     this.pendingOfficialEmoji,
+    this.pendingOfficialSha256,
     this.remoteUpdatePolicy,
     this.remoteSecurityReview = false,
     this.remoteExtensions,
@@ -316,6 +320,8 @@ class Assistant {
       'previousRemoteVersion': previousRemoteVersion,
     if (previousRemotePromptFingerprint != null)
       'previousRemotePromptFingerprint': previousRemotePromptFingerprint,
+    if (previousRemoteSha256 != null)
+      'previousRemoteSha256': previousRemoteSha256,
     if (pendingOfficialPrompt != null)
       'pendingOfficialPrompt': pendingOfficialPrompt,
     if (pendingOfficialVersion != null)
@@ -325,6 +331,8 @@ class Assistant {
       'pendingOfficialDescription': pendingOfficialDescription,
     if (pendingOfficialEmoji != null)
       'pendingOfficialEmoji': pendingOfficialEmoji,
+    if (pendingOfficialSha256 != null)
+      'pendingOfficialSha256': pendingOfficialSha256,
     if (remoteUpdatePolicy != null) 'remoteUpdatePolicy': remoteUpdatePolicy,
     if (remoteSecurityReview) 'remoteSecurityReview': true,
     if (remoteExtensions != null) 'remoteExtensions': remoteExtensions,
@@ -383,11 +391,13 @@ class Assistant {
       previousRemoteVersion: map['previousRemoteVersion'] as String?,
       previousRemotePromptFingerprint:
           map['previousRemotePromptFingerprint'] as String?,
+      previousRemoteSha256: map['previousRemoteSha256'] as String?,
       pendingOfficialPrompt: map['pendingOfficialPrompt'] as String?,
       pendingOfficialVersion: map['pendingOfficialVersion'] as String?,
       pendingOfficialName: map['pendingOfficialName'] as String?,
       pendingOfficialDescription: map['pendingOfficialDescription'] as String?,
       pendingOfficialEmoji: map['pendingOfficialEmoji'] as String?,
+      pendingOfficialSha256: map['pendingOfficialSha256'] as String?,
       remoteUpdatePolicy: map['remoteUpdatePolicy'] as String?,
       remoteSecurityReview: (map['remoteSecurityReview'] as bool?) ?? false,
       remoteExtensions: map['remoteExtensions'] == null
@@ -425,6 +435,7 @@ class Assistant {
     String? remoteAssistantId,
     String? remoteVersion,
     bool clearRemoteVersion = false,
+    bool clearRemoteSha256 = false,
     bool clearRemotePromptFingerprint = false,
     String? remoteFormat,
     String? remoteSha256,
@@ -432,11 +443,13 @@ class Assistant {
     String? previousPrompt,
     String? previousRemoteVersion,
     String? previousRemotePromptFingerprint,
+    String? previousRemoteSha256,
     String? pendingOfficialPrompt,
     String? pendingOfficialVersion,
     String? pendingOfficialName,
     String? pendingOfficialDescription,
     String? pendingOfficialEmoji,
+    String? pendingOfficialSha256,
     bool clearPendingOfficialUpdate = false,
     String? remoteUpdatePolicy,
     bool? remoteSecurityReview,
@@ -472,7 +485,7 @@ class Assistant {
         ? null
         : remoteVersion ?? this.remoteVersion,
     remoteFormat: remoteFormat ?? this.remoteFormat,
-    remoteSha256: remoteSha256 ?? this.remoteSha256,
+    remoteSha256: clearRemoteSha256 ? null : remoteSha256 ?? this.remoteSha256,
     remotePromptFingerprint: clearRemotePromptFingerprint
         ? null
         : remotePromptFingerprint ?? this.remotePromptFingerprint,
@@ -480,6 +493,7 @@ class Assistant {
     previousRemoteVersion: previousRemoteVersion ?? this.previousRemoteVersion,
     previousRemotePromptFingerprint:
         previousRemotePromptFingerprint ?? this.previousRemotePromptFingerprint,
+    previousRemoteSha256: previousRemoteSha256 ?? this.previousRemoteSha256,
     pendingOfficialPrompt: clearPendingOfficialUpdate
         ? null
         : pendingOfficialPrompt ?? this.pendingOfficialPrompt,
@@ -495,6 +509,9 @@ class Assistant {
     pendingOfficialEmoji: clearPendingOfficialUpdate
         ? null
         : pendingOfficialEmoji ?? this.pendingOfficialEmoji,
+    pendingOfficialSha256: clearPendingOfficialUpdate
+        ? null
+        : pendingOfficialSha256 ?? this.pendingOfficialSha256,
     remoteUpdatePolicy: remoteUpdatePolicy ?? this.remoteUpdatePolicy,
     remoteSecurityReview: remoteSecurityReview ?? this.remoteSecurityReview,
     remoteExtensions: remoteExtensions ?? this.remoteExtensions,
