@@ -169,6 +169,45 @@ void main() {
   );
 
   testWidgets(
+    'French custom endpoint heading follows displayed alphabetical order',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            providerEntriesProvider.overrideWith(
+              (ref) => _ProviderEntriesNotifier(),
+            ),
+          ],
+          child: MaterialApp(
+            locale: const Locale('fr'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: const ProviderConfigDetailPage(
+              entryId: 'llm',
+              configIndex: -1,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      const visibleHeadings = [
+        'Alibaba Cloud',
+        'Anthropic',
+        'DeepSeek',
+        'Endpoint personnalisé',
+        'Fireworks AI',
+      ];
+      final headingOffsets = visibleHeadings
+          .map((heading) => tester.getTopLeft(find.text(heading).first).dy)
+          .toList();
+      expect(headingOffsets, orderedEquals(headingOffsets.toList()..sort()));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'selected preset saves editable endpoint and API key then opens model list',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
