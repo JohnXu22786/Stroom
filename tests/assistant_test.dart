@@ -751,6 +751,47 @@ void main() {
       },
     );
 
+    test('source refresh rollback restores the original source', () async {
+      SharedPreferences.setMockInitialValues({});
+      final notifier = AssistantsNotifier();
+      final local = notifier.createAssistant(
+        name: 'Original name',
+        description: 'Original description',
+        emoji: '🤖',
+        prompt: 'Original prompt',
+        remoteFileUrl: 'https://example.com/old.json',
+        remoteVersion: '1.0.0',
+        remoteFormat: 'json',
+        remoteSha256: 'sha-old',
+      );
+      expect(
+        await notifier.refreshRemoteAssistantSource(
+          localId: local.id,
+          replacement: Assistant(
+            name: 'New name',
+            description: 'New description',
+            emoji: '🧭',
+            prompt: 'New prompt',
+          ),
+          remoteVersion: '2.0.0',
+          remoteFileUrl: 'https://example.com/new.md',
+          remoteFormat: 'markdown',
+          remoteSha256: 'sha-new',
+        ),
+        isTrue,
+      );
+      expect(await notifier.restoreRemoteAssistant(local.id), isTrue);
+      final restored = notifier.state.single;
+      expect(restored.prompt, 'Original prompt');
+      expect(restored.name, 'Original name');
+      expect(restored.description, 'Original description');
+      expect(restored.emoji, '🤖');
+      expect(restored.remoteVersion, '1.0.0');
+      expect(restored.remoteFileUrl, 'https://example.com/old.json');
+      expect(restored.remoteFormat, 'json');
+      expect(restored.remoteSha256, 'sha-old');
+    });
+
     test('updateAssistantDefaults stores the absolute model identity', () {
       SharedPreferences.setMockInitialValues({});
       final notifier = AssistantsNotifier();

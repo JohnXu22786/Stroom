@@ -444,11 +444,11 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteVersion: assistant.remoteVersion,
         previousRemotePromptFingerprint: assistant.remotePromptFingerprint,
         previousRemoteSha256: assistant.remoteSha256,
+        previousRemoteFileUrl: assistant.remoteFileUrl,
+        previousRemoteFormat: assistant.remoteFormat,
         previousRemoteName: assistant.name,
         previousRemoteDescription: assistant.description,
         previousRemoteEmoji: assistant.emoji,
-        previousRemoteFileUrl: assistant.remoteFileUrl,
-        previousRemoteFormat: assistant.remoteFormat,
         suppressedOfficialVersion: assistant.official
             ? assistant.remoteVersion
             : assistant.suppressedOfficialVersion,
@@ -524,6 +524,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteVersion: assistant.remoteVersion,
         previousRemotePromptFingerprint: assistant.remotePromptFingerprint,
         previousRemoteSha256: assistant.remoteSha256,
+        previousRemoteFileUrl: assistant.remoteFileUrl,
+        previousRemoteFormat: assistant.remoteFormat,
         previousRemoteName: assistant.name,
         previousRemoteDescription: assistant.description,
         previousRemoteEmoji: assistant.emoji,
