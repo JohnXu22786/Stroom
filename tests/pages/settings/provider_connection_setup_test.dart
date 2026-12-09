@@ -41,6 +41,84 @@ void main() {
     () {
       expect(
         filterProviderConnectionPresets(
+          '',
+          ProviderEndpointFilter.all,
+        ).map((preset) => preset.id),
+        [
+          'qwen',
+          'anthropic',
+          'custom',
+          'deepseek',
+          'fireworks',
+          'groq',
+          'minimax',
+          'mistral',
+          'moonshot',
+          'ollama',
+          'openai',
+          'openai_responses',
+          'openrouter',
+          'siliconflow',
+          'together',
+          'glm',
+        ],
+      );
+      expect(
+        filterProviderConnectionPresets(
+          '',
+          ProviderEndpointFilter.all,
+          customEndpointLabel: 'Endpoint personnalisé',
+        ).map((preset) => preset.id),
+        [
+          'qwen',
+          'anthropic',
+          'deepseek',
+          'custom',
+          'fireworks',
+          'groq',
+          'minimax',
+          'mistral',
+          'moonshot',
+          'ollama',
+          'openai',
+          'openai_responses',
+          'openrouter',
+          'siliconflow',
+          'together',
+          'glm',
+        ],
+      );
+      expect(
+        filterProviderConnectionPresets(
+          'ai',
+          ProviderEndpointFilter.all,
+        ).map((preset) => preset.id),
+        [
+          'qwen',
+          'deepseek',
+          'fireworks',
+          'groq',
+          'minimax',
+          'mistral',
+          'moonshot',
+          'ollama',
+          'openai',
+          'openai_responses',
+          'openrouter',
+          'siliconflow',
+          'together',
+          'glm',
+        ],
+      );
+      expect(
+        filterProviderConnectionPresets(
+          'kimi',
+          ProviderEndpointFilter.all,
+        ).map((preset) => preset.id),
+        contains('moonshot'),
+      );
+      expect(
+        filterProviderConnectionPresets(
           'openai',
           ProviderEndpointFilter.all,
         ).map((preset) => preset.id),
@@ -87,6 +165,45 @@ void main() {
         ),
         isEmpty,
       );
+    },
+  );
+
+  testWidgets(
+    'French custom endpoint heading follows displayed alphabetical order',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            providerEntriesProvider.overrideWith(
+              (ref) => _ProviderEntriesNotifier(),
+            ),
+          ],
+          child: MaterialApp(
+            locale: const Locale('fr'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: const ProviderConfigDetailPage(
+              entryId: 'llm',
+              configIndex: -1,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      const visibleHeadings = [
+        'Alibaba Cloud',
+        'Anthropic',
+        'DeepSeek',
+        'Endpoint personnalisé',
+        'Fireworks AI',
+      ];
+      final headingOffsets = visibleHeadings
+          .map((heading) => tester.getTopLeft(find.text(heading).first).dy)
+          .toList();
+      expect(headingOffsets, orderedEquals(headingOffsets.toList()..sort()));
+      expect(tester.takeException(), isNull);
     },
   );
 

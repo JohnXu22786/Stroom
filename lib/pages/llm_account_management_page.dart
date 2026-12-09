@@ -7757,13 +7757,17 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final query = _search.text.trim().toLowerCase();
-    final matches = widget.providers.where((provider) {
-      final vendor = _connectorVendor(provider.id, provider.displayName);
-      final haystack =
-          '${provider.displayName} ${provider.id} $vendor ${provider.supportedAuthTypes.join(' ')}'
-              .toLowerCase();
-      return query.isEmpty || haystack.contains(query);
-    }).toList()..sort((a, b) => a.displayName.compareTo(b.displayName));
+    final matches =
+        widget.providers.where((provider) {
+          final vendor = _connectorVendor(provider.id, provider.displayName);
+          final haystack =
+              '${provider.displayName} ${provider.id} $vendor ${provider.supportedAuthTypes.join(' ')}'
+                  .toLowerCase();
+          return query.isEmpty || haystack.contains(query);
+        }).toList()..sort((a, b) {
+          final nameOrder = _comparePickerText(a.displayName, b.displayName);
+          return nameOrder != 0 ? nameOrder : a.id.compareTo(b.id);
+        });
     final grouped = <String, List<AiGatewayProviderDefinition>>{};
     for (final provider in matches) {
       grouped
@@ -7773,21 +7777,8 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
           )
           .add(provider);
     }
-    const preferredVendorOrder = [
-      'OpenAI',
-      'Anthropic',
-      'DeepSeek',
-      'Moonshot AI',
-      'Google',
-    ];
     final vendorGroups = grouped.entries.toList()
-      ..sort((a, b) {
-        final aIndex = preferredVendorOrder.indexOf(a.key);
-        final bIndex = preferredVendorOrder.indexOf(b.key);
-        final aRank = aIndex < 0 ? preferredVendorOrder.length : aIndex;
-        final bRank = bIndex < 0 ? preferredVendorOrder.length : bIndex;
-        return aRank == bRank ? a.key.compareTo(b.key) : aRank.compareTo(bRank);
-      });
+      ..sort((a, b) => _comparePickerText(a.key, b.key));
     final width = math.min(680.0, MediaQuery.sizeOf(context).width - 32);
     final height = math.min(680.0, MediaQuery.sizeOf(context).height - 32);
     return Dialog(
@@ -8077,7 +8068,7 @@ class _ConnectorBrandIcon extends StatelessWidget {
     final darkVariant =
         theme.brightness == Brightness.dark && mark.endsWith('/anthropic.svg');
     final asset = darkVariant ? mark.replaceFirst('.svg', '_white.svg') : mark;
-    final markSize = providerId == 'claude' ? size * 0.4 : size * 0.72;
+    final markSize = providerId == 'claude' ? size * 0.5 : size * 0.72;
     return Container(
       key: ValueKey('llm_connector_brand_icon_$providerId'),
       width: size,
@@ -8167,6 +8158,11 @@ String _connectorVendor(String id, String displayName) {
   final normalized = displayName.trim();
   final words = normalized.split(RegExp(r'\s+'));
   return words.isEmpty ? normalized : words.first;
+}
+
+int _comparePickerText(String a, String b) {
+  final caseInsensitiveOrder = a.toLowerCase().compareTo(b.toLowerCase());
+  return caseInsensitiveOrder != 0 ? caseInsensitiveOrder : a.compareTo(b);
 }
 
 String _connectorAuthLabel(String type, {AppLocalizations? l10n}) =>

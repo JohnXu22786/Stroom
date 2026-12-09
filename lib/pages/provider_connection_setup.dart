@@ -220,7 +220,7 @@ List<ProviderConnectionPreset> filterProviderConnectionPresets(
   String? customEndpointLabel,
 }) {
   final normalizedQuery = query.trim().toLowerCase();
-  return providerConnectionPresets
+  final presets = providerConnectionPresets
       .where((preset) {
         final matchesFilter =
             filter == ProviderEndpointFilter.all ||
@@ -241,6 +241,21 @@ List<ProviderConnectionPreset> filterProviderConnectionPresets(
                 searchText.toLowerCase().contains(normalizedQuery));
       })
       .toList(growable: false);
+  return presets.toList()..sort((a, b) {
+    final aVendor = a.isCustom ? customEndpointLabel ?? a.vendor : a.vendor;
+    final bVendor = b.isCustom ? customEndpointLabel ?? b.vendor : b.vendor;
+    final vendorOrder = _comparePickerText(aVendor, bVendor);
+    if (vendorOrder != 0) return vendorOrder;
+    final aName = a.isCustom ? customEndpointLabel ?? a.name : a.name;
+    final bName = b.isCustom ? customEndpointLabel ?? b.name : b.name;
+    final nameOrder = _comparePickerText(aName, bName);
+    return nameOrder != 0 ? nameOrder : a.id.compareTo(b.id);
+  });
+}
+
+int _comparePickerText(String a, String b) {
+  final caseInsensitiveOrder = a.toLowerCase().compareTo(b.toLowerCase());
+  return caseInsensitiveOrder != 0 ? caseInsensitiveOrder : a.compareTo(b);
 }
 
 Future<ProviderConfigItem?> showProviderConnectionSetup({
