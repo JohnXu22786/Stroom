@@ -41,6 +41,84 @@ void main() {
     () {
       expect(
         filterProviderConnectionPresets(
+          '',
+          ProviderEndpointFilter.all,
+        ).map((preset) => preset.id),
+        [
+          'qwen',
+          'anthropic',
+          'custom',
+          'deepseek',
+          'fireworks',
+          'groq',
+          'minimax',
+          'mistral',
+          'moonshot',
+          'ollama',
+          'openai',
+          'openai_responses',
+          'openrouter',
+          'siliconflow',
+          'together',
+          'glm',
+        ],
+      );
+      expect(
+        filterProviderConnectionPresets(
+          '',
+          ProviderEndpointFilter.all,
+          customEndpointLabel: 'Endpoint personnalisé',
+        ).map((preset) => preset.id),
+        [
+          'qwen',
+          'anthropic',
+          'deepseek',
+          'custom',
+          'fireworks',
+          'groq',
+          'minimax',
+          'mistral',
+          'moonshot',
+          'ollama',
+          'openai',
+          'openai_responses',
+          'openrouter',
+          'siliconflow',
+          'together',
+          'glm',
+        ],
+      );
+      expect(
+        filterProviderConnectionPresets(
+          'ai',
+          ProviderEndpointFilter.all,
+        ).map((preset) => preset.id),
+        [
+          'qwen',
+          'deepseek',
+          'fireworks',
+          'groq',
+          'minimax',
+          'mistral',
+          'moonshot',
+          'ollama',
+          'openai',
+          'openai_responses',
+          'openrouter',
+          'siliconflow',
+          'together',
+          'glm',
+        ],
+      );
+      expect(
+        filterProviderConnectionPresets(
+          'kimi',
+          ProviderEndpointFilter.all,
+        ).map((preset) => preset.id),
+        contains('moonshot'),
+      );
+      expect(
+        filterProviderConnectionPresets(
           'openai',
           ProviderEndpointFilter.all,
         ).map((preset) => preset.id),

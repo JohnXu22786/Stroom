@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/l10n/app_localizations_en.dart';
@@ -68,6 +69,38 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'a',
+    );
+    await tester.pumpAndSettle();
+    final firstVendors = ['1min.AI', 'AI', 'Alibaba Cloud'];
+    final firstVendorOffsets = firstVendors
+        .map((vendor) => tester.getTopLeft(find.text(vendor).first).dy)
+        .toList();
+    expect(
+      firstVendorOffsets,
+      orderedEquals(firstVendorOffsets.toList()..sort()),
+    );
+    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'claude',
+    );
+    await tester.pumpAndSettle();
+    final anthropicMark = tester.widget<SvgPicture>(
+      find.byKey(const ValueKey('llm_connector_brand_mark_claude_white')),
+    );
+    expect(anthropicMark.width, greaterThan(20));
+    await tester.tap(find.byIcon(Icons.close).last);
     await tester.pumpAndSettle();
 
     Future<void> searchConnector(String query, String connectorId) async {
