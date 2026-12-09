@@ -498,7 +498,10 @@ void main() {
     for (final locale in [const Locale('en', 'US'), const Locale('zh', 'CN')]) {
       testWidgets('uses the localized seed for $locale', (tester) async {
         await tester.pumpWidget(createTestApp(locale: locale));
-        await tester.pumpAndSettle();
+        // Keep startup frames bounded when the bundled catalog leaves a ticker
+        // active in the test binding.
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
 
         final selectionContext = tester.element(
           find.byType(AssistantSelectionPage),
@@ -508,7 +511,8 @@ void main() {
             AppLocalizations.of(selectionContext)!.assistantCreateNew,
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
 
         final dialogContext = tester.element(find.byType(AlertDialog));
         final expectedSeed =

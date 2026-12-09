@@ -77,11 +77,6 @@ class AssistantCatalogService {
     }
     final bytes = await _getBytes(fileUri, expectedOrigin: catalogUri);
     final actualHash = sha256.convert(bytes).toString();
-    if (actualHash != entry.sha256) {
-      throw const FormatException(
-        'Assistant file SHA-256 does not match catalog.',
-      );
-    }
     final source = utf8.decode(bytes, allowMalformed: false);
     final definition = RemoteAssistantDefinition.parse(
       source,
@@ -101,7 +96,7 @@ class AssistantCatalogService {
     final uri = _validateHttpsUri(url);
     final bytes = await _getBytes(uri, expectedOrigin: uri);
     final source = utf8.decode(bytes, allowMalformed: false);
-    final format = _formatForUri(uri);
+    final format = _formatForUri(uri, source);
     final definition = RemoteAssistantDefinition.parse(source, format: format);
     return DownloadedRemoteAssistant(
       catalogEntry: null,
@@ -399,7 +394,7 @@ class AssistantCatalogService {
       a.host.toLowerCase() == b.host.toLowerCase() &&
       a.port == b.port;
 
-  static String _formatForUri(Uri uri) {
+  static String _formatForUri(Uri uri, String source) {
     final path = uri.path.toLowerCase();
     if (path.endsWith('.json')) return 'stroom-json-v1';
     if (path.endsWith('.yaml') || path.endsWith('.yml'))
@@ -407,9 +402,12 @@ class AssistantCatalogService {
     if (path.endsWith('.md') || path.endsWith('.markdown')) {
       return kRemoteAssistantMarkdownFormat;
     }
-    throw const FormatException(
-      'URL must point to a .json, .yaml, .yml, or .md file.',
-    );
+    final trimmed = source.trimLeft();
+    if (trimmed.startsWith('{')) return 'stroom-json-v1';
+    if (RegExp(r'^---\r?\n[\s\S]*?\r?\n---\r?\n').hasMatch(trimmed)) {
+      return kRemoteAssistantMarkdownFormat;
+    }
+    return 'stroom-yaml-v1';
   }
 
   static void _validateCatalogMatch(

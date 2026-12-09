@@ -30,14 +30,15 @@ class AssistantUpdateService {
             .where((item) => item.id == assistant.remoteAssistantId)
             .firstOrNull;
         if (entry == null) return null;
-        if (entry.version == assistant.remoteVersion &&
-            entry.sha256 == assistant.remoteSha256) {
-          return null;
-        }
-        return await service.fetchCatalogEntry(
+        final remote = await service.fetchCatalogEntry(
           catalogUrl: catalogUrl,
           entry: entry,
         );
+        if (remote.definition.version == assistant.remoteVersion &&
+            remote.sha256 == assistant.remoteSha256) {
+          return null;
+        }
+        return remote;
       }
 
       final fileUrl = assistant.remoteFileUrl;

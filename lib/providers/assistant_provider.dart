@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_localizations.dart';
 import '../models/assistant.dart';
 import 'locale_provider.dart';
+import '../services/bundled_official_assistant_catalog.dart';
 
 // ============================================================================
 // Provider: selected assistant ID for the current session
@@ -124,7 +125,6 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
               mayCreateDefault = false;
             } else if (assistants.isNotEmpty) {
               await _persist();
-              return;
             }
           }
         }
@@ -140,9 +140,46 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         ),
       );
     }
+    await _syncBundledOfficialAssistants();
     // NOTE: Old conversation migration (null assistantId → default assistant)
     // is handled inside ConversationsNotifier._load() to avoid race conditions
     // between the two providers. See conversation_provider.dart.
+  }
+
+  Future<void> _syncBundledOfficialAssistants() async {
+    try {
+      final bundled = await loadBundledOfficialAssistantCatalog();
+      final next = List<Assistant>.of(state);
+      for (final item in bundled) {
+        final index = next.indexWhere((assistant) =>
+            (assistant.official &&
+                assistant.officialCatalogId == item.catalogId) ||
+            assistant.remoteAssistantId == item.catalogId);
+        if (index < 0) {
+          next.add(item.assistant);
+          continue;
+        }
+        final existing = next[index];
+        final changed =
+            existing.remoteVersion != item.assistant.remoteVersion ||
+                existing.remoteSha256 != item.assistant.remoteSha256;
+        next[index] = existing.copyWith(
+          name: changed ? item.assistant.name : existing.name,
+          prompt: changed ? item.assistant.prompt : existing.prompt,
+          description:
+              changed ? item.assistant.description : existing.description,
+          emoji: changed ? item.assistant.emoji : existing.emoji,
+          official: true,
+          officialCatalogId: item.catalogId,
+          remoteVersion: item.assistant.remoteVersion,
+          remoteSha256: item.assistant.remoteSha256,
+        );
+      }
+      state = next;
+      await _persist();
+    } catch (e) {
+      debugPrint('Bundled official assistant catalog unavailable: $e');
+    }
   }
 
   Future<bool> _backupCorruptAssistantData(
@@ -218,6 +255,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
     String? remoteUpdatePolicy,
     bool remoteSecurityReview = false,
     Map<String, dynamic>? remoteExtensions,
+    bool official = false,
+    String? officialCatalogId,
   }) {
     final assistant = Assistant(
       name: name,
@@ -239,6 +278,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       remoteUpdatePolicy: remoteUpdatePolicy,
       remoteSecurityReview: remoteSecurityReview,
       remoteExtensions: remoteExtensions,
+      official: official,
+      officialCatalogId: officialCatalogId,
     );
     state = [...state, assistant];
     _persist();
@@ -414,6 +455,17 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
             : defaultToolNames != null
                 ? Set<String>.from(defaultToolNames)
                 : a.defaultToolNames,
+        official: a.official,
+        officialCatalogId: a.officialCatalogId,
+        remoteCatalogUrl: a.remoteCatalogUrl,
+        remoteFileUrl: a.remoteFileUrl,
+        remoteAssistantId: a.remoteAssistantId,
+        remoteVersion: a.remoteVersion,
+        remoteFormat: a.remoteFormat,
+        remoteSha256: a.remoteSha256,
+        remoteUpdatePolicy: a.remoteUpdatePolicy,
+        remoteSecurityReview: a.remoteSecurityReview,
+        remoteExtensions: a.remoteExtensions,
         createdAt: a.createdAt,
         updatedAt: DateTime.now(),
       );
@@ -423,6 +475,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
 
   /// Deletes an assistant by [id].
   void deleteAssistant(String id) {
+    if (state.any((assistant) => assistant.id == id && assistant.official)) {
+      return;
+    }
     state = state.where((a) => a.id != id).toList();
     _persist();
   }

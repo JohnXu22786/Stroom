@@ -400,17 +400,18 @@ class AssistantSelectionPage extends ConsumerWidget {
                 showAssistantFullEditDialog(context, ref, assistant);
               },
             ),
-            ListTile(
-              leading: const Icon(Icons.delete_outline),
-              title: Text(
-                AppLocalizations.of(context)!.fileManagerDelete,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+            if (!assistant.official)
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: Text(
+                  AppLocalizations.of(context)!.fileManagerDelete,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _showDeleteAssistantConfirmation(context, ref, assistant);
+                },
               ),
-              onTap: () {
-                Navigator.pop(ctx);
-                _showDeleteAssistantConfirmation(context, ref, assistant);
-              },
-            ),
           ],
         ),
       ),

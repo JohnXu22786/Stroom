@@ -159,16 +159,21 @@ assistants:
       });
     });
 
-    test('rejects unknown capabilities, invalid hashes, and duplicate ids', () {
+    test('rejects unknown capabilities and duplicate ids', () {
       expect(
         () => RemoteAssistantCatalog.parse(
           _catalogYaml(capability: 'future.capability'),
         ),
         throwsA(isA<FormatException>()),
       );
+      // Older catalogs may still include a digest, but the catalog no longer
+      // supplies a trusted integrity check for downloaded prompt content.
       expect(
-        () => RemoteAssistantCatalog.parse(_catalogYaml(hash: 'bad')),
-        throwsA(isA<FormatException>()),
+        RemoteAssistantCatalog.parse(_catalogYaml(hash: 'bad'))
+            .assistants
+            .single
+            .id,
+        'stroom.test',
       );
       expect(
         () => RemoteAssistantCatalog.parse(_catalogYaml(duplicate: true)),

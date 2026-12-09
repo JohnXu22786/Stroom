@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 
 import 'package:stroom/pages/unified_task_list/task_flow_card.dart';
+import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/task_flow/models/block_type_definition.dart';
 import 'package:stroom/task_flow/models/task_flow_definition.dart';
@@ -76,6 +77,7 @@ void main() {
         overrides: [
           taskFlowListProvider.overrideWith((ref) => flows),
           taskFlowExecutionsProvider.overrideWith((ref) => executions),
+          assistantProvider.overrideWith((ref) => AssistantsNotifier()),
         ],
         child: MaterialApp(
             locale: const Locale('zh', 'CN'),
