@@ -2,12 +2,21 @@ import 'dart:convert';
 
 import '../models/chat_message.dart';
 import '../models/tool_call.dart';
+import 'attachment_storage.dart';
 import 'chat_protocol.dart';
 import 'chat_service_shared.dart' show audioFormatFromMimeType, imageExtension;
 
 // ============================================================================
 // OpenAI 协议（官方 Chat Completions 兼容格式）
 // ============================================================================
+
+bool _isSupportedOpenAiAudioMimeType(String mimeType) => const {
+      'audio/mpeg',
+      'audio/mp3',
+      'audio/wav',
+      'audio/x-wav',
+      'audio/wave',
+    }.contains(mimeType.split(';').first.trim().toLowerCase());
 
 class OpenAIProtocol implements ChatProtocol {
   const OpenAIProtocol();
@@ -21,9 +30,49 @@ class OpenAIProtocol implements ChatProtocol {
     String? assistantPrompt,
     String? contextSummary,
     int? toolOutputMaxChars,
+    int? maxImageInputBytes,
+    int? maxImageUrlLength,
+    int? maxRequestBodyBytes,
+    int? maxFileInputBytes,
+    int reservedAdditionalBodyBytes = 0,
     RequestContentCache? contentCache,
   }) async {
     final result = <Map<String, dynamic>>[];
+    final fileInputLimit = maxFileInputBytes ?? maxUnconfiguredFileInputBytes;
+    var remainingFileInputBytes = fileInputLimit;
+    final currentUserMessageIndex = latestUserMessageIndex(history);
+    final currentFileInputs = await preloadCurrentMessageFileInputs(
+      history,
+      currentUserMessageIndex,
+      fileInputLimit,
+      maxRequestBodyBytes,
+      currentMessageText: currentUserMessageIndex < 0
+          ? null
+          : contentCache?.contentFor(history[currentUserMessageIndex]) ??
+              history[currentUserMessageIndex].content,
+      reservedFixedBodyBytes: fixedRequestTextBodyReserve(
+        history,
+        currentUserMessageIndex: currentUserMessageIndex,
+        assistantPrompt: assistantPrompt,
+        contextSummary: contextSummary,
+        toolOutputMaxChars: toolOutputMaxChars,
+        additionalBodyBytes: reservedAdditionalBodyBytes,
+        contentCache: contentCache,
+      ),
+      maxImageInputBytes: maxImageInputBytes,
+      includeAttachment: (attachment) =>
+          (attachment.fileType != 'audio' ||
+              _isSupportedOpenAiAudioMimeType(attachment.mimeType)) &&
+          (attachment.fileType != 'image' ||
+              isSupportedImageAttachmentMimeType(attachment.mimeType)),
+    );
+    final currentFileInputReserve = currentFileInputs.reservedBytes;
+    final attachmentBudget = RequestAttachmentBudget(maxRequestBodyBytes)
+      ..reserveCurrentBytes(
+        currentFileInputs.reservedBodyBytes,
+        currentPayloadBytes:
+            currentFileInputs.reservedCurrentAttachmentBodyBytes,
+      );
 
     // 合并 system 内容为单条消息：assistantPrompt + 压缩摘要。
     // 部分严格 OpenAI 兼容端点拒绝多条 system 消息。
@@ -38,7 +87,10 @@ class OpenAIProtocol implements ChatProtocol {
       result.add({'role': 'system', 'content': systemParts.join('\n\n')});
     }
 
-    for (final msg in history) {
+    for (var messageIndex = 0; messageIndex < history.length; messageIndex++) {
+      final msg = history[messageIndex];
+      final isCurrentUserMessage = messageIndex == currentUserMessageIndex;
+      if (isCurrentUserMessage) attachmentBudget.allowCurrentBytes();
       final messageContent = contentCache?.contentFor(msg) ?? msg.content;
       final toolCalls = msg.toolCalls;
       final hasToolCalls = toolCalls != null && toolCalls.isNotEmpty;
@@ -54,10 +106,28 @@ class OpenAIProtocol implements ChatProtocol {
         content = messageContent;
       } else {
         final parts = <Map<String, dynamic>>[];
-        if (messageContent.isNotEmpty) {
-          parts.add({'type': 'text', 'text': messageContent});
-        }
-        for (final att in msg.attachments) {
+        for (final part in orderedMessageParts(
+          msg,
+          messageContent: messageContent,
+        )) {
+          if (part.isText) {
+            if (part.text!.isNotEmpty) {
+              parts.add({'type': 'text', 'text': part.text});
+            }
+            continue;
+          }
+          final att = attachmentForMessagePart(msg, part);
+          if (att == null) {
+            final fileName = part.attachmentName ?? '';
+            if (isCurrentUserMessage) {
+              throw FormatException('附件 $fileName 不存在');
+            }
+            parts.add({
+              'type': 'text',
+              'text': unavailableAttachmentPlaceholder(fileName),
+            });
+            continue;
+          }
           if (msg.role == 'assistant' && att.fileType == 'image') {
             parts.add({
               'type': 'text',
@@ -66,119 +136,259 @@ class OpenAIProtocol implements ChatProtocol {
             continue;
           }
           if (att.fileType == 'image') {
-            final outcome = await readAttachmentBase64(att);
+            if (!isSupportedImageAttachmentMimeType(att.mimeType)) {
+              if (isCurrentUserMessage) {
+                throw FormatException(
+                  'OpenAI 不支持图片附件 ${att.fileName} 的格式 ${att.mimeType}',
+                );
+              }
+              parts.add({
+                'type': 'text',
+                'text': '[OpenAI 不支持图片格式: ${att.fileName}]',
+              });
+              continue;
+            }
+            final outcome = currentFileInputs.imageOutcomes[att] ??
+                await readAttachmentBase64(
+                  att,
+                  maxAllowedBytes: maxImageInputBytes,
+                );
             switch (outcome.status) {
               case AttachmentReadStatus.tooLarge:
+                if (isCurrentUserMessage) {
+                  throw FormatException('图片附件 ${att.fileName} 超过所选服务端限制');
+                }
                 parts.add({
                   'type': 'text',
-                  'text': '[图片过大已跳过: ${att.fileName}]',
+                  'text': unavailableAttachmentPlaceholder(att.fileName),
                 });
                 continue;
               case AttachmentReadStatus.unreadable:
+                if (isCurrentUserMessage) {
+                  throw FormatException('图片附件 ${att.fileName} 无法读取');
+                }
                 parts.add({
                   'type': 'text',
-                  'text': '[图片加载失败: ${att.fileName}]',
+                  'text': unavailableAttachmentPlaceholder(att.fileName),
                 });
                 continue;
               case AttachmentReadStatus.ok:
                 break;
             }
             final mimeType = outcome.mimeType ?? att.mimeType;
-            final ext = imageExtension(mimeType);
-            if (ext == null) {
+            final normalizedMimeType =
+                mimeType.split(';').first.trim().toLowerCase();
+            if (!const {
+              'image/png',
+              'image/jpeg',
+              'image/gif',
+              'image/webp',
+            }.contains(normalizedMimeType)) {
+              if (isCurrentUserMessage) {
+                throw FormatException(
+                  'OpenAI 不支持图片附件 ${att.fileName} 的格式 $mimeType',
+                );
+              }
               parts.add({
                 'type': 'text',
-                'text': '[不支持的图片格式已跳过: ${att.fileName} ($mimeType)]',
+                'text': '[OpenAI 不支持图片格式: ${att.fileName}]',
+              });
+              continue;
+            }
+            final ext = imageExtension(mimeType);
+            if (ext == null) {
+              if (isCurrentUserMessage) {
+                throw FormatException(
+                  '图片附件 ${att.fileName} 的格式 $mimeType 不受支持',
+                );
+              }
+              parts.add({
+                'type': 'text',
+                'text': '[OpenAI 不支持图片格式: ${att.fileName}]',
+              });
+              continue;
+            }
+            final imageUrl = 'data:image/$ext;base64,${outcome.base64}';
+            if (!attachmentBudget.reserveJsonString(
+              imageUrl,
+              overheadBytes: 64,
+            )) {
+              if (isCurrentUserMessage) {
+                throw FormatException(
+                  '图片附件 ${att.fileName} 超过 OpenAI 服务端请求体限制',
+                );
+              }
+              parts.add({
+                'type': 'text',
+                'text': unavailableAttachmentPlaceholder(att.fileName),
               });
               continue;
             }
             parts.add({
               'type': 'image_url',
-              'image_url': {'url': 'data:image/$ext;base64,${outcome.base64}'},
+              'image_url': {'url': imageUrl},
             });
           } else if (att.fileType == 'audio') {
             // ── Audio files: use input_audio format ──
             final normalizedAudioMimeType =
                 att.mimeType.split(';').first.trim().toLowerCase();
-            if (!const {
-              'audio/mpeg',
-              'audio/mp3',
-              'audio/wav',
-              'audio/x-wav',
-              'audio/wave',
-            }.contains(normalizedAudioMimeType)) {
-              parts.add({
-                'type': 'text',
-                'text':
-                    '[OpenAI 不支持的音频格式已跳过: ${att.fileName} (${att.mimeType})]',
-              });
-              continue;
-            }
-            final outcome = await readAttachmentBase64(att);
-            switch (outcome.status) {
-              case AttachmentReadStatus.tooLarge:
+            if (!_isSupportedOpenAiAudioMimeType(att.mimeType)) {
+              if (!isCurrentUserMessage) {
                 parts.add({
                   'type': 'text',
-                  'text': '[音频文件过大已跳过: ${att.fileName}]',
+                  'text': unavailableAttachmentPlaceholder(att.fileName),
+                });
+                continue;
+              }
+              throw FormatException(
+                'OpenAI 格式不支持音频附件 ${att.fileName} (${att.mimeType})',
+              );
+            }
+            final outcome = await readAttachmentBase64(
+              att,
+              maxAllowedBytes: localAttachmentReadLimit(
+                attachmentBudget.maxRawBytes,
+              ),
+            );
+            switch (outcome.status) {
+              case AttachmentReadStatus.tooLarge:
+                if (isCurrentUserMessage) {
+                  throw FormatException('音频附件 ${att.fileName} 超过所选服务端限制');
+                }
+                parts.add({
+                  'type': 'text',
+                  'text': unavailableAttachmentPlaceholder(att.fileName),
                 });
                 continue;
               case AttachmentReadStatus.unreadable:
+                if (isCurrentUserMessage) {
+                  throw FormatException('音频附件 ${att.fileName} 无法读取');
+                }
                 parts.add({
                   'type': 'text',
-                  'text': '[音频加载失败: ${att.fileName}]',
+                  'text': unavailableAttachmentPlaceholder(att.fileName),
                 });
                 continue;
               case AttachmentReadStatus.ok:
                 break;
             }
-            final audioFormat =
-                audioFormatFromMimeType(normalizedAudioMimeType);
+            final audioFormat = audioFormatFromMimeType(
+              normalizedAudioMimeType,
+            );
+            if (!attachmentBudget.reserveBase64(outcome.base64!)) {
+              if (isCurrentUserMessage) {
+                throw FormatException(
+                  '音频附件 ${att.fileName} 超过 OpenAI 服务端请求体限制',
+                );
+              }
+              parts.add({
+                'type': 'text',
+                'text': unavailableAttachmentPlaceholder(att.fileName),
+              });
+              continue;
+            }
             parts.add({
               'type': 'input_audio',
-              'input_audio': {
-                'data': outcome.base64,
-                'format': audioFormat,
-              },
+              'input_audio': {'data': outcome.base64, 'format': audioFormat},
             });
           } else if (att.fileType == 'video') {
             // ── Video files: send as video_url with base64 data URI ──
             // OpenRouter supports the `video_url` content type for video files.
-            final outcome = await readAttachmentBase64(att);
+            final outcome = await readAttachmentBase64(
+              att,
+              maxAllowedBytes: localAttachmentReadLimit(
+                attachmentBudget.maxRawBytes,
+              ),
+            );
             switch (outcome.status) {
               case AttachmentReadStatus.tooLarge:
+                if (isCurrentUserMessage) {
+                  throw FormatException('视频附件 ${att.fileName} 超过所选服务端限制');
+                }
                 parts.add({
                   'type': 'text',
-                  'text': '[视频文件过大已跳过: ${att.fileName}]',
+                  'text': unavailableAttachmentPlaceholder(att.fileName),
                 });
                 continue;
               case AttachmentReadStatus.unreadable:
+                if (isCurrentUserMessage) {
+                  throw FormatException('视频附件 ${att.fileName} 无法读取');
+                }
                 parts.add({
                   'type': 'text',
-                  'text': '[视频加载失败: ${att.fileName}]',
+                  'text': unavailableAttachmentPlaceholder(att.fileName),
                 });
                 continue;
               case AttachmentReadStatus.ok:
                 break;
             }
+            final videoData = 'data:${att.mimeType};base64,${outcome.base64}';
+            if (!attachmentBudget.reserveJsonString(
+              videoData,
+              overheadBytes: 64,
+            )) {
+              if (isCurrentUserMessage) {
+                throw FormatException(
+                  '视频附件 ${att.fileName} 超过 OpenAI 服务端请求体限制',
+                );
+              }
+              parts.add({
+                'type': 'text',
+                'text': unavailableAttachmentPlaceholder(att.fileName),
+              });
+              continue;
+            }
             parts.add({
               'type': 'video_url',
-              'video_url': {
-                'url': 'data:${att.mimeType};base64,${outcome.base64}',
-              },
+              'video_url': {'url': videoData},
             });
           } else {
             if (isTextAttachment(att)) {
-              final textContent = await readTextAttachmentContent(
-                  att.fileName, att.storagePath, att.fileSize);
-              if (textContent != null) {
+              final String? textContent;
+              try {
+                textContent = await readTextAttachmentContent(
+                  att.fileName,
+                  att.storagePath,
+                  att.fileSize,
+                  maxBytes: minNonNull(
+                    attachmentBudget.maxTextBytes,
+                    maxAttachmentSourceBytes,
+                  ),
+                );
+              } on AttachmentTooLargeException {
+                if (isCurrentUserMessage) {
+                  throw FormatException(
+                    '文本附件 ${att.fileName} 超过 OpenAI 服务端请求体限制',
+                  );
+                }
                 parts.add({
                   'type': 'text',
-                  'text': '以下为文件 ${att.fileName} 的内容:\n$textContent',
+                  'text': unavailableAttachmentPlaceholder(att.fileName),
                 });
+                continue;
+              }
+              if (textContent != null) {
+                final fileText = '以下为文件 ${att.fileName} 的内容:\n$textContent';
+                if (!attachmentBudget.reserveJsonString(fileText)) {
+                  if (isCurrentUserMessage) {
+                    throw FormatException(
+                      '文本附件 ${att.fileName} 超过 OpenAI 服务端请求体限制',
+                    );
+                  }
+                  parts.add({
+                    'type': 'text',
+                    'text': unavailableAttachmentPlaceholder(att.fileName),
+                  });
+                  continue;
+                }
+                parts.add({'type': 'text', 'text': fileText});
               } else {
+                if (isCurrentUserMessage) {
+                  throw FormatException('文本附件 ${att.fileName} 无法读取或不是有效 UTF-8');
+                }
                 parts.add({
                   'type': 'text',
-                  'text': '[${att.fileName} - 无法读取文件内容]',
+                  'text': unavailableAttachmentPlaceholder(att.fileName),
                 });
               }
             } else {
@@ -186,31 +396,59 @@ class OpenAIProtocol implements ChatProtocol {
               // OpenRouter supports the `file` content type for PDFs and other
               // documents. Format: { type: "file", file: { filename: "...",
               // file_data: "data:application/pdf;base64,..." } }
+              final remaining = remainingFileInputBytes;
+              final historyFileBudget = remaining > currentFileInputReserve
+                  ? remaining - currentFileInputReserve
+                  : 0;
               final outcome = await readRawAttachmentBytesBounded(
                 att,
-                maxBytes: maxAttachmentBytes,
+                maxBytes: minNonNull(
+                  attachmentBudget.maxRawBytes,
+                  isCurrentUserMessage ? remaining : historyFileBudget,
+                ),
               );
               final bytes = outcome.bytes;
               if (bytes != null && bytes.isNotEmpty) {
+                final remaining = remainingFileInputBytes;
+                if (bytes.length > remaining) {
+                  throw FormatException(
+                    '文件附件 ${att.fileName} 超过 OpenAI 文件输入总限制',
+                  );
+                }
                 final b64 = base64Encode(bytes);
                 final dataUri = 'data:${att.mimeType};base64,$b64';
+                if (!attachmentBudget.reserveAttachmentString(
+                  dataUri,
+                  fileName: att.fileName,
+                )) {
+                  if (isCurrentUserMessage) {
+                    throw FormatException(
+                      '文件附件 ${att.fileName} 超过 OpenAI 服务端请求体限制',
+                    );
+                  }
+                  parts.add({
+                    'type': 'text',
+                    'text': unavailableAttachmentPlaceholder(att.fileName),
+                  });
+                  continue;
+                }
+                remainingFileInputBytes = remaining - bytes.length;
                 parts.add({
                   'type': 'file',
-                  'file': {
-                    'filename': att.fileName,
-                    'file_data': dataUri,
-                  },
-                });
-              } else if (outcome.status == AttachmentReadStatus.tooLarge) {
-                parts.add({
-                  'type': 'text',
-                  'text': '[文件过大已跳过: ${att.fileName}]',
+                  'file': {'filename': att.fileName, 'file_data': dataUri},
                 });
               } else {
-                parts.add({
-                  'type': 'text',
-                  'text': '[${att.fileName} - 无法读取文件内容]',
-                });
+                if (!isCurrentUserMessage) {
+                  parts.add({
+                    'type': 'text',
+                    'text': unavailableAttachmentPlaceholder(att.fileName),
+                  });
+                  continue;
+                }
+                final status = outcome.status == AttachmentReadStatus.tooLarge
+                    ? '超过所选服务端限制'
+                    : '无法读取';
+                throw FormatException('文件附件 ${att.fileName} $status');
               }
             }
           }

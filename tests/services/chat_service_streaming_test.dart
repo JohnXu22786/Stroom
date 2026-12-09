@@ -20,6 +20,7 @@ import 'package:stroom/models/ai_stream_event.dart';
 import 'package:stroom/models/chat_event.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/providers/provider_config.dart';
+import 'package:stroom/services/attachment_storage.dart';
 import 'package:stroom/services/chat_service.dart';
 import 'package:stroom/services/chat_service_shared.dart';
 import 'package:stroom/services/chat_protocol.dart';

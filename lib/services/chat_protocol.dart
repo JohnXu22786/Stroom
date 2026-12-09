@@ -72,6 +72,61 @@ class ToolCallResult {
   const ToolCallResult({required this.toolCallId, required this.result});
 }
 
+/// Returns the text and attachment segments in their persisted source order.
+/// Messages without explicit ordering retain Chat's existing text-first order.
+List<ChatMessagePart> orderedMessageParts(
+  ChatMessage message, {
+  required String messageContent,
+}) {
+  final storedParts = message.orderedParts;
+  if (storedParts == null || messageContent != message.content) {
+    return [
+      if (messageContent.isNotEmpty) ChatMessagePart.text(messageContent),
+      for (final attachment in message.attachments)
+        ChatMessagePart.attachment(
+          attachmentId: attachment.id,
+          attachmentName: attachment.fileName,
+        ),
+    ];
+  }
+  final parts = List<ChatMessagePart>.of(storedParts);
+  final included = storedParts
+      .where((part) => part.attachmentId != null)
+      .map((part) => part.attachmentId)
+      .toSet();
+  for (final attachment in message.attachments) {
+    if (!included.contains(attachment.id)) {
+      parts.add(
+        ChatMessagePart.attachment(
+          attachmentId: attachment.id,
+          attachmentName: attachment.fileName,
+        ),
+      );
+    }
+  }
+  return parts;
+}
+
+Attachment? attachmentForMessagePart(
+  ChatMessage message,
+  ChatMessagePart part,
+) {
+  for (final attachment in message.attachments) {
+    if (attachment.id == part.attachmentId) return attachment;
+  }
+  return null;
+}
+
+int latestUserMessageIndex(List<ChatMessage> history) {
+  for (var index = history.length - 1; index >= 0; index--) {
+    if (history[index].role == 'user') return index;
+  }
+  return -1;
+}
+
+String unavailableAttachmentPlaceholder(String fileName) =>
+    '[附件不可用: $fileName]';
+
 /// 将 provider 事件里的工具调用（OpenAI 形状或 Anthropic 形状）
 /// 归一化为 [NeutralToolCall]。
 NeutralToolCall normalizeToolCall(Map<String, dynamic> tc) {
@@ -112,26 +167,222 @@ class AttachmentReadOutcome {
   const AttachmentReadOutcome(this.status, this.base64, {this.mimeType});
 }
 
-/// 单个附件允许的最大字节数（10 MB，与既有逻辑一致）。
-///
-/// 这是**硬顶**：图片压缩后仍超过该值（无法解码的 HEIC/损坏文件、
-/// 病理级超大图）时，跳过该附件以保住整条请求。
-const int maxAttachmentBytes = 10 * 1024 * 1024;
+/// Bounds attachment materialization while a protocol builds a request.
+/// The source cap is a client-side memory safeguard even when provider limits
+/// are known; the default body budget applies only when no provider cap is known.
+const int maxUnconfiguredRequestBodyBytes = 80 * 1000 * 1000;
+const int maxAttachmentSourceBytes = 50 * 1000 * 1000;
+const int maxUnconfiguredAttachmentBytes = maxAttachmentSourceBytes;
+const int maxUnconfiguredFileInputBytes = maxAttachmentSourceBytes;
+
+class RequestAttachmentBudget {
+  RequestAttachmentBudget(int? maxBytes)
+      : _maxBytes = maxBytes ?? maxUnconfiguredRequestBodyBytes,
+        _remainingBytes = maxBytes ?? maxUnconfiguredRequestBodyBytes;
+
+  final int _maxBytes;
+  int? _remainingBytes;
+  int _reservedCurrentBytes = 0;
+  int _reservedCurrentPayloadBytes = 0;
+
+  void reserveCurrentBytes(int bytes, {int currentPayloadBytes = 0}) {
+    final remaining = _remainingBytes!;
+    _reservedCurrentBytes = bytes.clamp(0, remaining).toInt();
+    _reservedCurrentPayloadBytes = currentPayloadBytes
+        .clamp(
+          0,
+          _reservedCurrentBytes,
+        )
+        .toInt();
+    _remainingBytes = remaining - _reservedCurrentBytes;
+  }
+
+  void allowCurrentBytes() {
+    _remainingBytes = (_remainingBytes! + _reservedCurrentPayloadBytes)
+        .clamp(
+          0,
+          _maxBytes,
+        )
+        .toInt();
+    _reservedCurrentBytes = 0;
+    _reservedCurrentPayloadBytes = 0;
+  }
+
+  /// Maximum raw bytes whose base64 representation fits in the remaining
+  /// budget, before small JSON structure overhead is checked on the full body.
+  int? get maxRawBytes =>
+      _remainingBytes == null ? null : (_remainingBytes! * 3 ~/ 4);
+
+  /// Text content is sent as JSON text, without base64 expansion.
+  int? get maxTextBytes => _remainingBytes;
+
+  // Reserve the encoded string plus a small allowance for its JSON part
+  // envelope so historical media cannot crowd out later fixed request text.
+  bool reserveBase64(String payload, {String? fileName}) =>
+      reserveAttachmentString(payload, fileName: fileName);
+
+  bool reserveAttachmentString(String payload, {String? fileName}) =>
+      reserveJsonString(
+        payload,
+        overheadBytes:
+            64 + (fileName == null ? 0 : _jsonStringUtf8Length(fileName)),
+      );
+
+  bool reserveJsonString(String value, {int overheadBytes = 0}) {
+    final remaining = _remainingBytes;
+    if (remaining == null) return true;
+    final length = _jsonStringUtf8Length(value) + overheadBytes;
+    if (length > remaining) return false;
+    _remainingBytes = remaining - length;
+    return true;
+  }
+}
+
+int? minNonNull(int? a, int? b) => a == null
+    ? b
+    : b == null
+        ? a
+        : (a < b ? a : b);
+
+/// Bounds compatibility/custom-endpoint reads even when the generic body
+/// budget is larger than the local per-attachment safety cap.
+/// Keep one non-image source materialization bounded independently of any
+/// larger provider request-body allowance.
+int? localAttachmentReadLimit(int? maxRawBytes) =>
+    minNonNull(maxRawBytes, maxAttachmentSourceBytes);
+
+int _jsonStringUtf8Length(String value) {
+  var length = 2; // JSON quotes
+  for (final rune in value.runes) {
+    if (rune == 0x22 || rune == 0x5c) {
+      length += 2;
+    } else if (rune == 0x08 ||
+        rune == 0x09 ||
+        rune == 0x0a ||
+        rune == 0x0c ||
+        rune == 0x0d) {
+      length += 2;
+    } else if (rune < 0x20) {
+      length += 6;
+    } else if (rune <= 0x7f) {
+      length++;
+    } else if (rune <= 0x7ff) {
+      length += 2;
+    } else if (rune <= 0xffff) {
+      length += 3;
+    } else {
+      length += 4;
+    }
+  }
+  return length;
+}
+
+/// Anthropic's first-party documented maximum base64 image payload is 10 MB.
+/// Account for base64's 4:3 expansion when checking the source bytes.
+const int maxAnthropicImageBase64Bytes = 10 * 1000 * 1000;
+const int maxAnthropicImageBytes = (maxAnthropicImageBase64Bytes ~/ 4) * 3;
+
+/// Anthropic's first-party Messages API request-body limit.
+const int maxAnthropicRequestBodyBytes = 128 * 1000 * 1000;
+
+/// Returns a documented Anthropic limit only for a recognized endpoint host.
+/// Unknown compatibility endpoints may have their own limits.
+int? anthropicImageInputBytesForEndpoint(String? endpoint) {
+  final host = _endpointHost(endpoint);
+  if (host == null) return null;
+  final encodedLimit = _isBedrockRuntimeHost(host) || _isBedrockMantleHost(host)
+      ? 5 * 1000 * 1000
+      : _isAnthropicHost(host) || _isVertexHost(host)
+          ? maxAnthropicImageBase64Bytes
+          : null;
+  return encodedLimit == null ? null : (encodedLimit ~/ 4) * 3;
+}
+
+int? anthropicRequestBodyBytesForEndpoint(String? endpoint) {
+  final host = _endpointHost(endpoint);
+  if (host == null) return null;
+  if (_isBedrockRuntimeHost(host) || _isBedrockMantleHost(host)) {
+    return 20 * 1000 * 1000;
+  }
+  if (_isVertexHost(host)) return 30 * 1000 * 1000;
+  if (host == 'api.anthropic.com') return maxAnthropicRequestBodyBytes;
+  if (host == 'claude.googleapis.com' ||
+      (host.startsWith('aws-external-anthropic.') &&
+          host.endsWith('.api.aws')) ||
+      _isFoundryHost(host)) {
+    return 32 * 1000 * 1000;
+  }
+  return null;
+}
+
+/// OpenAI's first-party Images & Vision guide documents a 512 MB total
+/// request payload limit. Compatibility endpoints may impose different caps.
+int requestBodyLimitBytes(int? documentedLimitBytes) =>
+    documentedLimitBytes ?? maxUnconfiguredRequestBodyBytes;
+
+int? openAiRequestBodyBytesForEndpoint(String? endpoint) {
+  final host = _endpointHost(endpoint);
+  return host == 'api.openai.com' ? 512 * 1000 * 1000 : null;
+}
+
+/// OpenAI documents a 50 MB aggregate limit for file inputs in one request.
+int? openAiFileInputBytesForEndpoint(String? endpoint) {
+  final host = _endpointHost(endpoint);
+  return host == 'api.openai.com' ? 50 * 1000 * 1000 : null;
+}
+
+/// The first-party Responses schema caps `ResponseInputImage.image_url` at
+/// 20,971,520 characters. This applies to its encoded data URL string.
+int? openAiResponsesImageUrlMaxLengthForEndpoint(String? endpoint) {
+  final host = _endpointHost(endpoint);
+  return host == 'api.openai.com' ? 20971520 : null;
+}
+
+bool _isAnthropicHost(String host) =>
+    host == 'anthropic.com' ||
+    host.endsWith('.anthropic.com') ||
+    host == 'claude.googleapis.com';
+
+bool _isVertexHost(String host) =>
+    host == 'aiplatform.googleapis.com' ||
+    host.endsWith('-aiplatform.googleapis.com') ||
+    host.endsWith('.aiplatform.googleapis.com');
+
+bool _isFoundryHost(String host) =>
+    host.endsWith('.services.ai.azure.com') ||
+    host.endsWith('.cognitiveservices.azure.com');
+
+bool _isBedrockRuntimeHost(String host) =>
+    (host.startsWith('bedrock-runtime.') ||
+        host.startsWith('bedrock-runtime-fips.')) &&
+    (host.endsWith('.amazonaws.com') || host.endsWith('.amazonaws.com.cn'));
+
+bool _isBedrockMantleHost(String host) =>
+    host.startsWith('bedrock-mantle.') && host.endsWith('.api.aws');
+
+String? _endpointHost(String? endpoint) {
+  if (endpoint == null || endpoint.trim().isEmpty) return null;
+  final value = endpoint.contains('://') ? endpoint : 'https://$endpoint';
+  final host = Uri.tryParse(value)?.host.toLowerCase();
+  return host == null || host.isEmpty ? null : host;
+}
+
+/// Legacy callers may still use this name as a byte-size fixture. Protocols
+/// intentionally do not apply it as a generic attachment limit.
+@Deprecated('Use provider-specific limits such as maxAnthropicImageBytes')
+const int maxAttachmentBytes = maxAnthropicImageBytes;
 
 /// 图片发送压缩的**通用阈值**（2 MB，原始字节）。
 ///
-/// 所有超过该值的图片在发送前都会被压缩到不超过该值——不做逐供应商
-/// 优化，因为各家 API 对请求体总量的容忍度都有限：
-/// - Anthropic Messages API：请求体上限 32MB，单图 base64 上限 10MB
-///   （Bedrock/GCP 5MB）；
-/// - Google Gemini：inline 数据总量上限约 20MB；
-/// - OpenAI：512MB 总量（宽松）；
-/// - OpenRouter：透传上游，部分模型的请求体上限甚至低至 4.5MB
-///   （2 张以上图片或多轮历史时仍可能 413，属上游模型限制）。
+/// 所有超过该值的图片在发送前都会尝试压缩；实际输入上限由已识别的
+/// provider endpoint 决定。Anthropic Messages body limits vary by platform
+/// (first-party 128 MB, AWS/Google Anthropic-managed and Microsoft Foundry
+/// 32 MB, Bedrock 20 MB, Google-managed 30 MB).
 /// base64 还会让载荷膨胀约 33%，且多轮对话每轮都会重发历史图片，
 /// 所以单图目标压缩到 2MB 以内（base64 ≈ 2.7MB）：
 /// 12MP 照片 ≈ q60（约 1.9MB，模型侧本来就会内部缩放），
-/// 每轮 5-7 张图片的总量仍在 Anthropic 32MB / Gemini 20MB 之内。
+/// 每轮可重发多张历史图片，因此 endpoint-specific request checks run
+/// separately where the provider documents a request-body limit.
 const int imageCompressThresholdBytes = 2 * 1024 * 1024;
 
 /// 图片选中后立即后台预压缩（供 composer 在图片选中时调用）。
@@ -206,9 +457,8 @@ bool attachmentHasReadyPayload(Attachment att, {required int maxBytes}) {
 /// 优先使用附件内存缓存（[Attachment.base64Data]），避免重复读取磁盘。
 ///
 /// **所有图片都会尽量压缩到 [maxBytes]（默认通用阈值 2MB）以内**：
-/// 用户已选择的图片必须发送，而大多数服务器不接受总量过大的请求
-/// （Anthropic Messages API 请求体上限 32MB、Gemini inline 约 20MB、
-/// base64 膨胀 33%、多轮对话每轮重发历史图片），因此超过阈值的图片
+/// 用户已选择的图片必须发送，base64 膨胀 33%，且多轮对话会重发历史图片，
+/// 因此超过阈值的图片
 /// 会在发送前自动压缩（无损优先、JPEG 渐进降级，见
 /// [compressImageForSend]）。未超过阈值的图片字节原样保留（真正无损、
 /// 零开销）。压缩结果回写 [Attachment.base64Data]，同一会话内后续轮次
@@ -217,55 +467,35 @@ bool attachmentHasReadyPayload(Attachment att, {required int maxBytes}) {
 /// 图片载荷的实际格式（PNG/JPEG）总是通过 [AttachmentReadOutcome.mimeType]
 /// 告知协议层——包括缓存复用、压缩无收益等路径——避免 API 收到
 /// "宣称 PNG 实为 JPEG" 的不一致载荷（Anthropic 会整条 400）。
-/// 无法解码或压缩无收益的图片在 2MB~10MB 硬顶之间按原字节尽力发送；
-/// 超过 [maxAttachmentBytes]（10MB）硬顶的才返回
-/// [AttachmentReadStatus.tooLarge] 占位。
-///
-/// 非图片附件（音频/视频等）超过 [maxAttachmentBytes] 仍返回
-/// [AttachmentReadStatus.tooLarge]（无法无损压缩；缓存分块解码，磁盘读取也
-/// 按实际字节数设限）。
+/// 无法解码或压缩无收益的图片按原字节发送；只有调用方传入实际 endpoint
+/// limit 时才会返回 [AttachmentReadStatus.tooLarge]。
 ///
 /// 读取失败返回 [AttachmentReadStatus.unreadable]。
 Future<AttachmentReadOutcome> readAttachmentBase64(
   Attachment att, {
   int maxBytes = imageCompressThresholdBytes,
+  int? maxAllowedBytes,
 }) async {
   Uint8List? loadedBytes;
   if (att.fileType == 'image') {
-    // 图片压缩需要完整源载荷；非图片缓存走下方的有界分块解码。
-    if (att.base64Data != null && att.base64Data!.isNotEmpty) {
-      try {
-        loadedBytes = base64Decode(att.base64Data!);
-      } catch (_) {
-        loadedBytes = null;
-      }
+    // Compression needs the full source image; cap its materialization even
+    // when provider limits are larger or undocumented.
+    final imageSource = await readRawAttachmentBytesBounded(
+      att,
+      maxBytes: maxAttachmentSourceBytes,
+    );
+    if (imageSource.status != AttachmentReadStatus.ok ||
+        imageSource.bytes == null ||
+        imageSource.bytes!.isEmpty) {
+      return AttachmentReadOutcome(imageSource.status, null);
     }
-    if (loadedBytes == null) {
-      try {
-        final diskBytes = await AttachmentStorage.readFile(att.storagePath);
-        if (diskBytes == null || diskBytes.isEmpty) {
-          return const AttachmentReadOutcome(
-            AttachmentReadStatus.unreadable,
-            null,
-          );
-        }
-        loadedBytes = diskBytes;
-      } catch (e) {
-        // 瞬时 IO 异常（权限、磁盘满等）：降级为 unreadable 占位，
-        // 与 readTextAttachmentContent 行为一致——不能让整次发送失败。
-        debugPrint('[ChatProtocol] 附件读取失败: ${att.fileName}: $e');
-        return const AttachmentReadOutcome(
-          AttachmentReadStatus.unreadable,
-          null,
-        );
-      }
-    }
+    loadedBytes = imageSource.bytes;
   } else {
-    // 非图片没有压缩路径。忽略可能过期的 fileSize 元数据，并对缓存和
-    // 磁盘都用同一硬上限，避免解码或读取后才发现载荷过大。
+    // Non-images have no compression path. Use the provider/request limit when
+    // one applies, or the local attachment-source safety limit otherwise.
     final outcome = await readRawAttachmentBytesBounded(
       att,
-      maxBytes: maxAttachmentBytes,
+      maxBytes: localAttachmentReadLimit(maxAllowedBytes),
     );
     if (outcome.status == AttachmentReadStatus.tooLarge) {
       return const AttachmentReadOutcome(AttachmentReadStatus.tooLarge, null);
@@ -273,10 +503,7 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
     if (outcome.status != AttachmentReadStatus.ok ||
         outcome.bytes == null ||
         outcome.bytes!.isEmpty) {
-      return const AttachmentReadOutcome(
-        AttachmentReadStatus.unreadable,
-        null,
-      );
+      return const AttachmentReadOutcome(AttachmentReadStatus.unreadable, null);
     }
     loadedBytes = outcome.bytes;
   }
@@ -330,13 +557,11 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
           }
         }
       }
-      // 压缩后仍超过 10MB 硬顶（无法解码的 HEIC/损坏文件，或病理级
-      // 超大图在极限压缩下仍超限）：发送必然整条请求被 API 拒绝，且
-      // 白白撑大请求体 → 保持"过大跳过"占位，让其余图片/文本正常发送。
-      if (bytes.length > maxAttachmentBytes) {
+      // Respect only a limit documented by the selected provider endpoint.
+      if (maxAllowedBytes != null && bytes.length > maxAllowedBytes) {
         return const AttachmentReadOutcome(AttachmentReadStatus.tooLarge, null);
       }
-      // 压缩后 > 阈值但 ≤ 硬顶（如 48MP 照片）：尽力发送
+      // 压缩后仍大于目标时保留压缩结果，交由所选 endpoint limit 校验。
     }
   } else if (att.fileType == 'image' &&
       !att.compressedCachePersisted &&
@@ -360,7 +585,7 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
     }
   }
 
-  if (bytes.length > maxAttachmentBytes && att.fileType != 'image') {
+  if (maxAllowedBytes != null && bytes.length > maxAllowedBytes) {
     return const AttachmentReadOutcome(AttachmentReadStatus.tooLarge, null);
   }
 
@@ -465,28 +690,24 @@ const List<String> textAttachmentExtensions = [
 
 /// 读取文本类附件的内容，**完整返回、不截断**。
 ///
-/// 超过 [maxAttachmentBytes]（10MB）硬顶的返回"文件过大已跳过"占位
-/// ——与视频/音频/文档等其余附件类型一致：内容要么完整发送、要么
-/// 明确提示跳过，绝不静默截断。读取按实际存储字节数设限，避免把
-/// 超大文件整包读入内存；缓存的 fileSize 元数据可能过期。
+/// 内容要么完整发送、要么报告读取失败，绝不静默截断。 The provider
+/// request path is responsible for honoring actual endpoint limits.
 /// 失败返回 null。
 Future<String?> readTextAttachmentContent(
   String fileName,
   String storagePath,
-  int fileSize,
-) async {
+  int fileSize, {
+  int? maxBytes,
+}) async {
   try {
     final bytes = await AttachmentStorage.readFile(
       storagePath,
-      maxBytes: maxAttachmentBytes,
+      maxBytes: maxBytes,
     );
     if (bytes == null || bytes.isEmpty) return null;
-    if (bytes.length > maxAttachmentBytes) {
-      return '[文件过大已跳过: $fileName]';
-    }
     return utf8.decode(bytes);
   } on AttachmentTooLargeException {
-    return '[文件过大已跳过: $fileName]';
+    rethrow;
   } catch (_) {
     return null;
   }
@@ -498,12 +719,249 @@ bool isTextAttachment(Attachment att) {
   return textAttachmentExtensions.contains(ext);
 }
 
+bool isSupportedImageAttachmentMimeType(String mimeType) => const {
+      'image/png',
+      'image/jpeg',
+      'image/gif',
+      'image/webp',
+    }.contains(mimeType.split(';').first.trim().toLowerCase());
+
 /// 非文本附件原始字节读取结果。
 class RawAttachmentReadOutcome {
   final AttachmentReadStatus status;
   final Uint8List? bytes;
 
   const RawAttachmentReadOutcome(this.status, this.bytes);
+}
+
+class CurrentMessageFileInputs {
+  const CurrentMessageFileInputs({
+    required this.reservedBytes,
+    required this.reservedBodyBytes,
+    required this.reservedCurrentAttachmentBodyBytes,
+    this.imageOutcomes = const {},
+  });
+
+  final int reservedBytes;
+  final int reservedBodyBytes;
+  final int reservedCurrentAttachmentBodyBytes;
+  final Map<Attachment, AttachmentReadOutcome> imageOutcomes;
+}
+
+/// Reserves non-attachment text and small message wrappers before historical
+/// media is considered, so old files cannot push fixed request content over
+/// the endpoint body limit.
+int fixedRequestTextBodyReserve(
+  List<ChatMessage> history, {
+  int currentUserMessageIndex = -1,
+  String? assistantPrompt,
+  String? contextSummary,
+  int? toolOutputMaxChars,
+  int additionalBodyBytes = 0,
+  RequestContentCache? contentCache,
+}) {
+  // Includes a conservative per-message allowance for the serialized role,
+  // content envelope, and separators; attachment/tool payloads are reserved
+  // separately below.
+  var bytes = 64 + (history.length * 48);
+  for (var messageIndex = 0; messageIndex < history.length; messageIndex++) {
+    final message = history[messageIndex];
+    bytes += _jsonStringUtf8Length(
+      contentCache?.contentFor(message) ?? message.content,
+    );
+    final reasoning = message.reasoningContent;
+    if (reasoning != null) bytes += _jsonStringUtf8Length(reasoning);
+    for (final section in message.reasoningSections ?? const <String>[]) {
+      bytes += _jsonStringUtf8Length(section);
+    }
+    for (final section in message.textSections ?? const <String>[]) {
+      bytes += _jsonStringUtf8Length(section);
+    }
+    // Text attachment content is reserved when it is read. Also reserve its
+    // content-part keys and separators up front so many small text attachments
+    // cannot exceed the body cap after assembly. Binary parts reserve their
+    // own envelope through reserveAttachmentString.
+    if (messageIndex != currentUserMessageIndex) {
+      for (final attachment in message.attachments) {
+        if (isTextAttachment(attachment)) {
+          bytes += 128 + _jsonStringUtf8Length(attachment.fileName);
+        }
+      }
+    }
+    for (final call in message.toolCalls ?? const []) {
+      // Tool calls are expanded into provider-specific JSON objects. Reserve
+      // each persisted string and arguments map plus ample per-call structure
+      // so an older attachment cannot crowd out a tool result on a later turn.
+      bytes += 256 +
+          _jsonStringUtf8Length(call.id) +
+          _jsonStringUtf8Length(call.name) +
+          _jsonStringUtf8Length(jsonEncode(call.arguments));
+      bytes += _jsonStringUtf8Length(
+        rebuildToolResultText(call, maxChars: toolOutputMaxChars),
+      );
+    }
+  }
+  if (assistantPrompt != null && assistantPrompt.trim().isNotEmpty) {
+    bytes += _jsonStringUtf8Length(assistantPrompt);
+  }
+  if (contextSummary != null && contextSummary.trim().isNotEmpty) {
+    bytes += _jsonStringUtf8Length(contextSummary) + 64;
+  }
+  bytes += additionalBodyBytes;
+  return bytes;
+}
+
+/// Measures current-turn attachment payloads before walking history so old
+/// attachments cannot consume request or file capacity needed by the latest
+/// turn. Reads are bounded, and current image payloads are reused by request
+/// assembly so large byte/base64 buffers are not materialized twice.
+Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
+  List<ChatMessage> history,
+  int currentUserMessageIndex,
+  int? maxFileInputBytes,
+  int? maxRequestBodyBytes, {
+  String? currentMessageText,
+  int? reservedFixedBodyBytes,
+  int? maxImageInputBytes,
+  bool Function(Attachment)? includeAttachment,
+}) async {
+  if (currentUserMessageIndex < 0) {
+    return const CurrentMessageFileInputs(
+      reservedBytes: 0,
+      reservedBodyBytes: 0,
+      reservedCurrentAttachmentBodyBytes: 0,
+    );
+  }
+
+  var remainingFileBytes = maxFileInputBytes ?? maxUnconfiguredFileInputBytes;
+  final maxBodyBytes = maxRequestBodyBytes ?? maxUnconfiguredRequestBodyBytes;
+  final currentMessageReserve = reservedFixedBodyBytes ??
+      (currentMessageText == null
+          ? 0
+          : _jsonStringUtf8Length(currentMessageText) + 64);
+  var remainingBodyBytes = currentMessageReserve >= maxBodyBytes
+      ? 0
+      : maxBodyBytes - currentMessageReserve;
+  var reservedFileInputBytes = 0;
+  var reservedCurrentAttachmentBodyBytes = 0;
+  final imageOutcomes = <Attachment, AttachmentReadOutcome>{};
+  for (final attachment in history[currentUserMessageIndex].attachments) {
+    if (includeAttachment != null && !includeAttachment(attachment)) {
+      continue;
+    }
+    if (isTextAttachment(attachment)) {
+      String? text;
+      try {
+        text = await readTextAttachmentContent(
+          attachment.fileName,
+          attachment.storagePath,
+          attachment.fileSize,
+          maxBytes: minNonNull(maxAttachmentSourceBytes, remainingBodyBytes),
+        );
+      } on AttachmentTooLargeException {
+        remainingBodyBytes = 0;
+        continue;
+      }
+      if (text != null) {
+        final renderedText = '以下为文件 ${attachment.fileName} 的内容:\n$text';
+        // Protect the rendered text and its JSON content-part envelope as one
+        // current-turn payload so history cannot consume either portion.
+        final bodyBytes = _jsonStringUtf8Length(renderedText) + 128;
+        reservedCurrentAttachmentBodyBytes += bodyBytes
+            .clamp(
+              0,
+              remainingBodyBytes,
+            )
+            .toInt();
+        remainingBodyBytes = bodyBytes >= remainingBodyBytes
+            ? 0
+            : remainingBodyBytes - bodyBytes;
+      }
+      continue;
+    }
+    if (attachment.fileType == 'image') {
+      final imageBodyCapacity =
+          remainingBodyBytes <= 192 ? 0 : ((remainingBodyBytes - 192) * 3) ~/ 4;
+      final imageLimit = minNonNull(maxImageInputBytes, imageBodyCapacity);
+      if (imageLimit == 0) {
+        imageOutcomes[attachment] =
+            const AttachmentReadOutcome(AttachmentReadStatus.tooLarge, null);
+        remainingBodyBytes = 0;
+        continue;
+      }
+      final outcome = await readAttachmentBase64(
+        attachment,
+        maxAllowedBytes: imageLimit,
+      );
+      imageOutcomes[attachment] = outcome;
+      if (outcome.status == AttachmentReadStatus.ok && outcome.base64 != null) {
+        final bodyBytes = outcome.base64!.length +
+            192 +
+            _jsonStringUtf8Length(outcome.mimeType ?? attachment.mimeType);
+        reservedCurrentAttachmentBodyBytes += bodyBytes
+            .clamp(
+              0,
+              remainingBodyBytes,
+            )
+            .toInt();
+        remainingBodyBytes = bodyBytes >= remainingBodyBytes
+            ? 0
+            : remainingBodyBytes - bodyBytes;
+      } else if (outcome.status == AttachmentReadStatus.tooLarge) {
+        remainingBodyBytes = 0;
+      }
+      continue;
+    }
+    final isFileInput = attachment.fileType != 'image' &&
+        attachment.fileType != 'audio' &&
+        attachment.fileType != 'video';
+    final maxSourceBytes = minNonNull(
+      maxAttachmentSourceBytes,
+      minNonNull(
+        (remainingBodyBytes * 3) ~/ 4,
+        isFileInput ? remainingFileBytes : null,
+      ),
+    );
+    final outcome = await readRawAttachmentBytesBounded(
+      attachment,
+      maxBytes: maxSourceBytes,
+    );
+    final bytes = outcome.bytes;
+    if (outcome.status == AttachmentReadStatus.ok &&
+        bytes != null &&
+        bytes.isNotEmpty) {
+      final encodedLength = ((bytes.length + 2) ~/ 3) * 4;
+      final bodyBytes = encodedLength +
+          192 + // data URI and JSON structure.
+          _jsonStringUtf8Length(attachment.fileName) +
+          _jsonStringUtf8Length(attachment.mimeType);
+      reservedCurrentAttachmentBodyBytes += bodyBytes
+          .clamp(
+            0,
+            remainingBodyBytes,
+          )
+          .toInt();
+      if (isFileInput) reservedFileInputBytes += bytes.length;
+      remainingBodyBytes =
+          bodyBytes >= remainingBodyBytes ? 0 : remainingBodyBytes - bodyBytes;
+      if (isFileInput) {
+        remainingFileBytes = bytes.length >= remainingFileBytes
+            ? 0
+            : remainingFileBytes - bytes.length;
+      }
+    } else if (outcome.status == AttachmentReadStatus.tooLarge) {
+      // The current attachment may still be compressible, but older payloads
+      // should not consume any space while it is retried during serialization.
+      remainingBodyBytes = 0;
+      if (isFileInput) remainingFileBytes = 0;
+    }
+  }
+  return CurrentMessageFileInputs(
+    reservedBytes: reservedFileInputBytes,
+    reservedBodyBytes: maxBodyBytes - remainingBodyBytes,
+    reservedCurrentAttachmentBodyBytes: reservedCurrentAttachmentBodyBytes,
+    imageOutcomes: imageOutcomes,
+  );
 }
 
 class _BoundedBase64Sink implements Sink<List<int>> {
@@ -584,7 +1042,9 @@ Future<RawAttachmentReadOutcome> readRawAttachmentBytesBounded(
     // 不让整次发送失败。
     debugPrint('[ChatProtocol] 附件原始字节读取失败: ${att.fileName}: $e');
     return const RawAttachmentReadOutcome(
-        AttachmentReadStatus.unreadable, null);
+      AttachmentReadStatus.unreadable,
+      null,
+    );
   }
 }
 
@@ -660,6 +1120,11 @@ abstract class ChatProtocol {
     String? assistantPrompt,
     String? contextSummary,
     int? toolOutputMaxChars,
+    int? maxImageInputBytes,
+    int? maxImageUrlLength,
+    int? maxRequestBodyBytes,
+    int? maxFileInputBytes,
+    int reservedAdditionalBodyBytes = 0,
     RequestContentCache? contentCache,
   });
 

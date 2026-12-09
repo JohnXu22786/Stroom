@@ -374,7 +374,16 @@ jobs:
         if: matrix.suite == 'application-shared' || matrix.suite == 'chat-ai-ui' || matrix.suite == 'built-in-components' || matrix.suite == 'chat-taskflow-core' || matrix.suite == 'component-integrations'
         run: ln -s tests test
       - name: Run ${{ matrix.label }} tests
+        if: matrix.suite != 'chat-taskflow-core'
         run: python3 tools/ci/run_flutter_test_suite.py "${{ matrix.suite }}"
+      - name: Run Chat Core tests
+        if: matrix.suite == 'chat-taskflow-core'
+        timeout-minutes: 45
+        run: python3 tools/ci/run_flutter_test_suite.py chat-ai-core
+      - name: Run TaskFlow Core tests
+        if: matrix.suite == 'chat-taskflow-core'
+        timeout-minutes: 45
+        run: python3 tools/ci/run_flutter_test_suite.py tasks-workflow
       - name: Run userscript web HTTP adapter regressions in Chrome
         if: matrix.suite == 'component-integrations'
         run: flutter test --reporter expanded --platform chrome test/services/userscript_http_web_test.dart

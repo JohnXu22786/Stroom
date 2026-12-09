@@ -234,7 +234,7 @@ void main() {
   });
 
   test(
-    'generic file input rejects an uncompressible image over 10 MB',
+    'generic file input preserves an uncompressible image between 10 and 20 MB',
     () async {
       final image = File('${directory.path}/large.png');
       final handle = image.openSync(mode: FileMode.write);
@@ -257,24 +257,18 @@ void main() {
           ),
         ],
       );
-      await expectLater(
-        validateTaskFlow(
-          flow,
-          [FlowRunInput(text: image.path)],
-          providers: const ProviderEntriesState(),
-          assistants: [assistant],
-        ),
-        throwsA(isA<TaskFlowValidationException>().having(
-            (e) => e.message, 'uncompressible image', contains('10 MB'))),
+      await validateTaskFlow(
+        flow,
+        [FlowRunInput(text: image.path)],
+        providers: const ProviderEntriesState(),
+        assistants: [assistant],
       );
-      await expectLater(
-        prepareFlowChatMessage(
-          FlowPayload.file(fileReference: image.path, type: IOType.file),
-          'conversation',
-        ),
-        throwsA(isA<FormatException>().having(
-            (e) => e.message, 'uncompressible image', contains('10 MB'))),
+      final message = await prepareFlowChatMessage(
+        FlowPayload.file(fileReference: image.path, type: IOType.file),
+        'conversation',
       );
+      expect(message.attachments.single.fileType, 'image');
+      expect(message.attachments.single.fileSize, maxAttachmentBytes + 1);
     },
   );
 
@@ -355,19 +349,18 @@ void main() {
     final opaqueDocument = Uint8List(maxAttachmentBytes + 1);
     const documentReference = 'attachments/opaque-document';
     await WebFileStore.write(documentReference, opaqueDocument);
-    await expectLater(
-        readFlowChatWebAttachment(documentReference, mimeType: 'image/png'),
-        throwsA(isA<FormatException>().having(
-            (error) => error.message, 'document size', contains('10 MB'))));
+    final readDocument = await readFlowChatWebAttachment(
+      documentReference,
+      mimeType: 'image/png',
+    );
+    expect(readDocument, opaqueDocument);
+    await WebFileStore.delete(documentReference);
 
     final audioBytes = Uint8List(maxAttachmentBytes + 1)
       ..setRange(0, 8, [0x52, 0x49, 0x46, 0x46, 0x04, 0x00, 0x00, 0x00]);
     const audioReference = 'attachments/oversized-flow-audio.wav';
     await WebFileStore.write(audioReference, audioBytes);
-    await expectLater(
-        readFlowChatWebAttachment(audioReference),
-        throwsA(isA<FormatException>().having(
-            (error) => error.message, 'audio size', contains('10 MB'))));
+    expect(await readFlowChatWebAttachment(audioReference), audioBytes);
     await WebFileStore.delete(audioReference);
   });
 
@@ -562,17 +555,17 @@ void main() {
         'anthropic');
   });
 
-  test('oversized audio fails before being reduced to a skipped-file text',
+  test('audio attachment over 10 MB is retained for the chat request',
       () async {
     final file = File('${directory.path}/speech.wav');
     final handle = await file.open(mode: FileMode.write);
     await handle.truncate(10 * 1024 * 1024 + 1);
     await handle.close();
-    await expectLater(
-        prepareFlowChatMessage(
-            FlowPayload.file(fileReference: file.path, type: IOType.audio),
-            'conversation'),
-        throwsA(isA<Exception>()
-            .having((e) => e.toString(), 'message', contains('10 MB'))));
+    final message = await prepareFlowChatMessage(
+      FlowPayload.file(fileReference: file.path, type: IOType.audio),
+      'conversation',
+    );
+    expect(message.attachments.single.fileType, 'audio');
+    expect(message.attachments.single.fileSize, 10 * 1024 * 1024 + 1);
   });
 }
