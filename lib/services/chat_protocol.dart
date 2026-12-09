@@ -778,9 +778,9 @@ int fixedRequestTextBodyReserve(
       bytes += _jsonStringUtf8Length(section);
     }
     // Text attachment content is reserved when it is read. Also reserve its
-    // content-part keys and separators up front so many small historical text
-    // attachments cannot exceed the body cap after assembly. Binary parts
-    // reserve their own envelope through reserveAttachmentString.
+    // content-part keys and separators up front so many small text attachments
+    // cannot exceed the body cap after assembly. Binary parts reserve their
+    // own envelope through reserveAttachmentString.
     if (messageIndex != currentUserMessageIndex) {
       for (final attachment in message.attachments) {
         if (isTextAttachment(attachment)) {
@@ -864,7 +864,9 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
       }
       if (text != null) {
         final renderedText = '以下为文件 ${attachment.fileName} 的内容:\n$text';
-        final bodyBytes = _jsonStringUtf8Length(renderedText);
+        // Protect the rendered text and its JSON content-part envelope as one
+        // current-turn payload so history cannot consume either portion.
+        final bodyBytes = _jsonStringUtf8Length(renderedText) + 128;
         reservedCurrentAttachmentBodyBytes += bodyBytes
             .clamp(
               0,
