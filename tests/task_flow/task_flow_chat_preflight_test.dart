@@ -156,60 +156,49 @@ void main() {
             .having((e) => e.message, 'unsupported file', contains('PDF'))));
   });
 
-  test('first chat block rejects a non-image attachment over 10 MB', () async {
+  test('first chat block accepts a non-image attachment over 10 MB', () async {
     final audio = File('${directory.path}/long.wav');
     final handle = await audio.open(mode: FileMode.write);
     await handle.writeFrom([0x52, 0x49, 0x46, 0x46]);
     await handle.truncate(maxAttachmentBytes + 1);
     await handle.close();
-    await expectLater(
-        validateTaskFlow(
-            chatFlow(IOType.audio), [FlowRunInput(text: audio.path)],
-            providers: const ProviderEntriesState(),
-            assistants: [unboundAssistant]),
-        throwsA(isA<TaskFlowValidationException>()
-            .having((e) => e.blockIndex, 'first chat block', 0)
-            .having((e) => e.inputIndex, 'first input', 0)
-            .having((e) => e.message, 'attachment size', contains('10 MB'))));
+    await validateTaskFlow(
+      chatFlow(IOType.audio),
+      [FlowRunInput(text: audio.path)],
+      providers: const ProviderEntriesState(),
+      assistants: [unboundAssistant],
+    );
   });
 
   test(
-    'uncompressible images over 10 MB fail preflight',
+    'uncompressible images over 10 MB but below 20 MB pass preflight',
     () async {
       final image = File('${directory.path}/photo.png');
       final handle = await image.open(mode: FileMode.write);
       await handle.writeFrom([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
       await handle.truncate(maxAttachmentBytes + 1);
       await handle.close();
-      await expectLater(
-        validateTaskFlow(
-          chatFlow(IOType.image),
-          [FlowRunInput(text: image.path)],
-          providers: const ProviderEntriesState(),
-          assistants: [unboundAssistant],
-        ),
-        throwsA(isA<TaskFlowValidationException>().having(
-            (e) => e.message, 'uncompressible image', contains('10 MB'))),
+      await validateTaskFlow(
+        chatFlow(IOType.image),
+        [FlowRunInput(text: image.path)],
+        providers: const ProviderEntriesState(),
+        assistants: [unboundAssistant],
       );
     },
   );
 
-  test('generic file input also rejects a large uncompressible image',
+  test('generic file input accepts an uncompressible image under 20 MB',
       () async {
     final image = File('${directory.path}/generic-image.png');
     final handle = await image.open(mode: FileMode.write);
     await handle.writeFrom([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     await handle.truncate(maxAttachmentBytes + 1);
     await handle.close();
-    await expectLater(
-      validateTaskFlow(
-        chatFlow(IOType.file),
-        [FlowRunInput(text: image.path)],
-        providers: const ProviderEntriesState(),
-        assistants: [unboundAssistant],
-      ),
-      throwsA(isA<TaskFlowValidationException>()
-          .having((e) => e.message, 'uncompressible image', contains('10 MB'))),
+    await validateTaskFlow(
+      chatFlow(IOType.file),
+      [FlowRunInput(text: image.path)],
+      providers: const ProviderEntriesState(),
+      assistants: [unboundAssistant],
     );
   });
 

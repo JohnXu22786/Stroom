@@ -297,7 +297,7 @@ void main() {
   });
 
   test(
-      'checkpoint audio MIME survives MP4 classification and is skipped by OpenAI',
+      'checkpoint audio MIME survives MP4 classification and is rejected by OpenAI',
       () async {
     final file =
         await File('${directory.path}/recording.mp4').writeAsBytes(_mp4Header);
@@ -312,15 +312,14 @@ void main() {
     final message = await prepareFlowChatMessage(payload, 'conversation');
     expect(message.attachments.single.fileType, 'audio');
     expect(message.attachments.single.mimeType, 'audio/mp4');
-    final request =
-        await const OpenAIProtocol().buildRequest(history: [message]);
-    final parts = request.messages.single['content'] as List;
-    expect(parts.last['type'], 'text');
-    expect(parts.last['text'], contains('audio/mp4'));
-    expect(parts.last['text'], contains('不支持的音频格式'));
+    await expectLater(
+      const OpenAIProtocol().buildRequest(history: [message]),
+      throwsA(isA<FormatException>().having((error) => error.message,
+          'unsupported audio MIME', contains('audio/mp4'))),
+    );
   });
 
-  test('CatCatch converted audio MP4 is skipped by the OpenAI protocol',
+  test('CatCatch converted audio MP4 is rejected by the OpenAI protocol',
       () async {
     await ManifestDatabase.getAllAudioRecords();
     WebFileStore.disableTestMode();
@@ -371,12 +370,11 @@ void main() {
     final restored = FlowPayload.fromMap(output!.toMap());
     final message = await prepareFlowChatMessage(restored, 'conversation');
     expect(message.attachments.single.fileType, 'audio');
-    final request =
-        await const OpenAIProtocol().buildRequest(history: [message]);
-    final parts = request.messages.single['content'] as List;
-    expect(parts.single['type'], 'text');
-    expect(parts.single['text'], contains('audio/mp4'));
-    expect(parts.single['text'], contains('不支持的音频格式'));
+    await expectLater(
+      const OpenAIProtocol().buildRequest(history: [message]),
+      throwsA(isA<FormatException>().having((error) => error.message,
+          'unsupported audio MIME', contains('audio/mp4'))),
+    );
   });
 
   test(
