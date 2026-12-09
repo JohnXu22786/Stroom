@@ -51,8 +51,11 @@ part 'chat_service_params.dart';
 ///
 /// [recordInput] 为 false 时只应累计 cost，不应写入 input/output tokens
 /// （内部任务请求如压缩/标题：其输入不代表"当前上下文大小"）。
-typedef UsageEventCallback = void Function(Map<String, dynamic> usage,
-    {required bool recordInput, double? costIncrement});
+typedef UsageEventCallback = void Function(
+  Map<String, dynamic> usage, {
+  required bool recordInput,
+  double? costIncrement,
+});
 
 class _JsonByteCountSink implements Sink<List<int>> {
   int length = 0;
@@ -80,7 +83,8 @@ void _ensureRequestSize(
   int? maxBytes,
   String endpointName,
 ) {
-  if (maxBytes == null || _encodedJsonUtf8Length(requestBody) <= maxBytes) {
+  final effectiveMaxBytes = requestBodyLimitBytes(maxBytes);
+  if (_encodedJsonUtf8Length(requestBody) <= effectiveMaxBytes) {
     return;
   }
   final attachments = history
@@ -89,11 +93,13 @@ void _ensureRequestSize(
       .toList()
     ..sort((a, b) => b.fileSize.compareTo(a.fileSize));
   final largest = attachments.isEmpty ? null : attachments.first;
-  final limitMiB = (maxBytes / (1024 * 1024)).round();
+  final limitMB = (effectiveMaxBytes / 1000 / 1000).round();
+  final limitDescription =
+      maxBytes == null ? '本地 $limitMB MB 请求体安全上限' : '$limitMB MB 服务端限制';
   throw FormatException(
     largest == null
-        ? '$endpointName 请求体超过 $limitMiB MiB 服务端限制'
-        : '$endpointName 请求体超过 $limitMiB MiB 服务端限制；最大附件为 ${largest.fileName}',
+        ? '$endpointName 请求体超过$limitDescription'
+        : '$endpointName 请求体超过$limitDescription；最大附件为 ${largest.fileName}',
   );
 }
 
@@ -335,36 +341,38 @@ class ChatService {
         assistantPrompt: systemPrompt,
         contextSummary: contextSummary,
         toolOutputMaxChars: getEffectiveToolOutputMaxChars(_assistantSettings),
-        maxImageInputBytes:
-            anthropicImageInputBytesForEndpoint(_providerConfig?.host),
+        maxImageInputBytes: anthropicImageInputBytesForEndpoint(
+          _providerConfig?.host,
+        ),
         maxImageUrlLength: _protocol.name == 'responses'
             ? openAiResponsesImageUrlMaxLengthForEndpoint(_providerConfig?.host)
             : null,
         maxRequestBodyBytes: requestLimit,
+        maxFileInputBytes: openAiFileInputBytesForEndpoint(
+          _providerConfig?.host,
+        ),
       );
-      if (requestLimit != null) {
-        final body = _protocol.name == 'responses'
-            ? {
-                'model': _modelConfig?.modelId,
-                'input': req.messages,
-                if (req.system != null) 'instructions': req.system,
-                if (maxTokens != null) 'max_output_tokens': maxTokens,
-                'stream': true,
-              }
-            : {
-                'model': _modelConfig?.modelId,
-                'messages': req.messages,
-                if (req.system != null) 'system': req.system,
-                if (maxTokens != null) 'max_tokens': maxTokens,
-                'stream': true,
-              };
-        _ensureRequestSize(
-          body,
-          history,
-          requestLimit,
-          _protocol.name == 'anthropic' ? 'Anthropic' : 'OpenAI',
-        );
-      }
+      final body = _protocol.name == 'responses'
+          ? {
+              'model': _modelConfig?.modelId,
+              'input': req.messages,
+              if (req.system != null) 'instructions': req.system,
+              if (maxTokens != null) 'max_output_tokens': maxTokens,
+              'stream': true,
+            }
+          : {
+              'model': _modelConfig?.modelId,
+              'messages': req.messages,
+              if (req.system != null) 'system': req.system,
+              if (maxTokens != null) 'max_tokens': maxTokens,
+              'stream': true,
+            };
+      _ensureRequestSize(
+        body,
+        history,
+        requestLimit,
+        _protocol.name == 'anthropic' ? 'Anthropic' : 'OpenAI',
+      );
       if (token.isCancelled) return '';
 
       final chunks = <String>[];
@@ -527,7 +535,8 @@ class ChatService {
 
   /// @visibleForTesting
   static Map<String, dynamic> stripOmittedForTest(
-          Map<String, dynamic> params) =>
+    Map<String, dynamic> params,
+  ) =>
       _stripOmitted(params);
 
   /// @visibleForTesting — type marker for the omitted sentinel (for `isA`).
@@ -610,11 +619,7 @@ class ChatService {
     String source = 'model',
   }) {
     try {
-      setNestedParam(
-        result,
-        rp.paramName,
-        parseReasoningValue(value, rp.type),
-      );
+      setNestedParam(result, rp.paramName, parseReasoningValue(value, rp.type));
     } on FormatException catch (e) {
       debugPrint(
         '[ChatService] Skipping $source reasoning param "${rp.paramName}" '

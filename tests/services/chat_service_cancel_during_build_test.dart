@@ -41,33 +41,34 @@ void main() {
     );
 
     test(
-      'sendStreamWithTools does not start a cancelled build after a replacement starts',
-      () async {
-        final protocol = _DelayedFirstBuildProtocol();
-        final provider = _CountingProvider();
-        final service = ChatService(
-          provider: provider,
-          modelConfig: _modelConfig,
-          protocol: protocol,
-        );
+        'sendStreamWithTools does not start a cancelled build after a replacement starts',
+        () async {
+      final protocol = _DelayedFirstBuildProtocol();
+      final provider = _CountingProvider();
+      final service = ChatService(
+        provider: provider,
+        modelConfig: _modelConfig,
+        protocol: protocol,
+      );
 
-        final cancelledStream =
-            service.sendStreamWithTools('cancelled', history: []);
-        final cancelledDone = cancelledStream.drain<void>();
-        await protocol.firstBuildStarted.future;
+      final cancelledStream = service.sendStreamWithTools(
+        'cancelled',
+        history: [],
+      );
+      final cancelledDone = cancelledStream.drain<void>();
+      await protocol.firstBuildStarted.future;
 
-        service.cancel();
-        final replacementDone = service
-            .sendStreamWithTools('replacement', history: []).drain<void>();
-        await provider.firstCall.future;
+      service.cancel();
+      final replacementDone =
+          service.sendStreamWithTools('replacement', history: []).drain<void>();
+      await provider.firstCall.future;
 
-        protocol.firstBuild.complete(_request);
-        await cancelledDone;
-        await replacementDone;
+      protocol.firstBuild.complete(_request);
+      await cancelledDone;
+      await replacementDone;
 
-        expect(provider.callCount, 1);
-      },
-    );
+      expect(provider.callCount, 1);
+    });
 
     test(
       'sendPrompt does not start a request when canceled during protocol build',
@@ -116,6 +117,8 @@ class _DelayedFirstBuildProtocol implements ChatProtocol {
     int? maxImageInputBytes,
     int? maxImageUrlLength,
     int? maxRequestBodyBytes,
+    int? maxFileInputBytes,
+    int reservedAdditionalBodyBytes = 0,
     RequestContentCache? contentCache,
   }) {
     _buildCount++;

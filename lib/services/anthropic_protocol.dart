@@ -33,10 +33,45 @@ class AnthropicProtocol implements ChatProtocol {
     int? maxImageInputBytes,
     int? maxImageUrlLength,
     int? maxRequestBodyBytes,
+    int? maxFileInputBytes,
+    int reservedAdditionalBodyBytes = 0,
     RequestContentCache? contentCache,
   }) async {
     final result = <Map<String, dynamic>>[];
-    final attachmentBudget = RequestAttachmentBudget(maxRequestBodyBytes);
+    final currentUserMessageIndex = latestUserMessageIndex(history);
+    final currentFileInputs = await preloadCurrentMessageFileInputs(
+      history,
+      currentUserMessageIndex,
+      maxUnconfiguredFileInputBytes,
+      maxRequestBodyBytes,
+      currentMessageText: currentUserMessageIndex < 0
+          ? null
+          : contentCache?.contentFor(history[currentUserMessageIndex]) ??
+              history[currentUserMessageIndex].content,
+      reservedFixedBodyBytes: fixedRequestTextBodyReserve(
+        history,
+        currentUserMessageIndex: currentUserMessageIndex,
+        assistantPrompt: assistantPrompt,
+        contextSummary: contextSummary,
+        toolOutputMaxChars: toolOutputMaxChars,
+        additionalBodyBytes: reservedAdditionalBodyBytes,
+        contentCache: contentCache,
+      ),
+      maxImageInputBytes: maxImageInputBytes,
+      includeAttachment: (attachment) =>
+          (attachment.fileType == 'image' &&
+              isSupportedImageAttachmentMimeType(attachment.mimeType)) ||
+          _isPdfAttachment(attachment) ||
+          (isTextAttachment(attachment) &&
+              attachment.fileType != 'file' &&
+              attachment.fileType != 'document'),
+    );
+    final attachmentBudget = RequestAttachmentBudget(maxRequestBodyBytes)
+      ..reserveCurrentBytes(
+        currentFileInputs.reservedBodyBytes,
+        currentPayloadBytes:
+            currentFileInputs.reservedCurrentAttachmentBodyBytes,
+      );
     String? system;
     if (assistantPrompt != null && assistantPrompt.trim().isNotEmpty) {
       system = assistantPrompt;
@@ -48,7 +83,10 @@ class AnthropicProtocol implements ChatProtocol {
       system = system == null ? summaryBlock : '$system\n\n$summaryBlock';
     }
 
-    for (final msg in history) {
+    for (var messageIndex = 0; messageIndex < history.length; messageIndex++) {
+      final msg = history[messageIndex];
+      final isCurrentUserMessage = messageIndex == currentUserMessageIndex;
+      if (isCurrentUserMessage) attachmentBudget.allowCurrentBytes();
       final messageContent = contentCache?.contentFor(msg) ?? msg.content;
       final toolCalls = msg.toolCalls;
       final hasToolCalls = toolCalls != null && toolCalls.isNotEmpty;
@@ -76,7 +114,15 @@ class AnthropicProtocol implements ChatProtocol {
           }
           final att = attachmentForMessagePart(msg, part);
           if (att == null) {
-            throw FormatException('附件 ${part.attachmentName ?? ''} 不存在');
+            final fileName = part.attachmentName ?? '';
+            if (isCurrentUserMessage) {
+              throw FormatException('附件 $fileName 不存在');
+            }
+            parts.add({
+              'type': 'text',
+              'text': unavailableAttachmentPlaceholder(fileName),
+            });
+            continue;
           }
           // Anthropic image blocks are valid only in user messages. Keep useful
           // history for assistant-generated images as text without sending an
@@ -88,34 +134,91 @@ class AnthropicProtocol implements ChatProtocol {
             });
             continue;
           }
+          // Historical non-PDF documents are placeholders and should not
+          // consume read or request capacity. Current unsupported files remain
+          // explicit errors before any binary materialization.
+          if ((att.fileType == 'file' || att.fileType == 'document') &&
+              !_isPdfAttachment(att)) {
+            if (isCurrentUserMessage) {
+              throw FormatException('Anthropic 格式不支持文件附件 ${att.fileName}');
+            }
+            parts.add({
+              'type': 'text',
+              'text': unavailableAttachmentPlaceholder(att.fileName),
+            });
+            continue;
+          }
+          if (att.fileType == 'image' &&
+              !isSupportedImageAttachmentMimeType(att.mimeType)) {
+            if (isCurrentUserMessage) {
+              throw FormatException(
+                'Anthropic 不支持图片附件 ${att.fileName} 的格式 ${att.mimeType}',
+              );
+            }
+            parts.add({
+              'type': 'text',
+              'text': unavailableAttachmentPlaceholder(att.fileName),
+            });
+            continue;
+          }
           // 'file' 是旧数据的遗留分类（composer 现只产出
           // image/audio/video/document）：按 document 处理保持兼容。
           if (att.fileType == 'image' ||
               att.fileType == 'file' ||
               att.fileType == 'document') {
             // ── 图片 / 文档（PDF 等）: 官方 image/document 块 ──
-            final outcome = await readAttachmentBase64(
-              att,
-              maxAllowedBytes: att.fileType == 'image'
-                  ? maxImageInputBytes
-                  : attachmentBudget.maxRawBytes,
-            );
+            final outcome = att.fileType == 'image'
+                ? currentFileInputs.imageOutcomes[att] ??
+                    await readAttachmentBase64(
+                      att,
+                      maxAllowedBytes: maxImageInputBytes,
+                    )
+                : await readAttachmentBase64(
+                    att,
+                    maxAllowedBytes: localAttachmentReadLimit(
+                      attachmentBudget.maxRawBytes,
+                    ),
+                  );
             switch (outcome.status) {
               case AttachmentReadStatus.tooLarge:
-                throw FormatException(
-                  att.fileType == 'image'
-                      ? '附件 ${att.fileName} 超过 Anthropic 单图限制'
-                      : '附件 ${att.fileName} 超过 Anthropic 服务端请求体限制',
-                );
+                if (isCurrentUserMessage) {
+                  throw FormatException(
+                    att.fileType == 'image'
+                        ? '附件 ${att.fileName} 超过 Anthropic 单图限制'
+                        : '附件 ${att.fileName} 超过 Anthropic 服务端请求体限制',
+                  );
+                }
+                parts.add({
+                  'type': 'text',
+                  'text': unavailableAttachmentPlaceholder(att.fileName),
+                });
+                continue;
               case AttachmentReadStatus.unreadable:
-                throw FormatException('附件 ${att.fileName} 无法读取');
+                if (isCurrentUserMessage) {
+                  throw FormatException('附件 ${att.fileName} 无法读取');
+                }
+                parts.add({
+                  'type': 'text',
+                  'text': unavailableAttachmentPlaceholder(att.fileName),
+                });
+                continue;
               case AttachmentReadStatus.ok:
                 break;
             }
-            if (!attachmentBudget.reserveBase64(outcome.base64!)) {
-              throw FormatException(
-                '附件 ${att.fileName} 超过 Anthropic 服务端请求体限制',
-              );
+            if (!attachmentBudget.reserveBase64(
+              outcome.base64!,
+              fileName: att.fileType == 'image' ? null : att.fileName,
+            )) {
+              if (isCurrentUserMessage) {
+                throw FormatException(
+                  '附件 ${att.fileName} 超过 Anthropic 服务端请求体限制',
+                );
+              }
+              parts.add({
+                'type': 'text',
+                'text': unavailableAttachmentPlaceholder(att.fileName),
+              });
+              continue;
             }
             if (att.fileType == 'image') {
               final mediaType = outcome.mimeType ?? att.mimeType;
@@ -127,9 +230,16 @@ class AnthropicProtocol implements ChatProtocol {
                 'image/gif',
                 'image/webp',
               }.contains(normalizedMediaType)) {
-                throw FormatException(
-                  'Anthropic 不支持图片附件 ${att.fileName} 的格式 $mediaType',
-                );
+                if (isCurrentUserMessage) {
+                  throw FormatException(
+                    'Anthropic 不支持图片附件 ${att.fileName} 的格式 $mediaType',
+                  );
+                }
+                parts.add({
+                  'type': 'text',
+                  'text': unavailableAttachmentPlaceholder(att.fileName),
+                });
+                continue;
               }
               parts.add({
                 'type': 'image',
@@ -156,12 +266,25 @@ class AnthropicProtocol implements ChatProtocol {
                 'title': att.fileName,
               });
             } else {
-              throw FormatException('Anthropic 格式不支持文件附件 ${att.fileName}');
+              if (isCurrentUserMessage) {
+                throw FormatException('Anthropic 格式不支持文件附件 ${att.fileName}');
+              }
+              parts.add({
+                'type': 'text',
+                'text': unavailableAttachmentPlaceholder(att.fileName),
+              });
             }
           } else if (att.fileType == 'audio' || att.fileType == 'video') {
             // ── Anthropic Messages API 官方不支持音频/视频输入 ──
-            throw FormatException(
-                'Anthropic 格式不支持${att.fileType}附件 ${att.fileName}');
+            if (isCurrentUserMessage) {
+              throw FormatException(
+                'Anthropic 格式不支持${att.fileType}附件 ${att.fileName}',
+              );
+            }
+            parts.add({
+              'type': 'text',
+              'text': unavailableAttachmentPlaceholder(att.fileName),
+            });
           } else {
             // ── 文本类文件：读取内容 ──
             if (isTextAttachment(att)) {
@@ -171,40 +294,72 @@ class AnthropicProtocol implements ChatProtocol {
                   att.fileName,
                   att.storagePath,
                   att.fileSize,
-                  maxBytes: attachmentBudget.maxTextBytes,
+                  maxBytes: minNonNull(
+                    attachmentBudget.maxTextBytes,
+                    maxAttachmentSourceBytes,
+                  ),
                 );
               } on AttachmentTooLargeException {
-                throw FormatException(
-                  '文本附件 ${att.fileName} 超过 Anthropic 服务端请求体限制',
-                );
-              }
-              if (textContent != null) {
-                final fileText = '以下为文件 ${att.fileName} 的内容:\n$textContent';
-                if (!attachmentBudget.reserveJsonString(fileText)) {
+                if (isCurrentUserMessage) {
                   throw FormatException(
-                    '附件 ${att.fileName} 超过 Anthropic 服务端请求体限制',
+                    '文本附件 ${att.fileName} 超过 Anthropic 服务端请求体限制',
                   );
                 }
                 parts.add({
                   'type': 'text',
-                  'text': fileText,
+                  'text': unavailableAttachmentPlaceholder(att.fileName),
                 });
+                continue;
+              }
+              if (textContent != null) {
+                final fileText = '以下为文件 ${att.fileName} 的内容:\n$textContent';
+                if (!attachmentBudget.reserveJsonString(fileText)) {
+                  if (isCurrentUserMessage) {
+                    throw FormatException(
+                      '附件 ${att.fileName} 超过 Anthropic 服务端请求体限制',
+                    );
+                  }
+                  parts.add({
+                    'type': 'text',
+                    'text': unavailableAttachmentPlaceholder(att.fileName),
+                  });
+                  continue;
+                }
+                parts.add({'type': 'text', 'text': fileText});
               } else {
-                throw FormatException('文本附件 ${att.fileName} 无法读取或不是有效 UTF-8');
+                if (isCurrentUserMessage) {
+                  throw FormatException('文本附件 ${att.fileName} 无法读取或不是有效 UTF-8');
+                }
+                parts.add({
+                  'type': 'text',
+                  'text': unavailableAttachmentPlaceholder(att.fileName),
+                });
               }
             } else {
               // 非文本且非 image/audio/video 分类的（如 application/octet-stream）：
               // 仅 PDF 可走 document 块（官方白名单），其余降级占位。
               final outcome = await readAttachmentBase64(
                 att,
-                maxAllowedBytes: attachmentBudget.maxRawBytes,
+                maxAllowedBytes: localAttachmentReadLimit(
+                  attachmentBudget.maxRawBytes,
+                ),
               );
               if (outcome.status == AttachmentReadStatus.ok &&
                   _isPdfAttachment(att)) {
-                if (!attachmentBudget.reserveBase64(outcome.base64!)) {
-                  throw FormatException(
-                    '附件 ${att.fileName} 超过 Anthropic 服务端请求体限制',
-                  );
+                if (!attachmentBudget.reserveBase64(
+                  outcome.base64!,
+                  fileName: att.fileName,
+                )) {
+                  if (isCurrentUserMessage) {
+                    throw FormatException(
+                      '附件 ${att.fileName} 超过 Anthropic 服务端请求体限制',
+                    );
+                  }
+                  parts.add({
+                    'type': 'text',
+                    'text': unavailableAttachmentPlaceholder(att.fileName),
+                  });
+                  continue;
                 }
                 parts.add({
                   'type': 'document',
@@ -217,11 +372,23 @@ class AnthropicProtocol implements ChatProtocol {
                   'title': att.fileName,
                 });
               } else if (outcome.status == AttachmentReadStatus.tooLarge) {
-                throw FormatException(
-                  '附件 ${att.fileName} 超过 Anthropic 服务端请求体限制',
-                );
+                if (isCurrentUserMessage) {
+                  throw FormatException(
+                    '附件 ${att.fileName} 超过 Anthropic 服务端请求体限制',
+                  );
+                }
+                parts.add({
+                  'type': 'text',
+                  'text': unavailableAttachmentPlaceholder(att.fileName),
+                });
               } else {
-                throw FormatException('附件 ${att.fileName} 无法读取或类型不支持');
+                if (isCurrentUserMessage) {
+                  throw FormatException('附件 ${att.fileName} 无法读取或类型不支持');
+                }
+                parts.add({
+                  'type': 'text',
+                  'text': unavailableAttachmentPlaceholder(att.fileName),
+                });
               }
             }
           }
@@ -261,8 +428,10 @@ class AnthropicProtocol implements ChatProtocol {
             {
               'type': 'tool_result',
               'tool_use_id': tc.id,
-              'content':
-                  rebuildToolResultText(tc, maxChars: toolOutputMaxChars),
+              'content': rebuildToolResultText(
+                tc,
+                maxChars: toolOutputMaxChars,
+              ),
             },
         ],
       });
@@ -340,8 +509,10 @@ class AnthropicProtocol implements ChatProtocol {
               'type': 'tool_result',
               'tool_use_id': r.toolCallId,
               // 发送给模型时渲染截断（存储完整；上限由助手设置决定）
-              'content':
-                  truncateToolOutput(r.result, maxChars: toolOutputMaxChars),
+              'content': truncateToolOutput(
+                r.result,
+                maxChars: toolOutputMaxChars,
+              ),
             },
         ],
       },

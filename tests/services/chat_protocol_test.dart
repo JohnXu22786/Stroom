@@ -43,39 +43,854 @@ class _FakePathProviderPlatform extends PathProviderPlatform {
 // 4. normalizeToolCall / effectiveEndpointType
 
 void main() {
+  group('current attachment pre-reservation', () {
+    test('fixed body reservation includes each attachment part envelope', () {
+      final attachments = List.generate(
+        5,
+        (index) => Attachment(
+          fileName: 'history-$index.txt',
+          mimeType: 'text/plain',
+          fileType: 'file',
+          hash: 'history-$index',
+          storagePath: '/unused',
+          fileSize: 1,
+        ),
+      );
+      final withoutAttachments = fixedRequestTextBodyReserve([
+        ChatMessage(role: 'user', content: 'later turn'),
+      ]);
+      final withAttachments = fixedRequestTextBodyReserve([
+        ChatMessage(
+          role: 'user',
+          content: 'later turn',
+          attachments: attachments,
+        ),
+      ]);
+
+      expect(
+          withAttachments - withoutAttachments, greaterThanOrEqualTo(5 * 128));
+    });
+
+    test(
+      'Anthropic reserves supported PDFs but ignores unsupported binaries',
+      () async {
+        Attachment attachment(String name, int size) => Attachment(
+              fileName: name,
+              mimeType: 'application/octet-stream',
+              fileType: 'file',
+              hash: name,
+              storagePath: '/unused',
+              fileSize: size,
+              base64Data: base64Encode(Uint8List(size)),
+            );
+        final pdf = attachment('history.pdf', 1024 * 1024);
+        final unsupported = attachment('current.docx', 2 * 1024 * 1024);
+        final message = ChatMessage(
+          role: 'user',
+          content: '',
+          attachments: [pdf, unsupported],
+        );
+        final reserved = await preloadCurrentMessageFileInputs(
+          [message],
+          0,
+          10 * 1024 * 1024,
+          20 * 1024 * 1024,
+          includeAttachment: (att) =>
+              att.fileType == 'image' ||
+              att.fileName.toLowerCase().endsWith('.pdf'),
+        );
+        expect(reserved.reservedBytes, 1024 * 1024);
+        expect(reserved.reservedBodyBytes, lessThan(2 * 1024 * 1024));
+      },
+    );
+  });
+
+  group('provider attachment limits', () {
+    test('uses only documented endpoint caps', () {
+      expect(
+        anthropicRequestBodyBytesForEndpoint('api.anthropic.com'),
+        maxAnthropicRequestBodyBytes,
+      );
+      expect(
+        anthropicRequestBodyBytesForEndpoint(
+          'bedrock-runtime.us-east-1.amazonaws.com',
+        ),
+        20 * 1000 * 1000,
+      );
+      expect(
+        anthropicRequestBodyBytesForEndpoint(
+          'bedrock-runtime-fips.us-gov-west-1.amazonaws.com',
+        ),
+        20 * 1000 * 1000,
+      );
+      expect(
+        anthropicImageInputBytesForEndpoint('bedrock-mantle.us-east-1.api.aws'),
+        3750000,
+      );
+      expect(
+        anthropicRequestBodyBytesForEndpoint(
+          'us-east5-aiplatform.googleapis.com',
+        ),
+        30 * 1000 * 1000,
+      );
+      expect(
+        anthropicRequestBodyBytesForEndpoint(
+          'aiplatform.googleapis.com.attacker.example',
+        ),
+        isNull,
+      );
+      expect(
+        anthropicImageInputBytesForEndpoint(
+          'aiplatform.googleapis.com.attacker.example',
+        ),
+        isNull,
+      );
+      expect(
+        anthropicRequestBodyBytesForEndpoint('claude.googleapis.com'),
+        32 * 1000 * 1000,
+      );
+      expect(
+        anthropicRequestBodyBytesForEndpoint(
+          'aws-external-anthropic.us-west-2.api.aws',
+        ),
+        32 * 1000 * 1000,
+      );
+      expect(
+        anthropicRequestBodyBytesForEndpoint('resource.services.ai.azure.com'),
+        32 * 1000 * 1000,
+      );
+      expect(
+        anthropicRequestBodyBytesForEndpoint('custom.proxy.amazonaws.com'),
+        isNull,
+      );
+      expect(
+        anthropicImageInputBytesForEndpoint('custom.proxy.amazonaws.com'),
+        isNull,
+      );
+      expect(
+        openAiRequestBodyBytesForEndpoint('api.openai.com'),
+        512 * 1000 * 1000,
+      );
+      expect(
+        openAiFileInputBytesForEndpoint('api.openai.com'),
+        50 * 1000 * 1000,
+      );
+      expect(openAiFileInputBytesForEndpoint('openrouter.ai'), isNull);
+      expect(RequestAttachmentBudget(null).maxRawBytes, 60 * 1000 * 1000);
+      expect(requestBodyLimitBytes(null), maxUnconfiguredRequestBodyBytes);
+      expect(localAttachmentReadLimit(60 * 1000 * 1000), 50 * 1000 * 1000);
+      expect(localAttachmentReadLimit(128 * 1000 * 1000), 50 * 1000 * 1000);
+    });
+  });
+
   group('OpenAIProtocol.buildRequest', () {
-    test('omits assistant history images while retaining a text placeholder',
-        () async {
-      final attachment = Attachment(
-        fileName: 'generated.png',
-        mimeType: 'image/png',
-        fileType: 'image',
-        hash: 'assistant-image',
-        storagePath: '/nonexistent',
-        fileSize: 100,
-      )..base64Data = 'cGhvdG8=';
-      final req = await OpenAIProtocol().buildRequest(
+    test(
+      'current text exhaustion leaves no budget for current attachments',
+      () async {
+        final png = img.encodePng(
+          img.Image(width: 8, height: 8, numChannels: 3),
+        );
+        final image = Attachment(
+          fileName: 'current.png',
+          mimeType: 'image/png',
+          fileType: 'image',
+          hash: 'current-image-over-budget',
+          storagePath: '/unused',
+          fileSize: png.length,
+          base64Data: base64Encode(png),
+        );
+        await expectLater(
+          OpenAIProtocol().buildRequest(
+            history: [
+              ChatMessage(
+                role: 'user',
+                content: 'x' * 900,
+                attachments: [image],
+              ),
+            ],
+            maxRequestBodyBytes: 800,
+          ),
+          throwsFormatException,
+        );
+      },
+    );
+
+    test(
+      'unsupported current audio is rejected without reading its file',
+      () async {
+        var reads = 0;
+        AttachmentStorage.readFileBoundedOverrideForTesting =
+            (path, {required maxBytes}) async {
+          reads++;
+          return Uint8List.fromList([1, 2, 3]);
+        };
+        try {
+          final audio = Attachment(
+            fileName: 'current.ogg',
+            mimeType: 'audio/ogg',
+            fileType: 'audio',
+            hash: 'unsupported-current-audio',
+            storagePath: '/unused',
+            fileSize: 3,
+          );
+          await expectLater(
+            OpenAIProtocol().buildRequest(
+              history: [
+                ChatMessage(role: 'user', content: '', attachments: [audio]),
+              ],
+            ),
+            throwsFormatException,
+          );
+          expect(reads, 0);
+        } finally {
+          AttachmentStorage.readFileBoundedOverrideForTesting = null;
+        }
+      },
+    );
+
+    test(
+      'unsupported current image is rejected without reading its file',
+      () async {
+        var reads = 0;
+        AttachmentStorage.readFileBoundedOverrideForTesting =
+            (path, {required maxBytes}) async {
+          reads++;
+          return Uint8List.fromList([1, 2, 3]);
+        };
+        try {
+          final image = Attachment(
+            fileName: 'current.tiff',
+            mimeType: 'image/tiff',
+            fileType: 'image',
+            hash: 'unsupported-current-image',
+            storagePath: '/unused',
+            fileSize: 3,
+          );
+          await expectLater(
+            OpenAIProtocol().buildRequest(
+              history: [
+                ChatMessage(role: 'user', content: '', attachments: [image]),
+              ],
+            ),
+            throwsFormatException,
+          );
+          expect(reads, 0);
+        } finally {
+          AttachmentStorage.readFileBoundedOverrideForTesting = null;
+        }
+      },
+    );
+
+    test(
+      'reuses the preloaded current image payload during assembly',
+      () async {
+        final png = img.encodePng(
+          img.Image(width: 8, height: 8, numChannels: 3),
+        );
+        var reads = 0;
+        AttachmentStorage.readFileBoundedOverrideForTesting =
+            (path, {required maxBytes}) async {
+          reads++;
+          return png;
+        };
+        try {
+          final image = Attachment(
+            fileName: 'current.png',
+            mimeType: 'image/png',
+            fileType: 'image',
+            hash: 'current-image-read-once',
+            storagePath: '/unused',
+            fileSize: png.length,
+          );
+          final request = await OpenAIProtocol().buildRequest(
+            history: [
+              ChatMessage(role: 'user', content: '', attachments: [image]),
+            ],
+          );
+          expect(reads, 1);
+          expect(
+            ((request.messages.single['content'] as List).single
+                as Map)['type'],
+            'image_url',
+          );
+        } finally {
+          AttachmentStorage.readFileBoundedOverrideForTesting = null;
+        }
+      },
+    );
+
+    test(
+      'current image preloading stops when aggregate body capacity is spent',
+      () async {
+        final png = img.encodePng(
+          img.Image(width: 8, height: 8, numChannels: 3),
+        );
+        var reads = 0;
+        AttachmentStorage.readFileBoundedOverrideForTesting =
+            (path, {required maxBytes}) async {
+          reads++;
+          return png;
+        };
+        try {
+          Attachment image(String name) => Attachment(
+                fileName: name,
+                mimeType: 'image/png',
+                fileType: 'image',
+                hash: name,
+                storagePath: '/unused',
+                fileSize: png.length,
+              );
+          await expectLater(
+            OpenAIProtocol().buildRequest(
+              history: [
+                ChatMessage(
+                  role: 'user',
+                  content: '',
+                  attachments: [image('one.png'), image('two.png')],
+                ),
+              ],
+              maxRequestBodyBytes: 550,
+            ),
+            throwsFormatException,
+          );
+          expect(reads, 1);
+        } finally {
+          AttachmentStorage.readFileBoundedOverrideForTesting = null;
+        }
+      },
+    );
+
+    test('reserves historical filenames with the file payload', () async {
+      final oldName = 'old-${'n' * 120}.pdf';
+      final oldFile = Attachment(
+        fileName: oldName,
+        mimeType: 'application/pdf',
+        fileType: 'file',
+        hash: 'long-name-openai',
+        storagePath: '/unused',
+        fileSize: 50,
+        base64Data: base64Encode(Uint8List(50)),
+      );
+      final currentText = 'x' * 650;
+      final request = await OpenAIProtocol().buildRequest(
         history: [
+          ChatMessage(role: 'user', content: '', attachments: [oldFile]),
+          ChatMessage(role: 'user', content: currentText),
+        ],
+        maxRequestBodyBytes: 980,
+      );
+      final body = jsonEncode(request.messages);
+      expect(body, contains(unavailableAttachmentPlaceholder(oldName)));
+      expect(utf8.encode(body).length, lessThanOrEqualTo(980));
+    });
+
+    test('historical attachment cannot crowd out a previous tool result',
+        () async {
+      final oldFile = Attachment(
+        fileName: 'old.pdf',
+        mimeType: 'application/pdf',
+        fileType: 'file',
+        hash: 'old-file-with-tool-result',
+        storagePath: '/unused',
+        fileSize: 200,
+        base64Data: base64Encode(Uint8List(200)),
+      );
+      final request = await OpenAIProtocol().buildRequest(
+        history: [
+          ChatMessage(role: 'user', content: '', attachments: [oldFile]),
           ChatMessage(
             role: 'assistant',
-            content: 'Here is the image.',
-            attachments: [attachment],
+            content: '',
+            toolCalls: [
+              ToolCallData(
+                id: 'tool-1',
+                name: 'lookup',
+                arguments: const {},
+                status: ToolCallStatus.completed,
+                result: 'r' * 500,
+              ),
+            ],
+          ),
+          ChatMessage(role: 'user', content: 'follow up'),
+        ],
+        maxRequestBodyBytes: 900,
+      );
+      final body = jsonEncode(request.messages);
+      expect(body, contains(unavailableAttachmentPlaceholder('old.pdf')));
+      expect(body, contains('r' * 500));
+      expect(utf8.encode(body).length, lessThanOrEqualTo(900));
+    });
+
+    test('fixed request reservation uses the rendered truncated tool result',
+        () async {
+      final oldFile = Attachment(
+        fileName: 'old.pdf',
+        mimeType: 'application/pdf',
+        fileType: 'file',
+        hash: 'old-file-with-truncated-tool-result',
+        storagePath: '/unused',
+        fileSize: 200,
+        base64Data: base64Encode(Uint8List(200)),
+      );
+      final request = await OpenAIProtocol().buildRequest(
+        history: [
+          ChatMessage(role: 'user', content: '', attachments: [oldFile]),
+          ChatMessage(
+            role: 'assistant',
+            content: '',
+            toolCalls: [
+              ToolCallData(
+                id: 'tool-1',
+                name: 'lookup',
+                arguments: const {},
+                status: ToolCallStatus.completed,
+                result: 'r' * 1000,
+              ),
+            ],
+          ),
+          ChatMessage(role: 'user', content: 'follow up'),
+        ],
+        maxRequestBodyBytes: 1500,
+        toolOutputMaxChars: 20,
+      );
+      final body = jsonEncode(request.messages);
+      expect(body, contains('"type":"file"'));
+      expect(
+        body,
+        contains(kToolOutputTruncatedSuffix.replaceAll('\n', r'\n')),
+      );
+      expect(body, isNot(contains('r' * 1000)));
+      expect(utf8.encode(body).length, lessThanOrEqualTo(1500));
+    });
+
+    test('fixed request reservation accounts for tool definitions', () async {
+      final oldFile = Attachment(
+        fileName: 'old.pdf',
+        mimeType: 'application/pdf',
+        fileType: 'file',
+        hash: 'old-file-with-tool-definitions',
+        storagePath: '/unused',
+        fileSize: 100,
+        base64Data: base64Encode(Uint8List(100)),
+      );
+      final request = await OpenAIProtocol().buildRequest(
+        history: [
+          ChatMessage(role: 'user', content: '', attachments: [oldFile]),
+          ChatMessage(role: 'user', content: 'follow up'),
+        ],
+        maxRequestBodyBytes: 700,
+        reservedAdditionalBodyBytes: 400,
+      );
+      final body = jsonEncode(request.messages);
+      expect(body, contains(unavailableAttachmentPlaceholder('old.pdf')));
+      expect(utf8.encode(body).length, lessThanOrEqualTo(700));
+    });
+
+    test(
+      'preserves current text by replacing an older file when over budget',
+      () async {
+        final oldFile = Attachment(
+          fileName: 'old.pdf',
+          mimeType: 'application/pdf',
+          fileType: 'file',
+          hash: 'old',
+          storagePath: '/unused',
+          fileSize: 100,
+          base64Data: base64Encode(Uint8List(100)),
+        );
+        final currentText = 'x' * 650;
+        final request = await OpenAIProtocol().buildRequest(
+          history: [
+            ChatMessage(role: 'user', content: '', attachments: [oldFile]),
+            ChatMessage(role: 'user', content: currentText),
+          ],
+          maxRequestBodyBytes: 800,
+        );
+        final body = jsonEncode(request.messages);
+        expect(body, contains(currentText));
+        expect(body, contains(unavailableAttachmentPlaceholder('old.pdf')));
+        expect(utf8.encode(body).length, lessThanOrEqualTo(800));
+      },
+    );
+    test('enforces the aggregate OpenAI file input limit', () async {
+      Attachment attachment(String name) => Attachment(
+            fileName: name,
+            mimeType: 'application/pdf',
+            fileType: 'file',
+            hash: name,
+            storagePath: '/unused',
+            fileSize: 6,
+            base64Data: base64Encode(Uint8List(6)),
+          );
+      await expectLater(
+        OpenAIProtocol().buildRequest(
+          history: [
+            ChatMessage(
+              role: 'user',
+              content: '',
+              attachments: [attachment('a.pdf'), attachment('b.pdf')],
+            ),
+          ],
+          maxFileInputBytes: 10,
+        ),
+        throwsFormatException,
+      );
+    });
+
+    test(
+      'does not charge omitted historical files to the file budget',
+      () async {
+        final oldFile = Attachment(
+          fileName: 'old.pdf',
+          mimeType: 'application/${'x' * 100}',
+          fileType: 'file',
+          hash: 'old',
+          storagePath: '/unused',
+          fileSize: 20,
+          base64Data: base64Encode(Uint8List(20)),
+        );
+        final currentFile = Attachment(
+          fileName: 'current.pdf',
+          mimeType: 'application/pdf',
+          fileType: 'file',
+          hash: 'current',
+          storagePath: '/unused',
+          fileSize: 25,
+          base64Data: base64Encode(Uint8List(25)),
+        );
+        final request = await OpenAIProtocol().buildRequest(
+          history: [
+            ChatMessage(role: 'user', content: '', attachments: [oldFile]),
+            ChatMessage(role: 'assistant', content: 'Earlier'),
+            ChatMessage(role: 'user', content: '', attachments: [currentFile]),
+          ],
+          maxRequestBodyBytes: 500,
+          maxFileInputBytes: 50,
+        );
+        expect(
+          (request.messages.first['content'] as List).cast<Map>().first['text'],
+          contains('old.pdf'),
+        );
+        expect(
+          (request.messages.last['content'] as List).cast<Map>().single['type'],
+          'file',
+        );
+      },
+    );
+
+    test(
+      'reserves aggregate file capacity for the current OpenAI turn',
+      () async {
+        Attachment file(String name, int size) => Attachment(
+              fileName: name,
+              mimeType: 'application/pdf',
+              fileType: 'file',
+              hash: name,
+              storagePath: '/unused',
+              fileSize: size,
+              base64Data: base64Encode(Uint8List(size)),
+            );
+        final request = await OpenAIProtocol().buildRequest(
+          history: [
+            ChatMessage(
+              role: 'user',
+              content: '',
+              attachments: [file('old.pdf', 49)],
+            ),
+            ChatMessage(role: 'assistant', content: 'Earlier'),
+            ChatMessage(
+              role: 'user',
+              content: '',
+              attachments: [
+                Attachment(
+                  fileName: 'current.pdf',
+                  mimeType: 'application/pdf',
+                  fileType: 'file',
+                  hash: 'current',
+                  storagePath: '/unused',
+                  fileSize: 0,
+                  base64Data: base64Encode(Uint8List(2)),
+                ),
+              ],
+            ),
+          ],
+          maxFileInputBytes: 50,
+        );
+        expect(
+          (request.messages.first['content'] as List).cast<Map>().first['text'],
+          contains('old.pdf'),
+        );
+        expect(
+          (request.messages.last['content'] as List).cast<Map>().single['type'],
+          'file',
+        );
+      },
+    );
+
+    test(
+      'reserves request-body capacity for the current OpenAI attachment',
+      () async {
+        Attachment file(String name, int size) => Attachment(
+              fileName: name,
+              mimeType: 'application/pdf',
+              fileType: 'file',
+              hash: name,
+              storagePath: '/unused',
+              fileSize: size,
+              base64Data: base64Encode(Uint8List(size)),
+            );
+        final request = await OpenAIProtocol().buildRequest(
+          history: [
+            ChatMessage(
+              role: 'user',
+              content: '',
+              attachments: [file('old.pdf', 90)],
+            ),
+            ChatMessage(role: 'assistant', content: 'Earlier'),
+            ChatMessage(
+              role: 'user',
+              content: '',
+              attachments: [file('current.pdf', 25)],
+            ),
+          ],
+          maxRequestBodyBytes: 500,
+          maxFileInputBytes: 200,
+        );
+        expect(
+          (request.messages.first['content'] as List).cast<Map>().first['text'],
+          contains('old.pdf'),
+        );
+        expect(
+          (request.messages.last['content'] as List).cast<Map>().single['type'],
+          'file',
+        );
+      },
+    );
+
+    test(
+      'caps configured-endpoint text reads at the local memory budget',
+      () async {
+        addTearDown(
+          () => AttachmentStorage.readFileBoundedOverrideForTesting = null,
+        );
+        int? requestedMaxBytes;
+        AttachmentStorage.readFileBoundedOverrideForTesting =
+            (storagePath, {required maxBytes}) async {
+          requestedMaxBytes = maxBytes;
+          return Uint8List.fromList(utf8.encode('small text'));
+        };
+        final request = await OpenAIProtocol().buildRequest(
+          history: [
+            ChatMessage(
+              role: 'user',
+              content: '',
+              attachments: [
+                Attachment(
+                  fileName: 'notes.txt',
+                  mimeType: 'text/plain',
+                  fileType: 'document',
+                  hash: 'notes',
+                  storagePath: '/unused',
+                  fileSize: 1,
+                ),
+              ],
+            ),
+          ],
+          maxRequestBodyBytes: 512 * 1000 * 1000,
+        );
+        expect(requestedMaxBytes, maxUnconfiguredAttachmentBytes);
+        expect(
+          (request.messages.single['content'] as List)
+              .cast<Map>()
+              .single['text'],
+          contains('small text'),
+        );
+      },
+    );
+
+    test(
+      'reserves JSON-escaped current text before historical attachments',
+      () async {
+        addTearDown(
+          () => AttachmentStorage.readFileBoundedOverrideForTesting = null,
+        );
+        const escapedText = 'quotes "" and slashes \\\\ plus newline\n';
+        AttachmentStorage.readFileBoundedOverrideForTesting = (
+          storagePath, {
+          required maxBytes,
+        }) async =>
+            Uint8List.fromList(utf8.encode(escapedText));
+        final oldFile = Attachment(
+          fileName: 'old.pdf',
+          mimeType: 'application/pdf',
+          fileType: 'file',
+          hash: 'old-json-budget',
+          storagePath: '/unused',
+          fileSize: 24,
+          base64Data: base64Encode(Uint8List(24)),
+        );
+        final currentText = Attachment(
+          fileName: 'notes.txt',
+          mimeType: 'text/plain',
+          fileType: 'document',
+          hash: 'current-json-budget',
+          storagePath: '/unused',
+          fileSize: 0,
+        );
+        final request = await OpenAIProtocol().buildRequest(
+          history: [
+            ChatMessage(role: 'user', content: '', attachments: [oldFile]),
+            ChatMessage(role: 'assistant', content: 'Earlier'),
+            ChatMessage(role: 'user', content: '', attachments: [currentText]),
+          ],
+          maxRequestBodyBytes: 370,
+          maxFileInputBytes: 100,
+        );
+        expect(
+          (request.messages.first['content'] as List).cast<Map>().first['text'],
+          contains('old.pdf'),
+        );
+        expect(
+          (request.messages.last['content'] as List).cast<Map>().single['text'],
+          contains(escapedText),
+        );
+      },
+    );
+
+    test(
+      'keeps follow-up usable when a historical attachment is missing',
+      () async {
+        addTearDown(() => AttachmentStorage.readFileOverrideForTesting = null);
+        AttachmentStorage.readFileOverrideForTesting = (_) async => null;
+        final missing = Attachment(
+          fileName: 'old.pdf',
+          mimeType: 'application/pdf',
+          fileType: 'document',
+          hash: 'missing-old',
+          storagePath: '/missing/old.pdf',
+          fileSize: 100,
+        );
+        final request = await OpenAIProtocol().buildRequest(
+          history: [
+            ChatMessage(
+              role: 'user',
+              content: 'Old turn',
+              attachments: [missing],
+            ),
+            ChatMessage(role: 'assistant', content: 'Earlier answer'),
+            ChatMessage(role: 'user', content: 'Follow-up'),
+          ],
+        );
+        expect(
+          (request.messages.first['content'] as List).cast<Map>().any(
+                (part) =>
+                    (part['text'] as String?)?.contains('old.pdf') == true,
+              ),
+          isTrue,
+        );
+        expect(request.messages.last['content'], 'Follow-up');
+      },
+    );
+
+    test('still fails when the current OpenAI attachment is missing', () async {
+      addTearDown(() => AttachmentStorage.readFileOverrideForTesting = null);
+      AttachmentStorage.readFileOverrideForTesting = (_) async => null;
+      final missing = Attachment(
+        fileName: 'new.pdf',
+        mimeType: 'application/pdf',
+        fileType: 'document',
+        hash: 'missing-new',
+        storagePath: '/missing/new.pdf',
+        fileSize: 100,
+      );
+      await expectLater(
+        OpenAIProtocol().buildRequest(
+          history: [
+            ChatMessage(
+              role: 'user',
+              content: 'Current',
+              attachments: [missing],
+            ),
+          ],
+        ),
+        throwsFormatException,
+      );
+    });
+
+    test('preserves interleaved text and attachment order', () async {
+      final image = Attachment(
+        id: 'ordered-image',
+        fileName: 'image.png',
+        mimeType: 'image/png',
+        fileType: 'image',
+        hash: 'ordered-image',
+        storagePath: '/unused',
+        fileSize: 3,
+        base64Data: base64Encode([1, 2, 3]),
+      );
+      final request = await OpenAIProtocol().buildRequest(
+        history: [
+          ChatMessage(
+            role: 'user',
+            content: 'beforeafter',
+            attachments: [image],
+            orderedParts: const [
+              ChatMessagePart.text('before'),
+              ChatMessagePart.attachment(
+                attachmentId: 'ordered-image',
+                attachmentName: 'image.png',
+              ),
+              ChatMessagePart.text('after'),
+            ],
           ),
         ],
       );
-
-      final content = req.messages.single['content'] as List;
-      expect(
-        content.where((part) => (part as Map)['type'] == 'image_url'),
-        isEmpty,
-      );
-      expect(
-        content.cast<Map>().any((part) =>
-            part['type'] == 'text' &&
-            (part['text'] as String).contains('generated.png')),
-        isTrue,
-      );
+      final parts = request.messages.single['content'] as List;
+      expect(parts.map((part) => (part as Map)['type']), [
+        'text',
+        'image_url',
+        'text',
+      ]);
+      expect((parts.first as Map)['text'], 'before');
+      expect((parts.last as Map)['text'], 'after');
     });
+
+    test(
+      'omits assistant history images while retaining a text placeholder',
+      () async {
+        final attachment = Attachment(
+          fileName: 'generated.png',
+          mimeType: 'image/png',
+          fileType: 'image',
+          hash: 'assistant-image',
+          storagePath: '/nonexistent',
+          fileSize: 100,
+        )..base64Data = 'cGhvdG8=';
+        final req = await OpenAIProtocol().buildRequest(
+          history: [
+            ChatMessage(
+              role: 'assistant',
+              content: 'Here is the image.',
+              attachments: [attachment],
+            ),
+          ],
+        );
+
+        final content = req.messages.single['content'] as List;
+        expect(
+          content.where((part) => (part as Map)['type'] == 'image_url'),
+          isEmpty,
+        );
+        expect(
+          content.cast<Map>().any(
+                (part) =>
+                    part['type'] == 'text' &&
+                    (part['text'] as String).contains('generated.png'),
+              ),
+          isTrue,
+        );
+      },
+    );
 
     test('only emits image data URIs for supported image MIME types', () async {
       const supportedMimeTypes = {
@@ -83,39 +898,49 @@ void main() {
         'image/jpeg',
         'image/gif',
         'image/webp',
-        'image/bmp',
       };
       const unsupportedMimeTypes = {
+        'image/bmp',
         'image/tiff',
         'image/avif',
         'image/unknown',
         'application/octet-stream',
       };
-      final attachments = [
-        for (final mimeType in [...supportedMimeTypes, ...unsupportedMimeTypes])
-          Attachment(
-            fileName: '$mimeType.bin',
-            mimeType: mimeType,
-            fileType: 'image',
-            hash: mimeType,
-            storagePath: '/unused',
-            fileSize: 1,
-            base64Data: base64Encode([0x01]),
-          ),
-      ];
+      final attachmentsFor = (Iterable<String> mimeTypes) => [
+            for (final mimeType in mimeTypes)
+              Attachment(
+                fileName: '$mimeType.bin',
+                mimeType: mimeType,
+                fileType: 'image',
+                hash: mimeType,
+                storagePath: '/unused',
+                fileSize: 1,
+                base64Data: base64Encode([0x01]),
+              ),
+          ];
 
       final req = await OpenAIProtocol().buildRequest(
         history: [
           ChatMessage(
-              role: 'user', content: 'Inspect', attachments: attachments),
+            role: 'user',
+            content: 'Earlier',
+            attachments: attachmentsFor(unsupportedMimeTypes),
+          ),
+          ChatMessage(role: 'assistant', content: 'Earlier answer'),
+          ChatMessage(
+            role: 'user',
+            content: 'Inspect',
+            attachments: attachmentsFor(supportedMimeTypes),
+          ),
         ],
       );
-      final parts = req.messages.single['content'] as List;
+      final historyParts = req.messages.first['content'] as List;
+      final parts = req.messages.last['content'] as List;
       final imageParts = parts
           .where((part) => (part as Map)['type'] == 'image_url')
           .cast<Map>()
           .toList();
-      final skippedParts = parts
+      final skippedParts = historyParts
           .where((part) => (part as Map)['type'] == 'text')
           .cast<Map>()
           .skip(1)
@@ -135,8 +960,9 @@ void main() {
       expect(skippedParts, hasLength(unsupportedMimeTypes.length));
       for (final mimeType in unsupportedMimeTypes) {
         expect(
-          skippedParts
-              .any((part) => (part['text'] as String).contains(mimeType)),
+          skippedParts.any(
+            (part) => (part['text'] as String).contains(mimeType),
+          ),
           isTrue,
           reason: 'Unsupported MIME type should be explained: $mimeType',
         );
@@ -167,7 +993,7 @@ void main() {
       expect(req.messages, hasLength(1));
     });
 
-    test('文档附件实际存储内容超限时跳过（即使元数据仍在限制内）', () async {
+    test('不应用旧的通用附件大小限制', () async {
       final tmpRoot = Directory.systemTemp.createTempSync(
         'stroom_openai_raw_attachment_',
       );
@@ -193,18 +1019,14 @@ void main() {
           ],
         );
         final parts = req.messages.single['content'] as List;
-        expect(parts.where((part) => (part as Map)['type'] == 'file'), isEmpty);
-        expect(
-          parts.cast<Map>().single['text'],
-          contains('[文件过大已跳过: document.pdf]'),
-        );
+        expect(parts.cast<Map>().single['type'], 'file');
       } finally {
         PathProviderPlatform.instance = previousPathProvider;
         tmpRoot.deleteSync(recursive: true);
       }
     });
 
-    test('文档附件内联 base64 实际内容超限时不生成文件块', () async {
+    test('不应用旧的通用附件大小限制到内联文档', () async {
       final oversizedBytes = Uint8List(maxAttachmentBytes + 1);
       final attachment = Attachment(
         fileName: 'inline.pdf',
@@ -220,11 +1042,7 @@ void main() {
         ],
       );
       final parts = req.messages.single['content'] as List;
-      expect(parts.where((part) => (part as Map)['type'] == 'file'), isEmpty);
-      expect(
-        parts.cast<Map>().single['text'],
-        contains('[文件过大已跳过: inline.pdf]'),
-      );
+      expect(parts.cast<Map>().single['type'], 'file');
     });
 
     test('超长损坏的内联缓存回退到可读的文档文件', () async {
@@ -315,6 +1133,192 @@ void main() {
   });
 
   group('AnthropicProtocol.buildRequest', () {
+    test(
+      'preserves current text by replacing an older document when over budget',
+      () async {
+        final oldFile = Attachment(
+          fileName: 'old.pdf',
+          mimeType: 'application/pdf',
+          fileType: 'file',
+          hash: 'old',
+          storagePath: '/unused',
+          fileSize: 100,
+          base64Data: base64Encode(Uint8List(100)),
+        );
+        final currentText = 'x' * 500;
+        final request = await AnthropicProtocol().buildRequest(
+          history: [
+            ChatMessage(role: 'user', content: '', attachments: [oldFile]),
+            ChatMessage(role: 'user', content: currentText),
+          ],
+          maxRequestBodyBytes: 800,
+        );
+        final body = jsonEncode({'messages': request.messages});
+        expect(body, contains(currentText));
+        expect(body, contains(unavailableAttachmentPlaceholder('old.pdf')));
+        expect(utf8.encode(body).length, lessThanOrEqualTo(680));
+      },
+    );
+    test('reserves historical PDF titles with the document payload', () async {
+      final oldName = 'old-${'n' * 120}.pdf';
+      final oldFile = Attachment(
+        fileName: oldName,
+        mimeType: 'application/pdf',
+        fileType: 'file',
+        hash: 'long-name-anthropic',
+        storagePath: '/unused',
+        fileSize: 50,
+        base64Data: base64Encode(Uint8List(50)),
+      );
+      final request = await AnthropicProtocol().buildRequest(
+        history: [
+          ChatMessage(role: 'user', content: '', attachments: [oldFile]),
+          ChatMessage(role: 'user', content: 'x' * 650),
+        ],
+        maxRequestBodyBytes: 979,
+      );
+      final body = jsonEncode({'messages': request.messages});
+      expect(body, contains(unavailableAttachmentPlaceholder(oldName)));
+      expect(utf8.encode(body).length, lessThanOrEqualTo(979));
+    });
+
+    test(
+      'unsupported historical binaries do not crowd out a historical PDF',
+      () async {
+        Attachment binary(String name, int size) => Attachment(
+              fileName: name,
+              mimeType: 'application/octet-stream',
+              fileType: 'file',
+              hash: name,
+              storagePath: '/unused',
+              fileSize: size,
+              base64Data: base64Encode(Uint8List(size)),
+            );
+        final request = await AnthropicProtocol().buildRequest(
+          history: [
+            ChatMessage(
+              role: 'user',
+              content: '',
+              attachments: [binary('old.docx', 120)],
+            ),
+            ChatMessage(
+              role: 'user',
+              content: '',
+              attachments: [binary('old.pdf', 30)],
+            ),
+            ChatMessage(role: 'user', content: 'continue'),
+          ],
+          maxRequestBodyBytes: 350,
+        );
+        final body = jsonEncode(request.messages);
+        expect(body, contains(unavailableAttachmentPlaceholder('old.docx')));
+        expect(body, contains('old.pdf'));
+        expect(body, contains('"type":"document"'));
+      },
+    );
+
+    test(
+      'reserves request-body capacity for the current Anthropic attachment',
+      () async {
+        Attachment file(String name, int size) => Attachment(
+              fileName: name,
+              mimeType: 'application/pdf',
+              fileType: 'document',
+              hash: name,
+              storagePath: '/unused',
+              fileSize: size,
+              base64Data: base64Encode(Uint8List(size)),
+            );
+        final request = await const AnthropicProtocol().buildRequest(
+          history: [
+            ChatMessage(
+              role: 'user',
+              content: '',
+              attachments: [file('old.pdf', 90)],
+            ),
+            ChatMessage(role: 'assistant', content: 'Earlier'),
+            ChatMessage(
+              role: 'user',
+              content: '',
+              attachments: [file('current.pdf', 25)],
+            ),
+          ],
+          maxRequestBodyBytes: 500,
+        );
+        expect(
+          (request.messages.first['content'] as List).cast<Map>().first['text'],
+          contains('old.pdf'),
+        );
+        expect(
+          (request.messages.last['content'] as List).cast<Map>().single['type'],
+          'document',
+        );
+      },
+    );
+
+    test(
+      'keeps follow-up usable when a historical attachment is missing',
+      () async {
+        addTearDown(() => AttachmentStorage.readFileOverrideForTesting = null);
+        AttachmentStorage.readFileOverrideForTesting = (_) async => null;
+        final missing = Attachment(
+          fileName: 'old.pdf',
+          mimeType: 'application/pdf',
+          fileType: 'document',
+          hash: 'missing-old-anthropic',
+          storagePath: '/missing/old.pdf',
+          fileSize: 100,
+        );
+        final request = await const AnthropicProtocol().buildRequest(
+          history: [
+            ChatMessage(
+              role: 'user',
+              content: 'Old turn',
+              attachments: [missing],
+            ),
+            ChatMessage(role: 'assistant', content: 'Earlier answer'),
+            ChatMessage(role: 'user', content: 'Follow-up'),
+          ],
+        );
+        expect(
+          (request.messages.first['content'] as List).cast<Map>().any(
+                (part) =>
+                    (part['text'] as String?)?.contains('old.pdf') == true,
+              ),
+          isTrue,
+        );
+        expect(request.messages.last['content'], 'Follow-up');
+      },
+    );
+
+    test(
+      'still fails when the current Anthropic attachment is missing',
+      () async {
+        addTearDown(() => AttachmentStorage.readFileOverrideForTesting = null);
+        AttachmentStorage.readFileOverrideForTesting = (_) async => null;
+        final missing = Attachment(
+          fileName: 'new.pdf',
+          mimeType: 'application/pdf',
+          fileType: 'document',
+          hash: 'missing-new-anthropic',
+          storagePath: '/missing/new.pdf',
+          fileSize: 100,
+        );
+        await expectLater(
+          const AnthropicProtocol().buildRequest(
+            history: [
+              ChatMessage(
+                role: 'user',
+                content: 'Current',
+                attachments: [missing],
+              ),
+            ],
+          ),
+          throwsFormatException,
+        );
+      },
+    );
+
     test('system 走顶层字段，历史保持 role/content 字符串', () async {
       final req = await AnthropicProtocol().buildRequest(
         history: [
@@ -349,11 +1353,7 @@ void main() {
       )..base64Data = 'cGhvdG8=';
       final req = await AnthropicProtocol().buildRequest(
         history: [
-          ChatMessage(
-            role: 'user',
-            content: '看图',
-            attachments: [att],
-          ),
+          ChatMessage(role: 'user', content: '看图', attachments: [att]),
         ],
       );
       final content = req.messages[0]['content'] as List;
@@ -391,35 +1391,34 @@ void main() {
       final content = req.messages.single['content'] as List;
       expect(content, hasLength(2));
       expect(content.first, {'type': 'text', 'text': 'Here is the image.'});
-      expect(content.last, {
-        'type': 'text',
-        'text': contains('generated.png'),
-      });
+      expect(content.last, {'type': 'text', 'text': contains('generated.png')});
       expect(
-          content.where((part) => (part as Map)['type'] == 'image'), isEmpty);
+        content.where((part) => (part as Map)['type'] == 'image'),
+        isEmpty,
+      );
     });
 
-    test('音频/视频附件在 Anthropic 下为占位文本', () async {
-      final audio = Attachment(
-        fileName: 'a.mp3',
-        mimeType: 'audio/mpeg',
-        fileType: 'audio',
-        hash: 'h',
-        storagePath: '/nonexistent',
-        fileSize: 100,
-      )..base64Data = 'YXVkaW8=';
-      final req = await AnthropicProtocol().buildRequest(
-        history: [
-          ChatMessage(role: 'user', content: '', attachments: [audio])
-        ],
-      );
-      final content = req.messages[0]['content'] as List;
-      expect(content, hasLength(1));
-      expect(
-        (content[0] as Map)['text'],
-        contains('Anthropic 格式下不支持'),
-      );
-    });
+    test(
+      'Anthropic unsupported current audio attachment reports an error',
+      () async {
+        final audio = Attachment(
+          fileName: 'a.mp3',
+          mimeType: 'audio/mpeg',
+          fileType: 'audio',
+          hash: 'h',
+          storagePath: '/nonexistent',
+          fileSize: 100,
+        )..base64Data = 'YXVkaW8=';
+        await expectLater(
+          AnthropicProtocol().buildRequest(
+            history: [
+              ChatMessage(role: 'user', content: '', attachments: [audio]),
+            ],
+          ),
+          throwsFormatException,
+        );
+      },
+    );
   });
 
   group('toolDefsToJson', () {
@@ -429,7 +1428,7 @@ void main() {
       parameters: {
         'type': 'object',
         'properties': {
-          'city': {'type': 'string'}
+          'city': {'type': 'string'},
         },
       },
     );
@@ -445,7 +1444,7 @@ void main() {
             'parameters': {
               'type': 'object',
               'properties': {
-                'city': {'type': 'string'}
+                'city': {'type': 'string'},
               },
             },
           },
@@ -462,7 +1461,7 @@ void main() {
           'input_schema': {
             'type': 'object',
             'properties': {
-              'city': {'type': 'string'}
+              'city': {'type': 'string'},
             },
           },
         },
@@ -486,25 +1485,27 @@ void main() {
       ),
     ];
 
-    test('OpenAI：单条 assistant 消息含 tool_calls + content + reasoning_content',
-        () {
-      final msgs = OpenAIProtocol().buildAssistantChainMessage(
-        content: '我来查一下',
-        toolCalls: calls,
-        roundReasoning: '思考中',
-      );
-      expect(msgs, hasLength(1));
-      final m = msgs[0];
-      expect(m['role'], 'assistant');
-      expect(m['content'], '我来查一下');
-      expect(m['reasoning_content'], '思考中');
-      final tcs = m['tool_calls'] as List;
-      expect(tcs, hasLength(1));
-      expect((tcs[0] as Map)['function'], {
-        'name': 'get_weather',
-        'arguments': '{"city":"Hangzhou"}',
-      });
-    });
+    test(
+      'OpenAI：单条 assistant 消息含 tool_calls + content + reasoning_content',
+      () {
+        final msgs = OpenAIProtocol().buildAssistantChainMessage(
+          content: '我来查一下',
+          toolCalls: calls,
+          roundReasoning: '思考中',
+        );
+        expect(msgs, hasLength(1));
+        final m = msgs[0];
+        expect(m['role'], 'assistant');
+        expect(m['content'], '我来查一下');
+        expect(m['reasoning_content'], '思考中');
+        final tcs = m['tool_calls'] as List;
+        expect(tcs, hasLength(1));
+        expect((tcs[0] as Map)['function'], {
+          'name': 'get_weather',
+          'arguments': '{"city":"Hangzhou"}',
+        });
+      },
+    );
 
     test('Anthropic：无签名时省略 thinking 块（官方要求签名才可续接）', () {
       final msgs = AnthropicProtocol().buildAssistantChainMessage(
@@ -549,9 +1550,7 @@ void main() {
   });
 
   group('buildToolResultMessages', () {
-    const results = [
-      ToolCallResult(toolCallId: 'call_1', result: '24°C'),
-    ];
+    const results = [ToolCallResult(toolCallId: 'call_1', result: '24°C')];
 
     test('OpenAI：N 条 tool 角色消息，紧跟在 assistant 后', () {
       final msgs = OpenAIProtocol().buildToolResultMessages(results);
@@ -583,18 +1582,16 @@ void main() {
     test('toolOutputMaxChars 参数控制实时工具循环的渲染截断', () {
       final big = ToolCallResult(toolCallId: 'call_big', result: 'x' * 6000);
       // OpenAI：截断至 1000 字符 + 后缀
-      final openAi = OpenAIProtocol().buildToolResultMessages(
-        [big],
-        toolOutputMaxChars: 1000,
-      );
+      final openAi = OpenAIProtocol().buildToolResultMessages([
+        big,
+      ], toolOutputMaxChars: 1000);
       final openAiContent = openAi.single['content'] as String;
       expect(openAiContent, startsWith('x' * 1000));
       expect(openAiContent, contains('[已截断]'));
       // Anthropic：同样受参数控制
-      final anthropic = AnthropicProtocol().buildToolResultMessages(
-        [big],
-        toolOutputMaxChars: 1000,
-      );
+      final anthropic = AnthropicProtocol().buildToolResultMessages([
+        big,
+      ], toolOutputMaxChars: 1000);
       final blocks = (anthropic.single['content'] as List).cast<Map>();
       final blockContent = blocks.single['content'] as String;
       expect(blockContent, startsWith('x' * 1000));
@@ -603,8 +1600,9 @@ void main() {
 
     test('toolOutputMaxChars<=0 关闭截断：完整发送', () {
       final big = ToolCallResult(toolCallId: 'call_big', result: 'x' * 6000);
-      final msgs = OpenAIProtocol()
-          .buildToolResultMessages([big], toolOutputMaxChars: 0);
+      final msgs = OpenAIProtocol().buildToolResultMessages([
+        big,
+      ], toolOutputMaxChars: 0);
       expect(msgs.single['content'], 'x' * 6000);
     });
   });
@@ -690,13 +1688,11 @@ void main() {
   });
 
   group('历史工具链重建（跨轮次保留工具调用与结果）', () {
-    ChatMessage assistantWithTools(List<ToolCallData> tools,
-        {String content = '查了一下'}) {
-      return ChatMessage(
-        role: 'assistant',
-        content: content,
-        toolCalls: tools,
-      );
+    ChatMessage assistantWithTools(
+      List<ToolCallData> tools, {
+      String content = '查了一下',
+    }) {
+      return ChatMessage(role: 'assistant', content: content, toolCalls: tools);
     }
 
     test('OpenAI：assistant(tool_calls) 紧跟 tool 结果消息', () async {
@@ -917,18 +1913,16 @@ void main() {
     test('OpenAI 重建时保留 reasoning_content（DeepSeek 兼容）', () async {
       final req = await OpenAIProtocol().buildRequest(
         history: [
-          assistantWithTools(
-            [
-              const ToolCallData(
-                id: 'call_1',
-                name: 't',
-                arguments: {},
-                status: ToolCallStatus.completed,
-                result: 'ok',
-              ),
-            ],
-            content: '回答',
-          ).copyWith(reasoningContent: '思考过程'),
+          assistantWithTools([
+            const ToolCallData(
+              id: 'call_1',
+              name: 't',
+              arguments: {},
+              status: ToolCallStatus.completed,
+              result: 'ok',
+            ),
+          ], content: '回答')
+              .copyWith(reasoningContent: '思考过程'),
         ],
       );
       expect(req.messages[0]['reasoning_content'], '思考过程');
@@ -947,67 +1941,132 @@ void main() {
   // readAttachmentBase64 —— 超限图片自动压缩（用户已选择就必须发送）
   // ═════════════════════════════════════════════════════════════════════
   group('readAttachmentBase64 bounded non-image reads', () {
-    test('stale oversized metadata allows a small persisted document',
-        () async {
-      final tmpRoot = Directory.systemTemp.createTempSync(
-        'stroom_openai_stale_attachment_',
+    test('bounds image source reads before compression', () async {
+      addTearDown(
+        () => AttachmentStorage.readFileBoundedOverrideForTesting = null,
       );
-      final previousPathProvider = PathProviderPlatform.instance;
-      PathProviderPlatform.instance = _FakePathProviderPlatform(tmpRoot.path);
-      try {
-        final bytes = Uint8List.fromList([1, 2, 3]);
-        final storagePath = await AttachmentStorage.saveFile(
-          'stale.pdf',
-          bytes,
-        );
-        final att = Attachment(
-          fileName: 'stale.pdf',
-          mimeType: 'application/pdf',
-          fileType: 'document',
-          hash: 'stale-hash',
-          storagePath: storagePath,
-          fileSize: maxAttachmentBytes + 1,
-        );
-
-        final outcome = await readAttachmentBase64(att);
-
-        expect(outcome.status, AttachmentReadStatus.ok);
-        expect(base64Decode(outcome.base64!), bytes);
-      } finally {
-        PathProviderPlatform.instance = previousPathProvider;
-        tmpRoot.deleteSync(recursive: true);
-      }
-    });
-
-    test('actual oversized persisted bytes use the bounded read result',
-        () async {
       int? requestedMaxBytes;
-      AttachmentStorage.readFileBoundedOverrideForTesting = (
-        storagePath, {
-        required maxBytes,
-      }) async {
+      AttachmentStorage.readFileBoundedOverrideForTesting =
+          (storagePath, {required maxBytes}) async {
         requestedMaxBytes = maxBytes;
         throw AttachmentTooLargeException(maxBytes!);
       };
-      try {
-        final att = Attachment(
-          fileName: 'oversized.mp4',
-          mimeType: 'video/mp4',
-          fileType: 'video',
-          hash: 'oversized-hash',
-          storagePath: 'attachments/oversized.mp4',
-          fileSize: 0,
-        );
+      final attachment = Attachment(
+        fileName: 'huge.png',
+        mimeType: 'image/png',
+        fileType: 'image',
+        hash: 'huge-image',
+        storagePath: '/large/huge.png',
+        fileSize: 0,
+      );
 
-        final outcome = await readAttachmentBase64(att);
+      final outcome = await readAttachmentBase64(
+        attachment,
+        maxAllowedBytes: 20,
+      );
 
-        expect(requestedMaxBytes, maxAttachmentBytes);
-        expect(outcome.status, AttachmentReadStatus.tooLarge);
-        expect(outcome.base64, isNull);
-      } finally {
-        AttachmentStorage.readFileBoundedOverrideForTesting = null;
-      }
+      expect(requestedMaxBytes, maxUnconfiguredAttachmentBytes);
+      expect(outcome.status, AttachmentReadStatus.tooLarge);
     });
+
+    test(
+      'caps known-provider non-image reads at the local source limit',
+      () async {
+        addTearDown(
+          () => AttachmentStorage.readFileBoundedOverrideForTesting = null,
+        );
+        int? requestedMaxBytes;
+        AttachmentStorage.readFileBoundedOverrideForTesting =
+            (storagePath, {required maxBytes}) async {
+          requestedMaxBytes = maxBytes;
+          return Uint8List.fromList([1, 2, 3]);
+        };
+        final audio = Attachment(
+          fileName: 'long-audio.wav',
+          mimeType: 'audio/wav',
+          fileType: 'audio',
+          hash: 'large-audio',
+          storagePath: '/large/audio.wav',
+          fileSize: 512 * 1000 * 1000,
+        );
+        final outcome = await readAttachmentBase64(
+          audio,
+          maxAllowedBytes: 512 * 1000 * 1000,
+        );
+        expect(outcome.status, AttachmentReadStatus.ok);
+        expect(requestedMaxBytes, maxAttachmentSourceBytes);
+      },
+    );
+
+    test(
+      'stale oversized metadata allows a small persisted document',
+      () async {
+        final tmpRoot = Directory.systemTemp.createTempSync(
+          'stroom_openai_stale_attachment_',
+        );
+        final previousPathProvider = PathProviderPlatform.instance;
+        PathProviderPlatform.instance = _FakePathProviderPlatform(tmpRoot.path);
+        try {
+          final bytes = Uint8List.fromList([1, 2, 3]);
+          final storagePath = await AttachmentStorage.saveFile(
+            'stale.pdf',
+            bytes,
+          );
+          final att = Attachment(
+            fileName: 'stale.pdf',
+            mimeType: 'application/pdf',
+            fileType: 'document',
+            hash: 'stale-hash',
+            storagePath: storagePath,
+            fileSize: maxAttachmentBytes + 1,
+          );
+
+          final outcome = await readAttachmentBase64(
+            att,
+            maxAllowedBytes: maxAttachmentBytes,
+          );
+
+          expect(outcome.status, AttachmentReadStatus.ok);
+          expect(base64Decode(outcome.base64!), bytes);
+        } finally {
+          PathProviderPlatform.instance = previousPathProvider;
+          tmpRoot.deleteSync(recursive: true);
+        }
+      },
+    );
+
+    test(
+      'actual oversized persisted bytes use the bounded read result',
+      () async {
+        int? requestedMaxBytes;
+        AttachmentStorage.readFileBoundedOverrideForTesting =
+            (storagePath, {required maxBytes}) async {
+          requestedMaxBytes = maxBytes;
+          throw AttachmentTooLargeException(maxBytes!);
+        };
+        try {
+          final att = Attachment(
+            fileName: 'oversized.mp4',
+            mimeType: 'video/mp4',
+            fileType: 'video',
+            hash: 'oversized-hash',
+            storagePath: 'attachments/oversized.mp4',
+            fileSize: 0,
+          );
+
+          final outcome = await readAttachmentBase64(
+            att,
+            maxAllowedBytes: maxAttachmentBytes,
+          );
+
+          expect(requestedMaxBytes, maxAttachmentBytes);
+          expect(outcome.status, AttachmentReadStatus.tooLarge);
+          expect(outcome.base64, isNull);
+        } finally {
+          AttachmentStorage.readFileBoundedOverrideForTesting = null;
+        }
+      },
+    );
   });
 
   group('readAttachmentBase64 图片超限自动压缩', () {
@@ -1023,17 +2082,24 @@ void main() {
         final d = (dx * dx + dy * dy) / (1600 * 1200);
         p
           ..r = (128 + 50 * (d % 1) + rng.nextInt(18)).round().clamp(0, 255)
-          ..g =
-              (100 + 80 * (p.x / 1600) + rng.nextInt(18)).round().clamp(0, 255)
-          ..b =
-              (150 + 60 * (p.y / 1200) + rng.nextInt(18)).round().clamp(0, 255);
+          ..g = (100 + 80 * (p.x / 1600) + rng.nextInt(18)).round().clamp(
+                0,
+                255,
+              )
+          ..b = (150 + 60 * (p.y / 1200) + rng.nextInt(18)).round().clamp(
+                0,
+                255,
+              );
       }
       bigPng = img.encodePng(im, level: 6);
     });
 
     test('超限图片压缩后返回 ok，且带格式覆盖（PNG→JPEG）', () async {
-      expect(bigPng.length, greaterThan(2 * 1024 * 1024),
-          reason: '夹具 PNG 应显著大于测试上限');
+      expect(
+        bigPng.length,
+        greaterThan(2 * 1024 * 1024),
+        reason: '夹具 PNG 应显著大于测试上限',
+      );
       const maxBytes = 1024 * 1024;
       final att = Attachment(
         fileName: 'photo.png',
@@ -1055,6 +2121,53 @@ void main() {
       expect(outcome.mimeType, 'image/jpeg');
       expect(img.decodeImage(payload), isNotNull);
     });
+
+    test(
+      'current image reserves compressed payload size so history remains',
+      () async {
+        final oldFile = Attachment(
+          fileName: 'old.pdf',
+          mimeType: 'application/pdf',
+          fileType: 'file',
+          hash: 'old-image-budget',
+          storagePath: '/unused',
+          fileSize: 10 * 1000,
+          base64Data: base64Encode(Uint8List(10 * 1000)),
+        );
+        final currentImage = Attachment(
+          fileName: 'current.png',
+          mimeType: 'image/png',
+          fileType: 'image',
+          hash: 'current-image-budget',
+          storagePath: '/unused',
+          fileSize: bigPng.length,
+          base64Data: base64Encode(bigPng),
+        );
+        final request = await OpenAIProtocol().buildRequest(
+          history: [
+            ChatMessage(role: 'user', content: '', attachments: [oldFile]),
+            ChatMessage(role: 'assistant', content: 'Earlier'),
+            ChatMessage(role: 'user', content: '', attachments: [currentImage]),
+          ],
+          maxRequestBodyBytes: 4 * 1000 * 1000,
+          maxFileInputBytes: 50 * 1000 * 1000,
+        );
+        expect(
+          (request.messages.first['content'] as List)
+              .cast<Map>()
+              .single['type'],
+          'file',
+        );
+        expect(
+          (request.messages.last['content'] as List).cast<Map>().single['type'],
+          'image_url',
+        );
+        expect(
+          currentImage.base64Data!.length,
+          lessThan(base64Encode(bigPng).length),
+        );
+      },
+    );
 
     test('未超限图片原样返回（字节不变，格式按魔数检测）', () async {
       final tinyPng = img.encodePng(
@@ -1087,7 +2200,10 @@ void main() {
         fileSize: 0,
       )..base64Data = base64Encode(fakeAudio);
 
-      final outcome = await readAttachmentBase64(att);
+      final outcome = await readAttachmentBase64(
+        att,
+        maxAllowedBytes: maxAttachmentBytes,
+      );
 
       expect(outcome.status, AttachmentReadStatus.tooLarge);
       expect(outcome.base64, isNull);
@@ -1106,7 +2222,10 @@ void main() {
         fileSize: garbage.length,
       )..base64Data = base64Encode(garbage);
 
-      final outcome = await readAttachmentBase64(att);
+      final outcome = await readAttachmentBase64(
+        att,
+        maxAllowedBytes: maxAttachmentBytes,
+      );
 
       expect(outcome.status, AttachmentReadStatus.tooLarge);
       expect(outcome.base64, isNull);
@@ -1131,8 +2250,11 @@ void main() {
       expect(outcome.status, AttachmentReadStatus.ok);
       expect(outcome.base64, isNotNull);
       final payload = base64Decode(outcome.base64!);
-      expect(payload.length, lessThanOrEqualTo(2 * 1024 * 1024),
-          reason: '超过通用阈值的图片必须压缩到阈值以内');
+      expect(
+        payload.length,
+        lessThanOrEqualTo(2 * 1024 * 1024),
+        reason: '超过通用阈值的图片必须压缩到阈值以内',
+      );
       expect(payload.length, lessThan(bigPng.length));
       expect(outcome.mimeType, 'image/jpeg');
       expect(img.decodeImage(payload), isNotNull);
@@ -1147,15 +2269,22 @@ void main() {
         final d = (dx * dx + dy * dy) / (1024 * 768);
         p
           ..r = (128 + 50 * (d % 1) + rng.nextInt(14)).round().clamp(0, 255)
-          ..g =
-              (100 + 80 * (p.x / 1024) + rng.nextInt(14)).round().clamp(0, 255)
-          ..b =
-              (150 + 60 * (p.y / 768) + rng.nextInt(14)).round().clamp(0, 255);
+          ..g = (100 + 80 * (p.x / 1024) + rng.nextInt(14)).round().clamp(
+                0,
+                255,
+              )
+          ..b = (150 + 60 * (p.y / 768) + rng.nextInt(14)).round().clamp(
+                0,
+                255,
+              );
       }
       final midPng = img.encodePng(im, level: 6);
       expect(midPng.length, lessThan(2 * 1024 * 1024));
-      expect(midPng.length, greaterThan(512 * 1024),
-          reason: '夹具应处于 0.5~2MB 之间才有区分度');
+      expect(
+        midPng.length,
+        greaterThan(512 * 1024),
+        reason: '夹具应处于 0.5~2MB 之间才有区分度',
+      );
       final b64 = base64Encode(midPng);
       final att = Attachment(
         fileName: 'mid.png',
@@ -1198,8 +2327,11 @@ void main() {
       final secondPayload = base64Decode(second.base64!);
       expect(secondPayload[0], 0xFF);
       expect(secondPayload[1], 0xD8, reason: '载荷仍是 JPEG');
-      expect(second.mimeType, 'image/jpeg',
-          reason: '缓存复用路径不得丢失格式覆盖（否则 Anthropic 整条 400）');
+      expect(
+        second.mimeType,
+        'image/jpeg',
+        reason: '缓存复用路径不得丢失格式覆盖（否则 Anthropic 整条 400）',
+      );
     });
   });
 
@@ -1217,14 +2349,21 @@ void main() {
         final d = (dx * dx + dy * dy) / (2800 * 2100);
         p
           ..r = (128 + 50 * (d % 1) + rng.nextInt(18)).round().clamp(0, 255)
-          ..g =
-              (100 + 80 * (p.x / 2800) + rng.nextInt(18)).round().clamp(0, 255)
-          ..b =
-              (150 + 60 * (p.y / 2100) + rng.nextInt(18)).round().clamp(0, 255);
+          ..g = (100 + 80 * (p.x / 2800) + rng.nextInt(18)).round().clamp(
+                0,
+                255,
+              )
+          ..b = (150 + 60 * (p.y / 2100) + rng.nextInt(18)).round().clamp(
+                0,
+                255,
+              );
       }
       final hugePng = img.encodePng(im, level: 6);
-      expect(hugePng.length, greaterThan(10 * 1024 * 1024),
-          reason: '夹具必须超过 10MB 上限才能触发压缩');
+      expect(
+        hugePng.length,
+        greaterThan(10 * 1024 * 1024),
+        reason: '夹具必须超过 10MB 上限才能触发压缩',
+      );
 
       final att = Attachment(
         fileName: 'huge_photo.png',
@@ -1237,24 +2376,27 @@ void main() {
 
       final req = await OpenAIProtocol().buildRequest(
         history: [
-          ChatMessage(
-            role: 'user',
-            content: '看这张图',
-            attachments: [att],
-          ),
+          ChatMessage(role: 'user', content: '看这张图', attachments: [att]),
         ],
       );
       final content = req.messages[0]['content'] as List;
       expect(content, hasLength(2));
       expect(content[0], {'type': 'text', 'text': '看这张图'});
       final part = content[1] as Map;
-      expect(part['type'], 'image_url',
-          reason: '超限图片必须发送，不能退化为“[图片过大已跳过]”占位文本');
+      expect(
+        part['type'],
+        'image_url',
+        reason: '超限图片必须发送，不能退化为“[图片过大已跳过]”占位文本',
+      );
       final url = ((part['image_url'] as Map)['url'] as String);
-      expect(url.startsWith('data:image/jpeg;base64,'), isTrue,
-          reason: '压缩后格式为 JPEG，data URI 必须声明新格式');
-      final payload =
-          base64Decode(url.substring('data:image/jpeg;base64,'.length));
+      expect(
+        url.startsWith('data:image/jpeg;base64,'),
+        isTrue,
+        reason: '压缩后格式为 JPEG，data URI 必须声明新格式',
+      );
+      final payload = base64Decode(
+        url.substring('data:image/jpeg;base64,'.length),
+      );
       expect(payload.length, lessThan(10 * 1024 * 1024));
       expect(payload.length, lessThan(hugePng.length));
     });
@@ -1268,10 +2410,14 @@ void main() {
         final d = (dx * dx + dy * dy) / (2800 * 2100);
         p
           ..r = (128 + 50 * (d % 1) + rng.nextInt(18)).round().clamp(0, 255)
-          ..g =
-              (100 + 80 * (p.x / 2800) + rng.nextInt(18)).round().clamp(0, 255)
-          ..b =
-              (150 + 60 * (p.y / 2100) + rng.nextInt(18)).round().clamp(0, 255);
+          ..g = (100 + 80 * (p.x / 2800) + rng.nextInt(18)).round().clamp(
+                0,
+                255,
+              )
+          ..b = (150 + 60 * (p.y / 2100) + rng.nextInt(18)).round().clamp(
+                0,
+                255,
+              );
       }
       final hugePng = img.encodePng(im, level: 6);
       expect(hugePng.length, greaterThan(10 * 1024 * 1024));
@@ -1287,19 +2433,19 @@ void main() {
 
       final req = await AnthropicProtocol().buildRequest(
         history: [
-          ChatMessage(
-            role: 'user',
-            content: '看这张图',
-            attachments: [att],
-          ),
+          ChatMessage(role: 'user', content: '看这张图', attachments: [att]),
         ],
       );
       final content = req.messages[0]['content'] as List;
-      final imagePart =
-          content.cast<Map>().firstWhere((p) => p['type'] == 'image');
+      final imagePart = content.cast<Map>().firstWhere(
+            (p) => p['type'] == 'image',
+          );
       final source = imagePart['source'] as Map;
-      expect(source['media_type'], 'image/jpeg',
-          reason: 'PNG→JPEG 压缩后 media_type 必须与真实内容一致');
+      expect(
+        source['media_type'],
+        'image/jpeg',
+        reason: 'PNG→JPEG 压缩后 media_type 必须与真实内容一致',
+      );
       final payload = base64Decode(source['data'] as String);
       expect(payload.length, lessThan(10 * 1024 * 1024));
     });
@@ -1324,14 +2470,21 @@ void main() {
         final d = (dx * dx + dy * dy) / (1600 * 1200);
         p
           ..r = (128 + 50 * (d % 1) + rng.nextInt(18)).round().clamp(0, 255)
-          ..g =
-              (100 + 80 * (p.x / 1600) + rng.nextInt(18)).round().clamp(0, 255)
-          ..b =
-              (150 + 60 * (p.y / 1200) + rng.nextInt(18)).round().clamp(0, 255);
+          ..g = (100 + 80 * (p.x / 1600) + rng.nextInt(18)).round().clamp(
+                0,
+                255,
+              )
+          ..b = (150 + 60 * (p.y / 1200) + rng.nextInt(18)).round().clamp(
+                0,
+                255,
+              );
       }
       bigPng = img.encodePng(im, level: 6);
-      expect(bigPng.length, greaterThan(2 * 1024 * 1024),
-          reason: '夹具 PNG 应显著大于测试上限');
+      expect(
+        bigPng.length,
+        greaterThan(2 * 1024 * 1024),
+        reason: '夹具 PNG 应显著大于测试上限',
+      );
     });
 
     setUp(() {
@@ -1379,7 +2532,9 @@ void main() {
       expect(img.decodeImage(inMemory), isNotNull);
       // 磁盘缓存：按 (convId, hash) 可读回同一份字节
       final cached = await AttachmentStorage.readCompressedImage(
-          conversationId: 'conv-1', hash: 'pre-hash');
+        conversationId: 'conv-1',
+        hash: 'pre-hash',
+      );
       expect(cached, isNotNull);
       expect(cached!.bytes, inMemory);
       expect(att.compressedCachePersisted, isTrue);
@@ -1408,8 +2563,9 @@ void main() {
       expect(smallAtt.base64Data, isNull);
 
       // 无法解码：不写入任何缓存
-      final garbage =
-          Uint8List.fromList(List.generate(256, (i) => i * 7 % 256));
+      final garbage = Uint8List.fromList(
+        List.generate(256, (i) => i * 7 % 256),
+      );
       final garbageAtt = Attachment(
         fileName: 'broken.png',
         mimeType: 'image/png',
@@ -1427,9 +2583,12 @@ void main() {
       expect(garbageDone, isFalse);
       expect(garbageAtt.base64Data, isNull);
       expect(
-          await AttachmentStorage.readCompressedImage(
-              conversationId: 'conv-1', hash: 'garbage-hash'),
-          isNull);
+        await AttachmentStorage.readCompressedImage(
+          conversationId: 'conv-1',
+          hash: 'garbage-hash',
+        ),
+        isNull,
+      );
     });
 
     test('preCompressImageForPendingAttachment：附件已失效（移除/编辑）时跳过写入', () async {
@@ -1456,10 +2615,13 @@ void main() {
       expect(done, isFalse);
       expect(att.base64Data, isNull, reason: '失效后不得写入内存缓存');
       expect(
-          await AttachmentStorage.readCompressedImage(
-              conversationId: 'conv-1', hash: 'stale-hash'),
-          isNull,
-          reason: '失效后不得写入磁盘缓存（否则复活已被清理的文件）');
+        await AttachmentStorage.readCompressedImage(
+          conversationId: 'conv-1',
+          hash: 'stale-hash',
+        ),
+        isNull,
+        reason: '失效后不得写入磁盘缓存（否则复活已被清理的文件）',
+      );
     });
 
     test('readAttachmentBase64：重启后（无 base64Data）命中磁盘缓存，零等待复用', () async {
@@ -1467,8 +2629,11 @@ void main() {
       // 逐字节复用，若代码回退到重新压缩则会产出 q90 字节 → 断言失败，
       // 由此证明磁盘缓存路径没有重新压缩。
       final decoded = img.decodeImage(bigPng)!;
-      final seeded =
-          img.encodeJpg(decoded, quality: 30, chroma: img.JpegChroma.yuv420);
+      final seeded = img.encodeJpg(
+        decoded,
+        quality: 30,
+        chroma: img.JpegChroma.yuv420,
+      );
       expect(seeded.length, lessThan(500 * 1024));
       await AttachmentStorage.saveCompressedImage(
         conversationId: 'conv-1',
@@ -1492,8 +2657,11 @@ void main() {
       final outcome = await readAttachmentBase64(att, maxBytes: 500 * 1024);
 
       expect(outcome.status, AttachmentReadStatus.ok);
-      expect(base64Decode(outcome.base64!), seeded,
-          reason: '必须逐字节复用磁盘缓存，而不是重新压缩');
+      expect(
+        base64Decode(outcome.base64!),
+        seeded,
+        reason: '必须逐字节复用磁盘缓存，而不是重新压缩',
+      );
       expect(outcome.mimeType, 'image/jpeg');
     });
 
@@ -1516,7 +2684,9 @@ void main() {
 
       // 压缩产物已落盘
       final cached = await AttachmentStorage.readCompressedImage(
-          conversationId: 'conv-1', hash: 'send-hash');
+        conversationId: 'conv-1',
+        hash: 'send-hash',
+      );
       expect(cached, isNotNull);
       expect(cached!.bytes, firstPayload);
 
@@ -1540,8 +2710,11 @@ void main() {
     test('缓存按对话隔离：convA 的缓存不泄露给 convB', () async {
       // 只为 convA 写入缓存
       final decoded = img.decodeImage(bigPng)!;
-      final seeded =
-          img.encodeJpg(decoded, quality: 30, chroma: img.JpegChroma.yuv420);
+      final seeded = img.encodeJpg(
+        decoded,
+        quality: 30,
+        chroma: img.JpegChroma.yuv420,
+      );
       await AttachmentStorage.saveCompressedImage(
         conversationId: 'conv-a',
         hash: 'shared-hash',
@@ -1568,7 +2741,9 @@ void main() {
       expect(payload.length, lessThanOrEqualTo(500 * 1024));
       // 对话 B 现在有自己的缓存（互不干扰）
       final cacheB = await AttachmentStorage.readCompressedImage(
-          conversationId: 'conv-b', hash: 'shared-hash');
+        conversationId: 'conv-b',
+        hash: 'shared-hash',
+      );
       expect(cacheB, isNotNull);
       expect(cacheB!.bytes, payload);
     });
@@ -1578,8 +2753,11 @@ void main() {
       // 内存缓存；发送时对话已解析，首次经过发送路径应把压缩产物落盘。
       const maxBytes = 500 * 1024;
       final decoded = img.decodeImage(bigPng)!;
-      final preCompressed =
-          img.encodeJpg(decoded, quality: 80, chroma: img.JpegChroma.yuv420);
+      final preCompressed = img.encodeJpg(
+        decoded,
+        quality: 80,
+        chroma: img.JpegChroma.yuv420,
+      );
       expect(preCompressed.length, lessThanOrEqualTo(maxBytes));
 
       final att = Attachment(
@@ -1595,13 +2773,18 @@ void main() {
       final outcome = await readAttachmentBase64(att, maxBytes: maxBytes);
 
       expect(outcome.status, AttachmentReadStatus.ok);
-      expect(outcome.base64, base64Encode(preCompressed),
-          reason: '内存缓存直接复用，不做无谓重压缩');
+      expect(
+        outcome.base64,
+        base64Encode(preCompressed),
+        reason: '内存缓存直接复用，不做无谓重压缩',
+      );
       // 分支 2 自身不设置 mimeTypeOverride，格式覆盖来自共享的魔数
       // 检测兜底：JPEG 载荷必须声明 image/jpeg（否则 Anthropic 400）
       expect(outcome.mimeType, 'image/jpeg');
       final cached = await AttachmentStorage.readCompressedImage(
-          conversationId: 'conv-1', hash: 'mem-hash');
+        conversationId: 'conv-1',
+        hash: 'mem-hash',
+      );
       expect(cached, isNotNull, reason: '首次发送路径应补齐磁盘缓存（重启后不再等待）');
       expect(cached!.bytes, preCompressed);
     });
@@ -1627,15 +2810,19 @@ void main() {
 
     test('图片 + 压缩产物（≤ 阈值）→ true（可随草稿持久化）', () {
       expect(
-          attachmentHasReadyPayload(att(b64: smallPayload), maxBytes: maxBytes),
-          isTrue);
+        attachmentHasReadyPayload(att(b64: smallPayload), maxBytes: maxBytes),
+        isTrue,
+      );
     });
 
     test('图片 + 未压缩完成的原始大 base64（> 阈值）→ false', () {
-      final big =
-          base64Encode(List<int>.generate(maxBytes * 2, (i) => i % 251));
-      expect(attachmentHasReadyPayload(att(b64: big), maxBytes: maxBytes),
-          isFalse);
+      final big = base64Encode(
+        List<int>.generate(maxBytes * 2, (i) => i % 251),
+      );
+      expect(
+        attachmentHasReadyPayload(att(b64: big), maxBytes: maxBytes),
+        isFalse,
+      );
     });
 
     test('图片 + 无 base64Data → false', () {
@@ -1644,17 +2831,22 @@ void main() {
 
     test('非图片 + base64Data → true（文件原始编码直接可用）', () {
       expect(
-          attachmentHasReadyPayload(
-              att(b64: smallPayload, fileType: 'document'),
-              maxBytes: maxBytes),
-          isTrue);
+        attachmentHasReadyPayload(
+          att(b64: smallPayload, fileType: 'document'),
+          maxBytes: maxBytes,
+        ),
+        isTrue,
+      );
     });
 
     test('损坏的 base64 → false（不误判为可发送载荷）', () {
       expect(
-          attachmentHasReadyPayload(att(b64: '!!!not-base64!!!'),
-              maxBytes: maxBytes),
-          isFalse);
+        attachmentHasReadyPayload(
+          att(b64: '!!!not-base64!!!'),
+          maxBytes: maxBytes,
+        ),
+        isFalse,
+      );
     });
   });
 
@@ -1687,8 +2879,11 @@ void main() {
       final bytes = Uint8List.fromList(utf8.encode(content));
       final path = await AttachmentStorage.saveFile('big.txt', bytes);
 
-      final result =
-          await readTextAttachmentContent('big.txt', path, bytes.length);
+      final result = await readTextAttachmentContent(
+        'big.txt',
+        path,
+        bytes.length,
+      );
 
       expect(result, content, reason: '文本附件内容必须逐字节完整返回，不得截断');
       expect(result, isNot(contains('[truncated]')));
@@ -1699,73 +2894,99 @@ void main() {
       final bytes = Uint8List.fromList(utf8.encode(content));
       final path = await AttachmentStorage.saveFile('short.txt', bytes);
 
-      final result =
-          await readTextAttachmentContent('short.txt', path, bytes.length);
+      final result = await readTextAttachmentContent(
+        'short.txt',
+        path,
+        bytes.length,
+      );
 
       expect(result, content);
     });
 
-    test('超过 10MB 硬顶的文本附件返回"文件过大已跳过"占位（不静默截断）', () async {
+    test('显式设置 endpoint 字节预算时拒绝超限文本', () async {
       // 与视频/音频/文档等其余附件类型一致：内容要么完整发送、
       // 要么明确提示跳过，绝不发送被悄悄切掉的部分。
       final content = 'x' * (10 * 1024 * 1024 + 1);
       final bytes = Uint8List.fromList(utf8.encode(content));
       final path = await AttachmentStorage.saveFile('huge.txt', bytes);
 
-      final result =
-          await readTextAttachmentContent('huge.txt', path, bytes.length);
-
-      expect(result, '[文件过大已跳过: huge.txt]');
+      await expectLater(
+        readTextAttachmentContent(
+          'huge.txt',
+          path,
+          bytes.length,
+          maxBytes: 10 * 1024 * 1024,
+        ),
+        throwsA(isA<AttachmentTooLargeException>()),
+      );
     });
 
-    test('stale oversized metadata allows small text stored under the limit',
-        () async {
-      final bytes = Uint8List.fromList(utf8.encode('小文件'));
-      final path = await AttachmentStorage.saveFile('tiny.txt', bytes);
+    test(
+      'stale oversized metadata allows small text stored under the limit',
+      () async {
+        final bytes = Uint8List.fromList(utf8.encode('小文件'));
+        final path = await AttachmentStorage.saveFile('tiny.txt', bytes);
 
-      final result = await readTextAttachmentContent(
-          'tiny.txt', path, maxAttachmentBytes + 1);
+        final result = await readTextAttachmentContent(
+          'tiny.txt',
+          path,
+          maxAttachmentBytes + 1,
+        );
 
-      expect(result, '小文件');
-    });
+        expect(result, '小文件');
+      },
+    );
 
-    test('fileSize 元数据滞后（旧草稿为 0）时按实际字节硬顶拦截', () async {
-      // 回归：旧草稿恢复的附件 fileSize 可能为 0，预检查放行后必须
-      // 由读取后的实际字节数兜底拦截——否则 10MB 硬顶形同虚设。
+    test('fileSize 元数据滞后时按 endpoint 预算拦截实际字节', () async {
       final content = 'x' * (10 * 1024 * 1024 + 1);
       final bytes = Uint8List.fromList(utf8.encode(content));
       final path = await AttachmentStorage.saveFile('stale.txt', bytes);
 
-      final result = await readTextAttachmentContent('stale.txt', path, 0);
-
-      expect(result, '[文件过大已跳过: stale.txt]');
-    });
-
-    test('stale text metadata passes the size limit to the bounded read',
-        () async {
-      final path = await AttachmentStorage.saveFile(
-        'stale-bounded.txt',
-        Uint8List.fromList([1]),
+      await expectLater(
+        readTextAttachmentContent(
+          'stale.txt',
+          path,
+          0,
+          maxBytes: 10 * 1024 * 1024,
+        ),
+        throwsA(isA<AttachmentTooLargeException>()),
       );
-      int? requestedMaxBytes;
-      AttachmentStorage.readFileBoundedOverrideForTesting = (
-        storagePath, {
-        required maxBytes,
-      }) async {
-        requestedMaxBytes = maxBytes;
-        throw AttachmentTooLargeException(maxBytes!);
-      };
-
-      final result =
-          await readTextAttachmentContent('stale-bounded.txt', path, 0);
-
-      expect(requestedMaxBytes, maxAttachmentBytes);
-      expect(result, '[文件过大已跳过: stale-bounded.txt]');
     });
+
+    test(
+      'stale text metadata passes the size limit to the bounded read',
+      () async {
+        final path = await AttachmentStorage.saveFile(
+          'stale-bounded.txt',
+          Uint8List.fromList([1]),
+        );
+        int? requestedMaxBytes;
+        AttachmentStorage.readFileBoundedOverrideForTesting =
+            (storagePath, {required maxBytes}) async {
+          requestedMaxBytes = maxBytes;
+          throw AttachmentTooLargeException(maxBytes!);
+        };
+
+        await expectLater(
+          readTextAttachmentContent(
+            'stale-bounded.txt',
+            path,
+            0,
+            maxBytes: maxAttachmentBytes,
+          ),
+          throwsA(isA<AttachmentTooLargeException>()),
+        );
+
+        expect(requestedMaxBytes, maxAttachmentBytes);
+      },
+    );
 
     test('文件不存在返回 null（调用方渲染"无法读取"占位）', () async {
       final result = await readTextAttachmentContent(
-          'ghost.txt', 'attachments/ghost_1.txt', 1024);
+        'ghost.txt',
+        'attachments/ghost_1.txt',
+        1024,
+      );
 
       expect(result, isNull);
     });
