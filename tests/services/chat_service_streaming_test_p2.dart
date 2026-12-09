@@ -445,8 +445,7 @@ void chatServiceStreamingGroup2() {
       ]);
     });
 
-    test(
-        'rejects unsupported audio formats before sending a partial request',
+    test('rejects unsupported audio formats before sending a partial request',
         () async {
       for (final mimeType in [
         'audio/ogg',
