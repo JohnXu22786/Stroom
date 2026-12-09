@@ -4773,7 +4773,11 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final connectors = widget.providerCatalog.providers.toList();
+    final connectors = widget.providerCatalog.providers.toList()
+      ..sort((a, b) {
+        final nameOrder = _comparePickerText(a.displayName, b.displayName);
+        return nameOrder != 0 ? nameOrder : a.id.compareTo(b.id);
+      });
     final connector = widget.providerCatalog.findProvider(_connectorType)!;
     final authTypes = connector.supportedAuthTypes.toList();
     if (widget.account?.connectorType == _connectorType &&
