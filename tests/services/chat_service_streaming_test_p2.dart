@@ -145,7 +145,8 @@ void chatServiceStreamingGroup2() {
       );
     });
 
-    test('text document attachment produces inline text content', () async {
+    test('unreadable text document fails the request with its filename',
+        () async {
       // Keep this protocol test independent of path_provider's platform
       // directory lookup; the scenario under test is an unreadable text file.
       AttachmentStorage.readFileOverrideForTesting = (_) async => null;
@@ -164,7 +165,7 @@ void chatServiceStreamingGroup2() {
 
       // Text documents don't have base64Data cached in _addPendingAttachment.
       // The read override simulates the missing backing file so the protocol
-      // fallback can be checked without relying on platform storage plugins.
+      // error can be checked without relying on platform storage plugins.
       final history = [
         ChatMessage(
           role: 'user',
@@ -174,21 +175,15 @@ void chatServiceStreamingGroup2() {
       ];
 
       final service = ChatService(provider: provider, modelConfig: modelConfig);
-      service.sendStream('Read this', history: history).listen((_) {});
-
-      await provider.waitForCall();
-      final messages = provider.lastMessages!;
-
-      final userMsg = messages.firstWhere((m) => m['role'] == 'user');
-      final parts = userMsg['content'] as List;
-
-      expect(parts.length, 2);
-      expect(parts[0]['type'], 'text');
-      expect(parts[1]['type'], 'text');
-      // The text describes the file was not readable (since no disk file exists)
-      expect(
-        (parts[1]['text'] as String).contains('notes.txt'),
-        true,
+      await expectLater(
+        service.sendStream('Read this', history: history),
+        emitsError(
+          isA<FormatException>().having(
+            (error) => error.message,
+            'message',
+            contains('notes.txt'),
+          ),
+        ),
       );
     });
 
@@ -268,17 +263,14 @@ void chatServiceStreamingGroup2() {
       );
     });
 
-    test('attachments with known text extensions are treated as text',
-        () async {
-      AttachmentStorage.readFileOverrideForTesting = (_) async => null;
-      addTearDown(() => AttachmentStorage.readFileOverrideForTesting = null);
-
+    test('known text extensions are sent inline as text', () async {
       // Test with a .css file which was missing from the old textExts list
-      // When the disk file doesn't exist in tests, the text file path
-      // produces an error message (tried but failed to read), while a
-      // non-text file would produce a different generic placeholder.
+      // and return its content without relying on platform storage plugins.
       final textContent = 'body { color: red; }';
       final textBytes = Uint8List.fromList(utf8.encode(textContent));
+      AttachmentStorage.readFileOverrideForTesting = (_) async => textBytes;
+      addTearDown(() => AttachmentStorage.readFileOverrideForTesting = null);
+
       final att = Attachment(
         fileName: 'style.css',
         mimeType: 'text/css',
@@ -307,12 +299,7 @@ void chatServiceStreamingGroup2() {
 
       expect(parts.length, 2);
       expect(parts[1]['type'], 'text');
-      // The message should indicate an attempt to read as text failed
-      // (because disk file doesn't exist in test), not a generic placeholder
-      expect(
-        (parts[1]['text'] as String).contains('style.css'),
-        true,
-      );
+      expect(parts[1]['text'], contains(textContent));
     });
 
     test('large image (>10MB) is auto-compressed and sent as image part',
