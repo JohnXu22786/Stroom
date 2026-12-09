@@ -793,6 +793,44 @@ class TaskFlowExecutionService {
     }
   }
 
+  /// Checks that a persisted checkpoint can still be inspected. Temporary
+  /// outputs must retain their execution/block ownership; ordinary outputs
+  /// are only read here and are never claimed or deleted by this check.
+  Future<bool> checkpointArtifactIsReadable(
+    String executionId,
+    String blockId,
+    FlowPayload payload,
+  ) async {
+    try {
+      Future<bool> check(FlowPayload item) async {
+        if (item.items != null) {
+          for (final child in item.items!) {
+            if (!await check(child)) return false;
+          }
+          return true;
+        }
+        final artifact = item.temporaryArtifact;
+        if (artifact != null &&
+            (artifact.executionId != executionId ||
+                artifact.blockId != blockId ||
+                artifact.reference != item.fileReference ||
+                !await FlowTemporaryArtifactStorage.ownsReference(
+                  executionId: executionId,
+                  blockId: blockId,
+                  reference: artifact.reference,
+                ))) {
+          return false;
+        }
+        await _readable(item, _execution(executionId)?.flowId ?? '');
+        return true;
+      }
+
+      return await check(payload);
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> resumeExecution(String id) async {
     var current = _execution(id);
     if (current == null || !current.canResume) {
@@ -817,6 +855,20 @@ class TaskFlowExecutionService {
       }
       if (step.artifactCleanupStatus != FlowArtifactCleanupStatus.cleaned) {
         await _readable(step.result!, current.flowId);
+        final stepIndex = current.subTasks.indexOf(step);
+        if (_containsTemporaryArtifact(step.result!) &&
+            (stepIndex >= current.snapshot!.flow.blocks.length ||
+                !await _temporaryArtifactsAreReadable(
+                  step.result!,
+                  executionId: id,
+                  blockId: current.snapshot!.flow.blocks[stepIndex].id,
+                  flowId: current.flowId,
+                ))) {
+          throw TaskFlowValidationException(
+            '已保存的步骤文件不存在、为空或无法读取，请重新运行',
+            flowId: current.flowId,
+          );
+        }
       }
       if (_currentControl(id, revision) == null) return;
     }
@@ -1451,13 +1503,23 @@ class TaskFlowExecutionService {
           .firstOrNull;
       if (saved?.outcome == FlowStepOutcome.succeeded &&
           saved!.result != null) {
-        final reusable = !temporaryOutput ||
-            await _temporaryArtifactsAreReadable(
+        var reusable = true;
+        try {
+          await _readable(
+            saved.result!,
+            notifier.execution(executionId)?.flowId ?? '',
+          );
+          if (temporaryOutput) {
+            reusable = await _temporaryArtifactsAreReadable(
               saved.result!,
               executionId: executionId,
               blockId: block.id,
               flowId: notifier.execution(executionId)?.flowId ?? '',
             );
+          }
+        } catch (_) {
+          reusable = false;
+        }
         if (reusable) {
           outputs.add(saved.result!);
           continue;

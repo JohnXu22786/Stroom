@@ -2811,7 +2811,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get taskFlowCardRetryInfo =>
-      'Ao reiniciar, os arquivos serão baixados e os modelos serão chamados novamente. Tente com a configuração usada ao iniciar ou escolha explicitamente a configuração mais recente. Para reutilizar as etapas concluídas, escolha “Retomar da etapa interrompida”.';
+      'Ao reiniciar, os arquivos serão baixados e os modelos serão chamados novamente. Tente com a configuração usada ao iniciar ou escolha explicitamente a configuração mais recente. Para reutilizar as etapas concluídas, escolha “Continuar esta execução”.';
 
   @override
   String get taskFlowCardRunLatest =>
@@ -2820,6 +2820,49 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get taskFlowCardRetryOriginal =>
       'Tentar novamente com a configuração original';
+
+  @override
+  String get taskFlowCardContinueExecution => 'Continuar esta execução';
+
+  @override
+  String get taskFlowCardRetryAsNew => 'Tentar novamente como nova execução';
+
+  @override
+  String get taskFlowCheckpointTitle => 'Pontos de verificação salvos';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return 'Última etapa concluída: $step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => 'Entrada inicial';
+
+  @override
+  String get taskFlowCheckpointOutput => 'resultado salvo';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return 'Resultados dos itens de $step';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return 'Item $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · indisponível';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return 'O ponto de verificação salvo “$name” está indisponível. Você pode tentar novamente como uma nova execução.';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => 'arquivo';
 
   @override
   String get taskFlowCardDeleteRecord => 'Excluir registro do fluxo de tarefas';
@@ -6313,7 +6356,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get ttsRangeInvalid =>
-      "Insira valores numéricos mínimo e máximo para cada intervalo; o mínimo não pode ser maior que o máximo.";
+      'Insira valores numéricos mínimo e máximo para cada intervalo; o mínimo não pode ser maior que o máximo.';
 
   @override
   String ttsRangePair(String kind) {
@@ -15136,7 +15179,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get taskFlowCardRetryInfo =>
-      'Ao reiniciar, os arquivos serão baixados e os modelos serão chamados novamente. Tente com a configuração usada ao iniciar ou escolha explicitamente a configuração mais recente. Para reutilizar as etapas concluídas, escolha “Retomar da etapa interrompida”.';
+      'Ao reiniciar, os arquivos serão baixados e os modelos serão chamados novamente. Tente com a configuração usada ao iniciar ou escolha explicitamente a configuração mais recente. Para reutilizar as etapas concluídas, escolha “Continuar esta execução”.';
 
   @override
   String get taskFlowCardRunLatest =>
@@ -15145,6 +15188,49 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get taskFlowCardRetryOriginal =>
       'Tentar novamente com a configuração original';
+
+  @override
+  String get taskFlowCardContinueExecution => 'Continuar esta execução';
+
+  @override
+  String get taskFlowCardRetryAsNew => 'Tentar novamente como nova execução';
+
+  @override
+  String get taskFlowCheckpointTitle => 'Pontos de verificação salvos';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return 'Última etapa concluída: $step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => 'Entrada inicial';
+
+  @override
+  String get taskFlowCheckpointOutput => 'resultado salvo';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return 'Resultados dos itens de $step';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return 'Item $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · indisponível';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return 'O ponto de verificação salvo “$name” está indisponível. Você pode tentar novamente como uma nova execução.';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => 'arquivo';
 
   @override
   String get taskFlowCardDeleteRecord => 'Excluir registro do fluxo de tarefas';
@@ -18638,7 +18724,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get ttsRangeInvalid =>
-      "Insira valores numéricos mínimo e máximo para cada intervalo; o mínimo não pode ser maior que o máximo.";
+      'Insira valores numéricos mínimo e máximo para cada intervalo; o mínimo não pode ser maior que o máximo.';
 
   @override
   String ttsRangePair(String kind) {

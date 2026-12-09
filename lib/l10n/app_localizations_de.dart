@@ -1461,8 +1461,7 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one:
-          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -2824,7 +2823,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get taskFlowCardRetryInfo =>
-      'Bei einem Neustart werden Dateien erneut heruntergeladen und Modelle erneut aufgerufen. Du kannst es mit der Konfiguration zum Startzeitpunkt oder ausdrücklich mit der neuesten Konfiguration versuchen. Um abgeschlossene Schritte wiederzuverwenden, wähle „Ab dem unterbrochenen Schritt fortsetzen“.';
+      'Bei einem Neustart werden Dateien erneut heruntergeladen und Modelle erneut aufgerufen. Du kannst es mit der Konfiguration zum Startzeitpunkt oder ausdrücklich mit der neuesten Konfiguration versuchen. Um abgeschlossene Schritte wiederzuverwenden, wähle „Diese Ausführung fortsetzen“.';
 
   @override
   String get taskFlowCardRunLatest =>
@@ -2833,6 +2832,49 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get taskFlowCardRetryOriginal =>
       'Mit der ursprünglichen Konfiguration erneut versuchen';
+
+  @override
+  String get taskFlowCardContinueExecution => 'Diese Ausführung fortsetzen';
+
+  @override
+  String get taskFlowCardRetryAsNew => 'Als neue Ausführung wiederholen';
+
+  @override
+  String get taskFlowCheckpointTitle => 'Gespeicherte Prüfpunkte';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return 'Letzter erfolgreicher Schritt: $step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => 'Eingabe';
+
+  @override
+  String get taskFlowCheckpointOutput => 'gespeicherte Ausgabe';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return 'Elementergebnisse für $step';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return 'Element $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · nicht verfügbar';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return 'Der gespeicherte Prüfpunkt „$name“ ist nicht verfügbar. Du kannst die Ausführung neu starten.';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => 'Datei';
 
   @override
   String get taskFlowCardDeleteRecord => 'Aufgabenablauf-Datensatz löschen';
@@ -6335,7 +6377,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get ttsRangeInvalid =>
-      "Gib für jeden Bereich zwei Zahlen ein. Der Mindestwert darf nicht größer als der Höchstwert sein.";
+      'Gib für jeden Bereich zwei Zahlen ein. Der Mindestwert darf nicht größer als der Höchstwert sein.';
 
   @override
   String ttsRangePair(String kind) {
@@ -13791,8 +13833,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
       locale: localeName,
       other:
           'Die $count ausgewählten Gespräche löschen? Dies kann nicht rückgängig gemacht werden.',
-      one:
-          'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
+      one: 'Das ausgewählte Gespräch löschen? Dies kann nicht rückgängig gemacht werden.',
     );
     return '$_temp0';
   }
@@ -15154,7 +15195,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get taskFlowCardRetryInfo =>
-      'Bei einem Neustart werden Dateien erneut heruntergeladen und Modelle erneut aufgerufen. Du kannst es mit der Konfiguration zum Startzeitpunkt oder ausdrücklich mit der neuesten Konfiguration versuchen. Um abgeschlossene Schritte wiederzuverwenden, wähle „Ab dem unterbrochenen Schritt fortsetzen“.';
+      'Bei einem Neustart werden Dateien erneut heruntergeladen und Modelle erneut aufgerufen. Du kannst es mit der Konfiguration zum Startzeitpunkt oder ausdrücklich mit der neuesten Konfiguration versuchen. Um abgeschlossene Schritte wiederzuverwenden, wähle „Diese Ausführung fortsetzen“.';
 
   @override
   String get taskFlowCardRunLatest =>
@@ -15163,6 +15204,49 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   @override
   String get taskFlowCardRetryOriginal =>
       'Mit der ursprünglichen Konfiguration erneut versuchen';
+
+  @override
+  String get taskFlowCardContinueExecution => 'Diese Ausführung fortsetzen';
+
+  @override
+  String get taskFlowCardRetryAsNew => 'Als neue Ausführung wiederholen';
+
+  @override
+  String get taskFlowCheckpointTitle => 'Gespeicherte Prüfpunkte';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return 'Letzter erfolgreicher Schritt: $step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => 'Eingabe';
+
+  @override
+  String get taskFlowCheckpointOutput => 'gespeicherte Ausgabe';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return 'Elementergebnisse für $step';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return 'Element $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · nicht verfügbar';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return 'Der gespeicherte Prüfpunkt „$name“ ist nicht verfügbar. Du kannst die Ausführung neu starten.';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => 'Datei';
 
   @override
   String get taskFlowCardDeleteRecord => 'Aufgabenablauf-Datensatz löschen';
@@ -18665,7 +18749,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get ttsRangeInvalid =>
-      "Gib für jeden Bereich zwei Zahlen ein. Der Mindestwert darf nicht größer als der Höchstwert sein.";
+      'Gib für jeden Bereich zwei Zahlen ein. Der Mindestwert darf nicht größer als der Höchstwert sein.';
 
   @override
   String ttsRangePair(String kind) {
