@@ -27,6 +27,14 @@ void main() {
       expect(AssistantUpdateService.isHigherVersion('1.0.0', '1.0.0'), isFalse);
       expect(AssistantUpdateService.isHigherVersion(null, '1.0.0'), isFalse);
       expect(
+        AssistantUpdateService.isOfficialVersionSuppressed('2.0.0', '2.0.0'),
+        isTrue,
+      );
+      expect(
+        AssistantUpdateService.isOfficialVersionSuppressed('2.0.0', '3.0.0'),
+        isFalse,
+      );
+      expect(
         AssistantUpdateService.compareVersions('1.2.3-a..b', '1.2.3'),
         isNull,
       );

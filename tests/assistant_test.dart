@@ -722,6 +722,35 @@ void main() {
       expect(updated.pendingOfficialPrompt, isNull);
     });
 
+    test(
+      'official rollback remembers the update version to suppress',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final notifier = AssistantsNotifier();
+        final local = notifier.createAssistant(
+          name: 'Official',
+          prompt: 'Version one',
+          official: true,
+          remoteVersion: '1.0.0',
+          remotePromptFingerprint: AssistantUpdateService.promptFingerprint(
+            'Version one',
+          ),
+        );
+        await notifier.updateRemoteAssistant(
+          localId: local.id,
+          replacement: Assistant(name: 'Official', prompt: 'Version two'),
+          remoteVersion: '2.0.0',
+          remoteFileUrl: 'https://example.com/official.json',
+          remoteFormat: 'json',
+          remoteSha256: 'sha-2',
+        );
+
+        expect(await notifier.restoreRemoteAssistant(local.id), isTrue);
+        expect(notifier.state.single.prompt, 'Version one');
+        expect(notifier.state.single.suppressedOfficialVersion, '2.0.0');
+      },
+    );
+
     test('updateAssistantDefaults stores the absolute model identity', () {
       SharedPreferences.setMockInitialValues({});
       final notifier = AssistantsNotifier();

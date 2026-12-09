@@ -240,6 +240,9 @@ class Assistant {
   final String? pendingOfficialDescription;
   final String? pendingOfficialEmoji;
   final String? pendingOfficialSha256;
+
+  /// Official bundled version the user explicitly rolled back from.
+  final String? suppressedOfficialVersion;
   final String? remoteUpdatePolicy;
   final bool remoteSecurityReview;
   final Map<String, dynamic>? remoteExtensions;
@@ -282,6 +285,7 @@ class Assistant {
     this.pendingOfficialDescription,
     this.pendingOfficialEmoji,
     this.pendingOfficialSha256,
+    this.suppressedOfficialVersion,
     this.remoteUpdatePolicy,
     this.remoteSecurityReview = false,
     this.remoteExtensions,
@@ -341,6 +345,8 @@ class Assistant {
       'pendingOfficialEmoji': pendingOfficialEmoji,
     if (pendingOfficialSha256 != null)
       'pendingOfficialSha256': pendingOfficialSha256,
+    if (suppressedOfficialVersion != null)
+      'suppressedOfficialVersion': suppressedOfficialVersion,
     if (remoteUpdatePolicy != null) 'remoteUpdatePolicy': remoteUpdatePolicy,
     if (remoteSecurityReview) 'remoteSecurityReview': true,
     if (remoteExtensions != null) 'remoteExtensions': remoteExtensions,
@@ -408,6 +414,7 @@ class Assistant {
       pendingOfficialDescription: map['pendingOfficialDescription'] as String?,
       pendingOfficialEmoji: map['pendingOfficialEmoji'] as String?,
       pendingOfficialSha256: map['pendingOfficialSha256'] as String?,
+      suppressedOfficialVersion: map['suppressedOfficialVersion'] as String?,
       remoteUpdatePolicy: map['remoteUpdatePolicy'] as String?,
       remoteSecurityReview: (map['remoteSecurityReview'] as bool?) ?? false,
       remoteExtensions: map['remoteExtensions'] == null
@@ -464,7 +471,9 @@ class Assistant {
     String? pendingOfficialDescription,
     String? pendingOfficialEmoji,
     String? pendingOfficialSha256,
+    String? suppressedOfficialVersion,
     bool clearPendingOfficialUpdate = false,
+    bool clearOfficialRollbackSuppression = false,
     String? remoteUpdatePolicy,
     bool? remoteSecurityReview,
     Map<String, dynamic>? remoteExtensions,
@@ -530,6 +539,9 @@ class Assistant {
     pendingOfficialSha256: clearPendingOfficialUpdate
         ? null
         : pendingOfficialSha256 ?? this.pendingOfficialSha256,
+    suppressedOfficialVersion: clearOfficialRollbackSuppression
+        ? null
+        : suppressedOfficialVersion ?? this.suppressedOfficialVersion,
     remoteUpdatePolicy: remoteUpdatePolicy ?? this.remoteUpdatePolicy,
     remoteSecurityReview: remoteSecurityReview ?? this.remoteSecurityReview,
     remoteExtensions: remoteExtensions ?? this.remoteExtensions,

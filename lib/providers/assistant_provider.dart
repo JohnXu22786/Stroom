@@ -181,8 +181,15 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
             trustedBaseline &&
             existing.remotePromptFingerprint !=
                 sha256.convert(utf8.encode(existing.prompt)).toString();
-        final changed = newer && trustedBaseline && !edited;
+        final suppressesCandidate =
+            AssistantUpdateService.isOfficialVersionSuppressed(
+              existing.suppressedOfficialVersion,
+              item.assistant.remoteVersion!,
+            );
+        final changed =
+            newer && trustedBaseline && !edited && !suppressesCandidate;
         final pendingConfirmation =
+            !suppressesCandidate &&
             AssistantUpdateService.requiresOfficialUpdateConfirmation(
               currentVersion: existing.remoteVersion,
               candidateVersion: item.assistant.remoteVersion!,
@@ -234,6 +241,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
           pendingOfficialSha256: pendingConfirmation
               ? item.assistant.remoteSha256
               : null,
+          clearOfficialRollbackSuppression: changed || pendingConfirmation,
           clearPendingOfficialUpdate: !pendingConfirmation,
         );
       }
@@ -420,6 +428,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteSha256: assistant.remoteSha256,
         previousRemoteFileUrl: assistant.remoteFileUrl,
         previousRemoteFormat: assistant.remoteFormat,
+        suppressedOfficialVersion: assistant.official
+            ? assistant.remoteVersion
+            : assistant.suppressedOfficialVersion,
       );
     }).toList();
     final saved = await _persist();
@@ -454,6 +465,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         remoteSha256: digest,
         remotePromptFingerprint: sha256.convert(utf8.encode(prompt)).toString(),
         clearPendingOfficialUpdate: true,
+        clearOfficialRollbackSuppression: true,
       );
     }).toList();
     final saved = await _persist();
@@ -652,6 +664,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         pendingOfficialDescription: a.pendingOfficialDescription,
         pendingOfficialEmoji: a.pendingOfficialEmoji,
         pendingOfficialSha256: a.pendingOfficialSha256,
+        suppressedOfficialVersion: a.suppressedOfficialVersion,
         remoteUpdatePolicy: a.remoteUpdatePolicy,
         remoteSecurityReview: a.remoteSecurityReview,
         remoteExtensions: a.remoteExtensions,

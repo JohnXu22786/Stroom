@@ -81,6 +81,13 @@ class AssistantUpdateService {
       currentVersion != null &&
       compareVersions(currentVersion, candidateVersion) == -1;
 
+  static bool isOfficialVersionSuppressed(
+    String? suppressedVersion,
+    String candidateVersion,
+  ) =>
+      suppressedVersion != null &&
+      compareVersions(suppressedVersion, candidateVersion) != -1;
+
   static bool _validPrerelease(String? prerelease) {
     if (prerelease == null) return true;
     final identifiers = prerelease.split('.');
