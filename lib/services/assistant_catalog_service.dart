@@ -4,15 +4,20 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'assistant_catalog_transport.dart';
+import '../models/assistant.dart';
 import '../models/remote_assistant_catalog.dart';
 
 const String kDefaultAssistantCatalogUrl = String.fromEnvironment(
   'STROOM_ASSISTANT_CATALOG_URL',
-  defaultValue: '',
+  defaultValue:
+      'https://raw.githubusercontent.com/JohnXu22786/stroom-prompts/main/official_assistants/catalog.json',
 );
 const int _maxCatalogBytes = 1024 * 1024;
+const Duration _defaultCatalogRequestTimeout = Duration(seconds: 15);
+const String _catalogCachePrefix = 'assistant_catalog_cache_';
 
 class DownloadedRemoteAssistant {
   final RemoteAssistantCatalogEntry? catalogEntry;
@@ -30,11 +35,29 @@ class DownloadedRemoteAssistant {
   });
 }
 
+/// Catalog entries are scoped to their catalog URL; direct imports are scoped
+/// to the actual file URL so unrelated sources may safely reuse an ID.
+bool isSameRemoteAssistantSource(
+  Assistant assistant, {
+  required String assistantId,
+  required String? catalogUrl,
+  String? fileUrl,
+}) {
+  if (assistant.remoteAssistantId != assistantId) return false;
+  if (catalogUrl != null) return assistant.remoteCatalogUrl == catalogUrl;
+  return assistant.remoteCatalogUrl == null &&
+      assistant.remoteFileUrl == fileUrl;
+}
+
 /// Fetches Stroom catalogs and assistant definitions. It intentionally accepts
 /// only HTTPS and keeps catalog entries on the catalog's origin.
 class AssistantCatalogService {
+  static final Map<String, Future<RemoteAssistantCatalog>> _catalogRequests =
+      {};
+
   AssistantCatalogService()
       : _addressLookup = null,
+        _requestTimeout = _defaultCatalogRequestTimeout,
         _client = createAssistantCatalogClient(
           lookup: lookupAssistantCatalogAddresses,
           isBlockedAddress: _isLocalHost,
@@ -45,20 +68,71 @@ class AssistantCatalogService {
   AssistantCatalogService.testing({
     required http.Client client,
     required AssistantCatalogAddressLookup addressLookup,
+    Duration requestTimeout = _defaultCatalogRequestTimeout,
   })  : _client = client,
-        _addressLookup = addressLookup;
+        _addressLookup = addressLookup,
+        _requestTimeout = requestTimeout;
 
   final http.Client _client;
   final AssistantCatalogAddressLookup? _addressLookup;
+  final Duration _requestTimeout;
 
   void close() => _client.close();
 
-  Future<RemoteAssistantCatalog> fetchCatalog(String catalogUrl) async {
-    final uri = _validateHttpsUri(catalogUrl);
-    final bytes = await _getBytes(uri, expectedOrigin: uri);
-    final source = utf8.decode(bytes, allowMalformed: false);
-    return RemoteAssistantCatalog.parse(source);
+  Future<RemoteAssistantCatalog> fetchCatalog(String catalogUrl) {
+    final key = catalogUrl.trim();
+    final existing = _catalogRequests[key];
+    if (existing != null) return existing;
+    final request = _fetchCatalog(key).then((fetched) async {
+      try {
+        final preferences = await SharedPreferences.getInstance();
+        await preferences.setString(_catalogCacheKey(key), fetched.source);
+      } catch (_) {
+        // A valid network response remains usable when local storage is full.
+      }
+      return fetched.catalog;
+    });
+    _catalogRequests[key] = request;
+    unawaited(
+      request.then<void>(
+        (_) {
+          _catalogRequests.remove(key);
+        },
+        onError: (Object _, StackTrace _) {
+          _catalogRequests.remove(key);
+        },
+      ),
+    );
+    return request;
   }
+
+  Future<RemoteAssistantCatalog?> loadCachedCatalog(String catalogUrl) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final source = preferences.getString(_catalogCacheKey(catalogUrl.trim()));
+      return source == null ? null : RemoteAssistantCatalog.parse(source);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<({RemoteAssistantCatalog catalog, String source})> _fetchCatalog(
+    String catalogUrl,
+  ) async {
+    final uri = _validateHttpsUri(catalogUrl);
+    final bytes = await _getBytes(
+      uri,
+      expectedOrigin: uri,
+      timeoutMessage:
+          'Catalog request timed out. Check the connection and retry.',
+    );
+    final source = utf8.decode(bytes, allowMalformed: false);
+    final catalog = RemoteAssistantCatalog.parse(source);
+    return (catalog: catalog, source: source);
+  }
+
+  static String _catalogCacheKey(String source) =>
+      '$_catalogCachePrefix${sha256.convert(utf8.encode(source))}';
 
   Future<DownloadedRemoteAssistant> fetchCatalogEntry({
     required String catalogUrl,
@@ -107,7 +181,19 @@ class AssistantCatalogService {
     );
   }
 
-  Future<List<int>> _getBytes(Uri uri, {Uri? expectedOrigin}) async {
+  Future<List<int>> _getBytes(
+    Uri uri, {
+    Uri? expectedOrigin,
+    String timeoutMessage =
+        'Assistant download timed out. Check the connection and retry.',
+  }) =>
+      _getBytesRequest(uri, expectedOrigin: expectedOrigin).timeout(
+        _requestTimeout,
+        onTimeout: () =>
+            throw TimeoutException(timeoutMessage, _requestTimeout),
+      );
+
+  Future<List<int>> _getBytesRequest(Uri uri, {Uri? expectedOrigin}) async {
     var requestUri = uri;
     for (var redirectCount = 0;; redirectCount++) {
       final lookup = _addressLookup;
