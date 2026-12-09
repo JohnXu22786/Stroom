@@ -176,6 +176,41 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('account connector dropdown sorts by display name', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    final gateway = _testGateway(service);
+    await tester.pumpWidget(
+      MaterialApp(home: LlmAccountManagementPage(gateway: gateway)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+
+    final dropdown = tester.widget<DropdownButton<String>>(
+      find.byType(DropdownButton<String>).first,
+    );
+    final actualIds = dropdown.items!.map((item) => item.value!).toList();
+    final expectedIds = gateway.providerCatalog.providers.toList()
+      ..sort((a, b) {
+        final nameOrder = a.displayName.toLowerCase().compareTo(
+          b.displayName.toLowerCase(),
+        );
+        if (nameOrder != 0) return nameOrder;
+        final caseOrder = a.displayName.compareTo(b.displayName);
+        return caseOrder != 0 ? caseOrder : a.id.compareTo(b.id);
+      });
+
+    expect(
+      actualIds,
+      orderedEquals(expectedIds.map((provider) => provider.id)),
+    );
+  });
+
   testWidgets('single-model edits persist through its detail route', (
     tester,
   ) async {
