@@ -53,12 +53,32 @@ void main() {
         ).map((preset) => preset.id),
         ['anthropic'],
       );
+      final openAiProviders = filterProviderConnectionPresets(
+        '',
+        ProviderEndpointFilter.openAi,
+      );
+      expect(
+        openAiProviders.map((preset) => preset.id),
+        containsAll(['openai', 'deepseek', 'moonshot', 'glm', 'ollama']),
+      );
       expect(
         filterProviderConnectionPresets(
-          '',
-          ProviderEndpointFilter.openAi,
+          'kimi',
+          ProviderEndpointFilter.all,
         ).map((preset) => preset.id),
-        ['openai'],
+        contains('moonshot'),
+      );
+      expect(
+        providerConnectionPresets
+            .singleWhere((preset) => preset.id == 'deepseek')
+            .endpoint,
+        'https://api.deepseek.com/chat/completions',
+      );
+      expect(
+        providerConnectionPresets
+            .singleWhere((preset) => preset.id == 'ollama')
+            .requiresApiKey,
+        isFalse,
       );
       expect(
         filterProviderConnectionPresets(
@@ -199,6 +219,57 @@ void main() {
     },
   );
 
+  testWidgets('Ollama setup saves without requiring an API key', (
+    tester,
+  ) async {
+    late Future<ProviderConfigItem?> resultFuture;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(brightness: Brightness.dark),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              key: const ValueKey('open_ollama_setup_test'),
+              onPressed: () {
+                resultFuture = showProviderConnectionSetup(
+                  context: context,
+                  config: ProviderConfigItem()
+                    ..host = 'http://localhost:11434/v1/chat/completions'
+                    ..key = 'old-provider-key',
+                );
+              },
+              child: const Text('Open setup'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('open_ollama_setup_test')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('provider_preset_ollama')),
+    );
+    await tester.tap(find.byKey(const ValueKey('provider_preset_ollama')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('provider_setup_api_key')), findsNothing);
+    final ollamaLogo = tester.widget<Container>(
+      find.byKey(const ValueKey('provider_logo_ollama')),
+    );
+    expect((ollamaLogo.decoration! as BoxDecoration).color, Colors.white);
+    await tester.tap(find.byKey(const ValueKey('provider_setup_save')));
+    await tester.pumpAndSettle();
+
+    expect((await resultFuture)?.key, isEmpty);
+    expect(
+      (await resultFuture)?.host,
+      'http://localhost:11434/v1/chat/completions',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'blank custom account name saves the localized custom endpoint label',
     (tester) async {
@@ -320,6 +391,20 @@ void main() {
           find.byKey(const ValueKey('provider_logo_anthropic')),
           findsOneWidget,
         );
+        if (brightness == Brightness.dark) {
+          await tester.enterText(
+            find.byKey(const ValueKey('provider_picker_search')),
+            'Moonshot',
+          );
+          await tester.pumpAndSettle();
+          final moonshotLogo = tester.widget<Container>(
+            find.byKey(const ValueKey('provider_logo_moonshot')),
+          );
+          expect(
+            (moonshotLogo.decoration! as BoxDecoration).color,
+            Colors.white,
+          );
+        }
         expect(tester.takeException(), isNull);
       }
     },

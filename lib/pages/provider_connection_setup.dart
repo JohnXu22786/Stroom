@@ -16,6 +16,11 @@ class ProviderConnectionPreset {
   final String endpointType;
   final String endpoint;
   final bool isCustom;
+  final String? iconAsset;
+  final String initials;
+  final Color brandColor;
+  final bool requiresApiKey;
+  final List<String> aliases;
 
   const ProviderConnectionPreset({
     required this.id,
@@ -24,11 +29,16 @@ class ProviderConnectionPreset {
     required this.endpointType,
     required this.endpoint,
     this.isCustom = false,
+    this.iconAsset,
+    this.initials = '',
+    this.brandColor = const Color(0xFF64748B),
+    this.requiresApiKey = true,
+    this.aliases = const [],
   });
 
   String get searchText => isCustom
       ? '$name $vendor'
-      : '$name $vendor ${_filterForType(endpointType).name}';
+      : '$name $vendor ${aliases.join(' ')} ${_filterForType(endpointType).name}';
 }
 
 const providerConnectionPresets = <ProviderConnectionPreset>[
@@ -38,6 +48,9 @@ const providerConnectionPresets = <ProviderConnectionPreset>[
     vendor: 'OpenAI',
     endpointType: 'openai',
     endpoint: 'https://api.openai.com/v1/chat/completions',
+    iconAsset: 'assets/images/providers/openai.svg',
+    initials: 'O',
+    brandColor: Color(0xFF111827),
   ),
   ProviderConnectionPreset(
     id: 'openai_responses',
@@ -45,6 +58,9 @@ const providerConnectionPresets = <ProviderConnectionPreset>[
     vendor: 'OpenAI',
     endpointType: 'responses',
     endpoint: 'https://api.openai.com/v1/responses',
+    iconAsset: 'assets/images/providers/openai.svg',
+    initials: 'O',
+    brandColor: Color(0xFF111827),
   ),
   ProviderConnectionPreset(
     id: 'anthropic',
@@ -52,6 +68,131 @@ const providerConnectionPresets = <ProviderConnectionPreset>[
     vendor: 'Anthropic',
     endpointType: 'anthropic',
     endpoint: 'https://api.anthropic.com/v1/messages',
+    iconAsset: 'assets/images/providers/anthropic.svg',
+    initials: 'A',
+    brandColor: Color(0xFFD97757),
+  ),
+  ProviderConnectionPreset(
+    id: 'deepseek',
+    name: 'DeepSeek',
+    vendor: 'DeepSeek',
+    endpointType: 'openai',
+    endpoint: 'https://api.deepseek.com/chat/completions',
+    iconAsset: 'assets/images/providers/deepseek.svg',
+    initials: 'D',
+    brandColor: Color(0xFF4D6BFE),
+    aliases: ['deep seek'],
+  ),
+  ProviderConnectionPreset(
+    id: 'moonshot',
+    name: 'Moonshot AI · Kimi API',
+    vendor: 'Moonshot AI',
+    endpointType: 'openai',
+    endpoint: 'https://api.moonshot.ai/v1/chat/completions',
+    iconAsset: 'assets/images/providers/moonshot.svg',
+    initials: 'K',
+    brandColor: Color(0xFF111827),
+    aliases: ['kimi', 'moonshot kimi', 'kimi api'],
+  ),
+  ProviderConnectionPreset(
+    id: 'glm',
+    name: 'Zhipu GLM',
+    vendor: 'Zhipu AI',
+    endpointType: 'openai',
+    endpoint: 'https://open.bigmodel.cn/api/paas/v4/chat/completions',
+    initials: 'GLM',
+    brandColor: Color(0xFF2867F0),
+    aliases: ['bigmodel', '智谱', '智谱清言'],
+  ),
+  ProviderConnectionPreset(
+    id: 'minimax',
+    name: 'MiniMax',
+    vendor: 'MiniMax',
+    endpointType: 'openai',
+    endpoint: 'https://api.minimax.io/v1/chat/completions',
+    iconAsset: 'assets/images/providers/minimax.svg',
+    initials: 'M',
+    brandColor: Color(0xFF8B5CF6),
+  ),
+  ProviderConnectionPreset(
+    id: 'qwen',
+    name: 'Qwen (DashScope)',
+    vendor: 'Alibaba Cloud',
+    endpointType: 'openai',
+    endpoint: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions',
+    iconAsset: 'assets/images/providers/alibaba_cloud.svg',
+    initials: 'Q',
+    brandColor: Color(0xFFFF6A00),
+    aliases: ['qwen', '通义千问', 'dashscope'],
+  ),
+  ProviderConnectionPreset(
+    id: 'mistral',
+    name: 'Mistral AI',
+    vendor: 'Mistral AI',
+    endpointType: 'openai',
+    endpoint: 'https://api.mistral.ai/v1/chat/completions',
+    iconAsset: 'assets/images/providers/mistral.svg',
+    initials: 'M',
+    brandColor: Color(0xFFFF7000),
+  ),
+  ProviderConnectionPreset(
+    id: 'groq',
+    name: 'Groq',
+    vendor: 'Groq',
+    endpointType: 'openai',
+    endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+    initials: 'G',
+    brandColor: Color(0xFFF55036),
+  ),
+  ProviderConnectionPreset(
+    id: 'openrouter',
+    name: 'OpenRouter',
+    vendor: 'OpenRouter',
+    endpointType: 'openai',
+    endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+    iconAsset: 'assets/images/providers/openrouter.svg',
+    initials: 'O',
+    brandColor: Color(0xFF64748B),
+  ),
+  ProviderConnectionPreset(
+    id: 'siliconflow',
+    name: 'SiliconFlow',
+    vendor: 'SiliconFlow',
+    endpointType: 'openai',
+    endpoint: 'https://api.siliconflow.com/v1/chat/completions',
+    initials: 'S',
+    brandColor: Color(0xFF4D6BFE),
+    aliases: ['硅基流动'],
+  ),
+  ProviderConnectionPreset(
+    id: 'together',
+    name: 'Together AI',
+    vendor: 'Together AI',
+    endpointType: 'openai',
+    endpoint: 'https://api.together.xyz/v1/chat/completions',
+    initials: 'T',
+    brandColor: Color(0xFF111827),
+  ),
+  ProviderConnectionPreset(
+    id: 'fireworks',
+    name: 'Fireworks AI',
+    vendor: 'Fireworks AI',
+    endpointType: 'openai',
+    endpoint: 'https://api.fireworks.ai/inference/v1/chat/completions',
+    initials: 'F',
+    brandColor: Color(0xFFF97316),
+  ),
+  ProviderConnectionPreset(
+    id: 'ollama',
+    name: 'Ollama',
+    vendor: 'Ollama',
+    endpointType: 'openai',
+    endpoint: 'http://localhost:11434/v1/chat/completions',
+    iconAsset: 'assets/images/providers/ollama.svg',
+    initials: 'O',
+    brandColor: Color(0xFF101010),
+    requiresApiKey: false,
+    aliases: ['local', '本地'],
   ),
   ProviderConnectionPreset(
     id: 'custom',
@@ -59,6 +200,9 @@ const providerConnectionPresets = <ProviderConnectionPreset>[
     vendor: 'Custom',
     endpointType: 'openai',
     endpoint: '',
+    initials: '+',
+    brandColor: Color(0xFF64748B),
+    requiresApiKey: true,
     isCustom: true,
   ),
 ];
@@ -76,24 +220,27 @@ List<ProviderConnectionPreset> filterProviderConnectionPresets(
   String? customEndpointLabel,
 }) {
   final normalizedQuery = query.trim().toLowerCase();
-  return providerConnectionPresets.where((preset) {
-    final matchesFilter = filter == ProviderEndpointFilter.all ||
-        (!preset.isCustom &&
-            filter == ProviderEndpointFilter.openAi &&
-            preset.endpointType == 'openai') ||
-        (!preset.isCustom &&
-            filter == ProviderEndpointFilter.anthropic &&
-            preset.endpointType == 'anthropic') ||
-        (!preset.isCustom &&
-            filter == ProviderEndpointFilter.responses &&
-            preset.endpointType == 'responses');
-    final searchText = preset.isCustom
-        ? '${customEndpointLabel ?? preset.name} ${preset.vendor}'
-        : preset.searchText;
-    return matchesFilter &&
-        (normalizedQuery.isEmpty ||
-            searchText.toLowerCase().contains(normalizedQuery));
-  }).toList(growable: false);
+  return providerConnectionPresets
+      .where((preset) {
+        final matchesFilter =
+            filter == ProviderEndpointFilter.all ||
+            (!preset.isCustom &&
+                filter == ProviderEndpointFilter.openAi &&
+                preset.endpointType == 'openai') ||
+            (!preset.isCustom &&
+                filter == ProviderEndpointFilter.anthropic &&
+                preset.endpointType == 'anthropic') ||
+            (!preset.isCustom &&
+                filter == ProviderEndpointFilter.responses &&
+                preset.endpointType == 'responses');
+        final searchText = preset.isCustom
+            ? '${customEndpointLabel ?? preset.name} ${preset.vendor}'
+            : preset.searchText;
+        return matchesFilter &&
+            (normalizedQuery.isEmpty ||
+                searchText.toLowerCase().contains(normalizedQuery));
+      })
+      .toList(growable: false);
 }
 
 Future<ProviderConfigItem?> showProviderConnectionSetup({
@@ -148,7 +295,10 @@ class _ProviderConnectionSetupDialogState
 
   void _select(ProviderConnectionPreset preset) {
     setState(() {
-      if (_lastSelectedPresetId != null && _lastSelectedPresetId != preset.id) {
+      final selectionChanged = _lastSelectedPresetId != null
+          ? _lastSelectedPresetId != preset.id
+          : _endpointController.text.trim() != preset.endpoint;
+      if (selectionChanged || !preset.requiresApiKey) {
         _keyController.clear();
       }
       _lastSelectedPresetId = preset.id;
@@ -321,8 +471,8 @@ class _ProviderConnectionSetupDialogState
                 ? null
                 : IconButton(
                     key: const ValueKey('provider_picker_clear'),
-                    tooltip:
-                        MaterialLocalizations.of(context).clearButtonTooltip,
+                    tooltip: MaterialLocalizations.of(context)
+                        .clearButtonTooltip,
                     onPressed: () {
                       _searchController.clear();
                       setState(() {});
@@ -376,9 +526,7 @@ class _ProviderConnectionSetupDialogState
                 entry.key == 'Custom'
                     ? l10n.providerSetupCustomEndpoint
                     : entry.key,
-                style: Theme.of(context)
-                    .textTheme
-                    .labelLarge
+                style: Theme.of(context).textTheme.labelLarge
                     ?.copyWith(color: cs.onSurfaceVariant),
               ),
             ),
@@ -516,20 +664,22 @@ class _ProviderConnectionSetupDialogState
             errorText: _endpointError,
           ),
         ),
-        const SizedBox(height: 16),
-        TextField(
-          key: const ValueKey('provider_setup_api_key'),
-          controller: _keyController,
-          obscureText: true,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => FocusScope.of(context).unfocus(),
-          decoration: InputDecoration(
-            label: Text(l10n.mcpApiKey),
-            hintText: l10n.providerApiKeyInputHint,
-            border: const OutlineInputBorder(),
-            prefixIcon: const Icon(Icons.key),
+        if (preset.requiresApiKey) ...[
+          const SizedBox(height: 16),
+          TextField(
+            key: const ValueKey('provider_setup_api_key'),
+            controller: _keyController,
+            obscureText: true,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => FocusScope.of(context).unfocus(),
+            decoration: InputDecoration(
+              label: Text(l10n.mcpApiKey),
+              hintText: l10n.providerApiKeyInputHint,
+              border: const OutlineInputBorder(),
+              prefixIcon: const Icon(Icons.key),
+            ),
           ),
-        ),
+        ],
       ],
     );
   }
@@ -540,16 +690,58 @@ class _ProviderConnectionSetupDialogState
     required double size,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final provider =
-        preset.endpointType == 'anthropic' ? 'anthropic' : 'openai';
-    final variant = isDark ? '_white' : '';
-    return SvgPicture.asset(
-      'assets/images/providers/$provider$variant.svg',
+    final iconAsset =
+        preset.iconAsset ??
+        (preset.endpointType == 'anthropic'
+            ? 'assets/images/providers/anthropic.svg'
+            : 'assets/images/providers/openai.svg');
+    final effectiveAsset =
+        isDark &&
+            (iconAsset.endsWith('/openai.svg') ||
+                iconAsset.endsWith('/anthropic.svg'))
+        ? iconAsset.replaceFirst('.svg', '_white.svg')
+        : iconAsset;
+    final iconSize = preset.id == 'anthropic' ? size * 0.68 : size * 0.82;
+    if (preset.iconAsset == null &&
+        !{'openai', 'openai_responses', 'anthropic'}.contains(preset.id)) {
+      return Container(
+        key: ValueKey('provider_logo_${preset.id}'),
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: preset.brandColor.withValues(alpha: isDark ? 0.24 : 0.12),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          preset.initials,
+          style: TextStyle(
+            color: preset.brandColor,
+            fontSize: preset.initials.length > 1 ? 9 : 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      );
+    }
+    final tileColor = isDark && {'ollama', 'moonshot'}.contains(preset.id)
+        ? Colors.white
+        : preset.brandColor.withValues(alpha: isDark ? 0.18 : 0.08);
+    return Container(
       key: ValueKey('provider_logo_${preset.id}'),
       width: size,
       height: size,
-      fit: BoxFit.contain,
-      excludeFromSemantics: true,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: tileColor,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: SvgPicture.asset(
+        effectiveAsset,
+        width: iconSize,
+        height: iconSize,
+        fit: BoxFit.contain,
+        excludeFromSemantics: true,
+      ),
     );
   }
 }

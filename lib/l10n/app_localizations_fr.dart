@@ -14198,6 +14198,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get providerSetupFilterResponses => 'API Responses';
+
+  @override
+  String get llmAccountUiSetupToken => 'Jeton de configuration';
+
+  @override
+  String get llmAccountUiPersonalAccessToken => 'Jeton d’accès personnel';
+
+  @override
+  String get llmAccountUiAuthUnavailable => 'Indisponible';
 }
 
 /// The translations for French, as used in France (`fr_FR`).
@@ -28381,4 +28390,13 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get providerSetupFilterResponses => 'API Responses';
+
+  @override
+  String get llmAccountUiSetupToken => 'Jeton de configuration';
+
+  @override
+  String get llmAccountUiPersonalAccessToken => 'Jeton d’accès personnel';
+
+  @override
+  String get llmAccountUiAuthUnavailable => 'Indisponible';
 }

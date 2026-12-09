@@ -22961,6 +22961,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Responses API'**
   String get providerSetupFilterResponses;
+
+  /// Account authentication label.
+  ///
+  /// In en, this message translates to:
+  /// **'Setup token'**
+  String get llmAccountUiSetupToken;
+
+  /// Account authentication label.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal access token'**
+  String get llmAccountUiPersonalAccessToken;
+
+  /// Account authentication label.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get llmAccountUiAuthUnavailable;
 }
 
 class _AppLocalizationsDelegate

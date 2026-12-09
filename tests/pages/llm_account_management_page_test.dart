@@ -50,6 +50,99 @@ void main() {
     );
   });
 
+  testWidgets('connector browser makes DeepSeek and Kimi easy to find', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        theme: ThemeData(brightness: Brightness.dark),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+
+    Future<void> searchConnector(String query, String connectorId) async {
+      await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('llm_connector_picker_search')),
+        query,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(ValueKey('llm_connector_choice_$connectorId')),
+        findsOneWidget,
+      );
+      if (connectorId == 'kimi-coding') {
+        expect(find.textContaining('不可用'), findsWidgets);
+        expect(find.textContaining('API 密钥'), findsWidgets);
+      }
+      await tester.tap(
+        find.byKey(ValueKey('llm_connector_choice_$connectorId')),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await searchConnector('deepseek', 'deepseek');
+    expect(find.text('DeepSeek API'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      findsNothing,
+    );
+
+    await searchConnector('kimi', 'kimi-coding');
+    expect(find.text('Kimi Code CLI'), findsOneWidget);
+    expect(find.textContaining('OAuth'), findsWidgets);
+
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'OpenAI API',
+    );
+    await tester.pumpAndSettle();
+    final openAiChoice = find.byKey(
+      const ValueKey('llm_connector_choice_openai-api'),
+    );
+    expect(openAiChoice, findsOneWidget);
+    final openAiIcon = tester.widget<Container>(
+      find.byKey(const ValueKey('llm_connector_brand_icon_openai-api')),
+    );
+    expect((openAiIcon.decoration! as BoxDecoration).color, Colors.white);
+    expect(
+      find.byKey(const ValueKey('llm_connector_brand_mark_openai-api_brand')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('llm_connector_brand_mark_openai-api_white')),
+      findsNothing,
+    );
+
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'ollama',
+    );
+    await tester.pumpAndSettle();
+    final ollamaChoice = find.byKey(
+      const ValueKey('llm_connector_choice_ollama'),
+    );
+    expect(ollamaChoice, findsOneWidget);
+    final ollamaIcon = tester.widget<Container>(
+      find.byKey(const ValueKey('llm_connector_brand_icon_ollama')),
+    );
+    expect((ollamaIcon.decoration! as BoxDecoration).color, Colors.white);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('single-model edits persist through its detail route', (
     tester,
   ) async {
@@ -3653,33 +3746,35 @@ void main() {
     },
   );
 
-  test('preserves old Claude setup tokens while refusing new credentials',
-      () async {
-    final service = LlmAccountConnectorService(
-      preferences: _MemoryPreferences(),
-      credentialStore: _MemoryCredentialStore(),
-    );
-    await service.saveAccount(
-      LlmAccount(
-        id: 'legacy-claude-setup',
-        connectorType: 'claude',
-        authType: 'setup_token',
-        displayName: 'Legacy Claude',
-      ),
-      secret: 'old-token',
-    );
-    final gateway = _testGateway(service);
-    final legacy = (await gateway.accountManagement.listAccounts()).single;
-    await gateway.accountManagement.saveAccount(legacy);
-    expect(await service.readCredential(legacy.id), 'old-token');
-    await expectLater(
-      gateway.accountManagement.saveAccount(legacy, secret: 'new-token'),
-      throwsA(isA<AiGatewayOAuthException>()),
-    );
-    expect(await service.readCredential(legacy.id), 'old-token');
-    await gateway.accountManagement.deleteAccount(legacy.id);
-    expect(await service.readCredential(legacy.id), isNull);
-  });
+  test(
+    'preserves old Claude setup tokens while refusing new credentials',
+    () async {
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
+      );
+      await service.saveAccount(
+        LlmAccount(
+          id: 'legacy-claude-setup',
+          connectorType: 'claude',
+          authType: 'setup_token',
+          displayName: 'Legacy Claude',
+        ),
+        secret: 'old-token',
+      );
+      final gateway = _testGateway(service);
+      final legacy = (await gateway.accountManagement.listAccounts()).single;
+      await gateway.accountManagement.saveAccount(legacy);
+      expect(await service.readCredential(legacy.id), 'old-token');
+      await expectLater(
+        gateway.accountManagement.saveAccount(legacy, secret: 'new-token'),
+        throwsA(isA<AiGatewayOAuthException>()),
+      );
+      expect(await service.readCredential(legacy.id), 'old-token');
+      await gateway.accountManagement.deleteAccount(legacy.id);
+      expect(await service.readCredential(legacy.id), isNull);
+    },
+  );
 
   testWidgets('disables Claude subscription authentication methods', (
     tester,
@@ -3700,11 +3795,12 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
 
-    final claudeProvider =
-        _testGateway(service).providerCatalog.findProvider('claude')!;
+    final claudeProvider = _testGateway(service).providerCatalog
+        .findProvider('claude')!;
     expect(claudeProvider.supportedAuthTypes, contains('setup_token'));
-    final connectorDropdown =
-        find.byType(DropdownButtonFormField<String>).at(0);
+    final connectorDropdown = find
+        .byType(DropdownButtonFormField<String>)
+        .at(0);
     await tester.ensureVisible(connectorDropdown);
     final connectorButton = find.descendant(
       of: connectorDropdown,

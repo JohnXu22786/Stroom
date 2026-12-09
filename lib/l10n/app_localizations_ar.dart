@@ -14042,6 +14042,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get providerSetupFilterResponses => 'Responses API';
+
+  @override
+  String get llmAccountUiSetupToken => 'رمز الإعداد';
+
+  @override
+  String get llmAccountUiPersonalAccessToken => 'رمز وصول شخصي';
+
+  @override
+  String get llmAccountUiAuthUnavailable => 'غير متاح';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -28069,4 +28078,13 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get providerSetupFilterResponses => 'Responses API';
+
+  @override
+  String get llmAccountUiSetupToken => 'رمز الإعداد';
+
+  @override
+  String get llmAccountUiPersonalAccessToken => 'رمز وصول شخصي';
+
+  @override
+  String get llmAccountUiAuthUnavailable => 'غير متاح';
 }

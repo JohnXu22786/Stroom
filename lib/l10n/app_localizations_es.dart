@@ -14155,6 +14155,15 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get providerSetupFilterResponses => 'API Responses';
+
+  @override
+  String get llmAccountUiSetupToken => 'Token de configuración';
+
+  @override
+  String get llmAccountUiPersonalAccessToken => 'Token de acceso personal';
+
+  @override
+  String get llmAccountUiAuthUnavailable => 'No disponible';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -28296,4 +28305,13 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get providerSetupFilterResponses => 'API Responses';
+
+  @override
+  String get llmAccountUiSetupToken => 'Token de configuración';
+
+  @override
+  String get llmAccountUiPersonalAccessToken => 'Token de acceso personal';
+
+  @override
+  String get llmAccountUiAuthUnavailable => 'No disponible';
 }

@@ -13537,6 +13537,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get providerSetupFilterResponses => 'Responses API';
+
+  @override
+  String get llmAccountUiSetupToken => 'セットアップトークン';
+
+  @override
+  String get llmAccountUiPersonalAccessToken => '個人アクセストークン';
+
+  @override
+  String get llmAccountUiAuthUnavailable => '利用不可';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -27059,4 +27068,13 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get providerSetupFilterResponses => 'Responses API';
+
+  @override
+  String get llmAccountUiSetupToken => 'セットアップトークン';
+
+  @override
+  String get llmAccountUiPersonalAccessToken => '個人アクセストークン';
+
+  @override
+  String get llmAccountUiAuthUnavailable => '利用不可';
 }

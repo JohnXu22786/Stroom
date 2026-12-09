@@ -14111,6 +14111,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get providerSetupFilterResponses => 'API Responses';
+
+  @override
+  String get llmAccountUiSetupToken => 'Token de configuração';
+
+  @override
+  String get llmAccountUiPersonalAccessToken => 'Token de acesso pessoal';
+
+  @override
+  String get llmAccountUiAuthUnavailable => 'Indisponível';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -28208,4 +28217,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get providerSetupFilterResponses => 'API Responses';
+
+  @override
+  String get llmAccountUiSetupToken => 'Token de configuração';
+
+  @override
+  String get llmAccountUiPersonalAccessToken => 'Token de acesso pessoal';
+
+  @override
+  String get llmAccountUiAuthUnavailable => 'Indisponível';
 }

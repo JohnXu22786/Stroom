@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 
@@ -4635,6 +4636,141 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     });
   }
 
+  void _handleConnectorSelection(String? value) {
+    if (value == null) return;
+    setState(() {
+      _draftChanged = true;
+      final previousConnectorType = _connectorType;
+      _connectorType = value;
+      if (value != 'openai-compatibility') {
+        _providerPresetId = null;
+      }
+      if ((value == 'azure-ai' || value == 'azure-openai') &&
+          previousConnectorType != value) {
+        _azureDeployment.clear();
+        _azureApiVersion.text = AzureOpenAiEndpoint.defaultApiVersion;
+        _models.clear();
+      }
+      _apiProtocol = builtinDefaultApiProtocolForConnector(value);
+      if (value == 'uncloseai') {
+        _authType = 'none';
+        _endpoint.text = 'https://hermes.ai.unturf.com/v1';
+      }
+      if (value == 'trae') {
+        _models.clear();
+        _endpoint.clear();
+        _discoveredModels = const [];
+      }
+      if (value == 'command-code' &&
+          widget.account?.connectorType != 'command-code') {
+        _models.clear();
+        _selectedCommandCodeModelId = null;
+        _commandCodeModelProtocol = '';
+        _discoveredModels = const [];
+      }
+      if (value == 'auggie') {
+        _authType = 'none';
+        _endpoint.clear();
+        _models.text = AuggieCliService.pinnedModels
+            .map((model) => model.id)
+            .join('\n');
+        _discoveredModels = _pinnedAuggieModels(widget.account?.id ?? 'new');
+      } else if (value == 'codex-app-server') {
+        _authType = 'none';
+        _endpoint.clear();
+        _apiProtocol = 'openai.responses';
+        _models.text = kPinnedCodexModels.join('\n');
+        _discoveredModels = _pinnedCodexAppServerModels(
+          widget.account?.id ?? 'new',
+        );
+      } else if (value == 'zcode-cli') {
+        _authType = 'none';
+        _endpoint.clear();
+        _apiProtocol = 'openai.chat_completions';
+        _models.text = zcodePinnedModelIds.join('\n');
+        _discoveredModels = _pinnedZcodeModels(widget.account?.id ?? 'new');
+      } else if (value == 'devin-cli-agentic') {
+        _models.text = kPinnedDevinCliModels.join('\n');
+      } else if (value == 'cloudflare-ai') {
+        _models.text = kCloudflareWorkersAiModelIds.join('\n');
+        _discoveredModels = [
+          for (final model in cloudflareWorkersAiModelCatalog(
+            widget.account?.id ?? 'new',
+          ))
+            AiGatewayUpstreamModel(
+              id: model.id,
+              upstreamModelId: model.upstreamModelId,
+              displayName: model.displayName,
+              capabilities: model.capabilities,
+              config: model.config,
+            ),
+        ];
+      } else if (value == 'qoder') {
+        _models.text = kPinnedQoderModels.join('\n');
+      } else if (value == 'kimi-coding') {
+        _models.text = kPinnedKimiCodeModels.join('\n');
+      } else if (value == 'kilocode') {
+        _models.text = _authType == 'none'
+            ? kKiloCodeAnonymousFreeModelIds.join('\n')
+            : kPinnedKiloCodeModels.join('\n');
+      } else if (value == 'cline') {
+        _models.text = kPinnedClineModels.join('\n');
+      } else if (value == 'clinepass') {
+        _models.text = kPinnedClinePassModels.join('\n');
+      } else if (previousConnectorType == 'kimi-coding' ||
+          previousConnectorType == 'cline' ||
+          previousConnectorType == 'clinepass') {
+        _models.clear();
+      } else if (previousConnectorType == 'kilocode') {
+        _models.clear();
+      }
+      if (value == 'bedrock' && previousConnectorType != 'bedrock') {
+        _region.text = 'us-east-1';
+        _authType = 'aws_credentials';
+      } else if (value == 'vertex' && previousConnectorType != 'vertex') {
+        _region.text = 'us-central1';
+      } else if (value == 'qwen-cloud' &&
+          previousConnectorType != 'qwen-cloud') {
+        _region.text = 'ap-southeast-1';
+      } else if (value != 'qwen-cloud' &&
+          previousConnectorType == 'qwen-cloud') {
+        _region.clear();
+      }
+      final available =
+          widget.providerCatalog
+              .findProvider(value)!
+              .supportedAuthTypes
+              .toList()
+            ..sort();
+      if (value == 'gitlab-duo' && previousConnectorType != value) {
+        _authType = 'pat';
+      } else if (!available.contains(_authType)) {
+        _authType = available.first;
+      }
+      if (_connectorType == 'bedrock' && _region.text.trim().isEmpty) {
+        _region.text = 'us-east-1';
+      } else if ({'vertex', 'vertex-partner'}.contains(_connectorType) &&
+          _region.text.trim().isEmpty) {
+        _region.text = 'us-central1';
+      }
+      if (_authType == 'none' ||
+          _authType == 'cli_session' ||
+          _authType == 'relay' ||
+          _authType == 'aws_credential_chain') {
+        _credential.clear();
+      }
+      if (_connectorType == 'kilocode') {
+        _models.text = _authType == 'none'
+            ? kKiloCodeAnonymousFreeModelIds.join('\n')
+            : kPinnedKiloCodeModels.join('\n');
+      } else if (_connectorType == 'cline') {
+        _models.text = kPinnedClineModels.join('\n');
+      } else if (_connectorType == 'clinepass') {
+        _models.text = kPinnedClinePassModels.join('\n');
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final connectors = widget.providerCatalog.providers.toList();
@@ -4692,166 +4828,61 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 onChanged: (_) => setState(() => _draftChanged = true),
               ),
               const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                isExpanded: true,
-                initialValue: _connectorType,
-                decoration: InputDecoration(
-                  labelText:
-                      AppLocalizations.of(context)?.llmConnectorLabel ?? '连接器',
-                ),
-                items: [
-                  for (final item in connectors)
-                    DropdownMenuItem(
-                      value: item.id,
-                      child: ConstrainedText(item.displayName, maxLines: 1),
-                    ),
-                ],
-                onChanged: (value) {
-                  if (value == null) return;
-                  setState(() {
-                    _draftChanged = true;
-                    final previousConnectorType = _connectorType;
-                    _connectorType = value;
-                    if (value != 'openai-compatibility') {
-                      _providerPresetId = null;
-                    }
-                    if ((value == 'azure-ai' || value == 'azure-openai') &&
-                        previousConnectorType != value) {
-                      _azureDeployment.clear();
-                      _azureApiVersion.text =
-                          AzureOpenAiEndpoint.defaultApiVersion;
-                      _models.clear();
-                    }
-                    _apiProtocol = builtinDefaultApiProtocolForConnector(value);
-                    if (value == 'uncloseai') {
-                      _authType = 'none';
-                      _endpoint.text = 'https://hermes.ai.unturf.com/v1';
-                    }
-                    if (value == 'trae') {
-                      _models.clear();
-                      _endpoint.clear();
-                      _discoveredModels = const [];
-                    }
-                    if (value == 'command-code' &&
-                        widget.account?.connectorType != 'command-code') {
-                      _models.clear();
-                      _selectedCommandCodeModelId = null;
-                      _commandCodeModelProtocol = '';
-                      _discoveredModels = const [];
-                    }
-                    if (value == 'auggie') {
-                      _authType = 'none';
-                      _endpoint.clear();
-                      _models.text = AuggieCliService.pinnedModels
-                          .map((model) => model.id)
-                          .join('\n');
-                      _discoveredModels = _pinnedAuggieModels(
-                        widget.account?.id ?? 'new',
-                      );
-                    } else if (value == 'codex-app-server') {
-                      _authType = 'none';
-                      _endpoint.clear();
-                      _apiProtocol = 'openai.responses';
-                      _models.text = kPinnedCodexModels.join('\n');
-                      _discoveredModels = _pinnedCodexAppServerModels(
-                        widget.account?.id ?? 'new',
-                      );
-                    } else if (value == 'zcode-cli') {
-                      _authType = 'none';
-                      _endpoint.clear();
-                      _apiProtocol = 'openai.chat_completions';
-                      _models.text = zcodePinnedModelIds.join('\n');
-                      _discoveredModels = _pinnedZcodeModels(
-                        widget.account?.id ?? 'new',
-                      );
-                    } else if (value == 'devin-cli-agentic') {
-                      _models.text = kPinnedDevinCliModels.join('\n');
-                    } else if (value == 'cloudflare-ai') {
-                      _models.text = kCloudflareWorkersAiModelIds.join('\n');
-                      _discoveredModels = [
-                        for (final model in cloudflareWorkersAiModelCatalog(
-                          widget.account?.id ?? 'new',
-                        ))
-                          AiGatewayUpstreamModel(
-                            id: model.id,
-                            upstreamModelId: model.upstreamModelId,
-                            displayName: model.displayName,
-                            capabilities: model.capabilities,
-                            config: model.config,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      isExpanded: true,
+                      menuMaxHeight: 420,
+                      initialValue: _connectorType,
+                      decoration: InputDecoration(
+                        labelText:
+                            AppLocalizations.of(context)?.llmConnectorLabel ??
+                            '连接器',
+                      ),
+                      items: [
+                        for (final item in connectors)
+                          DropdownMenuItem(
+                            value: item.id,
+                            child: Row(
+                              children: [
+                                _ConnectorBrandIcon(
+                                  providerId: item.id,
+                                  size: 22,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: ConstrainedText(
+                                    item.displayName,
+                                    maxLines: 1,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                      ];
-                    } else if (value == 'qoder') {
-                      _models.text = kPinnedQoderModels.join('\n');
-                    } else if (value == 'kimi-coding') {
-                      _models.text = kPinnedKimiCodeModels.join('\n');
-                    } else if (value == 'kilocode') {
-                      _models.text = _authType == 'none'
-                          ? kKiloCodeAnonymousFreeModelIds.join('\n')
-                          : kPinnedKiloCodeModels.join('\n');
-                    } else if (value == 'cline') {
-                      _models.text = kPinnedClineModels.join('\n');
-                    } else if (value == 'clinepass') {
-                      _models.text = kPinnedClinePassModels.join('\n');
-                    } else if (previousConnectorType == 'kimi-coding' ||
-                        previousConnectorType == 'cline' ||
-                        previousConnectorType == 'clinepass') {
-                      _models.clear();
-                    } else if (previousConnectorType == 'kilocode') {
-                      _models.clear();
-                    }
-                    if (value == 'bedrock' &&
-                        previousConnectorType != 'bedrock') {
-                      _region.text = 'us-east-1';
-                      _authType = 'aws_credentials';
-                    } else if (value == 'vertex' &&
-                        previousConnectorType != 'vertex') {
-                      _region.text = 'us-central1';
-                    } else if (value == 'qwen-cloud' &&
-                        previousConnectorType != 'qwen-cloud') {
-                      _region.text = 'ap-southeast-1';
-                    } else if (value != 'qwen-cloud' &&
-                        previousConnectorType == 'qwen-cloud') {
-                      _region.clear();
-                    }
-                    final available =
-                        widget.providerCatalog
-                            .findProvider(value)!
-                            .supportedAuthTypes
-                            .toList()
-                          ..sort();
-                    if (value == 'gitlab-duo' &&
-                        previousConnectorType != value) {
-                      _authType = 'pat';
-                    } else if (!available.contains(_authType)) {
-                      _authType = available.first;
-                    }
-                    if (_connectorType == 'bedrock' &&
-                        _region.text.trim().isEmpty) {
-                      _region.text = 'us-east-1';
-                    } else if ({
-                          'vertex',
-                          'vertex-partner',
-                        }.contains(_connectorType) &&
-                        _region.text.trim().isEmpty) {
-                      _region.text = 'us-central1';
-                    }
-                    if (_authType == 'none' ||
-                        _authType == 'cli_session' ||
-                        _authType == 'relay' ||
-                        _authType == 'aws_credential_chain') {
-                      _credential.clear();
-                    }
-                    if (_connectorType == 'kilocode') {
-                      _models.text = _authType == 'none'
-                          ? kKiloCodeAnonymousFreeModelIds.join('\n')
-                          : kPinnedKiloCodeModels.join('\n');
-                    } else if (_connectorType == 'cline') {
-                      _models.text = kPinnedClineModels.join('\n');
-                    } else if (_connectorType == 'clinepass') {
-                      _models.text = kPinnedClinePassModels.join('\n');
-                    }
-                  });
-                },
+                      ],
+                      onChanged: _handleConnectorSelection,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  IconButton(
+                    key: const ValueKey('llm_connector_picker_open'),
+                    tooltip:
+                        AppLocalizations.of(context)
+                            ?.providerSetupSearchProviders ??
+                        'Search providers',
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => _ConnectorPickerDialog(
+                        providers: connectors,
+                        selectedId: _connectorType,
+                        onChanged: _handleConnectorSelection,
+                      ),
+                    ),
+                    icon: const Icon(Icons.search),
+                  ),
+                ],
               ),
               if (_connectorType == 'openai-compatibility') ...[
                 const SizedBox(height: 8),
@@ -7697,3 +7728,460 @@ List<String> _policyWindowLimitRows(
   }
   return rows;
 }
+
+class _ConnectorPickerDialog extends StatefulWidget {
+  final List<AiGatewayProviderDefinition> providers;
+  final String selectedId;
+  final ValueChanged<String?> onChanged;
+
+  const _ConnectorPickerDialog({
+    required this.providers,
+    required this.selectedId,
+    required this.onChanged,
+  });
+
+  @override
+  State<_ConnectorPickerDialog> createState() => _ConnectorPickerDialogState();
+}
+
+class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
+  final TextEditingController _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final query = _search.text.trim().toLowerCase();
+    final matches = widget.providers.where((provider) {
+      final vendor = _connectorVendor(provider.id, provider.displayName);
+      final haystack =
+          '${provider.displayName} ${provider.id} $vendor ${provider.supportedAuthTypes.join(' ')}'
+              .toLowerCase();
+      return query.isEmpty || haystack.contains(query);
+    }).toList()..sort((a, b) => a.displayName.compareTo(b.displayName));
+    final grouped = <String, List<AiGatewayProviderDefinition>>{};
+    for (final provider in matches) {
+      grouped
+          .putIfAbsent(
+            _connectorVendor(provider.id, provider.displayName),
+            () => [],
+          )
+          .add(provider);
+    }
+    const preferredVendorOrder = [
+      'OpenAI',
+      'Anthropic',
+      'DeepSeek',
+      'Moonshot AI',
+      'Google',
+    ];
+    final vendorGroups = grouped.entries.toList()
+      ..sort((a, b) {
+        final aIndex = preferredVendorOrder.indexOf(a.key);
+        final bIndex = preferredVendorOrder.indexOf(b.key);
+        final aRank = aIndex < 0 ? preferredVendorOrder.length : aIndex;
+        final bRank = bIndex < 0 ? preferredVendorOrder.length : bIndex;
+        return aRank == bRank ? a.key.compareTo(b.key) : aRank.compareTo(bRank);
+      });
+    final width = math.min(680.0, MediaQuery.sizeOf(context).width - 32);
+    final height = math.min(680.0, MediaQuery.sizeOf(context).height - 32);
+    return Dialog(
+      insetPadding: const EdgeInsets.all(16),
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n?.providerSetupChooseProvider ??
+                              'Choose provider',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          l10n?.localeName.startsWith('en') == true
+                              ? '${widget.providers.length} connectors'
+                              : '${widget.providers.length} ${l10n?.llmConnectorLabel ?? 'connectors'}',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: MaterialLocalizations.of(context)
+                        .closeButtonTooltip,
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: TextField(
+                key: const ValueKey('llm_connector_picker_search'),
+                controller: _search,
+                autofocus: true,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  hintText:
+                      l10n?.providerSetupSearchProviders ?? 'Search providers',
+                  border: const OutlineInputBorder(),
+                  suffixIcon: _search.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: MaterialLocalizations.of(context)
+                              .clearButtonTooltip,
+                          onPressed: () {
+                            _search.clear();
+                            setState(() {});
+                          },
+                          icon: const Icon(Icons.clear),
+                        ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: matches.isEmpty
+                  ? Center(
+                      child: Text(
+                        l10n?.providerSetupNoProviders ??
+                            'No providers match your search.',
+                      ),
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                      children: [
+                        for (final entry in vendorGroups) ...[
+                          _ConnectorPickerSectionTitle(title: entry.key),
+                          _connectorGrid(context, entry.value),
+                        ],
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _connectorGrid(
+    BuildContext context,
+    List<AiGatewayProviderDefinition> providers,
+  ) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 520 ? 2 : 1;
+        final width = (constraints.maxWidth - (columns - 1) * 8) / columns;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final provider in providers)
+              SizedBox(
+                width: width,
+                child: _ConnectorChoiceCard(
+                  provider: provider,
+                  selected: provider.id == widget.selectedId,
+                  onTap: () {
+                    widget.onChanged(provider.id);
+                    Navigator.of(context).pop();
+                  },
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ConnectorPickerSectionTitle extends StatelessWidget {
+  final String title;
+
+  const _ConnectorPickerSectionTitle({required this.title});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
+    child: Text(
+      title,
+      style: Theme.of(context).textTheme.labelLarge
+          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+    ),
+  );
+}
+
+class _ConnectorChoiceCard extends StatelessWidget {
+  final AiGatewayProviderDefinition provider;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ConnectorChoiceCard({
+    required this.provider,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
+    final authLabel = provider.supportedAuthTypes
+        .map((type) {
+          final label = _connectorAuthLabel(type, l10n: l10n);
+          return provider.authTypeLimitations.containsKey(type)
+              ? '$label · ${l10n?.llmAccountUiAuthUnavailable ?? 'Unavailable'}'
+              : label;
+        })
+        .join(' · ');
+    return OutlinedButton(
+      key: ValueKey('llm_connector_choice_${provider.id}'),
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        side: BorderSide(
+          color: selected ? colors.primary : colors.outlineVariant,
+          width: selected ? 1.5 : 1,
+        ),
+        backgroundColor: selected ? colors.secondaryContainer : null,
+      ),
+      child: Row(
+        children: [
+          _ConnectorBrandIcon(providerId: provider.id, size: 30),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ConstrainedText(provider.displayName, maxLines: 1),
+                const SizedBox(height: 2),
+                Text(
+                  authLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: colors.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+          if (selected) ...[
+            const SizedBox(width: 6),
+            Icon(Icons.check, size: 18, color: colors.primary),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ConnectorBrandIcon extends StatelessWidget {
+  final String providerId;
+  final double size;
+
+  const _ConnectorBrandIcon({required this.providerId, required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final mark = switch (providerId) {
+      'codex' ||
+      'codex-app-server' ||
+      'openai-api' ||
+      'openai-compatibility' => 'assets/images/providers/openai.svg',
+      'claude' => 'assets/images/providers/anthropic.svg',
+      'deepseek' => 'assets/images/providers/deepseek.svg',
+      'kimi' ||
+      'kimi-coding' ||
+      'kimi-ai' ||
+      'kimi.ai' ||
+      'moonshot' => 'assets/images/providers/moonshot.svg',
+      'minimax' || 'minimax-cn' => 'assets/images/providers/minimax.svg',
+      'qwen' ||
+      'qwen-cloud' ||
+      'qwen-cloud-token-plan' => 'assets/images/providers/alibaba_cloud.svg',
+      'ollama' => 'assets/images/providers/ollama.svg',
+      _ => null,
+    };
+    final initials = switch (_connectorVendor(providerId, providerId)) {
+      'OpenAI' => 'O',
+      'Anthropic' => 'A',
+      'Google' => 'G',
+      'Moonshot AI' => 'K',
+      'xAI' => 'X',
+      final name => name.isEmpty ? '?' : name.substring(0, 1).toUpperCase(),
+    };
+    final brandColor = switch (_connectorVendor(providerId, providerId)) {
+      'OpenAI' => const Color(0xFF111827),
+      'Anthropic' => const Color(0xFFD97757),
+      'Google' => const Color(0xFF4285F4),
+      'DeepSeek' => const Color(0xFF4D6BFE),
+      'Moonshot AI' => const Color(0xFF111827),
+      'MiniMax' => const Color(0xFF8B5CF6),
+      'Alibaba Cloud' => const Color(0xFFFF6A00),
+      'xAI' => const Color(0xFF111827),
+      final _ => theme.colorScheme.primary,
+    };
+    final background =
+        providerId == 'ollama' && theme.brightness == Brightness.dark
+        ? const Color(0xFFFFFFFF)
+        : brandColor == const Color(0xFF111827) &&
+              theme.brightness == Brightness.dark
+        ? const Color(0xFFFFFFFF)
+        : brandColor.withValues(
+            alpha: theme.brightness == Brightness.dark ? 0.2 : 0.1,
+          );
+    if (mark == null) {
+      return Container(
+        key: ValueKey('llm_connector_brand_icon_$providerId'),
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          initials,
+          style: TextStyle(
+            color: brandColor,
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
+          ),
+        ),
+      );
+    }
+    final darkVariant =
+        theme.brightness == Brightness.dark && mark.endsWith('/anthropic.svg');
+    final asset = darkVariant ? mark.replaceFirst('.svg', '_white.svg') : mark;
+    final markSize = providerId == 'claude' ? size * 0.4 : size * 0.72;
+    return Container(
+      key: ValueKey('llm_connector_brand_icon_$providerId'),
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: SvgPicture.asset(
+        key: ValueKey(
+          'llm_connector_brand_mark_${providerId}_${darkVariant ? 'white' : 'brand'}',
+        ),
+        asset,
+        width: markSize,
+        height: markSize,
+        fit: BoxFit.contain,
+        excludeFromSemantics: true,
+      ),
+    );
+  }
+}
+
+String _connectorVendor(String id, String displayName) {
+  const vendorById = <String, String>{
+    'codex': 'OpenAI',
+    'codex-app-server': 'OpenAI',
+    'openai-api': 'OpenAI',
+    'openai-compatibility': 'OpenAI',
+    'claude': 'Anthropic',
+    'antigravity': 'Google',
+    'gemini': 'Google',
+    'gemini-interactions': 'Google',
+    'aistudio': 'Google',
+    'vertex': 'Google',
+    'vertex-partner': 'Google',
+    'kimi': 'Moonshot AI',
+    'kimi-coding': 'Moonshot AI',
+    'kimi-ai': 'Moonshot AI',
+    'kimi.ai': 'Moonshot AI',
+    'moonshot': 'Moonshot AI',
+    'xai': 'xAI',
+    'grok-cli': 'xAI',
+    'xai-oauth': 'xAI',
+    'minimax': 'MiniMax',
+    'minimax-cn': 'MiniMax',
+    'qwen': 'Alibaba Cloud',
+    'qwen-cloud': 'Alibaba Cloud',
+    'qwen-cloud-token-plan': 'Alibaba Cloud',
+    'opencode-go': 'OpenCode',
+    'opencode-zen': 'OpenCode',
+    'cline': 'Cline',
+    'clinepass': 'Cline',
+    'codebuddy-cn': 'Tencent',
+    'codebuddy-intl': 'Tencent',
+    'workbuddy': 'Tencent',
+    'trae': 'ByteDance',
+    'doubao': 'ByteDance',
+    'glm': 'Zhipu AI',
+    'glm-cn': 'Zhipu AI',
+    'bedrock': 'Amazon Web Services',
+    'amazon-q': 'Amazon Web Services',
+    'azure-ai': 'Microsoft',
+    'azure-openai': 'Microsoft',
+    'github': 'GitHub',
+    'ghe-copilot': 'GitHub',
+    'gitlab-duo': 'GitLab',
+    'ollama': 'Ollama',
+    'cloudflare-ai': 'Cloudflare',
+    'cursor': 'Cursor',
+    'devin': 'Devin',
+    'devin-cli-agentic': 'Devin',
+    'muse-code': 'Meta',
+    'meta': 'Meta',
+    'zcode-cli': 'ZCode',
+    'auggie': 'Auggie',
+    'zed-hosted': 'Zed',
+    'openference': 'Openference',
+    'openference-api': 'Openference',
+    'command-code': 'Command Code',
+    'kilocode': 'Kilo Code',
+    'qoder': 'Qoder',
+    'clova-studio': 'Naver',
+    'oneminai': '1min.AI',
+  };
+  if (vendorById[id] case final vendor?) return vendor;
+  final normalized = displayName.trim();
+  final words = normalized.split(RegExp(r'\s+'));
+  return words.isEmpty ? normalized : words.first;
+}
+
+String _connectorAuthLabel(String type, {AppLocalizations? l10n}) =>
+    switch (type) {
+      'api_key' => l10n?.mcpApiKey ?? 'API key',
+      'oauth' => 'OAuth',
+      'setup_token' => l10n?.llmAccountUiSetupToken ?? 'Setup token',
+      'session_token' => l10n?.llmAccountUiSessionToken ?? 'Session token',
+      'cli_session' => l10n?.llmAccountUiOfficialDevin ?? 'CLI session',
+      'aws_credentials' => l10n?.llmAccountUiAWSAccess ?? 'AWS credentials',
+      'aws_credential_chain' =>
+        l10n?.llmAccountUiAWSDefault ?? 'AWS credential chain',
+      'service_account' => l10n?.llmAccountUiGoogleService ?? 'Service account',
+      'pat' => l10n?.llmAccountUiPersonalAccessToken ?? 'Personal access token',
+      'none' => l10n?.llmAccountUiNoCertification ?? 'No authentication',
+      'relay' => l10n?.llmAccountUiLegacyAI ?? 'Relay',
+      final other => other,
+    };
