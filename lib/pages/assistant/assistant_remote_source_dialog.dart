@@ -51,6 +51,7 @@ class _AssistantRemoteSourceDialogState
   late final TextEditingController _urlController;
   final _urlHintStates = MaterialStatesController();
   RemoteAssistantCatalog? _catalog;
+  String? _catalogSourceUrl;
   int _catalogRequestGeneration = 0;
   bool _loadingCatalog = false;
   bool _busy = false;
@@ -83,18 +84,29 @@ class _AssistantRemoteSourceDialogState
 
   Future<void> _loadCatalog() async {
     final requestGeneration = ++_catalogRequestGeneration;
-    final catalogUrl = _urlController.text;
+    final catalogUrl = _normalizeCatalogUrl(_urlController.text);
     setState(() {
       _busy = true;
       _loadingCatalog = true;
       _error = null;
-      _catalog = null;
     });
     final service = widget.serviceFactory?.call() ?? AssistantCatalogService();
     try {
+      final cached = await service.loadCachedCatalog(catalogUrl);
+      if (!mounted || requestGeneration != _catalogRequestGeneration) return;
+      if (cached != null) {
+        setState(() {
+          _catalog = cached;
+          _catalogSourceUrl = catalogUrl;
+          _busy = false;
+        });
+      }
       final catalog = await service.fetchCatalog(catalogUrl);
       if (!mounted || requestGeneration != _catalogRequestGeneration) return;
-      setState(() => _catalog = catalog);
+      setState(() {
+        _catalog = catalog;
+        _catalogSourceUrl = catalogUrl;
+      });
     } catch (error) {
       if (mounted && requestGeneration == _catalogRequestGeneration) {
         setState(() => _error = '$error');
@@ -123,7 +135,12 @@ class _AssistantRemoteSourceDialogState
   }
 
   Future<void> _importEntry(RemoteAssistantCatalogEntry entry) async {
-    final catalogUrl = _urlController.text.trim();
+    final catalogUrl = _catalogSourceUrl;
+    if (catalogUrl == null ||
+        catalogUrl != _normalizeCatalogUrl(_urlController.text) ||
+        !(_catalog?.assistants.contains(entry) ?? false)) {
+      return;
+    }
     await _performImport(() async {
       final service =
           widget.serviceFactory?.call() ?? AssistantCatalogService();
@@ -198,8 +215,12 @@ class _AssistantRemoteSourceDialogState
         defaultToolNames: validRequestedTools,
       );
       final existing = widget.ref.read(assistantProvider).where((assistant) {
-        return assistant.remoteAssistantId == definition.id &&
-            assistant.remoteCatalogUrl == catalogUrl;
+        return isSameRemoteAssistantSource(
+          assistant,
+          assistantId: definition.id,
+          catalogUrl: catalogUrl,
+          fileUrl: remote.fileUrl,
+        );
       }).firstOrNull;
       if (existing == null) {
         widget.ref.read(assistantProvider.notifier).createAssistant(
@@ -223,7 +244,7 @@ class _AssistantRemoteSourceDialogState
               remoteExtensions: definition.extensions,
             );
       } else {
-        widget.ref.read(assistantProvider.notifier).updateRemoteAssistant(
+        widget.ref.read(assistantProvider.notifier).refreshRemoteAssistantSource(
               localId: existing.id,
               replacement: replacement,
               remoteVersion: definition.version,
@@ -307,6 +328,7 @@ class _AssistantRemoteSourceDialogState
                         _loadingCatalog = false;
                       }
                       _catalog = null;
+                      _catalogSourceUrl = null;
                       _error = null;
                     });
                   },
@@ -394,9 +416,10 @@ class _AssistantRemoteSourceDialogState
           ),
         ),
         FilledButton.icon(
-          onPressed:
-              _busy || _urlController.text.trim().isEmpty ? null : _loadCatalog,
-          icon: _busy
+          onPressed: _loadingCatalog || _urlController.text.trim().isEmpty
+              ? null
+              : _loadCatalog,
+          icon: _loadingCatalog
               ? const SizedBox.square(
                   dimension: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
@@ -412,3 +435,5 @@ class _AssistantRemoteSourceDialogState
     );
   }
 }
+
+String _normalizeCatalogUrl(String value) => value.trim();

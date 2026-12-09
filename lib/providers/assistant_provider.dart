@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_localizations.dart';
 import '../models/assistant.dart';
 import 'locale_provider.dart';
+import '../services/assistant_catalog_service.dart';
 import '../services/bundled_official_assistant_catalog.dart';
 
 // ============================================================================
@@ -154,7 +155,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         final index = next.indexWhere((assistant) =>
             (assistant.official &&
                 assistant.officialCatalogId == item.catalogId) ||
-            assistant.remoteAssistantId == item.catalogId);
+            (assistant.remoteCatalogUrl == kDefaultAssistantCatalogUrl &&
+                assistant.remoteAssistantId == item.catalogId));
         if (index < 0) {
           next.add(item.assistant);
           continue;
@@ -313,6 +315,34 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         clearDefaultProviderName: replacement.defaultProviderName == null,
         defaultToolNames: replacement.defaultToolNames,
         clearDefaultToolNames: replacement.defaultToolNames == null,
+        remoteVersion: remoteVersion,
+        remoteFileUrl: remoteFileUrl,
+        remoteFormat: remoteFormat,
+        remoteSha256: remoteSha256,
+        remoteExtensions: remoteExtensions,
+      );
+    }).toList();
+    _persist();
+  }
+
+  /// Refreshes content from an explicitly reimported source while retaining
+  /// the local UUID, settings, model/provider defaults, and tool defaults.
+  void refreshRemoteAssistantSource({
+    required String localId,
+    required Assistant replacement,
+    required String remoteVersion,
+    required String remoteFileUrl,
+    required String remoteFormat,
+    required String remoteSha256,
+    Map<String, dynamic>? remoteExtensions,
+  }) {
+    state = state.map((assistant) {
+      if (assistant.id != localId) return assistant;
+      return assistant.copyWith(
+        name: replacement.name,
+        prompt: replacement.prompt,
+        emoji: replacement.emoji,
+        description: replacement.description,
         remoteVersion: remoteVersion,
         remoteFileUrl: remoteFileUrl,
         remoteFormat: remoteFormat,
