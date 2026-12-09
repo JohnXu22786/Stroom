@@ -679,7 +679,9 @@ void main() {
         for (var attempt = 0; attempt < 200; attempt++) {
           if (storage.existsSync() &&
               storage.listSync().whereType<File>().any(
-                    (file) => file.lengthSync() == maxAttachmentBytes + 1,
+                    (file) =>
+                        !file.path.contains('.pending.') &&
+                        file.lengthSync() == maxAttachmentBytes + 1,
                   )) {
             await Future<void>.delayed(const Duration(milliseconds: 10));
             return;
@@ -780,7 +782,9 @@ void main() {
         for (var attempt = 0; attempt < 200; attempt++) {
           if (storage.existsSync() &&
               storage.listSync().whereType<File>().any(
-                    (file) => file.lengthSync() == appFileLimit + 1,
+                    (file) =>
+                        !file.path.contains('.pending.') &&
+                        file.lengthSync() == appFileLimit + 1,
                   )) {
             return;
           }
