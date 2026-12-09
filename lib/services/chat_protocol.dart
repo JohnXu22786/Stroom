@@ -189,8 +189,11 @@ int _jsonStringUtf8Length(String value) {
   for (final rune in value.runes) {
     if (rune == 0x22 || rune == 0x5c) {
       length += 2;
-    } else if (rune == 0x08 || rune == 0x09 || rune == 0x0a ||
-        rune == 0x0c || rune == 0x0d) {
+    } else if (rune == 0x08 ||
+        rune == 0x09 ||
+        rune == 0x0a ||
+        rune == 0x0c ||
+        rune == 0x0d) {
       length += 2;
     } else if (rune < 0x20) {
       length += 6;
