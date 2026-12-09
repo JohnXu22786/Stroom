@@ -8072,7 +8072,8 @@ class _ConnectorBrandIcon extends StatelessWidget {
     final darkVariant =
         theme.brightness == Brightness.dark && mark.endsWith('/anthropic.svg');
     final asset = darkVariant ? mark.replaceFirst('.svg', '_white.svg') : mark;
-    final markSize = providerId == 'claude' ? size * 0.5 : size * 0.72;
+    final markWidth = size * 0.72;
+    final markHeight = providerId == 'claude' ? markWidth * 64 / 92 : markWidth;
     return Container(
       key: ValueKey('llm_connector_brand_icon_$providerId'),
       width: size,
@@ -8087,8 +8088,8 @@ class _ConnectorBrandIcon extends StatelessWidget {
           'llm_connector_brand_mark_${providerId}_${darkVariant ? 'white' : 'brand'}',
         ),
         asset,
-        width: markSize,
-        height: markSize,
+        width: markWidth,
+        height: markHeight,
         fit: BoxFit.contain,
         excludeFromSemantics: true,
       ),
