@@ -70,10 +70,10 @@ Assistant? resolveAssistantForSend({
 
 final assistantProvider =
     StateNotifierProvider<AssistantsNotifier, List<Assistant>>((ref) {
-      final notifier = AssistantsNotifier();
-      notifier._loading = notifier._load();
-      return notifier;
-    });
+  final notifier = AssistantsNotifier();
+  notifier._loading = notifier._load();
+  return notifier;
+});
 
 /// Completes after assistants have been read from persistence.
 final assistantInitialLoadProvider = FutureProvider<void>((ref) async {
@@ -171,8 +171,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
           continue;
         }
         final existing = next[index];
-        final newer =
-            existing.remoteVersion != null &&
+        final newer = existing.remoteVersion != null &&
             item.assistant.remoteVersion != null &&
             AssistantUpdateService.compareVersions(
                   existing.remoteVersion!,
@@ -180,19 +179,17 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
                 ) ==
                 -1;
         final trustedBaseline = existing.remotePromptFingerprint != null;
-        final edited =
-            trustedBaseline &&
+        final edited = trustedBaseline &&
             existing.remotePromptFingerprint !=
                 sha256.convert(utf8.encode(existing.prompt)).toString();
         final suppressesCandidate =
             AssistantUpdateService.isOfficialVersionSuppressed(
-              existing.suppressedOfficialVersion,
-              item.assistant.remoteVersion!,
-            );
+          existing.suppressedOfficialVersion,
+          item.assistant.remoteVersion!,
+        );
         final changed =
             newer && trustedBaseline && !edited && !suppressesCandidate;
-        final pendingConfirmation =
-            !suppressesCandidate &&
+        final pendingConfirmation = !suppressesCandidate &&
             AssistantUpdateService.requiresOfficialUpdateConfirmation(
               currentVersion: existing.remoteVersion,
               candidateVersion: item.assistant.remoteVersion!,
@@ -203,56 +200,44 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         next[index] = existing.copyWith(
           name: changed ? item.assistant.name : existing.name,
           prompt: changed ? item.assistant.prompt : existing.prompt,
-          description: changed
-              ? item.assistant.description
-              : existing.description,
+          description:
+              changed ? item.assistant.description : existing.description,
           emoji: changed ? item.assistant.emoji : existing.emoji,
           official: true,
           officialCatalogId: item.catalogId,
-          remoteVersion: changed
-              ? item.assistant.remoteVersion
-              : existing.remoteVersion,
-          remoteSha256: changed
-              ? item.assistant.remoteSha256
-              : existing.remoteSha256,
+          remoteVersion:
+              changed ? item.assistant.remoteVersion : existing.remoteVersion,
+          remoteSha256:
+              changed ? item.assistant.remoteSha256 : existing.remoteSha256,
           remotePromptFingerprint: changed
               ? item.assistant.remotePromptFingerprint
               : existing.remotePromptFingerprint,
           previousPrompt: changed ? existing.prompt : existing.previousPrompt,
-          previousRemoteVersion: changed
-              ? existing.remoteVersion
-              : existing.previousRemoteVersion,
+          previousRemoteVersion:
+              changed ? existing.remoteVersion : existing.previousRemoteVersion,
           previousRemotePromptFingerprint: changed
               ? existing.remotePromptFingerprint
               : existing.previousRemotePromptFingerprint,
-          previousRemoteSha256: changed
-              ? existing.remoteSha256
-              : existing.previousRemoteSha256,
-          previousRemoteName: changed
-              ? existing.name
-              : existing.previousRemoteName,
+          previousRemoteSha256:
+              changed ? existing.remoteSha256 : existing.previousRemoteSha256,
+          previousRemoteName:
+              changed ? existing.name : existing.previousRemoteName,
           previousRemoteDescription: changed
               ? existing.description
               : existing.previousRemoteDescription,
-          previousRemoteEmoji: changed
-              ? existing.emoji
-              : existing.previousRemoteEmoji,
-          pendingOfficialPrompt: pendingConfirmation
-              ? item.assistant.prompt
-              : null,
-          pendingOfficialVersion: pendingConfirmation
-              ? item.assistant.remoteVersion
-              : null,
+          previousRemoteEmoji:
+              changed ? existing.emoji : existing.previousRemoteEmoji,
+          pendingOfficialPrompt:
+              pendingConfirmation ? item.assistant.prompt : null,
+          pendingOfficialVersion:
+              pendingConfirmation ? item.assistant.remoteVersion : null,
           pendingOfficialName: pendingConfirmation ? item.assistant.name : null,
-          pendingOfficialDescription: pendingConfirmation
-              ? item.assistant.description
-              : null,
-          pendingOfficialEmoji: pendingConfirmation
-              ? item.assistant.emoji
-              : null,
-          pendingOfficialSha256: pendingConfirmation
-              ? item.assistant.remoteSha256
-              : null,
+          pendingOfficialDescription:
+              pendingConfirmation ? item.assistant.description : null,
+          pendingOfficialEmoji:
+              pendingConfirmation ? item.assistant.emoji : null,
+          pendingOfficialSha256:
+              pendingConfirmation ? item.assistant.remoteSha256 : null,
           clearOfficialRollbackSuppression: changed || pendingConfirmation,
           clearPendingOfficialUpdate: !pendingConfirmation,
         );
@@ -362,8 +347,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       remoteVersion: remoteVersion,
       remoteFormat: remoteFormat,
       remoteSha256: remoteSha256,
-      remotePromptFingerprint:
-          remotePromptFingerprint ??
+      remotePromptFingerprint: remotePromptFingerprint ??
           (remoteAssistantId == null
               ? null
               : sha256.convert(utf8.encode(prompt)).toString()),
@@ -407,9 +391,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteName: assistant.name,
         previousRemoteDescription: assistant.description,
         previousRemoteEmoji: assistant.emoji,
-        remotePromptFingerprint: sha256
-            .convert(utf8.encode(replacement.prompt))
-            .toString(),
+        remotePromptFingerprint:
+            sha256.convert(utf8.encode(replacement.prompt)).toString(),
         remoteExtensions: remoteExtensions,
       );
     }).toList();
@@ -529,9 +512,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteName: assistant.name,
         previousRemoteDescription: assistant.description,
         previousRemoteEmoji: assistant.emoji,
-        remotePromptFingerprint: sha256
-            .convert(utf8.encode(replacement.prompt))
-            .toString(),
+        remotePromptFingerprint:
+            sha256.convert(utf8.encode(replacement.prompt)).toString(),
         remoteExtensions: remoteExtensions,
       );
     }).toList();
@@ -670,8 +652,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         defaultToolNames: clearDefaultToolNames
             ? null
             : defaultToolNames != null
-            ? Set<String>.from(defaultToolNames)
-            : a.defaultToolNames,
+                ? Set<String>.from(defaultToolNames)
+                : a.defaultToolNames,
         official: a.official,
         officialCatalogId: a.officialCatalogId,
         remoteCatalogUrl: a.remoteCatalogUrl,

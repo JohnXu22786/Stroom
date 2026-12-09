@@ -341,8 +341,7 @@ void main() {
   });
 }
 
-String _assistantJson({required String id, required String version}) =>
-    '''
+String _assistantJson({required String id, required String version}) => '''
 {
   "schemaVersion": 1,
   "id": "$id",
@@ -353,5 +352,5 @@ String _assistantJson({required String id, required String version}) =>
 ''';
 
 Future<List<String>> _publicAddressLookup(String _) async => const [
-  '93.184.216.34',
-];
+      '93.184.216.34',
+    ];

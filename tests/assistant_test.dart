@@ -15,7 +15,7 @@ import 'package:stroom/services/assistant_update_service.dart';
 class _FailingAssistantCorruptBackupStore
     extends InMemorySharedPreferencesStore {
   _FailingAssistantCorruptBackupStore(Map<String, Object> data)
-    : super.withData(data);
+      : super.withData(data);
 
   @override
   Future<bool> setValue(String valueType, String key, Object value) {
@@ -876,8 +876,7 @@ void main() {
       expect(
         updated.defaultToolNames,
         isNull,
-        reason:
-            'clearDefaultToolNames 使助手回到"从未配置"（null）状态，'
+        reason: 'clearDefaultToolNames 使助手回到"从未配置"（null）状态，'
             '新话题重新自动启用全部工具',
       );
     });
@@ -1097,8 +1096,7 @@ void main() {
       expect(
         restored.defaultToolNames,
         isNotNull,
-        reason:
-            '配置过但全关（空集合）必须与"从未配置"（null）区分，'
+        reason: '配置过但全关（空集合）必须与"从未配置"（null）区分，'
             '否则新话题会退回自动启用全部工具',
       );
       expect(restored.defaultToolNames, isEmpty);
@@ -1326,7 +1324,9 @@ void main() {
       },
     );
 
-    test('migration creates default assistant when none exists and migrates conversations', () async {
+    test(
+        'migration creates default assistant when none exists and migrates conversations',
+        () async {
       SharedPreferences.setMockInitialValues({localePreferenceKey: 'zh_CN'});
       final prefs = await SharedPreferences.getInstance();
 
@@ -1351,15 +1351,15 @@ void main() {
       // Verify the default assistant was created in prefs
       final assistantsJson = prefs.getString('assistants');
       expect(assistantsJson, isNotNull);
-      final assistants = (jsonDecode(assistantsJson!) as List)
-          .cast<Map<String, dynamic>>();
+      final assistants =
+          (jsonDecode(assistantsJson!) as List).cast<Map<String, dynamic>>();
       expect(assistants.length, 1);
       expect(assistants[0]['name'], '通用助手');
 
       // Verify conversations have the new assistant's ID
       final conversationsJson = prefs.getString('conversations');
-      final conversations = (jsonDecode(conversationsJson!) as List)
-          .cast<Map<String, dynamic>>();
+      final conversations =
+          (jsonDecode(conversationsJson!) as List).cast<Map<String, dynamic>>();
       expect(conversations[0]['assistantId'], assistants[0]['id']);
       expect(conversations[1]['assistantId'], assistants[0]['id']);
 
@@ -1400,8 +1400,8 @@ void main() {
         await migrateConversationsFromPrefs(prefs);
 
         final assistantsJson = prefs.getString('assistants');
-        final assistants = (jsonDecode(assistantsJson!) as List)
-            .cast<Map<String, dynamic>>();
+        final assistants =
+            (jsonDecode(assistantsJson!) as List).cast<Map<String, dynamic>>();
         expect(assistants.length, 1);
         expect(assistants[0]['name'], '通用助手');
         expect(assistants[0]['emoji'], '🤖');
@@ -1440,8 +1440,8 @@ void main() {
 
         // Verify only ONE assistant exists (no duplicate)
         final assistantsJson = prefs.getString('assistants');
-        final assistants = (jsonDecode(assistantsJson!) as List)
-            .cast<Map<String, dynamic>>();
+        final assistants =
+            (jsonDecode(assistantsJson!) as List).cast<Map<String, dynamic>>();
         expect(assistants.length, 1);
         expect(assistants[0]['id'], existingAssistantId);
         expect(assistants[0]['name'], existingAssistant.name);

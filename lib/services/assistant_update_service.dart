@@ -24,12 +24,10 @@ class AssistantUpdateService {
         !_validPrerelease(a.group(4)) ||
         !_validPrerelease(b.group(4)) ||
         !_validBuild(a.group(5)) ||
-        !_validBuild(b.group(5)))
-      return null;
+        !_validBuild(b.group(5))) return null;
     for (var i = 1; i <= 3; i++) {
-      final comparison = BigInt.parse(a.group(i)!)
-          .compareTo(BigInt.parse(b.group(i)!))
-          .sign;
+      final comparison =
+          BigInt.parse(a.group(i)!).compareTo(BigInt.parse(b.group(i)!)).sign;
       if (comparison != 0) return comparison;
     }
     final aPrerelease = a.group(4);
@@ -48,10 +46,10 @@ class AssistantUpdateService {
       final comparison = leftNumber && rightNumber
           ? _compareNumericIdentifiers(left, right)
           : leftNumber
-          ? -1
-          : rightNumber
-          ? 1
-          : left.compareTo(right).sign;
+              ? -1
+              : rightNumber
+                  ? 1
+                  : left.compareTo(right).sign;
       if (comparison != 0) return comparison;
     }
     return aParts.length.compareTo(bParts.length).sign;
@@ -119,13 +117,15 @@ class AssistantUpdateService {
   static Assistant replacementFromDefinition(
     RemoteAssistantDefinition definition, {
     required AvailableModel? resolvedModel,
-  }) => definition.toAssistant(
-    defaultModelName: resolvedModel?.displayName ?? definition.defaultModelName,
-    defaultModelId: resolvedModel?.modelId ?? definition.defaultModelId,
-    defaultProviderName:
-        resolvedModel?.providerName ?? definition.defaultProviderName,
-    defaultToolNames: definition.defaultToolNames,
-  );
+  }) =>
+      definition.toAssistant(
+        defaultModelName:
+            resolvedModel?.displayName ?? definition.defaultModelName,
+        defaultModelId: resolvedModel?.modelId ?? definition.defaultModelId,
+        defaultProviderName:
+            resolvedModel?.providerName ?? definition.defaultProviderName,
+        defaultToolNames: definition.defaultToolNames,
+      );
 
   static Future<DownloadedRemoteAssistant?> checkForUpdate(
     Assistant assistant, {
@@ -173,18 +173,17 @@ class AssistantUpdateService {
   ) {
     final comparison = assistant.remoteVersion == null
         ? (compareVersions(
-                    remote.definition.version,
-                    remote.definition.version,
-                  ) ==
-                  0
-              ? -1
-              : null)
+                  remote.definition.version,
+                  remote.definition.version,
+                ) ==
+                0
+            ? -1
+            : null)
         : compareVersions(assistant.remoteVersion!, remote.definition.version);
     if (comparison == null || comparison > 0) return false;
     if (comparison < 0) return true;
     final sourceFingerprint = promptFingerprint(remote.definition.prompt);
-    final localBaseline =
-        assistant.remotePromptFingerprint ??
+    final localBaseline = assistant.remotePromptFingerprint ??
         promptFingerprint(assistant.prompt);
     return sourceFingerprint != localBaseline;
   }

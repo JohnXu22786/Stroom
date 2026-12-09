@@ -20,7 +20,8 @@ void main() {
         name: 'Legacy official',
         prompt: 'Local prompt',
         remoteCatalogUrl: kDefaultAssistantCatalogUrl,
-        remoteFileUrl: 'https://raw.githubusercontent.com/JohnXu22786/stroom-prompts/main/official_assistants/homework/1.1.1/assistant.md',
+        remoteFileUrl:
+            'https://raw.githubusercontent.com/JohnXu22786/stroom-prompts/main/official_assistants/homework/1.1.1/assistant.md',
         remoteAssistantId: officialId,
         remoteVersion: '1.1.1',
       );
@@ -76,23 +77,25 @@ void main() {
       Future<List<BundledOfficialAssistant>> bundled(
         String version,
         String prompt,
-      ) async => [
-        BundledOfficialAssistant(
-          'official-test',
-          Assistant(
-            name: 'Official $version',
-            description: 'Description $version',
-            emoji: version == '2.0.0' ? '🧭' : '🚀',
-            prompt: prompt,
-            remoteVersion: version,
-            remotePromptFingerprint: AssistantUpdateService.promptFingerprint(
-              prompt,
+      ) async =>
+          [
+            BundledOfficialAssistant(
+              'official-test',
+              Assistant(
+                name: 'Official $version',
+                description: 'Description $version',
+                emoji: version == '2.0.0' ? '🧭' : '🚀',
+                prompt: prompt,
+                remoteVersion: version,
+                remotePromptFingerprint:
+                    AssistantUpdateService.promptFingerprint(
+                  prompt,
+                ),
+                official: true,
+                officialCatalogId: 'official-test',
+              ),
             ),
-            official: true,
-            officialCatalogId: 'official-test',
-          ),
-        ),
-      ];
+          ];
 
       await notifier.syncBundledOfficialAssistants(
         catalogLoader: () => bundled('2.0.0', 'Prompt two'),
