@@ -9,7 +9,8 @@ import 'assistant_catalog_transport_types.dart';
 http.Client createAssistantCatalogClient({
   required AssistantCatalogAddressLookup lookup,
   required bool Function(String address) isBlockedAddress,
-}) => _WebAssistantCatalogClient();
+}) =>
+    _WebAssistantCatalogClient();
 
 Future<List<String>> lookupAssistantCatalogAddresses(String host) =>
     Future.error(
@@ -46,11 +47,10 @@ class _WebAssistantCatalogClient extends http.BaseClient {
         mode: 'cors',
         credentials: 'omit',
         redirect: 'error',
-        headers:
-            const {
-                  'Accept': 'application/json, application/yaml, text/markdown, text/plain',
-                }.jsify()!
-                as web.HeadersInit,
+        headers: const {
+          'Accept':
+              'application/json, application/yaml, text/markdown, text/plain',
+        }.jsify()! as web.HeadersInit,
       ),
     ).toDart;
     if (response.redirected || Uri.parse(response.url) != request.url) {
