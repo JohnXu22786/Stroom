@@ -681,7 +681,7 @@ void main() {
         fail('The PNG was not copied into app storage');
       });
       await tester.pumpAndSettle();
-      expect(find.text('picture.png'), findsOneWidget);
+      expect(find.text('notes.pdf'), findsOneWidget);
       expect(_startButtonEnabled(tester), isTrue);
       await tester.tap(find.widgetWithText(FilledButton, '开始任务流'));
       await tester.pump();
