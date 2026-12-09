@@ -161,6 +161,27 @@ void showAssistantFullEditDialog(
           ),
         ),
         actions: [
+          if (assistant.previousPrompt != null)
+            TextButton(
+              onPressed: () async {
+                final saved = await ref
+                    .read(assistantProvider.notifier)
+                    .restoreRemoteAssistant(assistant.id);
+                if (!ctx.mounted) return;
+                if (!saved) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(content: Text('Could not restore prompt.')),
+                  );
+                  return;
+                }
+                Navigator.pop(ctx);
+              },
+              child: const ConstrainedText(
+                'Restore previous prompt',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: ConstrainedText(

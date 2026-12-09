@@ -14,7 +14,6 @@ import '../services/assistant_catalog_service.dart';
 import '../services/assistant_prompt_safety_review.dart';
 import '../services/assistant_update_service.dart';
 import '../services/assistant_tool_policy.dart';
-import '../services/chat_adapter.dart' show resolveModelRef;
 import '../widgets/llm/assistant_avatar.dart';
 import '../widgets/search_panel.dart';
 import '../widgets/topic_item.dart';
@@ -60,10 +59,78 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
       await ref.read(assistantInitialLoadProvider.future);
       if (!mounted) return;
       final assistant = ref.read(selectedAssistantProvider);
-      if (assistant == null || assistant.remoteAssistantId == null) return;
+      if (assistant == null) return;
+      if (assistant.pendingOfficialPrompt != null &&
+          assistant.pendingOfficialVersion != null) {
+        final isZh = Localizations.localeOf(context).languageCode == 'zh';
+        final applyPending = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(isZh ? '官方助手有更新' : 'Official assistant update'),
+            content: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    assistant.remoteSecurityReview
+                        ? (isZh
+                            ? '来源版本 ${assistant.pendingOfficialVersion} 需要安全审查。请审阅提示词差异并通过安全审查后再更新。'
+                            : 'The bundled version ${assistant.pendingOfficialVersion} requires a safety review. Review the prompt diff and pass the safety review before updating.')
+                        : (isZh
+                            ? '旧版本缺少可验证的提示词基线。请审阅来源版本 ${assistant.pendingOfficialVersion} 后确认更新。'
+                            : 'This older assistant has no trusted prompt baseline. Review the bundled version ${assistant.pendingOfficialVersion} before applying it.'),
+                  ),
+                  const SizedBox(height: 12),
+                  SelectableText(
+                    '--- ${isZh ? '本地' : 'Local'} ---\n${assistant.prompt}\n\n+++ ${isZh ? '来源' : 'Source'} +++\n${assistant.pendingOfficialPrompt}',
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(isZh ? '稍后' : 'Later'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(isZh ? '更新' : 'Update'),
+              ),
+            ],
+          ),
+        );
+        if (applyPending == true && mounted) {
+          final prompt = assistant.pendingOfficialPrompt!;
+          final approved = await _reviewPromptIfRequired(
+            assistant,
+            assistantId: assistant.officialCatalogId ??
+                assistant.remoteAssistantId ??
+                assistant.id,
+            prompt: prompt,
+            settings: assistant.settings.toMap(),
+          );
+          if (!approved) return;
+          final saved = await ref
+              .read(assistantProvider.notifier)
+              .applyPendingOfficialUpdate(assistant.id);
+          if (!saved) throw StateError('Could not save assistant update.');
+        }
+        return;
+      }
+      if (assistant.remoteAssistantId == null) return;
       final update = await AssistantUpdateService.checkForUpdate(assistant);
       if (!mounted || update == null) return;
-      if (assistant.remoteUpdatePolicy == 'automatic') {
+      final promptEdited = AssistantUpdateService.promptWasEdited(assistant);
+      final officialVersionIsHigher = assistant.official &&
+          AssistantUpdateService.isHigherVersion(
+            assistant.remoteVersion,
+            update.definition.version,
+          );
+      final shouldAutoApply = assistant.official
+          ? officialVersionIsHigher
+          : assistant.remoteUpdatePolicy == 'automatic';
+      if (shouldAutoApply && !promptEdited) {
         await _applyRemoteUpdate(assistant, update);
       } else {
         final isZh = Localizations.localeOf(context).languageCode == 'zh';
@@ -75,10 +142,30 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            content: Text(
-              isZh
-                  ? '${assistant.name} 有新版本 ${update.definition.version}。现在查看并更新吗？'
-                  : '${assistant.name} has version ${update.definition.version}. Review and update now?',
+            content: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    isZh
+                        ? '${assistant.name} 有新版本 ${update.definition.version}。现在查看并更新吗？'
+                        : '${assistant.name} has version ${update.definition.version}. Review and update now?',
+                  ),
+                  if (promptEdited) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      isZh
+                          ? '检测到本地提示词编辑；请先审阅差异。'
+                          : 'Local prompt edits were detected. Review the prompt diff before applying.',
+                    ),
+                    const SizedBox(height: 8),
+                    SelectableText(
+                      '--- ${isZh ? '本地' : 'Local'} ---\n${assistant.prompt}\n\n+++ ${isZh ? '来源' : 'Source'} +++\n${update.definition.prompt}',
+                    ),
+                  ],
+                ],
+              ),
             ),
             actions: [
               TextButton(
@@ -100,8 +187,9 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
             ],
           ),
         );
-        if (apply == true && mounted)
+        if (apply == true && mounted) {
           await _applyRemoteUpdate(assistant, update);
+        }
       }
     } catch (error) {
       if (mounted) {
@@ -129,72 +217,77 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
     if (requestedTools != null && !supportedTools.containsAll(requestedTools)) {
       throw FormatException('Update contains unsupported Stroom tool names.');
     }
-    if (assistant.remoteSecurityReview) {
-      final entries = ref.read(providerEntriesProvider);
-      final review = await AssistantPromptSafetyReview.review(
-        adapter: ref.read(chatStreamManagerProvider).adapter,
-        entriesState: entries,
-        assistantId: definition.id,
-        prompt: definition.prompt,
-        settings: definition.settings.toMap(),
-      );
-      if (!review.approved) {
-        if (mounted) {
-          final isZh = Localizations.localeOf(context).languageCode == 'zh';
-          await showDialog<void>(
-            context: context,
-            builder: (dialogContext) => AlertDialog(
-              title: ConstrainedText(
-                isZh ? '安全审查未通过' : 'Safety review rejected update',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              content: Text(review.reason),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: ConstrainedText(
-                    isZh ? '关闭' : 'Close',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-        return;
-      }
-    }
-
-    final entries = ref.read(providerEntriesProvider);
-    final adapter = ref.read(chatStreamManagerProvider).adapter;
-    final models = adapter.availableModels(entries);
-    final remoteModel = resolveModelRef(
-      models: models,
-      modelId: definition.defaultModelId,
-      providerName: definition.defaultProviderName,
-      displayName: definition.defaultModelName,
+    final approved = await _reviewPromptIfRequired(
+      assistant,
+      assistantId: definition.id,
+      prompt: definition.prompt,
+      settings: definition.settings.toMap(),
     );
+    if (!approved) return;
+
     final replacement = AssistantUpdateService.replacementFromDefinition(
       definition,
-      resolvedModel: remoteModel,
+      resolvedModel: null,
     );
-    ref.read(assistantProvider.notifier).updateRemoteAssistant(
-          localId: assistant.id,
-          replacement: replacement,
-          remoteVersion: definition.version,
-          remoteFileUrl: update.fileUrl,
-          remoteFormat: update.format,
-          remoteSha256: update.sha256,
-          remoteExtensions: definition.extensions,
-        );
+    final saved =
+        await ref.read(assistantProvider.notifier).updateRemoteAssistant(
+              localId: assistant.id,
+              replacement: replacement,
+              remoteVersion: definition.version,
+              remoteFileUrl: update.fileUrl,
+              remoteFormat: update.format,
+              remoteSha256: update.sha256,
+              remoteExtensions: definition.extensions,
+            );
+    if (!saved) throw StateError('Could not save assistant update.');
     if (mounted) {
       final isZh = Localizations.localeOf(context).languageCode == 'zh';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(isZh ? '助手已更新' : 'Assistant updated')),
       );
     }
+  }
+
+  Future<bool> _reviewPromptIfRequired(
+    Assistant assistant, {
+    required String assistantId,
+    required String prompt,
+    required Map<String, dynamic> settings,
+  }) async {
+    if (!assistant.remoteSecurityReview) return true;
+    final review = await AssistantPromptSafetyReview.review(
+      adapter: ref.read(chatStreamManagerProvider).adapter,
+      entriesState: ref.read(providerEntriesProvider),
+      assistantId: assistantId,
+      prompt: prompt,
+      settings: settings,
+    );
+    if (review.approved) return true;
+    if (mounted) {
+      final isZh = Localizations.localeOf(context).languageCode == 'zh';
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: ConstrainedText(
+            isZh ? '安全审查未通过' : 'Safety review rejected update',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          content: Text(review.reason),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: ConstrainedText(
+                isZh ? '关闭' : 'Close',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return false;
   }
 
   /// 置顶优先、块内保持原有顺序（稳定排序——Dart 的 List.sort 在元素
@@ -462,9 +555,8 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
 
   Iterable<String> _conversationAttachmentPaths(Conversation conversation) => [
         ...conversation.messages.expand(
-          (message) => message.attachments.map(
-            (attachment) => attachment.storagePath,
-          ),
+          (message) =>
+              message.attachments.map((attachment) => attachment.storagePath),
         ),
         ...conversation.draftAttachments.map(
           (attachment) => attachment.storagePath,

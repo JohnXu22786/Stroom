@@ -244,7 +244,7 @@ class _AssistantRemoteSourceDialogState
               remoteExtensions: definition.extensions,
             );
       } else {
-        widget.ref
+        final saved = await widget.ref
             .read(assistantProvider.notifier)
             .refreshRemoteAssistantSource(
               localId: existing.id,
@@ -255,6 +255,7 @@ class _AssistantRemoteSourceDialogState
               remoteSha256: remote.sha256,
               remoteExtensions: definition.extensions,
             );
+        if (!saved) throw StateError('Could not save refreshed assistant.');
       }
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);

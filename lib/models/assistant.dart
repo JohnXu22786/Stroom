@@ -15,11 +15,7 @@ class CustomParameter {
     required this.value,
   });
 
-  Map<String, dynamic> toMap() => {
-        'name': name,
-        'type': type,
-        'value': value,
-      };
+  Map<String, dynamic> toMap() => {'name': name, 'type': type, 'value': value};
 
   factory CustomParameter.fromMap(Map<String, dynamic> map) => CustomParameter(
         name: (map['name'] as String?) ?? '',
@@ -103,7 +99,9 @@ class AssistantSettings {
         'customParameters': customParameters.map((p) => p.toMap()).toList(),
       };
 
-  factory AssistantSettings.fromMap(Map<String, dynamic> map) =>
+  factory AssistantSettings.fromMap(
+    Map<String, dynamic> map,
+  ) =>
       AssistantSettings(
         temperature: (map['temperature'] as num?)?.toDouble() ?? 1.0,
         enableTemperature: (map['enableTemperature'] as bool?) ?? false,
@@ -229,6 +227,30 @@ class Assistant {
   final String? remoteVersion;
   final String? remoteFormat;
   final String? remoteSha256;
+
+  /// Local fingerprint of the prompt at the last trusted source update.
+  final String? remotePromptFingerprint;
+
+  /// Last successfully applied prompt/version, retained for rollback.
+  final String? previousPrompt;
+  final String? previousRemoteVersion;
+  final String? previousRemotePromptFingerprint;
+  final String? previousRemoteSha256;
+  final String? previousRemoteFileUrl;
+  final String? previousRemoteFormat;
+  final String? previousRemoteName;
+  final String? previousRemoteDescription;
+  final String? previousRemoteEmoji;
+  final Map<String, dynamic>? previousRemoteExtensions;
+  final String? pendingOfficialPrompt;
+  final String? pendingOfficialVersion;
+  final String? pendingOfficialName;
+  final String? pendingOfficialDescription;
+  final String? pendingOfficialEmoji;
+  final String? pendingOfficialSha256;
+
+  /// Official bundled version the user explicitly rolled back from.
+  final String? suppressedOfficialVersion;
   final String? remoteUpdatePolicy;
   final bool remoteSecurityReview;
   final Map<String, dynamic>? remoteExtensions;
@@ -258,6 +280,24 @@ class Assistant {
     this.remoteVersion,
     this.remoteFormat,
     this.remoteSha256,
+    this.remotePromptFingerprint,
+    this.previousPrompt,
+    this.previousRemoteVersion,
+    this.previousRemotePromptFingerprint,
+    this.previousRemoteSha256,
+    this.previousRemoteFileUrl,
+    this.previousRemoteFormat,
+    this.previousRemoteName,
+    this.previousRemoteDescription,
+    this.previousRemoteEmoji,
+    this.previousRemoteExtensions,
+    this.pendingOfficialPrompt,
+    this.pendingOfficialVersion,
+    this.pendingOfficialName,
+    this.pendingOfficialDescription,
+    this.pendingOfficialEmoji,
+    this.pendingOfficialSha256,
+    this.suppressedOfficialVersion,
     this.remoteUpdatePolicy,
     this.remoteSecurityReview = false,
     this.remoteExtensions,
@@ -293,6 +333,41 @@ class Assistant {
         if (remoteVersion != null) 'remoteVersion': remoteVersion,
         if (remoteFormat != null) 'remoteFormat': remoteFormat,
         if (remoteSha256 != null) 'remoteSha256': remoteSha256,
+        if (remotePromptFingerprint != null)
+          'remotePromptFingerprint': remotePromptFingerprint,
+        if (previousPrompt != null) 'previousPrompt': previousPrompt,
+        if (previousRemoteVersion != null)
+          'previousRemoteVersion': previousRemoteVersion,
+        if (previousRemotePromptFingerprint != null)
+          'previousRemotePromptFingerprint': previousRemotePromptFingerprint,
+        if (previousRemoteSha256 != null)
+          'previousRemoteSha256': previousRemoteSha256,
+        if (previousRemoteFileUrl != null)
+          'previousRemoteFileUrl': previousRemoteFileUrl,
+        if (previousRemoteFormat != null)
+          'previousRemoteFormat': previousRemoteFormat,
+        if (previousRemoteName != null)
+          'previousRemoteName': previousRemoteName,
+        if (previousRemoteDescription != null)
+          'previousRemoteDescription': previousRemoteDescription,
+        if (previousRemoteEmoji != null)
+          'previousRemoteEmoji': previousRemoteEmoji,
+        if (previousRemoteExtensions != null)
+          'previousRemoteExtensions': previousRemoteExtensions,
+        if (pendingOfficialPrompt != null)
+          'pendingOfficialPrompt': pendingOfficialPrompt,
+        if (pendingOfficialVersion != null)
+          'pendingOfficialVersion': pendingOfficialVersion,
+        if (pendingOfficialName != null)
+          'pendingOfficialName': pendingOfficialName,
+        if (pendingOfficialDescription != null)
+          'pendingOfficialDescription': pendingOfficialDescription,
+        if (pendingOfficialEmoji != null)
+          'pendingOfficialEmoji': pendingOfficialEmoji,
+        if (pendingOfficialSha256 != null)
+          'pendingOfficialSha256': pendingOfficialSha256,
+        if (suppressedOfficialVersion != null)
+          'suppressedOfficialVersion': suppressedOfficialVersion,
         if (remoteUpdatePolicy != null)
           'remoteUpdatePolicy': remoteUpdatePolicy,
         if (remoteSecurityReview) 'remoteSecurityReview': true,
@@ -347,6 +422,27 @@ class Assistant {
       remoteVersion: map['remoteVersion'] as String?,
       remoteFormat: map['remoteFormat'] as String?,
       remoteSha256: map['remoteSha256'] as String?,
+      remotePromptFingerprint: map['remotePromptFingerprint'] as String?,
+      previousPrompt: map['previousPrompt'] as String?,
+      previousRemoteVersion: map['previousRemoteVersion'] as String?,
+      previousRemotePromptFingerprint:
+          map['previousRemotePromptFingerprint'] as String?,
+      previousRemoteSha256: map['previousRemoteSha256'] as String?,
+      previousRemoteFileUrl: map['previousRemoteFileUrl'] as String?,
+      previousRemoteFormat: map['previousRemoteFormat'] as String?,
+      previousRemoteName: map['previousRemoteName'] as String?,
+      previousRemoteDescription: map['previousRemoteDescription'] as String?,
+      previousRemoteEmoji: map['previousRemoteEmoji'] as String?,
+      previousRemoteExtensions: map['previousRemoteExtensions'] == null
+          ? null
+          : Map<String, dynamic>.from(map['previousRemoteExtensions'] as Map),
+      pendingOfficialPrompt: map['pendingOfficialPrompt'] as String?,
+      pendingOfficialVersion: map['pendingOfficialVersion'] as String?,
+      pendingOfficialName: map['pendingOfficialName'] as String?,
+      pendingOfficialDescription: map['pendingOfficialDescription'] as String?,
+      pendingOfficialEmoji: map['pendingOfficialEmoji'] as String?,
+      pendingOfficialSha256: map['pendingOfficialSha256'] as String?,
+      suppressedOfficialVersion: map['suppressedOfficialVersion'] as String?,
       remoteUpdatePolicy: map['remoteUpdatePolicy'] as String?,
       remoteSecurityReview: (map['remoteSecurityReview'] as bool?) ?? false,
       remoteExtensions: map['remoteExtensions'] == null
@@ -383,11 +479,38 @@ class Assistant {
     String? remoteFileUrl,
     String? remoteAssistantId,
     String? remoteVersion,
+    bool clearRemoteVersion = false,
+    bool clearRemoteSha256 = false,
+    bool clearRemoteFileUrl = false,
+    bool clearRemoteFormat = false,
+    bool clearRemotePromptFingerprint = false,
     String? remoteFormat,
     String? remoteSha256,
+    String? remotePromptFingerprint,
+    String? previousPrompt,
+    String? previousRemoteVersion,
+    String? previousRemotePromptFingerprint,
+    String? previousRemoteSha256,
+    String? previousRemoteFileUrl,
+    String? previousRemoteFormat,
+    String? previousRemoteName,
+    String? previousRemoteDescription,
+    String? previousRemoteEmoji,
+    Map<String, dynamic>? previousRemoteExtensions,
+    bool clearPreviousRemoteExtensions = false,
+    String? pendingOfficialPrompt,
+    String? pendingOfficialVersion,
+    String? pendingOfficialName,
+    String? pendingOfficialDescription,
+    String? pendingOfficialEmoji,
+    String? pendingOfficialSha256,
+    String? suppressedOfficialVersion,
+    bool clearPendingOfficialUpdate = false,
+    bool clearOfficialRollbackSuppression = false,
     String? remoteUpdatePolicy,
     bool? remoteSecurityReview,
     Map<String, dynamic>? remoteExtensions,
+    bool clearRemoteExtensions = false,
     bool? official,
     String? officialCatalogId,
     DateTime? createdAt,
@@ -413,14 +536,60 @@ class Assistant {
             ? null
             : defaultToolNames ?? this.defaultToolNames,
         remoteCatalogUrl: remoteCatalogUrl ?? this.remoteCatalogUrl,
-        remoteFileUrl: remoteFileUrl ?? this.remoteFileUrl,
+        remoteFileUrl:
+            clearRemoteFileUrl ? null : remoteFileUrl ?? this.remoteFileUrl,
         remoteAssistantId: remoteAssistantId ?? this.remoteAssistantId,
-        remoteVersion: remoteVersion ?? this.remoteVersion,
-        remoteFormat: remoteFormat ?? this.remoteFormat,
-        remoteSha256: remoteSha256 ?? this.remoteSha256,
+        remoteVersion:
+            clearRemoteVersion ? null : remoteVersion ?? this.remoteVersion,
+        remoteFormat:
+            clearRemoteFormat ? null : remoteFormat ?? this.remoteFormat,
+        remoteSha256:
+            clearRemoteSha256 ? null : remoteSha256 ?? this.remoteSha256,
+        remotePromptFingerprint: clearRemotePromptFingerprint
+            ? null
+            : remotePromptFingerprint ?? this.remotePromptFingerprint,
+        previousPrompt: previousPrompt ?? this.previousPrompt,
+        previousRemoteVersion:
+            previousRemoteVersion ?? this.previousRemoteVersion,
+        previousRemotePromptFingerprint: previousRemotePromptFingerprint ??
+            this.previousRemotePromptFingerprint,
+        previousRemoteSha256: previousRemoteSha256 ?? this.previousRemoteSha256,
+        previousRemoteFileUrl:
+            previousRemoteFileUrl ?? this.previousRemoteFileUrl,
+        previousRemoteFormat: previousRemoteFormat ?? this.previousRemoteFormat,
+        previousRemoteName: previousRemoteName ?? this.previousRemoteName,
+        previousRemoteDescription:
+            previousRemoteDescription ?? this.previousRemoteDescription,
+        previousRemoteEmoji: previousRemoteEmoji ?? this.previousRemoteEmoji,
+        previousRemoteExtensions: clearPreviousRemoteExtensions
+            ? null
+            : previousRemoteExtensions ?? this.previousRemoteExtensions,
+        pendingOfficialPrompt: clearPendingOfficialUpdate
+            ? null
+            : pendingOfficialPrompt ?? this.pendingOfficialPrompt,
+        pendingOfficialVersion: clearPendingOfficialUpdate
+            ? null
+            : pendingOfficialVersion ?? this.pendingOfficialVersion,
+        pendingOfficialName: clearPendingOfficialUpdate
+            ? null
+            : pendingOfficialName ?? this.pendingOfficialName,
+        pendingOfficialDescription: clearPendingOfficialUpdate
+            ? null
+            : pendingOfficialDescription ?? this.pendingOfficialDescription,
+        pendingOfficialEmoji: clearPendingOfficialUpdate
+            ? null
+            : pendingOfficialEmoji ?? this.pendingOfficialEmoji,
+        pendingOfficialSha256: clearPendingOfficialUpdate
+            ? null
+            : pendingOfficialSha256 ?? this.pendingOfficialSha256,
+        suppressedOfficialVersion: clearOfficialRollbackSuppression
+            ? null
+            : suppressedOfficialVersion ?? this.suppressedOfficialVersion,
         remoteUpdatePolicy: remoteUpdatePolicy ?? this.remoteUpdatePolicy,
         remoteSecurityReview: remoteSecurityReview ?? this.remoteSecurityReview,
-        remoteExtensions: remoteExtensions ?? this.remoteExtensions,
+        remoteExtensions: clearRemoteExtensions
+            ? null
+            : remoteExtensions ?? this.remoteExtensions,
         official: official ?? this.official,
         officialCatalogId: officialCatalogId ?? this.officialCatalogId,
         createdAt: createdAt ?? this.createdAt,

@@ -64,6 +64,8 @@ Future<List<BundledOfficialAssistant>> loadBundledOfficialAssistantCatalog({
           remoteVersion: definition.version,
           remoteFormat: entry.format,
           remoteSha256: digest,
+          remotePromptFingerprint:
+              sha256.convert(utf8.encode(definition.prompt)).toString(),
           official: true,
           officialCatalogId: entry.id,
         ),
