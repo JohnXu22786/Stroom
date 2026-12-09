@@ -13121,6 +13121,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get providerSetupFilterResponses => 'Responses API';
+
+  @override
+  String get llmAccountUiSetupToken => '设置令牌';
+
+  @override
+  String get llmAccountUiPersonalAccessToken => '个人访问令牌';
+
+  @override
+  String get llmAccountUiAuthUnavailable => '不可用';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -26239,4 +26248,13 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get providerSetupFilterResponses => 'Responses API';
+
+  @override
+  String get llmAccountUiSetupToken => '设置令牌';
+
+  @override
+  String get llmAccountUiPersonalAccessToken => '个人访问令牌';
+
+  @override
+  String get llmAccountUiAuthUnavailable => '不可用';
 }

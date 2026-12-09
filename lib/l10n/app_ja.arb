@@ -8811,5 +8811,11 @@
   "providerSetupNoProviders": "一致するプロバイダーはありません。",
   "providerSetupFilterOpenAi": "OpenAI Chat",
   "providerSetupFilterAnthropic": "Anthropic Messages",
-  "providerSetupFilterResponses": "Responses API"
+  "providerSetupFilterResponses": "Responses API",
+  "llmAccountUiSetupToken": "セットアップトークン",
+  "@llmAccountUiSetupToken": {"description": "Account authentication label."},
+  "llmAccountUiPersonalAccessToken": "個人アクセストークン",
+  "@llmAccountUiPersonalAccessToken": {"description": "Account authentication label."},
+  "llmAccountUiAuthUnavailable": "利用不可",
+  "@llmAccountUiAuthUnavailable": {"description": "Account authentication label."}
 }

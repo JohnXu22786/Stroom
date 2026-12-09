@@ -8811,5 +8811,11 @@
   "providerSetupNoProviders": "لا توجد مزودات مطابقة.",
   "providerSetupFilterOpenAi": "OpenAI Chat",
   "providerSetupFilterAnthropic": "رسائل Anthropic",
-  "providerSetupFilterResponses": "Responses API"
+  "providerSetupFilterResponses": "Responses API",
+  "llmAccountUiSetupToken": "رمز الإعداد",
+  "@llmAccountUiSetupToken": {"description": "Account authentication label."},
+  "llmAccountUiPersonalAccessToken": "رمز وصول شخصي",
+  "@llmAccountUiPersonalAccessToken": {"description": "Account authentication label."},
+  "llmAccountUiAuthUnavailable": "غير متاح",
+  "@llmAccountUiAuthUnavailable": {"description": "Account authentication label."}
 }

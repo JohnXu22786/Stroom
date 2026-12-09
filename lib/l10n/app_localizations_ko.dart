@@ -13512,6 +13512,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get providerSetupFilterResponses => 'Responses API';
+
+  @override
+  String get llmAccountUiSetupToken => '설정 토큰';
+
+  @override
+  String get llmAccountUiPersonalAccessToken => '개인 액세스 토큰';
+
+  @override
+  String get llmAccountUiAuthUnavailable => '사용할 수 없음';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -27009,4 +27018,13 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get providerSetupFilterResponses => 'Responses API';
+
+  @override
+  String get llmAccountUiSetupToken => '설정 토큰';
+
+  @override
+  String get llmAccountUiPersonalAccessToken => '개인 액세스 토큰';
+
+  @override
+  String get llmAccountUiAuthUnavailable => '사용할 수 없음';
 }

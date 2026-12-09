@@ -8822,5 +8822,11 @@
   "providerSetupNoProviders": "No providers match your search.",
   "providerSetupFilterOpenAi": "OpenAI Chat",
   "providerSetupFilterAnthropic": "Anthropic Messages",
-  "providerSetupFilterResponses": "Responses API"
+  "providerSetupFilterResponses": "Responses API",
+  "llmAccountUiSetupToken": "Setup token",
+  "@llmAccountUiSetupToken": {"description": "Account authentication label."},
+  "llmAccountUiPersonalAccessToken": "Personal access token",
+  "@llmAccountUiPersonalAccessToken": {"description": "Account authentication label."},
+  "llmAccountUiAuthUnavailable": "Unavailable",
+  "@llmAccountUiAuthUnavailable": {"description": "Account authentication label."}
 }

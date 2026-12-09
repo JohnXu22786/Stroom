@@ -14126,6 +14126,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get providerSetupFilterResponses => 'Responses API';
+
+  @override
+  String get llmAccountUiSetupToken => 'Einrichtungstoken';
+
+  @override
+  String get llmAccountUiPersonalAccessToken => 'Persönliches Zugriffstoken';
+
+  @override
+  String get llmAccountUiAuthUnavailable => 'Nicht verfügbar';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -28237,4 +28246,13 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get providerSetupFilterResponses => 'Responses API';
+
+  @override
+  String get llmAccountUiSetupToken => 'Einrichtungstoken';
+
+  @override
+  String get llmAccountUiPersonalAccessToken => 'Persönliches Zugriffstoken';
+
+  @override
+  String get llmAccountUiAuthUnavailable => 'Nicht verfügbar';
 }

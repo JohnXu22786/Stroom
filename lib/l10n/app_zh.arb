@@ -8822,5 +8822,11 @@
   "providerSetupNoProviders": "没有匹配的供应商。",
   "providerSetupFilterOpenAi": "OpenAI Chat",
   "providerSetupFilterAnthropic": "Anthropic 消息",
-  "providerSetupFilterResponses": "Responses API"
+  "providerSetupFilterResponses": "Responses API",
+  "llmAccountUiSetupToken": "设置令牌",
+  "@llmAccountUiSetupToken": {"description": "Account authentication label."},
+  "llmAccountUiPersonalAccessToken": "个人访问令牌",
+  "@llmAccountUiPersonalAccessToken": {"description": "Account authentication label."},
+  "llmAccountUiAuthUnavailable": "不可用",
+  "@llmAccountUiAuthUnavailable": {"description": "Account authentication label."}
 }

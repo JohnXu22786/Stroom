@@ -8811,5 +8811,11 @@
   "providerSetupNoProviders": "검색 결과가 없습니다.",
   "providerSetupFilterOpenAi": "OpenAI Chat",
   "providerSetupFilterAnthropic": "Anthropic 메시지",
-  "providerSetupFilterResponses": "Responses API"
+  "providerSetupFilterResponses": "Responses API",
+  "llmAccountUiSetupToken": "설정 토큰",
+  "@llmAccountUiSetupToken": {"description": "Account authentication label."},
+  "llmAccountUiPersonalAccessToken": "개인 액세스 토큰",
+  "@llmAccountUiPersonalAccessToken": {"description": "Account authentication label."},
+  "llmAccountUiAuthUnavailable": "사용할 수 없음",
+  "@llmAccountUiAuthUnavailable": {"description": "Account authentication label."}
 }

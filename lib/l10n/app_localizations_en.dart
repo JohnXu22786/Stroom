@@ -13921,6 +13921,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get providerSetupFilterResponses => 'Responses API';
+
+  @override
+  String get llmAccountUiSetupToken => 'Setup token';
+
+  @override
+  String get llmAccountUiPersonalAccessToken => 'Personal access token';
+
+  @override
+  String get llmAccountUiAuthUnavailable => 'Unavailable';
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -27839,4 +27848,13 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get providerSetupFilterResponses => 'Responses API';
+
+  @override
+  String get llmAccountUiSetupToken => 'Setup token';
+
+  @override
+  String get llmAccountUiPersonalAccessToken => 'Personal access token';
+
+  @override
+  String get llmAccountUiAuthUnavailable => 'Unavailable';
 }

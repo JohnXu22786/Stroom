@@ -8811,5 +8811,11 @@
   "providerSetupNoProviders": "Nenhum provedor corresponde à busca.",
   "providerSetupFilterOpenAi": "OpenAI Chat",
   "providerSetupFilterAnthropic": "Mensagens Anthropic",
-  "providerSetupFilterResponses": "API Responses"
+  "providerSetupFilterResponses": "API Responses",
+  "llmAccountUiSetupToken": "Token de configuração",
+  "@llmAccountUiSetupToken": {"description": "Account authentication label."},
+  "llmAccountUiPersonalAccessToken": "Token de acesso pessoal",
+  "@llmAccountUiPersonalAccessToken": {"description": "Account authentication label."},
+  "llmAccountUiAuthUnavailable": "Indisponível",
+  "@llmAccountUiAuthUnavailable": {"description": "Account authentication label."}
 }
