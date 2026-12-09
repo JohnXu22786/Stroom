@@ -40,6 +40,10 @@ class _WebAssistantCatalogClient extends http.BaseClient {
       );
     }
 
+    final abortController = web.AbortController();
+    if (request case http.Abortable(:final abortTrigger?)) {
+      unawaited(abortTrigger.whenComplete(() => abortController.abort()));
+    }
     final response = await _fetch(
       request.url.toString().toJS,
       web.RequestInit(
@@ -47,6 +51,7 @@ class _WebAssistantCatalogClient extends http.BaseClient {
         mode: 'cors',
         credentials: 'omit',
         redirect: 'error',
+        signal: abortController.signal,
         headers: const {
           'Accept':
               'application/json, application/yaml, text/markdown, text/plain',

@@ -214,14 +214,26 @@ class AssistantCatalogService {
     Uri? expectedOrigin,
     String timeoutMessage =
         'Assistant download timed out. Check the connection and retry.',
-  }) =>
-      _getBytesRequest(uri, expectedOrigin: expectedOrigin).timeout(
-        _requestTimeout,
-        onTimeout: () =>
-            throw TimeoutException(timeoutMessage, _requestTimeout),
-      );
+  }) {
+    final abortTrigger = Completer<void>();
+    return _getBytesRequest(
+      uri,
+      expectedOrigin: expectedOrigin,
+      abortTrigger: abortTrigger.future,
+    ).timeout(
+      _requestTimeout,
+      onTimeout: () {
+        abortTrigger.complete();
+        throw TimeoutException(timeoutMessage, _requestTimeout);
+      },
+    );
+  }
 
-  Future<List<int>> _getBytesRequest(Uri uri, {Uri? expectedOrigin}) async {
+  Future<List<int>> _getBytesRequest(
+    Uri uri, {
+    Uri? expectedOrigin,
+    required Future<void> abortTrigger,
+  }) async {
     var requestUri = uri;
     for (var redirectCount = 0;; redirectCount++) {
       final lookup = _addressLookup;
@@ -233,7 +245,11 @@ class AssistantCatalogService {
           );
         }
       }
-      final request = http.Request('GET', requestUri)
+      final request = http.AbortableRequest(
+        'GET',
+        requestUri,
+        abortTrigger: abortTrigger,
+      )
         ..followRedirects = false
         ..headers.addAll(const {
           'Accept':

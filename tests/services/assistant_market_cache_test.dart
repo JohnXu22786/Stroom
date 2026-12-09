@@ -75,12 +75,27 @@ void main() {
       const lateBody =
           '{"schemaVersion":1,"catalogId":"late-old","assistants":[]}';
       var count = 0;
-      final lateResponse = Completer<http.Response>();
+      final abortTriggered = Completer<void>();
+      final lateResponse = Completer<http.StreamedResponse>();
       final service = AssistantCatalogService.testing(
-        client: MockClient((_) {
+        client: _AbortAwareClient((request) {
           count++;
-          if (count == 1) return lateResponse.future;
-          return Future.value(http.Response(body, 200));
+          if (count == 1) {
+            final abortableRequest = request as http.AbortableRequest;
+            unawaited(
+              abortableRequest.abortTrigger!.then((_) {
+                abortTriggered.complete();
+              }),
+            );
+            return lateResponse.future;
+          }
+          return Future.value(
+            http.StreamedResponse(
+              Stream<List<int>>.value(body.codeUnits),
+              200,
+              request: request,
+            ),
+          );
         }),
         addressLookup: _publicAddressLookup,
         requestTimeout: const Duration(milliseconds: 10),
@@ -95,9 +110,15 @@ void main() {
           ),
         ),
       );
+      await abortTriggered.future;
       expect((await service.fetchCatalog(url)).catalogId, 'retry-ok');
       expect(count, 2);
-      lateResponse.complete(http.Response(lateBody, 200));
+      lateResponse.complete(
+        http.StreamedResponse(
+          Stream<List<int>>.value(lateBody.codeUnits),
+          200,
+        ),
+      );
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect((await service.loadCachedCatalog(url))?.catalogId, 'retry-ok');
       service.close();
@@ -158,3 +179,13 @@ void main() {
 Future<List<String>> _publicAddressLookup(String _) async => const [
       '93.184.216.34',
     ];
+
+class _AbortAwareClient extends http.BaseClient {
+  _AbortAwareClient(this._send);
+
+  final Future<http.StreamedResponse> Function(http.BaseRequest request) _send;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) =>
+      _send(request);
+}
