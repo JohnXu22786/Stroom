@@ -4645,8 +4645,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     setState(() {
       _draftChanged = true;
       final previousConnectorType = _connectorType;
+      final connectorChanged = previousConnectorType != value;
       _connectorType = value;
-      if (previousConnectorType != value) _credential.clear();
+      if (connectorChanged) {
+        _credential.clear();
+        _models.clear();
+      }
       if (value != 'openai-compatibility') {
         _providerPresetId = null;
       }
@@ -4662,12 +4666,11 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         _endpoint.text = 'https://hermes.ai.unturf.com/v1';
       }
       if (value == 'trae') {
-        _models.clear();
+        if (connectorChanged) _models.clear();
         _endpoint.clear();
         _discoveredModels = const [];
       }
-      if (value == 'command-code' &&
-          widget.account?.connectorType != 'command-code') {
+      if (value == 'command-code' && connectorChanged) {
         _models.clear();
         _selectedCommandCodeModelId = null;
         _commandCodeModelProtocol = '';
@@ -4676,15 +4679,17 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       if (value == 'auggie') {
         _authType = 'none';
         _endpoint.clear();
-        _models.text = AuggieCliService.pinnedModels
-            .map((model) => model.id)
-            .join('\n');
+        if (connectorChanged) {
+          _models.text = AuggieCliService.pinnedModels
+              .map((model) => model.id)
+              .join('\n');
+        }
         _discoveredModels = _pinnedAuggieModels(widget.account?.id ?? 'new');
       } else if (value == 'codex-app-server') {
         _authType = 'none';
         _endpoint.clear();
         _apiProtocol = 'openai.responses';
-        _models.text = kPinnedCodexModels.join('\n');
+        if (connectorChanged) _models.text = kPinnedCodexModels.join('\n');
         _discoveredModels = _pinnedCodexAppServerModels(
           widget.account?.id ?? 'new',
         );
@@ -4692,11 +4697,11 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         _authType = 'none';
         _endpoint.clear();
         _apiProtocol = 'openai.chat_completions';
-        _models.text = zcodePinnedModelIds.join('\n');
+        if (connectorChanged) _models.text = zcodePinnedModelIds.join('\n');
         _discoveredModels = _pinnedZcodeModels(widget.account?.id ?? 'new');
-      } else if (value == 'devin-cli-agentic') {
+      } else if (value == 'devin-cli-agentic' && connectorChanged) {
         _models.text = kPinnedDevinCliModels.join('\n');
-      } else if (value == 'cloudflare-ai') {
+      } else if (value == 'cloudflare-ai' && connectorChanged) {
         _models.text = kCloudflareWorkersAiModelIds.join('\n');
         _discoveredModels = [
           for (final model in cloudflareWorkersAiModelCatalog(
@@ -4710,23 +4715,24 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
               config: model.config,
             ),
         ];
-      } else if (value == 'qoder') {
+      } else if (value == 'qoder' && connectorChanged) {
         _models.text = kPinnedQoderModels.join('\n');
-      } else if (value == 'kimi-coding') {
+      } else if (value == 'kimi-coding' && connectorChanged) {
         _models.text = kPinnedKimiCodeModels.join('\n');
-      } else if (value == 'kilocode') {
+      } else if (value == 'kilocode' && connectorChanged) {
         _models.text = _authType == 'none'
             ? kKiloCodeAnonymousFreeModelIds.join('\n')
             : kPinnedKiloCodeModels.join('\n');
-      } else if (value == 'cline') {
+      } else if (value == 'cline' && connectorChanged) {
         _models.text = kPinnedClineModels.join('\n');
-      } else if (value == 'clinepass') {
+      } else if (value == 'clinepass' && connectorChanged) {
         _models.text = kPinnedClinePassModels.join('\n');
-      } else if (previousConnectorType == 'kimi-coding' ||
-          previousConnectorType == 'cline' ||
-          previousConnectorType == 'clinepass') {
+      } else if (connectorChanged &&
+          (previousConnectorType == 'kimi-coding' ||
+              previousConnectorType == 'cline' ||
+              previousConnectorType == 'clinepass')) {
         _models.clear();
-      } else if (previousConnectorType == 'kilocode') {
+      } else if (connectorChanged && previousConnectorType == 'kilocode') {
         _models.clear();
       }
       if (value == 'bedrock' && previousConnectorType != 'bedrock') {
@@ -4764,13 +4770,13 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           _authType == 'aws_credential_chain') {
         _credential.clear();
       }
-      if (_connectorType == 'kilocode') {
+      if (_connectorType == 'kilocode' && connectorChanged) {
         _models.text = _authType == 'none'
             ? kKiloCodeAnonymousFreeModelIds.join('\n')
             : kPinnedKiloCodeModels.join('\n');
-      } else if (_connectorType == 'cline') {
+      } else if (_connectorType == 'cline' && connectorChanged) {
         _models.text = kPinnedClineModels.join('\n');
-      } else if (_connectorType == 'clinepass') {
+      } else if (_connectorType == 'clinepass' && connectorChanged) {
         _models.text = kPinnedClinePassModels.join('\n');
       }
     });
