@@ -13,8 +13,9 @@ import 'llm_model_config_page.dart';
 import 'model_config_page.dart';
 import 'ocr_model_config_page.dart';
 import 'simple_model_config_page.dart';
-import 'provider_connection_setup.dart';
 import 'provider_settings_panel.dart';
+import '../widgets/constrained_text.dart';
+
 import '../widgets/constrained_text.dart';
 
 class ProviderConfigDetailPage extends ConsumerStatefulWidget {
@@ -286,16 +287,11 @@ class _ProviderConfigDetailPageState
                 : const [],
           );
 
-    final result = !_isExistingConfig && entry.type == 'llm'
-        ? await showProviderConnectionSetup(
-            context: context,
-            config: currentConfig,
-          )
-        : await showProviderSettingsPanel(
-            context: context,
-            config: currentConfig,
-            providerType: entry.type,
-          );
+    final result = await showProviderSettingsPanel(
+      context: context,
+      config: currentConfig,
+      providerType: entry.type,
+    );
 
     if (result != null && mounted) {
       // Update local controllers with saved values
