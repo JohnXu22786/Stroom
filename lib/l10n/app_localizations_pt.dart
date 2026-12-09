@@ -15190,6 +15190,49 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Tentar novamente com a configuração original';
 
   @override
+  String get taskFlowCardContinueExecution => 'Continuar esta execução';
+
+  @override
+  String get taskFlowCardRetryAsNew => 'Tentar novamente como nova execução';
+
+  @override
+  String get taskFlowCheckpointTitle => 'Pontos de verificação salvos';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return 'Última etapa concluída: $step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => 'Entrada inicial';
+
+  @override
+  String get taskFlowCheckpointOutput => 'resultado salvo';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return 'Resultados dos itens de $step';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return 'Item $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · indisponível';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return 'O ponto de verificação salvo “$name” está indisponível. Você pode tentar novamente como uma nova execução.';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => 'arquivo';
+
+  @override
   String get taskFlowCardDeleteRecord => 'Excluir registro do fluxo de tarefas';
 
   @override

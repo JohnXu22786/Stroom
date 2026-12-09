@@ -14189,6 +14189,49 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get taskFlowCardRetryOriginal => '按原配置重试';
 
   @override
+  String get taskFlowCardContinueExecution => '继续此执行';
+
+  @override
+  String get taskFlowCardRetryAsNew => '作为新执行重试';
+
+  @override
+  String get taskFlowCheckpointTitle => '已保存的检查点';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return '最近成功步骤：$step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => '起始输入';
+
+  @override
+  String get taskFlowCheckpointOutput => '已保存产物';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return '$step 的项目结果';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return '项目 $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · 不可用';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return '已保存的检查点“$name”不可用。您可以作为新执行重试。';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => '文件';
+
+  @override
   String get taskFlowCardDeleteRecord => '删除任务流记录';
 
   @override

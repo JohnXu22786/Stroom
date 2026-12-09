@@ -15280,6 +15280,49 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
       'Réessayer avec la configuration d’origine';
 
   @override
+  String get taskFlowCardContinueExecution => 'Continuer cette exécution';
+
+  @override
+  String get taskFlowCardRetryAsNew => 'Réessayer comme nouvelle exécution';
+
+  @override
+  String get taskFlowCheckpointTitle => 'Points de contrôle enregistrés';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return 'Dernière étape réussie : $step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => 'Entrée initiale';
+
+  @override
+  String get taskFlowCheckpointOutput => 'résultat enregistré';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return 'Résultats des éléments pour $step';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return 'Élément $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · indisponible';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return 'Le point de contrôle « $name » est indisponible. Vous pouvez réessayer dans une nouvelle exécution.';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => 'fichier';
+
+  @override
   String get taskFlowCardDeleteRecord =>
       'Supprimer l’enregistrement du flux de tâches';
 

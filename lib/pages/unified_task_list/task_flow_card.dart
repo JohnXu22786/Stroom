@@ -478,6 +478,46 @@ class _FlowCheckpointDetails extends ConsumerWidget {
     );
   }
 
+  Widget _statusIcon(FlowStepOutcome outcome, ColorScheme cs) =>
+      switch (outcome) {
+        FlowStepOutcome.running => SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(strokeWidth: 2, color: cs.primary),
+          ),
+        FlowStepOutcome.succeeded => const Icon(
+            Icons.check_circle,
+            size: 16,
+            color: Colors.green,
+          ),
+        FlowStepOutcome.failed => Icon(Icons.error, size: 16, color: cs.error),
+        FlowStepOutcome.paused => const Icon(
+            Icons.pause_circle,
+            size: 16,
+            color: Colors.orange,
+          ),
+        FlowStepOutcome.skipped => Icon(
+            Icons.skip_next,
+            size: 16,
+            color: cs.onSurfaceVariant,
+          ),
+        FlowStepOutcome.cancelled => Icon(
+            Icons.cancel_outlined,
+            size: 16,
+            color: cs.onSurfaceVariant,
+          ),
+        FlowStepOutcome.interrupted => const Icon(
+            Icons.warning_amber,
+            size: 16,
+            color: Colors.orange,
+          ),
+        FlowStepOutcome.pending => Icon(
+            Icons.hourglass_empty,
+            size: 16,
+            color: cs.onSurfaceVariant,
+          ),
+      };
+
   Widget _payloadRows(
     BuildContext context,
     WidgetRef ref,

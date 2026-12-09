@@ -15206,6 +15206,49 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
       'Mit der ursprünglichen Konfiguration erneut versuchen';
 
   @override
+  String get taskFlowCardContinueExecution => 'Diese Ausführung fortsetzen';
+
+  @override
+  String get taskFlowCardRetryAsNew => 'Als neue Ausführung wiederholen';
+
+  @override
+  String get taskFlowCheckpointTitle => 'Gespeicherte Prüfpunkte';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return 'Letzter erfolgreicher Schritt: $step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => 'Eingabe';
+
+  @override
+  String get taskFlowCheckpointOutput => 'gespeicherte Ausgabe';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return 'Elementergebnisse für $step';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return 'Element $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · nicht verfügbar';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return 'Der gespeicherte Prüfpunkt „$name“ ist nicht verfügbar. Du kannst die Ausführung neu starten.';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => 'Datei';
+
+  @override
   String get taskFlowCardDeleteRecord => 'Aufgabenablauf-Datensatz löschen';
 
   @override

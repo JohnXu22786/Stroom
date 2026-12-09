@@ -14592,6 +14592,49 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get taskFlowCardRetryOriginal => '원래 설정으로 재시도';
 
   @override
+  String get taskFlowCardContinueExecution => '이 실행 계속하기';
+
+  @override
+  String get taskFlowCardRetryAsNew => '새 실행으로 다시 시도';
+
+  @override
+  String get taskFlowCheckpointTitle => '저장된 체크포인트';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return '마지막으로 성공한 단계: $step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => '시작 입력';
+
+  @override
+  String get taskFlowCheckpointOutput => '저장된 출력';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return '$step의 항목 결과';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return '항목 $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · 사용할 수 없음';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return '저장된 체크포인트 “$name”을(를) 사용할 수 없습니다. 새 실행으로 다시 시도할 수 있습니다.';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => '파일';
+
+  @override
   String get taskFlowCardDeleteRecord => '작업 흐름 기록 삭제';
 
   @override

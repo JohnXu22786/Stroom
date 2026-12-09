@@ -14593,6 +14593,49 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get taskFlowCardRetryOriginal => '元の構成で再試行してください';
 
   @override
+  String get taskFlowCardContinueExecution => 'この実行を続行';
+
+  @override
+  String get taskFlowCardRetryAsNew => '新しい実行として再試行';
+
+  @override
+  String get taskFlowCheckpointTitle => '保存済みチェックポイント';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return '最後に成功したステップ：$step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => '開始時の入力';
+
+  @override
+  String get taskFlowCheckpointOutput => '保存済みの出力';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return '$step の項目結果';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return '項目 $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · 利用不可';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return '保存済みチェックポイント「$name」を利用できません。新しい実行として再試行できます。';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => 'ファイル';
+
+  @override
   String get taskFlowCardDeleteRecord => 'タスクフローレコードの削除';
 
   @override

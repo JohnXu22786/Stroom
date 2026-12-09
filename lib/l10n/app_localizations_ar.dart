@@ -15148,6 +15148,49 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get taskFlowCardRetryOriginal => 'إعادة المحاولة بالإعدادات الأصلية';
 
   @override
+  String get taskFlowCardContinueExecution => 'متابعة هذا التنفيذ';
+
+  @override
+  String get taskFlowCardRetryAsNew => 'إعادة المحاولة كتنفيذ جديد';
+
+  @override
+  String get taskFlowCheckpointTitle => 'نقاط الحفظ';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return 'آخر خطوة ناجحة: $step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => 'الإدخال الأولي';
+
+  @override
+  String get taskFlowCheckpointOutput => 'مخرج محفوظ';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return 'نتائج العناصر في $step';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return 'العنصر $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · غير متاح';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return 'نقطة الحفظ «$name» غير متاحة. يمكنك إعادة المحاولة كتنفيذ جديد.';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => 'ملف';
+
+  @override
   String get taskFlowCardDeleteRecord => 'حذف سجل مسار المهام';
 
   @override

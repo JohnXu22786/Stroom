@@ -15238,6 +15238,49 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
       'Reintentar con la configuración original';
 
   @override
+  String get taskFlowCardContinueExecution => 'Continuar esta ejecución';
+
+  @override
+  String get taskFlowCardRetryAsNew => 'Reintentar como nueva ejecución';
+
+  @override
+  String get taskFlowCheckpointTitle => 'Puntos de control guardados';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return 'Último paso completado: $step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => 'Entrada inicial';
+
+  @override
+  String get taskFlowCheckpointOutput => 'resultado guardado';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return 'Resultados de los elementos de $step';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return 'Elemento $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · no disponible';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return 'El punto de control guardado «$name» no está disponible. Puedes reintentar como una nueva ejecución.';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => 'archivo';
+
+  @override
   String get taskFlowCardDeleteRecord => 'Eliminar registro de flujo de tareas';
 
   @override
