@@ -801,7 +801,7 @@
   "taskFlowCardDelete": "消去",
   "taskFlowCardRetryFlow": "タスクフローの再試行",
   "taskFlowCardNoSnapshot": "この実行にはスナップショットがありません。現在のフロー構成を使用して最初からやり直します。",
-  "taskFlowCardRetryInfo": "やり直すと、ファイルがダウンロードされ、モデルが再度呼び出されます。起動時に使用した構成で再試行するか、最新の構成を明示的に選択してください。完了したステップを再利用するには、「中断されたステップから再開」を選択します。",
+  "taskFlowCardRetryInfo": "やり直すと、ファイルがダウンロードされ、モデルが再度呼び出されます。起動時に使用した構成で再試行するか、最新の構成を明示的に選択してください。完了したステップを再利用するには、「この実行を続行」を選択します。",
   "taskFlowCardRunLatest": "最新の構成で実行する",
   "taskFlowCardRetryOriginal": "元の構成で再試行してください",
   "taskFlowCardDeleteRecord": "タスクフローレコードの削除",

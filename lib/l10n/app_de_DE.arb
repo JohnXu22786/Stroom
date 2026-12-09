@@ -1033,7 +1033,7 @@
   "taskFlowCardDelete": "Löschen",
   "taskFlowCardRetryFlow": "Aufgabenablauf erneut versuchen",
   "taskFlowCardNoSnapshot": "Für diesen Durchlauf gibt es keine Momentaufnahme. Er wird mit der aktuellen Ablaufkonfiguration neu gestartet.",
-  "taskFlowCardRetryInfo": "Bei einem Neustart werden Dateien erneut heruntergeladen und Modelle erneut aufgerufen. Du kannst es mit der Konfiguration zum Startzeitpunkt oder ausdrücklich mit der neuesten Konfiguration versuchen. Um abgeschlossene Schritte wiederzuverwenden, wähle „Ab dem unterbrochenen Schritt fortsetzen“.",
+  "taskFlowCardRetryInfo": "Bei einem Neustart werden Dateien erneut heruntergeladen und Modelle erneut aufgerufen. Du kannst es mit der Konfiguration zum Startzeitpunkt oder ausdrücklich mit der neuesten Konfiguration versuchen. Um abgeschlossene Schritte wiederzuverwenden, wähle „Diese Ausführung fortsetzen“.",
   "taskFlowCardRunLatest": "Mit der neuesten Konfiguration ausführen",
   "taskFlowCardRetryOriginal": "Mit der ursprünglichen Konfiguration erneut versuchen",
   "taskFlowCardDeleteRecord": "Aufgabenablauf-Datensatz löschen",

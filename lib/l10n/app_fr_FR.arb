@@ -1035,7 +1035,7 @@
   "taskFlowCardDelete": "Supprimer",
   "taskFlowCardRetryFlow": "Relancer le flux de tâches",
   "taskFlowCardNoSnapshot": "Cette exécution ne comporte aucun instantané. Elle redémarrera avec la configuration actuelle du flux.",
-  "taskFlowCardRetryInfo": "Le redémarrage télécharge à nouveau les fichiers et appelle de nouveau les modèles. Réessayez avec la configuration utilisée au lancement, ou choisissez explicitement la configuration la plus récente. Pour réutiliser les étapes terminées, choisissez « Reprendre à partir de l’étape interrompue ».",
+  "taskFlowCardRetryInfo": "Le redémarrage télécharge à nouveau les fichiers et appelle de nouveau les modèles. Réessayez avec la configuration utilisée au lancement, ou choisissez explicitement la configuration la plus récente. Pour réutiliser les étapes terminées, choisissez « Continuer cette exécution ».",
   "taskFlowCardRunLatest": "Exécuter avec la configuration la plus récente",
   "taskFlowCardRetryOriginal": "Réessayer avec la configuration d’origine",
   "taskFlowCardDeleteRecord": "Supprimer l’enregistrement du flux de tâches",

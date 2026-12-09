@@ -2835,7 +2835,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get taskFlowCardRetryInfo =>
-      'Le redémarrage télécharge à nouveau les fichiers et appelle de nouveau les modèles. Réessayez avec la configuration utilisée au lancement, ou choisissez explicitement la configuration la plus récente. Pour réutiliser les étapes terminées, choisissez « Reprendre à partir de l’étape interrompue ».';
+      'Le redémarrage télécharge à nouveau les fichiers et appelle de nouveau les modèles. Réessayez avec la configuration utilisée au lancement, ou choisissez explicitement la configuration la plus récente. Pour réutiliser les étapes terminées, choisissez « Continuer cette exécution ».';
 
   @override
   String get taskFlowCardRunLatest =>
@@ -2844,6 +2844,49 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get taskFlowCardRetryOriginal =>
       'Réessayer avec la configuration d’origine';
+
+  @override
+  String get taskFlowCardContinueExecution => 'Continuer cette exécution';
+
+  @override
+  String get taskFlowCardRetryAsNew => 'Réessayer comme nouvelle exécution';
+
+  @override
+  String get taskFlowCheckpointTitle => 'Points de contrôle enregistrés';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return 'Dernière étape réussie : $step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => 'Entrée initiale';
+
+  @override
+  String get taskFlowCheckpointOutput => 'résultat enregistré';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return 'Résultats des éléments pour $step';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return 'Élément $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · indisponible';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return 'Le point de contrôle « $name » est indisponible. Vous pouvez réessayer dans une nouvelle exécution.';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => 'fichier';
 
   @override
   String get taskFlowCardDeleteRecord =>
@@ -6347,7 +6390,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get ttsRangeInvalid =>
-      "Saisissez des valeurs numériques minimale et maximale pour chaque plage ; le minimum ne doit pas dépasser le maximum.";
+      'Saisissez des valeurs numériques minimale et maximale pour chaque plage ; le minimum ne doit pas dépasser le maximum.';
 
   @override
   String ttsRangePair(String kind) {
@@ -15226,7 +15269,7 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get taskFlowCardRetryInfo =>
-      'Le redémarrage télécharge à nouveau les fichiers et appelle de nouveau les modèles. Réessayez avec la configuration utilisée au lancement, ou choisissez explicitement la configuration la plus récente. Pour réutiliser les étapes terminées, choisissez « Reprendre à partir de l’étape interrompue ».';
+      'Le redémarrage télécharge à nouveau les fichiers et appelle de nouveau les modèles. Réessayez avec la configuration utilisée au lancement, ou choisissez explicitement la configuration la plus récente. Pour réutiliser les étapes terminées, choisissez « Continuer cette exécution ».';
 
   @override
   String get taskFlowCardRunLatest =>
@@ -18738,7 +18781,7 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get ttsRangeInvalid =>
-      "Saisissez des valeurs numériques minimale et maximale pour chaque plage ; le minimum ne doit pas dépasser le maximum.";
+      'Saisissez des valeurs numériques minimale et maximale pour chaque plage ; le minimum ne doit pas dépasser le maximum.';
 
   @override
   String ttsRangePair(String kind) {

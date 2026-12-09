@@ -1035,7 +1035,7 @@
   "taskFlowCardDelete": "Excluir",
   "taskFlowCardRetryFlow": "Tentar novamente o fluxo de tarefas",
   "taskFlowCardNoSnapshot": "Esta execução não tem uma cópia da configuração. Ela será reiniciada com a configuração atual do fluxo.",
-  "taskFlowCardRetryInfo": "Ao reiniciar, os arquivos serão baixados e os modelos serão chamados novamente. Tente com a configuração usada ao iniciar ou escolha explicitamente a configuração mais recente. Para reutilizar as etapas concluídas, escolha “Retomar da etapa interrompida”.",
+  "taskFlowCardRetryInfo": "Ao reiniciar, os arquivos serão baixados e os modelos serão chamados novamente. Tente com a configuração usada ao iniciar ou escolha explicitamente a configuração mais recente. Para reutilizar as etapas concluídas, escolha “Continuar esta execução”.",
   "taskFlowCardRunLatest": "Executar com a configuração mais recente",
   "taskFlowCardRetryOriginal": "Tentar novamente com a configuração original",
   "taskFlowCardDeleteRecord": "Excluir registro do fluxo de tarefas",

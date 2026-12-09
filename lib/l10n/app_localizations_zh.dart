@@ -2626,13 +2626,56 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get taskFlowCardRetryInfo =>
-      '从头运行会重新下载并调用模型。可按启动时的原配置重试，或明确选择当前最新配置。要复用已完成步骤，请选择“从中断步骤继续”。';
+      '从头运行会重新下载并调用模型。可按启动时的原配置重试，或明确选择当前最新配置。要复用已完成步骤，请选择“继续此执行”。';
 
   @override
   String get taskFlowCardRunLatest => '按最新配置运行';
 
   @override
   String get taskFlowCardRetryOriginal => '按原配置重试';
+
+  @override
+  String get taskFlowCardContinueExecution => '继续此执行';
+
+  @override
+  String get taskFlowCardRetryAsNew => '作为新执行重试';
+
+  @override
+  String get taskFlowCheckpointTitle => '已保存的检查点';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return '最近成功步骤：$step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => '起始输入';
+
+  @override
+  String get taskFlowCheckpointOutput => '已保存产物';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return '$step 的项目结果';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return '项目 $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · 不可用';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return '已保存的检查点“$name”不可用。您可以作为新执行重试。';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => '文件';
 
   @override
   String get taskFlowCardDeleteRecord => '删除任务流记录';
@@ -5941,7 +5984,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ocrJsonSizePositive => '请求 JSON 大小必须是大于 0 的 MiB 数值。';
 
   @override
-  String get ttsRangeInvalid => "请为每个范围输入数值最小值和最大值，且最小值不能大于最大值。";
+  String get ttsRangeInvalid => '请为每个范围输入数值最小值和最大值，且最小值不能大于最大值。';
 
   @override
   String ttsRangePair(String kind) {
@@ -14137,7 +14180,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get taskFlowCardRetryInfo =>
-      '从头运行会重新下载并调用模型。可按启动时的原配置重试，或明确选择当前最新配置。要复用已完成步骤，请选择“从中断步骤继续”。';
+      '从头运行会重新下载并调用模型。可按启动时的原配置重试，或明确选择当前最新配置。要复用已完成步骤，请选择“继续此执行”。';
 
   @override
   String get taskFlowCardRunLatest => '按最新配置运行';
@@ -17452,7 +17495,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get ocrJsonSizePositive => '请求 JSON 大小必须是大于 0 的 MiB 数值。';
 
   @override
-  String get ttsRangeInvalid => "请为每个范围输入数值最小值和最大值，且最小值不能大于最大值。";
+  String get ttsRangeInvalid => '请为每个范围输入数值最小值和最大值，且最小值不能大于最大值。';
 
   @override
   String ttsRangePair(String kind) {

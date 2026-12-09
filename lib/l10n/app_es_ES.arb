@@ -801,7 +801,7 @@
   "taskFlowCardDelete": "Borrar",
   "taskFlowCardRetryFlow": "Reintentar el flujo de tareas",
   "taskFlowCardNoSnapshot": "Esta ejecución no tiene instantánea. Comenzará de nuevo utilizando la configuración de flujo actual.",
-  "taskFlowCardRetryInfo": "Comenzar de nuevo descarga archivos y llama a los modelos nuevamente. Vuelva a intentarlo con la configuración utilizada en el inicio o elija explícitamente la configuración más reciente. Para reutilizar los pasos completados, elija \"Reanudar desde el paso interrumpido\".",
+  "taskFlowCardRetryInfo": "Comenzar de nuevo descarga archivos y llama a los modelos nuevamente. Vuelva a intentarlo con la configuración utilizada en el inicio o elija explícitamente la configuración más reciente. Para reutilizar los pasos completados, elija \"Continuar esta ejecución\".",
   "taskFlowCardRunLatest": "Ejecutar con la última configuración",
   "taskFlowCardRetryOriginal": "Reintentar con la configuración original",
   "taskFlowCardDeleteRecord": "Eliminar registro de flujo de tareas",

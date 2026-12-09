@@ -2826,13 +2826,56 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get taskFlowCardRetryInfo =>
-      'سيؤدي البدء من جديد إلى تنزيل الملفات واستدعاء النماذج مرة أخرى. أعد المحاولة بإعدادات التشغيل، أو اختر الإعدادات الأحدث صراحةً. لإعادة استخدام الخطوات المكتملة، اختر «استئناف من الخطوة التي تمت مقاطعتها».';
+      'سيؤدي البدء من جديد إلى تنزيل الملفات واستدعاء النماذج مرة أخرى. أعد المحاولة بإعدادات التشغيل، أو اختر الإعدادات الأحدث صراحةً. لإعادة استخدام الخطوات المكتملة، اختر «متابعة هذا التنفيذ».';
 
   @override
   String get taskFlowCardRunLatest => 'التشغيل بأحدث الإعدادات';
 
   @override
   String get taskFlowCardRetryOriginal => 'إعادة المحاولة بالإعدادات الأصلية';
+
+  @override
+  String get taskFlowCardContinueExecution => 'متابعة هذا التنفيذ';
+
+  @override
+  String get taskFlowCardRetryAsNew => 'إعادة المحاولة كتنفيذ جديد';
+
+  @override
+  String get taskFlowCheckpointTitle => 'نقاط الحفظ';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return 'آخر خطوة ناجحة: $step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => 'الإدخال الأولي';
+
+  @override
+  String get taskFlowCheckpointOutput => 'مخرج محفوظ';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return 'نتائج العناصر في $step';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return 'العنصر $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · غير متاح';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return 'نقطة الحفظ «$name» غير متاحة. يمكنك إعادة المحاولة كتنفيذ جديد.';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => 'ملف';
 
   @override
   String get taskFlowCardDeleteRecord => 'حذف سجل مسار المهام';
@@ -6281,7 +6324,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get ttsRangeInvalid =>
-      "أدخل قيمتين رقميتين لكل نطاق، على ألا تتجاوز القيمة الدنيا القيمة العليا.";
+      'أدخل قيمتين رقميتين لكل نطاق، على ألا تتجاوز القيمة الدنيا القيمة العليا.';
 
   @override
   String ttsRangePair(String kind) {
@@ -15096,7 +15139,7 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get taskFlowCardRetryInfo =>
-      'سيؤدي البدء من جديد إلى تنزيل الملفات واستدعاء النماذج مرة أخرى. أعد المحاولة بإعدادات التشغيل، أو اختر الإعدادات الأحدث صراحةً. لإعادة استخدام الخطوات المكتملة، اختر «استئناف من الخطوة التي تمت مقاطعتها».';
+      'سيؤدي البدء من جديد إلى تنزيل الملفات واستدعاء النماذج مرة أخرى. أعد المحاولة بإعدادات التشغيل، أو اختر الإعدادات الأحدث صراحةً. لإعادة استخدام الخطوات المكتملة، اختر «متابعة هذا التنفيذ».';
 
   @override
   String get taskFlowCardRunLatest => 'التشغيل بأحدث الإعدادات';
@@ -18551,7 +18594,7 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get ttsRangeInvalid =>
-      "أدخل قيمتين رقميتين لكل نطاق، على ألا تتجاوز القيمة الدنيا القيمة العليا.";
+      'أدخل قيمتين رقميتين لكل نطاق، على ألا تتجاوز القيمة الدنيا القيمة العليا.';
 
   @override
   String ttsRangePair(String kind) {
