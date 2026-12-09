@@ -401,7 +401,8 @@ class _FlowCheckpointDetails extends ConsumerWidget {
                     style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
                   ),
                 ),
-              for (final (i, input) in _allInputs(execution.initialInputs).indexed)
+              for (final (i, input)
+                  in _allInputs(execution.initialInputs).indexed)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
@@ -679,7 +680,9 @@ class _FlowCheckpointDetails extends ConsumerWidget {
         !_isOwnedTaskOutput(step, child, payload.fileReference!)) {
       return false;
     }
-    return ref.read(taskFlowExecutionServiceProvider).checkpointArtifactIsReadable(
+    return ref
+        .read(taskFlowExecutionServiceProvider)
+        .checkpointArtifactIsReadable(
           execution.id,
           _blockId(step),
           payload,
@@ -687,7 +690,8 @@ class _FlowCheckpointDetails extends ConsumerWidget {
   }
 
   String _blockId(FlowSubTask step) {
-    final index = execution.subTasks.indexWhere((candidate) => candidate.id == step.id);
+    final index =
+        execution.subTasks.indexWhere((candidate) => candidate.id == step.id);
     final blocks = execution.snapshot?.flow.blocks;
     return blocks != null && index >= 0 && index < blocks.length
         ? blocks[index].id
@@ -733,7 +737,10 @@ class _FlowCheckpointDetails extends ConsumerWidget {
 
   List<FlowRunInput> _allInputs(List<FlowRunInput> inputs) => [
         for (final input in inputs)
-          if (input.childInputs.isEmpty) input else ..._allInputs(input.childInputs),
+          if (input.childInputs.isEmpty)
+            input
+          else
+            ..._allInputs(input.childInputs),
       ];
 
   String _inputLabel(FlowRunInput input, int index) {
@@ -791,7 +798,8 @@ class _ExpandedContent extends ConsumerWidget {
       children: [
         if (execution != null &&
             (execution.subTasks.any((step) => step.result != null) ||
-                execution.subTasks.any((step) => step.childOperations.isNotEmpty) ||
+                execution.subTasks
+                    .any((step) => step.childOperations.isNotEmpty) ||
                 execution.initialInputs.isNotEmpty ||
                 execution.inputFileName != null ||
                 execution.inputText.isNotEmpty))

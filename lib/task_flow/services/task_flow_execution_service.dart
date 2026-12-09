@@ -859,11 +859,11 @@ class TaskFlowExecutionService {
         if (_containsTemporaryArtifact(step.result!) &&
             (stepIndex >= current.snapshot!.flow.blocks.length ||
                 !await _temporaryArtifactsAreReadable(
-              step.result!,
-              executionId: id,
-              blockId: current.snapshot!.flow.blocks[stepIndex].id,
-              flowId: current.flowId,
-            ))) {
+                  step.result!,
+                  executionId: id,
+                  blockId: current.snapshot!.flow.blocks[stepIndex].id,
+                  flowId: current.flowId,
+                ))) {
           throw TaskFlowValidationException(
             '已保存的步骤文件不存在、为空或无法读取，请重新运行',
             flowId: current.flowId,
