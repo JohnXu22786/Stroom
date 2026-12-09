@@ -655,6 +655,145 @@ void main() {
     expect(refreshed.single.upstreamModelId, 'gpt-4o-production');
   });
 
+  testWidgets('switching connectors clears the credential draft', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Connector switch');
+
+    final credential = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.obscureText,
+    );
+    await tester.ensureVisible(credential);
+    await tester.enterText(credential, 'old-connector-secret');
+
+    final connector = find.byType(DropdownButtonFormField<String>).first;
+    final connectorButton = find.descendant(
+      of: connector,
+      matching: find.byType(DropdownButton<String>),
+    );
+    tester.widget<DropdownButton<String>>(connectorButton).onChanged!('claude');
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(credential).controller!.text, isEmpty);
+    await tester.enterText(credential, 'anthropic-secret');
+    await tester.ensureVisible(find.text('保存').last);
+    await tester.tap(find.text('保存').last);
+    await tester.pumpAndSettle();
+
+    final saved = (await service.listAccounts()).single;
+    expect(saved.connectorType, 'claude');
+    expect(await service.readCredential(saved.id), 'anthropic-secret');
+  });
+
+  testWidgets('switching provider presets clears the credential draft', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Preset switch');
+
+    final credential = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.obscureText,
+    );
+    await tester.ensureVisible(credential);
+    await tester.enterText(credential, 'old-preset-secret');
+    final preset = find.byType(DropdownButtonFormField<String>).at(1);
+    final presetButton = find.descendant(
+      of: preset,
+      matching: find.byType(DropdownButton<String>),
+    );
+    tester.widget<DropdownButton<String>>(presetButton).onChanged!('fireworks');
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(credential).controller!.text, isEmpty);
+    await tester.enterText(credential, 'fireworks-secret');
+    await tester.ensureVisible(find.text('保存').last);
+    await tester.tap(find.text('保存').last);
+    await tester.pumpAndSettle();
+
+    final saved = (await service.listAccounts()).single;
+    expect(saved.endpointConfig['providerPresetId'], 'fireworks');
+    expect(await service.readCredential(saved.id), 'fireworks-secret');
+  });
+
+  testWidgets('switching Qoder auth type clears the credential draft', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Qoder auth switch');
+
+    final connector = find.byType(DropdownButtonFormField<String>).at(0);
+    final connectorButton = find.descendant(
+      of: connector,
+      matching: find.byType(DropdownButton<String>),
+    );
+    tester.widget<DropdownButton<String>>(connectorButton).onChanged!('qoder');
+    await tester.pumpAndSettle();
+    final auth = find.byType(DropdownButtonFormField<String>).at(1);
+    var authButton = find.descendant(
+      of: auth,
+      matching: find.byType(DropdownButton<String>),
+    );
+    tester.widget<DropdownButton<String>>(authButton).onChanged!('api_key');
+    await tester.pumpAndSettle();
+
+    final credential = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.obscureText,
+    );
+    await tester.ensureVisible(credential);
+    await tester.enterText(credential, 'old-qoder-api-key');
+    authButton = find.descendant(
+      of: auth,
+      matching: find.byType(DropdownButton<String>),
+    );
+    tester.widget<DropdownButton<String>>(authButton).onChanged!('pat');
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(credential).controller!.text, isEmpty);
+    await tester.enterText(credential, 'pt-new-qoder-pat');
+    await tester.ensureVisible(find.text('保存').last);
+    await tester.tap(find.text('保存').last);
+    await tester.pumpAndSettle();
+
+    final saved = (await service.listAccounts()).single;
+    expect(saved.connectorType, 'qoder');
+    expect(saved.authType, 'pat');
+    expect(await service.readCredential(saved.id), 'pt-new-qoder-pat');
+  });
+
   testWidgets('OpenAI-compatible account offers named API presets', (
     tester,
   ) async {
