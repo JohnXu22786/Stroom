@@ -8031,6 +8031,16 @@ class _ConnectorBrandIcon extends StatelessWidget {
       'qwen-cloud' ||
       'qwen-cloud-token-plan' => 'assets/images/providers/alibaba_cloud.svg',
       'ollama' => 'assets/images/providers/ollama.svg',
+      'antigravity' ||
+      'gemini' ||
+      'gemini-interactions' ||
+      'aistudio' ||
+      'vertex' ||
+      'vertex-partner' => 'assets/images/providers/google.svg',
+      'bedrock' || 'amazon-q' => 'assets/images/providers/amazonaws.svg',
+      'xai' || 'grok-cli' || 'xai-oauth' => 'assets/images/providers/xai.svg',
+      'azure-ai' ||
+      'azure-openai' => 'assets/images/providers/microsoftazure.svg',
       _ => null,
     };
     final initials = switch (_connectorVendor(providerId, providerId)) {
@@ -8045,6 +8055,8 @@ class _ConnectorBrandIcon extends StatelessWidget {
       'OpenAI' => const Color(0xFF111827),
       'Anthropic' => const Color(0xFFD97757),
       'Google' => const Color(0xFF4285F4),
+      'Amazon Web Services' => const Color(0xFFFF9900),
+      'Microsoft' => const Color(0xFF0078D4),
       'DeepSeek' => const Color(0xFF4D6BFE),
       'Moonshot AI' => const Color(0xFF111827),
       'MiniMax' => const Color(0xFF8B5CF6),
@@ -8052,8 +8064,14 @@ class _ConnectorBrandIcon extends StatelessWidget {
       'xAI' => const Color(0xFF111827),
       final _ => theme.colorScheme.primary,
     };
+    final usesDarkMarkSurface =
+        mark == 'assets/images/providers/amazonaws.svg' ||
+        mark == 'assets/images/providers/microsoftazure.svg' ||
+        mark == 'assets/images/providers/xai.svg' ||
+        mark == 'assets/images/providers/google.svg';
     final background =
-        providerId == 'ollama' && theme.brightness == Brightness.dark
+        (providerId == 'ollama' || usesDarkMarkSurface) &&
+            theme.brightness == Brightness.dark
         ? const Color(0xFFFFFFFF)
         : brandColor == const Color(0xFF111827) &&
               theme.brightness == Brightness.dark
