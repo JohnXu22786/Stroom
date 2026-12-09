@@ -4442,7 +4442,11 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   void _selectProviderPreset(String value) {
     final preset = findLlmOpenAiProviderPreset(value.isEmpty ? null : value);
     final previousPreset = findLlmOpenAiProviderPreset(_providerPresetId);
+    final authTypeChanged = preset != null && _authType != preset.authType;
     setState(() {
+      if (_providerPresetId != preset?.id || authTypeChanged) {
+        _credential.clear();
+      }
       _providerPresetId = preset?.id;
       _draftChanged = true;
       final inheritedOverrideModelIds = {
@@ -4642,6 +4646,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       _draftChanged = true;
       final previousConnectorType = _connectorType;
       _connectorType = value;
+      if (previousConnectorType != value) _credential.clear();
       if (value != 'openai-compatibility') {
         _providerPresetId = null;
       }
@@ -4989,9 +4994,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   if (value == null) return;
                   setState(() {
                     _draftChanged = true;
-                    if (_connectorType == 'bedrock' && value != _authType) {
-                      _credential.clear();
-                    }
+                    if (value != _authType) _credential.clear();
                     _authType = value;
                     if (value == 'none' ||
                         value == 'relay' ||
