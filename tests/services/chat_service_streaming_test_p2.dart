@@ -146,6 +146,11 @@ void chatServiceStreamingGroup2() {
     });
 
     test('text document attachment produces inline text content', () async {
+      // Keep this protocol test independent of path_provider's platform
+      // directory lookup; the scenario under test is an unreadable text file.
+      AttachmentStorage.readFileOverrideForTesting = (_) async => null;
+      addTearDown(() => AttachmentStorage.readFileOverrideForTesting = null);
+
       final textContent = 'Hello, this is a test document.';
       final textBytes = Uint8List.fromList(utf8.encode(textContent));
       final att = Attachment(
@@ -158,11 +163,8 @@ void chatServiceStreamingGroup2() {
       );
 
       // Text documents don't have base64Data cached in _addPendingAttachment.
-      // _prepareApiMessages calls AttachmentStorage.readFile(att.storagePath)
-      // to read the text content. Since the backing file doesn't exist in
-      // the test environment, readFile returns null and the test observes
-      // the fallback error message — this exercises the real production code
-      // path, not a simulation.
+      // The read override simulates the missing backing file so the protocol
+      // fallback can be checked without relying on platform storage plugins.
       final history = [
         ChatMessage(
           role: 'user',
@@ -268,6 +270,9 @@ void chatServiceStreamingGroup2() {
 
     test('attachments with known text extensions are treated as text',
         () async {
+      AttachmentStorage.readFileOverrideForTesting = (_) async => null;
+      addTearDown(() => AttachmentStorage.readFileOverrideForTesting = null);
+
       // Test with a .css file which was missing from the old textExts list
       // When the disk file doesn't exist in tests, the text file path
       // produces an error message (tried but failed to read), while a
@@ -399,25 +404,24 @@ void chatServiceStreamingGroup2() {
   });
 
   group('OpenAI audio attachment formats', () {
-    test('sends only MP3 and WAV input_audio parts', () async {
+    test('sends MP3 and WAV as input_audio parts', () async {
       final attachments = [
-        for (final mimeType in [
-          'audio/mpeg',
-          'Audio/WAV; codecs=pcm',
-          'audio/ogg',
-          'audio/aac',
-          'audio/flac',
-          'audio/webm',
-          'audio/mp4',
-        ])
-          Attachment(
-            fileName: 'sample.${mimeType.split('/').last}',
-            mimeType: mimeType,
-            fileType: 'audio',
-            hash: mimeType,
-            storagePath: '/nonexistent',
-            fileSize: 4,
-          )..base64Data = 'AQIDBA==',
+        Attachment(
+          fileName: 'sample.mp3',
+          mimeType: 'audio/mpeg',
+          fileType: 'audio',
+          hash: 'mp3',
+          storagePath: '/nonexistent',
+          fileSize: 4,
+        )..base64Data = 'AQIDBA==',
+        Attachment(
+          fileName: 'sample.wav',
+          mimeType: 'Audio/WAV; codecs=pcm',
+          fileType: 'audio',
+          hash: 'wav',
+          storagePath: '/nonexistent',
+          fileSize: 4,
+        )..base64Data = 'AQIDBA==',
       ];
       final request = await const OpenAIProtocol().buildRequest(
         history: [
@@ -439,13 +443,11 @@ void chatServiceStreamingGroup2() {
         'mp3',
         'wav',
       ]);
-      final placeholders = parts
-          .where((part) => (part as Map)['type'] == 'text')
-          .cast<Map>()
-          .map((part) => part['text'] as String)
-          .where((text) => text.contains('不支持的音频格式'))
-          .toList();
-      expect(placeholders, hasLength(5));
+    });
+
+    test(
+        'rejects unsupported audio formats before sending a partial request',
+        () async {
       for (final mimeType in [
         'audio/ogg',
         'audio/aac',
@@ -453,7 +455,34 @@ void chatServiceStreamingGroup2() {
         'audio/webm',
         'audio/mp4',
       ]) {
-        expect(placeholders.any((text) => text.contains(mimeType)), isTrue);
+        final request = const OpenAIProtocol().buildRequest(
+          history: [
+            ChatMessage(
+              role: 'user',
+              content: 'Listen',
+              attachments: [
+                Attachment(
+                  fileName: 'sample.${mimeType.split('/').last}',
+                  mimeType: mimeType,
+                  fileType: 'audio',
+                  hash: mimeType,
+                  storagePath: '/nonexistent',
+                  fileSize: 4,
+                )..base64Data = 'AQIDBA==',
+              ],
+            ),
+          ],
+        );
+        await expectLater(
+          request,
+          throwsA(
+            isA<FormatException>().having(
+              (error) => error.message,
+              'message',
+              contains(mimeType),
+            ),
+          ),
+        );
       }
     });
   });
