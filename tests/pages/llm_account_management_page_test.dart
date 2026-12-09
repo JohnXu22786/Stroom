@@ -15,6 +15,7 @@ import 'package:stroom/services/llm_account_migration_service.dart';
 import 'package:stroom/ai_gateway/ai_gateway.dart';
 import 'package:stroom/src/ai_gateway/ai_gateway_facade.dart';
 import 'package:stroom/services/llm_connector_service.dart';
+import 'package:stroom/services/llm_connector_model_catalog.dart';
 import 'package:stroom/services/cloudflare_workers_ai_connector.dart';
 import 'package:stroom/services/llm_credential_store.dart';
 import 'package:stroom/services/llm_model_group_provider.dart';
@@ -696,6 +697,137 @@ void main() {
     expect(saved.connectorType, 'claude');
     expect(await service.readCredential(saved.id), 'anthropic-secret');
   });
+
+  testWidgets('switching an edited connector clears its model draft', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'connector-model-switch',
+        connectorType: 'openai-compatibility',
+        authType: 'none',
+        displayName: 'Custom model account',
+        models: const [
+          LlmUpstreamModel(
+            id: 'custom-openai-model',
+            upstreamModelId: 'provider-specific-model',
+            displayName: 'Provider model',
+          ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Custom model account');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+
+    final models = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField && widget.decoration?.labelText == '上游模型与能力',
+    );
+    expect(
+      tester.widget<TextField>(models).controller!.text,
+      'provider-specific-model',
+    );
+
+    final connector = find.byType(DropdownButtonFormField<String>).first;
+    tester.widget<DropdownButtonFormField<String>>(connector).onChanged!(
+      'gemini',
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<TextField>(models).controller!.text, isEmpty);
+    expect(
+      tester.widget<TextField>(models).controller!.text,
+      isNot(contains('provider-specific-model')),
+    );
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (widget) => widget is TextField && widget.obscureText,
+      ),
+      'synthetic-gemini-key',
+    );
+    await tester.ensureVisible(find.text('保存').last);
+    await tester.tap(find.text('保存').last);
+    await tester.pumpAndSettle();
+
+    final saved = (await service.listAccounts()).single;
+    expect(saved.connectorType, 'gemini');
+    expect(saved.models, isEmpty);
+  });
+
+  testWidgets(
+    'same connector preserves drafts and a switch installs pinned models',
+    (tester) async {
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
+      );
+      await service.saveAccount(
+        LlmAccount(
+          id: 'connector-pinned-model-switch',
+          connectorType: 'trae',
+          authType: 'session_token',
+          displayName: 'Pinned model account',
+          models: const [
+            LlmUpstreamModel(
+              id: 'custom-openai-model',
+              upstreamModelId: 'provider-specific-model',
+              displayName: 'Provider model',
+            ),
+          ],
+        ),
+        secret: _testTraeJwt(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LlmAccountManagementPage(gateway: _testGateway(service)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _openManagementDetail(tester, 'Pinned model account');
+      await tester.tap(find.text('编辑账号'));
+      await tester.pumpAndSettle();
+
+      final connector = find.byType(DropdownButtonFormField<String>).first;
+      tester.widget<DropdownButtonFormField<String>>(connector).onChanged!(
+        'trae',
+      );
+      await tester.pumpAndSettle();
+      final models = find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField && widget.decoration?.labelText == '上游模型与能力',
+      );
+      expect(
+        tester.widget<TextField>(models).controller!.text,
+        'provider-specific-model',
+      );
+
+      tester.widget<DropdownButtonFormField<String>>(connector).onChanged!(
+        'cline',
+      );
+      await tester.pumpAndSettle();
+
+      final pinnedModels = tester.widget<TextField>(models).controller!.text;
+      expect(pinnedModels, kPinnedClineModels.join('\n'));
+      expect(pinnedModels, isNot(contains('provider-specific-model')));
+
+      tester.widget<DropdownButtonFormField<String>>(connector).onChanged!(
+        'cline',
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(models).controller!.text, pinnedModels);
+    },
+  );
 
   testWidgets('switching provider presets clears the credential draft', (
     tester,
@@ -6728,6 +6860,14 @@ Future<void> _openManagementDetail(WidgetTester tester, String title) async {
   await tester.tap(row.first);
   await tester.pumpAndSettle();
 }
+
+String _testTraeJwt() => [
+  'header',
+  base64Url
+      .encode(utf8.encode(jsonEncode({'web_id': 'test-user'})))
+      .replaceAll('=', ''),
+  'signature',
+].join('.');
 
 Future<void> _openFirstManagementDetail(WidgetTester tester) async {
   if (find.byIcon(Icons.arrow_back).evaluate().isNotEmpty) return;
