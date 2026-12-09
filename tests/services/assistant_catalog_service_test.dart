@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/models/remote_assistant_catalog.dart';
 import 'package:stroom/services/assistant_catalog_service.dart';
 import 'package:stroom/services/assistant_catalog_transport_io.dart';
@@ -61,15 +62,18 @@ void main() {
     );
 
     if (kIsWeb) {
-      test('fails closed when guarded DNS resolution is unavailable', () async {
-        final service = AssistantCatalogService();
+      test(
+        'rejects non-official web catalog URLs before requesting them',
+        () async {
+          final service = AssistantCatalogService();
 
-        await expectLater(
-          service.fetchCatalog('https://catalog.example/catalog.json'),
-          throwsA(isA<FormatException>()),
-        );
-        service.close();
-      });
+          await expectLater(
+            service.fetchCatalog('https://catalog.example/catalog.json'),
+            throwsA(isA<FormatException>()),
+          );
+          service.close();
+        },
+      );
     }
 
     test('fetches a direct Stroom JSON assistant over HTTPS', () async {
@@ -92,6 +96,83 @@ void main() {
       expect(result.definition.version, '1.0.0');
       expect(result.format, 'stroom-json-v1');
       expect(result.sha256, sha256.convert(utf8.encode(body)).toString());
+    });
+
+    test('web requests omit credentials and reject redirects', () async {
+      http.Request? captured;
+      final service = AssistantCatalogService.testing(
+        client: MockClient((request) async {
+          captured = request;
+          return http.Response(
+            '',
+            302,
+            headers: {'location': 'https://catalog.example/next'},
+            request: request,
+          );
+        }),
+        addressLookup: _publicAddressLookup,
+        enforceOfficialWebSource: true,
+      );
+
+      await expectLater(
+        service.fetchCatalog(kDefaultAssistantCatalogUrl),
+        throwsA(isA<FormatException>()),
+      );
+
+      expect(captured?.followRedirects, isFalse);
+      expect(
+        captured?.headers.keys.map((key) => key.toLowerCase()),
+        isNot(contains('authorization')),
+      );
+      expect(
+        captured?.headers.keys.map((key) => key.toLowerCase()),
+        isNot(contains('cookie')),
+      );
+      service.close();
+    });
+
+    test('web catalog refresh is limited to the official source', () async {
+      var requests = 0;
+      final service = AssistantCatalogService.testing(
+        client: MockClient((request) async {
+          requests++;
+          return http.Response(
+            '{"schemaVersion":1,"catalogId":"official","assistants":[]}',
+            200,
+            request: request,
+          );
+        }),
+        addressLookup: _publicAddressLookup,
+        enforceOfficialWebSource: true,
+      );
+
+      await expectLater(
+        service.fetchCatalog('https://catalog.example/catalog.json'),
+        throwsA(isA<FormatException>()),
+      );
+      expect(requests, 0);
+      expect(
+        (await service.fetchCatalog(kDefaultAssistantCatalogUrl)).catalogId,
+        'official',
+      );
+      expect(requests, 1);
+      service.close();
+    });
+
+    test('web cached catalog cannot expose a third-party source', () async {
+      const thirdPartyUrl = 'https://catalog.example/catalog.json';
+      SharedPreferences.setMockInitialValues({
+        'assistant_catalog_cache_${sha256.convert(utf8.encode(thirdPartyUrl))}':
+            '{"schemaVersion":1,"catalogId":"third-party","assistants":[]}',
+      });
+      final service = AssistantCatalogService.testing(
+        client: MockClient((_) async => http.Response('{}', 200)),
+        addressLookup: _publicAddressLookup,
+        enforceOfficialWebSource: true,
+      );
+
+      expect(await service.loadCachedCatalog(thirdPartyUrl), isNull);
+      service.close();
     });
 
     test('detects JSON at an extensionless HTTPS source', () async {
