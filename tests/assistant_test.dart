@@ -683,6 +683,8 @@ void main() {
         expect(restored.remoteVersion, isNull);
         expect(restored.remotePromptFingerprint, isNull);
         expect(restored.remoteSha256, isNull);
+        expect(restored.remoteFileUrl, isNull);
+        expect(restored.remoteFormat, isNull);
         expect(restored.defaultModelId, 'gpt-4o');
         expect(restored.defaultToolNames, {'web_search'});
       },

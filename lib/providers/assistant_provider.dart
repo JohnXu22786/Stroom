@@ -382,6 +382,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteVersion: assistant.remoteVersion,
         previousRemotePromptFingerprint: assistant.remotePromptFingerprint,
         previousRemoteSha256: assistant.remoteSha256,
+        previousRemoteFileUrl: assistant.remoteFileUrl,
+        previousRemoteFormat: assistant.remoteFormat,
         remotePromptFingerprint: sha256
             .convert(utf8.encode(replacement.prompt))
             .toString(),
@@ -404,6 +406,10 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         remoteVersion: assistant.previousRemoteVersion,
         remoteSha256: assistant.previousRemoteSha256,
         clearRemoteSha256: assistant.previousRemoteSha256 == null,
+        remoteFileUrl: assistant.previousRemoteFileUrl,
+        clearRemoteFileUrl: assistant.previousRemoteFileUrl == null,
+        remoteFormat: assistant.previousRemoteFormat,
+        clearRemoteFormat: assistant.previousRemoteFormat == null,
         clearRemoteVersion: assistant.previousRemoteVersion == null,
         remotePromptFingerprint: assistant.previousRemotePromptFingerprint,
         clearRemotePromptFingerprint:
@@ -412,6 +418,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteVersion: assistant.remoteVersion,
         previousRemotePromptFingerprint: assistant.remotePromptFingerprint,
         previousRemoteSha256: assistant.remoteSha256,
+        previousRemoteFileUrl: assistant.remoteFileUrl,
+        previousRemoteFormat: assistant.remoteFormat,
       );
     }).toList();
     final saved = await _persist();
@@ -440,6 +448,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteVersion: assistant.remoteVersion,
         previousRemotePromptFingerprint: assistant.remotePromptFingerprint,
         previousRemoteSha256: assistant.remoteSha256,
+        previousRemoteFileUrl: assistant.remoteFileUrl,
+        previousRemoteFormat: assistant.remoteFormat,
         remoteVersion: version,
         remoteSha256: digest,
         remotePromptFingerprint: sha256.convert(utf8.encode(prompt)).toString(),
@@ -634,6 +644,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemoteVersion: a.previousRemoteVersion,
         previousRemotePromptFingerprint: a.previousRemotePromptFingerprint,
         previousRemoteSha256: a.previousRemoteSha256,
+        previousRemoteFileUrl: a.previousRemoteFileUrl,
+        previousRemoteFormat: a.previousRemoteFormat,
         pendingOfficialPrompt: a.pendingOfficialPrompt,
         pendingOfficialVersion: a.pendingOfficialVersion,
         pendingOfficialName: a.pendingOfficialName,

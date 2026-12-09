@@ -232,6 +232,8 @@ class Assistant {
   final String? previousRemoteVersion;
   final String? previousRemotePromptFingerprint;
   final String? previousRemoteSha256;
+  final String? previousRemoteFileUrl;
+  final String? previousRemoteFormat;
   final String? pendingOfficialPrompt;
   final String? pendingOfficialVersion;
   final String? pendingOfficialName;
@@ -272,6 +274,8 @@ class Assistant {
     this.previousRemoteVersion,
     this.previousRemotePromptFingerprint,
     this.previousRemoteSha256,
+    this.previousRemoteFileUrl,
+    this.previousRemoteFormat,
     this.pendingOfficialPrompt,
     this.pendingOfficialVersion,
     this.pendingOfficialName,
@@ -322,6 +326,10 @@ class Assistant {
       'previousRemotePromptFingerprint': previousRemotePromptFingerprint,
     if (previousRemoteSha256 != null)
       'previousRemoteSha256': previousRemoteSha256,
+    if (previousRemoteFileUrl != null)
+      'previousRemoteFileUrl': previousRemoteFileUrl,
+    if (previousRemoteFormat != null)
+      'previousRemoteFormat': previousRemoteFormat,
     if (pendingOfficialPrompt != null)
       'pendingOfficialPrompt': pendingOfficialPrompt,
     if (pendingOfficialVersion != null)
@@ -392,6 +400,8 @@ class Assistant {
       previousRemotePromptFingerprint:
           map['previousRemotePromptFingerprint'] as String?,
       previousRemoteSha256: map['previousRemoteSha256'] as String?,
+      previousRemoteFileUrl: map['previousRemoteFileUrl'] as String?,
+      previousRemoteFormat: map['previousRemoteFormat'] as String?,
       pendingOfficialPrompt: map['pendingOfficialPrompt'] as String?,
       pendingOfficialVersion: map['pendingOfficialVersion'] as String?,
       pendingOfficialName: map['pendingOfficialName'] as String?,
@@ -436,6 +446,8 @@ class Assistant {
     String? remoteVersion,
     bool clearRemoteVersion = false,
     bool clearRemoteSha256 = false,
+    bool clearRemoteFileUrl = false,
+    bool clearRemoteFormat = false,
     bool clearRemotePromptFingerprint = false,
     String? remoteFormat,
     String? remoteSha256,
@@ -444,6 +456,8 @@ class Assistant {
     String? previousRemoteVersion,
     String? previousRemotePromptFingerprint,
     String? previousRemoteSha256,
+    String? previousRemoteFileUrl,
+    String? previousRemoteFormat,
     String? pendingOfficialPrompt,
     String? pendingOfficialVersion,
     String? pendingOfficialName,
@@ -479,12 +493,14 @@ class Assistant {
         ? null
         : defaultToolNames ?? this.defaultToolNames,
     remoteCatalogUrl: remoteCatalogUrl ?? this.remoteCatalogUrl,
-    remoteFileUrl: remoteFileUrl ?? this.remoteFileUrl,
+    remoteFileUrl: clearRemoteFileUrl
+        ? null
+        : remoteFileUrl ?? this.remoteFileUrl,
     remoteAssistantId: remoteAssistantId ?? this.remoteAssistantId,
     remoteVersion: clearRemoteVersion
         ? null
         : remoteVersion ?? this.remoteVersion,
-    remoteFormat: remoteFormat ?? this.remoteFormat,
+    remoteFormat: clearRemoteFormat ? null : remoteFormat ?? this.remoteFormat,
     remoteSha256: clearRemoteSha256 ? null : remoteSha256 ?? this.remoteSha256,
     remotePromptFingerprint: clearRemotePromptFingerprint
         ? null
@@ -494,6 +510,8 @@ class Assistant {
     previousRemotePromptFingerprint:
         previousRemotePromptFingerprint ?? this.previousRemotePromptFingerprint,
     previousRemoteSha256: previousRemoteSha256 ?? this.previousRemoteSha256,
+    previousRemoteFileUrl: previousRemoteFileUrl ?? this.previousRemoteFileUrl,
+    previousRemoteFormat: previousRemoteFormat ?? this.previousRemoteFormat,
     pendingOfficialPrompt: clearPendingOfficialUpdate
         ? null
         : pendingOfficialPrompt ?? this.pendingOfficialPrompt,
