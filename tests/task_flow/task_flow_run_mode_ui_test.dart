@@ -125,6 +125,14 @@ Future<String> _pumpRunMode(
   return flowId;
 }
 
+Future<void> _pumpUntilText(WidgetTester tester, String text) async {
+  final finder = find.text(text);
+  for (var attempt = 0; attempt < 100; attempt++) {
+    if (finder.evaluate().isNotEmpty) return;
+    await tester.pump(const Duration(milliseconds: 10));
+  }
+}
+
 bool _startButtonEnabled(WidgetTester tester) {
   final button = tester.widget<FilledButton>(
     find.widgetWithText(FilledButton, '开始任务流'),
@@ -680,7 +688,7 @@ void main() {
         }
         fail('The PNG was not copied into app storage');
       });
-      await tester.pumpAndSettle();
+      await _pumpUntilText(tester, 'notes.pdf');
       expect(find.text('notes.pdf'), findsOneWidget);
       expect(_startButtonEnabled(tester), isTrue);
       await tester.tap(find.widgetWithText(FilledButton, '开始任务流'));
@@ -780,7 +788,7 @@ void main() {
         }
         fail('The over-10 MB file was not copied into app storage');
       });
-      await tester.pumpAndSettle();
+      await _pumpUntilText(tester, 'notes.pdf');
       expect(find.text('notes.pdf'), findsOneWidget);
       expect(_startButtonEnabled(tester), isTrue);
     });
