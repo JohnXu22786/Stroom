@@ -221,6 +221,13 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
           pendingOfficialVersion: pendingConfirmation
               ? item.assistant.remoteVersion
               : null,
+          pendingOfficialName: pendingConfirmation ? item.assistant.name : null,
+          pendingOfficialDescription: pendingConfirmation
+              ? item.assistant.description
+              : null,
+          pendingOfficialEmoji: pendingConfirmation
+              ? item.assistant.emoji
+              : null,
           clearPendingOfficialUpdate: !pendingConfirmation,
         );
       }
@@ -411,6 +418,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         return assistant;
       }
       return assistant.copyWith(
+        name: assistant.pendingOfficialName,
+        description: assistant.pendingOfficialDescription,
+        emoji: assistant.pendingOfficialEmoji,
         prompt: prompt,
         previousPrompt: assistant.prompt,
         previousRemoteVersion: assistant.remoteVersion,
@@ -608,6 +618,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         previousRemotePromptFingerprint: a.previousRemotePromptFingerprint,
         pendingOfficialPrompt: a.pendingOfficialPrompt,
         pendingOfficialVersion: a.pendingOfficialVersion,
+        pendingOfficialName: a.pendingOfficialName,
+        pendingOfficialDescription: a.pendingOfficialDescription,
+        pendingOfficialEmoji: a.pendingOfficialEmoji,
         remoteUpdatePolicy: a.remoteUpdatePolicy,
         remoteSecurityReview: a.remoteSecurityReview,
         remoteExtensions: a.remoteExtensions,

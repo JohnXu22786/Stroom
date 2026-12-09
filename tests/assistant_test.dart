@@ -686,6 +686,36 @@ void main() {
       },
     );
 
+    test('confirmed bundled update applies candidate metadata', () async {
+      SharedPreferences.setMockInitialValues({});
+      final notifier = AssistantsNotifier();
+      final local = notifier.createAssistant(
+        name: 'Old name',
+        description: 'Old description',
+        emoji: '🤖',
+        prompt: 'Old prompt',
+      );
+      notifier.state = [
+        local.copyWith(
+          official: true,
+          pendingOfficialName: 'New name',
+          pendingOfficialDescription: 'New description',
+          pendingOfficialEmoji: '🧭',
+          pendingOfficialPrompt: 'New prompt',
+          pendingOfficialVersion: '2.0.0',
+        ),
+      ];
+
+      expect(await notifier.applyPendingOfficialUpdate(local.id), isTrue);
+      final updated = notifier.state.single;
+      expect(updated.name, 'New name');
+      expect(updated.description, 'New description');
+      expect(updated.emoji, '🧭');
+      expect(updated.prompt, 'New prompt');
+      expect(updated.remoteVersion, '2.0.0');
+      expect(updated.pendingOfficialPrompt, isNull);
+    });
+
     test('updateAssistantDefaults stores the absolute model identity', () {
       SharedPreferences.setMockInitialValues({});
       final notifier = AssistantsNotifier();

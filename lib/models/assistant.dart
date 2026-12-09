@@ -233,6 +233,9 @@ class Assistant {
   final String? previousRemotePromptFingerprint;
   final String? pendingOfficialPrompt;
   final String? pendingOfficialVersion;
+  final String? pendingOfficialName;
+  final String? pendingOfficialDescription;
+  final String? pendingOfficialEmoji;
   final String? remoteUpdatePolicy;
   final bool remoteSecurityReview;
   final Map<String, dynamic>? remoteExtensions;
@@ -268,6 +271,9 @@ class Assistant {
     this.previousRemotePromptFingerprint,
     this.pendingOfficialPrompt,
     this.pendingOfficialVersion,
+    this.pendingOfficialName,
+    this.pendingOfficialDescription,
+    this.pendingOfficialEmoji,
     this.remoteUpdatePolicy,
     this.remoteSecurityReview = false,
     this.remoteExtensions,
@@ -314,6 +320,11 @@ class Assistant {
       'pendingOfficialPrompt': pendingOfficialPrompt,
     if (pendingOfficialVersion != null)
       'pendingOfficialVersion': pendingOfficialVersion,
+    if (pendingOfficialName != null) 'pendingOfficialName': pendingOfficialName,
+    if (pendingOfficialDescription != null)
+      'pendingOfficialDescription': pendingOfficialDescription,
+    if (pendingOfficialEmoji != null)
+      'pendingOfficialEmoji': pendingOfficialEmoji,
     if (remoteUpdatePolicy != null) 'remoteUpdatePolicy': remoteUpdatePolicy,
     if (remoteSecurityReview) 'remoteSecurityReview': true,
     if (remoteExtensions != null) 'remoteExtensions': remoteExtensions,
@@ -374,6 +385,9 @@ class Assistant {
           map['previousRemotePromptFingerprint'] as String?,
       pendingOfficialPrompt: map['pendingOfficialPrompt'] as String?,
       pendingOfficialVersion: map['pendingOfficialVersion'] as String?,
+      pendingOfficialName: map['pendingOfficialName'] as String?,
+      pendingOfficialDescription: map['pendingOfficialDescription'] as String?,
+      pendingOfficialEmoji: map['pendingOfficialEmoji'] as String?,
       remoteUpdatePolicy: map['remoteUpdatePolicy'] as String?,
       remoteSecurityReview: (map['remoteSecurityReview'] as bool?) ?? false,
       remoteExtensions: map['remoteExtensions'] == null
@@ -420,6 +434,9 @@ class Assistant {
     String? previousRemotePromptFingerprint,
     String? pendingOfficialPrompt,
     String? pendingOfficialVersion,
+    String? pendingOfficialName,
+    String? pendingOfficialDescription,
+    String? pendingOfficialEmoji,
     bool clearPendingOfficialUpdate = false,
     String? remoteUpdatePolicy,
     bool? remoteSecurityReview,
@@ -469,6 +486,15 @@ class Assistant {
     pendingOfficialVersion: clearPendingOfficialUpdate
         ? null
         : pendingOfficialVersion ?? this.pendingOfficialVersion,
+    pendingOfficialName: clearPendingOfficialUpdate
+        ? null
+        : pendingOfficialName ?? this.pendingOfficialName,
+    pendingOfficialDescription: clearPendingOfficialUpdate
+        ? null
+        : pendingOfficialDescription ?? this.pendingOfficialDescription,
+    pendingOfficialEmoji: clearPendingOfficialUpdate
+        ? null
+        : pendingOfficialEmoji ?? this.pendingOfficialEmoji,
     remoteUpdatePolicy: remoteUpdatePolicy ?? this.remoteUpdatePolicy,
     remoteSecurityReview: remoteSecurityReview ?? this.remoteSecurityReview,
     remoteExtensions: remoteExtensions ?? this.remoteExtensions,
