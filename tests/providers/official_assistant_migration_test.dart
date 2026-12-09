@@ -17,7 +17,8 @@ void main() {
         name: 'Legacy official',
         prompt: 'Local prompt',
         remoteCatalogUrl: kDefaultAssistantCatalogUrl,
-        remoteFileUrl: 'https://raw.githubusercontent.com/JohnXu22786/stroom-prompts/main/official_assistants/homework/1.1.1/assistant.md',
+        remoteFileUrl:
+            'https://raw.githubusercontent.com/JohnXu22786/stroom-prompts/main/official_assistants/homework/1.1.1/assistant.md',
         remoteAssistantId: officialId,
         remoteVersion: '1.1.1',
       );

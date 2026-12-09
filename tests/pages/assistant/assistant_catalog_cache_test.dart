@@ -75,5 +75,5 @@ void main() {
 }
 
 Future<List<String>> _publicAddressLookup(String _) async => const [
-  '93.184.216.34',
-];
+      '93.184.216.34',
+    ];

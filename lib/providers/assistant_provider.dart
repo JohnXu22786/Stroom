@@ -67,10 +67,10 @@ Assistant? resolveAssistantForSend({
 
 final assistantProvider =
     StateNotifierProvider<AssistantsNotifier, List<Assistant>>((ref) {
-      final notifier = AssistantsNotifier();
-      notifier._loading = notifier._load();
-      return notifier;
-    });
+  final notifier = AssistantsNotifier();
+  notifier._loading = notifier._load();
+  return notifier;
+});
 
 /// Completes after assistants have been read from persistence.
 final assistantInitialLoadProvider = FutureProvider<void>((ref) async {
@@ -167,13 +167,12 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         final existing = next[index];
         final changed =
             existing.remoteVersion != item.assistant.remoteVersion ||
-            existing.remoteSha256 != item.assistant.remoteSha256;
+                existing.remoteSha256 != item.assistant.remoteSha256;
         next[index] = existing.copyWith(
           name: changed ? item.assistant.name : existing.name,
           prompt: changed ? item.assistant.prompt : existing.prompt,
-          description: changed
-              ? item.assistant.description
-              : existing.description,
+          description:
+              changed ? item.assistant.description : existing.description,
           emoji: changed ? item.assistant.emoji : existing.emoji,
           official: true,
           officialCatalogId: item.catalogId,
@@ -489,8 +488,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         defaultToolNames: clearDefaultToolNames
             ? null
             : defaultToolNames != null
-            ? Set<String>.from(defaultToolNames)
-            : a.defaultToolNames,
+                ? Set<String>.from(defaultToolNames)
+                : a.defaultToolNames,
         official: a.official,
         officialCatalogId: a.officialCatalogId,
         remoteCatalogUrl: a.remoteCatalogUrl,
