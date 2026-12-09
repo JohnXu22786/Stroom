@@ -15,17 +15,13 @@ class CustomParameter {
     required this.value,
   });
 
-  Map<String, dynamic> toMap() => {
-        'name': name,
-        'type': type,
-        'value': value,
-      };
+  Map<String, dynamic> toMap() => {'name': name, 'type': type, 'value': value};
 
   factory CustomParameter.fromMap(Map<String, dynamic> map) => CustomParameter(
-        name: (map['name'] as String?) ?? '',
-        type: (map['type'] as String?) ?? 'string',
-        value: map['value'],
-      );
+    name: (map['name'] as String?) ?? '',
+    type: (map['type'] as String?) ?? 'string',
+    value: map['value'],
+  );
 }
 
 // ============================================================================
@@ -82,56 +78,56 @@ class AssistantSettings {
   factory AssistantSettings.defaults() => AssistantSettings();
 
   Map<String, dynamic> toMap() => {
-        'temperature': temperature,
-        'enableTemperature': enableTemperature,
-        'topP': topP,
-        'enableTopP': enableTopP,
-        'maxTokens': maxTokens,
-        'enableMaxTokens': enableMaxTokens,
-        'streamOutput': streamOutput,
-        'enableWebSearch': enableWebSearch,
-        'maxToolCalls': maxToolCalls,
-        'enableMaxToolCalls': enableMaxToolCalls,
-        'maxToolOutputChars': maxToolOutputChars,
-        'enableMaxToolOutputChars': enableMaxToolOutputChars,
-        'frequencyPenalty': frequencyPenalty,
-        'enableFrequencyPenalty': enableFrequencyPenalty,
-        'presencePenalty': presencePenalty,
-        'enablePresencePenalty': enablePresencePenalty,
-        if (seed != null) 'seed': seed,
-        'enableSeed': enableSeed,
-        'customParameters': customParameters.map((p) => p.toMap()).toList(),
-      };
+    'temperature': temperature,
+    'enableTemperature': enableTemperature,
+    'topP': topP,
+    'enableTopP': enableTopP,
+    'maxTokens': maxTokens,
+    'enableMaxTokens': enableMaxTokens,
+    'streamOutput': streamOutput,
+    'enableWebSearch': enableWebSearch,
+    'maxToolCalls': maxToolCalls,
+    'enableMaxToolCalls': enableMaxToolCalls,
+    'maxToolOutputChars': maxToolOutputChars,
+    'enableMaxToolOutputChars': enableMaxToolOutputChars,
+    'frequencyPenalty': frequencyPenalty,
+    'enableFrequencyPenalty': enableFrequencyPenalty,
+    'presencePenalty': presencePenalty,
+    'enablePresencePenalty': enablePresencePenalty,
+    if (seed != null) 'seed': seed,
+    'enableSeed': enableSeed,
+    'customParameters': customParameters.map((p) => p.toMap()).toList(),
+  };
 
-  factory AssistantSettings.fromMap(Map<String, dynamic> map) =>
-      AssistantSettings(
-        temperature: (map['temperature'] as num?)?.toDouble() ?? 1.0,
-        enableTemperature: (map['enableTemperature'] as bool?) ?? false,
-        topP: (map['topP'] as num?)?.toDouble() ?? 1.0,
-        enableTopP: (map['enableTopP'] as bool?) ?? false,
-        maxTokens: (map['maxTokens'] as int?) ?? 4096,
-        enableMaxTokens: (map['enableMaxTokens'] as bool?) ?? false,
-        streamOutput: (map['streamOutput'] as bool?) ?? true,
-        enableWebSearch: (map['enableWebSearch'] as bool?) ?? false,
-        maxToolCalls: (map['maxToolCalls'] as int?) ?? 20,
-        enableMaxToolCalls: (map['enableMaxToolCalls'] as bool?) ?? true,
-        // 旧数据缺失时默认开启、5000 字符（与构造默认一致）。
-        maxToolOutputChars: (map['maxToolOutputChars'] as int?) ?? 5000,
-        enableMaxToolOutputChars:
-            (map['enableMaxToolOutputChars'] as bool?) ?? true,
-        frequencyPenalty: (map['frequencyPenalty'] as num?)?.toDouble() ?? 0.0,
-        enableFrequencyPenalty:
-            (map['enableFrequencyPenalty'] as bool?) ?? false,
-        presencePenalty: (map['presencePenalty'] as num?)?.toDouble() ?? 0.0,
-        enablePresencePenalty: (map['enablePresencePenalty'] as bool?) ?? false,
-        seed: map['seed'] as int?,
-        enableSeed: (map['enableSeed'] as bool?) ?? false,
-        customParameters: (map['customParameters'] as List?)
-                ?.map((e) =>
-                    CustomParameter.fromMap(Map<String, dynamic>.from(e)))
-                .toList() ??
-            [],
-      );
+  factory AssistantSettings.fromMap(
+    Map<String, dynamic> map,
+  ) => AssistantSettings(
+    temperature: (map['temperature'] as num?)?.toDouble() ?? 1.0,
+    enableTemperature: (map['enableTemperature'] as bool?) ?? false,
+    topP: (map['topP'] as num?)?.toDouble() ?? 1.0,
+    enableTopP: (map['enableTopP'] as bool?) ?? false,
+    maxTokens: (map['maxTokens'] as int?) ?? 4096,
+    enableMaxTokens: (map['enableMaxTokens'] as bool?) ?? false,
+    streamOutput: (map['streamOutput'] as bool?) ?? true,
+    enableWebSearch: (map['enableWebSearch'] as bool?) ?? false,
+    maxToolCalls: (map['maxToolCalls'] as int?) ?? 20,
+    enableMaxToolCalls: (map['enableMaxToolCalls'] as bool?) ?? true,
+    // 旧数据缺失时默认开启、5000 字符（与构造默认一致）。
+    maxToolOutputChars: (map['maxToolOutputChars'] as int?) ?? 5000,
+    enableMaxToolOutputChars:
+        (map['enableMaxToolOutputChars'] as bool?) ?? true,
+    frequencyPenalty: (map['frequencyPenalty'] as num?)?.toDouble() ?? 0.0,
+    enableFrequencyPenalty: (map['enableFrequencyPenalty'] as bool?) ?? false,
+    presencePenalty: (map['presencePenalty'] as num?)?.toDouble() ?? 0.0,
+    enablePresencePenalty: (map['enablePresencePenalty'] as bool?) ?? false,
+    seed: map['seed'] as int?,
+    enableSeed: (map['enableSeed'] as bool?) ?? false,
+    customParameters:
+        (map['customParameters'] as List?)
+            ?.map((e) => CustomParameter.fromMap(Map<String, dynamic>.from(e)))
+            .toList() ??
+        [],
+  );
 
   AssistantSettings copyWith({
     double? temperature,
@@ -154,31 +150,29 @@ class AssistantSettings {
     bool clearSeed = false,
     bool? enableSeed,
     List<CustomParameter>? customParameters,
-  }) =>
-      AssistantSettings(
-        temperature: temperature ?? this.temperature,
-        enableTemperature: enableTemperature ?? this.enableTemperature,
-        topP: topP ?? this.topP,
-        enableTopP: enableTopP ?? this.enableTopP,
-        maxTokens: maxTokens ?? this.maxTokens,
-        enableMaxTokens: enableMaxTokens ?? this.enableMaxTokens,
-        streamOutput: streamOutput ?? this.streamOutput,
-        enableWebSearch: enableWebSearch ?? this.enableWebSearch,
-        maxToolCalls: maxToolCalls ?? this.maxToolCalls,
-        enableMaxToolCalls: enableMaxToolCalls ?? this.enableMaxToolCalls,
-        maxToolOutputChars: maxToolOutputChars ?? this.maxToolOutputChars,
-        enableMaxToolOutputChars:
-            enableMaxToolOutputChars ?? this.enableMaxToolOutputChars,
-        frequencyPenalty: frequencyPenalty ?? this.frequencyPenalty,
-        enableFrequencyPenalty:
-            enableFrequencyPenalty ?? this.enableFrequencyPenalty,
-        presencePenalty: presencePenalty ?? this.presencePenalty,
-        enablePresencePenalty:
-            enablePresencePenalty ?? this.enablePresencePenalty,
-        seed: clearSeed ? null : seed ?? this.seed,
-        enableSeed: enableSeed ?? this.enableSeed,
-        customParameters: customParameters ?? this.customParameters,
-      );
+  }) => AssistantSettings(
+    temperature: temperature ?? this.temperature,
+    enableTemperature: enableTemperature ?? this.enableTemperature,
+    topP: topP ?? this.topP,
+    enableTopP: enableTopP ?? this.enableTopP,
+    maxTokens: maxTokens ?? this.maxTokens,
+    enableMaxTokens: enableMaxTokens ?? this.enableMaxTokens,
+    streamOutput: streamOutput ?? this.streamOutput,
+    enableWebSearch: enableWebSearch ?? this.enableWebSearch,
+    maxToolCalls: maxToolCalls ?? this.maxToolCalls,
+    enableMaxToolCalls: enableMaxToolCalls ?? this.enableMaxToolCalls,
+    maxToolOutputChars: maxToolOutputChars ?? this.maxToolOutputChars,
+    enableMaxToolOutputChars:
+        enableMaxToolOutputChars ?? this.enableMaxToolOutputChars,
+    frequencyPenalty: frequencyPenalty ?? this.frequencyPenalty,
+    enableFrequencyPenalty:
+        enableFrequencyPenalty ?? this.enableFrequencyPenalty,
+    presencePenalty: presencePenalty ?? this.presencePenalty,
+    enablePresencePenalty: enablePresencePenalty ?? this.enablePresencePenalty,
+    seed: clearSeed ? null : seed ?? this.seed,
+    enableSeed: enableSeed ?? this.enableSeed,
+    customParameters: customParameters ?? this.customParameters,
+  );
 }
 
 // ============================================================================
@@ -229,6 +223,16 @@ class Assistant {
   final String? remoteVersion;
   final String? remoteFormat;
   final String? remoteSha256;
+
+  /// Local fingerprint of the prompt at the last trusted source update.
+  final String? remotePromptFingerprint;
+
+  /// Last successfully applied prompt/version, retained for rollback.
+  final String? previousPrompt;
+  final String? previousRemoteVersion;
+  final String? previousRemotePromptFingerprint;
+  final String? pendingOfficialPrompt;
+  final String? pendingOfficialVersion;
   final String? remoteUpdatePolicy;
   final bool remoteSecurityReview;
   final Map<String, dynamic>? remoteExtensions;
@@ -258,6 +262,12 @@ class Assistant {
     this.remoteVersion,
     this.remoteFormat,
     this.remoteSha256,
+    this.remotePromptFingerprint,
+    this.previousPrompt,
+    this.previousRemoteVersion,
+    this.previousRemotePromptFingerprint,
+    this.pendingOfficialPrompt,
+    this.pendingOfficialVersion,
     this.remoteUpdatePolicy,
     this.remoteSecurityReview = false,
     this.remoteExtensions,
@@ -265,43 +275,53 @@ class Assistant {
     this.officialCatalogId,
     DateTime? createdAt,
     DateTime? updatedAt,
-  })  : id = id ?? const Uuid().v4(),
-        settings = settings ?? AssistantSettings.defaults(),
-        createdAt = createdAt ?? DateTime.now(),
-        updatedAt = updatedAt ?? DateTime.now();
+  }) : id = id ?? const Uuid().v4(),
+       settings = settings ?? AssistantSettings.defaults(),
+       createdAt = createdAt ?? DateTime.now(),
+       updatedAt = updatedAt ?? DateTime.now();
 
   Map<String, dynamic> toMap() => {
-        'id': id,
-        'name': name,
-        'prompt': prompt,
-        'emoji': emoji,
-        'description': description,
-        'settings': settings.toMap(),
-        if (modelId != null) 'modelId': modelId,
-        if (defaultModelName != null && defaultModelName!.isNotEmpty)
-          'defaultModelName': defaultModelName,
-        if (defaultModelId != null && defaultModelId!.isNotEmpty)
-          'defaultModelId': defaultModelId,
-        if (defaultProviderName != null && defaultProviderName!.isNotEmpty)
-          'defaultProviderName': defaultProviderName,
-        // 非 null 时总是写出（含空集合）：区分"配置过但全关"与"从未配置"。
-        if (defaultToolNames != null)
-          'defaultToolNames': defaultToolNames!.toList(),
-        if (remoteCatalogUrl != null) 'remoteCatalogUrl': remoteCatalogUrl,
-        if (remoteFileUrl != null) 'remoteFileUrl': remoteFileUrl,
-        if (remoteAssistantId != null) 'remoteAssistantId': remoteAssistantId,
-        if (remoteVersion != null) 'remoteVersion': remoteVersion,
-        if (remoteFormat != null) 'remoteFormat': remoteFormat,
-        if (remoteSha256 != null) 'remoteSha256': remoteSha256,
-        if (remoteUpdatePolicy != null)
-          'remoteUpdatePolicy': remoteUpdatePolicy,
-        if (remoteSecurityReview) 'remoteSecurityReview': true,
-        if (remoteExtensions != null) 'remoteExtensions': remoteExtensions,
-        if (official) 'official': true,
-        if (officialCatalogId != null) 'officialCatalogId': officialCatalogId,
-        'createdAt': createdAt.toIso8601String(),
-        'updatedAt': updatedAt.toIso8601String(),
-      };
+    'id': id,
+    'name': name,
+    'prompt': prompt,
+    'emoji': emoji,
+    'description': description,
+    'settings': settings.toMap(),
+    if (modelId != null) 'modelId': modelId,
+    if (defaultModelName != null && defaultModelName!.isNotEmpty)
+      'defaultModelName': defaultModelName,
+    if (defaultModelId != null && defaultModelId!.isNotEmpty)
+      'defaultModelId': defaultModelId,
+    if (defaultProviderName != null && defaultProviderName!.isNotEmpty)
+      'defaultProviderName': defaultProviderName,
+    // 非 null 时总是写出（含空集合）：区分"配置过但全关"与"从未配置"。
+    if (defaultToolNames != null)
+      'defaultToolNames': defaultToolNames!.toList(),
+    if (remoteCatalogUrl != null) 'remoteCatalogUrl': remoteCatalogUrl,
+    if (remoteFileUrl != null) 'remoteFileUrl': remoteFileUrl,
+    if (remoteAssistantId != null) 'remoteAssistantId': remoteAssistantId,
+    if (remoteVersion != null) 'remoteVersion': remoteVersion,
+    if (remoteFormat != null) 'remoteFormat': remoteFormat,
+    if (remoteSha256 != null) 'remoteSha256': remoteSha256,
+    if (remotePromptFingerprint != null)
+      'remotePromptFingerprint': remotePromptFingerprint,
+    if (previousPrompt != null) 'previousPrompt': previousPrompt,
+    if (previousRemoteVersion != null)
+      'previousRemoteVersion': previousRemoteVersion,
+    if (previousRemotePromptFingerprint != null)
+      'previousRemotePromptFingerprint': previousRemotePromptFingerprint,
+    if (pendingOfficialPrompt != null)
+      'pendingOfficialPrompt': pendingOfficialPrompt,
+    if (pendingOfficialVersion != null)
+      'pendingOfficialVersion': pendingOfficialVersion,
+    if (remoteUpdatePolicy != null) 'remoteUpdatePolicy': remoteUpdatePolicy,
+    if (remoteSecurityReview) 'remoteSecurityReview': true,
+    if (remoteExtensions != null) 'remoteExtensions': remoteExtensions,
+    if (official) 'official': true,
+    if (officialCatalogId != null) 'officialCatalogId': officialCatalogId,
+    'createdAt': createdAt.toIso8601String(),
+    'updatedAt': updatedAt.toIso8601String(),
+  };
 
   /// Creates an Assistant from a map, e.g. from stored JSON.
   ///
@@ -336,8 +356,8 @@ class Assistant {
       modelId: map['modelId'] as String?,
       defaultModelName:
           defaultModelNameRaw is String && defaultModelNameRaw.isNotEmpty
-              ? defaultModelNameRaw
-              : null,
+          ? defaultModelNameRaw
+          : null,
       defaultModelId: map['defaultModelId'] as String?,
       defaultProviderName: map['defaultProviderName'] as String?,
       defaultToolNames: defaultToolNames,
@@ -347,6 +367,13 @@ class Assistant {
       remoteVersion: map['remoteVersion'] as String?,
       remoteFormat: map['remoteFormat'] as String?,
       remoteSha256: map['remoteSha256'] as String?,
+      remotePromptFingerprint: map['remotePromptFingerprint'] as String?,
+      previousPrompt: map['previousPrompt'] as String?,
+      previousRemoteVersion: map['previousRemoteVersion'] as String?,
+      previousRemotePromptFingerprint:
+          map['previousRemotePromptFingerprint'] as String?,
+      pendingOfficialPrompt: map['pendingOfficialPrompt'] as String?,
+      pendingOfficialVersion: map['pendingOfficialVersion'] as String?,
       remoteUpdatePolicy: map['remoteUpdatePolicy'] as String?,
       remoteSecurityReview: (map['remoteSecurityReview'] as bool?) ?? false,
       remoteExtensions: map['remoteExtensions'] == null
@@ -383,8 +410,17 @@ class Assistant {
     String? remoteFileUrl,
     String? remoteAssistantId,
     String? remoteVersion,
+    bool clearRemoteVersion = false,
+    bool clearRemotePromptFingerprint = false,
     String? remoteFormat,
     String? remoteSha256,
+    String? remotePromptFingerprint,
+    String? previousPrompt,
+    String? previousRemoteVersion,
+    String? previousRemotePromptFingerprint,
+    String? pendingOfficialPrompt,
+    String? pendingOfficialVersion,
+    bool clearPendingOfficialUpdate = false,
     String? remoteUpdatePolicy,
     bool? remoteSecurityReview,
     Map<String, dynamic>? remoteExtensions,
@@ -392,40 +428,55 @@ class Assistant {
     String? officialCatalogId,
     DateTime? createdAt,
     DateTime? updatedAt,
-  }) =>
-      Assistant(
-        id: id ?? this.id,
-        name: name ?? this.name,
-        prompt: prompt ?? this.prompt,
-        emoji: emoji ?? this.emoji,
-        description: description ?? this.description,
-        settings: settings ?? this.settings,
-        modelId: modelId ?? this.modelId,
-        defaultModelName: clearDefaultModelName
-            ? null
-            : defaultModelName ?? this.defaultModelName,
-        defaultModelId:
-            clearDefaultModelId ? null : defaultModelId ?? this.defaultModelId,
-        defaultProviderName: clearDefaultProviderName
-            ? null
-            : defaultProviderName ?? this.defaultProviderName,
-        defaultToolNames: clearDefaultToolNames
-            ? null
-            : defaultToolNames ?? this.defaultToolNames,
-        remoteCatalogUrl: remoteCatalogUrl ?? this.remoteCatalogUrl,
-        remoteFileUrl: remoteFileUrl ?? this.remoteFileUrl,
-        remoteAssistantId: remoteAssistantId ?? this.remoteAssistantId,
-        remoteVersion: remoteVersion ?? this.remoteVersion,
-        remoteFormat: remoteFormat ?? this.remoteFormat,
-        remoteSha256: remoteSha256 ?? this.remoteSha256,
-        remoteUpdatePolicy: remoteUpdatePolicy ?? this.remoteUpdatePolicy,
-        remoteSecurityReview: remoteSecurityReview ?? this.remoteSecurityReview,
-        remoteExtensions: remoteExtensions ?? this.remoteExtensions,
-        official: official ?? this.official,
-        officialCatalogId: officialCatalogId ?? this.officialCatalogId,
-        createdAt: createdAt ?? this.createdAt,
-        updatedAt: updatedAt ?? this.updatedAt,
-      );
+  }) => Assistant(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    prompt: prompt ?? this.prompt,
+    emoji: emoji ?? this.emoji,
+    description: description ?? this.description,
+    settings: settings ?? this.settings,
+    modelId: modelId ?? this.modelId,
+    defaultModelName: clearDefaultModelName
+        ? null
+        : defaultModelName ?? this.defaultModelName,
+    defaultModelId: clearDefaultModelId
+        ? null
+        : defaultModelId ?? this.defaultModelId,
+    defaultProviderName: clearDefaultProviderName
+        ? null
+        : defaultProviderName ?? this.defaultProviderName,
+    defaultToolNames: clearDefaultToolNames
+        ? null
+        : defaultToolNames ?? this.defaultToolNames,
+    remoteCatalogUrl: remoteCatalogUrl ?? this.remoteCatalogUrl,
+    remoteFileUrl: remoteFileUrl ?? this.remoteFileUrl,
+    remoteAssistantId: remoteAssistantId ?? this.remoteAssistantId,
+    remoteVersion: clearRemoteVersion
+        ? null
+        : remoteVersion ?? this.remoteVersion,
+    remoteFormat: remoteFormat ?? this.remoteFormat,
+    remoteSha256: remoteSha256 ?? this.remoteSha256,
+    remotePromptFingerprint: clearRemotePromptFingerprint
+        ? null
+        : remotePromptFingerprint ?? this.remotePromptFingerprint,
+    previousPrompt: previousPrompt ?? this.previousPrompt,
+    previousRemoteVersion: previousRemoteVersion ?? this.previousRemoteVersion,
+    previousRemotePromptFingerprint:
+        previousRemotePromptFingerprint ?? this.previousRemotePromptFingerprint,
+    pendingOfficialPrompt: clearPendingOfficialUpdate
+        ? null
+        : pendingOfficialPrompt ?? this.pendingOfficialPrompt,
+    pendingOfficialVersion: clearPendingOfficialUpdate
+        ? null
+        : pendingOfficialVersion ?? this.pendingOfficialVersion,
+    remoteUpdatePolicy: remoteUpdatePolicy ?? this.remoteUpdatePolicy,
+    remoteSecurityReview: remoteSecurityReview ?? this.remoteSecurityReview,
+    remoteExtensions: remoteExtensions ?? this.remoteExtensions,
+    official: official ?? this.official,
+    officialCatalogId: officialCatalogId ?? this.officialCatalogId,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
 
   @override
   String toString() => 'Assistant(id: $id, name: $name)';

@@ -223,7 +223,9 @@ class _AssistantRemoteSourceDialogState
         );
       }).firstOrNull;
       if (existing == null) {
-        widget.ref.read(assistantProvider.notifier).createAssistant(
+        widget.ref
+            .read(assistantProvider.notifier)
+            .createAssistant(
               name: replacement.name,
               description: replacement.description,
               emoji: replacement.emoji,
@@ -244,7 +246,7 @@ class _AssistantRemoteSourceDialogState
               remoteExtensions: definition.extensions,
             );
       } else {
-        widget.ref
+        final saved = await widget.ref
             .read(assistantProvider.notifier)
             .refreshRemoteAssistantSource(
               localId: existing.id,
@@ -255,6 +257,7 @@ class _AssistantRemoteSourceDialogState
               remoteSha256: remote.sha256,
               remoteExtensions: definition.extensions,
             );
+        if (!saved) throw StateError('Could not save refreshed assistant.');
       }
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
@@ -341,9 +344,7 @@ class _AssistantRemoteSourceDialogState
                 contentPadding: EdgeInsets.zero,
                 title: Text(_isZh ? '自动更新' : 'Automatic updates'),
                 subtitle: Text(
-                  _isZh
-                      ? '关闭时进入该助手的对话选择页再提醒更新。'
-                      : 'When off, check and notify on the assistant topic page.',
+                  _isZh ? '关闭时进入该助手的对话选择页再提醒更新。' : 'When off, check and notify on the assistant topic page.',
                 ),
                 value: _autoUpdate,
                 onChanged: _busy
@@ -358,9 +359,7 @@ class _AssistantRemoteSourceDialogState
                       : 'Review with the built-in safety agent',
                 ),
                 subtitle: Text(
-                  _isZh
-                      ? '首次接入及每次更新前审查提示词；会发送给当前配置的首个 LLM，可能产生 API 用量。'
-                      : 'Reviews imports and updates using the first configured LLM; this may incur API usage.',
+                  _isZh ? '首次接入及每次更新前审查提示词；会发送给当前配置的首个 LLM，可能产生 API 用量。' : 'Reviews imports and updates using the first configured LLM; this may incur API usage.',
                 ),
                 value: _reviewSafety,
                 onChanged: _busy

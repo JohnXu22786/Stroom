@@ -10,57 +10,109 @@ import 'package:stroom/services/assistant_update_service.dart';
 
 void main() {
   group('AssistantUpdateService', () {
-    test('returns null for local assistants without a remote source', () async {
-      final assistant = Assistant(
-        id: 'local',
-        name: 'Local',
-        prompt: 'Prompt',
+    test('compares SemVer monotonically and refuses malformed versions', () {
+      expect(AssistantUpdateService.compareVersions('1.2.3', '1.2.4'), -1);
+      expect(AssistantUpdateService.compareVersions('2.0.0', '1.9.9'), 1);
+      expect(AssistantUpdateService.compareVersions('1.2.3', '1.2.3'), 0);
+      expect(
+        AssistantUpdateService.compareVersions('2.0.0-rc.2', '2.0.0-rc.10'),
+        -1,
       );
+      expect(
+        AssistantUpdateService.compareVersions('2.0.0-rc.10', '2.0.0'),
+        -1,
+      );
+      expect(AssistantUpdateService.compareVersions('latest', '2.0.0'), isNull);
+      expect(
+        AssistantUpdateService.compareVersions('1.2.3-a..b', '1.2.3'),
+        isNull,
+      );
+      expect(
+        AssistantUpdateService.compareVersions('1.2.3-01', '1.2.3'),
+        isNull,
+      );
+      expect(
+        AssistantUpdateService.compareVersions('1.2.3+build..meta', '1.2.3'),
+        isNull,
+      );
+    });
+
+    test('detects local prompt edits and unknown legacy baselines', () {
+      final prompt = 'Original';
+      final baseline = AssistantUpdateService.promptFingerprint(prompt);
+      expect(
+        AssistantUpdateService.promptWasEdited(
+          Assistant(
+            name: 'Trusted',
+            prompt: prompt,
+            remotePromptFingerprint: baseline,
+          ),
+        ),
+        isFalse,
+      );
+      expect(
+        AssistantUpdateService.promptWasEdited(
+          Assistant(
+            name: 'Edited',
+            prompt: 'Changed',
+            remotePromptFingerprint: baseline,
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        AssistantUpdateService.promptWasEdited(
+          Assistant(name: 'Legacy', prompt: prompt),
+        ),
+        isTrue,
+      );
+    });
+    test('returns null for local assistants without a remote source', () async {
+      final assistant = Assistant(id: 'local', name: 'Local', prompt: 'Prompt');
 
       expect(await AssistantUpdateService.checkForUpdate(assistant), isNull);
     });
 
-    test('returns a changed direct-file version for a remote assistant',
-        () async {
-      final body = _assistantJson(id: 'stroom.test', version: '2.0.0');
-      final service = AssistantCatalogService.testing(
-        client: MockClient((request) async {
-          expect(request.url.toString(), 'https://example.com/test.json');
-          return http.Response(body, 200, request: request);
-        }),
-        addressLookup: _publicAddressLookup,
-      );
-      final assistant = Assistant(
-        id: 'local-id',
-        name: 'Test assistant',
-        prompt: 'Old prompt',
-        remoteFileUrl: 'https://example.com/test.json',
-        remoteAssistantId: 'stroom.test',
-        remoteVersion: '1.0.0',
-        remoteSha256: List.filled(64, '0').join(),
-      );
+    test(
+      'returns a changed direct-file version for a remote assistant',
+      () async {
+        final body = _assistantJson(id: 'stroom.test', version: '2.0.0');
+        final service = AssistantCatalogService.testing(
+          client: MockClient((request) async {
+            expect(request.url.toString(), 'https://example.com/test.json');
+            return http.Response(body, 200, request: request);
+          }),
+          addressLookup: _publicAddressLookup,
+        );
+        final assistant = Assistant(
+          id: 'local-id',
+          name: 'Test assistant',
+          prompt: 'Old prompt',
+          remoteFileUrl: 'https://example.com/test.json',
+          remoteAssistantId: 'stroom.test',
+          remoteVersion: '1.0.0',
+          remoteSha256: List.filled(64, '0').join(),
+        );
 
-      final update = await AssistantUpdateService.checkForUpdate(
-        assistant,
-        catalogService: service,
-      );
-      service.close();
+        final update = await AssistantUpdateService.checkForUpdate(
+          assistant,
+          catalogService: service,
+        );
+        service.close();
 
-      expect(update, isNotNull);
-      expect(update!.definition.version, '2.0.0');
-      expect(update.sha256, sha256.convert(utf8.encode(body)).toString());
-    });
+        expect(update, isNotNull);
+        expect(update!.definition.version, '2.0.0');
+        expect(update.sha256, sha256.convert(utf8.encode(body)).toString());
+      },
+    );
 
-    test('detects same-version prompt content changes with local hashes',
-        () async {
+    test('ignores same-version prompt content changes', () async {
       final oldBody = _assistantJson(id: 'stroom.test', version: '1.0.0');
       final body = oldBody.replaceFirst('Be helpful.', 'Updated prompt.');
       final service = AssistantCatalogService.testing(
-        client: MockClient((request) async => http.Response(
-              body,
-              200,
-              request: request,
-            )),
+        client: MockClient(
+          (request) async => http.Response(body, 200, request: request),
+        ),
         addressLookup: _publicAddressLookup,
       );
       final assistant = Assistant(
@@ -79,9 +131,7 @@ void main() {
       );
       service.close();
 
-      expect(update, isNotNull);
-      expect(update!.definition.version, '1.0.0');
-      expect(update.definition.prompt, 'Updated prompt.');
+      expect(update, isNull);
     });
 
     test('detects catalog prompt changes without a catalog digest', () async {
@@ -102,11 +152,13 @@ void main() {
         ],
       });
       final service = AssistantCatalogService.testing(
-        client: MockClient((request) async => http.Response.bytes(
-              utf8.encode(request.url.path == '/catalog.json' ? catalog : body),
-              200,
-              request: request,
-            )),
+        client: MockClient(
+          (request) async => http.Response.bytes(
+            utf8.encode(request.url.path == '/catalog.json' ? catalog : body),
+            200,
+            request: request,
+          ),
+        ),
         addressLookup: _publicAddressLookup,
       );
       final assistant = Assistant(
@@ -125,18 +177,18 @@ void main() {
       );
       service.close();
 
-      expect(update, isNotNull);
-      expect(update!.definition.version, '1.0.0');
-      expect(update.definition.prompt, 'Updated prompt.');
+      expect(update, isNull);
     });
 
     test('rejects a direct file whose stable assistant ID changed', () async {
       final service = AssistantCatalogService.testing(
-        client: MockClient((request) async => http.Response(
-              _assistantJson(id: 'stroom.changed', version: '2.0.0'),
-              200,
-              request: request,
-            )),
+        client: MockClient(
+          (request) async => http.Response(
+            _assistantJson(id: 'stroom.changed', version: '2.0.0'),
+            200,
+            request: request,
+          ),
+        ),
         addressLookup: _publicAddressLookup,
       );
       final assistant = Assistant(
@@ -157,10 +209,71 @@ void main() {
       );
       service.close();
     });
+
+    test('ignores a lower remote version', () async {
+      final service = AssistantCatalogService.testing(
+        client: MockClient(
+          (request) async => http.Response(
+            _assistantJson(id: 'stroom.test', version: '1.9.9'),
+            200,
+            request: request,
+          ),
+        ),
+        addressLookup: _publicAddressLookup,
+      );
+      final assistant = Assistant(
+        id: 'local-id',
+        name: 'Test',
+        prompt: 'Current',
+        remoteFileUrl: 'https://example.com/test.json',
+        remoteAssistantId: 'stroom.test',
+        remoteVersion: '2.0.0',
+      );
+      expect(
+        await AssistantUpdateService.checkForUpdate(
+          assistant,
+          catalogService: service,
+        ),
+        isNull,
+      );
+      service.close();
+    });
+
+    test(
+      'rejects malformed version for an assistant with unknown version',
+      () async {
+        final service = AssistantCatalogService.testing(
+          client: MockClient(
+            (request) async => http.Response(
+              _assistantJson(id: 'stroom.test', version: 'latest'),
+              200,
+              request: request,
+            ),
+          ),
+          addressLookup: _publicAddressLookup,
+        );
+        final assistant = Assistant(
+          id: 'local-id',
+          name: 'Legacy',
+          prompt: 'Current',
+          remoteFileUrl: 'https://example.com/test.json',
+          remoteAssistantId: 'stroom.test',
+        );
+        expect(
+          await AssistantUpdateService.checkForUpdate(
+            assistant,
+            catalogService: service,
+          ),
+          isNull,
+        );
+        service.close();
+      },
+    );
   });
 }
 
-String _assistantJson({required String id, required String version}) => '''
+String _assistantJson({required String id, required String version}) =>
+    '''
 {
   "schemaVersion": 1,
   "id": "$id",
@@ -170,5 +283,6 @@ String _assistantJson({required String id, required String version}) => '''
 }
 ''';
 
-Future<List<String>> _publicAddressLookup(String _) async =>
-    const ['93.184.216.34'];
+Future<List<String>> _publicAddressLookup(String _) async => const [
+  '93.184.216.34',
+];

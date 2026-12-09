@@ -14,7 +14,6 @@ import '../services/assistant_catalog_service.dart';
 import '../services/assistant_prompt_safety_review.dart';
 import '../services/assistant_update_service.dart';
 import '../services/assistant_tool_policy.dart';
-import '../services/chat_adapter.dart' show resolveModelRef;
 import '../widgets/llm/assistant_avatar.dart';
 import '../widgets/search_panel.dart';
 import '../widgets/topic_item.dart';
@@ -61,9 +60,55 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
       if (!mounted) return;
       final assistant = ref.read(selectedAssistantProvider);
       if (assistant == null || assistant.remoteAssistantId == null) return;
+      if (assistant.pendingOfficialPrompt != null &&
+          assistant.pendingOfficialVersion != null) {
+        final isZh = Localizations.localeOf(context).languageCode == 'zh';
+        final applyPending = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(isZh ? '官方助手有更新' : 'Official assistant update'),
+            content: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    isZh
+                        ? '旧版本缺少可验证的提示词基线。请审阅来源版本 ${assistant.pendingOfficialVersion} 后确认更新。'
+                        : 'This older assistant has no trusted prompt baseline. Review the bundled version ${assistant.pendingOfficialVersion} before applying it.',
+                  ),
+                  const SizedBox(height: 12),
+                  SelectableText(
+                    '--- ${isZh ? '本地' : 'Local'} ---\n${assistant.prompt}\n\n+++ ${isZh ? '来源' : 'Source'} +++\n${assistant.pendingOfficialPrompt}',
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(isZh ? '稍后' : 'Later'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(isZh ? '更新' : 'Update'),
+              ),
+            ],
+          ),
+        );
+        if (applyPending == true && mounted) {
+          final saved = await ref
+              .read(assistantProvider.notifier)
+              .applyPendingOfficialUpdate(assistant.id);
+          if (!saved) throw StateError('Could not save assistant update.');
+        }
+        return;
+      }
       final update = await AssistantUpdateService.checkForUpdate(assistant);
       if (!mounted || update == null) return;
-      if (assistant.remoteUpdatePolicy == 'automatic') {
+      final promptEdited = AssistantUpdateService.promptWasEdited(assistant);
+      if ((assistant.official || assistant.remoteUpdatePolicy == 'automatic') &&
+          !promptEdited) {
         await _applyRemoteUpdate(assistant, update);
       } else {
         final isZh = Localizations.localeOf(context).languageCode == 'zh';
@@ -75,10 +120,28 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            content: Text(
-              isZh
-                  ? '${assistant.name} 有新版本 ${update.definition.version}。现在查看并更新吗？'
-                  : '${assistant.name} has version ${update.definition.version}. Review and update now?',
+            content: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    isZh
+                        ? '${assistant.name} 有新版本 ${update.definition.version}。现在查看并更新吗？'
+                        : '${assistant.name} has version ${update.definition.version}. Review and update now?',
+                  ),
+                  if (promptEdited) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      isZh ? '检测到本地提示词编辑；请先审阅差异。' : 'Local prompt edits were detected. Review the prompt diff before applying.',
+                    ),
+                    const SizedBox(height: 8),
+                    SelectableText(
+                      '--- ${isZh ? '本地' : 'Local'} ---\n${assistant.prompt}\n\n+++ ${isZh ? '来源' : 'Source'} +++\n${update.definition.prompt}',
+                    ),
+                  ],
+                ],
+              ),
             ),
             actions: [
               TextButton(
@@ -100,8 +163,9 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
             ],
           ),
         );
-        if (apply == true && mounted)
+        if (apply == true && mounted) {
           await _applyRemoteUpdate(assistant, update);
+        }
       }
     } catch (error) {
       if (mounted) {
@@ -167,20 +231,13 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
       }
     }
 
-    final entries = ref.read(providerEntriesProvider);
-    final adapter = ref.read(chatStreamManagerProvider).adapter;
-    final models = adapter.availableModels(entries);
-    final remoteModel = resolveModelRef(
-      models: models,
-      modelId: definition.defaultModelId,
-      providerName: definition.defaultProviderName,
-      displayName: definition.defaultModelName,
-    );
     final replacement = AssistantUpdateService.replacementFromDefinition(
       definition,
-      resolvedModel: remoteModel,
+      resolvedModel: null,
     );
-    ref.read(assistantProvider.notifier).updateRemoteAssistant(
+    final saved = await ref
+        .read(assistantProvider.notifier)
+        .updateRemoteAssistant(
           localId: assistant.id,
           replacement: replacement,
           remoteVersion: definition.version,
@@ -189,6 +246,7 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
           remoteSha256: update.sha256,
           remoteExtensions: definition.extensions,
         );
+    if (!saved) throw StateError('Could not save assistant update.');
     if (mounted) {
       final isZh = Localizations.localeOf(context).languageCode == 'zh';
       ScaffoldMessenger.of(context).showSnackBar(
@@ -239,8 +297,9 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
         .expand(_conversationAttachmentPaths)
         .toSet()
         .where(
-          (path) => !AttachmentStorage.deletionIdentities(path)
-              .any(retainedPaths.contains),
+          (path) =>
+              !AttachmentStorage.deletionIdentities(path)
+                  .any(retainedPaths.contains),
         )
         .toList();
     final failedPaths = <String>{};
@@ -271,8 +330,9 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
             .toSet();
         failedPaths.addAll(
           attachmentPaths.where(
-            (path) => !AttachmentStorage.deletionIdentities(path)
-                .any(currentRetainedPaths.contains),
+            (path) =>
+                !AttachmentStorage.deletionIdentities(path)
+                    .any(currentRetainedPaths.contains),
           ),
         );
       }
@@ -336,8 +396,9 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
     final activeConversationId = ref.read(activeConversationIdProvider);
     final deleted = await notifier.batchDelete(selectedIds.toList());
     if (deleted) {
-      final deletedConversations =
-          convs.where((conv) => selectedIds.contains(conv.id)).toList();
+      final deletedConversations = convs
+          .where((conv) => selectedIds.contains(conv.id))
+          .toList();
       final currentConversations = notifier.mounted
           ? notifier.currentConversations
           : fallbackCurrentConversations;
@@ -423,8 +484,9 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
     final conv = convs.where((c) => c.id == topic.id).firstOrNull;
     if (conv == null) return;
     final notifier = ref.read(conversationsProvider.notifier);
-    final fallbackCurrentConversations =
-        convs.where((conversation) => conversation.id != topic.id).toList();
+    final fallbackCurrentConversations = convs
+        .where((conversation) => conversation.id != topic.id)
+        .toList();
     final activeConversationId = ref.read(activeConversationIdProvider);
     final deleted = await notifier.deleteConversation(topic.id);
     if (deleted) {
@@ -461,15 +523,14 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
   }
 
   Iterable<String> _conversationAttachmentPaths(Conversation conversation) => [
-        ...conversation.messages.expand(
-          (message) => message.attachments.map(
-            (attachment) => attachment.storagePath,
-          ),
-        ),
-        ...conversation.draftAttachments.map(
-          (attachment) => attachment.storagePath,
-        ),
-      ];
+    ...conversation.messages.expand(
+      (message) =>
+          message.attachments.map((attachment) => attachment.storagePath),
+    ),
+    ...conversation.draftAttachments.map(
+      (attachment) => attachment.storagePath,
+    ),
+  ];
 
   void _renameTopic(String id, String currentTitle) {
     final l10n = AppLocalizations.of(context)!;
@@ -760,121 +821,122 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
                 Expanded(
                   child: isLoading
                       ? TickerMode(
-                          enabled: TickerMode.of(context) &&
+                          enabled:
+                              TickerMode.of(context) &&
                               ChatTabVisibility.of(context),
                           child: const Center(
                             child: CircularProgressIndicator(),
                           ),
                         )
                       : sorted.isEmpty
-                          ? _buildEmptyState(cs)
-                          : ReorderableListView.builder(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              itemCount: sorted.length,
-                              buildDefaultDragHandles: false,
-                              onReorderItem: (oldIndex, newIndex) {
-                                final convs = ref.read(conversationsProvider);
-                                final item = sorted[oldIndex];
-                                final realOld = convs.indexWhere(
-                                  (c) => c.id == item.id,
-                                );
-                                // onReorderItem 的 newIndex 已是移除后的索引
-                                // （框架会先移除 oldIndex 再计算插入位置），
-                                // 不需要再手动减一。
-                                final target = sorted[newIndex];
-                                final realNew = convs.indexWhere(
-                                  (c) => c.id == target.id,
-                                );
-                                if (realOld >= 0 && realNew >= 0) {
-                                  ref
-                                      .read(conversationsProvider.notifier)
-                                      .reorderConversation(realOld, realNew);
-                                }
-                              },
-                              proxyDecorator: (child, index, animation) =>
-                                  Material(
-                                elevation: 2,
-                                color: cs.surfaceContainerLow,
-                                borderRadius: BorderRadius.circular(16),
-                                child: child,
-                              ),
-                              itemBuilder: (context, index) {
-                                final topic = sorted[index];
-                                final isRunning =
-                                    streamingConversations.contains(
-                                  topic.id,
-                                );
-                                final latestMessage = topic.messages.isEmpty
-                                    ? null
-                                    : topic.messages.last;
-                                final isFailed = !isRunning &&
+                      ? _buildEmptyState(cs)
+                      : ReorderableListView.builder(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          itemCount: sorted.length,
+                          buildDefaultDragHandles: false,
+                          onReorderItem: (oldIndex, newIndex) {
+                            final convs = ref.read(conversationsProvider);
+                            final item = sorted[oldIndex];
+                            final realOld = convs.indexWhere(
+                              (c) => c.id == item.id,
+                            );
+                            // onReorderItem 的 newIndex 已是移除后的索引
+                            // （框架会先移除 oldIndex 再计算插入位置），
+                            // 不需要再手动减一。
+                            final target = sorted[newIndex];
+                            final realNew = convs.indexWhere(
+                              (c) => c.id == target.id,
+                            );
+                            if (realOld >= 0 && realNew >= 0) {
+                              ref
+                                  .read(conversationsProvider.notifier)
+                                  .reorderConversation(realOld, realNew);
+                            }
+                          },
+                          proxyDecorator: (child, index, animation) => Material(
+                            elevation: 2,
+                            color: cs.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(16),
+                            child: child,
+                          ),
+                          itemBuilder: (context, index) {
+                            final topic = sorted[index];
+                            final isRunning = streamingConversations.contains(
+                              topic.id,
+                            );
+                            final latestMessage = topic.messages.isEmpty
+                                ? null
+                                : topic.messages.last;
+                            final isFailed =
+                                !isRunning &&
+                                latestMessage?.role == 'assistant' &&
+                                latestMessage?.isError == true;
+                            final isUnread =
+                                topic.isManuallyUnread ||
+                                (!isRunning &&
+                                    !isFailed &&
                                     latestMessage?.role == 'assistant' &&
-                                    latestMessage?.isError == true;
-                                final isUnread = topic.isManuallyUnread ||
-                                    (!isRunning &&
-                                        !isFailed &&
-                                        latestMessage?.role == 'assistant' &&
-                                        latestMessage?.isStreaming == false &&
-                                        latestMessage?.isError == false &&
-                                        latestMessage?.id !=
-                                            topic.lastReadMessageId);
-                                final itemWidget = TopicItem(
-                                  key: ValueKey('topic_${topic.id}'),
-                                  topic: topic,
-                                  selectionMode: _selectionMode,
-                                  isSelected: _selectedIds.contains(topic.id),
-                                  isActive: topic.id == activeConversationId,
-                                  isRunning: isRunning,
-                                  isFailed: isFailed,
-                                  isUnread: isUnread,
-                                  onTap: () {
-                                    if (_selectionMode) {
-                                      _toggleSelection(topic.id);
-                                    } else {
-                                      _onTopicSelected(topic);
-                                    }
-                                  },
-                                  onDelete: () => _deleteTopic(topic),
-                                  onPinToggle: () {
-                                    ref
-                                        .read(conversationsProvider.notifier)
-                                        .togglePin(topic.id);
-                                  },
-                                  onRename: () =>
-                                      _renameTopic(topic.id, topic.title),
-                                  onAutoRename: () {
-                                    ref
-                                        .read(conversationsProvider.notifier)
-                                        .autoRenameConversation(topic.id);
-                                  },
-                                  onReadStateToggle: () {
-                                    ref
-                                        .read(conversationsProvider.notifier)
-                                        .toggleConversationReadState(
-                                          topic.id,
-                                          isUnread: isUnread,
-                                        );
-                                  },
-                                  onSelectionToggle: () =>
-                                      _toggleSelection(topic.id),
-                                  onTemporaryToggle: () => ref
-                                      .read(conversationsProvider.notifier)
-                                      .toggleTemporary(topic.id),
-                                );
-                                // When NOT in selection mode, wrap in long-press drag listener
-                                if (!_selectionMode) {
-                                  return ReorderableDelayedDragStartListener(
-                                    index: index,
-                                    key: ValueKey('drag_${topic.id}'),
-                                    child: itemWidget,
-                                  );
+                                    latestMessage?.isStreaming == false &&
+                                    latestMessage?.isError == false &&
+                                    latestMessage?.id !=
+                                        topic.lastReadMessageId);
+                            final itemWidget = TopicItem(
+                              key: ValueKey('topic_${topic.id}'),
+                              topic: topic,
+                              selectionMode: _selectionMode,
+                              isSelected: _selectedIds.contains(topic.id),
+                              isActive: topic.id == activeConversationId,
+                              isRunning: isRunning,
+                              isFailed: isFailed,
+                              isUnread: isUnread,
+                              onTap: () {
+                                if (_selectionMode) {
+                                  _toggleSelection(topic.id);
+                                } else {
+                                  _onTopicSelected(topic);
                                 }
-                                return itemWidget;
                               },
-                            ),
+                              onDelete: () => _deleteTopic(topic),
+                              onPinToggle: () {
+                                ref
+                                    .read(conversationsProvider.notifier)
+                                    .togglePin(topic.id);
+                              },
+                              onRename: () =>
+                                  _renameTopic(topic.id, topic.title),
+                              onAutoRename: () {
+                                ref
+                                    .read(conversationsProvider.notifier)
+                                    .autoRenameConversation(topic.id);
+                              },
+                              onReadStateToggle: () {
+                                ref
+                                    .read(conversationsProvider.notifier)
+                                    .toggleConversationReadState(
+                                      topic.id,
+                                      isUnread: isUnread,
+                                    );
+                              },
+                              onSelectionToggle: () =>
+                                  _toggleSelection(topic.id),
+                              onTemporaryToggle: () => ref
+                                  .read(conversationsProvider.notifier)
+                                  .toggleTemporary(topic.id),
+                            );
+                            // When NOT in selection mode, wrap in long-press drag listener
+                            if (!_selectionMode) {
+                              return ReorderableDelayedDragStartListener(
+                                index: index,
+                                key: ValueKey('drag_${topic.id}'),
+                                child: itemWidget,
+                              );
+                            }
+                            return itemWidget;
+                          },
+                        ),
                 ),
 
                 // Bottom: create new conversation button
