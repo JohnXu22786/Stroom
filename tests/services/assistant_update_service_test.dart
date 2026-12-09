@@ -51,6 +51,85 @@ void main() {
       expect(update.sha256, sha256.convert(utf8.encode(body)).toString());
     });
 
+    test('detects same-version prompt content changes with local hashes',
+        () async {
+      final oldBody = _assistantJson(id: 'stroom.test', version: '1.0.0');
+      final body = oldBody.replaceFirst('Be helpful.', 'Updated prompt.');
+      final service = AssistantCatalogService.testing(
+        client: MockClient((request) async => http.Response(
+              body,
+              200,
+              request: request,
+            )),
+        addressLookup: _publicAddressLookup,
+      );
+      final assistant = Assistant(
+        id: 'local-id',
+        name: 'Test assistant',
+        prompt: 'Be helpful.',
+        remoteFileUrl: 'https://example.com/test.json',
+        remoteAssistantId: 'stroom.test',
+        remoteVersion: '1.0.0',
+        remoteSha256: sha256.convert(utf8.encode(oldBody)).toString(),
+      );
+
+      final update = await AssistantUpdateService.checkForUpdate(
+        assistant,
+        catalogService: service,
+      );
+      service.close();
+
+      expect(update, isNotNull);
+      expect(update!.definition.version, '1.0.0');
+      expect(update.definition.prompt, 'Updated prompt.');
+    });
+
+    test('detects catalog prompt changes without a catalog digest', () async {
+      final oldBody = _assistantJson(id: 'stroom.test', version: '1.0.0');
+      final body = oldBody.replaceFirst('Be helpful.', 'Updated prompt.');
+      final catalog = jsonEncode({
+        'schemaVersion': 1,
+        'catalogId': 'test',
+        'assistants': [
+          {
+            'id': 'stroom.test',
+            'name': 'Test assistant',
+            'emoji': '🤖',
+            'version': '1.0.0',
+            'file': 'test.json',
+            'format': 'stroom-json-v1',
+          },
+        ],
+      });
+      final service = AssistantCatalogService.testing(
+        client: MockClient((request) async => http.Response.bytes(
+              utf8.encode(request.url.path == '/catalog.json' ? catalog : body),
+              200,
+              request: request,
+            )),
+        addressLookup: _publicAddressLookup,
+      );
+      final assistant = Assistant(
+        id: 'local-id',
+        name: 'Test assistant',
+        prompt: 'Be helpful.',
+        remoteCatalogUrl: 'https://example.com/catalog.json',
+        remoteAssistantId: 'stroom.test',
+        remoteVersion: '1.0.0',
+        remoteSha256: sha256.convert(utf8.encode(oldBody)).toString(),
+      );
+
+      final update = await AssistantUpdateService.checkForUpdate(
+        assistant,
+        catalogService: service,
+      );
+      service.close();
+
+      expect(update, isNotNull);
+      expect(update!.definition.version, '1.0.0');
+      expect(update.definition.prompt, 'Updated prompt.');
+    });
+
     test('rejects a direct file whose stable assistant ID changed', () async {
       final service = AssistantCatalogService.testing(
         client: MockClient((request) async => http.Response(

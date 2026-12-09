@@ -10,7 +10,6 @@
       "version": "1.1.1",
       "file": "homework/1.1.1/assistant.md",
       "format": "stroom-markdown-yaml-v1",
-      "sha256": "694c931df6701be83467bac2b9d895815666ab0c327d80552f82932a8010e510",
       "requiresCapabilities": [
         "stroom.assistant.v1"
       ]
@@ -23,7 +22,6 @@
       "version": "1.1.1",
       "file": "shige/1.1.1/assistant.md",
       "format": "stroom-markdown-yaml-v1",
-      "sha256": "11ec529f4b3f01000897334c69a9aa00b651d517c40b0723b8baf8cf5de09b89",
       "requiresCapabilities": [
         "stroom.assistant.v1"
       ]

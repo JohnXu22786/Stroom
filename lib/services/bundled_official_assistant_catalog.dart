@@ -34,11 +34,6 @@ Future<List<BundledOfficialAssistant>> loadBundledOfficialAssistantCatalog({
     final assetPath = 'assets/official_assistants/${entry.file}';
     final bytes = (await assets.load(assetPath)).buffer.asUint8List();
     final digest = sha256.convert(bytes).toString();
-    if (digest != entry.sha256) {
-      throw FormatException(
-        'Official assistant asset hash mismatch: ${entry.id}',
-      );
-    }
     final definition = RemoteAssistantDefinition.parse(
       utf8.decode(bytes, allowMalformed: false),
       format: entry.format,

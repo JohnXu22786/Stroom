@@ -398,7 +398,7 @@ prompt: Be helpful.
     });
 
     test(
-      'validates catalog file hash and metadata before returning it',
+      'loads catalog files without a digest and computes a local hash',
       () async {
         final file = _assistantJson(version: '2.0.0');
         final digest = sha256.convert(utf8.encode(file)).toString();
@@ -421,7 +421,6 @@ prompt: Be helpful.
           'version': '2.0.0',
           'file': 'assistants/test.json',
           'format': 'stroom-json-v1',
-          'sha256': digest,
         });
 
         final result = await service.fetchCatalogEntry(
@@ -431,12 +430,13 @@ prompt: Be helpful.
 
         expect(result.definition.version, '2.0.0');
         expect(result.catalogEntry, same(entry));
+        expect(result.sha256, digest);
         service.close();
       },
     );
 
     test(
-      'rejects mismatched hashes and catalog paths outside the origin',
+      'ignores legacy hashes and rejects catalog paths outside the origin',
       () async {
         var requestCount = 0;
         final service = AssistantCatalogService.testing(
@@ -471,18 +471,18 @@ prompt: Be helpful.
         final sameOriginEntry = RemoteAssistantCatalogEntry.fromMap({
           'id': 'stroom.test',
           'name': 'Test assistant',
+          'description': 'A test prompt',
+          'emoji': '🤖',
           'version': '2.0.0',
           'file': 'test.json',
           'format': 'stroom-json-v1',
           'sha256': List.filled(64, 'a').join(),
         });
-        await expectLater(
-          service.fetchCatalogEntry(
-            catalogUrl: 'https://example.com/catalog.json',
-            entry: sameOriginEntry,
-          ),
-          throwsA(isA<FormatException>()),
+        final downloaded = await service.fetchCatalogEntry(
+          catalogUrl: 'https://example.com/catalog.json',
+          entry: sameOriginEntry,
         );
+        expect(downloaded.definition.version, '2.0.0');
         expect(requestCount, 1);
         service.close();
       },

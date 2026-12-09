@@ -77,11 +77,6 @@ class AssistantCatalogService {
     }
     final bytes = await _getBytes(fileUri, expectedOrigin: catalogUri);
     final actualHash = sha256.convert(bytes).toString();
-    if (actualHash != entry.sha256) {
-      throw const FormatException(
-        'Assistant file SHA-256 does not match catalog.',
-      );
-    }
     final source = utf8.decode(bytes, allowMalformed: false);
     final definition = RemoteAssistantDefinition.parse(
       source,
