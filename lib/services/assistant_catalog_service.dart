@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,10 +11,11 @@ import 'assistant_catalog_transport.dart';
 import '../models/assistant.dart';
 import '../models/remote_assistant_catalog.dart';
 
+const String kOfficialAssistantCatalogUrl =
+    'https://raw.githubusercontent.com/JohnXu22786/stroom-prompts/main/official_assistants/catalog.json';
 const String kDefaultAssistantCatalogUrl = String.fromEnvironment(
   'STROOM_ASSISTANT_CATALOG_URL',
-  defaultValue:
-      'https://raw.githubusercontent.com/JohnXu22786/stroom-prompts/main/official_assistants/catalog.json',
+  defaultValue: kOfficialAssistantCatalogUrl,
 );
 const int _maxCatalogBytes = 1024 * 1024;
 const Duration _defaultCatalogRequestTimeout = Duration(seconds: 15);
@@ -58,6 +60,7 @@ class AssistantCatalogService {
   AssistantCatalogService()
       : _addressLookup = null,
         _requestTimeout = _defaultCatalogRequestTimeout,
+        _enforceOfficialWebSource = kIsWeb,
         _client = createAssistantCatalogClient(
           lookup: lookupAssistantCatalogAddresses,
           isBlockedAddress: _isLocalHost,
@@ -69,18 +72,26 @@ class AssistantCatalogService {
     required http.Client client,
     required AssistantCatalogAddressLookup addressLookup,
     Duration requestTimeout = _defaultCatalogRequestTimeout,
+    bool enforceOfficialWebSource = false,
   })  : _client = client,
         _addressLookup = addressLookup,
-        _requestTimeout = requestTimeout;
+        _requestTimeout = requestTimeout,
+        _enforceOfficialWebSource = enforceOfficialWebSource;
 
   final http.Client _client;
   final AssistantCatalogAddressLookup? _addressLookup;
   final Duration _requestTimeout;
+  final bool _enforceOfficialWebSource;
 
   void close() => _client.close();
 
   Future<RemoteAssistantCatalog> fetchCatalog(String catalogUrl) {
     final key = catalogUrl.trim();
+    if (_enforceOfficialWebSource && !_isOfficialCatalogUrl(key)) {
+      return Future.error(const FormatException(
+        'Web catalog refresh is limited to the official catalog.',
+      ));
+    }
     final existing = _catalogRequests[key];
     if (existing != null) return existing;
     final request = _fetchCatalog(key).then((fetched) async {
@@ -107,6 +118,10 @@ class AssistantCatalogService {
   }
 
   Future<RemoteAssistantCatalog?> loadCachedCatalog(String catalogUrl) async {
+    if (_enforceOfficialWebSource &&
+        !_isOfficialCatalogUrl(catalogUrl.trim())) {
+      return null;
+    }
     try {
       final preferences = await SharedPreferences.getInstance();
       final source = preferences.getString(_catalogCacheKey(catalogUrl.trim()));
@@ -134,10 +149,18 @@ class AssistantCatalogService {
   static String _catalogCacheKey(String source) =>
       '$_catalogCachePrefix${sha256.convert(utf8.encode(source))}';
 
+  static bool _isOfficialCatalogUrl(String value) =>
+      Uri.tryParse(value.trim()) == Uri.parse(kOfficialAssistantCatalogUrl);
+
   Future<DownloadedRemoteAssistant> fetchCatalogEntry({
     required String catalogUrl,
     required RemoteAssistantCatalogEntry entry,
   }) async {
+    if (_enforceOfficialWebSource && !_isOfficialCatalogUrl(catalogUrl)) {
+      throw const FormatException(
+        'Web downloads are limited to the official catalog.',
+      );
+    }
     final catalogUri = _validateHttpsUri(catalogUrl);
     final fileReference = Uri.parse(entry.file);
     if (fileReference.hasScheme ||
@@ -167,6 +190,11 @@ class AssistantCatalogService {
   }
 
   Future<DownloadedRemoteAssistant> fetchDirectAssistant(String url) async {
+    if (_enforceOfficialWebSource) {
+      throw const FormatException(
+        'Direct assistant imports are unavailable in the web release.',
+      );
+    }
     final uri = _validateHttpsUri(url);
     final bytes = await _getBytes(uri, expectedOrigin: uri);
     final source = utf8.decode(bytes, allowMalformed: false);
@@ -214,6 +242,11 @@ class AssistantCatalogService {
       final response = await _client.send(request);
       if (_isRedirect(response.statusCode)) {
         await _cancelBody(response.stream);
+        if (_enforceOfficialWebSource) {
+          throw const FormatException(
+            'Web assistant downloads do not follow redirects.',
+          );
+        }
         if (redirectCount >= 5) {
           throw const FormatException('Too many assistant download redirects.');
         }
