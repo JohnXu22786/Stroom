@@ -6,6 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/models/assistant.dart';
 import 'package:stroom/providers/assistant_provider.dart';
 import 'package:stroom/services/assistant_catalog_service.dart';
+import 'package:stroom/models/remote_assistant_catalog.dart';
+import 'package:stroom/services/assistant_update_service.dart';
+import 'package:stroom/services/bundled_official_assistant_catalog.dart';
 
 void main() {
   testWidgets(
@@ -17,8 +20,7 @@ void main() {
         name: 'Legacy official',
         prompt: 'Local prompt',
         remoteCatalogUrl: kDefaultAssistantCatalogUrl,
-        remoteFileUrl:
-            'https://raw.githubusercontent.com/JohnXu22786/stroom-prompts/main/official_assistants/homework/1.1.1/assistant.md',
+        remoteFileUrl: 'https://raw.githubusercontent.com/JohnXu22786/stroom-prompts/main/official_assistants/homework/1.1.1/assistant.md',
         remoteAssistantId: officialId,
         remoteVersion: '1.1.1',
       );
@@ -48,6 +50,76 @@ void main() {
       expect(adopted.officialCatalogId, officialId);
       expect(untouched.official, isFalse);
       expect(untouched.remoteCatalogUrl, thirdParty.remoteCatalogUrl);
+    },
+  );
+
+  test(
+    'official rollback survives bundled sync and permits a later release',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final notifier = AssistantsNotifier();
+      final local = Assistant(
+        id: 'stable-local-id',
+        name: 'Official assistant',
+        prompt: 'Prompt one',
+        settings: AssistantSettings(temperature: 0.2),
+        defaultModelName: 'local model',
+        remoteVersion: '1.0.0',
+        remotePromptFingerprint: AssistantUpdateService.promptFingerprint(
+          'Prompt one',
+        ),
+        official: true,
+        officialCatalogId: 'official-test',
+      );
+      notifier.state = [local];
+
+      Future<List<BundledOfficialAssistant>> bundled(
+        String version,
+        String prompt,
+      ) async => [
+        BundledOfficialAssistant(
+          'official-test',
+          Assistant(
+            name: 'Official assistant',
+            prompt: prompt,
+            remoteVersion: version,
+            remotePromptFingerprint: AssistantUpdateService.promptFingerprint(
+              prompt,
+            ),
+            official: true,
+            officialCatalogId: 'official-test',
+          ),
+        ),
+      ];
+
+      await notifier.syncBundledOfficialAssistants(
+        catalogLoader: () => bundled('2.0.0', 'Prompt two'),
+      );
+      expect(notifier.state.single.prompt, 'Prompt two');
+      expect(notifier.state.single.id, local.id);
+      expect(notifier.state.single.settings.temperature, 0.2);
+      expect(notifier.state.single.defaultModelName, 'local model');
+
+      expect(await notifier.restoreRemoteAssistant(local.id), isTrue);
+      await notifier.syncBundledOfficialAssistants(
+        catalogLoader: () => bundled('2.0.0', 'Prompt two'),
+      );
+      expect(notifier.state.single.prompt, 'Prompt one');
+      expect(notifier.state.single.remoteVersion, '1.0.0');
+      expect(notifier.state.single.suppressedOfficialVersion, '2.0.0');
+      expect(
+        notifier.state.single.remotePromptFingerprint,
+        AssistantUpdateService.promptFingerprint('Prompt one'),
+      );
+
+      await notifier.syncBundledOfficialAssistants(
+        catalogLoader: () => bundled('3.0.0', 'Prompt three'),
+      );
+      expect(notifier.state.single.remoteVersion, '3.0.0');
+      expect(notifier.state.single.prompt, 'Prompt three');
+      expect(notifier.state.single.remoteVersion, '3.0.0');
+      expect(notifier.state.single.id, local.id);
+      expect(notifier.state.single.settings.temperature, 0.2);
     },
   );
 }

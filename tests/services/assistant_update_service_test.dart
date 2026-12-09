@@ -12,6 +12,8 @@ void main() {
   group('AssistantUpdateService', () {
     test('compares SemVer monotonically and refuses malformed versions', () {
       expect(AssistantUpdateService.compareVersions('1.2.3', '1.2.4'), -1);
+      expect(AssistantUpdateService.compareVersions('1.0.0', '3.0.0'), -1);
+      expect(AssistantUpdateService.compareVersions('3.0.0', '1.0.0'), 1);
       expect(AssistantUpdateService.compareVersions('2.0.0', '1.9.9'), 1);
       expect(AssistantUpdateService.compareVersions('1.2.3', '1.2.3'), 0);
       expect(

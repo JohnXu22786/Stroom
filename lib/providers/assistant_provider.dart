@@ -145,15 +145,18 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         ),
       );
     }
-    await _syncBundledOfficialAssistants();
+    await syncBundledOfficialAssistants();
     // NOTE: Old conversation migration (null assistantId → default assistant)
     // is handled inside ConversationsNotifier._load() to avoid race conditions
     // between the two providers. See conversation_provider.dart.
   }
 
-  Future<void> _syncBundledOfficialAssistants() async {
+  Future<void> syncBundledOfficialAssistants({
+    Future<List<BundledOfficialAssistant>> Function()? catalogLoader,
+  }) async {
     try {
-      final bundled = await loadBundledOfficialAssistantCatalog();
+      final bundled =
+          await (catalogLoader ?? loadBundledOfficialAssistantCatalog)();
       final next = List<Assistant>.of(state);
       for (final item in bundled) {
         final index = next.indexWhere(

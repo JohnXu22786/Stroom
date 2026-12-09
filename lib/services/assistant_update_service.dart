@@ -28,7 +28,8 @@ class AssistantUpdateService {
       return null;
     for (var i = 1; i <= 3; i++) {
       final comparison = BigInt.parse(a.group(i)!)
-          .compareTo(BigInt.parse(b.group(i)!));
+          .compareTo(BigInt.parse(b.group(i)!))
+          .sign;
       if (comparison != 0) return comparison;
     }
     final aPrerelease = a.group(4);
@@ -50,10 +51,10 @@ class AssistantUpdateService {
           ? -1
           : rightNumber
           ? 1
-          : left.compareTo(right);
+          : left.compareTo(right).sign;
       if (comparison != 0) return comparison;
     }
-    return aParts.length.compareTo(bParts.length);
+    return aParts.length.compareTo(bParts.length).sign;
   }
 
   static bool promptWasEdited(Assistant assistant) {
@@ -112,7 +113,7 @@ class AssistantUpdateService {
     );
     return lengthComparison != 0
         ? lengthComparison
-        : normalizedLeft.compareTo(normalizedRight);
+        : normalizedLeft.compareTo(normalizedRight).sign;
   }
 
   static Assistant replacementFromDefinition(
