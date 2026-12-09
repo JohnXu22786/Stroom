@@ -99,7 +99,7 @@ void main() {
     final anthropicMark = tester.widget<SvgPicture>(
       find.byKey(const ValueKey('llm_connector_brand_mark_claude_white')),
     );
-    expect(anthropicMark.width, greaterThan(20));
+    expect(anthropicMark.width, closeTo(15, 0.01));
     await tester.tap(find.byIcon(Icons.close).last);
     await tester.pumpAndSettle();
 
