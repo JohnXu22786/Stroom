@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -66,10 +67,10 @@ Assistant? resolveAssistantForSend({
 
 final assistantProvider =
     StateNotifierProvider<AssistantsNotifier, List<Assistant>>((ref) {
-  final notifier = AssistantsNotifier();
-  notifier._loading = notifier._load();
-  return notifier;
-});
+      final notifier = AssistantsNotifier();
+      notifier._loading = notifier._load();
+      return notifier;
+    });
 
 /// Completes after assistants have been read from persistence.
 final assistantInitialLoadProvider = FutureProvider<void>((ref) async {
@@ -152,11 +153,13 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       final bundled = await loadBundledOfficialAssistantCatalog();
       final next = List<Assistant>.of(state);
       for (final item in bundled) {
-        final index = next.indexWhere((assistant) =>
-            (assistant.official &&
-                assistant.officialCatalogId == item.catalogId) ||
-            (assistant.remoteCatalogUrl == kDefaultAssistantCatalogUrl &&
-                assistant.remoteAssistantId == item.catalogId));
+        final index = next.indexWhere(
+          (assistant) =>
+              (assistant.official &&
+                  assistant.officialCatalogId == item.catalogId) ||
+              (assistant.remoteCatalogUrl == kDefaultAssistantCatalogUrl &&
+                  assistant.remoteAssistantId == item.catalogId),
+        );
         if (index < 0) {
           next.add(item.assistant);
           continue;
@@ -164,12 +167,13 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         final existing = next[index];
         final changed =
             existing.remoteVersion != item.assistant.remoteVersion ||
-                existing.remoteSha256 != item.assistant.remoteSha256;
+            existing.remoteSha256 != item.assistant.remoteSha256;
         next[index] = existing.copyWith(
           name: changed ? item.assistant.name : existing.name,
           prompt: changed ? item.assistant.prompt : existing.prompt,
-          description:
-              changed ? item.assistant.description : existing.description,
+          description: changed
+              ? item.assistant.description
+              : existing.description,
           emoji: changed ? item.assistant.emoji : existing.emoji,
           official: true,
           officialCatalogId: item.catalogId,
@@ -185,7 +189,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
   }
 
   Future<bool> _backupCorruptAssistantData(
-      SharedPreferences prefs, String corruptJson) async {
+    SharedPreferences prefs,
+    String corruptJson,
+  ) async {
     try {
       final backupKey =
           'assistants_corrupt_${DateTime.now().microsecondsSinceEpoch}';
@@ -483,8 +489,8 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         defaultToolNames: clearDefaultToolNames
             ? null
             : defaultToolNames != null
-                ? Set<String>.from(defaultToolNames)
-                : a.defaultToolNames,
+            ? Set<String>.from(defaultToolNames)
+            : a.defaultToolNames,
         official: a.official,
         officialCatalogId: a.officialCatalogId,
         remoteCatalogUrl: a.remoteCatalogUrl,

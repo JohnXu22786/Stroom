@@ -36,11 +36,11 @@ void main() {
 
       final notifier = container.read(assistantProvider.notifier);
       await notifier.ready;
-    final assistants = container.read(assistantProvider);
-    final adopted = assistants.singleWhere(
+      final assistants = container.read(assistantProvider);
+      final adopted = assistants.singleWhere(
         (item) => item.id == legacyOfficial.id,
       );
-    final untouched = assistants.singleWhere(
+      final untouched = assistants.singleWhere(
         (item) => item.id == thirdParty.id,
       );
       expect(adopted.official, isTrue);
