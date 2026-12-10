@@ -186,6 +186,70 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('connector browser uses vendor marks for cloud providers', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en', 'US'),
+        theme: ThemeData(brightness: Brightness.dark),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+
+    const providerIds = [
+      'antigravity',
+      'gemini',
+      'gemini-interactions',
+      'aistudio',
+      'vertex',
+      'vertex-partner',
+      'bedrock',
+      'amazon-q',
+      'xai',
+      'grok-cli',
+      'xai-oauth',
+      'azure-ai',
+      'azure-openai',
+    ];
+    for (final providerId in providerIds) {
+      await tester.enterText(
+        find.byKey(const ValueKey('llm_connector_picker_search')),
+        providerId,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(ValueKey('llm_connector_choice_$providerId')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(ValueKey('llm_connector_brand_mark_${providerId}_brand')),
+        findsOneWidget,
+        reason: '$providerId should show its vendor brand mark',
+      );
+      final icon = tester.widget<Container>(
+        find.byKey(ValueKey('llm_connector_brand_icon_$providerId')),
+      );
+      expect(
+        (icon.decoration! as BoxDecoration).color,
+        Colors.white,
+        reason: '$providerId should retain mark contrast in dark mode',
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('connector browser searches by displayed authentication label', (
     tester,
   ) async {
