@@ -110,6 +110,35 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     return changed;
   }
 
+  void _reconcileReadMarkerAfterHistoryReplacement(
+    Conversation conversation,
+    List<ChatMessage> previousMessages,
+    List<ChatMessage> nextMessages,
+  ) {
+    final markerId = conversation.lastReadMessageId;
+    if (markerId == null ||
+        nextMessages.any((message) => message.id == markerId)) {
+      return;
+    }
+
+    final markerIndex = previousMessages.indexWhere(
+      (message) => message.id == markerId,
+    );
+    if (markerIndex < 0) return;
+
+    final nextIds = nextMessages.map((message) => message.id).toSet();
+    for (final message
+        in previousMessages.take(markerIndex).toList().reversed) {
+      if (message.role == 'assistant' &&
+          !message.isStreaming &&
+          !message.isError &&
+          nextIds.contains(message.id)) {
+        conversation.lastReadMessageId = message.id;
+        return;
+      }
+    }
+  }
+
   /// Creates a new conversation with an empty title and adds it to the list.
   ///
   /// By default the new conversation becomes the active one (the chat page
@@ -172,13 +201,6 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       lastUsedModelId: assistant?.defaultModelId,
       lastUsedProviderName: assistant?.defaultProviderName,
     );
-    if (activate) {
-      final previousActiveId = _ref.read(activeConversationIdProvider);
-      final previousActive = previousActiveId == null
-          ? null
-          : state.where((c) => c.id == previousActiveId).firstOrNull;
-      _markLatestAssistantMessageRead(previousActive);
-    }
     state = pinnedFirstStable([conv, ...state]);
     unawaited(
       _appendJournalBarrier({
@@ -206,15 +228,6 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     final original = List<Conversation>.from(state);
     final deleted = state.where((c) => c.id == id).toList();
     if (deleted.isEmpty) return false;
-    if (_repositoryReady) {
-      try {
-        deleted.single.messages = await _readAllRepositoryMessages(id);
-      } catch (error) {
-        debugPrint('Failed to read deleted conversation history: $error');
-        return false;
-      }
-    }
-    final previousActiveId = _ref.read(activeConversationIdProvider);
     final deletedAt = _nextConversationCheckpointTime([id]);
     state = state.where((c) => c.id != id).toList();
     try {
@@ -237,27 +250,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       _ref.read(activeConversationIdProvider.notifier).state = null;
     }
     _syncTemporaryTimer();
-    final persisted = await _persistNowChecked();
-    if (!persisted) {
-      if (mounted) {
-        state = _restoreDeletedConversationOrder(original, deleted);
-        if (_ref.read(activeConversationIdProvider) == null &&
-            previousActiveId == id) {
-          _ref.read(activeConversationIdProvider.notifier).state = id;
-        }
-        _syncTemporaryTimer();
-        await restoreDeletedConversations(
-          deleted,
-          originalOrder: original,
-          previousActiveConversationId: previousActiveId == id ? id : null,
-        );
-      }
-      return false;
-    }
+    await _persist();
     await _persistActiveId();
-    for (final conversation in deleted) {
-      await _cleanupConversationFiles(conversation);
-    }
     return true;
   }
 
@@ -383,14 +377,6 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     final original = List<Conversation>.from(state);
     final old = state.where((c) => c.id == id).toList();
     if (old.isEmpty) return true;
-    if (_repositoryReady) {
-      try {
-        old.single.messages = await _readAllRepositoryMessages(id);
-      } catch (error) {
-        debugPrint('Failed to read flow conversation attachments: $error');
-        return false;
-      }
-    }
     state = state.where((c) => c.id != id).toList();
     _syncTemporaryTimer();
     bool saved;
@@ -452,14 +438,13 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
 
   /// Selects a conversation by [id], setting it as the active one.
   void selectConversation(String id) {
-    final previousId = _ref.read(activeConversationIdProvider);
     var markedRead = false;
     for (final conversation in state) {
-      if (conversation.id != id && conversation.id != previousId) continue;
+      if (conversation.id != id) continue;
       markedRead =
           _markLatestAssistantMessageRead(
             conversation,
-            clearManualUnread: conversation.id == id,
+            clearManualUnread: true,
           ) ||
           markedRead;
     }
@@ -487,6 +472,25 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     }
     state = List<Conversation>.from(state);
     _persist();
+  }
+
+  /// Marks [messageId] read if it is the latest successful assistant message
+  /// without clearing the conversation's explicit manual-unread override.
+  void markReplyRead(String id, {required String messageId}) {
+    final conversation = state.where((item) => item.id == id).firstOrNull;
+    final latestAssistant = conversation?.messages
+        .where((message) => message.role == 'assistant')
+        .lastOrNull;
+    if (latestAssistant == null ||
+        latestAssistant.id != messageId ||
+        latestAssistant.isError ||
+        latestAssistant.isStreaming) {
+      return;
+    }
+    if (_markLatestAssistantMessageRead(conversation)) {
+      state = List<Conversation>.from(state);
+      _persist();
+    }
   }
 
   /// Renames a conversation.
@@ -640,19 +644,6 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     final idSet = ids.toSet();
     final deleted = state.where((c) => idSet.contains(c.id)).toList();
     if (deleted.isEmpty) return false;
-    if (_repositoryReady) {
-      try {
-        for (final conversation in deleted) {
-          conversation.messages = await _readAllRepositoryMessages(
-            conversation.id,
-          );
-        }
-      } catch (error) {
-        debugPrint('Failed to read batch-deleted conversation history: $error');
-        return false;
-      }
-    }
-    final previousActiveId = _ref.read(activeConversationIdProvider);
     final deletedAt = _nextConversationCheckpointTime(
       deleted.map((conversation) => conversation.id),
     );
@@ -681,30 +672,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       _ref.read(activeConversationIdProvider.notifier).state = null;
     }
     _syncTemporaryTimer();
-    final persisted = await _persistNowChecked();
-    if (!persisted) {
-      if (mounted) {
-        state = _restoreDeletedConversationOrder(original, deleted);
-        if (_ref.read(activeConversationIdProvider) == null &&
-            idSet.contains(previousActiveId)) {
-          _ref.read(activeConversationIdProvider.notifier).state =
-              previousActiveId;
-        }
-        _syncTemporaryTimer();
-        await restoreDeletedConversations(
-          deleted,
-          originalOrder: original,
-          previousActiveConversationId: idSet.contains(previousActiveId)
-              ? previousActiveId
-              : null,
-        );
-      }
-      return false;
-    }
+    await _persist();
     await _persistActiveId();
-    for (final conversation in deleted) {
-      await _cleanupConversationFiles(conversation);
-    }
     return true;
   }
 
@@ -747,16 +716,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
   ///
   Future<bool> updateMessages(
     String conversationId,
-    List<ChatMessage> messages, {
-    bool resetTemporaryCountdown = false,
-    bool completeHistorySnapshot = false,
-  }) async {
+    List<ChatMessage> messages,
+  ) async {
     if (!mounted) return false;
-    if (_repositoryReady && completeHistorySnapshot) {
-      _completeMessageSnapshotGenerations[conversationId] =
-          ++_completeMessageSnapshotGeneration;
-    }
-    if (_repositoryReady) _messageLoadedConversationIds.add(conversationId);
     var current = state.where((c) => c.id == conversationId).firstOrNull;
     if (current != null) {
       List<String> removedMessageIds() {
@@ -786,11 +748,13 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
               .intersection(removedIds.toSet());
 
       final previousMessages = List<ChatMessage>.from(current.messages);
-      _replaceMessages(
-        conversationId,
+      final previousReadMessageId = current.lastReadMessageId;
+      _reconcileReadMarkerAfterHistoryReplacement(
+        current,
+        previousMessages,
         messages,
-        resetTemporaryCountdown: resetTemporaryCountdown,
       );
+      _replaceMessages(conversationId, messages);
       if (removedIds.isNotEmpty) {
         _addPendingMessageDeletions(conversationId, removedIds);
         try {
@@ -842,6 +806,12 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
                   ) ??
                   false)) {
             _replaceMessages(conversationId, previousMessages);
+            final restored = state
+                .where((conversation) => conversation.id == conversationId)
+                .firstOrNull;
+            if (restored != null) {
+              restored.lastReadMessageId = previousReadMessageId;
+            }
             try {
               await _appendMessageRestorations(conversationId, removedIds);
             } catch (restoreError) {
@@ -947,20 +917,11 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     return _persistNowChecked();
   }
 
-  void _replaceMessages(
-    String conversationId,
-    List<ChatMessage> messages, {
-    bool resetTemporaryCountdown = false,
-  }) {
-    _invalidateRepositoryMessageLoads(conversationId);
-    if (_repositoryReady) _messageLoadedConversationIds.add(conversationId);
+  void _replaceMessages(String conversationId, List<ChatMessage> messages) {
     state = state.map((c) {
       if (c.id != conversationId) return c;
       c.messages = messages;
       c.updatedAt = DateTime.now();
-      if (resetTemporaryCountdown && c.isTemporary) {
-        c.resetTemporaryExpiry(c.updatedAt);
-      }
       // Derive title from the conversation overview if title is empty.
       if (c.title.isEmpty && messages.isNotEmpty) {
         final firstUser = messages.firstWhere(
@@ -1152,7 +1113,7 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     state = state.map((c) {
       if (c.id != conversationId) return c;
       c.contextSummary = summary;
-      // 记录尾部起点消息 ID（prune 边界，对齐 opencode tail_start_id）
+      // 记录尾部起点消息 ID（压缩边界）
       if (tailStartId != null) c.compactionTailStartId = tailStartId;
       c.updatedAt = DateTime.now();
       return c;

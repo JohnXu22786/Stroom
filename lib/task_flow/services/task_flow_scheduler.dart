@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import '../models/block_type_definition.dart';
 
 /// Resource-aware scheduler for concurrent task-flow executions.
@@ -23,8 +25,9 @@ class TaskFlowScheduler {
     this.rssWindow = const Duration(seconds: 30),
     this.rssGrowthThresholdBytes = 300 * 1024 * 1024,
     this.minBudget = 1,
-  })  : _coreCount = coreCount ?? Platform.numberOfProcessors,
-        _rssBytes = rssBytes ?? (() => ProcessInfo.currentRss),
+  })  : _coreCount = coreCount ?? (kIsWeb ? 4 : Platform.numberOfProcessors),
+        _rssBytes =
+            rssBytes ?? (kIsWeb ? (() => 0) : () => ProcessInfo.currentRss),
         _now = now ?? DateTime.now;
 
   final int _coreCount;

@@ -125,6 +125,14 @@ Future<String> _pumpRunMode(
   return flowId;
 }
 
+Future<void> _pumpUntilText(WidgetTester tester, String text) async {
+  final finder = find.text(text);
+  for (var attempt = 0; attempt < 100; attempt++) {
+    if (finder.evaluate().isNotEmpty) return;
+    await tester.pump(const Duration(milliseconds: 10));
+  }
+}
+
 bool _startButtonEnabled(WidgetTester tester) {
   final button = tester.widget<FilledButton>(
     find.widgetWithText(FilledButton, '开始任务流'),
@@ -585,9 +593,10 @@ void main() {
       expect(retryCount, 2);
     });
 
-    testWidgets('oversized document metadata is rejected before copying', (
+    testWidgets('document metadata above 10 MB does not block copying', (
       tester,
     ) async {
+      const appFileLimit = 10 * 1024 * 1024;
       final directory = Directory.systemTemp.createTempSync('flow_file_size_');
       final source = File('${directory.path}/notes.pdf')
         ..writeAsStringSync('document');
@@ -595,7 +604,7 @@ void main() {
       final originalDocuments = PathProviderPlatform.instance;
       FilePickerPlatform.instance = _InputPicker(
         source.path,
-        reportedSize: maxAttachmentBytes + 1,
+        reportedSize: appFileLimit + 1,
       );
       PathProviderPlatform.instance = _Documents(directory.path);
       addTearDown(() {
@@ -609,14 +618,23 @@ void main() {
         inputType: IOType.file,
       );
 
+      final storage = Directory('${directory.path}/attachments');
       await tester.runAsync(() async {
         await tester.tap(find.text('选择文件（可多选）'));
-        await Future<void>.delayed(const Duration(milliseconds: 20));
+        for (var attempt = 0; attempt < 100; attempt++) {
+          if (storage.existsSync() &&
+              storage.listSync().whereType<File>().any(
+                    (file) => file.lengthSync() == 8,
+                  )) {
+            return;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        fail('The document was not copied into app storage');
       });
       await tester.pumpAndSettle();
-      expect(find.textContaining('超过 10 MB'), findsOneWidget);
-      expect(_startButtonEnabled(tester), isFalse);
-      expect(Directory('${directory.path}/attachments').existsSync(), isFalse);
+      expect(find.text('notes.pdf'), findsOneWidget);
+      expect(_startButtonEnabled(tester), isTrue);
     });
 
     testWidgets('oversized PNG data can be picked as a generic file', (
@@ -661,7 +679,9 @@ void main() {
         for (var attempt = 0; attempt < 200; attempt++) {
           if (storage.existsSync() &&
               storage.listSync().whereType<File>().any(
-                    (file) => file.lengthSync() == maxAttachmentBytes + 1,
+                    (file) =>
+                        !file.path.contains('.pending.') &&
+                        file.lengthSync() == maxAttachmentBytes + 1,
                   )) {
             await Future<void>.delayed(const Duration(milliseconds: 10));
             return;
@@ -670,7 +690,7 @@ void main() {
         }
         fail('The PNG was not copied into app storage');
       });
-      await tester.pumpAndSettle();
+      await _pumpUntilText(tester, 'notes.pdf');
       expect(find.text('notes.pdf'), findsOneWidget);
       expect(_startButtonEnabled(tester), isTrue);
       await tester.tap(find.widgetWithText(FilledButton, '开始任务流'));
@@ -730,13 +750,14 @@ void main() {
       expect(Directory('${directory.path}/attachments').existsSync(), isFalse);
     });
 
-    testWidgets('real file length is checked before reading or copying', (
+    testWidgets('real file length above 10 MB remains copyable', (
       tester,
     ) async {
+      const appFileLimit = 10 * 1024 * 1024;
       final directory = Directory.systemTemp.createTempSync('flow_file_real_');
       final source = File('${directory.path}/notes.pdf');
       final handle = source.openSync(mode: FileMode.write);
-      handle.setPositionSync(maxAttachmentBytes);
+      handle.setPositionSync(appFileLimit);
       handle.writeByteSync(1);
       handle.closeSync();
       final originalPicker = FilePickerPlatform.instance;
@@ -755,14 +776,25 @@ void main() {
         inputType: IOType.file,
       );
 
+      final storage = Directory('${directory.path}/attachments');
       await tester.runAsync(() async {
         await tester.tap(find.text('选择文件（可多选）'));
-        await Future<void>.delayed(const Duration(milliseconds: 20));
+        for (var attempt = 0; attempt < 200; attempt++) {
+          if (storage.existsSync() &&
+              storage.listSync().whereType<File>().any(
+                    (file) =>
+                        !file.path.contains('.pending.') &&
+                        file.lengthSync() == appFileLimit + 1,
+                  )) {
+            return;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        fail('The over-10 MB file was not copied into app storage');
       });
-      await tester.pumpAndSettle();
-      expect(find.textContaining('超过 10 MB'), findsOneWidget);
-      expect(_startButtonEnabled(tester), isFalse);
-      expect(Directory('${directory.path}/attachments').existsSync(), isFalse);
+      await _pumpUntilText(tester, 'notes.pdf');
+      expect(find.text('notes.pdf'), findsOneWidget);
+      expect(_startButtonEnabled(tester), isTrue);
     });
 
     testWidgets('leaving an unsubmitted file run removes its copied input', (

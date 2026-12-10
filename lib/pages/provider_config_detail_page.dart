@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../providers/provider_config.dart';
 import '../utils/model_order.dart';
+import '../utils/provider_model_identity.dart';
 import 'asr_model_config_page.dart';
 import 'llm_model_config_page.dart';
 import 'model_config_page.dart';
@@ -54,6 +55,7 @@ class _ProviderConfigDetailPageState
   /// 本页显示"去掉其它供应商后的剩余顺序"，拖动排序时写回全局顺序。
   List<String>? _savedModelOrder;
   List<String>? _savedModelIdentityOrder;
+  List<String> _savedModelIdentityAliases = const [];
 
   /// 模型显示名与聊天面板一致："模型名 | 供应商名"。
   String _modelDisplayName(ModelConfig model, String providerName) {
@@ -61,35 +63,8 @@ class _ProviderConfigDetailPageState
         ' | $providerName';
   }
 
-  String _modelIdentity(
-    ModelConfig model,
-    String providerConfigId,
-    String providerName,
-  ) =>
-      jsonEncode([providerConfigId, providerName, model.modelId]);
-
-  List<String> _applySavedIdentityOrder(
-    List<String> currentIdentities,
-    List<String>? savedIdentities,
-    Map<String, String> legacyIdentities,
-  ) {
-    if (savedIdentities == null || savedIdentities.isEmpty) {
-      return currentIdentities;
-    }
-    final remaining = List<String>.of(currentIdentities);
-    final ordered = <String>[];
-    for (final savedIdentity in savedIdentities) {
-      var index = remaining.indexOf(savedIdentity);
-      if (index < 0) {
-        index = remaining.indexWhere(
-          (identity) => legacyIdentities[identity] == savedIdentity,
-        );
-      }
-      if (index >= 0) ordered.add(remaining.removeAt(index));
-    }
-    ordered.addAll(remaining);
-    return ordered;
-  }
+  String _modelIdentity(ModelConfig model, String providerConfigId) =>
+      providerModelIdentity(providerConfigId, model.modelId);
 
   /// 是否启用模型拖动排序（仅 LLM 已有配置：聊天面板的模型选择只展示
   /// LLM 模型，其它类型没有可同步的全局顺序，保持普通列表）。
@@ -105,35 +80,43 @@ class _ProviderConfigDetailPageState
 
     final identities = _savedModelIdentityOrder;
     if (identities != null && identities.isNotEmpty) {
-      final modelIdentities = models
-          .map((m) => _modelIdentity(m, config.id, config.providerName))
-          .toList();
-      final legacyIdentities = {
-        for (final model in models)
-          _modelIdentity(model, config.id, config.providerName):
-              jsonEncode([config.providerName, model.modelId]),
-      };
-      final hasSavedIdentity = modelIdentities.any(
-        (identity) =>
-            identities.contains(identity) ||
-            identities.contains(legacyIdentities[identity]),
-      );
-      final orderedIdentities = _applySavedIdentityOrder(
-        modelIdentities,
-        identities,
-        legacyIdentities,
-      );
-      final remaining = List<ModelConfig>.of(models);
-      final ordered = <ModelConfig>[];
-      for (final identity in orderedIdentities) {
-        final i = remaining.indexWhere(
-          (m) => _modelIdentity(m, config.id, config.providerName) == identity,
+      final legacyNamesByConfig = legacyProviderNamesByConfig([
+        ..._savedModelIdentityAliases,
+        ...identities,
+      ]);
+      final records = <({ModelConfig model, ProviderConfigItem config})>[
+        for (final providerConfig in _entry?.configs ?? [config])
+          for (final model in providerConfig.models)
+            (model: model, config: providerConfig),
+      ];
+      final currentRecords =
+          records.where((record) => record.config.id == config.id).toList();
+      final hasSavedIdentity = currentRecords.any((record) {
+        return identities.any(
+          (savedIdentity) => providerModelIdentityMatchesInModels(
+            savedIdentity: savedIdentity,
+            model: record,
+            models: records,
+            configId: (candidate) => candidate.config.id,
+            providerName: (candidate) => candidate.config.providerName,
+            modelId: (candidate) => candidate.model.modelId,
+            legacyNamesByConfig: legacyNamesByConfig,
+          ),
         );
-        if (i >= 0) ordered.add(remaining.removeAt(i));
-      }
-      ordered.addAll(remaining);
-      if (ordered.isNotEmpty && hasSavedIdentity) {
-        return ordered;
+      });
+      final orderedModels = orderProviderModelsByIdentity(
+        models: records,
+        savedIdentities: identities,
+        configId: (record) => record.config.id,
+        providerName: (record) => record.config.providerName,
+        modelId: (record) => record.model.modelId,
+        legacyAliases: _savedModelIdentityAliases,
+      )
+          .where((record) => record.config.id == config.id)
+          .map((record) => record.model)
+          .toList();
+      if (orderedModels.isNotEmpty && hasSavedIdentity) {
+        return orderedModels;
       }
     }
 
@@ -227,10 +210,65 @@ class _ProviderConfigDetailPageState
       // 若用户已在加载完成前拖动过（_savedModelOrder 已被拖动写入），
       // 不要用旧的持久化值覆盖内存中的新顺序。
       if (_savedModelOrder != null) return;
+      final savedIdentities = prefs.getStringList('model_order_identities');
+      final savedAliases =
+          prefs.getStringList(providerModelIdentityAliasesPreferenceKey) ??
+              const <String>[];
+      final configs = _entry?.configs ?? const <ProviderConfigItem>[];
+      final records = <({ModelConfig model, ProviderConfigItem config})>[
+        for (final providerConfig in configs)
+          for (final model in providerConfig.models)
+            (model: model, config: providerConfig),
+      ];
+      List<String>? normalizedIdentities = savedIdentities;
+      var aliases = savedAliases;
+      if (savedIdentities != null && savedIdentities.isNotEmpty) {
+        aliases = providerModelIdentityAliases([
+          ...savedAliases,
+          ...savedIdentities,
+        ]);
+        if (jsonEncode(aliases) != jsonEncode(savedAliases)) {
+          await prefs.setStringList(
+            providerModelIdentityAliasesPreferenceKey,
+            aliases,
+          );
+        }
+        final legacyNamesByConfig = legacyProviderNamesByConfig([
+          ...aliases,
+          ...savedIdentities,
+        ]);
+        final hasMatchingIdentity = records.any((record) {
+          return savedIdentities.any(
+            (identity) => providerModelIdentityMatchesInModels(
+              savedIdentity: identity,
+              model: record,
+              models: records,
+              configId: (candidate) => candidate.config.id,
+              providerName: (candidate) => candidate.config.providerName,
+              modelId: (candidate) => candidate.model.modelId,
+              legacyNamesByConfig: legacyNamesByConfig,
+            ),
+          );
+        });
+        if (hasMatchingIdentity) {
+          final normalized = normalizeProviderModelIdentityOrder(
+            models: records,
+            savedIdentities: savedIdentities,
+            configId: (record) => record.config.id,
+            providerName: (record) => record.config.providerName,
+            modelId: (record) => record.model.modelId,
+            legacyAliases: aliases,
+          );
+          normalizedIdentities = normalized;
+          if (jsonEncode(normalized) != jsonEncode(savedIdentities)) {
+            await prefs.setStringList('model_order_identities', normalized);
+          }
+        }
+      }
       setState(() {
         _savedModelOrder = prefs.getStringList('model_order');
-        _savedModelIdentityOrder =
-            prefs.getStringList('model_order_identities');
+        _savedModelIdentityOrder = normalizedIdentities;
+        _savedModelIdentityAliases = aliases;
       });
     } catch (e) {
       debugPrint('Failed to load model_order: $e');
@@ -792,13 +830,13 @@ class _ProviderConfigDetailPageState
     );
 
     final allIdentities = <String>[];
-    final legacyIdentities = <String, String>{};
+    final allModelRecords =
+        <({ModelConfig model, ProviderConfigItem config})>[];
     if (llmEntry != null) {
       for (final c in llmEntry.configs) {
         for (final m in c.models) {
-          final identity = _modelIdentity(m, c.id, c.providerName);
-          allIdentities.add(identity);
-          legacyIdentities[identity] = jsonEncode([c.providerName, m.modelId]);
+          allModelRecords.add((model: m, config: c));
+          allIdentities.add(_modelIdentity(m, c.id));
         }
       }
     }
@@ -806,11 +844,14 @@ class _ProviderConfigDetailPageState
     final savedIdentities = _savedModelIdentityOrder;
     if (savedIdentities != null && savedIdentities.isNotEmpty) {
       currentGlobalIdentities.addAll(
-        _applySavedIdentityOrder(
-          allIdentities,
-          savedIdentities,
-          legacyIdentities,
-        ),
+        orderProviderModelsByIdentity(
+          models: allModelRecords,
+          savedIdentities: savedIdentities,
+          configId: (record) => record.config.id,
+          providerName: (record) => record.config.providerName,
+          modelId: (record) => record.model.modelId,
+          legacyAliases: _savedModelIdentityAliases,
+        ).map((record) => _modelIdentity(record.model, record.config.id)),
       );
     } else {
       final remainingNames = List<String>.of(allNames);
@@ -824,12 +865,10 @@ class _ProviderConfigDetailPageState
       }
       currentGlobalIdentities.addAll(remainingIdentities);
     }
-    final thisProviderIdentities = config.models
-        .map((m) => _modelIdentity(m, config.id, config.providerName))
-        .toSet();
-    final newProviderIdentityOrder = reordered
-        .map((m) => _modelIdentity(m, config.id, config.providerName))
-        .toList();
+    final thisProviderIdentities =
+        config.models.map((m) => _modelIdentity(m, config.id)).toSet();
+    final newProviderIdentityOrder =
+        reordered.map((m) => _modelIdentity(m, config.id)).toList();
     final newGlobalIdentities = rebuildGlobalOrder(
       currentGlobal: currentGlobalIdentities,
       inProvider: thisProviderIdentities,
@@ -843,10 +882,7 @@ class _ProviderConfigDetailPageState
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList('model_order', newGlobal);
-      await prefs.setStringList(
-        'model_order_identities',
-        newGlobalIdentities,
-      );
+      await prefs.setStringList('model_order_identities', newGlobalIdentities);
     } catch (e) {
       debugPrint('Failed to persist model_order: $e');
     }

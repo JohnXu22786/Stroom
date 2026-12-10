@@ -61,6 +61,47 @@ void main() {
   });
 
   group('StartupCheckService - validateDataFormats - nested data', () {
+    test('detects invalid scalar fields in provider configs', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'provider_entries',
+        jsonEncode([
+          {
+            'id': 'test_provider',
+            'type': 'llm',
+            'name': 'Test Provider',
+            'configs': [
+              {
+                'id': 42,
+                'providerName': 42,
+                'host': 42,
+                'key': 42,
+                'endpointType': 42,
+                'enabled': 'yes',
+                'models': [],
+              },
+            ],
+          },
+        ]),
+      );
+      AppStorage.resetCache();
+
+      final issues = await StartupCheckService.validateDataFormats();
+      final messages = issues.map((issue) => issue.message).toList();
+
+      expect(
+        messages,
+        containsAll([
+          'provider_entries[0].configs[0].id: 字段类型无效',
+          'provider_entries[0].configs[0].providerName: 字段类型无效',
+          'provider_entries[0].configs[0].host: 字段类型无效',
+          'provider_entries[0].configs[0].key: 字段类型无效',
+          'provider_entries[0].configs[0].endpointType: 字段类型无效',
+          'provider_entries[0].configs[0].enabled: 字段类型无效',
+        ]),
+      );
+    });
+
     test(
       'validateDataFormats detects non-Map entries in configs list',
       () async {

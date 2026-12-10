@@ -77,7 +77,7 @@ dependencies:
   photo_view: ^0.15.0
 
   # Shared 2D/3D math feature, published on pub.dev.
-  visual_math: ^0.1.1
+  visual_math: 0.1.5
 
   # UI and Utilities
   cupertino_icons: ^1.0.9
@@ -156,6 +156,13 @@ flutter:
   assets:
     - assets/images/
     - assets/images/providers/
+    # Official prompts are versioned and loaded through this explicit
+    # integration point; filenames are declared by catalog.json.
+    - assets/official_assistants/
+    # Flutter does not recurse into nested asset directories, so each
+    # catalog-declared versioned prompt is listed explicitly here.
+    - assets/official_assistants/homework/1.1.1/assistant.md
+    - assets/official_assistants/shige/1.1.1/assistant.md
     - assets/vendor/
     - assets/vendor/native/
     - assets/vendor/mermaid/

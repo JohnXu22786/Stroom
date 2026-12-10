@@ -4,10 +4,315 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/models/tool_call.dart';
+import 'package:stroom/services/attachment_storage.dart';
 import 'package:stroom/services/chat_protocol.dart';
 
 void main() {
   group('ResponsesProtocol', () {
+    test('reserves historical filenames with the file payload', () async {
+      final oldName = 'old-${'n' * 120}.pdf';
+      final oldFile = Attachment(
+        fileName: oldName,
+        mimeType: 'application/pdf',
+        fileType: 'document',
+        hash: 'long-name-responses',
+        storagePath: '/unused',
+        fileSize: 50,
+        base64Data: base64Encode(Uint8List(50)),
+      );
+      final request = await ResponsesProtocol().buildRequest(
+        history: [
+          ChatMessage(role: 'user', content: '', attachments: [oldFile]),
+          ChatMessage(role: 'user', content: 'x' * 650),
+        ],
+        maxRequestBodyBytes: 980,
+      );
+      final body = jsonEncode(request.messages);
+      expect(body, contains(unavailableAttachmentPlaceholder(oldName)));
+      expect(utf8.encode(body).length, lessThanOrEqualTo(980));
+    });
+
+    test(
+      'preserves current text by replacing an older file when over budget',
+      () async {
+        final oldFile = Attachment(
+          fileName: 'old.pdf',
+          mimeType: 'application/pdf',
+          fileType: 'file',
+          hash: 'old',
+          storagePath: '/unused',
+          fileSize: 100,
+          base64Data: base64Encode(Uint8List(100)),
+        );
+        final currentText = 'x' * 650;
+        final request = await ResponsesProtocol().buildRequest(
+          history: [
+            ChatMessage(role: 'user', content: '', attachments: [oldFile]),
+            ChatMessage(role: 'user', content: currentText),
+          ],
+          maxRequestBodyBytes: 850,
+        );
+        final body = jsonEncode(request.messages);
+        expect(body, contains(currentText));
+        expect(body, contains(unavailableAttachmentPlaceholder('old.pdf')));
+        expect(utf8.encode(body).length, lessThanOrEqualTo(850));
+      },
+    );
+    test('enforces aggregate OpenAI file input limit', () async {
+      Attachment file(String name) => Attachment(
+            fileName: name,
+            mimeType: 'application/pdf',
+            fileType: 'document',
+            hash: name,
+            storagePath: '/unused',
+            fileSize: 6,
+            base64Data: base64Encode(Uint8List(6)),
+          );
+      await expectLater(
+        const ResponsesProtocol().buildRequest(
+          history: [
+            ChatMessage(
+              role: 'user',
+              content: '',
+              attachments: [file('a.pdf'), file('b.pdf')],
+            ),
+          ],
+          maxFileInputBytes: 10,
+        ),
+        throwsFormatException,
+      );
+    });
+
+    test(
+      'does not charge omitted historical files to the file budget',
+      () async {
+        final oldFile = Attachment(
+          fileName: 'old.pdf',
+          mimeType: 'application/${'x' * 100}',
+          fileType: 'document',
+          hash: 'old',
+          storagePath: '/unused',
+          fileSize: 20,
+          base64Data: base64Encode(Uint8List(20)),
+        );
+        final currentFile = Attachment(
+          fileName: 'current.pdf',
+          mimeType: 'application/pdf',
+          fileType: 'document',
+          hash: 'current',
+          storagePath: '/unused',
+          fileSize: 25,
+          base64Data: base64Encode(Uint8List(25)),
+        );
+        final request = await const ResponsesProtocol().buildRequest(
+          history: [
+            ChatMessage(role: 'user', content: '', attachments: [oldFile]),
+            ChatMessage(role: 'assistant', content: 'Earlier'),
+            ChatMessage(role: 'user', content: '', attachments: [currentFile]),
+          ],
+          maxRequestBodyBytes: 500,
+          maxFileInputBytes: 50,
+        );
+        expect(
+          (request.messages.first['content'] as List).cast<Map>().first['text'],
+          contains('old.pdf'),
+        );
+        expect(
+          (request.messages.last['content'] as List).cast<Map>().single['type'],
+          'input_file',
+        );
+      },
+    );
+
+    test(
+      'reserves aggregate file capacity for the current Responses turn',
+      () async {
+        Attachment file(String name, int size) => Attachment(
+              fileName: name,
+              mimeType: 'application/pdf',
+              fileType: 'document',
+              hash: name,
+              storagePath: '/unused',
+              fileSize: size,
+              base64Data: base64Encode(Uint8List(size)),
+            );
+        final request = await const ResponsesProtocol().buildRequest(
+          history: [
+            ChatMessage(
+              role: 'user',
+              content: '',
+              attachments: [file('old.pdf', 49)],
+            ),
+            ChatMessage(role: 'assistant', content: 'Earlier'),
+            ChatMessage(
+              role: 'user',
+              content: '',
+              attachments: [
+                Attachment(
+                  fileName: 'current.pdf',
+                  mimeType: 'application/pdf',
+                  fileType: 'document',
+                  hash: 'current',
+                  storagePath: '/unused',
+                  fileSize: 0,
+                  base64Data: base64Encode(Uint8List(2)),
+                ),
+              ],
+            ),
+          ],
+          maxFileInputBytes: 50,
+        );
+        expect(
+          (request.messages.first['content'] as List).cast<Map>().first['text'],
+          contains('old.pdf'),
+        );
+        expect(
+          (request.messages.last['content'] as List).cast<Map>().single['type'],
+          'input_file',
+        );
+      },
+    );
+
+    test(
+      'reserves request-body capacity for the current Responses attachment',
+      () async {
+        Attachment file(String name, int size) => Attachment(
+              fileName: name,
+              mimeType: 'application/pdf',
+              fileType: 'document',
+              hash: name,
+              storagePath: '/unused',
+              fileSize: size,
+              base64Data: base64Encode(Uint8List(size)),
+            );
+        final request = await const ResponsesProtocol().buildRequest(
+          history: [
+            ChatMessage(
+              role: 'user',
+              content: '',
+              attachments: [file('old.pdf', 90)],
+            ),
+            ChatMessage(role: 'assistant', content: 'Earlier'),
+            ChatMessage(
+              role: 'user',
+              content: '',
+              attachments: [file('current.pdf', 25)],
+            ),
+          ],
+          maxRequestBodyBytes: 500,
+          maxFileInputBytes: 200,
+        );
+        expect(
+          (request.messages.first['content'] as List).cast<Map>().first['text'],
+          contains('old.pdf'),
+        );
+        expect(
+          (request.messages.last['content'] as List).cast<Map>().single['type'],
+          'input_file',
+        );
+      },
+    );
+
+    test('preserves interleaved text and attachment order', () async {
+      final image = Attachment(
+        id: 'ordered-image',
+        fileName: 'image.png',
+        mimeType: 'image/png',
+        fileType: 'image',
+        hash: 'ordered-image',
+        storagePath: '/unused',
+        fileSize: 3,
+        base64Data: base64Encode([1, 2, 3]),
+      );
+      final request = await const ResponsesProtocol().buildRequest(
+        history: [
+          ChatMessage(
+            role: 'user',
+            content: 'beforeafter',
+            attachments: [image],
+            orderedParts: const [
+              ChatMessagePart.text('before'),
+              ChatMessagePart.attachment(
+                attachmentId: 'ordered-image',
+                attachmentName: 'image.png',
+              ),
+              ChatMessagePart.text('after'),
+            ],
+          ),
+        ],
+      );
+      final parts = request.messages.first['content'] as List;
+      expect(parts.map((part) => (part as Map)['type']), [
+        'input_text',
+        'input_image',
+        'input_text',
+      ]);
+      expect((parts.first as Map)['text'], 'before');
+      expect((parts.last as Map)['text'], 'after');
+    });
+
+    test(
+      'keeps follow-up usable when a historical attachment is missing',
+      () async {
+        addTearDown(() => AttachmentStorage.readFileOverrideForTesting = null);
+        AttachmentStorage.readFileOverrideForTesting = (_) async => null;
+        final missing = Attachment(
+          fileName: 'old.pdf',
+          mimeType: 'application/pdf',
+          fileType: 'document',
+          hash: 'missing-old',
+          storagePath: '/missing/old.pdf',
+          fileSize: 100,
+        );
+        final request = await const ResponsesProtocol().buildRequest(
+          history: [
+            ChatMessage(
+              role: 'user',
+              content: 'Old turn',
+              attachments: [missing],
+            ),
+            ChatMessage(role: 'assistant', content: 'Earlier answer'),
+            ChatMessage(role: 'user', content: 'Follow-up'),
+          ],
+        );
+        expect(
+          (request.messages.first['content'] as List).cast<Map>().any(
+                (part) =>
+                    (part['text'] as String?)?.contains('old.pdf') == true,
+              ),
+          isTrue,
+        );
+        expect(request.messages.last['content'], [
+          {'type': 'input_text', 'text': 'Follow-up'},
+        ]);
+      },
+    );
+
+    test('current unreadable attachment still fails', () async {
+      addTearDown(() => AttachmentStorage.readFileOverrideForTesting = null);
+      AttachmentStorage.readFileOverrideForTesting = (_) async => null;
+      final missing = Attachment(
+        fileName: 'new.pdf',
+        mimeType: 'application/pdf',
+        fileType: 'document',
+        hash: 'missing-new',
+        storagePath: '/missing/new.pdf',
+        fileSize: 100,
+      );
+      await expectLater(
+        const ResponsesProtocol().buildRequest(
+          history: [
+            ChatMessage(
+              role: 'user',
+              content: 'Current',
+              attachments: [missing],
+            ),
+          ],
+        ),
+        throwsFormatException,
+      );
+    });
+
     test(
       'maps instructions, image input, and tool call/result history',
       () async {
@@ -84,36 +389,38 @@ void main() {
       },
     );
 
-    test('replays assistant images as text instead of user-only input images',
-        () async {
-      final generatedImage = Attachment(
-        fileName: 'generated.png',
-        mimeType: 'image/png',
-        fileType: 'image',
-        hash: 'generated-image',
-        storagePath: '/unused',
-        fileSize: 3,
-      )..base64Data = 'AQID';
+    test(
+      'replays assistant images as text instead of user-only input images',
+      () async {
+        final generatedImage = Attachment(
+          fileName: 'generated.png',
+          mimeType: 'image/png',
+          fileType: 'image',
+          hash: 'generated-image',
+          storagePath: '/unused',
+          fileSize: 3,
+        )..base64Data = 'AQID';
 
-      final request = await ResponsesProtocol().buildRequest(
-        history: [
-          ChatMessage(
-            role: 'assistant',
-            content: 'Here is the picture.',
-            attachments: [generatedImage],
-          ),
-        ],
-      );
+        final request = await ResponsesProtocol().buildRequest(
+          history: [
+            ChatMessage(
+              role: 'assistant',
+              content: 'Here is the picture.',
+              attachments: [generatedImage],
+            ),
+          ],
+        );
 
-      expect(request.messages.single, {
-        'type': 'message',
-        'role': 'assistant',
-        'content': [
-          {'type': 'input_text', 'text': 'Here is the picture.'},
-          {'type': 'input_text', 'text': '[此前回复包含图片: generated.png]'},
-        ],
-      });
-    });
+        expect(request.messages.single, {
+          'type': 'message',
+          'role': 'assistant',
+          'content': [
+            {'type': 'input_text', 'text': 'Here is the picture.'},
+            {'type': 'input_text', 'text': '[此前回复包含图片: generated.png]'},
+          ],
+        });
+      },
+    );
 
     test('maps function tools and response tool-loop messages', () {
       const definition = ToolDefinition(
@@ -234,23 +541,23 @@ void main() {
           'type': 'function_call',
           'call_id': 'call-a',
           'name': 'first',
-          'arguments': '{}'
+          'arguments': '{}',
         },
         {
           'type': 'function_call',
           'call_id': 'call-b',
           'name': 'parallel',
-          'arguments': '{}'
+          'arguments': '{}',
         },
         {
           'type': 'function_call_output',
           'call_id': 'call-a',
-          'output': 'first result'
+          'output': 'first result',
         },
         {
           'type': 'function_call_output',
           'call_id': 'call-b',
-          'output': 'parallel result'
+          'output': 'parallel result',
         },
         {
           'type': 'reasoning',
@@ -286,63 +593,95 @@ void main() {
       ]);
     });
 
-    test(
-      'maps audio and files, and makes unsupported video input explicit',
-      () async {
-        final audio = Attachment(
-          fileName: 'voice.mp3',
-          mimeType: 'audio/mpeg',
-          fileType: 'audio',
-          hash: 'audio',
-          storagePath: '/unused',
-          fileSize: 3,
-        )..base64Data = 'AQID';
-        final pdf = Attachment(
-          fileName: 'notes.pdf',
-          mimeType: 'application/pdf',
-          fileType: 'document',
-          hash: 'pdf',
-          storagePath: '/unused',
-          fileSize: 3,
-        )..base64Data = 'AQID';
-        final video = Attachment(
-          fileName: 'clip.mp4',
-          mimeType: 'video/mp4',
-          fileType: 'video',
-          hash: 'video',
-          storagePath: '/unused',
-          fileSize: 3,
-        )..base64Data = 'AQID';
+    test('maps supported audio and file inputs', () async {
+      final audio = Attachment(
+        fileName: 'voice.mp3',
+        mimeType: 'audio/mpeg',
+        fileType: 'audio',
+        hash: 'audio',
+        storagePath: '/unused',
+        fileSize: 3,
+      )..base64Data = 'AQID';
+      final pdf = Attachment(
+        fileName: 'notes.pdf',
+        mimeType: 'application/pdf',
+        fileType: 'document',
+        hash: 'pdf',
+        storagePath: '/unused',
+        fileSize: 3,
+      )..base64Data = 'AQID';
+      final request = await ResponsesProtocol().buildRequest(
+        history: [
+          ChatMessage(role: 'user', content: '', attachments: [audio, pdf]),
+        ],
+      );
+      expect(request.messages.single['content'], [
+        {
+          'type': 'input_audio',
+          'input_audio': {'data': 'AQID', 'format': 'mp3'},
+        },
+        {
+          'type': 'input_file',
+          'filename': 'notes.pdf',
+          'file_data': 'data:application/pdf;base64,AQID',
+        },
+      ]);
+    });
 
-        final request = await ResponsesProtocol().buildRequest(
-          history: [
-            ChatMessage(
-              role: 'user',
-              content: '',
-              attachments: [audio, pdf, video],
+    test(
+      'rejects unsupported current video before reading its bytes',
+      () async {
+        var reads = 0;
+        AttachmentStorage.readFileBoundedOverrideForTesting =
+            (path, {required maxBytes}) async {
+          reads++;
+          return Uint8List(1024);
+        };
+        try {
+          final video = Attachment(
+            fileName: 'clip.mp4',
+            mimeType: 'video/mp4',
+            fileType: 'video',
+            hash: 'unsupported-current-video',
+            storagePath: '/unused',
+            fileSize: 50 * 1000 * 1000,
+          );
+          await expectLater(
+            ResponsesProtocol().buildRequest(
+              history: [
+                ChatMessage(role: 'user', content: '', attachments: [video]),
+              ],
             ),
-          ],
-        );
-        expect(request.messages.single['content'], [
-          {
-            'type': 'input_audio',
-            'input_audio': {'data': 'AQID', 'format': 'mp3'},
-          },
-          {
-            'type': 'input_file',
-            'filename': 'notes.pdf',
-            'file_data': 'data:application/pdf;base64,AQID',
-          },
-          {
-            'type': 'input_text',
-            'text': '[Responses 格式暂不支持视频输入，已跳过: clip.mp4]',
-          },
-        ]);
+            throwsFormatException,
+          );
+          expect(reads, 0);
+        } finally {
+          AttachmentStorage.readFileBoundedOverrideForTesting = null;
+        }
       },
     );
 
-    test('actual oversized cached document is skipped despite stale metadata',
-        () async {
+    test('fails current unsupported video input explicitly', () async {
+      final video = Attachment(
+        fileName: 'clip.mp4',
+        mimeType: 'video/mp4',
+        fileType: 'video',
+        hash: 'video',
+        storagePath: '/unused',
+        fileSize: 3,
+        base64Data: 'AQID',
+      );
+      await expectLater(
+        ResponsesProtocol().buildRequest(
+          history: [
+            ChatMessage(role: 'user', content: '', attachments: [video]),
+          ],
+        ),
+        throwsFormatException,
+      );
+    });
+
+    test('does not apply the removed generic document size limit', () async {
       final pdf = Attachment(
         fileName: 'large.pdf',
         mimeType: 'application/pdf',
@@ -358,36 +697,39 @@ void main() {
         ],
       );
 
-      expect(request.messages.single['content'], [
-        {'type': 'input_text', 'text': '[文件过大已跳过: large.pdf]'},
-      ]);
-    });
-
-    test('stale oversized document metadata uses the small cached payload',
-        () async {
-      final pdf = Attachment(
-        fileName: 'small.pdf',
-        mimeType: 'application/pdf',
-        fileType: 'document',
-        hash: 'small-pdf',
-        storagePath: '/unused',
-        fileSize: maxAttachmentBytes + 1,
-      )..base64Data = 'AQID';
-
-      final request = await ResponsesProtocol().buildRequest(
-        history: [
-          ChatMessage(role: 'user', content: '', attachments: [pdf]),
-        ],
+      expect(
+        (request.messages.single['content'] as List).single['type'],
+        'input_file',
       );
-
-      expect(request.messages.single['content'], [
-        {
-          'type': 'input_file',
-          'filename': 'small.pdf',
-          'file_data': 'data:application/pdf;base64,AQID',
-        },
-      ]);
     });
+
+    test(
+      'stale oversized document metadata uses the small cached payload',
+      () async {
+        final pdf = Attachment(
+          fileName: 'small.pdf',
+          mimeType: 'application/pdf',
+          fileType: 'document',
+          hash: 'small-pdf',
+          storagePath: '/unused',
+          fileSize: maxAttachmentBytes + 1,
+        )..base64Data = 'AQID';
+
+        final request = await ResponsesProtocol().buildRequest(
+          history: [
+            ChatMessage(role: 'user', content: '', attachments: [pdf]),
+          ],
+        );
+
+        expect(request.messages.single['content'], [
+          {
+            'type': 'input_file',
+            'filename': 'small.pdf',
+            'file_data': 'data:application/pdf;base64,AQID',
+          },
+        ]);
+      },
+    );
 
     test('makes unsupported audio input formats explicit', () async {
       final audio = Attachment(
@@ -399,22 +741,14 @@ void main() {
         fileSize: 3,
       )..base64Data = 'AQID';
 
-      final request = await ResponsesProtocol().buildRequest(
-        history: [
-          ChatMessage(
-            role: 'user',
-            content: '',
-            attachments: [audio],
-          ),
-        ],
+      await expectLater(
+        ResponsesProtocol().buildRequest(
+          history: [
+            ChatMessage(role: 'user', content: '', attachments: [audio]),
+          ],
+        ),
+        throwsFormatException,
       );
-
-      expect(request.messages.single['content'], [
-        {
-          'type': 'input_text',
-          'text': '[Responses 格式暂不支持此音频格式，已跳过: voice.ogg]',
-        },
-      ]);
     });
   });
 }

@@ -199,9 +199,11 @@ class _HomePageState extends ConsumerState<HomePage> {
                 children: AppPage.values.map((page) {
                   final content = _buildPageContent(page);
                   if (page != AppPage.chat) return content;
-                  return ChatTabVisibility(
-                    isVisible: selectedPage == AppPage.chat,
-                    child: content,
+                  return RootRouteVisibility(
+                    child: ChatTabVisibility(
+                      isVisible: selectedPage == AppPage.chat,
+                      child: content,
+                    ),
                   );
                 }).toList(),
               ),

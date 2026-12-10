@@ -859,9 +859,8 @@ class _BackgroundOptimizationPageState
 
   // ── iOS Background Note Card ───────────────────────────────────────────
 
-  /// iOS 后台任务提示卡：
-  /// - iOS 26+ 支持常驻后台（BGContinuedProcessingTask），正向说明；
-  /// - 低于 iOS 26 给出「定期返回 App + 勿在切换器划掉」的提示。
+  /// iOS 后台任务提示卡：只有原生常驻任务载体可用时才显示支持状态；
+  /// 当前没有原生载体，因此显示「定期返回 App + 勿在切换器划掉」提示。
   Widget _buildIosBackgroundNoteCard(ThemeData theme) {
     // Web 上 defaultTargetPlatform 会报告宿主 OS，必须显式排除。
     if (kIsWeb) {

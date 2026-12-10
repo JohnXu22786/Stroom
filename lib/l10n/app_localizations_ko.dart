@@ -2687,13 +2687,56 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get taskFlowCardRetryInfo =>
-      '처음부터 다시 시작하면 파일을 다시 다운로드하고 모델을 다시 호출합니다. 시작할 때 사용한 설정으로 재시도하거나 최신 설정을 직접 선택하세요. 완료된 단계를 재사용하려면 “중단된 단계부터 다시 시작”을 선택하세요.';
+      '처음부터 다시 시작하면 파일을 다시 다운로드하고 모델을 다시 호출합니다. 시작할 때 사용한 설정으로 재시도하거나 최신 설정을 직접 선택하세요. 완료된 단계를 재사용하려면 “이 실행 계속하기”을 선택하세요.';
 
   @override
   String get taskFlowCardRunLatest => '최신 설정으로 실행';
 
   @override
   String get taskFlowCardRetryOriginal => '원래 설정으로 재시도';
+
+  @override
+  String get taskFlowCardContinueExecution => '이 실행 계속하기';
+
+  @override
+  String get taskFlowCardRetryAsNew => '새 실행으로 다시 시도';
+
+  @override
+  String get taskFlowCheckpointTitle => '저장된 체크포인트';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return '마지막으로 성공한 단계: $step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => '시작 입력';
+
+  @override
+  String get taskFlowCheckpointOutput => '저장된 출력';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return '$step의 항목 결과';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return '항목 $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · 사용할 수 없음';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return '저장된 체크포인트 “$name”을(를) 사용할 수 없습니다. 새 실행으로 다시 시도할 수 있습니다.';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => '파일';
 
   @override
   String get taskFlowCardDeleteRecord => '작업 흐름 기록 삭제';
@@ -7979,7 +8022,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      'iOS 26보다 이전 버전은 진행 중인 백그라운드 작업을 지원하지 않습니다. 작업이 실행되는 동안 몇 분마다(약 5~10분, 간격은 iOS에 따라 다름) 앱으로 돌아와 백그라운드 실행 시간을 갱신하고 일시 중지되지 않도록 하세요.';
+      '현재 앱 빌드에서는 진행 중인 백그라운드 작업을 아직 제공하지 않습니다. 작업이 실행되는 동안 몇 분마다(약 5~10분, 간격은 iOS에 따라 다름) 앱으로 돌아와 백그라운드 실행 시간을 갱신하고 일시 중지되지 않도록 하세요.';
 
   @override
   String get backgroundOptimizationIosWarning =>
@@ -16193,13 +16236,56 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get taskFlowCardRetryInfo =>
-      '처음부터 다시 시작하면 파일을 다시 다운로드하고 모델을 다시 호출합니다. 시작할 때 사용한 설정으로 재시도하거나 최신 설정을 직접 선택하세요. 완료된 단계를 재사용하려면 “중단된 단계부터 다시 시작”을 선택하세요.';
+      '처음부터 다시 시작하면 파일을 다시 다운로드하고 모델을 다시 호출합니다. 시작할 때 사용한 설정으로 재시도하거나 최신 설정을 직접 선택하세요. 완료된 단계를 재사용하려면 “이 실행 계속하기”을 선택하세요.';
 
   @override
   String get taskFlowCardRunLatest => '최신 설정으로 실행';
 
   @override
   String get taskFlowCardRetryOriginal => '원래 설정으로 재시도';
+
+  @override
+  String get taskFlowCardContinueExecution => '이 실행 계속하기';
+
+  @override
+  String get taskFlowCardRetryAsNew => '새 실행으로 다시 시도';
+
+  @override
+  String get taskFlowCheckpointTitle => '저장된 체크포인트';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return '마지막으로 성공한 단계: $step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => '시작 입력';
+
+  @override
+  String get taskFlowCheckpointOutput => '저장된 출력';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return '$step의 항목 결과';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return '항목 $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · 사용할 수 없음';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return '저장된 체크포인트 “$name”을(를) 사용할 수 없습니다. 새 실행으로 다시 시도할 수 있습니다.';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => '파일';
 
   @override
   String get taskFlowCardDeleteRecord => '작업 흐름 기록 삭제';
@@ -21485,7 +21571,7 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      'iOS 26보다 이전 버전은 진행 중인 백그라운드 작업을 지원하지 않습니다. 작업이 실행되는 동안 몇 분마다(약 5~10분, 간격은 iOS에 따라 다름) 앱으로 돌아와 백그라운드 실행 시간을 갱신하고 일시 중지되지 않도록 하세요.';
+      '현재 앱 빌드에서는 진행 중인 백그라운드 작업을 아직 제공하지 않습니다. 작업이 실행되는 동안 몇 분마다(약 5~10분, 간격은 iOS에 따라 다름) 앱으로 돌아와 백그라운드 실행 시간을 갱신하고 일시 중지되지 않도록 하세요.';
 
   @override
   String get backgroundOptimizationIosWarning =>

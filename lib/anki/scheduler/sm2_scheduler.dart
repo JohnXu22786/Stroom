@@ -14,7 +14,10 @@ import '../models/card.dart';
 /// - Ease factor is stored as integer (2500 = 250%)
 /// - Minimum ease factor is 130% (1300)
 class SM2Scheduler {
-  /// Learning steps in minutes (default: 1 min, 10 min)
+  /// Learning steps in minutes (default: 1 min, 10 min).
+  ///
+  /// An empty list uses a single 1-minute step so learning and relearning
+  /// paths always have a valid step to schedule.
   final List<int> learningSteps;
 
   /// Graduating interval (days) - first interval after graduating from learning
@@ -39,12 +42,14 @@ class SM2Scheduler {
   static const int maxInterval = 36500;
 
   SM2Scheduler({
-    this.learningSteps = const [1, 10],
+    List<int> learningSteps = const [1, 10],
     this.graduatingInterval = 1,
     this.easyInterval = 4,
     this.hardMultiplier = 1.2,
     this.lapseIntervalMultiplier = 0.0,
-  });
+  }) : learningSteps = List<int>.unmodifiable(
+          learningSteps.isEmpty ? const [1] : learningSteps,
+        );
 
   /// Computes the next review interval for a review card.
   ///

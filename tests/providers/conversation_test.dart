@@ -94,6 +94,74 @@ void main() {
         expect(prefs.getString('assistants'), originalJson);
       },
     );
+
+    test('repairs legacy chat when saved assistant data is malformed',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        localePreferenceKey: 'en_US',
+        'assistants': '{malformed json',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final conversation = Conversation(title: 'Legacy conversation');
+
+      final changed = await assignNullAssistantConversations(
+        prefs,
+        [conversation],
+      );
+
+      expect(changed, isTrue);
+      expect(conversation.assistantId, isNotNull);
+      expect(prefs.getString('assistants_corrupt_backup'), '{malformed json');
+      final assistants = jsonDecode(prefs.getString('assistants')!) as List;
+      expect(assistants, hasLength(1));
+      expect(assistants.single['id'], conversation.assistantId);
+    });
+
+    test('backs up saved assistant rows when none can be loaded', () async {
+      final originalJson = jsonEncode([
+        {'id': 'broken-assistant', 'remoteExtensions': 'not a map'},
+      ]);
+      SharedPreferences.setMockInitialValues({
+        localePreferenceKey: 'en_US',
+        'assistants': originalJson,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final conversation = Conversation(title: 'Legacy conversation');
+
+      final changed = await assignNullAssistantConversations(
+        prefs,
+        [conversation],
+      );
+
+      expect(changed, isTrue);
+      expect(conversation.assistantId, isNotNull);
+      expect(prefs.getString('assistants_corrupt_backup'), originalJson);
+    });
+
+    test('skips malformed assistant rows when binding legacy chat', () async {
+      final stored = Assistant(
+        id: 'stored-assistant',
+        name: 'Saved assistant',
+        prompt: 'Edited prompt',
+      );
+      SharedPreferences.setMockInitialValues({
+        localePreferenceKey: 'en_US',
+        'assistants': jsonEncode([
+          {'name': 'Missing id'},
+          stored.toMap(),
+        ]),
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final conversation = Conversation(title: 'Legacy conversation');
+
+      final changed = await assignNullAssistantConversations(
+        prefs,
+        [conversation],
+      );
+
+      expect(changed, isTrue);
+      expect(conversation.assistantId, stored.id);
+    });
   });
 
   conversationGroup1();

@@ -129,6 +129,13 @@ jobs:
               lib/services/data_integrity_json_parser_web.dart)
                 test_f="tests/startup/startup_check_service_web.dart"
                 ;;
+              lib/services/assistant_catalog_transport.dart|\
+              lib/services/assistant_catalog_transport_io.dart|\
+              lib/services/assistant_catalog_transport_stub.dart|\
+              lib/services/assistant_catalog_transport_types.dart|\
+              lib/services/assistant_catalog_transport_web.dart)
+                test_f="tests/services/assistant_catalog_service_test.dart"
+                ;;
               lib/utils/audio_playback_stub.dart)
                 test_f="tests/utils/audio_source_uri_test.dart"
                 ;;
@@ -279,6 +286,48 @@ jobs:
         run: gradle -p android/keep_alive_schedule test
       - name: Test SAF log append module
         run: gradle -p android/saf_log_content test
+      - name: Test Android service lifecycle
+        shell: bash
+        run: |
+          set -o pipefail
+          log_file="$(mktemp)"
+          if gradle -p android :flutter_background_service_android:testDebugUnitTest --tests '*BootReceiverWakeLockTest' --tests '*WatchdogReceiverTest' --stacktrace --info --console=plain 2>&1 | tee "$log_file"; then
+            exit 0
+          else
+            status=$?
+            python3 - "$log_file" "$status" <<'PY'
+          import html
+          import os
+          import pathlib
+          import re
+          import sys
+
+          lines = pathlib.Path(sys.argv[1]).read_text(errors="replace").splitlines()
+          summary = "\n".join(lines[-150:])
+          if len(summary) > 6000:
+              summary = summary[:2000] + "\n...[middle omitted]...\n" + summary[-4000:]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write(f"### Android service lifecycle tests failed (exit {sys.argv[2]})\n\n")
+              f.write("<pre>" + html.escape(summary) + "</pre>\n")
+          matches = [i for i, line in enumerate(lines) if re.search(r"\bFAILED\b|error:|What went wrong|There were failing tests|AssertionError|Execution failed|FAILURE:", line, re.IGNORECASE)]
+          if matches:
+              if len(matches) > 12:
+                  matches = matches[:6] + matches[-6:]
+              excerpt = []
+              for i in matches:
+                  excerpt.extend(lines[max(0, i - 2):min(len(lines), i + 4)])
+              lines = list(dict.fromkeys(excerpt))
+          else:
+              lines = lines[-150:]
+          message = "\n".join(lines)
+          if len(message) > 6000:
+              message = message[:2000] + "\n...[middle omitted]...\n" + message[-4000:]
+          message = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print("::error title=Android service lifecycle failure detail::" + message)
+          PY
+            echo "::error title=Android service lifecycle tests failed::Gradle exited with status $status; see the step summary for the failure output."
+            exit "$status"
+          fi
 
   # ── Functional test suites ────────────────────────────────────────────────
   test:
@@ -321,12 +370,21 @@ jobs:
         run: node --test tests/web/manifest_locale_test.cjs
       - uses: browser-actions/setup-chrome@v1
         id: setup-chrome
-        if: matrix.suite == 'application-shared' || matrix.suite == 'chat-ai-ui' || matrix.suite == 'built-in-components'
+        if: matrix.suite == 'application-shared' || matrix.suite == 'chat-ai-ui' || matrix.suite == 'built-in-components' || matrix.suite == 'chat-taskflow-core' || matrix.suite == 'component-integrations'
       - name: Expose test fixtures to Flutter Web's test server
-        if: matrix.suite == 'application-shared' || matrix.suite == 'chat-ai-ui' || matrix.suite == 'built-in-components'
+        if: matrix.suite == 'application-shared' || matrix.suite == 'chat-ai-ui' || matrix.suite == 'built-in-components' || matrix.suite == 'chat-taskflow-core' || matrix.suite == 'component-integrations'
         run: ln -s tests test
       - name: Run ${{ matrix.label }} tests
+        if: matrix.suite != 'chat-taskflow-core'
         run: python3 tools/ci/run_flutter_test_suite.py "${{ matrix.suite }}"
+      - name: Run Chat Core tests
+        if: matrix.suite == 'chat-taskflow-core'
+        timeout-minutes: 45
+        run: python3 tools/ci/run_flutter_test_suite.py chat-ai-core
+      - name: Run TaskFlow Core tests
+        if: matrix.suite == 'chat-taskflow-core'
+        timeout-minutes: 45
+        run: python3 tools/ci/run_flutter_test_suite.py tasks-workflow
       - name: Run userscript web HTTP adapter regressions in Chrome
         if: matrix.suite == 'component-integrations'
         run: flutter test --reporter expanded --platform chrome test/services/userscript_http_web_test.dart
@@ -335,6 +393,11 @@ jobs:
       - name: Run Web MCP SSE connection regressions in Chrome
         if: matrix.suite == 'chat-taskflow-core'
         run: flutter test --reporter expanded --platform chrome test/services/sse_client_web_connect_test.dart
+        env:
+          CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
+      - name: Run TaskFlow scheduler defaults in Chrome
+        if: matrix.suite == 'chat-taskflow-core'
+        run: flutter test --reporter expanded --platform chrome test/task_flow/task_flow_scheduler_web_test.dart
         env:
           CHROME_EXECUTABLE: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Run Mermaid preview web controls regression

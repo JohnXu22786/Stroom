@@ -61,6 +61,11 @@ class ImageCompressionResult {
 /// 50 档仅在 60 档仍超阈值时触发（如噪声较大的高像素照片）。
 const List<int> _jpegQualitySteps = [90, 75, 60, 50];
 
+/// Bounds decoded RGBA pixels, including animated frames. High-resolution JPEGs
+/// are decoded at 1/2, 1/4, or 1/8 scale to stay under this budget; formats
+/// without a bounded decoder are rejected above it.
+const int _maxDecodedImagePixels = 12 * 1000 * 1000;
+
 /// 将 [input] 压缩到不超过 [maxBytes]。
 ///
 /// - 输入未超限 → [ImageCompressionResult.decodable]=true, compressed=null
@@ -93,7 +98,36 @@ Future<ImageCompressionResult> compressImageForSend(
 ImageCompressionResult _compressSync(Uint8List input, int maxBytes) {
   img.Image? decoded;
   try {
-    decoded = img.decodeImage(input);
+    final decoder = img.findDecoderForData(input);
+    final info = decoder?.startDecode(input);
+    if (decoder == null || info == null) {
+      return const ImageCompressionResult(decodable: false);
+    }
+    final frameCount = info.numFrames < 1 ? 1 : info.numFrames;
+    final pixelCount = info.width * info.height * frameCount;
+    if (pixelCount > _maxDecodedImagePixels) {
+      if (decoder is! img.JpegDecoder) {
+        return const ImageCompressionResult(decodable: false);
+      }
+      var scale = 1;
+      for (final candidate in const [2, 4, 8]) {
+        final scaledWidth = (info.width + candidate - 1) ~/ candidate;
+        final scaledHeight = (info.height + candidate - 1) ~/ candidate;
+        if (scaledWidth * scaledHeight <= _maxDecodedImagePixels) {
+          scale = candidate;
+          break;
+        }
+        scale = candidate;
+      }
+      if (((info.width + scale - 1) ~/ scale) *
+              ((info.height + scale - 1) ~/ scale) >
+          _maxDecodedImagePixels) {
+        return const ImageCompressionResult(decodable: false);
+      }
+      decoded = img.JpegDecoder(scale: scale, maxPixels: 0).decode(input);
+    } else {
+      decoded = decoder.decode(input);
+    }
   } catch (_) {
     decoded = null;
   }

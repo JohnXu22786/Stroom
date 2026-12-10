@@ -296,6 +296,80 @@ class ColDao {
       _decks.values.toList()..sort((a, b) => a.name.compareTo(b.name));
   Deck? getDeck(int id) => _decks[id];
 
+  /// Daily limits from the deck's assigned deck configuration.
+  Future<({int newCards, int reviews})> dailyLimits(int did) async {
+    await load();
+    final deck = _decks[did];
+    final configId = deck?.normalInfo?.configId ?? 1;
+    final rows = await _db.query(
+      'deck_config',
+      columns: ['config'],
+      where: 'id = ?',
+      whereArgs: [configId],
+      limit: 1,
+    );
+    var newCards = 20;
+    var reviews = 200;
+    if (rows.isNotEmpty) {
+      final config = jsonDecode(rows.first['config'] as String);
+      if (config is Map) {
+        final newConfig = config['new'];
+        final reviewConfig = config['rev'];
+        if (newConfig is Map && newConfig['perDay'] is int) {
+          newCards = newConfig['perDay'] as int;
+        }
+        if (reviewConfig is Map && reviewConfig['perDay'] is int) {
+          reviews = reviewConfig['perDay'] as int;
+        }
+      }
+    }
+    return (
+      newCards: deck?.normalInfo?.newLimit ?? newCards,
+      reviews: deck?.normalInfo?.reviewLimit ?? reviews,
+    );
+  }
+
+  int newStudiedToday(int did, int today) {
+    final common = _decks[did]?.common;
+    return common == null || common.lastDayNewStudied != today
+        ? 0
+        : common.newStudied;
+  }
+
+  int reviewStudiedToday(int did, int today) {
+    final common = _decks[did]?.common;
+    return common == null || common.lastDayReviewStudied != today
+        ? 0
+        : common.reviewStudied;
+  }
+
+  /// Records a card count and rolls all daily study stats forward when needed.
+  void recordDailyStudy(
+    int did,
+    int today, {
+    bool newCard = false,
+    bool reviewCard = false,
+    bool learningCard = false,
+  }) {
+    final common = _decks[did]?.common;
+    if (common == null) return;
+    if (newCard) {
+      if (common.lastDayNewStudied != today) common.newStudied = 0;
+      common.lastDayNewStudied = today;
+      common.newStudied++;
+    }
+    if (reviewCard) {
+      if (common.lastDayReviewStudied != today) common.reviewStudied = 0;
+      common.lastDayReviewStudied = today;
+      common.reviewStudied++;
+    }
+    if (learningCard) {
+      if (common.lastDayStudied != today) common.learningStudied = 0;
+      common.lastDayStudied = today;
+      common.learningStudied++;
+    }
+  }
+
   Deck addDeck(String name, {String desc = ''}) {
     final existing = _decks.values.where((d) => d.name == name).toList();
     if (existing.isNotEmpty) return existing.first;

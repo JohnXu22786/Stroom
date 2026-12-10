@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/providers/conversation_provider.dart';
@@ -474,6 +476,37 @@ void main() {
 
       final conv = Conversation.fromMap(map);
       expect(conv.sortOrder, 0);
+    });
+
+    test('defaults non-finite numeric metadata without dropping conversation',
+        () {
+      final map = jsonDecode('''
+        {
+          "id": "conv-non-finite-metadata",
+          "title": "Survives malformed metadata",
+          "messages": [],
+          "sortOrder": 1e999,
+          "lastInputTokens": -1e999,
+          "lastOutputTokens": 1e999
+        }
+      ''') as Map<String, dynamic>;
+
+      final conv = Conversation.fromMap(map);
+
+      expect(conv.id, 'conv-non-finite-metadata');
+      expect(conv.title, 'Survives malformed metadata');
+      expect(conv.sortOrder, 0);
+      expect(conv.lastInputTokens, isNull);
+      expect(conv.lastOutputTokens, isNull);
+
+      final finiteMetadata = Conversation.fromMap({
+        'sortOrder': 3.5,
+        'lastInputTokens': 12.8,
+        'lastOutputTokens': 4.2,
+      });
+      expect(finiteMetadata.sortOrder, 3);
+      expect(finiteMetadata.lastInputTokens, 12);
+      expect(finiteMetadata.lastOutputTokens, 4);
     });
 
     test('handles corrupt enabledMcpToolNames gracefully', () {

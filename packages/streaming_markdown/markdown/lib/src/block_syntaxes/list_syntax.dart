@@ -100,7 +100,6 @@ abstract class ListSyntax extends BlockSyntax {
           return '';
         });
       } else {
-        taskListItemState = null;
         return text;
       }
     }
@@ -118,6 +117,7 @@ abstract class ListSyntax extends BlockSyntax {
     int? startNumber;
 
     int? blankLines;
+    var taskListItemContentStarted = false;
 
     while (!parser.isDone) {
       final currentIndent = parser.current.content.indentation() +
@@ -140,12 +140,13 @@ abstract class ListSyntax extends BlockSyntax {
 
         childLines.add(
           Line(
-            blankLines == null
+            blankLines == null || taskListItemContentStarted
                 ? indentedLine.text
                 : parseTaskListItem(indentedLine.text),
             tabRemaining: indentedLine.tabRemaining,
           ),
         );
+        taskListItemContentStarted = true;
       } else if (tryMatch(hrPattern)) {
         // Horizontal rule takes precedence to a new list item.
         break;
@@ -213,6 +214,7 @@ abstract class ListSyntax extends BlockSyntax {
         }
 
         taskListItemState = null;
+        taskListItemContentStarted = !isBlank;
         var content = contentBlockStart != null && !isBlank
             ? parseTaskListItem(textParser.substring(contentBlockStart))
             : '';

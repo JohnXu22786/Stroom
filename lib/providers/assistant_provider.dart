@@ -1,4 +1,7 @@
 import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -7,6 +10,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_localizations.dart';
 import '../models/assistant.dart';
 import 'locale_provider.dart';
+import '../services/assistant_catalog_service.dart';
+import '../services/assistant_update_service.dart';
+import '../services/bundled_official_assistant_catalog.dart';
 
 // ============================================================================
 // Provider: selected assistant ID for the current session
@@ -124,7 +130,6 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
               mayCreateDefault = false;
             } else if (assistants.isNotEmpty) {
               await _persist();
-              return;
             }
           }
         }
@@ -140,13 +145,121 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         ),
       );
     }
+    await syncBundledOfficialAssistants();
     // NOTE: Old conversation migration (null assistantId → default assistant)
     // is handled inside ConversationsNotifier._load() to avoid race conditions
     // between the two providers. See conversation_provider.dart.
   }
 
+  Future<void> syncBundledOfficialAssistants({
+    Future<List<BundledOfficialAssistant>> Function()? catalogLoader,
+  }) async {
+    try {
+      final bundled =
+          await (catalogLoader ?? loadBundledOfficialAssistantCatalog)();
+      final next = List<Assistant>.of(state);
+      for (final item in bundled) {
+        final index = next.indexWhere(
+          (assistant) =>
+              (assistant.official &&
+                  assistant.officialCatalogId == item.catalogId) ||
+              (assistant.remoteCatalogUrl == kDefaultAssistantCatalogUrl &&
+                  assistant.remoteAssistantId == item.catalogId),
+        );
+        if (index < 0) {
+          next.add(item.assistant);
+          continue;
+        }
+        final existing = next[index];
+        final newer = existing.remoteVersion != null &&
+            item.assistant.remoteVersion != null &&
+            AssistantUpdateService.compareVersions(
+                  existing.remoteVersion!,
+                  item.assistant.remoteVersion!,
+                ) ==
+                -1;
+        final trustedBaseline = existing.remotePromptFingerprint != null;
+        final edited = trustedBaseline &&
+            existing.remotePromptFingerprint !=
+                sha256.convert(utf8.encode(existing.prompt)).toString();
+        final suppressesCandidate =
+            AssistantUpdateService.isOfficialVersionSuppressed(
+          existing.suppressedOfficialVersion,
+          item.assistant.remoteVersion!,
+        );
+        final requiresSecurityReview =
+            newer && existing.remoteSecurityReview && !suppressesCandidate;
+        final changed = newer &&
+            trustedBaseline &&
+            !edited &&
+            !suppressesCandidate &&
+            !requiresSecurityReview;
+        final pendingConfirmation = !suppressesCandidate &&
+            (requiresSecurityReview ||
+                AssistantUpdateService.requiresOfficialUpdateConfirmation(
+                  currentVersion: existing.remoteVersion,
+                  candidateVersion: item.assistant.remoteVersion!,
+                  promptChanged: existing.prompt != item.assistant.prompt,
+                  hasTrustedBaseline: trustedBaseline,
+                  promptEdited: edited,
+                ));
+        next[index] = existing.copyWith(
+          name: changed ? item.assistant.name : existing.name,
+          prompt: changed ? item.assistant.prompt : existing.prompt,
+          description:
+              changed ? item.assistant.description : existing.description,
+          emoji: changed ? item.assistant.emoji : existing.emoji,
+          official: true,
+          officialCatalogId: item.catalogId,
+          remoteVersion:
+              changed ? item.assistant.remoteVersion : existing.remoteVersion,
+          remoteSha256:
+              changed ? item.assistant.remoteSha256 : existing.remoteSha256,
+          remotePromptFingerprint: changed
+              ? item.assistant.remotePromptFingerprint
+              : existing.remotePromptFingerprint,
+          previousPrompt: changed ? existing.prompt : existing.previousPrompt,
+          previousRemoteVersion:
+              changed ? existing.remoteVersion : existing.previousRemoteVersion,
+          previousRemotePromptFingerprint: changed
+              ? existing.remotePromptFingerprint
+              : existing.previousRemotePromptFingerprint,
+          previousRemoteSha256:
+              changed ? existing.remoteSha256 : existing.previousRemoteSha256,
+          previousRemoteName:
+              changed ? existing.name : existing.previousRemoteName,
+          previousRemoteDescription: changed
+              ? existing.description
+              : existing.previousRemoteDescription,
+          previousRemoteEmoji:
+              changed ? existing.emoji : existing.previousRemoteEmoji,
+          pendingOfficialPrompt:
+              pendingConfirmation ? item.assistant.prompt : null,
+          pendingOfficialVersion:
+              pendingConfirmation ? item.assistant.remoteVersion : null,
+          pendingOfficialName: pendingConfirmation ? item.assistant.name : null,
+          pendingOfficialDescription:
+              pendingConfirmation ? item.assistant.description : null,
+          pendingOfficialEmoji:
+              pendingConfirmation ? item.assistant.emoji : null,
+          pendingOfficialSha256:
+              pendingConfirmation ? item.assistant.remoteSha256 : null,
+          clearOfficialRollbackSuppression: changed || pendingConfirmation,
+          clearPendingOfficialUpdate: !pendingConfirmation,
+        );
+      }
+      final priorState = state;
+      state = next;
+      if (!await _persist()) state = priorState;
+    } catch (e) {
+      debugPrint('Bundled official assistant catalog unavailable: $e');
+    }
+  }
+
   Future<bool> _backupCorruptAssistantData(
-      SharedPreferences prefs, String corruptJson) async {
+    SharedPreferences prefs,
+    String corruptJson,
+  ) async {
     try {
       final backupKey =
           'assistants_corrupt_${DateTime.now().microsecondsSinceEpoch}';
@@ -160,12 +273,13 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
     }
   }
 
-  Future<void> _persist() async {
+  Future<bool> _persist() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('assistants', toJson());
+      return await prefs.setString('assistants', toJson());
     } catch (e) {
       debugPrint('Failed to persist assistants: $e');
+      return false;
     }
   }
 
@@ -215,9 +329,12 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
     String? remoteVersion,
     String? remoteFormat,
     String? remoteSha256,
+    String? remotePromptFingerprint,
     String? remoteUpdatePolicy,
     bool remoteSecurityReview = false,
     Map<String, dynamic>? remoteExtensions,
+    bool official = false,
+    String? officialCatalogId,
   }) {
     final assistant = Assistant(
       name: name,
@@ -236,9 +353,15 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
       remoteVersion: remoteVersion,
       remoteFormat: remoteFormat,
       remoteSha256: remoteSha256,
+      remotePromptFingerprint: remotePromptFingerprint ??
+          (remoteAssistantId == null
+              ? null
+              : sha256.convert(utf8.encode(prompt)).toString()),
       remoteUpdatePolicy: remoteUpdatePolicy,
       remoteSecurityReview: remoteSecurityReview,
       remoteExtensions: remoteExtensions,
+      official: official,
+      officialCatalogId: officialCatalogId,
     );
     state = [...state, assistant];
     _persist();
@@ -247,7 +370,7 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
 
   /// Applies a validated remote definition while preserving the local UUID
   /// and user-owned update/review preferences.
-  void updateRemoteAssistant({
+  Future<bool> updateRemoteAssistant({
     required String localId,
     required Assistant replacement,
     required String remoteVersion,
@@ -255,7 +378,133 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
     required String remoteFormat,
     required String remoteSha256,
     Map<String, dynamic>? remoteExtensions,
-  }) {
+  }) async {
+    final priorState = state;
+    state = state.map((assistant) {
+      if (assistant.id != localId) return assistant;
+      return assistant.copyWith(
+        prompt: replacement.prompt,
+        remoteVersion: remoteVersion,
+        remoteFileUrl: remoteFileUrl,
+        remoteFormat: remoteFormat,
+        remoteSha256: remoteSha256,
+        previousPrompt: assistant.prompt,
+        previousRemoteVersion: assistant.remoteVersion,
+        previousRemotePromptFingerprint: assistant.remotePromptFingerprint,
+        previousRemoteSha256: assistant.remoteSha256,
+        previousRemoteFileUrl: assistant.remoteFileUrl,
+        previousRemoteFormat: assistant.remoteFormat,
+        previousRemoteName: assistant.name,
+        previousRemoteDescription: assistant.description,
+        previousRemoteEmoji: assistant.emoji,
+        previousRemoteExtensions: assistant.remoteExtensions,
+        clearPreviousRemoteExtensions: assistant.remoteExtensions == null,
+        remotePromptFingerprint:
+            sha256.convert(utf8.encode(replacement.prompt)).toString(),
+        remoteExtensions: remoteExtensions,
+        clearRemoteExtensions: remoteExtensions == null,
+      );
+    }).toList();
+    final saved = await _persist();
+    if (!saved) state = priorState;
+    return saved;
+  }
+
+  Future<bool> restoreRemoteAssistant(String localId) async {
+    final priorState = state;
+    state = state.map((assistant) {
+      if (assistant.id != localId || assistant.previousPrompt == null) {
+        return assistant;
+      }
+      return assistant.copyWith(
+        prompt: assistant.previousPrompt,
+        name: assistant.previousRemoteName,
+        description: assistant.previousRemoteDescription,
+        emoji: assistant.previousRemoteEmoji,
+        remoteVersion: assistant.previousRemoteVersion,
+        remoteSha256: assistant.previousRemoteSha256,
+        clearRemoteSha256: assistant.previousRemoteSha256 == null,
+        remoteFileUrl: assistant.previousRemoteFileUrl,
+        clearRemoteFileUrl: assistant.previousRemoteFileUrl == null,
+        remoteFormat: assistant.previousRemoteFormat,
+        clearRemoteFormat: assistant.previousRemoteFormat == null,
+        clearRemoteVersion: assistant.previousRemoteVersion == null,
+        remotePromptFingerprint: assistant.previousRemotePromptFingerprint,
+        clearRemotePromptFingerprint:
+            assistant.previousRemotePromptFingerprint == null,
+        previousPrompt: assistant.prompt,
+        previousRemoteVersion: assistant.remoteVersion,
+        previousRemotePromptFingerprint: assistant.remotePromptFingerprint,
+        previousRemoteSha256: assistant.remoteSha256,
+        previousRemoteFileUrl: assistant.remoteFileUrl,
+        previousRemoteFormat: assistant.remoteFormat,
+        previousRemoteName: assistant.name,
+        previousRemoteDescription: assistant.description,
+        previousRemoteEmoji: assistant.emoji,
+        previousRemoteExtensions: assistant.remoteExtensions,
+        clearPreviousRemoteExtensions: assistant.remoteExtensions == null,
+        remoteExtensions: assistant.previousRemoteExtensions,
+        clearRemoteExtensions: assistant.previousRemoteExtensions == null,
+        suppressedOfficialVersion: assistant.official
+            ? assistant.remoteVersion
+            : assistant.suppressedOfficialVersion,
+      );
+    }).toList();
+    final saved = await _persist();
+    if (!saved) state = priorState;
+    return saved;
+  }
+
+  Future<bool> applyPendingOfficialUpdate(String localId) async {
+    final priorState = state;
+    state = state.map((assistant) {
+      final prompt = assistant.pendingOfficialPrompt;
+      final version = assistant.pendingOfficialVersion;
+      final digest = assistant.pendingOfficialSha256;
+      if (assistant.id != localId || prompt == null || version == null) {
+        return assistant;
+      }
+      return assistant.copyWith(
+        name: assistant.pendingOfficialName,
+        description: assistant.pendingOfficialDescription,
+        emoji: assistant.pendingOfficialEmoji,
+        prompt: prompt,
+        previousPrompt: assistant.prompt,
+        previousRemoteVersion: assistant.remoteVersion,
+        previousRemotePromptFingerprint: assistant.remotePromptFingerprint,
+        previousRemoteSha256: assistant.remoteSha256,
+        previousRemoteFileUrl: assistant.remoteFileUrl,
+        previousRemoteFormat: assistant.remoteFormat,
+        previousRemoteName: assistant.name,
+        previousRemoteDescription: assistant.description,
+        previousRemoteEmoji: assistant.emoji,
+        previousRemoteExtensions: assistant.remoteExtensions,
+        clearPreviousRemoteExtensions: assistant.remoteExtensions == null,
+        remoteVersion: version,
+        remoteSha256: digest,
+        clearRemoteSha256: digest == null,
+        remotePromptFingerprint: sha256.convert(utf8.encode(prompt)).toString(),
+        clearPendingOfficialUpdate: true,
+        clearOfficialRollbackSuppression: true,
+      );
+    }).toList();
+    final saved = await _persist();
+    if (!saved) state = priorState;
+    return saved;
+  }
+
+  /// Refreshes content from an explicitly reimported source while retaining
+  /// the local UUID, settings, model/provider defaults, and tool defaults.
+  Future<bool> refreshRemoteAssistantSource({
+    required String localId,
+    required Assistant replacement,
+    required String remoteVersion,
+    required String remoteFileUrl,
+    required String remoteFormat,
+    required String remoteSha256,
+    Map<String, dynamic>? remoteExtensions,
+  }) async {
+    final priorState = state;
     state = state.map((assistant) {
       if (assistant.id != localId) return assistant;
       return assistant.copyWith(
@@ -263,23 +512,30 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
         prompt: replacement.prompt,
         emoji: replacement.emoji,
         description: replacement.description,
-        settings: replacement.settings,
-        defaultModelName: replacement.defaultModelName,
-        clearDefaultModelName: replacement.defaultModelName == null,
-        defaultModelId: replacement.defaultModelId,
-        clearDefaultModelId: replacement.defaultModelId == null,
-        defaultProviderName: replacement.defaultProviderName,
-        clearDefaultProviderName: replacement.defaultProviderName == null,
-        defaultToolNames: replacement.defaultToolNames,
-        clearDefaultToolNames: replacement.defaultToolNames == null,
         remoteVersion: remoteVersion,
         remoteFileUrl: remoteFileUrl,
         remoteFormat: remoteFormat,
         remoteSha256: remoteSha256,
+        previousPrompt: assistant.prompt,
+        previousRemoteVersion: assistant.remoteVersion,
+        previousRemotePromptFingerprint: assistant.remotePromptFingerprint,
+        previousRemoteSha256: assistant.remoteSha256,
+        previousRemoteFileUrl: assistant.remoteFileUrl,
+        previousRemoteFormat: assistant.remoteFormat,
+        previousRemoteName: assistant.name,
+        previousRemoteDescription: assistant.description,
+        previousRemoteEmoji: assistant.emoji,
+        previousRemoteExtensions: assistant.remoteExtensions,
+        clearPreviousRemoteExtensions: assistant.remoteExtensions == null,
+        remotePromptFingerprint:
+            sha256.convert(utf8.encode(replacement.prompt)).toString(),
         remoteExtensions: remoteExtensions,
+        clearRemoteExtensions: remoteExtensions == null,
       );
     }).toList();
-    _persist();
+    final saved = await _persist();
+    if (!saved) state = priorState;
+    return saved;
   }
 
   /// Updates fields of an existing assistant.
@@ -414,6 +670,35 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
             : defaultToolNames != null
                 ? Set<String>.from(defaultToolNames)
                 : a.defaultToolNames,
+        official: a.official,
+        officialCatalogId: a.officialCatalogId,
+        remoteCatalogUrl: a.remoteCatalogUrl,
+        remoteFileUrl: a.remoteFileUrl,
+        remoteAssistantId: a.remoteAssistantId,
+        remoteVersion: a.remoteVersion,
+        remoteFormat: a.remoteFormat,
+        remoteSha256: a.remoteSha256,
+        remotePromptFingerprint: a.remotePromptFingerprint,
+        previousPrompt: a.previousPrompt,
+        previousRemoteVersion: a.previousRemoteVersion,
+        previousRemotePromptFingerprint: a.previousRemotePromptFingerprint,
+        previousRemoteSha256: a.previousRemoteSha256,
+        previousRemoteFileUrl: a.previousRemoteFileUrl,
+        previousRemoteFormat: a.previousRemoteFormat,
+        previousRemoteName: a.previousRemoteName,
+        previousRemoteDescription: a.previousRemoteDescription,
+        previousRemoteEmoji: a.previousRemoteEmoji,
+        previousRemoteExtensions: a.previousRemoteExtensions,
+        pendingOfficialPrompt: a.pendingOfficialPrompt,
+        pendingOfficialVersion: a.pendingOfficialVersion,
+        pendingOfficialName: a.pendingOfficialName,
+        pendingOfficialDescription: a.pendingOfficialDescription,
+        pendingOfficialEmoji: a.pendingOfficialEmoji,
+        pendingOfficialSha256: a.pendingOfficialSha256,
+        suppressedOfficialVersion: a.suppressedOfficialVersion,
+        remoteUpdatePolicy: a.remoteUpdatePolicy,
+        remoteSecurityReview: a.remoteSecurityReview,
+        remoteExtensions: a.remoteExtensions,
         createdAt: a.createdAt,
         updatedAt: DateTime.now(),
       );
@@ -423,6 +708,9 @@ class AssistantsNotifier extends StateNotifier<List<Assistant>> {
 
   /// Deletes an assistant by [id].
   void deleteAssistant(String id) {
+    if (state.any((assistant) => assistant.id == id && assistant.official)) {
+      return;
+    }
     state = state.where((a) => a.id != id).toList();
     _persist();
   }

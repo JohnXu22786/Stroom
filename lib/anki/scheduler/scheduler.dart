@@ -17,6 +17,10 @@ class AnkiScheduler {
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     await col.load();
     final today = col.dayOrdinalAt(now);
+    final limits = await col.dailyLimits(did);
+    final hasReviewCapacity =
+        col.reviewStudiedToday(did, today) < limits.reviews;
+    final hasNewCapacity = col.newStudiedToday(did, today) < limits.newCards;
 
     // 1. Learning cards (time-sensitive)
     final learn = await cards.listByQueue(did, 1);
@@ -29,14 +33,18 @@ class AnkiScheduler {
     }
 
     // 2. Review cards
-    final review = await cards.listByQueue(did, 2);
-    for (final c in review) {
-      if (c.isDue(now, dayOrdinal: today)) return c;
+    if (hasReviewCapacity) {
+      final review = await cards.listByQueue(did, 2);
+      for (final c in review) {
+        if (c.isDue(now, dayOrdinal: today)) return c;
+      }
     }
 
     // 3. New cards
-    final newCards = await cards.listByQueue(did, 0);
-    if (newCards.isNotEmpty) return newCards.first;
+    if (hasNewCapacity) {
+      final newCards = await cards.listByQueue(did, 0);
+      if (newCards.isNotEmpty) return newCards.first;
+    }
 
     return null;
   }
@@ -63,6 +71,24 @@ class AnkiScheduler {
       CardType.review => RevlogReviewKind.review,
     };
     final lastIvl = card.interval;
+    final wasNew = card.queue.value == 0;
+    final wasReview = card.queue.value == 2;
+    final wasLearning = card.queue.value == 1 || card.queue.value == 3;
+    final deck = col.getDeck(card.deck_id);
+    final priorDailyStats = deck == null
+        ? null
+        : (
+            deck.common.lastDayStudied,
+            deck.common.lastDayNewStudied,
+            deck.common.lastDayReviewStudied,
+            deck.common.newStudied,
+            deck.common.reviewStudied,
+            deck.common.learningStudied,
+            deck.common.millisecondsStudied,
+            deck.mtimeSecs,
+            deck.usn,
+            col.modified,
+          );
 
     switch (card.queue.value) {
       case 0: // new
@@ -98,11 +124,12 @@ class AnkiScheduler {
     }
 
     card.mtime = nowSec;
-    await col.transaction((txn) async {
-      await cards.update(card, executor: txn);
+    try {
+      await col.transaction((txn) async {
+        await cards.update(card, executor: txn);
 
-      // Log the review with the card update in the same transaction.
-      await col.revlog.insert(
+        // Log the review with the card update in the same transaction.
+        await col.revlog.insert(
           RevlogEntry(
             cid: cid,
             button_chosen: rating,
@@ -112,10 +139,35 @@ class AnkiScheduler {
             taken_millis: reviewDuration,
             review_kind: reviewKind,
           ),
-          executor: txn);
+          executor: txn,
+        );
 
-      await col.save(executor: txn);
-    });
+        col.recordDailyStudy(
+          card.deck_id,
+          today,
+          newCard: wasNew,
+          reviewCard: wasReview,
+          learningCard: wasLearning,
+        );
+        await col.save(executor: txn);
+      });
+    } catch (_) {
+      if (deck != null && priorDailyStats != null) {
+        deck.common
+          ..lastDayStudied = priorDailyStats.$1
+          ..lastDayNewStudied = priorDailyStats.$2
+          ..lastDayReviewStudied = priorDailyStats.$3
+          ..newStudied = priorDailyStats.$4
+          ..reviewStudied = priorDailyStats.$5
+          ..learningStudied = priorDailyStats.$6
+          ..millisecondsStudied = priorDailyStats.$7;
+        deck
+          ..mtimeSecs = priorDailyStats.$8
+          ..usn = priorDailyStats.$9;
+        col.modified = priorDailyStats.$10;
+      }
+      rethrow;
+    }
   }
 
   Future<int> countDue(ColDao col, CardDao cardDao, int did) async {

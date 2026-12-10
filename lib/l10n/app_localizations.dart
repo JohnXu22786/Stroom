@@ -4679,7 +4679,7 @@ abstract class AppLocalizations {
   /// No description provided for @taskFlowCardRetryInfo.
   ///
   /// In en, this message translates to:
-  /// **'Starting over downloads files and calls models again. Retry with the configuration used at launch, or explicitly choose the latest configuration. To reuse completed steps, choose “Resume from interrupted step.”'**
+  /// **'Starting over downloads files and calls models again. Retry with the configuration used at launch, or explicitly choose the latest configuration. To reuse completed steps, choose “Continue this execution.”'**
   String get taskFlowCardRetryInfo;
 
   /// No description provided for @taskFlowCardRunLatest.
@@ -4693,6 +4693,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Retry with original configuration'**
   String get taskFlowCardRetryOriginal;
+
+  /// No description provided for @taskFlowCardContinueExecution.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue this execution'**
+  String get taskFlowCardContinueExecution;
+
+  /// No description provided for @taskFlowCardRetryAsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry as new execution'**
+  String get taskFlowCardRetryAsNew;
+
+  /// No description provided for @taskFlowCheckpointTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved checkpoints'**
+  String get taskFlowCheckpointTitle;
+
+  /// No description provided for @taskFlowCheckpointLastSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Last successful step: {step}'**
+  String taskFlowCheckpointLastSuccess(String step);
+
+  /// No description provided for @taskFlowCheckpointInitialInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting input'**
+  String get taskFlowCheckpointInitialInput;
+
+  /// No description provided for @taskFlowCheckpointOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'saved output'**
+  String get taskFlowCheckpointOutput;
+
+  /// No description provided for @taskFlowCheckpointMappedStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Item outcomes for {step}'**
+  String taskFlowCheckpointMappedStep(String step);
+
+  /// No description provided for @taskFlowCheckpointItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Item {index} · {source}'**
+  String taskFlowCheckpointItem(int index, String source);
+
+  /// No description provided for @taskFlowCheckpointUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'{type} · unavailable'**
+  String taskFlowCheckpointUnavailable(String type);
+
+  /// No description provided for @taskFlowCheckpointMissingFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved checkpoint “{name}” is unavailable. You can retry as a new execution.'**
+  String taskFlowCheckpointMissingFile(String name);
+
+  /// No description provided for @taskFlowCheckpointUnknownFile.
+  ///
+  /// In en, this message translates to:
+  /// **'file'**
+  String get taskFlowCheckpointUnknownFile;
 
   /// No description provided for @taskFlowCardDeleteRecord.
   ///
@@ -13827,7 +13893,7 @@ abstract class AppLocalizations {
   /// No description provided for @backgroundOptimizationIosUnsupported.
   ///
   /// In en, this message translates to:
-  /// **'This version of iOS (earlier than 26) does not support ongoing background tasks. While a task is running, return to the app every few minutes (about every 5–10 minutes; timing depends on iOS) to refresh its background time and prevent suspension.'**
+  /// **'This app build does not yet provide ongoing background tasks. While a task is running, return to the app every few minutes (about every 5–10 minutes; timing depends on iOS) to refresh its background time and prevent suspension.'**
   String get backgroundOptimizationIosUnsupported;
 
   /// No description provided for @backgroundOptimizationIosWarning.

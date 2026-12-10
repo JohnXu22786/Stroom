@@ -120,7 +120,6 @@ class RemoteAssistantCatalogEntry {
   final String version;
   final String file;
   final String format;
-  final String sha256;
   final Set<String> requiresCapabilities;
   final Map<String, dynamic> extensions;
 
@@ -132,7 +131,6 @@ class RemoteAssistantCatalogEntry {
     required this.version,
     required this.file,
     required this.format,
-    required this.sha256,
     required this.requiresCapabilities,
     required this.extensions,
   });
@@ -148,6 +146,8 @@ class RemoteAssistantCatalogEntry {
         'version',
         'file',
         'format',
+        // Older catalogs may include a digest; it is accepted for
+        // compatibility but is not used to validate downloaded prompts.
         'sha256',
         'requiresCapabilities',
         'extensions',
@@ -161,10 +161,6 @@ class RemoteAssistantCatalogEntry {
       kRemoteAssistantMarkdownFormat,
     }.contains(format)) {
       throw FormatException('Unsupported assistant format: $format');
-    }
-    final digest = _requiredString(map, 'sha256').toLowerCase();
-    if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(digest)) {
-      throw const FormatException('Catalog sha256 must contain 64 hex digits.');
     }
     final capabilities =
         _optionalStringSet(map, 'requiresCapabilities') ?? const <String>{};
@@ -187,7 +183,6 @@ class RemoteAssistantCatalogEntry {
       version: _requiredString(map, 'version'),
       file: _requiredString(map, 'file'),
       format: format,
-      sha256: digest,
       requiresCapabilities: capabilities,
       extensions: _optionalMap(map, 'extensions') ?? const {},
     );

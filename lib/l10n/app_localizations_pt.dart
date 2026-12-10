@@ -2788,7 +2788,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get taskFlowCardRetryInfo =>
-      'Ao reiniciar, os arquivos serão baixados e os modelos serão chamados novamente. Tente com a configuração usada ao iniciar ou escolha explicitamente a configuração mais recente. Para reutilizar as etapas concluídas, escolha “Retomar da etapa interrompida”.';
+      'Ao reiniciar, os arquivos serão baixados e os modelos serão chamados novamente. Tente com a configuração usada ao iniciar ou escolha explicitamente a configuração mais recente. Para reutilizar as etapas concluídas, escolha “Continuar esta execução”.';
 
   @override
   String get taskFlowCardRunLatest =>
@@ -2797,6 +2797,49 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get taskFlowCardRetryOriginal =>
       'Tentar novamente com a configuração original';
+
+  @override
+  String get taskFlowCardContinueExecution => 'Continuar esta execução';
+
+  @override
+  String get taskFlowCardRetryAsNew => 'Tentar novamente como nova execução';
+
+  @override
+  String get taskFlowCheckpointTitle => 'Pontos de verificação salvos';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return 'Última etapa concluída: $step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => 'Entrada inicial';
+
+  @override
+  String get taskFlowCheckpointOutput => 'resultado salvo';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return 'Resultados dos itens de $step';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return 'Item $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · indisponível';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return 'O ponto de verificação salvo “$name” está indisponível. Você pode tentar novamente como uma nova execução.';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => 'arquivo';
 
   @override
   String get taskFlowCardDeleteRecord => 'Excluir registro do fluxo de tarefas';
@@ -8296,7 +8339,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      'Esta versão do iOS (anterior à 26) não aceita tarefas contínuas em segundo plano. Enquanto uma tarefa estiver em execução, volte ao app a cada poucos minutos (cerca de 5–10 minutos; o intervalo depende do iOS) para renovar o tempo em segundo plano e evitar a suspensão.';
+      'Esta versão do app ainda não oferece tarefas contínuas em segundo plano. Enquanto uma tarefa estiver em execução, volte ao app a cada poucos minutos (cerca de 5–10 minutos; o intervalo depende do iOS) para renovar o tempo em segundo plano e evitar a suspensão.';
 
   @override
   String get backgroundOptimizationIosWarning =>
@@ -16893,7 +16936,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get taskFlowCardRetryInfo =>
-      'Ao reiniciar, os arquivos serão baixados e os modelos serão chamados novamente. Tente com a configuração usada ao iniciar ou escolha explicitamente a configuração mais recente. Para reutilizar as etapas concluídas, escolha “Retomar da etapa interrompida”.';
+      'Ao reiniciar, os arquivos serão baixados e os modelos serão chamados novamente. Tente com a configuração usada ao iniciar ou escolha explicitamente a configuração mais recente. Para reutilizar as etapas concluídas, escolha “Continuar esta execução”.';
 
   @override
   String get taskFlowCardRunLatest =>
@@ -16902,6 +16945,49 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get taskFlowCardRetryOriginal =>
       'Tentar novamente com a configuração original';
+
+  @override
+  String get taskFlowCardContinueExecution => 'Continuar esta execução';
+
+  @override
+  String get taskFlowCardRetryAsNew => 'Tentar novamente como nova execução';
+
+  @override
+  String get taskFlowCheckpointTitle => 'Pontos de verificação salvos';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return 'Última etapa concluída: $step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => 'Entrada inicial';
+
+  @override
+  String get taskFlowCheckpointOutput => 'resultado salvo';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return 'Resultados dos itens de $step';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return 'Item $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · indisponível';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return 'O ponto de verificação salvo “$name” está indisponível. Você pode tentar novamente como uma nova execução.';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => 'arquivo';
 
   @override
   String get taskFlowCardDeleteRecord => 'Excluir registro do fluxo de tarefas';
@@ -22401,7 +22487,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      'Esta versão do iOS (anterior à 26) não aceita tarefas contínuas em segundo plano. Enquanto uma tarefa estiver em execução, volte ao app a cada poucos minutos (cerca de 5–10 minutos; o intervalo depende do iOS) para renovar o tempo em segundo plano e evitar a suspensão.';
+      'Esta versão do app ainda não oferece tarefas contínuas em segundo plano. Enquanto uma tarefa estiver em execução, volte ao app a cada poucos minutos (cerca de 5–10 minutos; o intervalo depende do iOS) para renovar o tempo em segundo plano e evitar a suspensão.';
 
   @override
   String get backgroundOptimizationIosWarning =>

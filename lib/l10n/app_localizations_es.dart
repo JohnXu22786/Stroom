@@ -2804,7 +2804,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get taskFlowCardRetryInfo =>
-      'Comenzar de nuevo descarga archivos y llama a los modelos nuevamente. Vuelva a intentarlo con la configuración utilizada en el inicio o elija explícitamente la configuración más reciente. Para reutilizar los pasos completados, elija \"Reanudar desde el paso interrumpido\".';
+      'Comenzar de nuevo descarga archivos y llama a los modelos nuevamente. Vuelva a intentarlo con la configuración utilizada en el inicio o elija explícitamente la configuración más reciente. Para reutilizar los pasos completados, elija \"Continuar esta ejecución\".';
 
   @override
   String get taskFlowCardRunLatest => 'Ejecutar con la última configuración';
@@ -2812,6 +2812,49 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get taskFlowCardRetryOriginal =>
       'Reintentar con la configuración original';
+
+  @override
+  String get taskFlowCardContinueExecution => 'Continuar esta ejecución';
+
+  @override
+  String get taskFlowCardRetryAsNew => 'Reintentar como nueva ejecución';
+
+  @override
+  String get taskFlowCheckpointTitle => 'Puntos de control guardados';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return 'Último paso completado: $step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => 'Entrada inicial';
+
+  @override
+  String get taskFlowCheckpointOutput => 'resultado guardado';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return 'Resultados de los elementos de $step';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return 'Elemento $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · no disponible';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return 'El punto de control guardado «$name» no está disponible. Puedes reintentar como una nueva ejecución.';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => 'archivo';
 
   @override
   String get taskFlowCardDeleteRecord => 'Eliminar registro de flujo de tareas';
@@ -2877,8 +2920,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get taskFlowCardResume => 'Reanudar flujo';
 
   @override
-  String get taskFlowCardResumeInterrupted =>
-      'Reanudar desde el paso interrumpido';
+  String get taskFlowCardResumeInterrupted => 'Continuar esta ejecución';
 
   @override
   String get taskFlowCardCancel => 'Cancelar';
@@ -8325,7 +8367,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      'Esta versión de iOS (anterior a la 26) no admite tareas en segundo plano en curso. Mientras se ejecuta una tarea, regrese a la aplicación cada pocos minutos (aproximadamente cada 5 a 10 minutos; el tiempo depende de iOS) para actualizar su tiempo de fondo y evitar la suspensión.';
+      'Esta versión de la aplicación aún no ofrece tareas continuas en segundo plano. Mientras se ejecuta una tarea, regrese a la aplicación cada pocos minutos (aproximadamente cada 5 a 10 minutos; el tiempo depende de iOS) para actualizar su tiempo de fondo y evitar la suspensión.';
 
   @override
   String get backgroundOptimizationIosWarning =>
@@ -16953,7 +16995,7 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get taskFlowCardRetryInfo =>
-      'Comenzar de nuevo descarga archivos y llama a los modelos nuevamente. Vuelva a intentarlo con la configuración utilizada en el inicio o elija explícitamente la configuración más reciente. Para reutilizar los pasos completados, elija \"Reanudar desde el paso interrumpido\".';
+      'Comenzar de nuevo descarga archivos y llama a los modelos nuevamente. Vuelva a intentarlo con la configuración utilizada en el inicio o elija explícitamente la configuración más reciente. Para reutilizar los pasos completados, elija \"Continuar esta ejecución\".';
 
   @override
   String get taskFlowCardRunLatest => 'Ejecutar con la última configuración';
@@ -16961,6 +17003,49 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   @override
   String get taskFlowCardRetryOriginal =>
       'Reintentar con la configuración original';
+
+  @override
+  String get taskFlowCardContinueExecution => 'Continuar esta ejecución';
+
+  @override
+  String get taskFlowCardRetryAsNew => 'Reintentar como nueva ejecución';
+
+  @override
+  String get taskFlowCheckpointTitle => 'Puntos de control guardados';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return 'Último paso completado: $step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => 'Entrada inicial';
+
+  @override
+  String get taskFlowCheckpointOutput => 'resultado guardado';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return 'Resultados de los elementos de $step';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return 'Elemento $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · no disponible';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return 'El punto de control guardado «$name» no está disponible. Puedes reintentar como una nueva ejecución.';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => 'archivo';
 
   @override
   String get taskFlowCardDeleteRecord => 'Eliminar registro de flujo de tareas';
@@ -22475,7 +22560,7 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      'Esta versión de iOS (anterior a la 26) no admite tareas en segundo plano en curso. Mientras se ejecuta una tarea, regrese a la aplicación cada pocos minutos (aproximadamente cada 5 a 10 minutos; el tiempo depende de iOS) para actualizar su tiempo de fondo y evitar la suspensión.';
+      'Esta versión de la aplicación aún no ofrece tareas continuas en segundo plano. Mientras se ejecuta una tarea, regrese a la aplicación cada pocos minutos (aproximadamente cada 5 a 10 minutos; el tiempo depende de iOS) para actualizar su tiempo de fondo y evitar la suspensión.';
 
   @override
   String get backgroundOptimizationIosWarning =>

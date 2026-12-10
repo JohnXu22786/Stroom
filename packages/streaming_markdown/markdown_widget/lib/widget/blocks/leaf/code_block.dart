@@ -133,7 +133,8 @@ List<TextSpan> convertHiNodes(
   List<List<TextSpan>> stack = [];
 
   void traverse(hi.Node node, TextStyle? parentStyle) {
-    final nodeStyle = parentStyle ?? theme[node.className ?? ''];
+    final tokenStyle = theme[node.className ?? ''];
+    final nodeStyle = parentStyle?.merge(tokenStyle) ?? tokenStyle;
     final finallyStyle = (nodeStyle ?? styleNotMatched)?.merge(style);
     if (node.value != null) {
       currentSpans.add(node.className == null

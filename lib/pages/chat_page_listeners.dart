@@ -498,7 +498,7 @@ extension _ChatPageListenersExt on _ChatPageState {
         final capturedMsgId = _streamingMsgId;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && _streamingMsgId == capturedMsgId) {
-            _handleStreamCompletion();
+            unawaited(_handleStreamCompletion());
           }
         });
       }

@@ -155,6 +155,47 @@ class Attachment {
       'Attachment(id: $id, fileName: $fileName, fileType: $fileType)';
 }
 
+/// One text or attachment segment in a message whose source order matters.
+/// Most messages use [ChatMessage.content] followed by attachments; Task Flow
+/// collections can persist an explicit sequence when those parts interleave.
+class ChatMessagePart {
+  final String? text;
+  final String? attachmentId;
+  final String? attachmentName;
+
+  const ChatMessagePart.text(this.text)
+      : attachmentId = null,
+        attachmentName = null;
+
+  const ChatMessagePart.attachment({
+    required this.attachmentId,
+    required this.attachmentName,
+  }) : text = null;
+
+  bool get isText => text != null;
+
+  Map<String, dynamic> toMap() => isText
+      ? {'type': 'text', 'text': text}
+      : {
+          'type': 'attachment',
+          'attachmentId': attachmentId,
+          'attachmentName': attachmentName,
+        };
+
+  factory ChatMessagePart.fromMap(Map<String, dynamic> map) {
+    if (map['type'] == 'text' && map['text'] is String) {
+      return ChatMessagePart.text(map['text'] as String);
+    }
+    if (map['type'] == 'attachment' && map['attachmentId'] is String) {
+      return ChatMessagePart.attachment(
+        attachmentId: map['attachmentId'] as String,
+        attachmentName: map['attachmentName'] as String?,
+      );
+    }
+    throw const FormatException('Invalid chat message part');
+  }
+}
+
 class ChatMessage {
   static const int currentSchemaVersion = 1;
 
@@ -167,6 +208,7 @@ class ChatMessage {
   String get content => _content ?? textSections?.join() ?? '';
   final DateTime createdAt;
   final List<Attachment> attachments;
+  final List<ChatMessagePart>? orderedParts;
   final bool isStreaming;
   final bool isError;
 
@@ -224,6 +266,7 @@ class ChatMessage {
     required String content,
     DateTime? createdAt,
     List<Attachment>? attachments,
+    this.orderedParts,
     this.isStreaming = false,
     this.isError = false,
     String? reasoningContent,
@@ -709,6 +752,8 @@ class ChatMessage {
         'content': content,
       'createdAt': createdAt.toIso8601String(),
       'attachments': attachments.map((a) => a.toMap()).toList(),
+      if (orderedParts != null)
+        'orderedParts': orderedParts!.map((part) => part.toMap()).toList(),
       if (isStreaming) 'isStreaming': true,
       if (isError) 'isError': true,
       if (savedReasoningContent != null &&
@@ -798,6 +843,23 @@ class ChatMessage {
       }
     }
 
+    List<ChatMessagePart>? orderedParts;
+    final orderedPartsRaw = map['orderedParts'];
+    if (orderedPartsRaw is List) {
+      orderedParts = [];
+      for (final part in orderedPartsRaw) {
+        if (part is! Map) continue;
+        try {
+          orderedParts.add(
+            ChatMessagePart.fromMap(Map<String, dynamic>.from(part)),
+          );
+        } catch (_) {
+          // Skip malformed segments while retaining the rest of the message.
+        }
+      }
+      if (orderedParts.isEmpty) orderedParts = null;
+    }
+
     // Defensive toolCalls parsing: skip non-List entries so a single corrupt
     // toolCalls field doesn't skip the entire message.
     List<ToolCallData>? toolCalls;
@@ -876,6 +938,7 @@ class ChatMessage {
       contentFromTextSections: contentFromTextSections,
       createdAt: createdAt,
       attachments: attachments,
+      orderedParts: orderedParts,
       isStreaming: map['isStreaming'] is bool ? map['isStreaming'] : false,
       isError: map['isError'] is bool ? map['isError'] : false,
       // A wrong-typed optional field should not make Conversation.fromMap
@@ -925,6 +988,7 @@ class ChatMessage {
     String? content,
     DateTime? createdAt,
     List<Attachment>? attachments,
+    List<ChatMessagePart>? orderedParts,
     bool? isStreaming,
     bool? isError,
     bool stripRawData = false,
@@ -946,6 +1010,7 @@ class ChatMessage {
         contentFromTextSections: _content == null && content == null,
         createdAt: createdAt ?? this.createdAt,
         attachments: attachments ?? this.attachments,
+        orderedParts: orderedParts ?? this.orderedParts,
         isStreaming: isStreaming ?? this.isStreaming,
         isError: isError ?? this.isError,
         reasoningContent: reasoningContent ?? _reasoningContent,
