@@ -20,10 +20,12 @@ class InputNode extends SpanNode {
     final parentStyleHeight =
         (parentStyle?.fontSize ?? config.p.textStyle.fontSize ?? 16.0) *
             (parentStyle?.height ?? config.p.textStyle.height ?? 1.5);
+    final topPadding =
+        ((parentStyleHeight / 2) - 12).clamp(0.0, double.infinity).toDouble();
     return WidgetSpan(
       child: config.input.builder?.call(checked) ??
           Padding(
-            padding: EdgeInsets.fromLTRB(2, (parentStyleHeight / 2) - 12, 2, 0),
+            padding: EdgeInsets.fromLTRB(2, topPadding, 2, 0),
             child: MCheckBox(checked: checked),
           ),
     );

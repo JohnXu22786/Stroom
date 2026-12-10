@@ -81,10 +81,12 @@ BuiltInPrompt _firstLocalizedPrompt(WidgetTester tester) {
 
 Widget _assistantDefaultsTabForLengthTest({
   int maxToolOutputChars = 5000,
+  Locale locale = const Locale('zh', 'CN'),
   ValueChanged<int>? onMaxToolOutputCharsChanged,
 }) =>
     ProviderScope(
       child: MaterialApp(
+        locale: locale,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
@@ -105,6 +107,58 @@ Widget _assistantDefaultsTabForLengthTest({
     );
 
 void main() {
+  testWidgets(
+    'out-of-range saved truncation value renders its localized validation error',
+    (tester) async {
+      await tester.pumpWidget(
+        _assistantDefaultsTabForLengthTest(maxToolOutputChars: 100001),
+      );
+      await tester.pump();
+
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(AssistantDefaultsTab)),
+      )!;
+      expect(
+        find.text(l10n.assistantCharacterRange('100', '100000')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('locale changes preserve invalid truncation input errors', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_assistantDefaultsTabForLengthTest());
+    await tester.pump();
+
+    final field = find.byType(TextField);
+    await tester.enterText(field, '12');
+    await tester.pump();
+    final zhL10n = AppLocalizations.of(
+      tester.element(find.byType(AssistantDefaultsTab)),
+    )!;
+    expect(
+      find.text(zhL10n.assistantCharacterRange('100', '100000')),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(
+      _assistantDefaultsTabForLengthTest(locale: const Locale('en')),
+    );
+    await tester.pump();
+
+    final enL10n = AppLocalizations.of(
+      tester.element(find.byType(AssistantDefaultsTab)),
+    )!;
+    expect(
+      find.text(enL10n.assistantCharacterRange('100', '100000')),
+      findsOneWidget,
+    );
+    expect(tester.widget<TextField>(field).controller!.text, '12');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('measures the tool-output default hint in the production tab', (
     tester,
   ) async {
@@ -444,7 +498,10 @@ void main() {
     for (final locale in [const Locale('en', 'US'), const Locale('zh', 'CN')]) {
       testWidgets('uses the localized seed for $locale', (tester) async {
         await tester.pumpWidget(createTestApp(locale: locale));
-        await tester.pumpAndSettle();
+        // Keep startup frames bounded when the bundled catalog leaves a ticker
+        // active in the test binding.
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
 
         final selectionContext = tester.element(
           find.byType(AssistantSelectionPage),
@@ -454,7 +511,8 @@ void main() {
             AppLocalizations.of(selectionContext)!.assistantCreateNew,
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
 
         final dialogContext = tester.element(find.byType(AlertDialog));
         final expectedSeed =

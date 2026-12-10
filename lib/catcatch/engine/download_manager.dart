@@ -255,6 +255,11 @@ class DownloadManager {
         throw StateError(
           'Expected a partial response when resuming, got ${response.statusCode}',
         );
+      } else if (startByte == 0 &&
+          response.statusCode == HttpStatus.partialContent) {
+        throw StateError(
+          'Cannot publish a partial response as a complete download',
+        );
       }
 
       final expectedResumeByteCount = startByte > 0
@@ -276,7 +281,17 @@ class DownloadManager {
             if (taskId.isNotEmpty) {
               final pauseCompleter = pauseTokens[taskId];
               if (pauseCompleter != null) {
-                await pauseCompleter.future;
+                await Future.any<void>([
+                  pauseCompleter.future,
+                  if (cancelToken != null) cancelToken.whenCancel.then((_) {}),
+                ]);
+                final cancellation = cancelToken?.cancelError;
+                if (cancellation != null) {
+                  if (identical(pauseTokens[taskId], pauseCompleter)) {
+                    pauseTokens.remove(taskId);
+                  }
+                  throw cancellation;
+                }
               }
             }
             await raf.writeFrom(chunk);
@@ -405,6 +420,13 @@ class DownloadManager {
   }) async {
     if (segmentUrls.isEmpty) {
       throw ArgumentError('segmentUrls must not be empty');
+    }
+    if (concurrency <= 0) {
+      throw ArgumentError.value(
+        concurrency,
+        'concurrency',
+        'must be greater than zero',
+      );
     }
     if (segmentRanges != null && segmentRanges.length != segmentUrls.length) {
       throw ArgumentError('segmentRanges must match segmentUrls length');

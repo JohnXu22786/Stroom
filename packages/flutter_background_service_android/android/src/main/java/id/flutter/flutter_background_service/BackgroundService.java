@@ -39,7 +39,10 @@ import io.flutter.plugin.common.MethodChannel;
 public class BackgroundService extends Service implements MethodChannel.MethodCallHandler {
     private static final String TAG = "BackgroundService";
     private static final long STARTUP_RETRY_DELAY_MILLIS = 5000;
+    private static final long DART_ISOLATE_HEALTH_CHECK_TIMEOUT_MILLIS = 5000;
+    private static final long DART_ISOLATE_HEALTH_CHECK_RETRY_DELAY_MILLIS = 250;
     private static final int MAX_STARTUP_ATTEMPTS = 3;
+    static final String ACTION_CHECK_HEALTH = "id.flutter.background_service.CHECK_HEALTH";
     private static final String LOCK_NAME = BackgroundService.class.getName()
             + ".Lock";
     public static volatile WakeLock lockStatic = null; // notice static
@@ -58,6 +61,8 @@ public class BackgroundService extends Service implements MethodChannel.MethodCa
     private Handler mainHandler;
     private int startupAttempts;
     private Runnable startupRetry;
+    private Runnable dartIsolateHealthCheckTimeout;
+    private long dartIsolateHealthCheckGeneration;
 
     synchronized public static PowerManager.WakeLock getLock(Context context) {
         if (lockStatic == null) {
@@ -113,7 +118,9 @@ public class BackgroundService extends Service implements MethodChannel.MethodCa
             notificationId = config.getForegroundNotificationId();
             configForegroundTypes = config.getForegroundServiceTypes();
             updateNotificationInfo();
-            onStartCommand(null, -1, -1);
+            if (!config.isManuallyStopped()) {
+                onStartCommand(null, -1, -1);
+            }
         } finally {
             releaseLock();
         }
@@ -125,6 +132,7 @@ public class BackgroundService extends Service implements MethodChannel.MethodCa
             mainHandler.removeCallbacks(startupRetry);
             startupRetry = null;
         }
+        clearDartIsolateHealthCheck();
 
         if (!isManuallyStopped) {
             WatchdogReceiver.enqueue(this);
@@ -202,6 +210,15 @@ public class BackgroundService extends Service implements MethodChannel.MethodCa
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_CHECK_HEALTH.equals(intent.getAction())) {
+            if (isManuallyStopped || config.isManuallyStopped()) {
+                stopSelf();
+                return START_NOT_STICKY;
+            }
+            runService();
+            return START_NOT_STICKY;
+        }
+
         try {
             config.setManuallyStopped(false);
             enqueueWatchdog();
@@ -226,9 +243,13 @@ public class BackgroundService extends Service implements MethodChannel.MethodCa
         }
 
         try {
-            if (isRunning.get() || (backgroundEngine != null && !backgroundEngine.getDartExecutor().isExecutingDart())) {
-                Log.v(TAG, "Service already running, using existing service");
+            if (isRunning.get()) {
+                checkDartIsolateHealth();
                 return;
+            }
+
+            if (backgroundEngine != null) {
+                cleanupBackgroundEngine();
             }
 
             startupAttempts++;
@@ -239,33 +260,110 @@ public class BackgroundService extends Service implements MethodChannel.MethodCa
 
             isRunning.set(true);
             backgroundEngine = createBackgroundEngine();
-
-            // remove FlutterBackgroundServicePlugin (because its only for UI)
-            backgroundEngine.getPlugins().remove(FlutterBackgroundServicePlugin.class);
-
-            backgroundEngine.getServiceControlSurface().attachToService(BackgroundService.this, null, config.isForeground());
-
-            methodChannel = new MethodChannel(backgroundEngine.getDartExecutor().getBinaryMessenger(), "id.flutter/background_service_android_bg", JSONMethodCodec.INSTANCE);
-            methodChannel.setMethodCallHandler(this);
-
-            dartEntrypoint = new DartExecutor.DartEntrypoint(appBundlePath, "package:flutter_background_service_android/flutter_background_service_android.dart", "entrypoint");
-
             final List<String> args = new ArrayList<>();
             long backgroundHandle = config.getBackgroundHandle();
             args.add(String.valueOf(backgroundHandle));
 
-
-            backgroundEngine.getDartExecutor().executeDartEntrypoint(dartEntrypoint, args);
+            startDartEntrypoint(appBundlePath, args);
             startupAttempts = 0;
 
         } catch (UnsatisfiedLinkError | RuntimeException e) {
-            cleanupFailedStartup();
+            cleanupBackgroundEngine();
             scheduleStartupRetry();
             notificationContent = "Error " + e.getMessage();
             updateNotificationInfo();
 
             Log.w(TAG, "Failed to start Flutter engine: " + e.getMessage());
         }
+    }
+
+    protected void startDartEntrypoint(String appBundlePath, List<String> args) {
+        // remove FlutterBackgroundServicePlugin (because its only for UI)
+        backgroundEngine.getPlugins().remove(FlutterBackgroundServicePlugin.class);
+
+        backgroundEngine.getServiceControlSurface().attachToService(BackgroundService.this, null, config.isForeground());
+
+        methodChannel = new MethodChannel(backgroundEngine.getDartExecutor().getBinaryMessenger(), "id.flutter/background_service_android_bg", JSONMethodCodec.INSTANCE);
+        methodChannel.setMethodCallHandler(this);
+
+        dartEntrypoint = new DartExecutor.DartEntrypoint(appBundlePath, "package:flutter_background_service_android/flutter_background_service_android.dart", "entrypoint");
+        backgroundEngine.getDartExecutor().executeDartEntrypoint(dartEntrypoint, args);
+    }
+
+    private void checkDartIsolateHealth() {
+        if (dartIsolateHealthCheckTimeout != null) {
+            return;
+        }
+
+        FlutterEngine checkedEngine = backgroundEngine;
+        long checkGeneration = ++dartIsolateHealthCheckGeneration;
+        Runnable timeout = () -> finishDartIsolateHealthCheck(checkedEngine, checkGeneration, false);
+        dartIsolateHealthCheckTimeout = timeout;
+        mainHandler.postDelayed(timeout, DART_ISOLATE_HEALTH_CHECK_TIMEOUT_MILLIS);
+
+        sendDartIsolateHealthCheck(checkedEngine, checkGeneration);
+    }
+
+    private void sendDartIsolateHealthCheck(FlutterEngine checkedEngine, long checkGeneration) {
+        if (dartIsolateHealthCheckGeneration != checkGeneration || dartIsolateHealthCheckTimeout == null) {
+            return;
+        }
+
+        try {
+            checkDartIsolateHealth(new MethodChannel.Result() {
+                @Override
+                public void success(Object result) {
+                    finishDartIsolateHealthCheck(checkedEngine, checkGeneration, true);
+                }
+
+                @Override
+                public void error(String errorCode, String errorMessage, Object errorDetails) {
+                    finishDartIsolateHealthCheck(checkedEngine, checkGeneration, false);
+                }
+
+                @Override
+                public void notImplemented() {
+                    mainHandler.postDelayed(
+                            () -> sendDartIsolateHealthCheck(checkedEngine, checkGeneration),
+                            DART_ISOLATE_HEALTH_CHECK_RETRY_DELAY_MILLIS);
+                }
+            });
+        } catch (RuntimeException e) {
+            finishDartIsolateHealthCheck(checkedEngine, checkGeneration, false);
+        }
+    }
+
+    protected void checkDartIsolateHealth(MethodChannel.Result result) {
+        if (methodChannel == null) {
+            result.notImplemented();
+            return;
+        }
+
+        // The Dart service channel handler replies to unknown methods while its isolate is alive.
+        methodChannel.invokeMethod("isolateHealthCheck", null, result);
+    }
+
+    private void finishDartIsolateHealthCheck(FlutterEngine checkedEngine, long checkGeneration, boolean responsive) {
+        if (dartIsolateHealthCheckGeneration != checkGeneration || dartIsolateHealthCheckTimeout == null) {
+            return;
+        }
+
+        mainHandler.removeCallbacks(dartIsolateHealthCheckTimeout);
+        dartIsolateHealthCheckTimeout = null;
+        if (backgroundEngine != checkedEngine || responsive) {
+            return;
+        }
+
+        cleanupBackgroundEngine();
+        runService();
+    }
+
+    private void clearDartIsolateHealthCheck() {
+        if (dartIsolateHealthCheckTimeout != null) {
+            mainHandler.removeCallbacks(dartIsolateHealthCheckTimeout);
+            dartIsolateHealthCheckTimeout = null;
+        }
+        dartIsolateHealthCheckGeneration++;
     }
 
     protected String initializeFlutter() {
@@ -283,7 +381,9 @@ public class BackgroundService extends Service implements MethodChannel.MethodCa
         return new FlutterEngine(this);
     }
 
-    private void cleanupFailedStartup() {
+    private void cleanupBackgroundEngine() {
+        clearDartIsolateHealthCheck();
+
         FlutterEngine failedEngine = backgroundEngine;
         backgroundEngine = null;
         methodChannel = null;
@@ -321,6 +421,8 @@ public class BackgroundService extends Service implements MethodChannel.MethodCa
     }
 
     protected void stopServiceAfterStartupFailure() {
+        isManuallyStopped = true;
+        WatchdogReceiver.remove(this);
         stopSelf();
     }
 

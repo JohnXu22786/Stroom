@@ -121,9 +121,7 @@ Future<void> downloadSingleSegment({
 
           final isRangeRequest = rangeStart != null;
           if ((isRangeRequest && response.statusCode != 206) ||
-              (!isRangeRequest &&
-                  response.statusCode != 200 &&
-                  response.statusCode != 206)) {
+              (!isRangeRequest && response.statusCode != 200)) {
             throw DioException(
               requestOptions: response.requestOptions,
               response: response,

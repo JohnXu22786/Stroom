@@ -1041,7 +1041,7 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
   /// - .pkg → [launchUrl] 启动安装器
   ///
   /// ### Linux
-  /// - .AppImage → `chmod +x` 后直接运行
+  /// - .appimage (case-insensitive) → `chmod +x` 后直接运行
   /// - .deb / .rpm → [launchUrl] 通过系统包管理器打开
   ///
   /// ### 全部桌面端
@@ -1071,7 +1071,7 @@ class UpdateNotifier extends StateNotifier<UpdateState> {
         return;
       }
     } else if (Platform.isLinux) {
-      if (fileName.endsWith('.AppImage')) {
+      if (fileName.endsWith('.appimage')) {
         // Linux AppImage: 加执行权限后直接运行
         await Process.run('chmod', ['+x', filePath]);
         await Process.run(filePath, []);

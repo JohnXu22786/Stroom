@@ -162,6 +162,30 @@ void main() {
       expect(outcome.compressed, isNull);
     });
 
+    test('超高像素图像在完整解码前被限制', () async {
+      // 只构造单通道、均匀 PNG，避免测试夹具本身占用过多内存；编码
+      // 体积很小，但解码像素超过发送压缩器允许的上限。
+      final image = img.Image(width: 4000, height: 4000, numChannels: 1);
+      final png = img.encodePng(image, level: 1);
+      final outcome = await compressImageForSend(png, maxBytes: 1);
+
+      expect(outcome.decodable, isFalse);
+      expect(outcome.compressed, isNull);
+    });
+
+    test('超高像素 JPEG 在解码时按比例缩小', () async {
+      final image = img.Image(width: 4096, height: 4096, numChannels: 3);
+      final jpeg = img.encodeJpg(image, quality: 90);
+      final outcome = await compressImageForSend(jpeg, maxBytes: 1);
+
+      expect(outcome.decodable, isTrue);
+      expect(outcome.compressed, isNotNull);
+      final decoded = img.decodeImage(outcome.compressed!.bytes);
+      expect(decoded, isNotNull);
+      expect(
+          decoded!.width * decoded.height, lessThanOrEqualTo(12 * 1000 * 1000));
+    });
+
     test('空输入 decodable=true 且无压缩结果', () async {
       final outcome = await compressImageForSend(Uint8List(0), maxBytes: 1024);
 

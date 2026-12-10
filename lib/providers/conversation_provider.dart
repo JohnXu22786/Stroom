@@ -97,11 +97,50 @@ Future<bool> assignNullAssistantConversations(
 Future<String?> _resolveDefaultAssistantId(SharedPreferences prefs) async {
   // Try from SharedPreferences first (safe across provider boundaries)
   final assistantsJson = prefs.getString('assistants');
+  var shouldBackUpAssistants = false;
   if (assistantsJson != null && assistantsJson.isNotEmpty) {
-    final list = (jsonDecode(assistantsJson) as List)
-        .cast<Map<String, dynamic>>();
-    if (list.isNotEmpty) {
-      return list.first['id'] as String;
+    try {
+      final decoded = jsonDecode(assistantsJson);
+      if (decoded is List) {
+        for (final value in decoded) {
+          if (value is! Map<String, dynamic>) continue;
+          final savedId = value['id'];
+          if (savedId is! String || savedId.trim().isEmpty) continue;
+          try {
+            final id = Assistant.fromMap(value).id;
+            if (id.trim().isNotEmpty) return id;
+          } on Object catch (e) {
+            debugPrint('Ignoring malformed saved assistant row: $e');
+          }
+        }
+        shouldBackUpAssistants = decoded.isNotEmpty;
+      } else {
+        shouldBackUpAssistants = true;
+      }
+    } on FormatException catch (e) {
+      debugPrint(
+        'Ignoring malformed saved assistants while repairing chats: $e',
+      );
+      shouldBackUpAssistants = true;
+    }
+  }
+
+  if (shouldBackUpAssistants) {
+    // Keep the only recoverable copy before replacing malformed data with a
+    // newly-created default assistant.
+    try {
+      const backupPrefix = 'assistants_corrupt_backup';
+      var backupKey = backupPrefix;
+      var backupIndex = 1;
+      while (prefs.containsKey(backupKey)) {
+        backupKey = '${backupPrefix}_$backupIndex';
+        backupIndex++;
+      }
+      final backedUp = await prefs.setString(backupKey, assistantsJson!);
+      if (!backedUp) return null;
+    } on Object catch (backupError) {
+      debugPrint('Could not back up malformed saved assistants: $backupError');
+      return null;
     }
   }
 
@@ -351,7 +390,9 @@ class Conversation {
     if (lastUsedProviderConfigId != null &&
         lastUsedProviderConfigId!.isNotEmpty)
       'lastUsedProviderConfigId': lastUsedProviderConfigId,
-    if (lastReadMessageId != null) 'lastReadMessageId': lastReadMessageId,
+    // Persist null explicitly so reload can distinguish an unread baseline
+    // from legacy records that never stored a read marker.
+    'lastReadMessageId': lastReadMessageId,
     if (isManuallyUnread) 'isManuallyUnread': true,
     if (lastInputTokens != null) 'lastInputTokens': lastInputTokens,
     if (lastOutputTokens != null) 'lastOutputTokens': lastOutputTokens,
@@ -497,7 +538,9 @@ class Conversation {
     var lastReadMessageId = lastReadMessageIdRaw is String
         ? lastReadMessageIdRaw
         : null;
-    if (lastReadMessageIdRaw is! String) {
+    if (lastReadMessageIdRaw is! String &&
+        (!map.containsKey('lastReadMessageId') ||
+            lastReadMessageIdRaw != null)) {
       for (final message in messages.reversed) {
         if (message.role == 'assistant' && !message.isStreaming) {
           lastReadMessageId = message.id;
@@ -575,8 +618,12 @@ class Conversation {
           : null,
       lastReadMessageId: lastReadMessageId,
       isManuallyUnread: isManuallyUnreadRaw is bool && isManuallyUnreadRaw,
-      lastInputTokens: lastInputRaw is num ? lastInputRaw.toInt() : null,
-      lastOutputTokens: lastOutputRaw is num ? lastOutputRaw.toInt() : null,
+      lastInputTokens: lastInputRaw is num && lastInputRaw.isFinite
+          ? lastInputRaw.toInt()
+          : null,
+      lastOutputTokens: lastOutputRaw is num && lastOutputRaw.isFinite
+          ? lastOutputRaw.toInt()
+          : null,
       totalCost: (map['totalCost'] is num)
           ? (map['totalCost'] as num).toDouble()
           : 0,

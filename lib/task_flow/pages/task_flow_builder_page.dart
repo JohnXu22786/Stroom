@@ -10,7 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 import '../../services/attachment_storage.dart';
-import '../../services/chat_protocol.dart' show maxAttachmentBytes;
 import '../../utils/duration_parser.dart';
 import '../../utils/file_manifest.dart';
 import '../../utils/image_manifest.dart';
@@ -1714,16 +1713,17 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
 
   Future<Uint8List> _readGenericFile(PlatformFile file) async {
     final strings = AppLocalizations.of(context)!;
-    // Images can be compressed by the chat pipeline; other documents use its
-    // ordinary attachment limit. Check both before accumulating file bytes.
-    Never tooLarge(int limit) => throw FormatException(
-          strings.taskFlowUiFileTooLarge(limit ~/ (1024 * 1024), file.name),
+    // Task Flow retains its 20 MiB image-input bound. Other file sizes are
+    // governed by the selected block and provider endpoint.
+    Never imageTooLarge() => throw FormatException(
+          strings.taskFlowUiFileTooLarge(
+            maxFlowImageInputBytes ~/ (1024 * 1024),
+            file.name,
+          ),
         );
     bool isImage(List<int> header) =>
         flowMimeType(flowFileMimeType(file.name, headerBytes: header)) ==
         IOType.image;
-    int limitFor(List<int> header) =>
-        isImage(header) ? maxFlowImageInputBytes : maxAttachmentBytes;
 
     Uint8List bytes;
     if (!kIsWeb && file.path != null) {
@@ -1734,31 +1734,36 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
         final header = await handle.read(32);
         if (header.isEmpty)
           throw StateError(strings.taskFlowUiFileUnreadable(file.name));
-        final limit = limitFor(header);
-        if ((reportedLength != null && reportedLength > limit) ||
-            length > limit) {
-          tooLarge(limit);
+        if (isImage(header) &&
+            ((reportedLength != null &&
+                    reportedLength > maxFlowImageInputBytes) ||
+                length > maxFlowImageInputBytes)) {
+          imageTooLarge();
         }
         await handle.setPosition(0);
-        // A file can grow after length(); the bounded read catches that race.
-        bytes = await handle.read(limit + 1);
+        bytes = await handle.read(length + 1);
+        final finalLength = await handle.length();
+        if (isImage(bytes.take(32).toList()) &&
+            bytes.length > maxFlowImageInputBytes) {
+          imageTooLarge();
+        }
+        if (bytes.length != length || finalLength != length) {
+          throw StateError(strings.taskFlowUiFileUnreadable(file.name));
+        }
       } finally {
         await handle.close();
       }
     } else {
       final builder = BytesBuilder(copy: false);
       final header = <int>[];
-      final reportedLength = file.lengthSync() ?? await file.length();
       await for (final chunk in file.readAsByteStream()) {
         if (header.length < 32) {
           header.addAll(chunk.take(32 - header.length));
         }
-        final limit = limitFor(header);
-        if ((header.length == 32 &&
-                reportedLength != null &&
-                reportedLength > limit) ||
-            builder.length + chunk.length > limit) {
-          tooLarge(limit);
+        if (header.isNotEmpty &&
+            isImage(header) &&
+            builder.length + chunk.length > maxFlowImageInputBytes) {
+          imageTooLarge();
         }
         builder.add(chunk);
       }
@@ -1767,11 +1772,12 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
 
     if (bytes.isEmpty)
       throw StateError(strings.taskFlowUiFileUnreadable(file.name));
-    final limit = limitFor(bytes.take(32).toList());
+    final image = isImage(bytes.take(32).toList());
     final reportedLength = file.lengthSync();
-    if ((reportedLength != null && reportedLength > limit) ||
-        bytes.length > limit) {
-      tooLarge(limit);
+    if (image &&
+        ((reportedLength != null && reportedLength > maxFlowImageInputBytes) ||
+            bytes.length > maxFlowImageInputBytes)) {
+      imageTooLarge();
     }
     return bytes;
   }
@@ -1889,17 +1895,27 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
-  /// Collects the run inputs in the first block's style and fans the flow
-  /// out — one execution per input.
+  /// Collects run input cards according to the first block's input style.
   List<FlowRunInput> _collectRunInputs() {
     if (_firstBlockDef?.typeKey == BlockType.catcatch) {
-      return [
-        for (final entry in _catcatchInputs)
-          if (entry.urlController.text.trim().isNotEmpty)
+      final urls = [
+        for (var index = 0; index < _catcatchInputs.length; index++)
+          if (_catcatchInputs[index].urlController.text.trim().isNotEmpty)
             FlowRunInput(
-              text: entry.urlController.text.trim(),
-              durationSec: _catcatchEntrySeconds(entry),
+              text: _catcatchInputs[index].urlController.text.trim(),
+              durationSec: _catcatchEntrySeconds(_catcatchInputs[index]),
+              sourceIndex: index,
             ),
+      ];
+      if (urls.isEmpty) return const [];
+      // One submission is one logical execution: URL count must never fan out
+      // TaskFlowExecution records or downstream assistant conversations.
+      return [
+        FlowRunInput(
+          text: urls.first.text,
+          durationSec: urls.first.durationSec,
+          childInputs: urls,
+        ),
       ];
     }
     if (_isFileRunInput) {

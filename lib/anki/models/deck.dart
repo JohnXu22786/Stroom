@@ -22,6 +22,9 @@ class DeckCommon {
   bool studyCollapsed;
   bool browserCollapsed;
   int lastDayStudied;
+  int lastDayNewStudied;
+  int lastDayReviewStudied;
+  int lastDayTimeStudied;
   int newStudied;
   int reviewStudied;
   int millisecondsStudied;
@@ -31,16 +34,24 @@ class DeckCommon {
     this.studyCollapsed = false,
     this.browserCollapsed = false,
     this.lastDayStudied = 0,
+    int? lastDayNewStudied,
+    int? lastDayReviewStudied,
+    int? lastDayTimeStudied,
     this.newStudied = 0,
     this.reviewStudied = 0,
     this.millisecondsStudied = 0,
     this.learningStudied = 0,
-  });
+  })  : lastDayNewStudied = lastDayNewStudied ?? lastDayStudied,
+        lastDayReviewStudied = lastDayReviewStudied ?? lastDayStudied,
+        lastDayTimeStudied = lastDayTimeStudied ?? lastDayStudied;
 
   Map<String, dynamic> toJson() => {
         'studyCollapsed': studyCollapsed,
         'browserCollapsed': browserCollapsed,
         'lastDayStudied': lastDayStudied,
+        'lastDayNewStudied': lastDayNewStudied,
+        'lastDayReviewStudied': lastDayReviewStudied,
+        'lastDayTimeStudied': lastDayTimeStudied,
         'newStudied': newStudied,
         'reviewStudied': reviewStudied,
         'millisecondsStudied': millisecondsStudied,
@@ -51,6 +62,9 @@ class DeckCommon {
         studyCollapsed: j['studyCollapsed'] as bool? ?? false,
         browserCollapsed: j['browserCollapsed'] as bool? ?? false,
         lastDayStudied: j['lastDayStudied'] as int? ?? 0,
+        lastDayNewStudied: j['lastDayNewStudied'] as int?,
+        lastDayReviewStudied: j['lastDayReviewStudied'] as int?,
+        lastDayTimeStudied: j['lastDayTimeStudied'] as int?,
         newStudied: j['newStudied'] as int? ?? 0,
         reviewStudied: j['reviewStudied'] as int? ?? 0,
         millisecondsStudied: j['millisecondsStudied'] as int? ?? 0,
@@ -212,11 +226,14 @@ class Deck {
         'usn': usn,
         'dyn': kind == DeckKind.filtered ? 1 : 0,
         'conf': normalInfo?.configId ?? 1,
+        if (normalInfo?.reviewLimit != null)
+          'reviewLimit': normalInfo!.reviewLimit,
+        if (normalInfo?.newLimit != null) 'newLimit': normalInfo!.newLimit,
         'crt': creationDate,
         'lrnToday': [common.learningStudied, common.lastDayStudied],
-        'revToday': [common.reviewStudied, common.lastDayStudied],
-        'newToday': [common.newStudied, common.lastDayStudied],
-        'timeToday': [common.millisecondsStudied, common.lastDayStudied],
+        'revToday': [common.reviewStudied, common.lastDayReviewStudied],
+        'newToday': [common.newStudied, common.lastDayNewStudied],
+        'timeToday': [common.millisecondsStudied, common.lastDayTimeStudied],
         'collapsed': common.studyCollapsed,
         'browserCollapsed': common.browserCollapsed,
       };
@@ -236,10 +253,15 @@ class Deck {
       normalInfo: NormalDeckInfo(
         configId: j['conf'] as int? ?? 1,
         description: j['desc'] as String? ?? '',
+        reviewLimit: j['reviewLimit'] as int?,
+        newLimit: j['newLimit'] as int?,
       ),
       common: DeckCommon(
         studyCollapsed: j['collapsed'] as bool? ?? false,
         browserCollapsed: j['browserCollapsed'] as bool? ?? false,
+        lastDayNewStudied: newToday.length > 1 ? newToday[1] : null,
+        lastDayReviewStudied: revToday.length > 1 ? revToday[1] : null,
+        lastDayTimeStudied: timeToday.length > 1 ? timeToday[1] : null,
         learningStudied: lrnToday.isNotEmpty ? lrnToday[0] : 0,
         reviewStudied: revToday.isNotEmpty ? revToday[0] : 0,
         newStudied: newToday.isNotEmpty ? newToday[0] : 0,

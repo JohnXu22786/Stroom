@@ -3,16 +3,23 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'assistant_catalog_transport.dart';
+import '../models/assistant.dart';
 import '../models/remote_assistant_catalog.dart';
 
+const String kOfficialAssistantCatalogUrl =
+    'https://raw.githubusercontent.com/JohnXu22786/stroom-prompts/main/official_assistants/catalog.json';
 const String kDefaultAssistantCatalogUrl = String.fromEnvironment(
   'STROOM_ASSISTANT_CATALOG_URL',
-  defaultValue: '',
+  defaultValue: kOfficialAssistantCatalogUrl,
 );
 const int _maxCatalogBytes = 1024 * 1024;
+const Duration _defaultCatalogRequestTimeout = Duration(seconds: 15);
+const String _catalogCachePrefix = 'assistant_catalog_cache_';
 
 class DownloadedRemoteAssistant {
   final RemoteAssistantCatalogEntry? catalogEntry;
@@ -30,11 +37,30 @@ class DownloadedRemoteAssistant {
   });
 }
 
+/// Catalog entries are scoped to their catalog URL; direct imports are scoped
+/// to the actual file URL so unrelated sources may safely reuse an ID.
+bool isSameRemoteAssistantSource(
+  Assistant assistant, {
+  required String assistantId,
+  required String? catalogUrl,
+  String? fileUrl,
+}) {
+  if (assistant.remoteAssistantId != assistantId) return false;
+  if (catalogUrl != null) return assistant.remoteCatalogUrl == catalogUrl;
+  return assistant.remoteCatalogUrl == null &&
+      assistant.remoteFileUrl == fileUrl;
+}
+
 /// Fetches Stroom catalogs and assistant definitions. It intentionally accepts
 /// only HTTPS and keeps catalog entries on the catalog's origin.
 class AssistantCatalogService {
+  static final Map<String, Future<RemoteAssistantCatalog>> _catalogRequests =
+      {};
+
   AssistantCatalogService()
       : _addressLookup = null,
+        _requestTimeout = _defaultCatalogRequestTimeout,
+        _enforceOfficialWebSource = kIsWeb,
         _client = createAssistantCatalogClient(
           lookup: lookupAssistantCatalogAddresses,
           isBlockedAddress: _isLocalHost,
@@ -45,25 +71,96 @@ class AssistantCatalogService {
   AssistantCatalogService.testing({
     required http.Client client,
     required AssistantCatalogAddressLookup addressLookup,
+    Duration requestTimeout = _defaultCatalogRequestTimeout,
+    bool enforceOfficialWebSource = false,
   })  : _client = client,
-        _addressLookup = addressLookup;
+        _addressLookup = addressLookup,
+        _requestTimeout = requestTimeout,
+        _enforceOfficialWebSource = enforceOfficialWebSource;
 
   final http.Client _client;
   final AssistantCatalogAddressLookup? _addressLookup;
+  final Duration _requestTimeout;
+  final bool _enforceOfficialWebSource;
 
   void close() => _client.close();
 
-  Future<RemoteAssistantCatalog> fetchCatalog(String catalogUrl) async {
-    final uri = _validateHttpsUri(catalogUrl);
-    final bytes = await _getBytes(uri, expectedOrigin: uri);
-    final source = utf8.decode(bytes, allowMalformed: false);
-    return RemoteAssistantCatalog.parse(source);
+  Future<RemoteAssistantCatalog> fetchCatalog(String catalogUrl) {
+    final key = catalogUrl.trim();
+    if (_enforceOfficialWebSource && !_isOfficialCatalogUrl(key)) {
+      return Future.error(const FormatException(
+        'Web catalog refresh is limited to the official catalog.',
+      ));
+    }
+    final existing = _catalogRequests[key];
+    if (existing != null) return existing;
+    final request = _fetchCatalog(key).then((fetched) async {
+      try {
+        final preferences = await SharedPreferences.getInstance();
+        await preferences.setString(_catalogCacheKey(key), fetched.source);
+      } catch (_) {
+        // A valid network response remains usable when local storage is full.
+      }
+      return fetched.catalog;
+    });
+    _catalogRequests[key] = request;
+    unawaited(
+      request.then<void>(
+        (_) {
+          _catalogRequests.remove(key);
+        },
+        onError: (Object _, StackTrace _) {
+          _catalogRequests.remove(key);
+        },
+      ),
+    );
+    return request;
   }
+
+  Future<RemoteAssistantCatalog?> loadCachedCatalog(String catalogUrl) async {
+    if (_enforceOfficialWebSource &&
+        !_isOfficialCatalogUrl(catalogUrl.trim())) {
+      return null;
+    }
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final source = preferences.getString(_catalogCacheKey(catalogUrl.trim()));
+      return source == null ? null : RemoteAssistantCatalog.parse(source);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<({RemoteAssistantCatalog catalog, String source})> _fetchCatalog(
+    String catalogUrl,
+  ) async {
+    final uri = _validateHttpsUri(catalogUrl);
+    final bytes = await _getBytes(
+      uri,
+      expectedOrigin: uri,
+      timeoutMessage:
+          'Catalog request timed out. Check the connection and retry.',
+    );
+    final source = utf8.decode(bytes, allowMalformed: false);
+    final catalog = RemoteAssistantCatalog.parse(source);
+    return (catalog: catalog, source: source);
+  }
+
+  static String _catalogCacheKey(String source) =>
+      '$_catalogCachePrefix${sha256.convert(utf8.encode(source))}';
+
+  static bool _isOfficialCatalogUrl(String value) =>
+      Uri.tryParse(value.trim()) == Uri.parse(kOfficialAssistantCatalogUrl);
 
   Future<DownloadedRemoteAssistant> fetchCatalogEntry({
     required String catalogUrl,
     required RemoteAssistantCatalogEntry entry,
   }) async {
+    if (_enforceOfficialWebSource && !_isOfficialCatalogUrl(catalogUrl)) {
+      throw const FormatException(
+        'Web downloads are limited to the official catalog.',
+      );
+    }
     final catalogUri = _validateHttpsUri(catalogUrl);
     final fileReference = Uri.parse(entry.file);
     if (fileReference.hasScheme ||
@@ -77,11 +174,6 @@ class AssistantCatalogService {
     }
     final bytes = await _getBytes(fileUri, expectedOrigin: catalogUri);
     final actualHash = sha256.convert(bytes).toString();
-    if (actualHash != entry.sha256) {
-      throw const FormatException(
-        'Assistant file SHA-256 does not match catalog.',
-      );
-    }
     final source = utf8.decode(bytes, allowMalformed: false);
     final definition = RemoteAssistantDefinition.parse(
       source,
@@ -98,10 +190,15 @@ class AssistantCatalogService {
   }
 
   Future<DownloadedRemoteAssistant> fetchDirectAssistant(String url) async {
+    if (_enforceOfficialWebSource) {
+      throw const FormatException(
+        'Direct assistant imports are unavailable in the web release.',
+      );
+    }
     final uri = _validateHttpsUri(url);
     final bytes = await _getBytes(uri, expectedOrigin: uri);
     final source = utf8.decode(bytes, allowMalformed: false);
-    final format = _formatForUri(uri);
+    final format = _formatForUri(uri, source);
     final definition = RemoteAssistantDefinition.parse(source, format: format);
     return DownloadedRemoteAssistant(
       catalogEntry: null,
@@ -112,40 +209,88 @@ class AssistantCatalogService {
     );
   }
 
-  Future<List<int>> _getBytes(Uri uri, {Uri? expectedOrigin}) async {
-    final request = http.Request('GET', uri)
-      ..headers['Accept'] =
-          'application/json, application/yaml, text/markdown, text/plain';
-    final response = await _client.send(request);
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      await response.stream.listen((_) {}).cancel();
-      throw FormatException(
-          'Download failed with HTTP ${response.statusCode}.');
-    }
-    if (response.contentLength != null &&
-        response.contentLength! > _maxCatalogBytes) {
-      await response.stream.listen((_) {}).cancel();
-      throw const FormatException(
-          'Remote assistant files may not exceed 1 MiB.');
-    }
-    final finalUri = response.request?.url ?? uri;
-    if (finalUri.scheme != 'https' ||
-        (expectedOrigin != null && !_sameOrigin(expectedOrigin, finalUri))) {
-      await response.stream.listen((_) {}).cancel();
-      throw const FormatException(
-          'HTTPS redirects must stay on the same origin.');
-    }
-    final bytes = BytesBuilder(copy: false);
-    var length = 0;
-    await for (final chunk in response.stream) {
-      length += chunk.length;
-      if (length > _maxCatalogBytes) {
-        throw const FormatException(
-            'Remote assistant files may not exceed 1 MiB.');
+  Future<List<int>> _getBytes(
+    Uri uri, {
+    Uri? expectedOrigin,
+    String timeoutMessage =
+        'Assistant download timed out. Check the connection and retry.',
+  }) {
+    final abortTrigger = Completer<void>();
+    return _getBytesRequest(
+      uri,
+      expectedOrigin: expectedOrigin,
+      abortTrigger: abortTrigger.future,
+    ).timeout(
+      _requestTimeout,
+      onTimeout: () {
+        abortTrigger.complete();
+        throw TimeoutException(timeoutMessage, _requestTimeout);
+      },
+    );
+  }
+
+  Future<List<int>> _getBytesRequest(
+    Uri uri, {
+    Uri? expectedOrigin,
+    required Future<void> abortTrigger,
+  }) async {
+    var requestUri = uri;
+    for (var redirectCount = 0;; redirectCount++) {
+      final lookup = _addressLookup;
+      if (lookup != null) {
+        final addresses = await lookup(requestUri.host);
+        if (addresses.isEmpty || addresses.any(_isLocalHost)) {
+          throw const FormatException(
+            'Assistant host resolved to a blocked network address.',
+          );
+        }
       }
-      bytes.add(chunk);
+      final request = http.AbortableRequest(
+        'GET',
+        requestUri,
+        abortTrigger: abortTrigger,
+      )
+        ..followRedirects = false
+        ..headers.addAll(const {
+          'Accept':
+              'application/json, application/yaml, text/markdown, text/plain',
+        });
+      final response = await _client.send(request);
+      if (_isRedirect(response.statusCode)) {
+        await _cancelBody(response.stream);
+        if (_enforceOfficialWebSource) {
+          throw const FormatException(
+            'Web assistant downloads do not follow redirects.',
+          );
+        }
+        if (redirectCount >= 5) {
+          throw const FormatException('Too many assistant download redirects.');
+        }
+        final location = response.headers['location'];
+        if (location == null || location.trim().isEmpty) {
+          throw const FormatException(
+            'Assistant download redirect is missing its location.',
+          );
+        }
+        final redirectUri = requestUri.resolve(location);
+        _validateHttpsUri(redirectUri.toString());
+        if (expectedOrigin != null &&
+            !_sameOrigin(expectedOrigin, redirectUri)) {
+          throw const FormatException(
+            'HTTPS redirects must stay on the same origin.',
+          );
+        }
+        requestUri = redirectUri;
+        continue;
+      }
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        await _cancelBody(response.stream);
+        throw FormatException(
+          'Download failed with HTTP ${response.statusCode}.',
+        );
+      }
+      return _readBoundedBody(response.stream);
     }
-    return bytes.takeBytes();
   }
 
   Future<List<int>> _readBoundedBody(Stream<List<int>> stream) async {
@@ -227,6 +372,37 @@ class AssistantCatalogService {
         bytes[11] == 0xff;
     if (isIpv4Mapped) return _isPrivateIpv4(bytes.sublist(12));
 
+    final isIpv4Compatible = bytes.take(12).every((byte) => byte == 0);
+    if (isIpv4Compatible) return true;
+
+    final isNat64LocalUse = bytes[0] == 0x00 &&
+        bytes[1] == 0x64 &&
+        bytes[2] == 0xff &&
+        bytes[3] == 0x9b &&
+        bytes[4] == 0x00 &&
+        bytes[5] == 0x01;
+    if (isNat64LocalUse) return true;
+
+    final isNat64WellKnown = bytes[0] == 0x00 &&
+        bytes[1] == 0x64 &&
+        bytes[2] == 0xff &&
+        bytes[3] == 0x9b &&
+        bytes.skip(4).take(8).every((byte) => byte == 0);
+    if (isNat64WellKnown) return _isPrivateIpv4(bytes.sublist(12));
+
+    // Teredo and 6to4 route through transition relays.
+    final isTeredo =
+        bytes[0] == 0x20 && bytes[1] == 0x01 && bytes[2] == 0 && bytes[3] == 0;
+    final isSixToFour = bytes[0] == 0x20 && bytes[1] == 0x02;
+    if (isTeredo || isSixToFour) return true;
+
+    // ISATAP interface identifiers carry IPv4 in their final 32 bits.
+    final isIsatap =
+        (bytes[8] == 0 && bytes[9] == 0 || bytes[8] == 0x02 && bytes[9] == 0) &&
+            bytes[10] == 0x5e &&
+            bytes[11] == 0xfe;
+    if (isIsatap && _isPrivateIpv4(bytes.sublist(12))) return true;
+
     final isUnspecified = bytes.every((byte) => byte == 0);
     final isLoopback =
         bytes.take(15).every((byte) => byte == 0) && bytes[15] == 1;
@@ -234,17 +410,31 @@ class AssistantCatalogService {
     final isLinkLocal = bytes[0] == 0xfe && bytes[1] & 0xc0 == 0x80;
     final isSiteLocal = bytes[0] == 0xfe && bytes[1] & 0xc0 == 0xc0;
     final isMulticast = bytes[0] == 0xff;
+    final isNonGlobalUnicast = (bytes[0] & 0xe0) != 0x20;
+    final isDiscardOnly = bytes[0] == 0x01 &&
+        bytes[1] == 0x00 &&
+        bytes.skip(2).take(6).every((byte) => byte == 0);
+    final isIetfProtocolAssignment =
+        bytes[0] == 0x20 && bytes[1] == 0x01 && bytes[2] & 0xfe == 0;
     final isDocumentation = bytes[0] == 0x20 &&
         bytes[1] == 0x01 &&
         bytes[2] == 0x0d &&
         bytes[3] == 0xb8;
-    return isUnspecified ||
+    final isDocumentation3fff =
+        bytes[0] == 0x3f && bytes[1] == 0xff && bytes[2] & 0xf0 == 0;
+    final isSegmentRouting = bytes[0] == 0x5f && bytes[1] == 0x00;
+    return isNonGlobalUnicast ||
+        isUnspecified ||
         isLoopback ||
         isUniqueLocal ||
         isLinkLocal ||
         isSiteLocal ||
         isMulticast ||
-        isDocumentation;
+        isDiscardOnly ||
+        isIetfProtocolAssignment ||
+        isDocumentation ||
+        isDocumentation3fff ||
+        isSegmentRouting;
   }
 
   static bool _isPrivateIpv4(List<int> octets) =>
@@ -339,7 +529,7 @@ class AssistantCatalogService {
       a.host.toLowerCase() == b.host.toLowerCase() &&
       a.port == b.port;
 
-  static String _formatForUri(Uri uri) {
+  static String _formatForUri(Uri uri, String source) {
     final path = uri.path.toLowerCase();
     if (path.endsWith('.json')) return 'stroom-json-v1';
     if (path.endsWith('.yaml') || path.endsWith('.yml'))
@@ -347,9 +537,12 @@ class AssistantCatalogService {
     if (path.endsWith('.md') || path.endsWith('.markdown')) {
       return kRemoteAssistantMarkdownFormat;
     }
-    throw const FormatException(
-      'URL must point to a .json, .yaml, .yml, or .md file.',
-    );
+    final trimmed = source.trimLeft();
+    if (trimmed.startsWith('{')) return 'stroom-json-v1';
+    if (RegExp(r'^---\r?\n[\s\S]*?\r?\n---\r?\n').hasMatch(trimmed)) {
+      return kRemoteAssistantMarkdownFormat;
+    }
+    return 'stroom-yaml-v1';
   }
 
   static void _validateCatalogMatch(

@@ -124,14 +124,14 @@ class M3U8Parser {
       }
       debugPrint(
           '[M3U8Parser] Selected variant: bandwidth=${variants.first.bandwidth}');
-      final subContent = await _fetchUrl(
+      final subPlaylist = await _fetchUrl(
         selectedUrl,
         headersForUrl,
         cancellationSignal: cancellationSignal,
       );
       return _parsePlaylistWithDetails(
-        subContent,
-        selectedUrl,
+        subPlaylist.content,
+        subPlaylist.url,
         headersForUrl: headersForUrl,
         cancellationSignal: cancellationSignal,
         visitedUrls: visitedUrls,
@@ -285,14 +285,14 @@ class M3U8Parser {
         }
         debugPrint(
             '[M3U8Parser] parseSegments selected variant: bandwidth=$bestBandwidth');
-        final subContent = await _fetchUrl(
+        final subPlaylist = await _fetchUrl(
           bestUrl,
           headersForUrl,
           cancellationSignal: cancellationSignal,
         );
         return _parseSegments(
-          subContent,
-          bestUrl,
+          subPlaylist.content,
+          subPlaylist.url,
           headersForUrl: headersForUrl,
           cancellationSignal: cancellationSignal,
           visitedUrls: visitedUrls,
@@ -439,32 +439,62 @@ class M3U8Parser {
   }
 
   /// 通过 HTTP 获取 URL 内容（用于递归解析子播放列表）
-  static Future<String> _fetchUrl(
+  static Future<({String content, String url})> _fetchUrl(
     String url,
     M3U8HeadersForUrl? headersForUrl, {
     Future<void>? cancellationSignal,
   }) async {
     final client = HttpClient();
     try {
-      Future<String> fetch() async {
-        final request = await client.getUrl(Uri.parse(url));
-        request.headers.set('User-Agent',
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36');
-        headersForUrl?.call(url).forEach((name, value) {
-          request.headers.set(name, value);
-        });
-        final response = await request.close();
-        if (response.statusCode != 200) {
-          throw HttpException(
-            'Failed to fetch playlist: HTTP ${response.statusCode}',
-            uri: Uri.parse(url),
+      var requestUri = Uri.parse(url);
+      var redirectCount = 0;
+      Future<({String content, String url})> fetch() async {
+        while (true) {
+          final request = await client.getUrl(requestUri);
+          // Re-check URL-specific headers on redirects instead of forwarding
+          // the previous request's headers to the new destination.
+          request.followRedirects = false;
+          request.headers.set('User-Agent',
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36');
+          headersForUrl?.call(requestUri.toString()).forEach((name, value) {
+            request.headers.set(name, value);
+          });
+          final response = await request.close();
+          if (response.isRedirect) {
+            final location = response.headers.value(HttpHeaders.locationHeader);
+            await response.drain<void>();
+            if (location == null) {
+              throw HttpException(
+                'Failed to fetch playlist: redirect is missing a location',
+                uri: requestUri,
+              );
+            }
+            if (redirectCount >= 5) {
+              throw HttpException(
+                'Failed to fetch playlist: too many redirects',
+                uri: requestUri,
+              );
+            }
+            requestUri = requestUri.resolve(location);
+            redirectCount++;
+            continue;
+          }
+          if (response.statusCode != 200) {
+            throw HttpException(
+              'Failed to fetch playlist: HTTP ${response.statusCode}',
+              uri: requestUri,
+            );
+          }
+          return (
+            content: await response.transform(utf8.decoder).join(),
+            url: requestUri.toString(),
           );
         }
-        return await response.transform(utf8.decoder).join();
       }
 
       final operation = fetch().timeout(_playlistFetchTimeout);
-      final cancellation = cancellationSignal?.then<String>((_) {
+      final cancellation =
+          cancellationSignal?.then<({String content, String url})>((_) {
         client.close(force: true);
         throw StateError('HLS playlist fetch cancelled');
       });

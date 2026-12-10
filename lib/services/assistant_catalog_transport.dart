@@ -1,7 +1,9 @@
 import 'package:http/http.dart' as http;
 
 import 'assistant_catalog_transport_stub.dart'
-    if (dart.library.io) 'assistant_catalog_transport_io.dart' as platform;
+    if (dart.library.io) 'assistant_catalog_transport_io.dart'
+    if (dart.library.js_interop) 'assistant_catalog_transport_web.dart'
+    as platform;
 import 'assistant_catalog_transport_types.dart';
 
 export 'assistant_catalog_transport_types.dart';

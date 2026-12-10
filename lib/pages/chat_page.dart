@@ -32,6 +32,7 @@ import '../utils/attachment_preview_path.dart';
 import '../utils/attachment_preview_lifecycle.dart';
 import '../utils/file_picker_utils.dart';
 import '../utils/system_pick_utils.dart';
+import '../utils/provider_model_identity.dart';
 import '../utils/text_manifest.dart';
 
 import '../models/chat_event.dart';
@@ -62,7 +63,8 @@ import 'files_page_shared.dart' show filesRefreshSignalProvider;
 import 'chat/dialogs/message_save_destination_dialog.dart'
     show MessageSaveDestination, showMessageSaveDestinationDialog;
 import 'message_search_page.dart';
-import 'assistant_selection_page.dart' show ChatTabVisibility;
+import 'assistant_selection_page.dart'
+    show ChatTabVisibility, RootRouteVisibilityScope;
 import 'provider_config_page.dart';
 
 import 'chat/chat_types.dart';
@@ -138,6 +140,34 @@ class ChatPage extends ConsumerStatefulWidget {
   ConsumerState<ChatPage> createState() => _ChatPageState();
 }
 
+class _ChatRouteVisibilityProbe extends StatefulWidget {
+  const _ChatRouteVisibilityProbe({required this.onVisibilityChanged});
+
+  final ValueChanged<bool> onVisibilityChanged;
+
+  @override
+  State<_ChatRouteVisibilityProbe> createState() =>
+      _ChatRouteVisibilityProbeState();
+}
+
+class _ChatRouteVisibilityProbeState extends State<_ChatRouteVisibilityProbe> {
+  bool? _isVisible;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final isVisible = ModalRoute.of(context)?.isCurrent ?? true;
+    if (_isVisible == isVisible) return;
+    _isVisible = isVisible;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onVisibilityChanged(isVisible);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
 /// Combines the last persisted history with the in-memory history owned by an
 /// active background stream. The live snapshot wins for an existing message,
 /// while newly sent messages that have not reached persistence are appended.
@@ -164,6 +194,68 @@ List<ChatMessage> mergeStreamingHistory(
 
 class _ChatPageState extends ConsumerState<ChatPage>
     with WidgetsBindingObserver {
+  bool get _isChatRouteVisible {
+    if (!mounted ||
+        ModalRoute.of(context)?.isCurrent != true ||
+        !ChatTabVisibility.of(context) ||
+        !RootRouteVisibilityScope.of(context)) {
+      return false;
+    }
+    return true;
+  }
+
+  void _markReplyReadIfVisible({
+    required String? conversationId,
+    required String? messageId,
+  }) {
+    if (!mounted || conversationId == null || messageId == null) {
+      return;
+    }
+    if (ref.read(activeConversationIdProvider) != conversationId) {
+      return;
+    }
+    if (!_isChatRouteVisible) {
+      _pendingReplyReadOnVisible = (
+        conversationId: conversationId,
+        messageId: messageId,
+      );
+      return;
+    }
+    ref
+        .read(conversationsProvider.notifier)
+        .markReplyRead(conversationId, messageId: messageId);
+    if (_pendingReplyReadOnVisible?.messageId == messageId &&
+        _pendingReplyReadOnVisible?.conversationId == conversationId) {
+      _pendingReplyReadOnVisible = null;
+    }
+  }
+
+  ({String conversationId, String messageId})? _pendingReplyReadOnVisible;
+  bool _pendingReplyReadRetryScheduled = false;
+
+  void _retryPendingReplyReadWhenVisible() {
+    if (!mounted ||
+        _pendingReplyReadOnVisible == null ||
+        _pendingReplyReadRetryScheduled) {
+      return;
+    }
+    _pendingReplyReadRetryScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pendingReplyReadRetryScheduled = false;
+      if (!mounted) return;
+      final pendingReplyRead = _pendingReplyReadOnVisible;
+      if (pendingReplyRead == null) return;
+      _markReplyReadIfVisible(
+        conversationId: pendingReplyRead.conversationId,
+        messageId: pendingReplyRead.messageId,
+      );
+    });
+  }
+
+  void _onChatRouteVisibilityChanged(bool isVisible) {
+    if (isVisible) _retryPendingReplyReadWhenVisible();
+  }
+
   InMemoryChatController? _controller;
   late final User _currentUser;
   late final User _aiUser;
@@ -552,8 +644,15 @@ class _ChatPageState extends ConsumerState<ChatPage>
 
   @override
   Widget build(BuildContext context) {
+    final isChatVisible =
+        ChatTabVisibility.of(context) && RootRouteVisibilityScope.of(context);
+
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final activeId = ref.watch(activeConversationIdProvider);
+    final pendingReplyRead = _pendingReplyReadOnVisible;
+    if (isChatVisible && pendingReplyRead?.conversationId == activeId) {
+      _retryPendingReplyReadWhenVisible();
+    }
     final streamingConvs = ref.watch(streamingConversationsProvider);
     final isStreaming = activeId != null && streamingConvs.contains(activeId);
     final streamingMsgId =
@@ -603,7 +702,6 @@ class _ChatPageState extends ConsumerState<ChatPage>
         currentConversation = conv;
       }
     }
-
     Widget buildPageLayout(
       bool shortKeyboardViewport, {
       required bool scrollConstrainedChrome,
@@ -812,11 +910,23 @@ class _ChatPageState extends ConsumerState<ChatPage>
             },
           );
 
-    return PopScope(
-      canPop: true,
-      child: SafeArea(
-        child: pageLayout,
-      ),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        PopScope(
+          canPop: true,
+          child: SafeArea(
+            child: pageLayout,
+          ),
+        ),
+        Positioned(
+          left: 0,
+          top: 0,
+          child: _ChatRouteVisibilityProbe(
+            onVisibilityChanged: _onChatRouteVisibilityChanged,
+          ),
+        ),
+      ],
     );
   }
 }

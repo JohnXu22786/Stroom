@@ -309,13 +309,21 @@ Future<void> removeFlowChildTasksPersisted(
 
   for (final execution in executions) {
     for (final subTask in execution.subTasks) {
-      if (subTask.subTaskId.startsWith('pending_')) continue;
       switch (subTask.subTaskType) {
         case 'catcatch':
-          catcatchToRemove.add(subTask.subTaskId);
+          if (!subTask.subTaskId.startsWith('pending_')) {
+            catcatchToRemove.add(subTask.subTaskId);
+          }
+          catcatchToRemove.addAll(
+            subTask.childOperations
+                .map((child) => child.taskId)
+                .whereType<String>(),
+          );
         case 'synthesis':
+          if (subTask.subTaskId.startsWith('pending_')) continue;
           synthesisToRemove.add(subTask.subTaskId);
         default:
+          if (subTask.subTaskId.startsWith('pending_')) continue;
           backgroundToRemove.add(subTask.subTaskId);
           if (subTask.subTaskId.startsWith('chat_')) {
             chatsToCancel.add('flow_${execution.id}_${subTask.id}');
@@ -353,13 +361,23 @@ void removeFlowSubTaskTasksCore(
   void Function()? cancelActiveRequest,
 }) {
   for (final st in execution.subTasks) {
-    if (st.subTaskId.startsWith('pending_')) continue;
     switch (st.subTaskType) {
       case 'catcatch':
-        removeCatCatch(st.subTaskId);
+        if (!st.subTaskId.startsWith('pending_')) {
+          removeCatCatch(st.subTaskId);
+        }
+        for (final taskId in st.childOperations
+            .map((child) => child.taskId)
+            .whereType<String>()) {
+          if (taskId != st.subTaskId && !taskId.startsWith('pending_')) {
+            removeCatCatch(taskId);
+          }
+        }
       case 'synthesis':
+        if (st.subTaskId.startsWith('pending_')) continue;
         removeSynthesis(st.subTaskId);
       default: // 'background' (including legacy 'chat' records)
+        if (st.subTaskId.startsWith('pending_')) continue;
         if (st.subTaskId.startsWith('chat_')) {
           // Cancel the live chat stream (convId derived from the
           // execution id + FlowSubTask id, matching chat_executor).

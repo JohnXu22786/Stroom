@@ -37,13 +37,17 @@ public class WatchdogReceiverTest {
         shadowOf(activityManager).setServices(Collections.singletonList(runningBackgroundService(context)));
         new WatchdogReceiver().onReceive(context, new Intent("id.flutter.background_service.RESPAWN"));
 
+        Intent healthCheck = shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService();
+        assertNotNull("a running service should receive a watchdog health-check command", healthCheck);
+        assertEquals(BackgroundService.ACTION_CHECK_HEALTH, healthCheck.getAction());
         assertEquals("each watchdog firing should schedule another check while the service runs",
                 1, shadowAlarmManager.getScheduledAlarms().size());
         shadowOf(activityManager).setServices(Collections.emptyList());
         new WatchdogReceiver().onReceive(context, new Intent("id.flutter.background_service.RESPAWN"));
 
-        assertNotNull("a later watchdog firing should restart a service stopped by the OS",
-                shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService());
+        Intent restart = shadowOf(RuntimeEnvironment.getApplication()).getNextStartedService();
+        assertNotNull("a later watchdog firing should restart a service stopped by the OS", restart);
+        assertNull("a restarted service should use the ordinary startup path", restart.getAction());
         assertEquals("a restarted service should remain covered by the next watchdog check",
                 1, shadowAlarmManager.getScheduledAlarms().size());
     }
@@ -93,4 +97,5 @@ public class WatchdogReceiverTest {
         service.service = new ComponentName(context, BackgroundService.class);
         return service;
     }
+
 }

@@ -6,7 +6,6 @@ import 'package:path/path.dart' as p;
 import '../../models/assistant.dart';
 import '../../providers/provider_config.dart';
 import '../../services/attachment_storage.dart';
-import '../../services/chat_protocol.dart' show maxAttachmentBytes;
 import '../../utils/file_manifest.dart';
 import '../../utils/image_manifest.dart';
 import '../../utils/provider_models.dart';
@@ -22,7 +21,6 @@ import 'block_executors/chat_executor.dart'
         flowChatEndpointType,
         flowChatMayUseAnthropic,
         flowChatInputError,
-        flowChatImageSizeError,
         flowChatIsTextFileName,
         flowChatTextFileError;
 
@@ -59,12 +57,15 @@ Future<String> resolveTaskFlowInputReference(FlowRunInput input) async {
   final manifestType = input.manifestType;
   if (manifestPath != null && manifestType != null) {
     final path = switch (manifestType) {
-      FlowInputManifestType.image =>
-        await ImageManifest.readFilePath(manifestPath),
-      FlowInputManifestType.audio =>
-        await FileManifest.readFilePath(manifestPath),
-      FlowInputManifestType.video =>
-        await VideoManifest.readFilePath(manifestPath),
+      FlowInputManifestType.image => await ImageManifest.readFilePath(
+          manifestPath,
+        ),
+      FlowInputManifestType.audio => await FileManifest.readFilePath(
+          manifestPath,
+        ),
+      FlowInputManifestType.video => await VideoManifest.readFilePath(
+          manifestPath,
+        ),
     };
     if (path == null || path.isEmpty) {
       throw FileSystemException('Manifest input is missing', manifestPath);
@@ -240,6 +241,7 @@ Future<void> validateTaskFlow(
   final firstType = flow.blocks.first.getDefinition()!.inputType;
   final inputType = firstType == IOType.any ? flow.inputType : firstType;
   for (var i = 0; i < inputs.length; i++) {
+    final sourceIndex = inputs[i].sourceIndex ?? i;
     String? error;
     var storageError = false;
     late final String text;
@@ -250,7 +252,6 @@ Future<void> validateTaskFlow(
       error = '文件不存在、为空或无法读取，请重新选择文件';
       text = inputs[i].text;
     }
-    var checkLargeImage = false;
     var checkTextEncoding = false;
     final inputName = inputs[i].fileName ?? text;
     void checkFile(List<int> header, int length) {
@@ -266,12 +267,6 @@ Future<void> validateTaskFlow(
         error = '助手对话图片超过 20 MB，请选择较小图片';
         return;
       }
-      if (initialChatEndpointType != null &&
-          actualType != IOType.image &&
-          length > maxAttachmentBytes) {
-        error = '助手对话附件超过 10 MB，请选择较小文件';
-        return;
-      }
       if (inputType != IOType.file && actualType != inputType) {
         error = '文件实际类型为${actualType.label}，需要${inputType.label}，请重新选择文件';
       } else if (initialChatEndpointType != null) {
@@ -285,9 +280,6 @@ Future<void> validateTaskFlow(
           mimeType: mimeType,
           headerBytes: header,
         );
-        checkLargeImage = error == null &&
-            actualType == IOType.image &&
-            length > maxAttachmentBytes;
         checkTextEncoding = error == null &&
             actualType == IOType.file &&
             !initialChatMayUseAnthropic &&
@@ -311,7 +303,6 @@ Future<void> validateTaskFlow(
           final bytes = await WebFileStore.read(text);
           if (bytes?.isNotEmpty != true) throw const FileSystemException();
           checkFile(bytes!, bytes.length);
-          if (checkLargeImage) error = await flowChatImageSizeError(bytes);
           if (checkTextEncoding) {
             error = flowChatTextFileError(inputName, bytes);
           }
@@ -324,11 +315,7 @@ Future<void> validateTaskFlow(
           } finally {
             await file.close();
           }
-          if (checkLargeImage) {
-            error = await flowChatImageSizeError(
-              await File(text).readAsBytes(),
-            );
-          } else if (checkTextEncoding) {
+          if (checkTextEncoding) {
             error = flowChatTextFileError(
               inputName,
               await File(text).readAsBytes(),
@@ -350,11 +337,11 @@ Future<void> validateTaskFlow(
     }
     if (error != null) {
       throw TaskFlowValidationException(
-        '第 ${i + 1} 个输入：$error',
+        '第 ${sourceIndex + 1} 个输入：$error',
         flowId: flow.id,
         blockId: flow.blocks.first.id,
         blockIndex: 0,
-        inputIndex: i,
+        inputIndex: sourceIndex,
         isInputError: true,
         isStorageError: storageError,
       );

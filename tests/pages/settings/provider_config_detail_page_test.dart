@@ -13,10 +13,12 @@ import 'package:stroom/pages/llm_model_config_page.dart';
 import 'package:stroom/pages/ocr_model_config_page.dart';
 import 'package:stroom/pages/simple_model_config_page.dart';
 import 'package:stroom/pages/model_config_page.dart';
+import 'package:stroom/utils/provider_model_identity.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
 /// Helper to create a test ProviderEntry with one config
 ProviderEntry _createTestEntry({
+  String configId = 'test_config_id',
   String providerName = 'TestProvider',
   String host = 'https://api.test.com',
   String key = 'test-key-123',
@@ -31,6 +33,7 @@ ProviderEntry _createTestEntry({
     name: name,
     configs: [
       ProviderConfigItem(
+        id: configId,
         providerName: providerName,
         host: host,
         key: key,
@@ -75,6 +78,8 @@ class _PersistingProviderEntriesNotifier extends ProviderEntriesNotifier {
 extension on WidgetTester {
   Future<void> pumpDetailPage({
     int configIndex = 0,
+    String configId = 'test_config_id',
+    String providerName = 'TestProvider',
     String entryType = 'llm',
     String entryName = 'LLM供应商',
     String host = 'https://api.test.com',
@@ -97,6 +102,8 @@ extension on WidgetTester {
                       host != 'https://api.test.com'
                   ? [
                       _createTestEntry(
+                        configId: configId,
+                        providerName: providerName,
                         host: host,
                         type: entryType,
                         name: entryName,
@@ -333,9 +340,9 @@ void main() {
       expect(hostLabel.style?.fontSize, 12);
       expect(
         hostLabel.style?.color,
-        Theme.of(
-          tester.element(find.byType(ProviderConfigDetailPage)),
-        ).colorScheme.onSurfaceVariant,
+        Theme.of(tester.element(find.byType(ProviderConfigDetailPage)))
+            .colorScheme
+            .onSurfaceVariant,
       );
       final l10n = AppLocalizations.of(
         tester.element(find.byType(ProviderConfigDetailPage)),
@@ -372,19 +379,16 @@ void main() {
         editedHost,
       );
 
-      await tester.pumpDetailPage(
-        host: editedHost,
-        theme: ThemeData.dark(),
-      );
+      await tester.pumpDetailPage(host: editedHost, theme: ThemeData.dark());
       final darkHostFinder = find.byWidgetPredicate(
         (widget) => widget is ConstrainedText && widget.data == editedHost,
       );
       expect(darkHostFinder, findsOneWidget);
       expect(
         tester.widget<ConstrainedText>(darkHostFinder).style?.color,
-        Theme.of(
-          tester.element(find.byType(ProviderConfigDetailPage)),
-        ).colorScheme.onSurfaceVariant,
+        Theme.of(tester.element(find.byType(ProviderConfigDetailPage)))
+            .colorScheme
+            .onSurfaceVariant,
       );
     });
 
@@ -416,7 +420,7 @@ void main() {
           'params': {'cursor': 'saved-cursor', 'limit': 7},
           'metadata': [
             'first',
-            {'enabled': true}
+            {'enabled': true},
           ],
         };
         final entry = _createTestEntry(
@@ -444,10 +448,7 @@ void main() {
               locale: const Locale('zh', 'CN'),
               supportedLocales: AppLocalizations.supportedLocales,
               localizationsDelegates: AppLocalizations.localizationsDelegates,
-              home: ProviderConfigDetailPage(
-                entryId: entry.id,
-                configIndex: 0,
-              ),
+              home: ProviderConfigDetailPage(entryId: entry.id, configIndex: 0),
             ),
           ),
         );
@@ -456,10 +457,7 @@ void main() {
         await tester.tap(find.text('Original model'));
         await tester.pumpAndSettle();
         expect(find.byType(LlmModelConfigPage), findsOneWidget);
-        await tester.enterText(
-          find.byType(TextField).at(1),
-          'edited-model-id',
-        );
+        await tester.enterText(find.byType(TextField).at(1), 'edited-model-id');
         await tester.tap(find.text('保存'));
         await tester.pumpAndSettle();
         expect(find.byType(LlmModelConfigPage), findsNothing);
@@ -491,7 +489,8 @@ void main() {
 
       final compressionDropdown = tester
           .widgetList<DropdownButton<String>>(
-              find.byType(DropdownButton<String>))
+            find.byType(DropdownButton<String>),
+          )
           .where((dropdown) => dropdown.value == 'flac');
       expect(
         compressionDropdown,
@@ -501,7 +500,8 @@ void main() {
 
       final fallbackDropdown = tester
           .widgetList<DropdownButton<String>>(
-              find.byType(DropdownButton<String>))
+            find.byType(DropdownButton<String>),
+          )
           .where((dropdown) => dropdown.value == 'all');
       expect(
         fallbackDropdown,
@@ -904,12 +904,12 @@ void main() {
       ]);
       final identities = prefs
           .getStringList('model_order_identities')!
-          .map((identity) => jsonDecode(identity) as List<dynamic>)
+          .map((identity) => jsonDecode(identity) as Map<String, dynamic>)
           .toList();
-      expect(identities.map((identity) => identity.skip(1).toList()), [
-        ['TestProvider', 'id-b'],
-        ['TestProvider', 'id-a'],
-        ['TestProvider', 'id-c'],
+      expect(identities, [
+        {'providerConfigId': 'test_config_id', 'modelId': 'id-b'},
+        {'providerConfigId': 'test_config_id', 'modelId': 'id-a'},
+        {'providerConfigId': 'test_config_id', 'modelId': 'id-c'},
       ]);
     });
 
@@ -925,6 +925,96 @@ void main() {
 
       expect(find.byType(ReorderableListView), findsNothing);
       expect(find.text('voice-1'), findsOneWidget);
+    });
+
+    testWidgets('saved stable identity order survives a provider rename', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'model_order_identities': [
+          '["config-stable","FormerProvider","model-b"]',
+          '["config-stable","FormerProvider","model-a"]',
+        ],
+      });
+      await tester.pumpDetailPage(
+        configId: 'config-stable',
+        providerName: 'RenamedProvider',
+        models: [
+          ModelConfig(name: 'Model A', modelId: 'model-a'),
+          ModelConfig(name: 'Model B', modelId: 'model-b'),
+        ],
+      );
+      await tester.pumpAndSettle();
+
+      expect(modelTileIds(tester), ['model-b', 'model-a']);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getStringList('model_order_identities'), [
+        '{"providerConfigId":"config-stable","modelId":"model-b"}',
+        '{"providerConfigId":"config-stable","modelId":"model-a"}',
+      ]);
+      expect(
+        prefs.getStringList(providerModelIdentityAliasesPreferenceKey),
+        [
+          '["config-stable","FormerProvider","model-b"]',
+          '["config-stable","FormerProvider","model-a"]',
+        ],
+      );
+    });
+
+    testWidgets('legacy model order resolves aliases saved separately', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'model_order_identities': [
+          '["FormerProvider","model-b"]',
+          '["FormerProvider","model-a"]',
+        ],
+        providerModelIdentityAliasesPreferenceKey: [
+          '["config-stable","FormerProvider","model-b"]',
+          '["config-stable","FormerProvider","model-a"]',
+        ],
+      });
+      await tester.pumpDetailPage(
+        configId: 'config-stable',
+        providerName: 'RenamedProvider',
+        models: [
+          ModelConfig(name: 'Model A', modelId: 'model-a'),
+          ModelConfig(name: 'Model B', modelId: 'model-b'),
+        ],
+      );
+      await tester.pumpAndSettle();
+
+      expect(modelTileIds(tester), ['model-b', 'model-a']);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getStringList('model_order_identities'), [
+        '{"providerConfigId":"config-stable","modelId":"model-b"}',
+        '{"providerConfigId":"config-stable","modelId":"model-a"}',
+      ]);
+    });
+
+    testWidgets('unmatched identities do not override saved name order', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'model_order': [
+          'Model B | TestProvider',
+          'Model A | TestProvider',
+        ],
+        'model_order_identities': ['["missing-config","missing-model"]'],
+      });
+      await tester.pumpDetailPage(
+        models: [
+          ModelConfig(name: 'Model A', modelId: 'model-a'),
+          ModelConfig(name: 'Model B', modelId: 'model-b'),
+        ],
+      );
+      await tester.pumpAndSettle();
+
+      expect(modelTileIds(tester), ['model-b', 'model-a']);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getStringList('model_order_identities'), [
+        '["missing-config","missing-model"]',
+      ]);
     });
 
     testWidgets(
@@ -1013,16 +1103,18 @@ void main() {
       ]);
       final identities = prefs
           .getStringList('model_order_identities')!
-          .map((identity) => jsonDecode(identity) as List<dynamic>)
+          .map((identity) => jsonDecode(identity) as Map<String, dynamic>)
           .toList();
-      expect(identities.map((identity) => identity.skip(1).toList()), [
-        ['ProviderA', 'a2'],
-        ['ProviderB', 'b1'],
-        ['ProviderA', 'a1'],
-        ['ProviderB', 'b2'],
+      expect(identities.map((identity) => identity['modelId']), [
+        'a2',
+        'b1',
+        'a1',
+        'b2',
       ]);
       expect(
-          identities.map((identity) => identity.first).toSet(), hasLength(2));
+        identities.map((identity) => identity['providerConfigId']).toSet(),
+        hasLength(2),
+      );
     });
 
     testWidgets('delete after reorder removes the right stored model', (

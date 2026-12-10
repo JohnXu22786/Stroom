@@ -117,17 +117,19 @@ For Markdown, the body after the closing `---` is the schema's `prompt` value.
 
 ## Catalog manifest
 
-A catalog is a JSON or YAML object with `schemaVersion`, `catalogId`,
-`updatedAt`, and `assistants`; catalog-level `extensions` may be included for
-future Stroom use. Each assistant entry has `id`, `name`,
-`description`, `emoji`, `version`, `file`, `format`, and `sha256`; it may also
-include `requiresCapabilities` and `extensions`. Currently recognized required
+A catalog is a JSON or YAML object. Its required fields are `schemaVersion`,
+`catalogId`, and `assistants`. Optional catalog fields are `updatedAt` (omitted
+when no update time is supplied) and `extensions` (defaults to an empty object).
+Each assistant entry requires `id`, `name`, `version`, `file`, and `format`.
+Optional entry fields are `description` (defaults to an empty string),
+`emoji` (defaults to `🤖`), `requiresCapabilities` (defaults to an empty list),
+and `extensions` (defaults to an empty object). Currently recognized required
 capabilities are `stroom.assistant.v1`, `stroom.settings.v1`, and
 `stroom.defaultTools.v1`; unknown required capabilities are rejected. Extension
 data is preserved but is not executed. The listing metadata (`id`, `name`,
 `description`, `emoji`, and `version`) must match the downloaded assistant
-file. `file` is a relative path on the catalog's HTTPS origin. `sha256` is the
-lowercase hexadecimal SHA-256 digest of the exact file bytes.
+file. `file` is a relative path on the catalog's HTTPS origin. Legacy catalogs
+may include a `sha256` field; Stroom ignores it.
 
 The app's catalog URL is supplied through the compile-time
 `STROOM_ASSISTANT_CATALOG_URL` value; user-added catalog URLs are entered in the

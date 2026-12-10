@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -27,6 +28,19 @@ class _FailingAssistantCorruptBackupStore
 
 void main() {
   group('AssistantModel', () {
+    test('official catalog identity survives persistence', () {
+      final assistant = Assistant(
+        name: 'Official',
+        prompt: 'Prompt',
+        official: true,
+        officialCatalogId: 'stroom.official',
+        remoteVersion: '2.0.0',
+      );
+      final restored = Assistant.fromMap(assistant.toMap());
+      expect(restored.official, isTrue);
+      expect(restored.officialCatalogId, 'stroom.official');
+      expect(restored.remoteVersion, '2.0.0');
+    });
     test('settings serialization round-trip', () {
       final original = AssistantSettings(
         temperature: 0.7,
@@ -105,9 +119,12 @@ void main() {
         enableSeed: true,
       );
       final map = settings.toMap();
-      expect(map.containsKey('reasoningEffort'), isFalse,
-          reason:
-              'reasoningEffort should be removed from AssistantSettings toMap');
+      expect(
+        map.containsKey('reasoningEffort'),
+        isFalse,
+        reason:
+            'reasoningEffort should be removed from AssistantSettings toMap',
+      );
     });
 
     // ========================================================================
@@ -137,21 +154,23 @@ void main() {
       );
       final restored = AssistantSettings.fromMap(original.toMap());
       expect(restored.maxToolOutputChars, 1234);
-      expect(restored.enableMaxToolOutputChars, isFalse,
-          reason: '关闭截断必须跨序列化存活（保存"不截断"后不能复活为截断）');
+      expect(
+        restored.enableMaxToolOutputChars,
+        isFalse,
+        reason: '关闭截断必须跨序列化存活（保存"不截断"后不能复活为截断）',
+      );
     });
 
-    test('legacy settings map without truncation fields defaults to on+5000',
-        () {
-      // 旧数据没有这两个字段：默认开启、5000 字符（与构造默认一致）。
-      final map = <String, dynamic>{
-        'temperature': 0.7,
-        'topP': 0.9,
-      };
-      final restored = AssistantSettings.fromMap(map);
-      expect(restored.maxToolOutputChars, 5000);
-      expect(restored.enableMaxToolOutputChars, isTrue);
-    });
+    test(
+      'legacy settings map without truncation fields defaults to on+5000',
+      () {
+        // 旧数据没有这两个字段：默认开启、5000 字符（与构造默认一致）。
+        final map = <String, dynamic>{'temperature': 0.7, 'topP': 0.9};
+        final restored = AssistantSettings.fromMap(map);
+        expect(restored.maxToolOutputChars, 5000);
+        expect(restored.enableMaxToolOutputChars, isTrue);
+      },
+    );
 
     test('copyWith updates truncation fields without touching others', () {
       final base = AssistantSettings();
@@ -248,11 +267,7 @@ void main() {
     // ========================================================================
 
     test('assistant with custom emoji works', () {
-      final original = Assistant(
-        name: '表情助手',
-        prompt: '你好',
-        emoji: '😊',
-      );
+      final original = Assistant(name: '表情助手', prompt: '你好', emoji: '😊');
 
       final map = original.toMap();
       final restored = Assistant.fromMap(map);
@@ -276,11 +291,7 @@ void main() {
     });
 
     test('assistant toMap does not include avatarType field', () {
-      final original = Assistant(
-        name: '助手',
-        prompt: '你好',
-        emoji: '😊',
-      );
+      final original = Assistant(name: '助手', prompt: '你好', emoji: '😊');
 
       final map = original.toMap();
       expect(map.containsKey('avatarType'), false);
@@ -403,12 +414,48 @@ void main() {
 
     test('builtInPrompts have unique names', () {
       final names = builtInPrompts.map((p) => p.name).toList();
-      expect(names.toSet().length, names.length,
-          reason: 'Each built-in prompt must have a unique name');
+      expect(
+        names.toSet().length,
+        names.length,
+        reason: 'Each built-in prompt must have a unique name',
+      );
     });
   });
 
   group('AssistantProvider', () {
+    test(
+      'cannot delete official assistants but can delete custom assistants',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final notifier = AssistantsNotifier();
+        notifier.loadFromJson(
+          jsonEncode([
+            Assistant(
+              id: 'official-local-id',
+              name: 'Official',
+              prompt: 'Prompt',
+              official: true,
+              officialCatalogId: 'stroom.official',
+            ).toMap(),
+            Assistant(
+              id: 'custom-id',
+              name: 'Custom',
+              prompt: 'Prompt',
+            ).toMap(),
+          ]),
+        );
+
+        notifier.deleteAssistant('official-local-id');
+        expect(notifier.state.map((assistant) => assistant.id), [
+          'official-local-id',
+          'custom-id',
+        ]);
+        notifier.deleteAssistant('custom-id');
+        expect(notifier.state.map((assistant) => assistant.id), [
+          'official-local-id',
+        ]);
+      },
+    );
     test('recovers valid rows and backs up malformed assistant data', () async {
       final validAssistant = Assistant(
         id: 'recoverable-assistant',
@@ -448,50 +495,52 @@ void main() {
       expect(savedAssistants.single['id'], validAssistant.id);
     });
 
-    test('does not overwrite malformed assistant data when backup fails',
-        () async {
-      final validAssistant = Assistant(
-        id: 'recoverable-assistant',
-        name: 'Recoverable assistant',
-        prompt: 'Keep this prompt',
-      );
-      final originalJson = jsonEncode([
-        validAssistant.toMap(),
-        {
-          'id': 'malformed-assistant',
-          'name': 'Malformed assistant',
-          'prompt': 'Bad row',
-          'settings': 'not a map',
-        },
-      ]);
-      SharedPreferences.setMockInitialValues({});
-      final previousStore = SharedPreferencesStorePlatform.instance;
-      final store = _FailingAssistantCorruptBackupStore({
-        'flutter.assistants': originalJson,
-      });
-      SharedPreferencesStorePlatform.instance = store;
-      try {
-        final container = ProviderContainer();
-        addTearDown(container.dispose);
-
-        final notifier = container.read(assistantProvider.notifier);
-        await notifier.ready;
-
-        expect(notifier.state, hasLength(1));
-        expect(notifier.state.single.id, validAssistant.id);
-
-        final storedValues = await store.getAllWithPrefix('flutter.');
-        expect(storedValues['flutter.assistants'], originalJson);
-        expect(
-          storedValues.keys.where(
-            (key) => key.startsWith('flutter.assistants_corrupt_'),
-          ),
-          isEmpty,
+    test(
+      'does not overwrite malformed assistant data when backup fails',
+      () async {
+        final validAssistant = Assistant(
+          id: 'recoverable-assistant',
+          name: 'Recoverable assistant',
+          prompt: 'Keep this prompt',
         );
-      } finally {
-        SharedPreferencesStorePlatform.instance = previousStore;
-      }
-    });
+        final originalJson = jsonEncode([
+          validAssistant.toMap(),
+          {
+            'id': 'malformed-assistant',
+            'name': 'Malformed assistant',
+            'prompt': 'Bad row',
+            'settings': 'not a map',
+          },
+        ]);
+        SharedPreferences.setMockInitialValues({});
+        final previousStore = SharedPreferencesStorePlatform.instance;
+        final store = _FailingAssistantCorruptBackupStore({
+          'flutter.assistants': originalJson,
+        });
+        SharedPreferencesStorePlatform.instance = store;
+        try {
+          final container = ProviderContainer();
+          addTearDown(container.dispose);
+
+          final notifier = container.read(assistantProvider.notifier);
+          await notifier.ready;
+
+          expect(notifier.state, hasLength(1));
+          expect(notifier.state.single.id, validAssistant.id);
+
+          final storedValues = await store.getAllWithPrefix('flutter.');
+          expect(storedValues['flutter.assistants'], originalJson);
+          expect(
+            storedValues.keys.where(
+              (key) => key.startsWith('flutter.assistants_corrupt_'),
+            ),
+            isEmpty,
+          );
+        } finally {
+          SharedPreferencesStorePlatform.instance = previousStore;
+        }
+      },
+    );
 
     test(
       'seeds a localized default assistant for the selected locale',
@@ -502,11 +551,7 @@ void main() {
             'General Assistant',
             "You are a helpful AI assistant. Answer the user's questions clearly and helpfully.",
           ),
-          (
-            'zh_CN',
-            '通用助手',
-            '你是一个有帮助的AI助手。请用中文回答用户的问题。',
-          ),
+          ('zh_CN', '通用助手', '你是一个有帮助的AI助手。请用中文回答用户的问题。'),
         ]) {
           SharedPreferences.setMockInitialValues({
             localePreferenceKey: locale.$1,
@@ -580,21 +625,22 @@ void main() {
       expect(updated.defaultToolNames, isEmpty);
     });
 
-    test('updateRemoteAssistant clears defaults omitted by remote replacement',
-        () {
-      SharedPreferences.setMockInitialValues({});
-      final notifier = AssistantsNotifier();
-      final local = notifier.createAssistant(
-        name: 'Old remote assistant',
-        prompt: 'Old prompt',
-        defaultModelName: 'gpt-4o | OpenAI',
-        defaultModelId: 'gpt-4o',
-        defaultProviderName: 'OpenAI',
-        defaultToolNames: {'web_search'},
-        remoteUpdatePolicy: 'manual',
-        remoteSecurityReview: true,
-      );
-      final definition = RemoteAssistantDefinition.parse('''
+    test(
+      'updateRemoteAssistant preserves local defaults and stores rollback',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final notifier = AssistantsNotifier();
+        final local = notifier.createAssistant(
+          name: 'Old remote assistant',
+          prompt: 'Old prompt',
+          defaultModelName: 'gpt-4o | OpenAI',
+          defaultModelId: 'gpt-4o',
+          defaultProviderName: 'OpenAI',
+          defaultToolNames: {'web_search'},
+          remoteUpdatePolicy: 'manual',
+          remoteSecurityReview: true,
+        );
+        final definition = RemoteAssistantDefinition.parse('''
         {
           "schemaVersion": 1,
           "id": "remote-assistant",
@@ -603,29 +649,183 @@ void main() {
           "prompt": "Updated prompt"
         }
       ''');
-      final replacement = AssistantUpdateService.replacementFromDefinition(
-        definition,
-        resolvedModel: null,
-      );
+        final replacement = AssistantUpdateService.replacementFromDefinition(
+          definition,
+          resolvedModel: null,
+        );
 
-      notifier.updateRemoteAssistant(
-        localId: local.id,
-        replacement: replacement,
-        remoteVersion: '2.0.0',
-        remoteFileUrl: 'https://example.com/assistant.json',
-        remoteFormat: 'json',
-        remoteSha256: 'abc123',
-      );
+        await notifier.updateRemoteAssistant(
+          localId: local.id,
+          replacement: replacement,
+          remoteVersion: '2.0.0',
+          remoteFileUrl: 'https://example.com/assistant.json',
+          remoteFormat: 'json',
+          remoteSha256: 'abc123',
+        );
 
+        final updated = notifier.state.single;
+        expect(updated.id, local.id);
+        expect(updated.name, 'Old remote assistant');
+        expect(updated.prompt, 'Updated prompt');
+        expect(updated.defaultModelName, 'gpt-4o | OpenAI');
+        expect(updated.defaultModelId, 'gpt-4o');
+        expect(updated.defaultProviderName, 'OpenAI');
+        expect(updated.defaultToolNames, {'web_search'});
+        expect(updated.previousPrompt, 'Old prompt');
+        expect(updated.previousRemoteVersion, isNull);
+        expect(updated.remoteSha256, 'abc123');
+        expect(updated.remoteUpdatePolicy, 'manual');
+        expect(updated.remoteSecurityReview, isTrue);
+
+        expect(await notifier.restoreRemoteAssistant(local.id), isTrue);
+        final restored = notifier.state.single;
+        expect(restored.prompt, 'Old prompt');
+        expect(restored.remoteVersion, isNull);
+        expect(restored.remotePromptFingerprint, isNull);
+        expect(restored.remoteSha256, isNull);
+        expect(restored.remoteFileUrl, isNull);
+        expect(restored.remoteFormat, isNull);
+        expect(restored.defaultModelId, 'gpt-4o');
+        expect(restored.defaultToolNames, {'web_search'});
+      },
+    );
+
+    test('confirmed bundled update applies candidate metadata', () async {
+      SharedPreferences.setMockInitialValues({});
+      final notifier = AssistantsNotifier();
+      final local = notifier.createAssistant(
+        name: 'Old name',
+        description: 'Old description',
+        emoji: '🤖',
+        prompt: 'Old prompt',
+      );
+      notifier.state = [
+        local.copyWith(
+          official: true,
+          pendingOfficialName: 'New name',
+          pendingOfficialDescription: 'New description',
+          pendingOfficialEmoji: '🧭',
+          pendingOfficialSha256: 'digest-2',
+          pendingOfficialPrompt: 'New prompt',
+          pendingOfficialVersion: '2.0.0',
+        ),
+      ];
+
+      expect(await notifier.applyPendingOfficialUpdate(local.id), isTrue);
       final updated = notifier.state.single;
-      expect(updated.id, local.id);
-      expect(updated.name, 'Updated remote assistant');
-      expect(updated.defaultModelName, isNull);
-      expect(updated.defaultModelId, isNull);
-      expect(updated.defaultProviderName, isNull);
-      expect(updated.defaultToolNames, isNull);
-      expect(updated.remoteUpdatePolicy, 'manual');
-      expect(updated.remoteSecurityReview, isTrue);
+      expect(updated.name, 'New name');
+      expect(updated.description, 'New description');
+      expect(updated.emoji, '🧭');
+      expect(updated.prompt, 'New prompt');
+      expect(updated.remoteVersion, '2.0.0');
+      expect(updated.remoteSha256, 'digest-2');
+      expect(updated.pendingOfficialPrompt, isNull);
+    });
+
+    test('bundled update can apply without a published digest', () async {
+      SharedPreferences.setMockInitialValues({});
+      final notifier = AssistantsNotifier();
+      final local = notifier.createAssistant(
+        name: 'Official',
+        prompt: 'Old prompt',
+        official: true,
+        remoteSha256: 'old-digest-metadata',
+      );
+      notifier.state = [
+        local.copyWith(
+          pendingOfficialPrompt: 'New prompt',
+          pendingOfficialVersion: '2.0.0',
+          pendingOfficialSha256: null,
+        ),
+      ];
+
+      expect(await notifier.applyPendingOfficialUpdate(local.id), isTrue);
+      expect(notifier.state.single.prompt, 'New prompt');
+      expect(notifier.state.single.remoteVersion, '2.0.0');
+      expect(notifier.state.single.remoteSha256, isNull);
+    });
+
+    test(
+      'official rollback remembers the update version to suppress',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final notifier = AssistantsNotifier();
+        final local = notifier.createAssistant(
+          name: 'Official',
+          prompt: 'Version one',
+          official: true,
+          remoteVersion: '1.0.0',
+          remotePromptFingerprint: AssistantUpdateService.promptFingerprint(
+            'Version one',
+          ),
+        );
+        await notifier.updateRemoteAssistant(
+          localId: local.id,
+          replacement: Assistant(name: 'Official', prompt: 'Version two'),
+          remoteVersion: '2.0.0',
+          remoteFileUrl: 'https://example.com/official.json',
+          remoteFormat: 'json',
+          remoteSha256: 'sha-2',
+        );
+
+        expect(await notifier.restoreRemoteAssistant(local.id), isTrue);
+        expect(notifier.state.single.prompt, 'Version one');
+        expect(notifier.state.single.suppressedOfficialVersion, '2.0.0');
+      },
+    );
+
+    test('source refresh rollback restores the original source', () async {
+      SharedPreferences.setMockInitialValues({});
+      final notifier = AssistantsNotifier();
+      final local = notifier.createAssistant(
+        name: 'Original name',
+        description: 'Original description',
+        emoji: '🤖',
+        prompt: 'Original prompt',
+        remoteFileUrl: 'https://example.com/old.json',
+        remoteVersion: '1.0.0',
+        remoteFormat: 'json',
+        remoteSha256: 'sha-old',
+        remoteExtensions: {'owner': 'old'},
+      );
+      expect(
+        await notifier.refreshRemoteAssistantSource(
+          localId: local.id,
+          replacement: Assistant(
+            name: 'New name',
+            description: 'New description',
+            emoji: '🧭',
+            prompt: 'New prompt',
+          ),
+          remoteVersion: '2.0.0',
+          remoteFileUrl: 'https://example.com/new.md',
+          remoteFormat: 'markdown',
+          remoteSha256: 'sha-new',
+          remoteExtensions: {'owner': 'new'},
+        ),
+        isTrue,
+      );
+      notifier.updateAssistantDefaults(
+        id: local.id,
+        defaultModelName: 'new local model',
+        defaultToolNames: {'web_search'},
+      );
+      expect(await notifier.restoreRemoteAssistant(local.id), isTrue);
+      final restored = notifier.state.single;
+      expect(restored.prompt, 'Original prompt');
+      expect(restored.name, 'Original name');
+      expect(restored.description, 'Original description');
+      expect(restored.emoji, '🤖');
+      expect(restored.remoteVersion, '1.0.0');
+      expect(restored.remoteFileUrl, 'https://example.com/old.json');
+      expect(restored.remoteFormat, 'json');
+      expect(restored.remoteSha256, 'sha-old');
+      expect(restored.remoteExtensions, {'owner': 'old'});
+      expect(restored.defaultModelName, 'new local model');
+      expect(
+        Assistant.fromMap(restored.toMap()).remoteExtensions,
+        {'owner': 'old'},
+      );
     });
 
     test('updateAssistantDefaults stores the absolute model identity', () {
@@ -650,10 +850,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final notifier = AssistantsNotifier();
 
-      final assistant = notifier.createAssistant(
-        name: '助手',
-        prompt: 'Test',
-      );
+      final assistant = notifier.createAssistant(name: '助手', prompt: 'Test');
 
       notifier.updateAssistantSettings(
         assistantId: assistant.id,
@@ -712,19 +909,19 @@ void main() {
 
       final updated = notifier.state.firstWhere((a) => a.id == a1.id);
       expect(updated.defaultModelName, isNull);
-      expect(updated.defaultToolNames, isNull,
-          reason: 'clearDefaultToolNames 使助手回到"从未配置"（null）状态，'
-              '新话题重新自动启用全部工具');
+      expect(
+        updated.defaultToolNames,
+        isNull,
+        reason: 'clearDefaultToolNames 使助手回到"从未配置"（null）状态，'
+            '新话题重新自动启用全部工具',
+      );
     });
 
     test('updateAssistantSettings with extended params', () {
       SharedPreferences.setMockInitialValues({});
       final notifier = AssistantsNotifier();
 
-      final assistant = notifier.createAssistant(
-        name: '助手',
-        prompt: '你好',
-      );
+      final assistant = notifier.createAssistant(name: '助手', prompt: '你好');
 
       notifier.updateAssistantSettings(
         assistantId: assistant.id,
@@ -773,10 +970,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final notifier = AssistantsNotifier();
 
-      final assistant = notifier.createAssistant(
-        name: '助手',
-        prompt: '你好',
-      );
+      final assistant = notifier.createAssistant(name: '助手', prompt: '你好');
 
       final customParams = [
         CustomParameter(name: 'top_k', type: 'number', value: 40),
@@ -827,10 +1021,7 @@ void main() {
       // onReorderItem 语义：from 移除后插入到 to。
       notifier.reorderAssistant(0, 2);
 
-      expect(
-        notifier.state.map((a) => a.name).toList(),
-        ['助手2', '助手3', '助手1'],
-      );
+      expect(notifier.state.map((a) => a.name).toList(), ['助手2', '助手3', '助手1']);
 
       // 顺序持久化：重新加载后仍是重排后的顺序
       final prefs = await SharedPreferences.getInstance();
@@ -863,11 +1054,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final notifier = AssistantsNotifier();
 
-      notifier.createAssistant(
-        name: '助手',
-        prompt: '你好',
-        emoji: '😊',
-      );
+      notifier.createAssistant(name: '助手', prompt: '你好', emoji: '😊');
 
       final json = notifier.toJson();
       final decoded = jsonDecode(json) as List;
@@ -913,20 +1100,22 @@ void main() {
       expect(map.containsKey('defaultProviderName'), isFalse);
     });
 
-    test('legacy assistant map with only display name parses with null ids',
-        () {
-      final map = <String, dynamic>{
-        'id': 'legacy-1',
-        'name': '旧助手',
-        'prompt': '你好',
-        'defaultModelName': 'gpt-4o | OpenAI',
-      };
+    test(
+      'legacy assistant map with only display name parses with null ids',
+      () {
+        final map = <String, dynamic>{
+          'id': 'legacy-1',
+          'name': '旧助手',
+          'prompt': '你好',
+          'defaultModelName': 'gpt-4o | OpenAI',
+        };
 
-      final assistant = Assistant.fromMap(map);
-      expect(assistant.defaultModelName, 'gpt-4o | OpenAI');
-      expect(assistant.defaultModelId, isNull);
-      expect(assistant.defaultProviderName, isNull);
-    });
+        final assistant = Assistant.fromMap(map);
+        expect(assistant.defaultModelName, 'gpt-4o | OpenAI');
+        expect(assistant.defaultModelId, isNull);
+        expect(assistant.defaultProviderName, isNull);
+      },
+    );
 
     test('configured-empty tool set round-trips as non-null empty', () {
       final original = Assistant(
@@ -940,9 +1129,12 @@ void main() {
       final restored = Assistant.fromMap(map);
 
       expect(restored.defaultModelName, isNull);
-      expect(restored.defaultToolNames, isNotNull,
-          reason: '配置过但全关（空集合）必须与"从未配置"（null）区分，'
-              '否则新话题会退回自动启用全部工具');
+      expect(
+        restored.defaultToolNames,
+        isNotNull,
+        reason: '配置过但全关（空集合）必须与"从未配置"（null）区分，'
+            '否则新话题会退回自动启用全部工具',
+      );
       expect(restored.defaultToolNames, isEmpty);
     });
 
@@ -1013,167 +1205,165 @@ void main() {
     });
 
     test('conversation toMap includes assistantId when set', () {
-      final conv = Conversation(
-        title: '话题',
-        assistantId: 'assistant-789',
-      );
+      final conv = Conversation(title: '话题', assistantId: 'assistant-789');
 
       final map = conv.toMap();
       expect(map['assistantId'], 'assistant-789');
     });
 
     test('conversation toMap omits assistantId when null (legacy)', () {
-      final conv = Conversation(
-        title: '话题',
-      );
+      final conv = Conversation(title: '话题');
 
       final map = conv.toMap();
       expect(map.containsKey('assistantId'), false);
     });
 
     test(
-        'legacy conversation (no assistantId) fromMap returns null assistantId',
-        () {
-      final map = <String, dynamic>{
-        'id': 'conv-1',
-        'title': '旧话题',
-        'createdAt': DateTime.now().toIso8601String(),
-        'updatedAt': DateTime.now().toIso8601String(),
-        'messages': <dynamic>[],
-        'isPinned': false,
-        'sortOrder': 0,
-      };
+      'legacy conversation (no assistantId) fromMap returns null assistantId',
+      () {
+        final map = <String, dynamic>{
+          'id': 'conv-1',
+          'title': '旧话题',
+          'createdAt': DateTime.now().toIso8601String(),
+          'updatedAt': DateTime.now().toIso8601String(),
+          'messages': <dynamic>[],
+          'isPinned': false,
+          'sortOrder': 0,
+        };
 
-      final conv = Conversation.fromMap(map);
-      expect(conv.assistantId, isNull);
-    });
+        final conv = Conversation.fromMap(map);
+        expect(conv.assistantId, isNull);
+      },
+    );
   });
 
   group('Migration: old conversations with null assistantId', () {
-    test('migration assigns default assistant id to old conversations',
-        () async {
-      SharedPreferences.setMockInitialValues({});
+    test(
+      'migration assigns default assistant id to old conversations',
+      () async {
+        SharedPreferences.setMockInitialValues({});
 
-      // Pre-populate with a default assistant
-      final defaultAssistant = Assistant(
-        name: '默认助手',
-        prompt: '你是一个有帮助的AI助手。',
-      );
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        'assistants',
-        jsonEncode([defaultAssistant.toMap()]),
-      );
+        // Pre-populate with a default assistant
+        final defaultAssistant = Assistant(
+          name: '默认助手',
+          prompt: '你是一个有帮助的AI助手。',
+        );
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(
+          'assistants',
+          jsonEncode([defaultAssistant.toMap()]),
+        );
 
-      // Pre-populate with legacy conversations (no assistantId)
-      final legacyConversations = [
-        Conversation(title: '旧对话1'),
-        Conversation(title: '旧对话2'),
-      ];
-      await prefs.setString(
-        'conversations',
-        jsonEncode(legacyConversations.map((c) => c.toMap()).toList()),
-      );
+        // Pre-populate with legacy conversations (no assistantId)
+        final legacyConversations = [
+          Conversation(title: '旧对话1'),
+          Conversation(title: '旧对话2'),
+        ];
+        await prefs.setString(
+          'conversations',
+          jsonEncode(legacyConversations.map((c) => c.toMap()).toList()),
+        );
 
-      // Run migration
-      final migrated = await migrateConversationsFromPrefs(prefs);
+        // Run migration
+        final migrated = await migrateConversationsFromPrefs(prefs);
 
-      // After migration, conversations should have assistantId
-      expect(migrated, isNotNull);
-      expect(migrated!.length, 2);
-      for (final conv in migrated) {
-        expect(conv.assistantId, isNotNull);
-        expect(conv.assistantId, defaultAssistant.id);
-      }
+        // After migration, conversations should have assistantId
+        expect(migrated, isNotNull);
+        expect(migrated!.length, 2);
+        for (final conv in migrated) {
+          expect(conv.assistantId, isNotNull);
+          expect(conv.assistantId, defaultAssistant.id);
+        }
 
-      // Also verify persisted data
-      final conversationsJson = prefs.getString('conversations');
-      final conversations =
-          (jsonDecode(conversationsJson!) as List).cast<Map<String, dynamic>>();
-      expect(conversations[0]['assistantId'], defaultAssistant.id);
-      expect(conversations[1]['assistantId'], defaultAssistant.id);
-    });
+        // Also verify persisted data
+        final conversationsJson = prefs.getString('conversations');
+        final conversations = (jsonDecode(conversationsJson!) as List)
+            .cast<Map<String, dynamic>>();
+        expect(conversations[0]['assistantId'], defaultAssistant.id);
+        expect(conversations[1]['assistantId'], defaultAssistant.id);
+      },
+    );
 
-    test('migration does not touch conversations that already have assistantId',
-        () async {
-      SharedPreferences.setMockInitialValues({});
+    test(
+      'migration does not touch conversations that already have assistantId',
+      () async {
+        SharedPreferences.setMockInitialValues({});
 
-      final defaultAssistant = Assistant(
-        name: '默认助手',
-        prompt: '你是一个有帮助的AI助手。',
-      );
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        'assistants',
-        jsonEncode([defaultAssistant.toMap()]),
-      );
+        final defaultAssistant = Assistant(
+          name: '默认助手',
+          prompt: '你是一个有帮助的AI助手。',
+        );
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(
+          'assistants',
+          jsonEncode([defaultAssistant.toMap()]),
+        );
 
-      // Pre-populate with conversations that already have assistantId
-      final existingConversations = [
-        Conversation(title: '新对话1', assistantId: 'existing-a1'),
-        Conversation(title: '新对话2', assistantId: 'existing-a2'),
-      ];
-      await prefs.setString(
-        'conversations',
-        jsonEncode(existingConversations.map((c) => c.toMap()).toList()),
-      );
+        // Pre-populate with conversations that already have assistantId
+        final existingConversations = [
+          Conversation(title: '新对话1', assistantId: 'existing-a1'),
+          Conversation(title: '新对话2', assistantId: 'existing-a2'),
+        ];
+        await prefs.setString(
+          'conversations',
+          jsonEncode(existingConversations.map((c) => c.toMap()).toList()),
+        );
 
-      // Run migration
-      await migrateConversationsFromPrefs(prefs);
+        // Run migration
+        await migrateConversationsFromPrefs(prefs);
 
-      // Verify assistant IDs preserved
-      final conversationsJson = prefs.getString('conversations');
-      final conversations =
-          (jsonDecode(conversationsJson!) as List).cast<Map<String, dynamic>>();
-      expect(conversations[0]['assistantId'], 'existing-a1');
-      expect(conversations[1]['assistantId'], 'existing-a2');
-    });
+        // Verify assistant IDs preserved
+        final conversationsJson = prefs.getString('conversations');
+        final conversations = (jsonDecode(conversationsJson!) as List)
+            .cast<Map<String, dynamic>>();
+        expect(conversations[0]['assistantId'], 'existing-a1');
+        expect(conversations[1]['assistantId'], 'existing-a2');
+      },
+    );
 
-    test('migration is idempotent — running twice produces same result',
-        () async {
-      SharedPreferences.setMockInitialValues({});
+    test(
+      'migration is idempotent — running twice produces same result',
+      () async {
+        SharedPreferences.setMockInitialValues({});
 
-      final defaultAssistant = Assistant(
-        name: '默认助手',
-        prompt: '你是一个有帮助的AI助手。',
-      );
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        'assistants',
-        jsonEncode([defaultAssistant.toMap()]),
-      );
+        final defaultAssistant = Assistant(
+          name: '默认助手',
+          prompt: '你是一个有帮助的AI助手。',
+        );
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(
+          'assistants',
+          jsonEncode([defaultAssistant.toMap()]),
+        );
 
-      // Pre-populate with a legacy conversation
-      await prefs.setString(
-        'conversations',
-        jsonEncode([
-          Conversation(title: '旧对话').toMap(),
-        ]),
-      );
+        // Pre-populate with a legacy conversation
+        await prefs.setString(
+          'conversations',
+          jsonEncode([Conversation(title: '旧对话').toMap()]),
+        );
 
-      // First run
-      final migrated1 = await migrateConversationsFromPrefs(prefs);
-      expect(migrated1, isNotNull);
-      expect(migrated1!.first.assistantId, defaultAssistant.id);
+        // First run
+        final migrated1 = await migrateConversationsFromPrefs(prefs);
+        expect(migrated1, isNotNull);
+        expect(migrated1!.first.assistantId, defaultAssistant.id);
 
-      // Second run — should return null (already migrated)
-      final migrated2 = await migrateConversationsFromPrefs(prefs);
-      expect(migrated2, isNull);
+        // Second run — should return null (already migrated)
+        final migrated2 = await migrateConversationsFromPrefs(prefs);
+        expect(migrated2, isNull);
 
-      // Verify data is still correct in prefs
-      final conversationsJson = prefs.getString('conversations');
-      final conversations =
-          (jsonDecode(conversationsJson!) as List).cast<Map<String, dynamic>>();
-      expect(conversations.length, 1);
-      expect(conversations[0]['assistantId'], defaultAssistant.id);
-    });
+        // Verify data is still correct in prefs
+        final conversationsJson = prefs.getString('conversations');
+        final conversations = (jsonDecode(conversationsJson!) as List)
+            .cast<Map<String, dynamic>>();
+        expect(conversations.length, 1);
+        expect(conversations[0]['assistantId'], defaultAssistant.id);
+      },
+    );
 
     test(
         'migration creates default assistant when none exists and migrates conversations',
         () async {
-      SharedPreferences.setMockInitialValues({
-        localePreferenceKey: 'zh_CN',
-      });
+      SharedPreferences.setMockInitialValues({localePreferenceKey: 'zh_CN'});
       final prefs = await SharedPreferences.getInstance();
 
       // Pre-populate with legacy conversations (no assistantId)
@@ -1214,9 +1404,7 @@ void main() {
     });
 
     test('migration uses English for a new default assistant', () async {
-      SharedPreferences.setMockInitialValues({
-        localePreferenceKey: 'en_US',
-      });
+      SharedPreferences.setMockInitialValues({localePreferenceKey: 'en_US'});
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
         'conversations',
@@ -1234,80 +1422,74 @@ void main() {
       );
     });
 
-    test('migration creates default assistant with expected properties',
-        () async {
-      SharedPreferences.setMockInitialValues({
-        localePreferenceKey: 'zh_CN',
-      });
-      final prefs = await SharedPreferences.getInstance();
+    test(
+      'migration creates default assistant with expected properties',
+      () async {
+        SharedPreferences.setMockInitialValues({localePreferenceKey: 'zh_CN'});
+        final prefs = await SharedPreferences.getInstance();
 
-      await prefs.setString(
-        'conversations',
-        jsonEncode([
-          Conversation(title: '旧对话').toMap(),
-        ]),
-      );
+        await prefs.setString(
+          'conversations',
+          jsonEncode([Conversation(title: '旧对话').toMap()]),
+        );
 
-      await migrateConversationsFromPrefs(prefs);
+        await migrateConversationsFromPrefs(prefs);
 
-      final assistantsJson = prefs.getString('assistants');
-      final assistants =
-          (jsonDecode(assistantsJson!) as List).cast<Map<String, dynamic>>();
-      expect(assistants.length, 1);
-      expect(assistants[0]['name'], '通用助手');
-      expect(assistants[0]['emoji'], '🤖');
-      expect(assistants[0]['description'], '');
-      expect(
-        assistants[0]['prompt'],
-        '你是一个有帮助的AI助手。请用中文回答用户的问题。',
-      );
-    });
+        final assistantsJson = prefs.getString('assistants');
+        final assistants =
+            (jsonDecode(assistantsJson!) as List).cast<Map<String, dynamic>>();
+        expect(assistants.length, 1);
+        expect(assistants[0]['name'], '通用助手');
+        expect(assistants[0]['emoji'], '🤖');
+        expect(assistants[0]['description'], '');
+        expect(assistants[0]['prompt'], '你是一个有帮助的AI助手。请用中文回答用户的问题。');
+      },
+    );
 
     test(
-        'migration does not duplicate default assistant when one already exists',
-        () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      'migration does not duplicate default assistant when one already exists',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
 
-      // Pre-populate with an existing assistant
-      const existingAssistantId = 'existing-001';
-      final existingAssistant = Assistant(
-        id: existingAssistantId,
-        name: '我的助手',
-        prompt: '你好',
-        emoji: '😊',
-        description: '已有助手',
-      );
-      await prefs.setString(
-        'assistants',
-        jsonEncode([existingAssistant.toMap()]),
-      );
+        // Pre-populate with an existing assistant
+        const existingAssistantId = 'existing-001';
+        final existingAssistant = Assistant(
+          id: existingAssistantId,
+          name: '我的助手',
+          prompt: '你好',
+          emoji: '😊',
+          description: '已有助手',
+        );
+        await prefs.setString(
+          'assistants',
+          jsonEncode([existingAssistant.toMap()]),
+        );
 
-      // Pre-populate with legacy conversations
-      await prefs.setString(
-        'conversations',
-        jsonEncode([
-          Conversation(title: '旧对话').toMap(),
-        ]),
-      );
+        // Pre-populate with legacy conversations
+        await prefs.setString(
+          'conversations',
+          jsonEncode([Conversation(title: '旧对话').toMap()]),
+        );
 
-      await migrateConversationsFromPrefs(prefs);
+        await migrateConversationsFromPrefs(prefs);
 
-      // Verify only ONE assistant exists (no duplicate)
-      final assistantsJson = prefs.getString('assistants');
-      final assistants =
-          (jsonDecode(assistantsJson!) as List).cast<Map<String, dynamic>>();
-      expect(assistants.length, 1);
-      expect(assistants[0]['id'], existingAssistantId);
-      expect(assistants[0]['name'], existingAssistant.name);
-      expect(assistants[0]['prompt'], existingAssistant.prompt);
+        // Verify only ONE assistant exists (no duplicate)
+        final assistantsJson = prefs.getString('assistants');
+        final assistants =
+            (jsonDecode(assistantsJson!) as List).cast<Map<String, dynamic>>();
+        expect(assistants.length, 1);
+        expect(assistants[0]['id'], existingAssistantId);
+        expect(assistants[0]['name'], existingAssistant.name);
+        expect(assistants[0]['prompt'], existingAssistant.prompt);
 
-      // Verify conversation was migrated to the existing assistant
-      final conversationsJson = prefs.getString('conversations');
-      final conversations =
-          (jsonDecode(conversationsJson!) as List).cast<Map<String, dynamic>>();
-      expect(conversations[0]['assistantId'], existingAssistantId);
-    });
+        // Verify conversation was migrated to the existing assistant
+        final conversationsJson = prefs.getString('conversations');
+        final conversations = (jsonDecode(conversationsJson!) as List)
+            .cast<Map<String, dynamic>>();
+        expect(conversations[0]['assistantId'], existingAssistantId);
+      },
+    );
 
     test('migration returns null when already migrated', () async {
       SharedPreferences.setMockInitialValues({});

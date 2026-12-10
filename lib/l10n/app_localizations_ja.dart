@@ -2680,13 +2680,56 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get taskFlowCardRetryInfo =>
-      'やり直すと、ファイルがダウンロードされ、モデルが再度呼び出されます。起動時に使用した構成で再試行するか、最新の構成を明示的に選択してください。完了したステップを再利用するには、「中断されたステップから再開」を選択します。';
+      'やり直すと、ファイルがダウンロードされ、モデルが再度呼び出されます。起動時に使用した構成で再試行するか、最新の構成を明示的に選択してください。完了したステップを再利用するには、「この実行を続行」を選択します。';
 
   @override
   String get taskFlowCardRunLatest => '最新の構成で実行する';
 
   @override
   String get taskFlowCardRetryOriginal => '元の構成で再試行してください';
+
+  @override
+  String get taskFlowCardContinueExecution => 'この実行を続行';
+
+  @override
+  String get taskFlowCardRetryAsNew => '新しい実行として再試行';
+
+  @override
+  String get taskFlowCheckpointTitle => '保存済みチェックポイント';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return '最後に成功したステップ：$step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => '開始時の入力';
+
+  @override
+  String get taskFlowCheckpointOutput => '保存済みの出力';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return '$step の項目結果';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return '項目 $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · 利用不可';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return '保存済みチェックポイント「$name」を利用できません。新しい実行として再試行できます。';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => 'ファイル';
 
   @override
   String get taskFlowCardDeleteRecord => 'タスクフローレコードの削除';
@@ -7984,7 +8027,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      'このバージョンの iOS (26 より前) は、進行中のバックグラウンド タスクをサポートしていません。タスクの実行中は、数分ごと (約 5 ～ 10 分ごと。タイミングは iOS によって異なります) にアプリに戻ってバックグラウンド時間を更新し、一時停止を防ぎます。';
+      'このアプリの現在のビルドでは、継続中のバックグラウンド タスクはまだ提供されていません。タスクの実行中は、数分ごと (約 5 ～ 10 分ごと。タイミングは iOS によって異なります) にアプリに戻ってバックグラウンド時間を更新し、一時停止を防ぎます。';
 
   @override
   String get backgroundOptimizationIosWarning =>
@@ -16211,13 +16254,56 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get taskFlowCardRetryInfo =>
-      'やり直すと、ファイルがダウンロードされ、モデルが再度呼び出されます。起動時に使用した構成で再試行するか、最新の構成を明示的に選択してください。完了したステップを再利用するには、「中断されたステップから再開」を選択します。';
+      'やり直すと、ファイルがダウンロードされ、モデルが再度呼び出されます。起動時に使用した構成で再試行するか、最新の構成を明示的に選択してください。完了したステップを再利用するには、「この実行を続行」を選択します。';
 
   @override
   String get taskFlowCardRunLatest => '最新の構成で実行する';
 
   @override
   String get taskFlowCardRetryOriginal => '元の構成で再試行してください';
+
+  @override
+  String get taskFlowCardContinueExecution => 'この実行を続行';
+
+  @override
+  String get taskFlowCardRetryAsNew => '新しい実行として再試行';
+
+  @override
+  String get taskFlowCheckpointTitle => '保存済みチェックポイント';
+
+  @override
+  String taskFlowCheckpointLastSuccess(String step) {
+    return '最後に成功したステップ：$step';
+  }
+
+  @override
+  String get taskFlowCheckpointInitialInput => '開始時の入力';
+
+  @override
+  String get taskFlowCheckpointOutput => '保存済みの出力';
+
+  @override
+  String taskFlowCheckpointMappedStep(String step) {
+    return '$step の項目結果';
+  }
+
+  @override
+  String taskFlowCheckpointItem(int index, String source) {
+    return '項目 $index · $source';
+  }
+
+  @override
+  String taskFlowCheckpointUnavailable(String type) {
+    return '$type · 利用不可';
+  }
+
+  @override
+  String taskFlowCheckpointMissingFile(String name) {
+    return '保存済みチェックポイント「$name」を利用できません。新しい実行として再試行できます。';
+  }
+
+  @override
+  String get taskFlowCheckpointUnknownFile => 'ファイル';
 
   @override
   String get taskFlowCardDeleteRecord => 'タスクフローレコードの削除';
@@ -21515,7 +21601,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get backgroundOptimizationIosUnsupported =>
-      'このバージョンの iOS (26 より前) は、進行中のバックグラウンド タスクをサポートしていません。タスクの実行中は、数分ごと (約 5 ～ 10 分ごと。タイミングは iOS によって異なります) にアプリに戻ってバックグラウンド時間を更新し、一時停止を防ぎます。';
+      'このアプリの現在のビルドでは、継続中のバックグラウンド タスクはまだ提供されていません。タスクの実行中は、数分ごと (約 5 ～ 10 分ごと。タイミングは iOS によって異なります) にアプリに戻ってバックグラウンド時間を更新し、一時停止を防ぎます。';
 
   @override
   String get backgroundOptimizationIosWarning =>

@@ -474,13 +474,14 @@ class StartupCheckService {
         for (int ci = 0; ci < configs.length; ci++) {
           if (configs[ci] is! Map<String, dynamic>) continue;
           final config = configs[ci] as Map<String, dynamic>;
+          final configPath = 'provider_entries[$i].configs[$ci]';
+          _validateProviderConfigScalarFieldsSync(config, configPath, issues);
           final rawModels = config['models'];
           final configTypeConfig = config['typeConfig'];
           if (configTypeConfig != null && configTypeConfig is! Map) {
             issues.add(
               StartupIssue(
-                message: 'provider_entries[$i].configs[$ci].typeConfig: '
-                    '字段不是合法对象',
+                message: '$configPath.typeConfig: 字段不是合法对象',
                 severity: StartupIssueSeverity.error,
                 dataKey: 'provider_entries',
               ),
@@ -539,6 +540,36 @@ class StartupCheckService {
           }
         }
       }
+    }
+  }
+
+  static void _validateProviderConfigScalarFieldsSync(
+    Map<String, dynamic> config,
+    String configPath,
+    List<StartupIssue> issues,
+  ) {
+    for (final field in ['id', 'providerName', 'host', 'key', 'endpointType']) {
+      final value = config[field];
+      if (value != null && value is! String) {
+        issues.add(
+          StartupIssue(
+            message: '$configPath.$field: 字段类型无效',
+            severity: StartupIssueSeverity.error,
+            dataKey: 'provider_entries',
+          ),
+        );
+      }
+    }
+
+    final enabled = config['enabled'];
+    if (enabled != null && enabled is! bool) {
+      issues.add(
+        StartupIssue(
+          message: '$configPath.enabled: 字段类型无效',
+          severity: StartupIssueSeverity.error,
+          dataKey: 'provider_entries',
+        ),
+      );
     }
   }
 

@@ -105,9 +105,206 @@ class UnifiedTaskListPage extends ConsumerStatefulWidget {
       _UnifiedTaskListPageState();
 }
 
+/// One CatCatch parent row with its URL downloads expanded beneath it.
+class CatCatchTaskGroupCard extends ConsumerStatefulWidget {
+  final catcatch.CatCatchTask task;
+  final bool isUnread;
+
+  const CatCatchTaskGroupCard({
+    super.key,
+    required this.task,
+    this.isUnread = false,
+  });
+
+  @override
+  ConsumerState<CatCatchTaskGroupCard> createState() =>
+      _CatCatchTaskGroupCardState();
+}
+
+class _CatCatchTaskGroupCardState extends ConsumerState<CatCatchTaskGroupCard> {
+  bool _expanded = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final tasks = ref.watch(catcatchTasksProvider);
+    final children = [
+      for (final id in widget.task.groupChildIds)
+        for (final task in tasks)
+          if (task.id == id) task,
+    ];
+    final strings = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
+    final statusColor = switch (widget.task.status) {
+      catcatch.TaskStatus.running => Colors.blue,
+      catcatch.TaskStatus.completed => Colors.green,
+      catcatch.TaskStatus.failed => Colors.red,
+      catcatch.TaskStatus.paused => Colors.orange,
+      catcatch.TaskStatus.waiting => Colors.purple,
+    };
+    final completed = children
+        .where((task) => task.status == catcatch.TaskStatus.completed)
+        .length;
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: widget.isUnread
+              ? colorScheme.primary
+              : colorScheme.outlineVariant,
+          width: 0.5,
+        ),
+      ),
+      child: Column(
+        children: [
+          ListTile(
+            leading: Icon(Icons.folder_copy_outlined, color: statusColor),
+            title: Text(widget.task.title),
+            subtitle: Text(
+              '${_statusLabel(widget.task.status, strings)} · '
+              '$completed/${children.length}',
+              style: TextStyle(color: statusColor),
+            ),
+            trailing: IconButton(
+              tooltip: _expanded ? 'Collapse' : 'Expand',
+              icon: Icon(_expanded ? Icons.expand_less : Icons.expand_more),
+              onPressed: () => setState(() => _expanded = !_expanded),
+            ),
+            onTap: () => setState(() => _expanded = !_expanded),
+          ),
+          if (widget.task.error != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  widget.task.error!,
+                  style: TextStyle(color: colorScheme.error),
+                ),
+              ),
+            ),
+          if (_expanded)
+            for (var i = 0; i < children.length; i++)
+              _CatCatchGroupChildTaskRow(index: i + 1, task: children[i]),
+          Padding(
+            padding: const EdgeInsets.only(right: 12, bottom: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                if (widget.task.status == catcatch.TaskStatus.running)
+                  TextButton.icon(
+                    onPressed: () => ref
+                        .read(catcatchTasksProvider.notifier)
+                        .pauseTaskGroup(widget.task.id),
+                    icon: const Icon(Icons.pause),
+                    label: Text(strings.catcatchPauseDownload),
+                  ),
+                if (widget.task.status == catcatch.TaskStatus.paused)
+                  TextButton.icon(
+                    onPressed: () => ref
+                        .read(catcatchTasksProvider.notifier)
+                        .resumeTaskGroup(widget.task.id),
+                    icon: const Icon(Icons.play_arrow),
+                    label: Text(strings.catcatchResumeDownload),
+                  ),
+                if (widget.task.status == catcatch.TaskStatus.failed)
+                  TextButton.icon(
+                    onPressed: () => ref
+                        .read(catcatchTasksProvider.notifier)
+                        .retryFailedGroupTasks(widget.task.id),
+                    icon: const Icon(Icons.refresh),
+                    label: Text(strings.unifiedTaskRetry),
+                  ),
+                TextButton.icon(
+                  onPressed: () => ref
+                      .read(catcatchTasksProvider.notifier)
+                      .removeTaskGroup(widget.task.id),
+                  icon: const Icon(Icons.delete_outline),
+                  label: Text(strings.unifiedTaskDelete),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _statusLabel(catcatch.TaskStatus status, AppLocalizations strings) =>
+      switch (status) {
+        catcatch.TaskStatus.running => strings.catcatchStatusRunning,
+        catcatch.TaskStatus.completed => strings.catcatchStatusCompleted,
+        catcatch.TaskStatus.failed => strings.catcatchStatusFailed,
+        catcatch.TaskStatus.paused => strings.catcatchStatusPaused,
+        catcatch.TaskStatus.waiting => strings.catcatchStatusWaiting,
+      };
+}
+
+class _CatCatchGroupChildTaskRow extends ConsumerWidget {
+  final int index;
+  final catcatch.CatCatchTask task;
+
+  const _CatCatchGroupChildTaskRow({required this.index, required this.task});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final strings = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
+    final status = switch (task.status) {
+      catcatch.TaskStatus.running => strings.catcatchStatusRunning,
+      catcatch.TaskStatus.completed => strings.catcatchStatusCompleted,
+      catcatch.TaskStatus.failed => strings.catcatchStatusFailed,
+      catcatch.TaskStatus.paused => strings.catcatchStatusPaused,
+      catcatch.TaskStatus.waiting => strings.catcatchStatusWaiting,
+    };
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('$index. ${task.title.isEmpty ? task.url : task.title}'),
+          Text(task.url, style: Theme.of(context).textTheme.bodySmall),
+          if (task.status == catcatch.TaskStatus.running)
+            LinearProgressIndicator(value: task.progress / 100),
+          Text(status, style: Theme.of(context).textTheme.bodySmall),
+          if (task.status == catcatch.TaskStatus.running &&
+              task.steps.any(
+                (step) =>
+                    step.type == catcatch.StepType.userSelecting &&
+                    step.running,
+              )) ...[
+            for (final media in task.detectedMedia)
+              TextButton.icon(
+                onPressed: () => ref
+                    .read(catcatchTasksProvider.notifier)
+                    .selectMedia(task.id, media),
+                icon: const Icon(Icons.download),
+                label: Text('${media.name}.${media.ext}'),
+              ),
+          ],
+          if (task.downloadedFilePath != null)
+            SelectableText(
+              task.downloadedFilePath!,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          if (task.error != null)
+            Text(task.error!, style: TextStyle(color: colorScheme.error)),
+          const Divider(height: 12),
+        ],
+      ),
+    );
+  }
+}
+
 class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  final Map<String, CatCatchTaskCardViewState> _catCatchCardViewStates = {};
+  final Map<String, BackgroundTaskCardViewState> _backgroundCardViewStates = {};
+  final Map<String, SynthesisTaskCardViewState> _synthesisCardViewStates = {};
+  final Map<String, TaskFlowCardViewState> _taskFlowCardViewStates = {};
 
   String _clearErrorMessage(Object error, AppLocalizations strings) {
     if (error is StateError && error.message == '任务流取消后仍在运行') {
@@ -152,38 +349,54 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
     super.dispose();
   }
 
-  Future<void> _clearTerminalTasks(TaskStatus status) async {
+  Future<void> _clearTerminalTasks(
+    TaskStatus status, {
+    FlowExecutionStatus? flowStatus,
+  }) async {
     try {
       final executions = ref.read(taskFlowExecutionsProvider);
       var selectedExecutions = executions
-          .where((e) => e.isTerminal && e.taskStatus == status)
+          .where(
+            (e) =>
+                e.isTerminal &&
+                (flowStatus == null
+                    ? e.taskStatus == status
+                    : e.status == flowStatus),
+          )
           .toList();
       final nestedIds = {
         for (final execution in executions)
           for (final subTask in execution.subTasks) subTask.subTaskId,
       };
-      final catcatchIds = ref
-          .read(catcatchTasksProvider)
-          .where(
-            (t) => t.status.name == status.name && !nestedIds.contains(t.id),
-          )
-          .map((t) => t.id)
-          .toList();
-      final synthesisIds = ref
-          .read(taskListProvider)
-          .where((t) => t.status == status && !nestedIds.contains(t.id))
-          .map((t) => t.id)
-          .toList();
-      final backgroundIds = ref
-          .read(backgroundTasksProvider)
-          .where((t) => t.status == status && !nestedIds.contains(t.id))
-          .map((t) => t.id)
-          .toList();
+      final catcatchIds = flowStatus == null
+          ? ref
+              .read(catcatchTasksProvider)
+              .where(
+                (t) =>
+                    t.status.name == status.name && !nestedIds.contains(t.id),
+              )
+              .map((t) => t.id)
+              .toList()
+          : <String>[];
+      final synthesisIds = flowStatus == null
+          ? ref
+              .read(taskListProvider)
+              .where((t) => t.status == status && !nestedIds.contains(t.id))
+              .map((t) => t.id)
+              .toList()
+          : <String>[];
+      final backgroundIds = flowStatus == null
+          ? ref
+              .read(backgroundTasksProvider)
+              .where((t) => t.status == status && !nestedIds.contains(t.id))
+              .map((t) => t.id)
+              .toList()
+          : <String>[];
       final executionsNotifier = ref.read(taskFlowExecutionsProvider.notifier);
       final selectedIds = selectedExecutions.map((e) => e.id).toSet();
       final batchIds =
           selectedExecutions.map((e) => e.batchId).whereType<String>().toSet();
-      if (batchIds.isNotEmpty) {
+      if (batchIds.isNotEmpty && flowStatus == null) {
         final service = ref.read(taskFlowExecutionServiceProvider);
         while (mounted) {
           final active = ref
@@ -242,8 +455,105 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
     }
   }
 
+  Future<void> _retryTaskFlows(FlowExecutionStatus status) async {
+    final strings = AppLocalizations.of(context)!;
+    final executions = ref.read(taskFlowExecutionsProvider).where(
+          (execution) => execution.status == status && execution.isTerminal,
+        );
+    var succeeded = 0;
+    var failed = 0;
+    final service = ref.read(taskFlowExecutionServiceProvider);
+    for (final execution in executions) {
+      if (!mounted) return;
+      try {
+        await service.retryExecution(
+          execution.id,
+          useLatestConfiguration: execution.snapshot == null,
+        );
+        succeeded++;
+      } catch (_) {
+        failed++;
+      }
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            strings.unifiedTaskListBulkRetryResult(succeeded, failed),
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(catcatchTasksProvider, (previous, tasks) {
+      final previousStatuses = {
+        for (final task in previous ?? <catcatch.CatCatchTask>[])
+          task.id: task.status,
+      };
+      for (final task in tasks) {
+        if (task.status == catcatch.TaskStatus.running &&
+            previousStatuses[task.id] != catcatch.TaskStatus.running) {
+          _catCatchCardViewStates[task.id]?.expanded = true;
+        }
+      }
+      final taskIds = tasks.map((task) => task.id).toSet();
+      _catCatchCardViewStates.removeWhere((id, _) => !taskIds.contains(id));
+    });
+    ref.listen(backgroundTasksProvider, (previous, tasks) {
+      final previousStatuses = {
+        for (final task in previous ?? <BackgroundTask>[]) task.id: task.status,
+      };
+      for (final task in tasks) {
+        if (task.status == TaskStatus.running &&
+            previousStatuses[task.id] != TaskStatus.running) {
+          _backgroundCardViewStates[task.id]?.expanded = true;
+        }
+      }
+      final taskIds = tasks.map((task) => task.id).toSet();
+      _backgroundCardViewStates.removeWhere((id, _) => !taskIds.contains(id));
+    });
+    ref.listen(taskListProvider, (previous, tasks) {
+      final previousStatuses = {
+        for (final task in previous ?? <SynthesisTask>[]) task.id: task.status,
+      };
+      for (final task in tasks) {
+        if ((task.status == TaskStatus.running ||
+                task.status == TaskStatus.failed) &&
+            previousStatuses[task.id] != task.status) {
+          _synthesisCardViewStates[task.id]?.expanded = true;
+        }
+      }
+      final taskIds = tasks.map((task) => task.id).toSet();
+      _synthesisCardViewStates.removeWhere((id, _) => !taskIds.contains(id));
+    });
+    ref.listen(taskFlowExecutionsProvider, (previous, executions) {
+      final previousStatuses = {
+        for (final execution in previous ?? <TaskFlowExecution>[])
+          execution.id: execution.status,
+      };
+      for (final execution in executions) {
+        final previousStatus = previousStatuses[execution.id];
+        final viewState = _taskFlowCardViewStates[execution.id];
+        if ([
+              FlowExecutionStatus.failed,
+              FlowExecutionStatus.interrupted,
+            ].contains(execution.status) &&
+            execution.status != previousStatus) {
+          if (viewState != null) viewState.expanded = true;
+        } else if (previousStatus == FlowExecutionStatus.running &&
+            execution.status == FlowExecutionStatus.completed &&
+            viewState?.expanded == true) {
+          viewState!.expanded = false;
+        }
+      }
+      final executionIds = executions.map((execution) => execution.id).toSet();
+      _taskFlowCardViewStates.removeWhere(
+        (id, _) => !executionIds.contains(id),
+      );
+    });
     final strings = AppLocalizations.of(context)!;
     final taskTabData = [
       _TabData(strings.unifiedTaskListTabAll, Icons.list),
@@ -252,6 +562,33 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
       _TabData(strings.unifiedTaskListTabFailed, Icons.error_outline),
       _TabData(strings.unifiedTaskListTabStopped, Icons.stop_circle_outlined),
     ];
+    final theme = Theme.of(context);
+    final tabBarTheme = TabBarTheme.of(context);
+    final defaultTabStyle = theme.useMaterial3
+        ? theme.textTheme.titleSmall
+        : theme.primaryTextTheme.bodyLarge;
+    final labelStyles = [
+      tabBarTheme.labelStyle ?? defaultTabStyle,
+      tabBarTheme.unselectedLabelStyle ?? defaultTabStyle,
+    ];
+    final textScaler = MediaQuery.textScalerOf(context);
+    final textDirection = Directionality.of(context);
+    final tabHeight = taskTabData.fold<double>(46, (height, tab) {
+      final labelHeight = labelStyles
+          .map(
+        (style) => TextPainter(
+          text: TextSpan(text: tab.label, style: style),
+          textDirection: textDirection,
+          textScaler: textScaler,
+        )..layout(),
+      )
+          .fold<double>(0, (maxHeight, painter) {
+        return painter.height > maxHeight ? painter.height : maxHeight;
+      });
+      final contentHeight = 18 + 2 + labelHeight;
+      return contentHeight > height ? contentHeight : height;
+    });
+    final tabBarHeight = tabHeight + 2;
     final catcatchTasks = ref.watch(catcatchTasksProvider);
     final synthesisTasks = ref.watch(taskListProvider);
     final backgroundTasks = ref.watch(backgroundTasksProvider);
@@ -301,6 +638,9 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
     };
     final filteredByFlow = allTasks.where((item) {
       if (item.isTaskFlow) return true; // always show flow cards
+      if (item.isCatCatch && item.catCatchTask!.groupParentId != null) {
+        return false;
+      }
       return !flowSubTaskIds.contains(item.id);
     }).toList();
 
@@ -316,12 +656,14 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
         ),
         centerTitle: true,
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(48),
+          preferredSize: Size.fromHeight(tabBarHeight),
           child: TabBar(
             controller: _tabController,
             tabs: [
               for (final tab in taskTabData)
                 Tab(
+                  height: tabHeight,
+                  iconMargin: const EdgeInsets.only(bottom: 2),
                   child: ConstrainedText(
                     tab.label,
                     maxLines: 1,
@@ -333,268 +675,447 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
           ),
         ),
         actions: [
-          PopupMenuButton<String>(
-            enabled: restoreStatus == FlowExecutionRestoreStatus.ready,
-            icon: const Icon(Icons.more_vert),
-            onSelected: (value) {
-              if (value == 'clear_completed') {
-                showDialog(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    title: ConstrainedText(
-                      strings.unifiedTaskListConfirmClear,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+          Theme(
+            data: Theme.of(context).copyWith(
+              dividerColor: Theme.of(context).colorScheme.outlineVariant,
+              dividerTheme: DividerThemeData(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+            ),
+            child: PopupMenuButton<String>(
+              enabled: restoreStatus == FlowExecutionRestoreStatus.ready,
+              icon: const Icon(Icons.more_vert),
+              onSelected: (value) {
+                if (value == 'retry_cancelled' || value == 'retry_failed') {
+                  final status = value == 'retry_cancelled'
+                      ? FlowExecutionStatus.cancelled
+                      : FlowExecutionStatus.failed;
+                  final count = ref
+                      .read(taskFlowExecutionsProvider)
+                      .where(
+                        (execution) =>
+                            execution.status == status && execution.isTerminal,
+                      )
+                      .length;
+                  showDialog(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: ConstrainedText(
+                        strings.unifiedTaskListConfirmRetry,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      content: Text(
+                        status == FlowExecutionStatus.cancelled
+                            ? strings
+                                .unifiedTaskListConfirmRetryCancelledMessage(
+                                count,
+                              )
+                            : strings.unifiedTaskListConfirmRetryFailedMessage(
+                                count,
+                              ),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: ConstrainedText(
+                            strings.unifiedTaskListCancel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            Navigator.pop(ctx);
+                            await _retryTaskFlows(status);
+                          },
+                          child: ConstrainedText(
+                            strings.unifiedTaskListConfirm,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
-                    content: Text(
-                      strings.unifiedTaskListConfirmClearCompletedMessage,
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        child: ConstrainedText(
-                          strings.unifiedTaskListCancel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                  );
+                } else if (value == 'clear_cancelled') {
+                  final count = ref
+                      .read(taskFlowExecutionsProvider)
+                      .where(
+                        (execution) =>
+                            execution.status == FlowExecutionStatus.cancelled &&
+                            execution.isTerminal,
+                      )
+                      .length;
+                  showDialog(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: ConstrainedText(
+                        strings.unifiedTaskListConfirmClear,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      content: Text(
+                        strings.unifiedTaskListConfirmClearCancelledMessage(
+                          count,
                         ),
                       ),
-                      TextButton(
-                        onPressed: () async {
-                          Navigator.pop(ctx);
-                          await _clearTerminalTasks(TaskStatus.completed);
-                        },
-                        child: ConstrainedText(
-                          strings.unifiedTaskListConfirm,
-                          style: TextStyle(color: Colors.red),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: ConstrainedText(
+                            strings.unifiedTaskListCancel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                );
-              } else if (value == 'clear_failed') {
-                showDialog(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    title: ConstrainedText(
-                      strings.unifiedTaskListConfirmClear,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    content: Text(
-                      strings.unifiedTaskListConfirmClearFailedMessage,
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        child: ConstrainedText(
-                          strings.unifiedTaskListCancel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () async {
-                          Navigator.pop(ctx);
-                          await _clearTerminalTasks(TaskStatus.failed);
-                        },
-                        child: ConstrainedText(
-                          strings.unifiedTaskListConfirm,
-                          style: TextStyle(color: Colors.red),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              } else if (value == 'clear_all') {
-                showDialog(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    title: ConstrainedText(
-                      strings.unifiedTaskListConfirmClear,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    content: Text(
-                      strings.unifiedTaskListConfirmClearAllMessage,
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        child: ConstrainedText(
-                          strings.unifiedTaskListCancel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () async {
-                          Navigator.pop(ctx);
-                          try {
-                            final service = ref.read(
-                              taskFlowExecutionServiceProvider,
+                        TextButton(
+                          onPressed: () async {
+                            Navigator.pop(ctx);
+                            await _clearTerminalTasks(
+                              TaskStatus.paused,
+                              flowStatus: FlowExecutionStatus.cancelled,
                             );
-                            // Re-read after each await: another run can start,
-                            // or a queued run can finish while cancellation
-                            // persistence is in progress.
-                            while (mounted) {
-                              final active = ref
-                                  .read(taskFlowExecutionsProvider)
-                                  .where((e) => !e.isTerminal)
-                                  .firstOrNull;
-                              if (active != null) {
-                                if (active.batchId == null) {
-                                  await service.cancelExecution(active.id);
-                                } else {
-                                  await service.cancelBatch(active.batchId!);
+                          },
+                          child: ConstrainedText(
+                            strings.unifiedTaskListConfirm,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                } else if (value == 'clear_completed') {
+                  showDialog(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: ConstrainedText(
+                        strings.unifiedTaskListConfirmClear,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      content: Text(
+                        strings.unifiedTaskListConfirmClearCompletedMessage,
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: ConstrainedText(
+                            strings.unifiedTaskListCancel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            Navigator.pop(ctx);
+                            await _clearTerminalTasks(TaskStatus.completed);
+                          },
+                          child: ConstrainedText(
+                            strings.unifiedTaskListConfirm,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                } else if (value == 'clear_failed') {
+                  showDialog(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: ConstrainedText(
+                        strings.unifiedTaskListConfirmClear,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      content: Text(
+                        strings.unifiedTaskListConfirmClearFailedMessage,
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: ConstrainedText(
+                            strings.unifiedTaskListCancel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            Navigator.pop(ctx);
+                            await _clearTerminalTasks(TaskStatus.failed);
+                          },
+                          child: ConstrainedText(
+                            strings.unifiedTaskListConfirm,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                } else if (value == 'clear_all') {
+                  showDialog(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: ConstrainedText(
+                        strings.unifiedTaskListConfirmClear,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      content: Text(
+                        strings.unifiedTaskListConfirmClearAllMessage,
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: ConstrainedText(
+                            strings.unifiedTaskListCancel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            Navigator.pop(ctx);
+                            try {
+                              final service = ref.read(
+                                taskFlowExecutionServiceProvider,
+                              );
+                              // Re-read after each await: another run can start,
+                              // or a queued run can finish while cancellation
+                              // persistence is in progress.
+                              while (mounted) {
+                                final active = ref
+                                    .read(taskFlowExecutionsProvider)
+                                    .where((e) => !e.isTerminal)
+                                    .firstOrNull;
+                                if (active != null) {
+                                  if (active.batchId == null) {
+                                    await service.cancelExecution(active.id);
+                                  } else {
+                                    await service.cancelBatch(active.batchId!);
+                                  }
+                                  if (!mounted) return;
+                                  final stillActive = ref
+                                      .read(taskFlowExecutionsProvider)
+                                      .where((e) => e.id == active.id)
+                                      .firstOrNull;
+                                  if (stillActive != null &&
+                                      !stillActive.isTerminal) {
+                                    throw StateError('任务流取消后仍在运行');
+                                  }
+                                  continue;
+                                }
+                                // Cancellation may have changed memory before
+                                // its save failed. A retry must durably write
+                                // even when every run is already terminal.
+                                final snapshot = ref.read(
+                                  taskFlowExecutionsProvider,
+                                );
+                                if (snapshot.isNotEmpty) {
+                                  if (!await ref
+                                      .read(taskFlowExecutionsProvider.notifier)
+                                      .persist()) {
+                                    throw const TaskFlowPersistenceException(
+                                      '任务流取消状态无法保存，请重试清除',
+                                    );
+                                  }
                                 }
                                 if (!mounted) return;
-                                final stillActive = ref
-                                    .read(taskFlowExecutionsProvider)
-                                    .where((e) => e.id == active.id)
-                                    .firstOrNull;
-                                if (stillActive != null &&
-                                    !stillActive.isTerminal) {
-                                  throw StateError('任务流取消后仍在运行');
-                                }
-                                continue;
-                              }
-                              // Cancellation may have changed memory before
-                              // its save failed. A retry must durably write
-                              // even when every run is already terminal.
-                              final snapshot = ref.read(
-                                taskFlowExecutionsProvider,
-                              );
-                              if (snapshot.isNotEmpty) {
-                                if (!await ref
-                                    .read(taskFlowExecutionsProvider.notifier)
-                                    .persist()) {
-                                  throw const TaskFlowPersistenceException(
-                                    '任务流取消状态无法保存，请重试清除',
-                                  );
+                                if (identical(
+                                  snapshot,
+                                  ref.read(taskFlowExecutionsProvider),
+                                )) {
+                                  break;
                                 }
                               }
                               if (!mounted) return;
-                              if (identical(
-                                snapshot,
-                                ref.read(taskFlowExecutionsProvider),
-                              )) {
-                                break;
-                              }
-                            }
-                            if (!mounted) return;
-                            // Snapshot after cancellation, then keep new
-                            // tasks started during the removal write intact.
-                            final executionsToClear = ref.read(
-                              taskFlowExecutionsProvider,
-                            );
-                            final catcatchIds = ref
-                                .read(catcatchTasksProvider)
-                                .map((t) => t.id)
-                                .toList();
-                            final synthesisIds = ref
-                                .read(taskListProvider)
-                                .map((t) => t.id)
-                                .toList();
-                            final backgroundIds = ref
-                                .read(backgroundTasksProvider)
-                                .map((t) => t.id)
-                                .toList();
-                            final executionsNotifier = ref.read(
-                              taskFlowExecutionsProvider.notifier,
-                            );
-                            await removeFlowChildTasksPersisted(
-                              ref,
-                              executionsToClear,
-                              catcatchIds: catcatchIds,
-                              synthesisIds: synthesisIds,
-                              backgroundIds: backgroundIds,
-                            );
-                            if (!await executionsNotifier
-                                .removeExecutionsPersisted(
-                              executionsToClear.map((e) => e.id),
-                            )) {
-                              throw const TaskFlowPersistenceException(
-                                '任务流记录删除状态无法保存，请重试清除',
+                              // Snapshot after cancellation, then keep new
+                              // tasks started during the removal write intact.
+                              final executionsToClear = ref.read(
+                                taskFlowExecutionsProvider,
                               );
-                            }
-                          } catch (error) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    strings.unifiedTaskListClearIncomplete(
-                                      _clearErrorMessage(error, strings),
+                              final catcatchIds = ref
+                                  .read(catcatchTasksProvider)
+                                  .map((t) => t.id)
+                                  .toList();
+                              final synthesisIds = ref
+                                  .read(taskListProvider)
+                                  .map((t) => t.id)
+                                  .toList();
+                              final backgroundIds = ref
+                                  .read(backgroundTasksProvider)
+                                  .map((t) => t.id)
+                                  .toList();
+                              final executionsNotifier = ref.read(
+                                taskFlowExecutionsProvider.notifier,
+                              );
+                              await removeFlowChildTasksPersisted(
+                                ref,
+                                executionsToClear,
+                                catcatchIds: catcatchIds,
+                                synthesisIds: synthesisIds,
+                                backgroundIds: backgroundIds,
+                              );
+                              if (!await executionsNotifier
+                                  .removeExecutionsPersisted(
+                                executionsToClear.map((e) => e.id),
+                              )) {
+                                throw const TaskFlowPersistenceException(
+                                  '任务流记录删除状态无法保存，请重试清除',
+                                );
+                              }
+                            } catch (error) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      strings.unifiedTaskListClearIncomplete(
+                                        _clearErrorMessage(error, strings),
+                                      ),
                                     ),
                                   ),
-                                ),
-                              );
+                                );
+                              }
                             }
-                          }
-                        },
-                        child: ConstrainedText(
-                          strings.unifiedTaskListConfirm,
-                          style: TextStyle(color: Colors.red),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          },
+                          child: ConstrainedText(
+                            strings.unifiedTaskListConfirm,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
+                      ],
+                    ),
+                  );
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'retry_cancelled',
+                  child: ListTile(
+                    leading: const Icon(Icons.replay, size: 20),
+                    title: ConstrainedText(
+                      strings.unifiedTaskListRetryCancelled,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'retry_failed',
+                  child: ListTile(
+                    leading: const Icon(Icons.replay, size: 20),
+                    title: ConstrainedText(
+                      strings.unifiedTaskListRetryFailed,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+                const PopupMenuDivider(),
+                PopupMenuItem(
+                  value: 'clear_completed',
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.delete_outline,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    title: ConstrainedText(
+                      strings.unifiedTaskListClearCompleted,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
                       ),
-                    ],
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
                   ),
-                );
-              }
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: 'clear_completed',
-                child: ListTile(
-                  leading: Icon(
-                    Icons.delete_outline,
-                    size: 20,
-                    color: Colors.red,
-                  ),
-                  title: Text(strings.unifiedTaskListClearCompleted),
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
                 ),
-              ),
-              const PopupMenuDivider(),
-              PopupMenuItem(
-                value: 'clear_failed',
-                child: ListTile(
-                  leading: Icon(
-                    Icons.delete_outline,
-                    size: 20,
-                    color: Colors.red,
+                PopupMenuItem(
+                  value: 'clear_failed',
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.delete_outline,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    title: ConstrainedText(
+                      strings.unifiedTaskListClearFailed,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
                   ),
-                  title: Text(
-                    strings.unifiedTaskListClearFailed,
-                    style: TextStyle(color: Colors.red),
-                  ),
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
                 ),
-              ),
-              PopupMenuItem(
-                value: 'clear_all',
-                child: ListTile(
-                  leading: Icon(
-                    Icons.delete_sweep,
-                    size: 20,
-                    color: Colors.red,
+                PopupMenuItem(
+                  value: 'clear_cancelled',
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.delete_outline,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    title: ConstrainedText(
+                      strings.unifiedTaskListClearCancelled,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
                   ),
-                  title: Text(
-                    strings.unifiedTaskListClearAll,
-                    style: TextStyle(color: Colors.red),
-                  ),
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
                 ),
-              ),
-            ],
+                const PopupMenuDivider(),
+                PopupMenuItem(
+                  value: 'clear_all',
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.delete_sweep,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    title: ConstrainedText(
+                      strings.unifiedTaskListClearAll,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -654,6 +1175,7 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
 
   Widget _buildTaskList(List<UnifiedTaskItem> tasks, double viewportHeight) {
     return ListView.builder(
+      key: const Key('unified_task_list_scroll_view'),
       padding: const EdgeInsets.only(top: 8, bottom: 24),
       itemCount: tasks.length,
       itemBuilder: (_, i) {
@@ -666,33 +1188,60 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
             execution: exec,
             isUnread: exec.createdAt.isAfter(lastRead),
             taskListViewportHeight: viewportHeight,
+            viewState: _taskFlowCardViewStates.putIfAbsent(
+              exec.id,
+              TaskFlowCardViewState.new,
+            ),
           );
         }
         if (item.isCatCatch) {
           final t = item.catCatchTask!;
-          final isUnread = (t.statusChangedAt ?? t.createdAt).isAfter(lastRead);
+          if (t.isGroupTask) {
+            return CatCatchTaskGroupCard(
+              key: ValueKey(item.id),
+              task: t,
+              isUnread: t.createdAt.isAfter(lastRead) ||
+                  (t.statusChangedAt?.isAfter(lastRead) ?? false),
+            );
+          }
+          final isUnread = t.createdAt.isAfter(lastRead) ||
+              (t.statusChangedAt?.isAfter(lastRead) ?? false);
           return CatCatchTaskCard(
             key: ValueKey(item.id),
             task: t,
             isUnread: isUnread,
             taskListViewportHeight: viewportHeight,
+            viewState: _catCatchCardViewStates.putIfAbsent(
+              t.id,
+              CatCatchTaskCardViewState.new,
+            ),
           );
         }
         if (item.isBackground) {
           final t = item.backgroundTask!;
-          final isUnread = (t.statusChangedAt ?? t.createdAt).isAfter(lastRead);
+          final isUnread = t.createdAt.isAfter(lastRead) ||
+              (t.statusChangedAt?.isAfter(lastRead) ?? false);
           return BackgroundTaskCard(
             key: ValueKey(item.id),
             task: t,
             isUnread: isUnread,
+            viewState: _backgroundCardViewStates.putIfAbsent(
+              t.id,
+              BackgroundTaskCardViewState.new,
+            ),
           );
         }
         final t = item.synthesisTask!;
-        final isUnread = (t.statusChangedAt ?? t.createdAt).isAfter(lastRead);
+        final isUnread = t.createdAt.isAfter(lastRead) ||
+            (t.statusChangedAt?.isAfter(lastRead) ?? false);
         return SynthesisTaskCard(
           key: ValueKey(item.id),
           task: t,
           isUnread: isUnread,
+          viewState: _synthesisCardViewStates.putIfAbsent(
+            t.id,
+            SynthesisTaskCardViewState.new,
+          ),
         );
       },
     );

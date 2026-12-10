@@ -26,9 +26,14 @@ import 'package:stroom/utils/text_manifest.dart';
 ///      then taps the "设置" tab in the bottom [NavigationBar] and
 ///      verifies that the [SettingsPage] content is rendered.
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
+    // The assertions below use Chinese copy; keep them stable even when the
+    // host runner's system locale is English or another language.
+    binding.platformDispatcher.localeTestValue = const Locale('zh', 'CN');
+    addTearDown(binding.platformDispatcher.clearLocaleTestValue);
+
     // -----------------------------------------------------------------
     // Mocks required to run the real app shell inside the test sandbox
     // -----------------------------------------------------------------
@@ -127,19 +132,26 @@ void main() {
       reason: 'Home page welcome text should be visible after launch.',
     );
 
-    // The four bottom navigation destinations should all be present.
+    // The four bottom navigation tabs should all be present.
     expect(find.text('主页'), findsOneWidget);
     expect(find.text('对话'), findsOneWidget);
     expect(find.text('文件'), findsOneWidget);
     expect(find.text('设置'), findsOneWidget);
 
     // -----------------------------------------------------------------
-    // Step 2: tap the "设置" destination in the bottom NavigationBar.
+    // Step 2: tap the "设置" tab in the custom bottom navigation bar.
     // -----------------------------------------------------------------
-    // Using `widgetWithText` avoids the ambiguity with the AppBar
-    // title (only present on the settings page itself) and any other
-    // "设置" text widgets that may appear deeper in the tree.
-    final settingsTab = find.widgetWithText(NavigationDestination, '设置');
+    // The portrait bar exposes each tab as a labeled Semantics tab around
+    // an InkWell, rather than using Material's NavigationDestination. Scope
+    // the finder to the bar's semantic container and locate its tappable
+    // Settings item so the AppBar title cannot match.
+    final bottomNavigation = find.byKey(
+      const ValueKey('home-bottom-navigation'),
+    );
+    final settingsTab = find.descendant(
+      of: bottomNavigation,
+      matching: find.widgetWithText(InkWell, '设置'),
+    );
     expect(
       settingsTab,
       findsOneWidget,
