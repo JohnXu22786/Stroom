@@ -148,7 +148,11 @@ class BlockChainEditor extends StatelessWidget {
     );
   }
 
-  Widget _buildTemporaryOutputControl(BuildContext context, bool? value) {
+  Widget _buildTemporaryOutputControl(
+    BuildContext context,
+    bool? value, {
+    bool constrainLabel = false,
+  }) {
     return Tooltip(
       message: AppLocalizations.of(context)!.taskFlowUiTemporaryCleanupTooltip,
       child: Row(
@@ -164,10 +168,18 @@ class BlockChainEditor extends StatelessWidget {
                 : (_) =>
                     onTemporaryOutputsChanged!(value == true ? false : true),
           ),
-          Text(
-            AppLocalizations.of(context)!.taskFlowUiTemporaryFiles,
-            style: TextStyle(fontSize: 11),
-          ),
+          if (constrainLabel)
+            Expanded(
+              child: Text(
+                AppLocalizations.of(context)!.taskFlowUiTemporaryFiles,
+                style: TextStyle(fontSize: 11),
+              ),
+            )
+          else
+            Text(
+              AppLocalizations.of(context)!.taskFlowUiTemporaryFiles,
+              style: TextStyle(fontSize: 11),
+            ),
         ],
       ),
     );
@@ -319,33 +331,56 @@ class BlockChainEditor extends StatelessWidget {
           color: cs.surface,
           border: Border(top: BorderSide(color: cs.outlineVariant, width: 0.5)),
         ),
-        child: Row(
-          children: [
-            if (showTemporaryOutputControl) ...[
-              _buildTemporaryOutputControl(context, allTemporary),
-              const SizedBox(width: 4),
-            ],
-            Expanded(
-              child: SizedBox(
-                height: 44,
-                child: OutlinedButton.icon(
-                  onPressed: () => _showAddBlockSheet(context),
-                  icon: const Icon(Icons.add, size: 18),
-                  label: ConstrainedText(
-                    AppLocalizations.of(context)!.taskFlowUiAddBlock,
-                    style: TextStyle(fontSize: 14),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final textScale = MediaQuery.textScalerOf(context).scale(1);
+            final shouldStack = showTemporaryOutputControl &&
+                constraints.maxWidth < 420 * textScale;
+            final addBlockButton = SizedBox(
+              height: 44,
+              child: OutlinedButton.icon(
+                onPressed: () => _showAddBlockSheet(context),
+                icon: const Icon(Icons.add, size: 18),
+                label: ConstrainedText(
+                  AppLocalizations.of(context)!.taskFlowUiAddBlock,
+                  style: TextStyle(fontSize: 14),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                style: OutlinedButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
                   ),
                 ),
               ),
-            ),
-          ],
+            );
+
+            if (shouldStack) {
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildTemporaryOutputControl(
+                    context,
+                    allTemporary,
+                    constrainLabel: true,
+                  ),
+                  const SizedBox(height: 4),
+                  addBlockButton,
+                ],
+              );
+            }
+
+            return Row(
+              children: [
+                if (showTemporaryOutputControl) ...[
+                  _buildTemporaryOutputControl(context, allTemporary),
+                  const SizedBox(width: 4),
+                ],
+                Expanded(child: addBlockButton),
+              ],
+            );
+          },
         ),
       ),
     );
