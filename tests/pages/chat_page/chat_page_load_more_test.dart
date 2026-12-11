@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_chat_core/flutter_chat_core.dart';
@@ -6,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart' hide ChatMessage;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import 'package:stroom/models/assistant.dart';
@@ -24,6 +27,7 @@ import 'package:stroom/services/chat_stream_manager.dart'
 import 'package:stroom/services/conversation_repository.dart';
 import 'package:stroom/services/conversation_record_adapter.dart';
 import 'package:stroom/services/conversation_repository_memory.dart';
+import 'package:stroom/services/storage_service.dart';
 import 'package:stroom/widgets/llm/tool_call_card.dart';
 import 'package:stroom/widgets/code_block_source_widget.dart';
 
@@ -37,6 +41,15 @@ import 'package:stroom/l10n/app_localizations.dart';
 const loadMoreIndicatorKey = ValueKey('chat-load-more-indicator');
 
 const noMoreMessagesText = '没有更多内容了';
+
+class _PagedEditDocumentsPathProvider extends PathProviderPlatform {
+  _PagedEditDocumentsPathProvider(this.path);
+
+  final String path;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => path;
+}
 
 List<ChatMessage> _msgs(int count) {
   return [
@@ -100,11 +113,17 @@ Future<void> settleAnchor(WidgetTester tester) async {
 }
 
 class _CompletingStreamManager extends ChatStreamManager {
-  _CompletingStreamManager({this.onSuccess}) : super(null);
+  _CompletingStreamManager({
+    this.onSuccess,
+    this.beforeSuccess,
+    this.returnError = false,
+  }) : super(null);
 
   final receivedHistories = <List<ChatMessage>>[];
   final receivedConversationIds = <String>[];
   final Future<void> Function(String, List<ChatMessage>)? onSuccess;
+  final Future<void> Function()? beforeSuccess;
+  final bool returnError;
 
   @override
   void activateConversation(String convId) {}
@@ -127,6 +146,7 @@ class _CompletingStreamManager extends ChatStreamManager {
     Assistant? assistant,
     ProviderEntriesState? entriesStateOverride,
   }) async {
+    await beforeSuccess?.call();
     receivedConversationIds.add(convId);
     receivedHistories.add(
       List<ChatMessage>.from(requestHistoryOverride ?? history),
@@ -134,11 +154,12 @@ class _CompletingStreamManager extends ChatStreamManager {
     final reply = ChatMessage(
       id: streamingMsgId ?? 'assistant-after-send',
       role: 'assistant',
-      content: 'Reply',
+      content: returnError ? 'Replacement failed' : 'Reply',
       createdAt: DateTime(2026),
+      isError: returnError,
     );
     final resultHistory = [...(historyOnSuccess ?? history), reply];
-    await onSuccess?.call(convId, resultHistory);
+    if (!returnError) await onSuccess?.call(convId, resultHistory);
     return StreamResult(
       history: resultHistory,
       assistantMessage: reply,
@@ -220,6 +241,29 @@ class _FailingFullHistoryMemoryRepository extends MemoryConversationRepository {
       throw StateError('simulated full-history read failure');
     }
     return super.getMessages(conversationId, offset: offset, limit: limit);
+  }
+}
+
+class _FailingCompleteSnapshotMemoryRepository
+    extends MemoryConversationRepository {
+  int completeSnapshotFailuresRemaining = 0;
+
+  @override
+  Future<void> applySnapshotChanges({
+    required List<ConversationRepositoryChange> changes,
+    required List<String> conversationOrder,
+    required List<String> deleteConversationIds,
+  }) {
+    if (completeSnapshotFailuresRemaining > 0 &&
+        changes.any((change) => change.deleteMessageIds.isNotEmpty)) {
+      completeSnapshotFailuresRemaining--;
+      throw StateError('simulated complete replacement persistence failure');
+    }
+    return super.applySnapshotChanges(
+      changes: changes,
+      conversationOrder: conversationOrder,
+      deleteConversationIds: deleteConversationIds,
+    );
   }
 }
 
@@ -1114,6 +1158,102 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
+    testWidgets('paged edit surfaces a full-history read failure', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'active_conversation_id': 'paged-edit-read-failure',
+      });
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repository = _FailingFullHistoryMemoryRepository();
+      await repository.initialize();
+      await repository.importConversation(
+        ConversationRecordAdapter.fromLegacyMap({
+          'id': 'paged-edit-read-failure',
+          'title': 'Paged edit read failure',
+          'messages': [
+            for (var index = 0; index < 45; index++)
+              ChatMessage(
+                id: 'read-failure-$index',
+                role: index == 10 ? 'user' : 'assistant',
+                content: 'Message $index content',
+                createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
+              ).toMap(),
+          ],
+        }),
+      );
+      addTearDown(repository.close);
+      final manager = _CompletingStreamManager();
+      final container = ProviderContainer(
+        overrides: [
+          conversationRepositoryProvider.overrideWithValue(repository),
+          chatStreamManagerProvider.overrideWith((ref) => manager),
+          activeConversationIdProvider.overrideWith(
+            (ref) => 'paged-edit-read-failure',
+          ),
+          providerEntriesProvider.overrideWith((ref) {
+            return ProviderEntriesNotifier();
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(conversationsProvider.notifier);
+      await notifier.ready;
+      expect(
+        await notifier.loadMessagesAroundMessage(
+          'paged-edit-read-failure',
+          'read-failure-10',
+        ),
+        isTrue,
+      );
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            locale: const Locale('zh', 'CN'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: ChatPage()),
+          ),
+        ),
+      );
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      repository.failFullHistoryReads = true;
+      await tester.tap(find.byTooltip('编辑'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).first, 'Edited message');
+      await tester.pump();
+      final sendButton = tester
+          .widgetList<IconButton>(
+            find.widgetWithIcon(IconButton, Icons.send_rounded),
+          )
+          .firstWhere((button) => button.onPressed != null);
+      await tester.tap(find.byWidget(sendButton));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      expect(repository.fullHistoryReadCount, 1);
+      expect(manager.receivedHistories, isEmpty);
+      expect(find.text('发送失败'), findsOneWidget);
+      final persistedIds = (await repository.getMessages(
+        'paged-edit-read-failure',
+      )).map((message) => message.id).toSet();
+      expect(persistedIds, contains('read-failure-44'));
+      final chat = tester.widget<Chat>(find.byType(Chat));
+      expect(
+        chat.chatController.messages.map((message) => message.id),
+        contains('read-failure-10'),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets(
       'editing a paged message truncates complete repository history',
       (tester) async {
@@ -1134,7 +1274,7 @@ void main() {
               for (var index = 0; index < 45; index++)
                 ChatMessage(
                   id: 'e$index',
-                  role: index == 10 ? 'user' : 'assistant',
+                  role: index == 30 ? 'user' : 'assistant',
                   content: 'Message $index content',
                   createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
                 ).toMap(),
@@ -1162,7 +1302,7 @@ void main() {
         final notifier = container.read(conversationsProvider.notifier);
         await notifier.ready;
         expect(
-          await notifier.loadMessagesAroundMessage('paged-edit', 'e10'),
+          await notifier.loadMessagesAroundMessage('paged-edit', 'e30'),
           isTrue,
         );
         await tester.pumpWidget(
@@ -1196,15 +1336,483 @@ void main() {
 
         expect(manager.receivedHistories, hasLength(1));
         expect(manager.receivedHistories.single.first.id, 'e0');
-        expect(manager.receivedHistories.single, hasLength(11));
+        expect(manager.receivedHistories.single, hasLength(31));
         expect(manager.receivedHistories.single.last.content, 'Edited message');
         final persistedMessages = await repository.getMessages('paged-edit');
         final persistedIds = persistedMessages.map((message) => message.id);
         // The edited turn replaces the original message and truncates later
         // turns from the complete persisted history.
-        expect(persistedIds, isNot(contains('e10')));
+        expect(persistedIds, isNot(contains('e30')));
+        expect(persistedIds, isNot(contains('e31')));
         expect(persistedIds, isNot(contains('e44')));
         await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
+    testWidgets(
+      'failed edit of a paged message preserves complete repository history',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'active_conversation_id': 'paged-edit-failure',
+        });
+        tester.view.physicalSize = const Size(800, 3000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final repository = MemoryConversationRepository();
+        await repository.initialize();
+        await repository.importConversation(
+          ConversationRecordAdapter.fromLegacyMap({
+            'id': 'paged-edit-failure',
+            'title': 'Paged edit failure',
+            'messages': [
+              for (var index = 0; index < 45; index++)
+                ChatMessage(
+                  id: 'f$index',
+                  role: index == 10 ? 'user' : 'assistant',
+                  content: 'Message $index content',
+                  createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
+                ).toMap(),
+            ],
+          }),
+        );
+        addTearDown(repository.close);
+        final manager = _CompletingStreamManager(returnError: true);
+        final container = ProviderContainer(
+          overrides: [
+            conversationRepositoryProvider.overrideWithValue(repository),
+            chatStreamManagerProvider.overrideWith((ref) => manager),
+            activeConversationIdProvider.overrideWith(
+              (ref) => 'paged-edit-failure',
+            ),
+            providerEntriesProvider.overrideWith((ref) {
+              return ProviderEntriesNotifier();
+            }),
+          ],
+        );
+        addTearDown(container.dispose);
+        final notifier = container.read(conversationsProvider.notifier);
+        await notifier.ready;
+        expect(
+          await notifier.loadMessagesAroundMessage('paged-edit-failure', 'f10'),
+          isTrue,
+        );
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              locale: const Locale('zh', 'CN'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: ChatPage(),
+            ),
+          ),
+        );
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+
+        await tester.tap(find.byTooltip('编辑'));
+        await tester.pump();
+        await tester.enterText(find.byType(TextField).first, 'Edited message');
+        await tester.pump();
+        final sendButton = tester
+            .widgetList<IconButton>(
+              find.widgetWithIcon(IconButton, Icons.send_rounded),
+            )
+            .firstWhere((button) => button.onPressed != null);
+        await tester.tap(find.byWidget(sendButton));
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+
+        final persistedIds = (await repository.getMessages(
+          'paged-edit-failure',
+        )).map((message) => message.id).toSet();
+        expect(persistedIds, contains('f10'));
+        expect(persistedIds, contains('f44'));
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
+    testWidgets(
+      'failed replacement and rollback writes preserve the old transcript',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'active_conversation_id': 'paged-edit-save-failure',
+        });
+        tester.view.physicalSize = const Size(800, 3000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final repository = _FailingCompleteSnapshotMemoryRepository();
+        await repository.initialize();
+        await repository.importConversation(
+          ConversationRecordAdapter.fromLegacyMap({
+            'id': 'paged-edit-save-failure',
+            'title': 'Paged edit persistence failure',
+            'messages': [
+              for (var index = 0; index < 45; index++)
+                ChatMessage(
+                  id: 's$index',
+                  role: index == 10 ? 'user' : 'assistant',
+                  content: 'Message $index content',
+                  createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
+                ).toMap(),
+            ],
+          }),
+        );
+        addTearDown(repository.close);
+        late final ProviderContainer container;
+        final manager = _CompletingStreamManager(
+          onSuccess: (conversationId, messages) async {
+            await container
+                .read(conversationsProvider.notifier)
+                .updateMessages(conversationId, messages);
+            repository.completeSnapshotFailuresRemaining = 2;
+          },
+        );
+        container = ProviderContainer(
+          overrides: [
+            conversationRepositoryProvider.overrideWithValue(repository),
+            chatStreamManagerProvider.overrideWith((ref) => manager),
+            activeConversationIdProvider.overrideWith(
+              (ref) => 'paged-edit-save-failure',
+            ),
+            providerEntriesProvider.overrideWith((ref) {
+              return ProviderEntriesNotifier();
+            }),
+          ],
+        );
+        addTearDown(container.dispose);
+        final notifier = container.read(conversationsProvider.notifier);
+        await notifier.ready;
+        expect(
+          await notifier.loadMessagesAroundMessage(
+            'paged-edit-save-failure',
+            's10',
+          ),
+          isTrue,
+        );
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              locale: const Locale('zh', 'CN'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: ChatPage(),
+            ),
+          ),
+        );
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+
+        await tester.tap(find.byTooltip('编辑'));
+        await tester.pump();
+        await tester.enterText(find.byType(TextField).first, 'Edited message');
+        await tester.pump();
+        final sendButton = tester
+            .widgetList<IconButton>(
+              find.widgetWithIcon(IconButton, Icons.send_rounded),
+            )
+            .firstWhere((button) => button.onPressed != null);
+        await tester.tap(find.byWidget(sendButton));
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+
+        final persistedMessages = await repository.getMessages(
+          'paged-edit-save-failure',
+        );
+        final persistedIds = persistedMessages
+            .map((message) => message.id)
+            .toSet();
+        expect(
+          persistedIds,
+          containsAll([for (var index = 0; index < 45; index++) 's$index']),
+        );
+        expect(
+          persistedMessages
+              .firstWhere((message) => message.id == 's10')
+              .content
+              .first
+              .data['text'],
+          'Message 10 content',
+        );
+        expect(
+          await notifier.loadMessagesAroundMessage(
+            'paged-edit-save-failure',
+            's30',
+          ),
+          isTrue,
+        );
+        expect(
+          await notifier.updateMessages(
+            'paged-edit-save-failure',
+            List<ChatMessage>.from(notifier.state.single.messages),
+          ),
+          isTrue,
+        );
+        final idsAfterLaterPageSave = (await repository.getMessages(
+          'paged-edit-save-failure',
+        )).map((message) => message.id).toSet();
+        expect(
+          idsAfterLaterPageSave,
+          containsAll([for (var index = 0; index < 45; index++) 's$index']),
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
+    testWidgets(
+      'failed edit persistence does not mutate the newly active conversation',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'active_conversation_id': 'switch-old',
+        });
+        tester.view.physicalSize = const Size(800, 3000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final repository = _FailingCompleteSnapshotMemoryRepository();
+        await repository.initialize();
+        await repository.importConversation(
+          ConversationRecordAdapter.fromLegacyMap({
+            'id': 'switch-old',
+            'title': 'Old conversation',
+            'messages': [
+              for (var index = 0; index < 45; index++)
+                ChatMessage(
+                  id: 'switch-old-$index',
+                  role: index == 10 ? 'user' : 'assistant',
+                  content: 'Old message $index',
+                  createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
+                ).toMap(),
+            ],
+          }),
+        );
+        await repository.importConversation(
+          ConversationRecordAdapter.fromLegacyMap({
+            'id': 'switch-new',
+            'title': 'New conversation',
+            'messages': [
+              ChatMessage(
+                id: 'switch-new-message',
+                role: 'user',
+                content: 'New conversation remains visible',
+                createdAt: DateTime(2025, 1, 1),
+              ).toMap(),
+            ],
+          }),
+        );
+        addTearDown(repository.close);
+        final streamStarted = Completer<void>();
+        final finishStream = Completer<void>();
+        late final ProviderContainer container;
+        final manager = _CompletingStreamManager(
+          beforeSuccess: () async {
+            if (!streamStarted.isCompleted) streamStarted.complete();
+            await finishStream.future;
+          },
+          onSuccess: (conversationId, messages) async {
+            await container
+                .read(conversationsProvider.notifier)
+                .updateMessages(conversationId, messages);
+            repository.completeSnapshotFailuresRemaining = 2;
+          },
+        );
+        container = ProviderContainer(
+          overrides: [
+            conversationRepositoryProvider.overrideWithValue(repository),
+            chatStreamManagerProvider.overrideWith((ref) => manager),
+            activeConversationIdProvider.overrideWith((ref) => 'switch-old'),
+            providerEntriesProvider.overrideWith((ref) {
+              return ProviderEntriesNotifier();
+            }),
+          ],
+        );
+        addTearDown(container.dispose);
+        final notifier = container.read(conversationsProvider.notifier);
+        await notifier.ready;
+        expect(
+          await notifier.loadMessagesAroundMessage(
+            'switch-old',
+            'switch-old-10',
+          ),
+          isTrue,
+        );
+        await notifier.loadMessages('switch-new');
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              locale: const Locale('zh', 'CN'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: ChatPage(),
+            ),
+          ),
+        );
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+
+        await tester.tap(find.byTooltip('编辑'));
+        await tester.pump();
+        await tester.enterText(find.byType(TextField).first, 'Edited old turn');
+        await tester.pump();
+        final sendButton = tester
+            .widgetList<IconButton>(
+              find.widgetWithIcon(IconButton, Icons.send_rounded),
+            )
+            .firstWhere((button) => button.onPressed != null);
+        await tester.tap(find.byWidget(sendButton));
+        await tester.pump();
+        await streamStarted.future;
+
+        container.read(activeConversationIdProvider.notifier).state =
+            'switch-new';
+        await tester.pump();
+        finishStream.complete();
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        final visibleIds = tester
+            .widget<Chat>(find.byType(Chat))
+            .chatController
+            .messages
+            .map((message) => message.id)
+            .toSet();
+        expect(visibleIds, contains('switch-new-message'));
+        expect(visibleIds, isNot(contains('switch-old-10')));
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
+    testWidgets(
+      'failed edit journal barrier does not poison a later paged save',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'active_conversation_id': 'paged-edit-journal-failure',
+        });
+        final storageDirectory = (await tester.runAsync(
+          () => Directory.systemTemp.createTemp('paged_edit_journal_failure_'),
+        ))!;
+        addTearDown(
+          () => tester.runAsync(() => storageDirectory.delete(recursive: true)),
+        );
+        final originalPathProvider = PathProviderPlatform.instance;
+        PathProviderPlatform.instance = _PagedEditDocumentsPathProvider(
+          storageDirectory.path,
+        );
+        AppStorage.resetCache();
+        addTearDown(() {
+          PathProviderPlatform.instance = originalPathProvider;
+          AppStorage.resetCache();
+        });
+        final repository = MemoryConversationRepository();
+        await repository.initialize();
+        await repository.importConversation(
+          ConversationRecordAdapter.fromLegacyMap({
+            'id': 'paged-edit-journal-failure',
+            'title': 'Paged edit journal failure',
+            'messages': [
+              for (var index = 0; index < 45; index++)
+                ChatMessage(
+                  id: 'j$index',
+                  role: index == 10 ? 'user' : 'assistant',
+                  content: 'Message $index content',
+                  createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
+                ).toMap(),
+            ],
+          }),
+        );
+        addTearDown(repository.close);
+        final journalPath = p.join(
+          storageDirectory.path,
+          'conversation_stream_checkpoints.jsonl',
+        );
+        final container = ProviderContainer(
+          overrides: [
+            conversationRepositoryProvider.overrideWithValue(repository),
+          ],
+        );
+        addTearDown(container.dispose);
+        final notifier = container.read(conversationsProvider.notifier);
+        await notifier.ready;
+        expect(
+          await notifier.loadMessagesAroundMessage(
+            'paged-edit-journal-failure',
+            'j10',
+          ),
+          isTrue,
+        );
+        await tester.runAsync(
+          () => notifier.updateMessagesPeriodically(
+            'paged-edit-journal-failure',
+            checkpoint: {
+              'conversationId': 'paged-edit-journal-failure',
+              'messageId': 'j11',
+              'createdAt': DateTime(2025, 1, 1).toIso8601String(),
+              'textDeltas': const [],
+              'reasoningDeltas': const [],
+              'toolCalls': const [],
+              'toolCallRoundStarts': const [],
+              'historyMessages': const [],
+            },
+          ),
+        );
+        final journalFile = File(journalPath);
+        expect(await tester.runAsync(() => journalFile.exists()), isTrue);
+        await tester.runAsync(() => journalFile.rename('$journalPath.saved'));
+        await tester.runAsync(() => Directory(journalPath).create());
+        final completeHistory = await tester.runAsync(
+          () =>
+              notifier.loadFullMessagesForContext('paged-edit-journal-failure'),
+        );
+        final journalWriteFailed = await tester.runAsync(() async {
+          try {
+            await notifier.updateMessagesFromCompleteSnapshot(
+              'paged-edit-journal-failure',
+              completeHistory!.where((message) => message.id != 'j11').toList(),
+            );
+            return false;
+          } catch (_) {
+            return true;
+          }
+        });
+        expect(journalWriteFailed, isTrue);
+        final persistedIds = (await repository.getMessages(
+          'paged-edit-journal-failure',
+        )).map((message) => message.id).toSet();
+        expect(
+          persistedIds,
+          containsAll([for (var index = 0; index < 45; index++) 'j$index']),
+        );
+        expect(
+          notifier.state.single.messages.map((message) => message.id),
+          contains('j11'),
+        );
+        await tester.runAsync(() async {
+          await Directory(journalPath).delete();
+          await File('$journalPath.saved').rename(journalPath);
+        });
+        final subsequentSaveSucceeded = await tester.runAsync(
+          () => notifier.updateMessages(
+            'paged-edit-journal-failure',
+            List<ChatMessage>.from(notifier.state.single.messages),
+          ),
+        );
+        expect(subsequentSaveSucceeded, isTrue);
+        final messagesAfterSubsequentSave = await repository.getMessages(
+          'paged-edit-journal-failure',
+        );
+        expect(
+          messagesAfterSubsequentSave.map((message) => message.id),
+          containsAll([for (var index = 0; index < 45; index++) 'j$index']),
+        );
       },
     );
 

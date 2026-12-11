@@ -933,6 +933,46 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     return _persistNowChecked();
   }
 
+  /// Replaces messages using a complete repository snapshot as the source of
+  /// truth, allowing rows outside the currently loaded page to be deleted.
+  Future<bool> updateMessagesFromCompleteSnapshot(
+    String conversationId,
+    List<ChatMessage> messages,
+  ) async {
+    if (!mounted ||
+        !_repositoryReady ||
+        !state.any((conversation) => conversation.id == conversationId)) {
+      return false;
+    }
+    final wasLoaded = _messageLoadedConversationIds.contains(conversationId);
+    final previousGeneration =
+        _completeMessageSnapshotGenerations[conversationId];
+    final generation = ++_completeMessageSnapshotGeneration;
+    _messageLoadedConversationIds.add(conversationId);
+    _completeMessageSnapshotGenerations[conversationId] = generation;
+    void restoreTemporarySnapshotState() {
+      if (_completeMessageSnapshotGenerations[conversationId] != generation) {
+        return;
+      }
+      if (previousGeneration == null) {
+        _completeMessageSnapshotGenerations.remove(conversationId);
+      } else {
+        _completeMessageSnapshotGenerations[conversationId] =
+            previousGeneration;
+      }
+      if (!wasLoaded) _messageLoadedConversationIds.remove(conversationId);
+    }
+
+    try {
+      final saved = await updateMessages(conversationId, messages);
+      if (!saved) restoreTemporarySnapshotState();
+      return saved;
+    } catch (_) {
+      restoreTemporarySnapshotState();
+      rethrow;
+    }
+  }
+
   /// Restores history after a failed destructive operation and records a
   /// tombstone cancellation for any checkpointed messages in [restoredIds].
   Future<bool> restoreMessagesChecked(

@@ -360,6 +360,8 @@ extension _ChatPagePersistenceExt on _ChatPageState {
     String text,
     List<Attachment> attachments, {
     List<ChatMessage>? historyForRequestPrefix,
+    List<ChatMessage>? historyForPersistencePrefix,
+    List<ChatMessage>? historyForSuccessPrefix,
     void Function(String messageId)? onUserMessageCreated,
     bool allowDuringHistoryModification = false,
   }) async {
@@ -558,9 +560,22 @@ extension _ChatPagePersistenceExt on _ChatPageState {
               ...historyForRequestPrefix,
               historyForStream.last,
             ];
+      final persistenceHistory = historyForPersistencePrefix == null
+          ? historyForStream
+          : <ChatMessage>[
+              ...historyForPersistencePrefix,
+              historyForStream.last,
+            ];
+      final historyOnSuccess = historyForSuccessPrefix == null
+          ? requestHistory
+          : <ChatMessage>[
+              ...historyForSuccessPrefix,
+              historyForStream.last,
+            ];
       final saveFuture = _saveMessages(
         capturedConvId: convId,
         capturedTemporaryState: capturedTemporaryState,
+        historyOverride: persistenceHistory,
       );
 
       StreamResult? result;
@@ -569,9 +584,9 @@ extension _ChatPagePersistenceExt on _ChatPageState {
         result = await _startStreaming(
           text,
           capturedConvId: convId,
-          historyOverride: historyForStream,
+          historyOverride: persistenceHistory,
           requestHistoryOverride: requestHistory,
-          historyOnSuccess: requestHistory,
+          historyOnSuccess: historyOnSuccess,
         );
         await saveFuture;
         successful = result != null &&
