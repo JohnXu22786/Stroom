@@ -8,13 +8,14 @@ for variant in before after; do
   adb shell pm clear com.johntsui.stroom >/dev/null
   adb logcat -c
   adb shell monkey -p com.johntsui.stroom 1 >/dev/null
-  sleep 2
+  sleep 5
   if [ "$variant" = after ]; then adb shell input tap 110 50; fi
-  sleep 28
+  sleep 25
   adb exec-out screencap -p > "$RUNNER_TEMP/mermaid-evidence/${variant}-${run}.png"
   adb logcat -d -v threadtime > "$RUNNER_TEMP/mermaid-evidence/${variant}-${run}.log"
+  if [ "$variant" = after ]; then grep -q EXPERIMENT_AFTER_SELECTED "$RUNNER_TEMP/mermaid-evidence/${variant}-${run}.log"; fi
   echo "===== $variant $run ====="
-  grep -iE 'WebView was not created|mermaid|SyntaxError|FATAL EXCEPTION' "$RUNNER_TEMP/mermaid-evidence/${variant}-${run}.log" | tail -25 || true
+  grep -iE 'EXPERIMENT_AFTER_SELECTED|WebView was not created|mermaid|SyntaxError|FATAL EXCEPTION' "$RUNNER_TEMP/mermaid-evidence/${variant}-${run}.log" | tail -25 || true
   printf 'SCREEN_%s-%s=' "$variant" "$run"; base64 -w0 "$RUNNER_TEMP/mermaid-evidence/${variant}-${run}.png"; printf '\n'
  done
 done

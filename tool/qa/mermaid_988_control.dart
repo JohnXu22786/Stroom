@@ -10,7 +10,7 @@ class _ExperimentState extends State<Experiment> {
   locale: const Locale('zh', 'CN'), supportedLocales: AppLocalizations.supportedLocales,
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   home: Scaffold(body: SafeArea(child: Column(children: [
-   Row(children: [TextButton(onPressed: () => setState(() => old = true), child: const Text('BEFORE')), TextButton(onPressed: () => setState(() => old = false), child: const Text('AFTER'))]),
+   Row(children: [TextButton(onPressed: () => setState(() => old = true), child: const Text('BEFORE')), TextButton(onPressed: () { debugPrint('EXPERIMENT_AFTER_SELECTED'); setState(() => old = false); }, child: const Text('AFTER'))]),
    SizedBox(height: 450, child: old ? const before.MermaidRenderWidget(mermaidCode: 'graph TD\nA[Start] --> B[Done]',height: 450) : const after.MermaidRenderWidget(mermaidCode: 'graph TD\nA[Start] --> B[Done]',height: 450)),
   ]))));
 }
