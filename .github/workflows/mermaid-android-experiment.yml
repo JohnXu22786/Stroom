@@ -24,9 +24,7 @@ jobs:
           cat > ~/.gradle/init.gradle <<'GRADLE'
           beforeSettings { settings ->
             settings.pluginManagement.repositories.maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
-          }
-          gradle.beforeProject { p ->
-            p.repositories.maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
+            settings.dependencyResolutionManagement.repositories.maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
           }
           GRADLE
       - name: Configure emulator ABI and diagnostic signing
