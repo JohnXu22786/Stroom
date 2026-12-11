@@ -487,7 +487,9 @@ void main() {
           "messages": [],
           "sortOrder": 1e999,
           "lastInputTokens": -1e999,
-          "lastOutputTokens": 1e999
+          "lastOutputTokens": 1e999,
+          "totalCost": 1e999,
+          "schemaVersion": 1e999
         }
       ''') as Map<String, dynamic>;
 
@@ -498,6 +500,8 @@ void main() {
       expect(conv.sortOrder, 0);
       expect(conv.lastInputTokens, isNull);
       expect(conv.lastOutputTokens, isNull);
+      expect(conv.totalCost, 0);
+      expect(conv.schemaVersion, Conversation.currentSchemaVersion);
 
       final finiteMetadata = Conversation.fromMap({
         'sortOrder': 3.5,
@@ -507,6 +511,19 @@ void main() {
       expect(finiteMetadata.sortOrder, 3);
       expect(finiteMetadata.lastInputTokens, 12);
       expect(finiteMetadata.lastOutputTokens, 4);
+    });
+
+    test('omits non-finite total cost when serializing', () {
+      final conv = Conversation(
+        id: 'conv-non-finite-cost',
+        title: 'Non-finite cost',
+        totalCost: double.infinity,
+      );
+
+      final serialized = conv.toMap();
+
+      expect(serialized.containsKey('totalCost'), isFalse);
+      expect(() => jsonEncode(serialized), returnsNormally);
     });
 
     test('handles corrupt enabledMcpToolNames gracefully', () {
