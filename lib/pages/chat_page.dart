@@ -506,6 +506,10 @@ class _ChatPageState extends ConsumerState<ChatPage>
   /// conversation changes before the repository read completes.
   int _searchHistoryLoadGeneration = 0;
 
+  /// Whether current-conversation search has already expanded [_history] to
+  /// the full persisted transcript, independent of the provider's page offset.
+  bool _hasFullHistoryLoadedForSearch = false;
+
   /// Bumped when a pagination load starts. The load's `finally` only clears
   /// [_isLoadingMore] if its captured generation is still current — a stale
   /// load that outlived a conversation switch (its 500ms minimum-display
@@ -540,6 +544,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   /// or the persisted conversation pages.
   bool get _hasMoreMessages {
     if (_loadedUpToIndex > 0) return true;
+    if (_hasFullHistoryLoadedForSearch) return false;
     final conversationId = ref.read(activeConversationIdProvider);
     return conversationId != null &&
         ref

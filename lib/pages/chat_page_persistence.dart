@@ -362,6 +362,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
     List<ChatMessage>? historyForRequestPrefix,
     List<ChatMessage>? historyForPersistencePrefix,
     List<ChatMessage>? historyForSuccessPrefix,
+    String? editedMessageId,
     void Function(String messageId)? onUserMessageCreated,
     bool allowDuringHistoryModification = false,
   }) async {
@@ -581,12 +582,23 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       // page is disposed during generation, the next page instance can load
       // this message even before the manager's periodic partial save runs.
       final historyForStream = List<ChatMessage>.from(_history);
-      final requestHistoryForSend = historyForRequestPrefix == null
-          ? <ChatMessage>[...requestHistory, historyForStream.last]
-          : <ChatMessage>[
-              ...historyForRequestPrefix,
-              historyForStream.last,
-            ];
+      final requestPrefix = historyForRequestPrefix == null
+          ? requestHistory
+          : () {
+              final editIndex = editedMessageId == null
+                  ? -1
+                  : requestHistory.indexWhere(
+                      (message) => message.id == editedMessageId,
+                    );
+              if (editIndex < 0) {
+                return List<ChatMessage>.from(historyForRequestPrefix);
+              }
+              return requestHistory.sublist(0, editIndex);
+            }();
+      final requestHistoryForSend = <ChatMessage>[
+        ...requestPrefix,
+        historyForStream.last,
+      ];
       final persistenceHistory = historyForPersistencePrefix == null
           ? historyForStream
           : <ChatMessage>[

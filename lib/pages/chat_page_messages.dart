@@ -283,6 +283,7 @@ extension _ChatPageMessagesExt on _ChatPageState {
     final oldCtrl = _controller;
     _controller = InMemoryChatController();
     _history.clear();
+    _hasFullHistoryLoadedForSearch = false;
     _chatSegments.clear();
     _streamingSearchOccurrenceCache.clear();
     _legacyFullReplySnapshots.clear();
@@ -611,6 +612,7 @@ extension _ChatPageMessagesExt on _ChatPageState {
       _history
         ..clear()
         ..addAll(loadedHistory);
+      _hasFullHistoryLoadedForSearch = false;
       _chatSegments
         ..clear()
         ..addAll(loadedChatSegments);
@@ -775,6 +777,7 @@ extension _ChatPageMessagesExt on _ChatPageState {
     if (conv != null && ref.read(activeConversationIdProvider) == convId) {
       _history.clear();
       _history.addAll(conv.messages);
+      _hasFullHistoryLoadedForSearch = false;
       // _history 被整体替换：使进行中的加载失效，并同步清除其加载标志。
       _isLoadingMore = false;
       _loadMoreGeneration++;

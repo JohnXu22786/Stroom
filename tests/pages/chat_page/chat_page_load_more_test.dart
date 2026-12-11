@@ -431,6 +431,8 @@ void main() {
         chat.chatController.messages.map((message) => message.id),
         contains('s0'),
       );
+      await dragToTop(tester);
+      expect(find.byKey(loadMoreIndicatorKey), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
@@ -1255,7 +1257,7 @@ void main() {
     });
 
     testWidgets(
-      'editing a paged message truncates complete repository history',
+      'editing a paged message sends its full prior context',
       (tester) async {
         SharedPreferences.setMockInitialValues({
           'active_conversation_id': 'paged-edit',

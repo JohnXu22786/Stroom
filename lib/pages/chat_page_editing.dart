@@ -283,6 +283,7 @@ extension _ChatPageEditingExt on _ChatPageState {
           ),
           historyForPersistencePrefix: completeHistory,
           historyForSuccessPrefix: completeHistory,
+          editedMessageId: messageId,
           onUserMessageCreated: (id) => replacementUserMessageId = id,
           allowDuringHistoryModification: true,
         );
