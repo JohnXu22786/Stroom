@@ -33,6 +33,9 @@ Locale resolveSystemLocale(Locale systemLocale) {
       return locale;
     }
   }
+  if (systemLocale.languageCode == 'zh') {
+    return const Locale('zh', 'CN');
+  }
   if (systemLocale.languageCode == 'es') {
     return const Locale('es', 'ES');
   }
