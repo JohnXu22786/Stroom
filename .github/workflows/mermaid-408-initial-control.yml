@@ -1,7 +1,7 @@
 name: Mermaid 408 initial data control
 on:
   push:
-    branches: ['chore/mermaid-android-experiment--diagnostic']
+    branches: ['unused-mermaid-408-initial-branch']
 permissions:
   contents: read
 jobs:
