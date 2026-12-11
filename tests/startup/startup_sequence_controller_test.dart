@@ -1,16 +1,64 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/providers/locale_provider.dart';
 import 'package:stroom/services/data_migration_service.dart';
+import 'package:stroom/services/manifest_database.dart';
+import 'package:stroom/services/storage_service.dart';
 import 'package:stroom/startup/startup_check_service.dart';
 import 'package:stroom/startup/startup_sequence_controller.dart';
 
+class _TestPathProvider extends PathProviderPlatform {
+  _TestPathProvider({required this.documentsPath, required this.cachePath});
+
+  final String documentsPath;
+  final String cachePath;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => documentsPath;
+
+  @override
+  Future<String?> getApplicationCachePath() async => cachePath;
+
+  @override
+  Future<String?> getTemporaryPath() async => cachePath;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory temporaryDirectory;
+  late PathProviderPlatform originalPathProvider;
+
+  setUpAll(() async {
+    temporaryDirectory = await Directory.systemTemp.createTemp(
+      'startup_sequence_test_',
+    );
+    final documentsDirectory = Directory('${temporaryDirectory.path}/documents')
+      ..createSync();
+    final cacheDirectory = Directory('${temporaryDirectory.path}/cache')
+      ..createSync();
+    originalPathProvider = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _TestPathProvider(
+      documentsPath: documentsDirectory.path,
+      cachePath: cacheDirectory.path,
+    );
+  });
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    AppStorage.resetCache();
+    ManifestDatabase.enableTestMode();
+  });
+
+  tearDownAll(() async {
+    PathProviderPlatform.instance = originalPathProvider;
+    await temporaryDirectory.delete(recursive: true);
+  });
 
   test(
     'streams the version-safety block before later startup checks',
