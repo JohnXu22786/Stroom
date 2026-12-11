@@ -23,6 +23,9 @@ class _AnkiCardBrowserState extends ConsumerState<AnkiCardBrowser> {
   final _searchCtl = TextEditingController();
   List<Card> _allCards = [];
   List<Card> _filtered = [];
+  Map<int, Note>? _searchableNotes;
+  Future<Map<int, Note>?>? _searchableNotesLoading;
+  int _searchGeneration = 0;
   bool _loaded = false;
 
   @override
@@ -40,23 +43,75 @@ class _AnkiCardBrowserState extends ConsumerState<AnkiCardBrowser> {
     } else {
       cards = await cardDao.all();
     }
-    if (mounted)
+    if (mounted) {
+      final query = _searchCtl.text;
       setState(() {
         _allCards = cards;
-        _filtered = cards;
+        _filtered = query.trim().isEmpty ? cards : [];
         _loaded = true;
       });
+      if (query.trim().isNotEmpty) _search(query);
+    }
   }
 
   void _search(String q) {
-    final query = q.toLowerCase();
+    final query = q.trim().toLowerCase();
+    final generation = ++_searchGeneration;
+    if (query.isEmpty) {
+      setState(() => _filtered = _allCards);
+      return;
+    }
+    _applySearch(query, generation);
+  }
+
+  Future<void> _applySearch(String query, int generation) async {
+    final notes = await _loadSearchableNotes();
+    if (!mounted || generation != _searchGeneration) return;
+
     setState(() {
       _filtered = _allCards.where((c) {
         if (c.id.toString().contains(query)) return true;
-        // We could also search note text but that requires joining
-        return false;
+        return notes?[c.note_id]?.fields.any(
+              (field) => field.toLowerCase().contains(query),
+            ) ??
+            false;
       }).toList();
     });
+  }
+
+  Future<Map<int, Note>?> _loadSearchableNotes() async {
+    final cachedNotes = _searchableNotes;
+    if (cachedNotes != null) return cachedNotes;
+    final loading = _searchableNotesLoading;
+    if (loading != null) {
+      try {
+        return await loading;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final request = _fetchSearchableNotes();
+    _searchableNotesLoading = request;
+    try {
+      return await request;
+    } finally {
+      if (identical(_searchableNotesLoading, request)) {
+        _searchableNotesLoading = null;
+      }
+    }
+  }
+
+  Future<Map<int, Note>?> _fetchSearchableNotes() async {
+    try {
+      final noteDao = await ref.read(ankiNoteDaoProvider.future);
+      final notes = await noteDao.all();
+      final byId = {for (final note in notes) note.id: note};
+      _searchableNotes = byId;
+      return byId;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<Note?> _loadNote(int nid) async {

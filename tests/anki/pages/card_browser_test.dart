@@ -42,6 +42,20 @@ class _StaticCardDao implements CardDao {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _DelayedCardDao implements CardDao {
+  final Future<List<anki.Card>> cards;
+  _DelayedCardDao(this.cards);
+
+  @override
+  Future<List<anki.Card>> all() => cards;
+
+  @override
+  Future<List<anki.Card>> listByDeck(int deckId) => cards;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _MutableCardDao implements CardDao {
   List<anki.Card> cards;
   int queries = 0;
@@ -263,6 +277,48 @@ void main() {
     expect(find.byType(ListTile), findsOneWidget);
   });
 
+  testWidgets('applies note text search after a delayed card load', (
+    tester,
+  ) async {
+    final cardCompleter = Completer<List<anki.Card>>();
+    final matchingCard = anki.Card(id: 1234, note_id: 1, deck_id: 1);
+    final otherCard = anki.Card(id: 5678, note_id: 2, deck_id: 1);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ankiCardDaoProvider.overrideWithValue(
+            AsyncData(_DelayedCardDao(cardCompleter.future)),
+          ),
+          ankiNoteDaoProvider.overrideWithValue(
+            AsyncData(
+              _StaticNoteDao(
+                Note(
+                  id: 1,
+                  notetype_id: 1,
+                  fields: ['Delayed searchable phrase'],
+                ),
+              ),
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const AnkiCardBrowser(),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'searchable phrase');
+    await tester.pump();
+
+    cardCompleter.complete([matchingCard, otherCard]);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ListTile), findsOneWidget);
+  });
+
   testWidgets('reloads cards only after note deletion completes', (
     tester,
   ) async {
@@ -341,6 +397,43 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Card front'), findsOneWidget);
+  });
+
+  testWidgets('applies note text search after a delayed note DAO load', (
+    tester,
+  ) async {
+    final noteDaoCompleter = Completer<NoteDao>();
+    final matchingCard = anki.Card(id: 1234, note_id: 1, deck_id: 1);
+    final otherCard = anki.Card(id: 5678, note_id: 2, deck_id: 1);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ankiCardDaoProvider.overrideWithValue(
+            AsyncData(_StaticCardDao([matchingCard, otherCard])),
+          ),
+          ankiNoteDaoProvider.overrideWith((_) => noteDaoCompleter.future),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const AnkiCardBrowser(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'delayed searchable phrase');
+    await tester.pump();
+    noteDaoCompleter.complete(
+      _StaticNoteDao(
+        Note(id: 1, notetype_id: 1, fields: ['Delayed searchable phrase']),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ListTile), findsOneWidget);
   });
 
   testWidgets('searches card note front text', (tester) async {
@@ -603,6 +696,42 @@ void main() {
 
     expect(noteDao.allCalls, 2);
     expect(find.byType(ListTile), findsOneWidget);
+  });
+
+  testWidgets('keeps card ID matches when a shared note load fails', (
+    tester,
+  ) async {
+    final card = anki.Card(id: 1234, note_id: 1, deck_id: 1);
+    final noteDao = _DelayedRetryingNoteDao(
+      Note(id: 1, notetype_id: 1, fields: ['Searchable note text']),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ankiCardDaoProvider.overrideWithValue(
+            AsyncData(_StaticCardDao([card])),
+          ),
+          ankiNoteDaoProvider.overrideWithValue(AsyncData(noteDao)),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const AnkiCardBrowser(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'unmatched');
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), '1234');
+    await tester.pump();
+    noteDao.firstLoad.completeError(StateError('temporary note query failure'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ListTile), findsOneWidget);
+    expect(noteDao.allCalls, 1);
   });
 
   testWidgets('shows a localized error when loading a card note fails', (
