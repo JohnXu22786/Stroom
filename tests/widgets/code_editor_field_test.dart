@@ -947,34 +947,34 @@ void main() {
     final status = AppLocalizations.of(tester.element(dialogFinder))!
         .codeEditorInvalidJson;
     final statusFinder = find.text(status);
-    await tester.ensureVisible(statusFinder);
-    await tester.pumpAndSettle();
     final statusRect = tester.getRect(statusFinder);
     final dialogSurfaceRect = tester.getRect(dialogSurfaceFinder);
     expect(statusRect.top, greaterThanOrEqualTo(dialogSurfaceRect.top));
     expect(statusRect.bottom, lessThanOrEqualTo(dialogSurfaceRect.bottom));
+    expect(statusRect.bottom, lessThanOrEqualTo(640 - 240));
     expect(dialogSurfaceRect.bottom, lessThanOrEqualTo(640 - 240));
     final cancelButton = find.widgetWithText(
       TextButton,
       AppLocalizations.of(tester.element(dialogFinder))!.codeEditorCancel,
     );
-    await tester.ensureVisible(cancelButton);
-    await tester.pumpAndSettle();
     final cancelRect = tester.getRect(cancelButton);
     expect(cancelRect.top, greaterThanOrEqualTo(dialogSurfaceRect.top));
     expect(cancelRect.bottom, lessThanOrEqualTo(dialogSurfaceRect.bottom));
+    expect(cancelRect.bottom, lessThanOrEqualTo(640 - 240));
     final confirmFinder = find.byType(FilledButton);
-    await tester.ensureVisible(confirmFinder);
-    await tester.pumpAndSettle();
     final confirmRect = tester.getRect(confirmFinder);
     expect(confirmRect.top, greaterThanOrEqualTo(dialogSurfaceRect.top));
     expect(confirmRect.bottom, lessThanOrEqualTo(dialogSurfaceRect.bottom));
+    expect(confirmRect.bottom, lessThanOrEqualTo(640 - 240));
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
         '{ invalid');
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
         isNull);
     expect(find.byTooltip('Annuler'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.tap(cancelButton);
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
   });
 
   testWidgets(

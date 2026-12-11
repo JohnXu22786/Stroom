@@ -713,84 +713,101 @@ Future<void> showJsonValueEditorDialog(
                   },
                 ),
                 const SizedBox(height: 8),
-                // 代码编辑区
+                // 代码编辑区与详细错误信息共享可滚动高度；底部状态和
+                // 操作始终保留在对话框可视区域内。
                 Expanded(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Theme.of(ctx).colorScheme.surfaceContainerHigh,
-                      border: Border.all(
-                        color: Theme.of(ctx).colorScheme.outlineVariant,
-                      ),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: CodeEditorField(
-                      controller: editingController,
-                      hintText: hintText,
-                      autofocus: true,
-                      onChanged: (_) => setDlgState(validateLive),
-                    ),
-                  ),
-                ),
-                // 错误信息栏
-                if (liveError != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Theme.of(ctx).colorScheme.errorContainer,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: Theme.of(ctx)
-                              .colorScheme
-                              .error
-                              .withValues(alpha: 0.35),
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: Theme.of(ctx)
+                                .colorScheme
+                                .surfaceContainerHigh,
+                            border: Border.all(
+                              color: Theme.of(ctx).colorScheme.outlineVariant,
+                            ),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: CodeEditorField(
+                            controller: editingController,
+                            hintText: hintText,
+                            autofocus: true,
+                            onChanged: (_) => setDlgState(validateLive),
+                          ),
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.error_outline,
-                            size: 16,
-                            color: Theme.of(ctx).colorScheme.onErrorContainer,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              liveError!,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color:
-                                    Theme.of(ctx).colorScheme.onErrorContainer,
-                                fontFamily: 'monospace',
+                      if (liveError != null)
+                        Flexible(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Theme.of(ctx).colorScheme.errorContainer,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: Theme.of(ctx)
+                                      .colorScheme
+                                      .error
+                                      .withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.error_outline,
+                                    size: 16,
+                                    color: Theme.of(ctx)
+                                        .colorScheme
+                                        .onErrorContainer,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      liveError!,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Theme.of(ctx)
+                                            .colorScheme
+                                            .onErrorContainer,
+                                        fontFamily: 'monospace',
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
-                        ],
+                        ),
+                    ],
+                  ),
+                ),
+                // 操作状态独立占一行，避免窄宽度时挤压按钮或横向溢出。
+                if (liveError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        AppLocalizations.of(ctx)!.codeEditorInvalidJson,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Theme.of(ctx).colorScheme.error,
+                        ),
                       ),
                     ),
                   ),
                 const SizedBox(height: 8),
                 // 操作按钮
-                Row(
-                  children: [
-                    if (liveError != null)
-                      Flexible(
-                        child: Text(
-                          AppLocalizations.of(ctx)!.codeEditorInvalidJson,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Theme.of(ctx).colorScheme.error,
-                          ),
-                        ),
-                      ),
-                    const Spacer(),
-                    TextButton(
+                LayoutBuilder(
+                  builder: (ctx, constraints) {
+                    final cancelButton = TextButton(
                       onPressed: () {
                         Navigator.pop(ctx);
                       },
@@ -799,9 +816,8 @@ Future<void> showJsonValueEditorDialog(
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    FilledButton.icon(
+                    );
+                    final confirmButton = FilledButton.icon(
                       icon: const Icon(Icons.check, size: 18),
                       label: ConstrainedText(
                         AppLocalizations.of(ctx)!.codeEditorConfirm,
@@ -815,8 +831,18 @@ Future<void> showJsonValueEditorDialog(
                               Navigator.pop(ctx);
                               onSave(text);
                             },
-                    ),
-                  ],
+                    );
+                    if (constraints.maxWidth < 360) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [cancelButton, confirmButton],
+                      );
+                    }
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [cancelButton, confirmButton],
+                    );
+                  },
                 ),
               ],
             ),
