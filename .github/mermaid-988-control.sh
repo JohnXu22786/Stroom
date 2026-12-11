@@ -9,7 +9,7 @@ for variant in before after; do
   adb logcat -c
   adb shell monkey -p com.johntsui.stroom 1 >/dev/null
   sleep 2
-  if [ "$variant" = after ]; then adb shell input tap 150 50; fi
+  if [ "$variant" = after ]; then adb shell input tap 110 50; fi
   sleep 28
   adb exec-out screencap -p > "$RUNNER_TEMP/mermaid-evidence/${variant}-${run}.png"
   adb logcat -d -v threadtime > "$RUNNER_TEMP/mermaid-evidence/${variant}-${run}.log"
