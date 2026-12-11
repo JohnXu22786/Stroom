@@ -889,6 +889,17 @@ void main() {
             {'modelId': 'existing-model'},
           ],
         },
+        {
+          'id': 'another-existing-legacy-llm',
+          'type': 'llm',
+          'name': 'Another existing provider',
+          'providerName': 'Another top-level provider',
+          'host': 'https://another-existing-top-level.example.test',
+          'key': 'sk_another_existing_top_level_provider_key',
+          'models': [
+            {'modelId': 'another-existing-model'},
+          ],
+        },
       ]);
       final legacy = jsonEncode([
         {
