@@ -738,7 +738,7 @@ void main() {
       // The code must be percent-encoded inside the query string.
       expect(url, contains('graph+TD'));
       expect(Uri.parse(url).queryParameters, {
-        'v': '18',
+        'v': '19',
         'code': 'graph TD\nA-->B',
       });
 
@@ -782,7 +782,7 @@ void main() {
       expect(url.length, lessThan(512));
       final query = Uri.parse(url).queryParameters;
       expect(query.keys, containsAll(['v', 'sourceKey']));
-      expect(query['v'], '18');
+      expect(query['v'], '19');
       expect(query['sourceKey'], storedSources.single.key);
       expect(storedSources.single.value, code.trim());
       expect(url, isNot(contains(Uri.encodeQueryComponent(code))));
