@@ -260,11 +260,11 @@ class _AnkiCardBrowserState extends ConsumerState<AnkiCardBrowser> {
                                                 Icons.delete_outline,
                                                 color: cs.error,
                                               ),
-                                              onPressed: () {
-                                                ref
+                                              onPressed: () async {
+                                                await ref
                                                     .read(ankiActionsProvider)
                                                     .removeNote(card.note_id);
-                                                _load();
+                                                if (mounted) await _load();
                                               },
                                             ),
                                           );
