@@ -39,9 +39,8 @@ class TemporaryCountdownCapsule extends ConsumerStatefulWidget {
   final bool animateOnMount;
   final bool animateOnChange;
 
-  /// Measures the unchanged capsule at the current text scale. Callers use
-  /// this to decide whether the timer can remain beside its title.
-  static double measuredWidth(BuildContext context, String text) {
+  /// Measures the countdown text at the current text scale.
+  static double measuredTextWidth(BuildContext context, String text) {
     const timerStyle = TextStyle(
       fontSize: 11,
       height: 1.2,
@@ -56,9 +55,14 @@ class TemporaryCountdownCapsule extends ConsumerStatefulWidget {
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
     )..layout();
-    // Horizontal capsule padding, timer icon, icon/text gap, and trailing
+    return painter.width;
+  }
+
+  /// Measures the capsule at its normal size for the current text scale.
+  static double measuredWidth(BuildContext context, String text) {
+    // Horizontal padding, border, timer icon, icon/text gap, and trailing
     // margin. These are the same fixed dimensions used below.
-    return painter.width + 14 + 12 + 4 + 6;
+    return measuredTextWidth(context, text) + 14 + 2 + 12 + 4 + 6;
   }
 
   @override
@@ -157,44 +161,112 @@ class _TemporaryCountdownCapsuleState
             constraints: BoxConstraints(
               maxWidth: MediaQuery.sizeOf(context).width * 0.9,
             ),
-            child: Container(
-              margin: const EdgeInsets.only(right: 6),
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: isDark ? 0.20 : 0.16),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: accent.withValues(alpha: 0.45)),
-                boxShadow: glowOpacity <= 0
-                    ? null
-                    : [
-                        BoxShadow(
-                          color: Colors.amber.withValues(alpha: glowOpacity),
-                          blurRadius: 12 * glowOpacity,
-                          spreadRadius: 2 * glowOpacity,
-                        ),
-                      ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.timer_outlined, size: 12, color: accent),
-                  const SizedBox(width: 4),
-                  Text(
-                    text,
-                    style: TextStyle(
-                      fontSize: 11,
-                      height: 1.2,
-                      fontWeight: FontWeight.w600,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      color: isNearExpiry
-                          ? Theme.of(context).colorScheme.error
-                          : (isDark
-                              ? Colors.amber.shade100
-                              : Colors.amber.shade800),
-                    ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final contentWidth = constraints.maxWidth > 22
+                    ? constraints.maxWidth - 22
+                    : 0.0;
+                final timeParts = text.split(':');
+                final fitsOnOneLine =
+                    TemporaryCountdownCapsule.measuredTextWidth(
+                      context,
+                      text,
+                    ) <=
+                    contentWidth;
+                final separatorGroupFits =
+                    TemporaryCountdownCapsule.measuredTextWidth(
+                      context,
+                      '${timeParts[0]}:',
+                    ) <=
+                    contentWidth;
+                final minuteFits =
+                    TemporaryCountdownCapsule.measuredTextWidth(
+                      context,
+                      timeParts[0],
+                    ) <=
+                    contentWidth;
+                final secondFits =
+                    TemporaryCountdownCapsule.measuredTextWidth(
+                      context,
+                      timeParts[1],
+                    ) <=
+                    contentWidth;
+                final digitFits =
+                    TemporaryCountdownCapsule.measuredTextWidth(context, '0') <=
+                    contentWidth;
+                final splitDigits = !fitsOnOneLine &&
+                    !separatorGroupFits &&
+                    !(minuteFits && secondFits);
+                final displayText = fitsOnOneLine
+                    ? text
+                    : (separatorGroupFits
+                          ? '${timeParts[0]}:\n${timeParts[1]}'
+                          : (minuteFits && secondFits
+                                ? '${timeParts[0]}\n:\n${timeParts[1]}'
+                                : '${timeParts[0].split('').join('\n')}\n:\n${timeParts[1].split('').join('\n')}'));
+                final Text timeLabel = Text(
+                  displayText,
+                  softWrap: false,
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.2,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: isNearExpiry
+                        ? Theme.of(context).colorScheme.error
+                        : (isDark
+                            ? Colors.amber.shade100
+                            : Colors.amber.shade800),
                   ),
-                ],
-              ),
+                );
+                final Widget countdownLabel = splitDigits && !digitFits
+                    ? Flexible(
+                        child: FittedBox(
+                          alignment: Alignment.centerLeft,
+                          fit: BoxFit.scaleDown,
+                          child: timeLabel,
+                        ),
+                      )
+                    : timeLabel;
+                final showIcon =
+                    constraints.maxWidth >=
+                        TemporaryCountdownCapsule.measuredWidth(context, text) +
+                            2 &&
+                    fitsOnOneLine;
+                return Container(
+                  margin: const EdgeInsets.only(right: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 1.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: isDark ? 0.20 : 0.16),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: accent.withValues(alpha: 0.45)),
+                    boxShadow: glowOpacity <= 0
+                        ? null
+                        : [
+                            BoxShadow(
+                              color: Colors.amber.withValues(
+                                alpha: glowOpacity,
+                              ),
+                              blurRadius: 12 * glowOpacity,
+                              spreadRadius: 2 * glowOpacity,
+                            ),
+                          ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (showIcon) ...[
+                        Icon(Icons.timer_outlined, size: 12, color: accent),
+                        const SizedBox(width: 4),
+                      ],
+                      countdownLabel,
+                    ],
+                  ),
+                );
+              },
             ),
           ),
         );

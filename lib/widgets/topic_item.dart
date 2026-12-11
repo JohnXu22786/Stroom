@@ -65,6 +65,69 @@ class TopicItem extends StatelessWidget {
     final subtitle = formatDate(topic.updatedAt);
     final msgCount = topic.messages.length;
 
+    Widget buildTitleRow({required bool showCountdown}) {
+      return Row(
+        children: [
+          if (topic.isPinned)
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Icon(Icons.push_pin, size: 12, color: cs.primary),
+            ),
+          if (showCountdown)
+            TemporaryCountdownCapsule(
+              expiresAt: topic.temporaryExpiresAt!,
+              pausedRemainingMilliseconds:
+                  topic.temporaryPausedRemainingMilliseconds,
+            ),
+          Expanded(
+            child: ConstrainedText(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+                color: cs.onSurface,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    Widget buildTitleHeader() {
+      if (!topic.isTemporary || topic.temporaryExpiresAt == null) {
+        return buildTitleRow(showCountdown: false);
+      }
+
+      final countdown = TemporaryCountdownCapsule(
+        expiresAt: topic.temporaryExpiresAt!,
+        pausedRemainingMilliseconds: topic.temporaryPausedRemainingMilliseconds,
+      );
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final remaining = topic.temporaryPausedRemainingMilliseconds == null
+              ? topic.temporaryExpiresAt!.difference(DateTime.now())
+              : Duration(
+                  milliseconds: topic.temporaryPausedRemainingMilliseconds!,
+                );
+          final countdownWidth = TemporaryCountdownCapsule.measuredWidth(
+            context,
+            formatTemporaryCountdown(remaining),
+          );
+          final pinnedIconWidth = topic.isPinned ? 16.0 : 0.0;
+          final stackCountdown =
+              countdownWidth + pinnedIconWidth > constraints.maxWidth;
+
+          return ResponsiveTemporaryCountdownHeader(
+            row: buildTitleRow(showCountdown: !stackCountdown),
+            countdown: countdown,
+            stackCountdown: stackCountdown,
+          );
+        },
+      );
+    }
+
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 8),
@@ -128,47 +191,19 @@ class TopicItem extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        if (topic.isPinned)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 4),
-                            child: Icon(
-                              Icons.push_pin,
-                              size: 12,
-                              color: cs.primary,
-                            ),
-                          ),
-                        if (topic.isTemporary &&
-                            topic.temporaryExpiresAt != null)
-                          TemporaryCountdownCapsule(
-                            expiresAt: topic.temporaryExpiresAt!,
-                            pausedRemainingMilliseconds:
-                                topic.temporaryPausedRemainingMilliseconds,
-                          ),
-                        Expanded(
-                          child: ConstrainedText(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight:
-                                  isActive ? FontWeight.w600 : FontWeight.w500,
-                              color: cs.onSurface,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                    buildTitleHeader(),
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        Text(
-                          subtitle,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: cs.onSurfaceVariant,
+                        Flexible(
+                          child: ConstrainedText(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: cs.onSurfaceVariant,
+                            ),
                           ),
                         ),
                         if (msgCount > 0) ...[
