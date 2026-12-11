@@ -1218,56 +1218,13 @@ void main() {
     });
 
     testWidgets(
-      'older page is discarded when the active conversation changes during read',
+      'older page is discarded when the active conversation changes during delay',
       (tester) async {
         SharedPreferences.setMockInitialValues({
           'active_conversation_id': 'switch-old',
         });
-        final repository = _DeferredConversationPageMemoryRepository();
+        final repository = MemoryConversationRepository();
         await repository.initialize();
-        await repository.importConversation(
-          StroomConversation(
-            id: 'switch-old',
-            title: 'Old paged conversation',
-            messages: [
-              for (var index = 0; index < 45; index++)
-                StroomMessage(
-                  id: 'switch-old-$index',
-                  role: 'user',
-                  sequence: index,
-                  createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
-                  content: [
-                    StroomContentPart.text(
-                      index == 10
-                          ? 'Old page only marker'
-                          : 'Old page message $index',
-                    ),
-                  ],
-                ),
-            ],
-          ),
-        );
-        await repository.importConversation(
-          StroomConversation(
-            id: 'switch-new',
-            title: 'New conversation',
-            messages: [
-              StroomMessage(
-                id: 'switch-new-0',
-                role: 'user',
-                sequence: 0,
-                createdAt: DateTime(2025),
-                content: [StroomContentPart.text('New conversation marker')],
-              ),
-            ],
-          ),
-        );
-        final olderRows = await repository.getMessages(
-          'switch-old',
-          offset: 5,
-          limit: 20,
-        );
-        final newRows = await repository.getMessages('switch-new', limit: 20);
         addTearDown(repository.close);
 
         final container = ProviderContainer(
@@ -1284,6 +1241,43 @@ void main() {
         );
         addTearDown(container.dispose);
         await container.read(conversationsProvider.notifier).ready;
+        container.read(conversationsProvider.notifier).state = [
+          for (final conversationId in ['switch-old', 'switch-new'])
+            Conversation.fromMap({
+              'id': conversationId,
+              'title': conversationId == 'switch-old'
+                  ? 'Old paged conversation'
+                  : 'New conversation',
+              'createdAt': DateTime(2025).toIso8601String(),
+              'updatedAt': DateTime(2025).toIso8601String(),
+              'messages': conversationId == 'switch-old'
+                  ? [
+                      for (var index = 0; index < 45; index++)
+                        ChatMessage(
+                          id: 'switch-old-$index',
+                          role: 'user',
+                          content: index == 10
+                              ? 'Old page only marker'
+                              : 'Old page message $index',
+                          createdAt: DateTime(
+                            2025,
+                            1,
+                            1,
+                          ).add(Duration(hours: index)),
+                        ).toMap(),
+                    ]
+                  : [
+                      ChatMessage(
+                        id: 'switch-new-0',
+                        role: 'user',
+                        content: 'New conversation marker',
+                        createdAt: DateTime(2025),
+                      ).toMap(),
+                    ],
+              'isPinned': false,
+              'sortOrder': conversationId == 'switch-old' ? 0 : 1,
+            }),
+        ];
         await tester.pumpWidget(
           UncontrolledProviderScope(
             container: container,
@@ -1299,30 +1293,21 @@ void main() {
           await tester.pump(const Duration(milliseconds: 50));
         }
 
-        repository.deferOldConversationPage = true;
         await dragToTop(tester);
-        await repository.oldPageStarted.future;
+        expect(find.byKey(loadMoreIndicatorKey), findsOneWidget);
 
-        repository.deferNewConversationPage = true;
         container.read(activeConversationIdProvider.notifier).state =
             'switch-new';
-        for (var i = 0; i < 10 && !repository.newPageStarted.isCompleted; i++) {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+        for (var i = 0; i < 30; i++) {
           await tester.pump(const Duration(milliseconds: 50));
         }
-        expect(repository.newPageStarted.isCompleted, isTrue);
-
-        repository.pendingOldPage.complete(olderRows);
-        await tester.pump(const Duration(milliseconds: 600));
         final chat = tester.widget<Chat>(find.byType(Chat));
         expect(
           chat.chatController.messages.map((message) => message.id),
           isNot(contains('switch-old-10')),
         );
-
-        repository.pendingNewPage.complete(newRows);
-        for (var i = 0; i < 30; i++) {
-          await tester.pump(const Duration(milliseconds: 50));
-        }
         expect(find.text('New conversation marker'), findsOneWidget);
         expect(find.text('Old page only marker'), findsNothing);
         await tester.pumpWidget(const SizedBox.shrink());
