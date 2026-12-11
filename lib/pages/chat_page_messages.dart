@@ -283,7 +283,9 @@ extension _ChatPageMessagesExt on _ChatPageState {
     final oldCtrl = _controller;
     _controller = InMemoryChatController();
     _history.clear();
-    _hasFullHistoryLoadedForSearch = false;
+    _hasFullHistoryLoadedInMemory = false;
+    _fullHistoryConversationId = null;
+    _fullHistoryMessageCount = 0;
     _chatSegments.clear();
     _streamingSearchOccurrenceCache.clear();
     _legacyFullReplySnapshots.clear();
@@ -612,7 +614,17 @@ extension _ChatPageMessagesExt on _ChatPageState {
       _history
         ..clear()
         ..addAll(loadedHistory);
-      _hasFullHistoryLoadedForSearch = false;
+      final preserveFullHistory =
+          _hasFullHistoryLoadedInMemory &&
+          _fullHistoryConversationId == activeId &&
+          messages.length >= _fullHistoryMessageCount;
+      _hasFullHistoryLoadedInMemory = preserveFullHistory;
+      if (!preserveFullHistory) {
+        _fullHistoryConversationId = null;
+        _fullHistoryMessageCount = 0;
+      } else {
+        _fullHistoryMessageCount = messages.length;
+      }
       _chatSegments
         ..clear()
         ..addAll(loadedChatSegments);
@@ -775,12 +787,26 @@ extension _ChatPageMessagesExt on _ChatPageState {
     final convs = ref.read(conversationsProvider);
     final conv = convs.where((c) => c.id == convId).firstOrNull;
     if (conv != null && ref.read(activeConversationIdProvider) == convId) {
-      final preserveFullSearchHistory =
-          _hasFullHistoryLoadedForSearch &&
-          conv.messages.length >= _history.length;
+      final preserveFullHistory =
+          _hasFullHistoryLoadedInMemory &&
+          _fullHistoryConversationId == convId &&
+          conv.messages.length >= _fullHistoryMessageCount;
+      final firstVisibleId = _controller?.messages.firstOrNull?.id;
+      final firstVisibleIndex = firstVisibleId == null
+          ? null
+          : conv.messages.indexWhere((message) => message.id == firstVisibleId);
       _history.clear();
       _history.addAll(conv.messages);
-      _hasFullHistoryLoadedForSearch = preserveFullSearchHistory;
+      _loadedUpToIndex = firstVisibleIndex != null && firstVisibleIndex > 0
+          ? firstVisibleIndex
+          : 0;
+      _hasFullHistoryLoadedInMemory = preserveFullHistory;
+      if (preserveFullHistory) {
+        _fullHistoryMessageCount = conv.messages.length;
+      } else {
+        _fullHistoryConversationId = null;
+        _fullHistoryMessageCount = 0;
+      }
       // _history 被整体替换：使进行中的加载失效，并同步清除其加载标志。
       _isLoadingMore = false;
       _loadMoreGeneration++;

@@ -524,6 +524,26 @@ extension _ChatPageEditingExt on _ChatPageState {
           controller: originalController,
           conversationId: originalConversationId,
         );
+        if (retryConversationId != null) {
+          final committedMessages = ref
+              .read(conversationsProvider)
+              .where((conversation) => conversation.id == retryConversationId)
+              .firstOrNull
+              ?.messages;
+          final committedIds =
+              committedMessages?.map((message) => message.id).toSet() ??
+              const <String>{};
+          if (historyForSuccess.every(
+            (message) => committedIds.contains(message.id),
+          )) {
+            _hasFullHistoryLoadedInMemory = true;
+            _fullHistoryConversationId = retryConversationId;
+            _fullHistoryMessageCount = committedMessages!.length;
+            await _syncHistoryFromProvider(
+              capturedConvId: retryConversationId,
+            );
+          }
+        }
       }
     } finally {
       if (countdownPaused && !countdownResolved) {

@@ -624,7 +624,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'active_conversation_id': 'code-search',
       });
-      final repository = MemoryConversationRepository();
+      final repository = _ToggleFailingMessageMemoryRepository();
       await repository.initialize();
       await repository.importConversation(
         ConversationRecordAdapter.fromLegacyMap({
@@ -2349,7 +2349,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'active_conversation_id': 'paged-send-full-context',
       });
-      final repository = MemoryConversationRepository();
+      final repository = _ToggleFailingMessageMemoryRepository();
       await repository.initialize();
       await repository.importConversation(
         ConversationRecordAdapter.fromLegacyMap({
@@ -2367,19 +2367,31 @@ void main() {
         }),
       );
       addTearDown(repository.close);
-      final manager = _CompletingStreamManager();
+      late final ProviderContainer container;
+      final manager = _CompletingStreamManager(
+        onSuccess: (conversationId, messages) async {
+          await container
+              .read(conversationsProvider.notifier)
+              .updateMessages(conversationId, messages);
+        },
+      );
+      container = ProviderContainer(
+        overrides: [
+          conversationRepositoryProvider.overrideWithValue(repository),
+          chatStreamManagerProvider.overrideWith((ref) => manager),
+          activeConversationIdProvider.overrideWith(
+            (ref) => 'paged-send-full-context',
+          ),
+          providerEntriesProvider.overrideWith((ref) {
+            return ProviderEntriesNotifier();
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(conversationsProvider.notifier).ready;
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            conversationRepositoryProvider.overrideWithValue(repository),
-            chatStreamManagerProvider.overrideWith((ref) => manager),
-            activeConversationIdProvider.overrideWith(
-              (ref) => 'paged-send-full-context',
-            ),
-            providerEntriesProvider.overrideWith((ref) {
-              return ProviderEntriesNotifier();
-            }),
-          ],
+        UncontrolledProviderScope(
+          container: container,
           child: const MaterialApp(
             locale: Locale('zh', 'CN'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -2411,6 +2423,24 @@ void main() {
       expect(manager.receivedHistories.single.first.id, 'm0');
       expect(manager.receivedHistories.single[44].id, 'm44');
       expect(manager.receivedHistories.single.last.content, 'hello');
+      final readsAfterSend = repository.messageReadCount;
+      for (var page = 0; page < 2; page++) {
+        await dragToTop(tester);
+        await tester.pump(const Duration(milliseconds: 600));
+        await settleAnchor(tester);
+      }
+      final pagedIds = tester
+          .widget<Chat>(find.byType(Chat))
+          .chatController
+          .messages
+          .map((message) => message.id)
+          .toList();
+      expect(pagedIds, contains('m0'));
+      expect(pagedIds, contains('m44'));
+      expect(pagedIds.toSet(), hasLength(pagedIds.length));
+      expect(repository.messageReadCount, readsAfterSend);
+      await dragToTop(tester);
+      expect(find.byKey(loadMoreIndicatorKey), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
