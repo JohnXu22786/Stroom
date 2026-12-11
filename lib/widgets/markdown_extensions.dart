@@ -3086,7 +3086,7 @@ MarkdownGenerator buildSearchMarkdownGenerator({
   final lowerQuery = _lowerSearchText(query);
   var counter = occurrenceOffset;
   return MarkdownGenerator(
-    inlineSyntaxList: [LatexSyntax(), BrSyntax()],
+    inlineSyntaxList: [LatexSyntax(), BrSyntax(), USyntax()],
     blockSyntaxList: [DisplayMathBlockSyntax()],
     generators: [
       latexGenerator,
