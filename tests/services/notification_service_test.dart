@@ -503,6 +503,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final title = List.filled(20, 'long task title').join(' ');
+    var dismissed = false;
     await tester.pumpWidget(
       MediaQuery(
         data: const MediaQueryData(disableAnimations: true),
@@ -516,7 +517,7 @@ void main() {
               typeLabel: 'Task',
             ),
             isDark: false,
-            onDismiss: () {},
+            onDismiss: () => dismissed = true,
           ),
         ),
       ),
@@ -532,6 +533,28 @@ void main() {
     )..layout())
         .height;
     expect(tester.getSize(find.text(title)).height, greaterThan(oneLineHeight));
+
+    final titleWidth = tester.getSize(find.byType(ConstrainedText)).width;
+    final naturalTitle = TextPainter(
+      text: TextSpan(text: title, style: const TextStyle(fontSize: 12)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final overflow = naturalTitle.width - titleWidth;
+    expect(overflow, greaterThan(0));
+    final travelMilliseconds = (overflow / 24 * 1000).round();
+    final extendedDismissal = Duration(
+      milliseconds: 5000 + 2 * travelMilliseconds,
+    );
+
+    await tester.pump(const Duration(seconds: 4));
+    expect(dismissed, isFalse);
+    await tester.pump(
+      extendedDismissal - const Duration(milliseconds: 4100),
+    );
+    expect(dismissed, isFalse);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(dismissed, isTrue);
   });
 
   testWidgets('updated banner title cancels a stale slide-out dismissal',
