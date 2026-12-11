@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+adb install build/app/outputs/flutter-apk/app-release.apk
+adb shell dumpsys webviewupdate | head -25 || true
+for variant in before after; do
+ for run in 1 2 3; do
+  adb shell am force-stop com.johntsui.stroom
+  adb shell pm clear com.johntsui.stroom >/dev/null
+  adb logcat -c
+  adb shell monkey -p com.johntsui.stroom 1 >/dev/null
+  sleep 2
+  if [ "$variant" = after ]; then adb shell input tap 150 50; fi
+  sleep 28
+  adb exec-out screencap -p > "$RUNNER_TEMP/mermaid-evidence/${variant}-${run}.png"
+  adb logcat -d -v threadtime > "$RUNNER_TEMP/mermaid-evidence/${variant}-${run}.log"
+  echo "===== $variant $run ====="
+  grep -iE 'WebView was not created|mermaid|SyntaxError|FATAL EXCEPTION' "$RUNNER_TEMP/mermaid-evidence/${variant}-${run}.log" | tail -25 || true
+  printf 'SCREEN_%s-%s=' "$variant" "$run"; base64 -w0 "$RUNNER_TEMP/mermaid-evidence/${variant}-${run}.png"; printf '\n'
+ done
+done
