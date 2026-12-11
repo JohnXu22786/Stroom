@@ -28,6 +28,20 @@ const _devinCliTestExecutableSha256 =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
 void main() {
+  Future<void> selectConnector(WidgetTester tester, String connectorId) async {
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      connectorId,
+    );
+    await tester.pumpAndSettle();
+    final choice = find.byKey(ValueKey('llm_connector_choice_$connectorId'));
+    expect(choice, findsOneWidget);
+    await tester.tap(choice);
+    await tester.pumpAndSettle();
+  }
+
   test('en_US account labels preserve regional and inherited translations', () {
     expect(
       AppLocalizationsEnUs().llmAccountUiCrossAccount,
@@ -5081,14 +5095,7 @@ void main() {
 
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
-    final connectorDropdown = find
-        .byType(DropdownButtonFormField<String>)
-        .at(0);
-    await tester.ensureVisible(connectorDropdown);
-    await tester.tap(connectorDropdown);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('AWS Bedrock').last);
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'bedrock');
     final authDropdown = find.byType(DropdownButtonFormField<String>).at(1);
     await tester.ensureVisible(authDropdown);
     await tester.tap(authDropdown);
@@ -5161,14 +5168,7 @@ void main() {
         find.byType(TextField).at(0),
         'Production Bedrock',
       );
-      final connectorDropdown = find
-          .byType(DropdownButtonFormField<String>)
-          .at(0);
-      await tester.ensureVisible(connectorDropdown);
-      await tester.tap(connectorDropdown);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('AWS Bedrock').last);
-      await tester.pumpAndSettle();
+      await selectConnector(tester, 'bedrock');
       final authDropdown = find.byType(DropdownButtonFormField<String>).at(1);
       await tester.ensureVisible(authDropdown);
       await tester.tap(authDropdown);
@@ -5206,14 +5206,7 @@ void main() {
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).at(0), 'Vertex production');
-      final connectorDropdown = find
-          .byType(DropdownButtonFormField<String>)
-          .at(0);
-      await tester.ensureVisible(connectorDropdown);
-      await tester.tap(connectorDropdown);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Google Vertex AI').last);
-      await tester.pumpAndSettle();
+      await selectConnector(tester, 'vertex');
       await tester.enterText(find.byType(TextField).at(2), 'europe-west4');
       await tester.enterText(find.byType(TextField).at(3), 'stroom-project');
       await tester.enterText(
@@ -5262,14 +5255,7 @@ void main() {
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).at(0), 'Vertex partners');
-      final connectorDropdown = find
-          .byType(DropdownButtonFormField<String>)
-          .at(0);
-      await tester.ensureVisible(connectorDropdown);
-      await tester.tap(connectorDropdown);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Vertex AI Partners').last);
-      await tester.pumpAndSettle();
+      await selectConnector(tester, 'vertex-partner');
       await tester.enterText(find.byType(TextField).at(2), 'us-central1');
       await tester.enterText(find.byType(TextField).at(3), 'stroom-project');
       await tester.enterText(find.byType(TextField).at(4), 'partner-key');
@@ -5302,14 +5288,7 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), 'Vertex OAuth policy');
-    final connectorDropdown = find
-        .byType(DropdownButtonFormField<String>)
-        .at(0);
-    await tester.ensureVisible(connectorDropdown);
-    await tester.tap(connectorDropdown);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Google Vertex AI').last);
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'vertex');
     final authDropdown = find.byType(DropdownButtonFormField<String>).at(1);
     await tester.ensureVisible(authDropdown);
     await tester.tap(authDropdown);
