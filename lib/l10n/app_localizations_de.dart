@@ -1656,16 +1656,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chatSearchAll => 'Alle Gespräche durchsuchen …';
 
   @override
-  String get chatSearchCurrentMode => 'Current conversation';
+  String get chatSearchCurrentMode => 'Aktuelles Gespräch';
 
   @override
-  String get chatSearchAllMode => 'All conversations';
+  String get chatSearchAllMode => 'Alle Gespräche';
 
   @override
-  String get chatSearchRetry => 'Retry search';
+  String get chatSearchRetry => 'Suche wiederholen';
 
   @override
-  String get chatSearchError => 'Search failed';
+  String get chatSearchError => 'Suche fehlgeschlagen';
 
   @override
   String get searchPrevious => 'Vorheriger Treffer';
@@ -15829,6 +15829,18 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get chatSearchAll => 'Alle Gespräche durchsuchen …';
+
+  @override
+  String get chatSearchCurrentMode => 'Aktuelles Gespräch';
+
+  @override
+  String get chatSearchAllMode => 'Alle Gespräche';
+
+  @override
+  String get chatSearchRetry => 'Suche wiederholen';
+
+  @override
+  String get chatSearchError => 'Suche fehlgeschlagen';
 
   @override
   String get searchPrevious => 'Vorheriger Treffer';

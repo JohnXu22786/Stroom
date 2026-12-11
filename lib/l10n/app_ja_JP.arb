@@ -448,6 +448,10 @@
   "chatAutoContinuePrompt": "完了していない場合は続行します。",
   "chatSearchCurrent": "この会話を検索...",
   "chatSearchAll": "すべての会話を検索...",
+  "chatSearchCurrentMode": "現在の会話",
+  "chatSearchAllMode": "すべての会話",
+  "chatSearchError": "検索に失敗しました",
+  "chatSearchRetry": "検索を再試行",
   "searchPrevious": "前回の試合",
   "searchNext": "次の試合",
   "searchClose": "検索を閉じる",
@@ -8795,6 +8799,13 @@
   "llmAccountUiEditAccount": "アカウント設定を編集",
   "llmAccountUiEditCredentials": "API認証情報を更新",
   "llmGroupMemberCount": "{count} 件のメンバー",
+  "@llmGroupMemberCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "llmAccountUiModelName": "モデル名",
   "llmAccountUiRemainingQuota": "残りのクォータ",
   "llmAccountUiCatalogSource": "カタログのソース",

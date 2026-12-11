@@ -497,6 +497,10 @@
   "chatAutoContinuePrompt": "Fahre fort, falls du noch nicht fertig bist.",
   "chatSearchCurrent": "Dieses Gespräch durchsuchen …",
   "chatSearchAll": "Alle Gespräche durchsuchen …",
+  "chatSearchCurrentMode": "Aktuelles Gespräch",
+  "chatSearchAllMode": "Alle Gespräche",
+  "chatSearchError": "Suche fehlgeschlagen",
+  "chatSearchRetry": "Suche wiederholen",
   "searchPrevious": "Vorheriger Treffer",
   "searchNext": "Nächster Treffer",
   "searchClose": "Suche schließen",
@@ -8795,6 +8799,13 @@
   "llmAccountUiEditAccount": "Kontoeinstellungen bearbeiten",
   "llmAccountUiEditCredentials": "API-Zugangsdaten aktualisieren",
   "llmGroupMemberCount": "{count, plural, =0{Keine Mitglieder} one{1 Mitglied} other{{count} Mitglieder}}",
+  "@llmGroupMemberCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "llmAccountUiModelName": "Modellname",
   "llmAccountUiRemainingQuota": "Verbleibendes Kontingent",
   "llmAccountUiCatalogSource": "Katalogquelle",

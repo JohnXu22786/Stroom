@@ -502,6 +502,10 @@
   "chatAutoContinuePrompt": "끝나지 않았다면 계속하세요.",
   "chatSearchCurrent": "이 대화 검색...",
   "chatSearchAll": "모든 대화 검색...",
+  "chatSearchCurrentMode": "현재 대화",
+  "chatSearchAllMode": "모든 대화",
+  "chatSearchError": "검색 실패",
+  "chatSearchRetry": "검색 다시 시도",
   "searchPrevious": "이전 일치 항목",
   "searchNext": "다음 일치 항목",
   "searchClose": "검색 닫기",
@@ -8795,6 +8799,13 @@
   "llmAccountUiEditAccount": "계정 설정 편집",
   "llmAccountUiEditCredentials": "API 자격 증명 업데이트",
   "llmGroupMemberCount": "멤버 {count}명",
+  "@llmGroupMemberCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "llmAccountUiModelName": "모델 이름",
   "llmAccountUiRemainingQuota": "남은 할당량",
   "llmAccountUiCatalogSource": "카탈로그 출처",
