@@ -20,6 +20,9 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/providers/locale_provider.dart';
 import 'package:stroom/providers/update_provider.dart';
 import 'package:stroom/startup/startup_update_recovery.dart';
+import 'package:stroom/utils/app_version.dart';
+
+const _legacyInstalledVersion = '0.2.13';
 
 class _ApplicationCachePathProvider extends PathProviderPlatform {
   _ApplicationCachePathProvider(this.path);
@@ -683,6 +686,29 @@ void main() {
   });
 
   group('UpdateNotifier', () {
+    setUp(() {
+      // These fixtures model releases published while 0.2.13 was installed.
+      // Keep that scenario explicit instead of relying on appVersion's default.
+      UpdateNotifier.debugAppVersionOverride = _legacyInstalledVersion;
+    });
+
+    tearDown(() {
+      UpdateNotifier.debugAppVersionOverride = null;
+    });
+
+    test('uses the package version as the installed baseline by default',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      UpdateNotifier.debugAppVersionOverride = null;
+      final dio = _createMockDio(_githubRelease('v$appVersion'));
+      final notifier = UpdateNotifier(dio: dio);
+
+      await notifier.checkForUpdate();
+
+      expect(notifier.state.updateAvailable, false);
+      expect(notifier.state.latestVersion, isNull);
+    });
+
     test('localizes update check errors and preserves HTTP status', () async {
       SharedPreferences.setMockInitialValues({});
 
@@ -1234,6 +1260,14 @@ void main() {
   });
 
   group('UpdateNotifier - Pre-release toggle', () {
+    setUp(() {
+      UpdateNotifier.debugAppVersionOverride = _legacyInstalledVersion;
+    });
+
+    tearDown(() {
+      UpdateNotifier.debugAppVersionOverride = null;
+    });
+
     test('setAcceptPreRelease(true) updates state and persists', () async {
       SharedPreferences.setMockInitialValues({});
       final dio = _createMockDio(_githubRelease('v0.2.14'));
@@ -2024,6 +2058,15 @@ void main() {
   });
 
   group('UpdateNotifier - Multi-version support', () {
+    setUp(() {
+      UpdateNotifier.debugAppVersionOverride = _legacyInstalledVersion;
+    });
+
+    tearDown(() {
+      UpdateNotifier.debugAppVersionOverride = null;
+      UpdateNotifier.debugAppReleaseTimeOverride = null;
+    });
+
     test(
         'checkForUpdate with acceptPreRelease=false populates availableVersions with all versions, selects first stable',
         () async {
@@ -2329,6 +2372,15 @@ void main() {
   });
 
   group('UpdateNotifier - Version matching with hotfix suffixes', () {
+    setUp(() {
+      UpdateNotifier.debugAppVersionOverride = _legacyInstalledVersion;
+    });
+
+    tearDown(() {
+      UpdateNotifier.debugAppVersionOverride = null;
+      UpdateNotifier.debugAppReleaseTimeOverride = null;
+    });
+
     test(
         'exact match with date-based comparison correctly excludes v39 published before cutoff',
         () async {
@@ -2430,6 +2482,15 @@ void main() {
   });
 
   group('UpdateNotifier - Date-based comparison', () {
+    setUp(() {
+      UpdateNotifier.debugAppVersionOverride = _legacyInstalledVersion;
+    });
+
+    tearDown(() {
+      UpdateNotifier.debugAppVersionOverride = null;
+      UpdateNotifier.debugAppReleaseTimeOverride = null;
+    });
+
     test(
         'uses published_at date to filter releases when current version is found in releases list',
         () async {
@@ -2801,6 +2862,15 @@ void main() {
   });
 
   group('UpdateNotifier - CD-baked release time cutoff', () {
+    setUp(() {
+      UpdateNotifier.debugAppVersionOverride = _legacyInstalledVersion;
+    });
+
+    tearDown(() {
+      UpdateNotifier.debugAppVersionOverride = null;
+      UpdateNotifier.debugAppReleaseTimeOverride = null;
+    });
+
     setUp(() {
       SharedPreferences.setMockInitialValues({});
     });
