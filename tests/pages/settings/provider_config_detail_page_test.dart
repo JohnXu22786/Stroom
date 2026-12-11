@@ -72,6 +72,24 @@ class _PersistingProviderEntriesNotifier extends ProviderEntriesNotifier {
   _PersistingProviderEntriesNotifier(ProviderEntry entry) {
     state = ProviderEntriesState(entries: [entry]);
   }
+
+  @override
+  Future<void> update(
+    String id,
+    ProviderEntry updated, {
+    bool requirePersistence = false,
+  }) async {
+    state = ProviderEntriesState(
+      entries: state.entries
+          .map((entry) => entry.id == id ? updated : entry)
+          .toList(),
+    );
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'provider_entries',
+      jsonEncode(state.entries.map((entry) => entry.toMap()).toList()),
+    );
+  }
 }
 
 /// Extension to present the page for testing

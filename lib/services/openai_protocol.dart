@@ -522,6 +522,8 @@ class OpenAIProtocol implements ChatProtocol {
             'id': tc.id,
             'type': 'function',
             'function': {'name': tc.name, 'arguments': tc.argumentsJson},
+            if (tc.thoughtSignature != null)
+              'thoughtSignature': tc.thoughtSignature,
           },
       ],
       'content': content.isNotEmpty ? content : null,
