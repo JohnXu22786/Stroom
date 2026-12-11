@@ -2875,7 +2875,7 @@ class _FileManagerViewState<T extends FileRecord>
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        content: Text(message),
+        content: SingleChildScrollView(child: Text(message)),
         actions: [
           TextButton(
             key: const Key('fm_delete_folder_cancel_btn'),
