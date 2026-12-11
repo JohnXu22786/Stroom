@@ -280,28 +280,61 @@ extension _ChatPageEditingExt on _ChatPageState {
         if (originalConversationId != null &&
             completeIndex >= 0 &&
             replacementUserIndex >= 0) {
-          final completeSnapshotSaved =
-              await conversationsNotifier.updateMessagesFromCompleteSnapshot(
-            originalConversationId,
-            [
-              ...completeHistory.take(completeIndex),
-              ...result.history.skip(replacementUserIndex),
-            ],
-          );
-          if (!completeSnapshotSaved) {
-            final priorHistoryRestored =
-                await conversationsNotifier.updateMessagesFromCompleteSnapshot(
-              originalConversationId,
-              completeHistory,
+          var completeSnapshotSaved = false;
+          try {
+            completeSnapshotSaved = await conversationsNotifier
+                .updateMessagesFromCompleteSnapshot(originalConversationId, [
+                  ...completeHistory.take(completeIndex),
+                  ...result.history.skip(replacementUserIndex),
+                ]);
+          } catch (error) {
+            await AppLogService.error(
+              'ChatPage',
+              'Failed to persist edited conversation history',
+              error,
             );
+          }
+          if (!completeSnapshotSaved) {
+            var priorHistoryRestored = false;
+            try {
+              priorHistoryRestored = await conversationsNotifier
+                  .updateMessagesFromCompleteSnapshot(
+                    originalConversationId,
+                    completeHistory,
+                  );
+            } catch (error) {
+              await AppLogService.error(
+                'ChatPage',
+                'Failed to restore conversation history after edit failure',
+                error,
+              );
+            }
             if (priorHistoryRestored) {
-              await conversationsNotifier.loadMessagesAroundMessage(
-                originalConversationId,
-                messageId,
-              );
-              await _syncHistoryFromProvider(
-                capturedConvId: originalConversationId,
-              );
+              try {
+                final pageLoaded = await conversationsNotifier
+                    .loadMessagesAroundMessage(
+                      originalConversationId,
+                      messageId,
+                    );
+                if (pageLoaded) {
+                  await _syncHistoryFromProvider(
+                    capturedConvId: originalConversationId,
+                  );
+                } else {
+                  _history
+                    ..clear()
+                    ..addAll(historyBeforeAttempt);
+                }
+              } catch (error) {
+                _history
+                  ..clear()
+                  ..addAll(historyBeforeAttempt);
+                await AppLogService.error(
+                  'ChatPage',
+                  'Failed to reload restored conversation history',
+                  error,
+                );
+              }
             } else {
               _history
                 ..clear()
@@ -311,8 +344,7 @@ extension _ChatPageEditingExt on _ChatPageState {
                 'Failed to persist edited or restored conversation history',
               );
             }
-            for (final message
-                in result.history.skip(replacementUserIndex)) {
+            for (final message in result.history.skip(replacementUserIndex)) {
               await _removeMessageFromController(message.id);
             }
             await _restoreVisibleSuffix(

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_chat_core/flutter_chat_core.dart';
@@ -6,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart' hide ChatMessage;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import 'package:stroom/models/assistant.dart';
@@ -24,6 +27,7 @@ import 'package:stroom/services/chat_stream_manager.dart'
 import 'package:stroom/services/conversation_repository.dart';
 import 'package:stroom/services/conversation_record_adapter.dart';
 import 'package:stroom/services/conversation_repository_memory.dart';
+import 'package:stroom/services/storage_service.dart';
 import 'package:stroom/widgets/llm/tool_call_card.dart';
 import 'package:stroom/widgets/code_block_source_widget.dart';
 
@@ -37,6 +41,15 @@ import 'package:stroom/l10n/app_localizations.dart';
 const loadMoreIndicatorKey = ValueKey('chat-load-more-indicator');
 
 const noMoreMessagesText = '没有更多内容了';
+
+class _PagedEditDocumentsPathProvider extends PathProviderPlatform {
+  _PagedEditDocumentsPathProvider(this.path);
+
+  final String path;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => path;
+}
 
 List<ChatMessage> _msgs(int count) {
   return [
@@ -1418,6 +1431,111 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
       },
     );
+
+    testWidgets('failed edit journal write preserves persisted history', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'active_conversation_id': 'paged-edit-journal-failure',
+      });
+      final storageDirectory = (await tester.runAsync(
+        () => Directory.systemTemp.createTemp('paged_edit_journal_failure_'),
+      ))!;
+      addTearDown(
+        () => tester.runAsync(() => storageDirectory.delete(recursive: true)),
+      );
+      final originalPathProvider = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _PagedEditDocumentsPathProvider(
+        storageDirectory.path,
+      );
+      AppStorage.resetCache();
+      addTearDown(() {
+        PathProviderPlatform.instance = originalPathProvider;
+        AppStorage.resetCache();
+      });
+      final repository = MemoryConversationRepository();
+      await repository.initialize();
+      await repository.importConversation(
+        ConversationRecordAdapter.fromLegacyMap({
+          'id': 'paged-edit-journal-failure',
+          'title': 'Paged edit journal failure',
+          'messages': [
+            for (var index = 0; index < 45; index++)
+              ChatMessage(
+                id: 'j$index',
+                role: index == 10 ? 'user' : 'assistant',
+                content: 'Message $index content',
+                createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
+              ).toMap(),
+          ],
+        }),
+      );
+      addTearDown(repository.close);
+      final journalPath = p.join(
+        storageDirectory.path,
+        'conversation_stream_checkpoints.jsonl',
+      );
+      final container = ProviderContainer(
+        overrides: [
+          conversationRepositoryProvider.overrideWithValue(repository),
+        ],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(conversationsProvider.notifier);
+      await notifier.ready;
+      expect(
+        await notifier.loadMessagesAroundMessage(
+          'paged-edit-journal-failure',
+          'j10',
+        ),
+        isTrue,
+      );
+      await tester.runAsync(
+        () => notifier.updateMessagesPeriodically(
+          'paged-edit-journal-failure',
+          checkpoint: {
+            'conversationId': 'paged-edit-journal-failure',
+            'messageId': 'j11',
+            'createdAt': DateTime(2025, 1, 1).toIso8601String(),
+            'textDeltas': const [],
+            'reasoningDeltas': const [],
+            'toolCalls': const [],
+            'toolCallRoundStarts': const [],
+            'historyMessages': const [],
+          },
+        ),
+      );
+      final journalFile = File(journalPath);
+      expect(await tester.runAsync(() => journalFile.exists()), isTrue);
+      await tester.runAsync(() => journalFile.rename('$journalPath.saved'));
+      await tester.runAsync(() => Directory(journalPath).create());
+      final completeHistory = await tester.runAsync(
+        () => notifier.loadFullMessagesForContext('paged-edit-journal-failure'),
+      );
+      final journalWriteFailed = await tester.runAsync(() async {
+        try {
+          await notifier.updateMessagesFromCompleteSnapshot(
+            'paged-edit-journal-failure',
+            completeHistory!.where((message) => message.id != 'j11').toList(),
+          );
+          return false;
+        } catch (_) {
+          return true;
+        }
+      });
+      expect(journalWriteFailed, isTrue);
+      final persistedIds = (await repository.getMessages(
+        'paged-edit-journal-failure',
+      )).map((message) => message.id).toSet();
+      expect(
+        persistedIds,
+        containsAll([for (var index = 0; index < 45; index++) 'j$index']),
+      );
+      expect(
+        notifier.state.single.messages.map((message) => message.id),
+        contains('j11'),
+      );
+    });
 
     testWidgets(
       'retry after opening a long conversation retains full context',
