@@ -114,10 +114,22 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
         await _syncVoiceFromModelConfig(task.modelConfig);
         if (!isCurrent()) return;
       }
+      final providerConfig = await _rehydrateTaskProviderConfig(
+        task.providerConfig,
+      );
+      if (!isCurrent()) return;
+      if (providerConfig.key != task.providerConfig.key) {
+        state = state.map((t) {
+          return t.id == task.id
+              ? t.copyWith(providerConfig: providerConfig)
+              : t;
+        }).toList();
+        _persistTasks();
+      }
       final synthConfig = ref.read(synthesisConfigProvider);
 
       final provider = tts_provider_base.createProviderFromConfig(
-        task.providerConfig,
+        providerConfig,
         locale: ref.read(localeProvider),
       );
 
@@ -369,6 +381,25 @@ class TaskListNotifier extends StateNotifier<List<SynthesisTask>> {
         _cancelTokens.remove(task.id);
       }
     }
+  }
+
+  Future<ProviderConfigItem> _rehydrateTaskProviderConfig(
+    ProviderConfigItem taskConfig,
+  ) async {
+    if (taskConfig.key.isNotEmpty) return taskConfig;
+
+    final entriesNotifier = ref.read(providerEntriesProvider.notifier);
+    await entriesNotifier.ready;
+    final currentConfig = ref
+        .read(providerEntriesProvider)
+        .entries
+        .where((entry) => entry.type == 'tts')
+        .expand((entry) => entry.configs)
+        .where((config) => config.id == taskConfig.id)
+        .firstOrNull;
+    if (currentConfig == null || currentConfig.key.isEmpty) return taskConfig;
+
+    return taskConfig.copy()..key = currentConfig.key;
   }
 
   /// 暂停运行中的任务
