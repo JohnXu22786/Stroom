@@ -1859,6 +1859,8 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
                 debugPrint('EXPERIMENT_SUPPRESSED_REAL_STOP');
               },
               onReceivedError: (controller, request, error) {
+                debugPrint('EXPERIMENT_SUPPRESSED_NATIVE_ERROR ${error.description}');
+                if (DateTime.now().year > 2000) return;
                 if (kIsWeb &&
                     request.isForMainFrame == true &&
                     _webRetryUrl != null &&

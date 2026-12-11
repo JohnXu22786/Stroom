@@ -1,7 +1,7 @@
 name: Mermaid identical CDN control
 on:
   push:
-    branches: ['chore/mermaid-android-experiment--diagnostic']
+    branches: ['unused-mermaid-identical-branch']
 permissions:
   contents: read
 jobs:
