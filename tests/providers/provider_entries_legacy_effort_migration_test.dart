@@ -510,6 +510,17 @@ void main() {
           isTrue,
           reason: 'the legacy model remains selectable after secure migration',
         );
+        final resolvedLegacyModel = resolveProviderModel(
+          notifier.state,
+          'llm',
+          {'configId': configIdBeforeRetry, 'modelId': modelIdBeforeRetry},
+        );
+        expect(
+          isLlmModelGroupProviderConfig(resolvedLegacyModel!.config),
+          isTrue,
+          reason:
+              'legacy selections still route through the secure model group',
+        );
         expect(
           prefs.getString('provider_entries'),
           isNot(contains('"key":"k"')),
