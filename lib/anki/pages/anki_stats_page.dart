@@ -98,7 +98,7 @@ class AnkiStatsPage extends ConsumerWidget {
               icon: Icons.replay,
               color: Colors.green,
               title: l10n.ankiStatsDueForReview,
-              value: '$review',
+              value: '$dueReview',
             ),
             const SizedBox(height: 12),
             _StatCard(
