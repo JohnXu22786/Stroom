@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stroom/l10n/app_localizations.dart';
-import 'package:stroom/widgets/mermaid_render_widget.dart' as current;
+import 'mermaid_initial_local_widget.dart' as current;
 import 'mermaid_initial_widget.dart' as initial;
 void main() => runApp(const Experiment());
 class Experiment extends StatefulWidget { const Experiment({super.key}); @override State<Experiment> createState() => _ExperimentState(); }
