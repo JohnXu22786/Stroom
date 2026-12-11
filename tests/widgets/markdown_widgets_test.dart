@@ -99,6 +99,27 @@ TextSpan? _leafSpanWithText(InlineSpan span, String text) {
   return null;
 }
 
+/// Returns the effective style for the leaf [TextSpan] whose text equals
+/// [text], merging the styles inherited from its ancestors.
+TextStyle? _effectiveTextStyleForText(
+  InlineSpan span,
+  String text, [
+  TextStyle? inheritedStyle,
+]) {
+  if (span is! TextSpan) return null;
+
+  final effectiveStyle = span.style == null
+      ? inheritedStyle
+      : inheritedStyle?.merge(span.style) ?? span.style;
+  if (span.text == text) return effectiveStyle;
+
+  for (final child in span.children ?? const <InlineSpan>[]) {
+    final found = _effectiveTextStyleForText(child, text, effectiveStyle);
+    if (found != null) return found;
+  }
+  return null;
+}
+
 List<String> _renderedCodeLines(String markdown) {
   final codeBlock = _widgetsFromInlineSpans(
     MarkdownGenerator().buildWidgets(markdown),
@@ -800,31 +821,40 @@ $$
 
   group('MarkdownGenerator.buildPlainTextPreview - Markdown constructs', () {
     test('renders display math and bold in the bounded streaming preview', () {
-      final widgets = markdownGenerator.buildPlainTextPreview(
-        [
-          r'''$$
+      final widgets = markdownGenerator.buildPlainTextPreview([
+        r'''$$
 \text{地面有效辐射}
 - \text{地面吸收的大气逆辐射}
 $$
 
 **不一定。** and **也可能是**''',
-        ],
-      );
-      final spans = [
-        for (final widget in widgets)
-          if (widget is Padding && widget.child is Text)
-            (widget.child as Text).textSpan!,
-      ];
-      TextSpan? findSpan(String text) {
+      ]);
+      final spans = <TextSpan>[];
+      for (final widget in widgets) {
+        if (widget is! Padding) continue;
+        final child = _unwrapLinkRecognizerLifecycle(widget.child!);
+        if (child is Text && child.textSpan is TextSpan) {
+          spans.add(child.textSpan! as TextSpan);
+        }
+      }
+      TextStyle? effectiveStyleForText(String text) {
         for (final span in spans) {
-          final found = _leafSpanWithText(span, text);
+          final found = _effectiveTextStyleForText(span, text);
           if (found != null) return found;
         }
         return null;
       }
 
-      expect(findSpan('不一定。')?.style?.fontWeight, FontWeight.bold);
-      expect(findSpan('也可能是')?.style?.fontWeight, FontWeight.bold);
+      expect(
+        effectiveStyleForText('不一定。')?.fontWeight,
+        FontWeight.bold,
+        reason: 'bold styling can be inherited from an ancestor span',
+      );
+      expect(
+        effectiveStyleForText('也可能是')?.fontWeight,
+        FontWeight.bold,
+        reason: 'bold styling can be inherited from an ancestor span',
+      );
       expect(_widgetsFromInlineSpans(widgets), isNotEmpty);
       final renderedText = spans.map((span) => span.toPlainText()).join();
       expect(renderedText, isNot(contains('**')));
