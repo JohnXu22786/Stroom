@@ -615,7 +615,8 @@ Future<void> showJsonValueEditorDialog(
                 // 标题栏
                 LayoutBuilder(
                   builder: (ctx, constraints) {
-                    final compactHeader = constraints.maxWidth < 260;
+                    final headerScale = MediaQuery.textScalerOf(ctx).scale(18) / 18;
+                    final compactHeader = constraints.maxWidth < 260 * headerScale;
                     return Row(
                       children: [
                         Icon(

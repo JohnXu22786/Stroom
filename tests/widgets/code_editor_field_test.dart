@@ -867,6 +867,43 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('JSON editor header stays compact with the keyboard shown', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(() => tester.view.viewInsets = FakeViewPadding.zero);
+
+    await tester.pumpWidget(
+      localizedApp(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showJsonValueEditorDialog(
+              context,
+              initialValue: '{"a":1}',
+              hintText: '',
+              type: 'json',
+              onSave: (_) {},
+            ),
+            child: const Text('open'),
+          ),
+        ),
+        locale: const Locale('ko'),
+        theme: ThemeData(useMaterial3: true),
+        textScaler: const TextScaler.linear(2),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.format_align_left), findsOneWidget);
+    expect(find.byTooltip('서식 지정'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('invalid JSON status stays visible with large text and keyboard',
       (
     tester,
