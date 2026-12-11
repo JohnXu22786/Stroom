@@ -1954,7 +1954,7 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
                 unawaited(_applyPendingZoomOperations());
               },
               onReceivedError: (controller, request, error) {
-                _experimentError(controller, request, error);
+                debugPrint('EXPERIMENT_SUPPRESSED_NATIVE_ERROR ${error.description}');
               },
             ),
           ),

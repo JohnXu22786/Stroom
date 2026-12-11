@@ -1,7 +1,7 @@
 name: Mermaid 963 source update control
 on:
   push:
-    branches: ['unused-mermaid-963-branch']
+    branches: ['chore/mermaid-android-experiment--diagnostic']
 permissions:
   contents: read
 jobs:
