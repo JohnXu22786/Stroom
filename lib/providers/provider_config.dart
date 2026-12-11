@@ -126,8 +126,9 @@ bool isMcpProviderConfigEnabled(
   List<McpProviderGroup> groups,
 ) {
   final groupId = config.groupId ?? defaultMcpGroupIdForConfig(config);
-  return groups.where((group) => group.id == groupId).firstOrNull?.enabled ??
-      true;
+  final groupEnabled =
+      groups.where((group) => group.id == groupId).firstOrNull?.enabled ?? true;
+  return config.enabled && groupEnabled;
 }
 
 String defaultMcpGroupIdForConfig(ProviderConfigItem config) {

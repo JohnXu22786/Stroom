@@ -267,12 +267,18 @@ void main() {
     await pumpPage(tester, Brightness.light, state: state);
     await scrollToCard(tester, 2, delta: 240);
 
+    final beforeToggle = ProviderScope.containerOf(
+      tester.element(find.byType(ProviderConfigPage)),
+    ).read(providerEntriesProvider);
+    expect(disabledMcpToolNames(beforeToggle), contains('my_files_mcp'));
+
     final title = find.text('My Files').first;
     expect(title, findsOneWidget);
     final card =
         find.ancestor(of: title, matching: find.byType(Container)).first;
     final itemSwitch = find.descendant(of: card, matching: find.byType(Switch));
     expect(tester.widget<Switch>(itemSwitch).value, isFalse);
+    expect(tester.getSemantics(itemSwitch).label, 'My Files');
 
     await tester.tap(itemSwitch);
     await tester.pumpAndSettle();
@@ -280,6 +286,7 @@ void main() {
       tester.element(find.byType(ProviderConfigPage)),
     ).read(providerEntriesProvider);
     expect(updated.entries.single.configs[2].enabled, isTrue);
+    expect(disabledMcpToolNames(updated), isNot(contains('my_files_mcp')));
   });
 
   testWidgets('built-in MCP group accepts newly added content', (tester) async {
