@@ -502,6 +502,10 @@ class _ChatPageState extends ConsumerState<ChatPage>
   /// message. Reset when the conversation view is cleared or reloaded.
   bool _hasReachedTopWithoutMore = false;
 
+  /// Invalidates an async full-history search load when the query or active
+  /// conversation changes before the repository read completes.
+  int _searchHistoryLoadGeneration = 0;
+
   /// Bumped when a pagination load starts. The load's `finally` only clears
   /// [_isLoadingMore] if its captured generation is still current — a stale
   /// load that outlived a conversation switch (its 500ms minimum-display
@@ -532,8 +536,16 @@ class _ChatPageState extends ConsumerState<ChatPage>
   /// awaiting persistence/logging/controller work.
   int _conversationLoadGeneration = 0;
 
-  /// Whether there are more older messages to load.
-  bool get _hasMoreMessages => _loadedUpToIndex > 0;
+  /// Whether there are more older messages to load from the in-memory history
+  /// or the persisted conversation pages.
+  bool get _hasMoreMessages {
+    if (_loadedUpToIndex > 0) return true;
+    final conversationId = ref.read(activeConversationIdProvider);
+    return conversationId != null &&
+        ref
+            .read(conversationsProvider.notifier)
+            .hasEarlierRepositoryMessages(conversationId);
+  }
 
   @override
   void initState() {

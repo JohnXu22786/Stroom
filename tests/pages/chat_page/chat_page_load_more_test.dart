@@ -2266,18 +2266,34 @@ void main() {
         for (var i = 5; i < 45; i++) 'm$i',
       ]);
 
-      final loadedPageMessage =
-          ProviderScope.containerOf(tester.element(find.byType(ChatPage)))
-              .read(conversationsProvider)
-              .single
-              .messages
-              .singleWhere((message) => message.id == 'm5');
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ChatPage)),
+      );
+      final pagedConversation = container.read(conversationsProvider).single;
+      expect(pagedConversation.messages.map((message) => message.id), [
+        for (var i = 5; i < 45; i++) 'm$i',
+      ]);
+      expect(
+        container
+            .read(conversationsProvider.notifier)
+            .hasEarlierRepositoryMessages('paged-send'),
+        isTrue,
+      );
+      final loadedPageMessage = pagedConversation.messages.singleWhere(
+        (message) => message.id == 'm5',
+      );
       expect(loadedPageMessage.toolCalls?.single.name, 'web_search');
       await dragToTop(tester);
       await tester.pumpAndSettle();
       await tester.pumpAndSettle();
       expect(find.byType(ToolCallCard), findsOneWidget);
       expect(find.text('Repeated paged text'), findsOneWidget);
+      expect(
+        container
+            .read(conversationsProvider.notifier)
+            .hasEarlierRepositoryMessages('paged-send'),
+        isFalse,
+      );
 
       await tester.enterText(find.byType(TextField), 'hello');
       await tester.pump();

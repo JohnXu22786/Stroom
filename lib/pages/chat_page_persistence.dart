@@ -514,6 +514,33 @@ extension _ChatPagePersistenceExt on _ChatPageState {
         return null;
       }
 
+      // The visible page can contain only the newest repository window.
+      // Keep model context complete without expanding the chat's display
+      // history, while preferring current in-memory edits over persisted
+      // copies of the same messages.
+      final fullRequestHistory = await conversationsNotifier
+          .loadFullMessagesForContext(convId);
+      if (!mounted ||
+          ref.read(activeConversationIdProvider) != convId ||
+          sendConversationChanged) {
+        await preserveUnsentDraft();
+        return null;
+      }
+      final requestHistory = List<ChatMessage>.from(fullRequestHistory);
+      final requestIndexes = {
+        for (var index = 0; index < requestHistory.length; index++)
+          requestHistory[index].id: index,
+      };
+      for (final message in _history) {
+        final existingIndex = requestIndexes[message.id];
+        if (existingIndex == null) {
+          requestIndexes[message.id] = requestHistory.length;
+          requestHistory.add(message);
+        } else {
+          requestHistory[existingIndex] = message;
+        }
+      }
+
       // Save the current enabled tools to the conversation before sending.
       // This ensures the tool preferences are persisted even if the user
       // switches conversations or navigates away during streaming.
@@ -554,8 +581,8 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       // page is disposed during generation, the next page instance can load
       // this message even before the manager's periodic partial save runs.
       final historyForStream = List<ChatMessage>.from(_history);
-      final requestHistory = historyForRequestPrefix == null
-          ? null
+      final requestHistoryForSend = historyForRequestPrefix == null
+          ? <ChatMessage>[...requestHistory, historyForStream.last]
           : <ChatMessage>[
               ...historyForRequestPrefix,
               historyForStream.last,
@@ -585,7 +612,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
           text,
           capturedConvId: convId,
           historyOverride: persistenceHistory,
-          requestHistoryOverride: requestHistory,
+          requestHistoryOverride: requestHistoryForSend,
           historyOnSuccess: historyOnSuccess,
         );
         await saveFuture;
