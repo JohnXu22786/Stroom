@@ -366,15 +366,18 @@ class _AppMediaPickerDialogState<T> extends State<_AppMediaPickerDialog<T>> {
           ),
           actions: [
             if (widget.config.multiSelect && hasSelection)
-              TextButton(
-                key: const Key('media_picker_clear_btn'),
-                onPressed: _clearSelection,
-                child: ConstrainedText(
-                  AppLocalizations.of(context)!
-                      .appMediaClearSelection(_selectedItems.length),
-                  style: TextStyle(color: cs.primary),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: clearActionMaxWidth),
+                child: TextButton(
+                  key: const Key('media_picker_clear_btn'),
+                  onPressed: _clearSelection,
+                  child: ConstrainedText(
+                    AppLocalizations.of(context)!
+                        .appMediaClearSelection(_selectedItems.length),
+                    style: TextStyle(color: cs.primary),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
           ],
