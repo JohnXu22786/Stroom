@@ -615,8 +615,12 @@ class _InAppNotificationBannerState extends State<InAppNotificationBanner>
                             color: fg.withValues(alpha: 0.7),
                             fontSize: 12,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          maxLines: MediaQuery.disableAnimationsOf(context)
+                              ? null
+                              : 1,
+                          overflow: MediaQuery.disableAnimationsOf(context)
+                              ? TextOverflow.clip
+                              : TextOverflow.ellipsis,
                           onOverflowChanged: (overflow) {
                             _measuredOverflow = overflow;
                             _scheduleDismissal(

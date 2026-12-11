@@ -469,7 +469,28 @@ class _ConstrainedTextState extends State<ConstrainedText>
     final locale = widget.locale ?? Localizations.maybeLocaleOf(context);
     final animateable = (widget.maxLines != null || widget.softWrap == false) &&
         widget.maxLines != 0;
-    if (!animateable) return _original(style, scaler, textAlign);
+    if (!animateable) {
+      if (widget.maxLines != null || widget.onOverflowChanged == null) {
+        return _original(style, scaler, textAlign);
+      }
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          if (width.isFinite && width > 0) {
+            _measure(
+              width,
+              direction,
+              scaler,
+              style,
+              locale,
+              textAlign,
+              false,
+            );
+          }
+          return _original(style, scaler, textAlign);
+        },
+      );
+    }
     final measuredLayout = LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
