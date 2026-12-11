@@ -4,16 +4,20 @@ adb install build/app/outputs/flutter-apk/app-release.apk
 adb shell dumpsys webviewupdate | head -25 || true
 for condition in online offline; do
  if [ "$condition" = offline ]; then adb shell svc wifi disable; adb shell svc data disable; else adb shell svc wifi enable; fi
- for run in 1 2 3; do
-  adb shell am force-stop com.johntsui.stroom
-  adb shell pm clear com.johntsui.stroom >/dev/null
-  adb logcat -c
-  adb shell monkey -p com.johntsui.stroom 1 >/dev/null
-  sleep 20
-  adb exec-out screencap -p > "$RUNNER_TEMP/mermaid-evidence/${condition}-${run}.png"
-  adb logcat -d -v threadtime > "$RUNNER_TEMP/mermaid-evidence/${condition}-${run}.log"
-  echo "===== ${condition} ${run} ====="
-  grep -iE 'mermaid|Permission denied|SecurityException|FATAL EXCEPTION|chromium.*ERROR' "$RUNNER_TEMP/mermaid-evidence/${condition}-${run}.log" | tail -30 || true
-  printf 'SCREEN_%s-%s=' "$condition" "$run"; base64 -w0 "$RUNNER_TEMP/mermaid-evidence/${condition}-${run}.png"; printf '\n'
+ for variant in initial current; do
+  for run in 1 2 3; do
+   adb shell am force-stop com.johntsui.stroom
+   adb shell pm clear com.johntsui.stroom >/dev/null
+   adb logcat -c
+   adb shell monkey -p com.johntsui.stroom 1 >/dev/null
+   sleep 3
+   if [ "$variant" = current ]; then adb shell input tap 150 50; fi
+   sleep 27
+   adb exec-out screencap -p > "$RUNNER_TEMP/mermaid-evidence/${condition}-${variant}-${run}.png"
+   adb logcat -d -v threadtime > "$RUNNER_TEMP/mermaid-evidence/${condition}-${variant}-${run}.log"
+   echo "===== ${condition} ${variant} ${run} ====="
+   grep -iE 'mermaid|ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED|Permission denied|SecurityException|FATAL EXCEPTION|chromium.*ERROR' "$RUNNER_TEMP/mermaid-evidence/${condition}-${variant}-${run}.log" | tail -25 || true
+   printf 'SCREEN_%s-%s-%s=' "$condition" "$variant" "$run"; base64 -w0 "$RUNNER_TEMP/mermaid-evidence/${condition}-${variant}-${run}.png"; printf '\n'
+  done
  done
 done
