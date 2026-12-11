@@ -613,74 +613,103 @@ Future<void> showJsonValueEditorDialog(
             child: Column(
               children: [
                 // 标题栏
-                Row(
-                  children: [
-                    Icon(
-                      type == 'json' ? Icons.data_object : Icons.edit_note,
-                      size: 20,
-                      color: type == 'json' ? Colors.amber.shade700 : null,
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: ConstrainedText(
-                        AppLocalizations.of(ctx)!.codeEditorTitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
+                LayoutBuilder(
+                  builder: (ctx, constraints) {
+                    final compactHeader = constraints.maxWidth < 260;
+                    return Row(
+                      children: [
+                        Icon(
+                          type == 'json' ? Icons.data_object : Icons.edit_note,
+                          size: 20,
+                          color: type == 'json' ? Colors.amber.shade700 : null,
                         ),
-                      ),
-                    ),
-                    if (type == 'json') ...[
-                      Container(
-                        margin: const EdgeInsets.only(left: 8),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.amber.shade100,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          'JSON',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.amber.shade900,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: TextButton.icon(
-                          icon: const Icon(Icons.format_align_left, size: 16),
-                          label: ConstrainedText(
-                            AppLocalizations.of(ctx)!.codeEditorFormat,
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: ConstrainedText(
+                            AppLocalizations.of(ctx)!.codeEditorTitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                          style: TextButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                          ),
-                          onPressed: (liveError == null &&
-                                  editingController.text.trim().isNotEmpty)
-                              ? () => setDlgState(formatPretty)
-                              : null,
                         ),
-                      ),
-                    ],
-                    const Spacer(),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                      },
-                      tooltip: AppLocalizations.of(ctx)!.codeEditorCancel,
-                    ),
-                  ],
+                        if (type == 'json') ...[
+                          Container(
+                            margin: const EdgeInsets.only(left: 8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.amber.shade100,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              'JSON',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.amber.shade900,
+                              ),
+                            ),
+                          ),
+                          SizedBox(width: compactHeader ? 4 : 8),
+                          if (compactHeader)
+                            IconButton(
+                              icon: const Icon(
+                                Icons.format_align_left,
+                                size: 16,
+                              ),
+                              tooltip: AppLocalizations.of(ctx)!
+                                  .codeEditorFormat,
+                              visualDensity: VisualDensity.compact,
+                              onPressed: (liveError == null &&
+                                      editingController.text
+                                          .trim()
+                                          .isNotEmpty)
+                                  ? () => setDlgState(formatPretty)
+                                  : null,
+                            )
+                          else
+                            Flexible(
+                              child: TextButton.icon(
+                                icon: const Icon(
+                                  Icons.format_align_left,
+                                  size: 16,
+                                ),
+                                label: ConstrainedText(
+                                  AppLocalizations.of(ctx)!.codeEditorFormat,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                ),
+                                onPressed: (liveError == null &&
+                                        editingController.text
+                                            .trim()
+                                            .isNotEmpty)
+                                    ? () => setDlgState(formatPretty)
+                                    : null,
+                              ),
+                            ),
+                        ],
+                        const Spacer(),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                          },
+                          tooltip: AppLocalizations.of(ctx)!.codeEditorCancel,
+                        ),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 8),
                 // 代码编辑区
