@@ -8,7 +8,25 @@ import 'package:stroom/widgets/constrained_text.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/models/chat_message.dart';
+import 'package:stroom/models/stroom_conversation.dart';
+import 'package:stroom/services/conversation_record_adapter.dart';
+import 'package:stroom/services/conversation_repository.dart';
+import 'package:stroom/services/conversation_repository_memory.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _ToggleFailingSearchRepository extends MemoryConversationRepository {
+  bool failMessageReads = false;
+
+  @override
+  Future<List<StroomMessage>> getMessages(
+    String conversationId, {
+    int offset = 0,
+    int limit = 50,
+  }) {
+    if (failMessageReads) throw StateError('simulated message read failure');
+    return super.getMessages(conversationId, offset: offset, limit: limit);
+  }
+}
 
 /// Helper: create test conversations with messages for search testing.
 List<Conversation> _createTestConversations() {
@@ -231,6 +249,72 @@ void main() {
   });
 
   group('MessageSearchPage - Widget', () {
+    testWidgets('retries a failed repository search with the active query', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final repository = _ToggleFailingSearchRepository();
+      await repository.initialize();
+      await repository.importConversation(
+        ConversationRecordAdapter.fromLegacyMap({
+          'id': 'retry-search',
+          'title': 'Retry Search',
+          'messages': [
+            ChatMessage(
+              id: 'retry-message',
+              role: 'user',
+              content: 'retry-token appears after recovery',
+              createdAt: DateTime(2025),
+            ).toMap(),
+          ],
+        }),
+      );
+      addTearDown(repository.close);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            conversationRepositoryProvider.overrideWithValue(repository),
+            providerEntriesProvider.overrideWith((ref) {
+              return ProviderEntriesNotifier();
+            }),
+          ],
+          child: MaterialApp(
+            locale: const Locale('zh', 'CN'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: const MessageSearchPage(),
+          ),
+        ),
+      );
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      repository.failMessageReads = true;
+      await tester.enterText(find.byType(TextField), 'retry-token');
+      await tester.pump(const Duration(milliseconds: 300));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      expect(find.text('搜索失败，请稍后重试'), findsOneWidget);
+      expect(find.text('重试搜索'), findsOneWidget);
+
+      repository.failMessageReads = false;
+      await tester.tap(find.text('重试搜索'));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      expect(find.text('搜索失败，请稍后重试'), findsNothing);
+      expect(find.text('Retry Search'), findsOneWidget);
+      expect(
+        find.textContaining('retry-token appears after recovery'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('localizes search chrome and preserves conversation content', (
       tester,
     ) async {

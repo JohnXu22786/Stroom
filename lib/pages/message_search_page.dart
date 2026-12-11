@@ -162,8 +162,9 @@ class _MessageSearchPageState extends ConsumerState<MessageSearchPage> {
     final activeLoad = _searchLoad;
     if (activeLoad != null) return activeLoad;
 
-    final load =
-        ref.read(conversationsProvider.notifier).loadConversationsForSearch();
+    final load = ref
+        .read(conversationsProvider.notifier)
+        .loadConversationsForSearch();
     _searchLoad = load;
     return load.whenComplete(() {
       if (identical(_searchLoad, load)) _searchLoad = null;
@@ -191,6 +192,19 @@ class _MessageSearchPageState extends ConsumerState<MessageSearchPage> {
         _isSearching = false;
       });
     }
+  }
+
+  void _retrySearch() {
+    final query = _query.trim();
+    if (query.isEmpty) return;
+
+    final generation = ++_searchGeneration;
+    setState(() {
+      _searchError = null;
+      _results = [];
+      _isSearching = true;
+    });
+    unawaited(_searchRepository(query, generation));
   }
 
   void _onResultTapped(SearchResult result) {
@@ -271,12 +285,12 @@ class _MessageSearchPageState extends ConsumerState<MessageSearchPage> {
             child: _query.trim().isEmpty
                 ? _buildInitialState(cs)
                 : _searchError != null
-                    ? _buildSearchErrorState(cs)
-                    : _isSearching
-                        ? const Center(child: CircularProgressIndicator())
-                        : _results.isEmpty
-                            ? _buildEmptyState(cs)
-                            : _buildResultsList(cs),
+                ? _buildSearchErrorState(cs)
+                : _isSearching
+                ? const Center(child: CircularProgressIndicator())
+                : _results.isEmpty
+                ? _buildEmptyState(cs)
+                : _buildResultsList(cs),
           ),
         ],
       ),
@@ -304,8 +318,23 @@ class _MessageSearchPageState extends ConsumerState<MessageSearchPage> {
   }
 
   Widget _buildSearchErrorState(ColorScheme cs) {
+    final localizations = AppLocalizations.of(context)!;
     return Center(
-      child: Text(_searchError!, style: TextStyle(color: cs.error)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(_searchError!, style: TextStyle(color: cs.error)),
+          const SizedBox(height: 8),
+          Tooltip(
+            message: localizations.chatSearchRetry,
+            child: TextButton.icon(
+              onPressed: _retrySearch,
+              icon: const Icon(Icons.refresh),
+              label: Text(localizations.chatSearchRetry),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
