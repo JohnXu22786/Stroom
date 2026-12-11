@@ -24,6 +24,8 @@ import '../widgets/backup_operation_error_dialog.dart';
 import 'browser_cookie_service.dart';
 import 'browser_profile_service.dart';
 import 'data_migration_service.dart';
+import 'llm_account_migration_service.dart';
+import 'llm_credential_store.dart';
 import '../utils/file_picker_utils.dart';
 import '../utils/file_manifest.dart' show AudioRecord;
 import 'manifest_database.dart';
@@ -81,10 +83,15 @@ class DataManagementPreflightException implements Exception {
 
 class _RestoreTemporaryArtifactCleanupException extends StateError {
   _RestoreTemporaryArtifactCleanupException()
-      : super(
-          'Restore completed, but some replaced TaskFlow temporary artifacts '
-          'could not be removed.',
-        );
+    : super(
+        'Restore completed, but some replaced TaskFlow temporary artifacts '
+        'could not be removed.',
+      );
+}
+
+class _RestoredLlmPreferenceRollbackException extends StateError {
+  _RestoredLlmPreferenceRollbackException()
+    : super('Restored provider settings could not be safely rolled back.');
 }
 
 /// 恢复中途（已删除选中类别的现有数据之后）发现归档条目损坏时抛出。
@@ -204,16 +211,16 @@ class BackupSelection {
   }
 
   Set<String> get selectedPartIds => {
-        if (chatRecordsAndAttachments) DataParts.chat,
-        if (settings) DataParts.settings,
-        if (pictures) DataParts.pictures,
-        if (audio) DataParts.audio,
-        if (videos) DataParts.videos,
-        if (texts) DataParts.texts,
-        if (tasks) DataParts.tasks,
-        if (ankiData) DataParts.anki,
-        if (browserCookies) DataParts.browserCookies,
-      };
+    if (chatRecordsAndAttachments) DataParts.chat,
+    if (settings) DataParts.settings,
+    if (pictures) DataParts.pictures,
+    if (audio) DataParts.audio,
+    if (videos) DataParts.videos,
+    if (texts) DataParts.texts,
+    if (tasks) DataParts.tasks,
+    if (ankiData) DataParts.anki,
+    if (browserCookies) DataParts.browserCookies,
+  };
 }
 
 // ====================================================================
@@ -244,6 +251,8 @@ class BackupService {
   @visibleForTesting
   static bool skipRestoreRollbackForTesting = false;
   static const _restoreRollbackDirectoryPrefix = '.stroom-restore-rollback-';
+  static const _credentialRollbackSecurePrefix =
+      'stroom.backup.restore.rollback.';
   static const _webRestoreRollbackPrefix = '.stroom-restore-rollback-web-';
   static const _webRestoreRollbackUuid = Uuid();
   static const _restoreInProgressMarker = 'restore-in-progress';
@@ -384,13 +393,18 @@ class BackupService {
   /// A completed snapshot is marked immediately before selected data can be
   /// changed. The marker remains until the restore (or its in-process rollback)
   /// completes, so startup can safely replay the snapshot after a crash.
-  static Future<void> recoverInterruptedRestores() async {
-    if (kIsWeb || WebFileStore.isTestMode) {
+  static Future<void> recoverInterruptedRestores({
+    LlmCredentialStore? credentialStore,
+  }) async {
+    if ((kIsWeb || WebFileStore.isTestMode) &&
+        restoreAppDirectoryForTesting == null) {
       await _recoverInterruptedWebStoreRestores();
       return;
     }
 
-    final appDirectory = Directory(await AppStorage.directory);
+    final appDirectory = Directory(
+      restoreAppDirectoryForTesting ?? await AppStorage.directory,
+    );
     if (!await appDirectory.exists()) return;
 
     await for (final entity in appDirectory.list(followLinks: false)) {
@@ -403,6 +417,13 @@ class BackupService {
       final marker = File(p.join(entity.path, _restoreInProgressMarker));
       if (!await marker.exists()) {
         // Snapshot creation had not finished, so the restore had not begun.
+        final credentialRollbackId = _credentialRollbackIdForDirectory(entity);
+        if (credentialRollbackId != null) {
+          await _deletePersistedCredentialRollbackSnapshot(
+            id: credentialRollbackId,
+            credentialStore: credentialStore ?? PlatformLlmCredentialStore(),
+          );
+        }
         await entity.delete(recursive: true);
         continue;
       }
@@ -418,6 +439,7 @@ class BackupService {
       final BackupSelection originalSelection;
       final BackupSelection recoverySelection;
       final bool skipMissingCategories;
+      String? credentialRollbackId;
       if (markerContents == _startupPreferenceRestoreMarker ||
           markerContents == _sharedPreferenceRestoreMarker) {
         final legacyState = await _readSnapshotSelection(archivePath);
@@ -451,25 +473,45 @@ class BackupService {
         originalSelection = recoveryState.selection;
         recoverySelection = archiveState.availableSelection;
         skipMissingCategories = archiveState.skipMissingCategories;
+        credentialRollbackId = recoveryState.credentialRollbackId;
       }
-      await _restoreFromZipFile(
-        archivePath,
-        selection: recoverySelection,
-        skipMissingCategories: skipMissingCategories,
-        skipPostRestoreMigration: true,
-        useStartupPreferenceAdapter: useStartupPreferenceAdapter,
-        skipAnkiMigrationMarkerInvalidation: true,
-        skipAnkiSyncIndexClear: true,
-        skipRollbackSnapshot: true,
-        replaceBrowserCookiesExactly: true,
-      );
-      final absentSelection =
-          _selectionDifference(originalSelection, recoverySelection);
-      if (absentSelection.selectedPartIds.isNotEmpty) {
-        await clearSelectedData(
-          absentSelection,
+      final restoreStore = credentialStore ?? PlatformLlmCredentialStore();
+      final credentialLease = credentialRollbackId == null
+          ? null
+          : await LlmAccountMigrationService.acquireCredentialTransaction();
+      try {
+        await _restoreFromZipFile(
+          archivePath,
+          selection: recoverySelection,
+          skipMissingCategories: skipMissingCategories,
+          skipPostRestoreMigration: true,
           useStartupPreferenceAdapter: useStartupPreferenceAdapter,
+          skipAnkiMigrationMarkerInvalidation: true,
+          skipAnkiSyncIndexClear: true,
+          skipRollbackSnapshot: true,
+          replaceBrowserCookiesExactly: true,
+          credentialStore: credentialRollbackId == null ? null : restoreStore,
+          credentialTransactionLease: credentialLease,
+          skipLlmAccountMigration: credentialRollbackId != null,
         );
+        final absentSelection = _selectionDifference(
+          originalSelection,
+          recoverySelection,
+        );
+        if (absentSelection.selectedPartIds.isNotEmpty) {
+          await clearSelectedData(
+            absentSelection,
+            useStartupPreferenceAdapter: useStartupPreferenceAdapter,
+          );
+        }
+        if (credentialRollbackId != null) {
+          await _restorePersistedCredentialRollbackSnapshot(
+            id: credentialRollbackId,
+            credentialStore: restoreStore,
+          );
+        }
+      } finally {
+        credentialLease?.release();
       }
       await entity.delete(recursive: true);
     }
@@ -555,11 +597,13 @@ class BackupService {
   }
 
   static Future<
-      ({
-        BackupSelection selection,
-        BackupSelection availableSelection,
-        bool skipMissingCategories,
-      })> _readSnapshotSelection(String archivePath) async {
+    ({
+      BackupSelection selection,
+      BackupSelection availableSelection,
+      bool skipMissingCategories,
+    })
+  >
+  _readSnapshotSelection(String archivePath) async {
     final reader = _ZipStreamReader(archivePath);
     try {
       final manifestBytes = reader.readMetaFile('manifest.json');
@@ -618,19 +662,18 @@ class BackupService {
   static BackupSelection _selectionWithMediaFiles(
     BackupSelection selection,
     bool includeMediaFiles,
-  ) =>
-      BackupSelection(
-        chatRecordsAndAttachments: selection.chatRecordsAndAttachments,
-        settings: selection.settings,
-        pictures: selection.pictures,
-        audio: selection.audio,
-        videos: selection.videos,
-        texts: selection.texts,
-        tasks: selection.tasks,
-        ankiData: selection.ankiData,
-        browserCookies: selection.browserCookies,
-        includeMediaFiles: includeMediaFiles,
-      );
+  ) => BackupSelection(
+    chatRecordsAndAttachments: selection.chatRecordsAndAttachments,
+    settings: selection.settings,
+    pictures: selection.pictures,
+    audio: selection.audio,
+    videos: selection.videos,
+    texts: selection.texts,
+    tasks: selection.tasks,
+    ankiData: selection.ankiData,
+    browserCookies: selection.browserCookies,
+    includeMediaFiles: includeMediaFiles,
+  );
 
   static bool _sameRestoreSelection(
     BackupSelection first,
@@ -666,26 +709,28 @@ class BackupService {
   static BackupSelection _selectionDifference(
     BackupSelection original,
     BackupSelection snapshot,
-  ) =>
-      BackupSelection(
-        chatRecordsAndAttachments: original.chatRecordsAndAttachments &&
-            !snapshot.chatRecordsAndAttachments,
-        settings: original.settings && !snapshot.settings,
-        pictures: original.pictures && !snapshot.pictures,
-        audio: original.audio && !snapshot.audio,
-        videos: original.videos && !snapshot.videos,
-        texts: original.texts && !snapshot.texts,
-        tasks: original.tasks && !snapshot.tasks,
-        ankiData: original.ankiData && !snapshot.ankiData,
-        browserCookies: original.browserCookies && !snapshot.browserCookies,
-        includeMediaFiles: original.includeMediaFiles,
-      );
+  ) => BackupSelection(
+    chatRecordsAndAttachments:
+        original.chatRecordsAndAttachments &&
+        !snapshot.chatRecordsAndAttachments,
+    settings: original.settings && !snapshot.settings,
+    pictures: original.pictures && !snapshot.pictures,
+    audio: original.audio && !snapshot.audio,
+    videos: original.videos && !snapshot.videos,
+    texts: original.texts && !snapshot.texts,
+    tasks: original.tasks && !snapshot.tasks,
+    ankiData: original.ankiData && !snapshot.ankiData,
+    browserCookies: original.browserCookies && !snapshot.browserCookies,
+    includeMediaFiles: original.includeMediaFiles,
+  );
 
   static ({
     BackupSelection selection,
     BackupSelection? snapshotSelection,
     bool useStartupPreferenceAdapter,
-  }) _parseRestoreRecoveryMarker(String contents) {
+    String? credentialRollbackId,
+  })
+  _parseRestoreRecoveryMarker(String contents) {
     final decoded = jsonDecode(contents);
     if (decoded is! Map) {
       throw const FormatException('Invalid interrupted restore marker.');
@@ -698,12 +743,14 @@ class BackupService {
     final actualMarkerKeys = decoded.keys.toSet();
     final version = decoded['version'];
     const versionTwoKeys = {...versionOneKeys, 'snapshotSelection'};
+    const versionThreeKeys = {...versionTwoKeys, 'credentialRollbackId'};
     final expectedMarkerKeys = switch (version) {
       1 => versionOneKeys,
       2 => versionTwoKeys,
+      3 => versionThreeKeys,
       _ => throw const FormatException(
-          'Invalid interrupted restore marker version.',
-        ),
+        'Invalid interrupted restore marker version.',
+      ),
     };
     if (actualMarkerKeys.length != expectedMarkerKeys.length ||
         !actualMarkerKeys.containsAll(expectedMarkerKeys)) {
@@ -713,31 +760,39 @@ class BackupService {
     if (useStartupPreferenceAdapter is! bool) {
       throw const FormatException('Incomplete interrupted restore marker.');
     }
+    final credentialRollbackId = decoded['credentialRollbackId'];
+    if (version == 3 &&
+        (credentialRollbackId is! String ||
+            !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(credentialRollbackId))) {
+      throw const FormatException('Invalid secure credential rollback ID.');
+    }
 
     return (
       useStartupPreferenceAdapter: useStartupPreferenceAdapter,
       selection: _parseRestoreSelection(decoded['selection']),
-      snapshotSelection: version == 2
-          ? _parseRestoreSelection(decoded['snapshotSelection'])
+      snapshotSelection: version == 1
+          ? null
+          : _parseRestoreSelection(decoded['snapshotSelection']),
+      credentialRollbackId: version == 3
+          ? credentialRollbackId as String
           : null,
     );
   }
 
   static Map<String, bool> _restoreSelectionMarkerFields(
     BackupSelection selection,
-  ) =>
-      {
-        'chatRecordsAndAttachments': selection.chatRecordsAndAttachments,
-        'settings': selection.settings,
-        'pictures': selection.pictures,
-        'audio': selection.audio,
-        'videos': selection.videos,
-        'texts': selection.texts,
-        'tasks': selection.tasks,
-        'ankiData': selection.ankiData,
-        'browserCookies': selection.browserCookies,
-        'includeMediaFiles': selection.includeMediaFiles,
-      };
+  ) => {
+    'chatRecordsAndAttachments': selection.chatRecordsAndAttachments,
+    'settings': selection.settings,
+    'pictures': selection.pictures,
+    'audio': selection.audio,
+    'videos': selection.videos,
+    'texts': selection.texts,
+    'tasks': selection.tasks,
+    'ankiData': selection.ankiData,
+    'browserCookies': selection.browserCookies,
+    'includeMediaFiles': selection.includeMediaFiles,
+  };
 
   static BackupSelection _parseRestoreSelection(Object? rawSelection) {
     const selectionKeys = {
@@ -782,14 +837,13 @@ class BackupService {
     );
   }
 
-  static bool _isSelectedWebStoreKey(
-    String key,
-    BackupSelection selection,
-  ) {
+  static bool _isSelectedWebStoreKey(String key, BackupSelection selection) {
     final rootKey = key.startsWith('/') ? key.substring(1) : key;
     if (selection.tasks &&
-        const {'task_list_last_read.json', 'app_launches.json'}
-            .contains(rootKey)) {
+        const {
+          'task_list_last_read.json',
+          'app_launches.json',
+        }.contains(rootKey)) {
       return true;
     }
     if (selection.ankiData &&
@@ -1061,8 +1115,8 @@ class BackupService {
       final appDir = useStreaming ? await AppStorage.directory : '';
       final taskFlowAttachmentPaths =
           selection.includeMediaFiles && !kIsWeb && !WebFileStore.isTestMode
-              ? await _taskFlowAttachmentPathsForBackup(appDir)
-              : <String, String>{};
+          ? await _taskFlowAttachmentPathsForBackup(appDir)
+          : <String, String>{};
       await _addTaskPlanFile(
         jsonFiles,
         memoryFiles,
@@ -1421,21 +1475,22 @@ class BackupService {
     };
     jsonFiles['stroom_manifest.json'] =
         useStartupPreferenceAdapter && !_isBackupFlutterTest
-            ? await Isolate.run(() => jsonEncode(mediaManifest))
-            : jsonEncode(mediaManifest);
+        ? await Isolate.run(() => jsonEncode(mediaManifest))
+        : jsonEncode(mediaManifest);
 
     final plannedArchivePaths = {...jsonFiles.keys, ...memoryFiles.keys};
     diskFiles.removeWhere((entry) => !plannedArchivePaths.add(entry.first));
-    final manifest = Map<String, dynamic>.from(
-      jsonDecode(jsonFiles['manifest.json']!) as Map,
-    )
-      ..['fileInventoryVersion'] = 1
-      ..['includeMediaFiles'] = selection.includeMediaFiles
-      ..['fileInventories'] = await _fileInventoriesFromPlan(
-        diskFiles,
-        memoryFiles,
-        selection,
-      );
+    final manifest =
+        Map<String, dynamic>.from(
+            jsonDecode(jsonFiles['manifest.json']!) as Map,
+          )
+          ..['fileInventoryVersion'] = 1
+          ..['includeMediaFiles'] = selection.includeMediaFiles
+          ..['fileInventories'] = await _fileInventoriesFromPlan(
+            diskFiles,
+            memoryFiles,
+            selection,
+          );
     jsonFiles['manifest.json'] = jsonEncode(manifest);
 
     return _BackupPlan(
@@ -1499,8 +1554,8 @@ class BackupService {
   }) async {
     final data = useStreaming
         ? (await File(filePath).exists()
-            ? await File(filePath).readAsBytes()
-            : null)
+              ? await File(filePath).readAsBytes()
+              : null)
         : await readBackupFile(
             p.posix.dirname(archiveName),
             p.posix.basename(archiveName),
@@ -1611,17 +1666,16 @@ class BackupService {
 
   static Map<String, List<Map<String, dynamic>>> _newFileInventories(
     BackupSelection selection,
-  ) =>
-      {
-        if (selection.chatRecordsAndAttachments)
-          DataParts.chat: <Map<String, dynamic>>[],
-        if (selection.pictures) DataParts.pictures: <Map<String, dynamic>>[],
-        if (selection.audio) DataParts.audio: <Map<String, dynamic>>[],
-        if (selection.videos) DataParts.videos: <Map<String, dynamic>>[],
-        if (selection.texts) DataParts.texts: <Map<String, dynamic>>[],
-        if (selection.tasks) DataParts.tasks: <Map<String, dynamic>>[],
-        if (selection.ankiData) DataParts.anki: <Map<String, dynamic>>[],
-      };
+  ) => {
+    if (selection.chatRecordsAndAttachments)
+      DataParts.chat: <Map<String, dynamic>>[],
+    if (selection.pictures) DataParts.pictures: <Map<String, dynamic>>[],
+    if (selection.audio) DataParts.audio: <Map<String, dynamic>>[],
+    if (selection.videos) DataParts.videos: <Map<String, dynamic>>[],
+    if (selection.texts) DataParts.texts: <Map<String, dynamic>>[],
+    if (selection.tasks) DataParts.tasks: <Map<String, dynamic>>[],
+    if (selection.ankiData) DataParts.anki: <Map<String, dynamic>>[],
+  };
 
   static List<String> _fileInventoryPrefixes(
     String category,
@@ -1711,7 +1765,7 @@ class BackupService {
   }
 
   static Future<Map<String, List<Map<String, dynamic>>>>
-      _fileInventoriesFromPlan(
+  _fileInventoriesFromPlan(
     List<List<String>> diskFiles,
     Map<String, Uint8List> memoryFiles,
     BackupSelection selection,
@@ -2162,10 +2216,12 @@ class BackupService {
         });
         // A temporary artifact is only meaningful while its file reference
         // exists. Drop the ownership marker together with the omitted file.
-        mapped.removeWhere((key, child) =>
-            key == 'temporaryArtifact' &&
-            child is Map &&
-            !child.containsKey('reference'));
+        mapped.removeWhere(
+          (key, child) =>
+              key == 'temporaryArtifact' &&
+              child is Map &&
+              !child.containsKey('reference'),
+        );
       }
       return mapped;
     }
@@ -2194,8 +2250,8 @@ class BackupService {
         final data = isWebStore
             ? await WebFileStore.read(relativePath)
             : file != null && await file.exists()
-                ? await file.readAsBytes()
-                : null;
+            ? await file.readAsBytes()
+            : null;
         if (data == null) continue;
         final decoded = jsonDecode(utf8.decode(data));
         final restored = _mapPortableTaskPaths(
@@ -2343,8 +2399,8 @@ class BackupService {
     final archive = Archive();
     final browserCookieSnapshot =
         selection.browserCookies && !kIsWeb && !WebFileStore.isTestMode
-            ? await BrowserCookieService.snapshotCookiesForBackup()
-            : null;
+        ? await BrowserCookieService.snapshotCookiesForBackup()
+        : null;
     final ankiDbPath = await _findAnkiDatabasePath(selection);
 
     // 1. manifest.json（始终包含）
@@ -2765,6 +2821,11 @@ class BackupService {
     void Function(double progress)? onProgress,
     BackupSelection selection = BackupSelection.all,
     bool skipPostRestoreMigration = false,
+    LlmCredentialStore? credentialStore,
+    Future<void> Function()? afterCredentialStagingForTest,
+    Future<void> Function()? afterLlmAccountMigrationForTesting,
+    LlmCredentialTransactionLease? credentialTransactionLease,
+    bool skipLlmAccountMigration = false,
     bool skipMissingCategories = false,
     bool skipRollbackSnapshot = false,
     bool skipAnkiMigrationMarkerInvalidation = false,
@@ -2826,10 +2887,10 @@ class BackupService {
     );
     final deferredTaskFlowExecutionIds =
         await _taskFlowExecutionIdsToCleanupAfterRestore(
-      restoreSelection,
-      metadata.taskFilesToReplace,
-      skipRollbackSnapshot: skipRollbackSnapshot,
-    );
+          restoreSelection,
+          metadata.taskFilesToReplace,
+          skipRollbackSnapshot: skipRollbackSnapshot,
+        );
     await _validateAttachmentRestoreTargets(
       restoreSelection,
       archive.files.map((file) => file.name),
@@ -2862,28 +2923,72 @@ class BackupService {
     final stagedEntries =
         <({String subDir, String fileName, Uint8List bytes})>[];
     for (final entry in fileMap.entries) {
-      await _restoreArchiveEntry(
-        entry.key,
-        restoreSelection,
-        (subDir, fileName) async {
-          stagedEntries.add((
-            subDir: subDir,
-            fileName: fileName,
-            bytes: entry.value,
-          ));
-        },
-        deferAnkiMigrationMarkerInvalidation: true,
-      );
+      await _restoreArchiveEntry(entry.key, restoreSelection, (
+        subDir,
+        fileName,
+      ) async {
+        stagedEntries.add((
+          subDir: subDir,
+          fileName: fileName,
+          bytes: entry.value,
+        ));
+      }, deferAnkiMigrationMarkerInvalidation: true);
     }
+
+    final providerEntriesJson = skipLlmAccountMigration
+        ? null
+        : _providerEntriesInRestoredSettings(metadata, restoreSelection);
+    final restoreCredentialStore =
+        credentialStore ??
+        (providerEntriesJson == null ? null : PlatformLlmCredentialStore());
+    final credentialPreflight = providerEntriesJson == null
+        ? null
+        : await _snapshotRestoredCredentialRefs(
+            providerEntriesJson: providerEntriesJson,
+            credentialStore: restoreCredentialStore!,
+            useStartupPreferenceAdapter: false,
+            initialPreferences: _restoredLlmPreferenceSeed(metadata),
+          );
 
     final rollbackBytes = skipRollbackSnapshot
         ? null
         : await _buildBackupBytes(selection: restoreSelection);
     final webStoreJournal =
         skipRollbackSnapshot || !(kIsWeb || WebFileStore.isTestMode)
-            ? null
-            : await _snapshotSelectedWebStoreFiles(restoreSelection);
+        ? null
+        : await _snapshotSelectedWebStoreFiles(restoreSelection);
+    final acquiredCredentialLease =
+        credentialTransactionLease == null && providerEntriesJson != null
+        ? await LlmAccountMigrationService.acquireCredentialTransaction()
+        : null;
+    final restoreCredentialLease =
+        credentialTransactionLease ?? acquiredCredentialLease;
+    Map<String, String?>? credentialRollbackSnapshot;
     try {
+      if (providerEntriesJson != null) {
+        await _verifyRestoredCredentialRefs(
+          snapshot: credentialPreflight,
+          credentialStore: restoreCredentialStore!,
+        );
+        credentialRollbackSnapshot =
+            await _snapshotRestoredCredentialsForRollback(
+              providerEntriesJson: providerEntriesJson,
+              credentialStore: restoreCredentialStore,
+              useStartupPreferenceAdapter: false,
+              initialPreferences: _restoredLlmPreferenceSeed(metadata),
+            );
+      }
+      if (providerEntriesJson != null) {
+        await _migrateRestoredProviderEntries(
+          metadata: metadata,
+          providerEntriesJson: providerEntriesJson,
+          credentialStore: restoreCredentialStore!,
+          transactionLease: restoreCredentialLease!,
+          useStartupPreferenceAdapter: false,
+          afterCredentialStagingForTest: afterCredentialStagingForTest,
+        );
+        await afterLlmAccountMigrationForTesting?.call();
+      }
       // 先清除本次确实要恢复的数据类别。手动导入会先将备份中不存在的类别
       // 从 restoreSelection 排除，避免空备份内容清掉当前数据。
       await _prepareSelectedFilesForRestore(
@@ -2904,9 +3009,11 @@ class BackupService {
       debugPrint(
         '[BackupService] _restoreFromBytes: restoring binary files (selection: ${restoreSelection.selectedLabels})',
       );
-      for (var restoreIndex = 0;
-          restoreIndex < stagedEntries.length;
-          restoreIndex++) {
+      for (
+        var restoreIndex = 0;
+        restoreIndex < stagedEntries.length;
+        restoreIndex++
+      ) {
         final entry = stagedEntries[restoreIndex];
         beforeRestoreBinaryPublishForTesting?.call(restoreIndex);
         await writeBackupFile(entry.subDir, entry.fileName, entry.bytes);
@@ -2923,15 +3030,16 @@ class BackupService {
           !skipPostRestoreMigration && !_isBackupFlutterTest;
       final restoredPartVersions =
           await DataMigrationService.mergeRestoredPartVersions(
-        backupVersions: metadata.dataPartVersions,
-        restoredParts: restoredPartIds,
-        deferCommit: deferVersionCommit,
-      );
+            backupVersions: metadata.dataPartVersions,
+            restoredParts: restoredPartIds,
+            deferCommit: deferVersionCommit,
+          );
       if (!skipPostRestoreMigration && restoredPartIds.isNotEmpty) {
         await DataMigrationService.migrateDataFormatIfNeeded(
           onlyParts: restoredPartIds,
-          restoredPartVersions:
-              deferVersionCommit ? restoredPartVersions : null,
+          restoredPartVersions: deferVersionCommit
+              ? restoredPartVersions
+              : null,
           validateRestoredDataBeforeVersionCommit: deferVersionCommit,
         );
       }
@@ -2956,28 +3064,47 @@ class BackupService {
         Object? rollbackError;
         StackTrace? rollbackStackTrace;
         try {
-          try {
-            await _restoreFromBytes(
-              rollbackBytes,
-              selection: restoreSelection,
-              skipPostRestoreMigration: true,
-              skipMissingCategories: true,
-              skipRollbackSnapshot: true,
-              skipAnkiMigrationMarkerInvalidation: true,
-              replaceBrowserCookiesExactly: true,
+          await _restoreFromBytes(
+            rollbackBytes,
+            selection: restoreSelection,
+            skipPostRestoreMigration: true,
+            credentialStore: restoreCredentialStore,
+            credentialTransactionLease: restoreCredentialLease,
+            skipLlmAccountMigration: true,
+            skipMissingCategories: true,
+            skipRollbackSnapshot: true,
+            skipAnkiMigrationMarkerInvalidation: true,
+            replaceBrowserCookiesExactly: true,
+          );
+        } catch (error, stackTrace) {
+          rollbackError = error;
+          rollbackStackTrace = stackTrace;
+        }
+        try {
+          await _restoreCredentialSnapshot(
+            snapshot: credentialRollbackSnapshot,
+            credentialStore: restoreCredentialStore,
+            preserveNewValues:
+                restoreError is _RestoredLlmPreferenceRollbackException,
+          );
+          if (restoreError is _RestoredLlmPreferenceRollbackException) {
+            await _removeRestoredProviderEntries(
+              useStartupPreferenceAdapter: false,
             );
-          } catch (error, stackTrace) {
-            rollbackError = error;
-            rollbackStackTrace = stackTrace;
           }
+        } catch (error, stackTrace) {
+          rollbackError ??= error;
+          rollbackStackTrace ??= stackTrace;
+        }
+        try {
           if (webStoreJournal != null) {
-            try {
-              await _replayWebStoreRollbackJournal(webStoreJournal);
-            } catch (error, stackTrace) {
-              rollbackError ??= error;
-              rollbackStackTrace ??= stackTrace;
-            }
+            await _replayWebStoreRollbackJournal(webStoreJournal);
           }
+        } catch (error, stackTrace) {
+          rollbackError ??= error;
+          rollbackStackTrace ??= stackTrace;
+        }
+        try {
           if (rollbackError != null) {
             debugPrint(
               '[BackupService] byte restore rollback failed: $rollbackError\n'
@@ -2992,10 +3119,10 @@ class BackupService {
         }
       }
       Error.throwWithStackTrace(restoreError, restoreStackTrace);
+    } finally {
+      acquiredCredentialLease?.release();
     }
-    if (await _deleteTaskFlowTemporaryArtifacts(
-      deferredTaskFlowExecutionIds,
-    )) {
+    if (await _deleteTaskFlowTemporaryArtifacts(deferredTaskFlowExecutionIds)) {
       throw _RestoreTemporaryArtifactCleanupException();
     }
     onProgress?.call(1.0);
@@ -3021,6 +3148,11 @@ class BackupService {
     void Function(double progress)? onProgress,
     BackupSelection selection = BackupSelection.all,
     bool skipPostRestoreMigration = false,
+    LlmCredentialStore? credentialStore,
+    LlmCredentialTransactionLease? credentialTransactionLease,
+    bool skipLlmAccountMigration = false,
+    Future<void> Function()? afterCredentialStagingForTest,
+    Future<void> Function()? afterLlmAccountMigrationForTesting,
     bool skipMissingCategories = false,
     bool trustEmptyLegacyTaskPayloads = false,
     bool useStartupPreferenceAdapter = false,
@@ -3070,6 +3202,20 @@ class BackupService {
         trustEmptyLegacyTaskPayloads: trustEmptyLegacyTaskPayloads,
       );
       final restoreSelection = metadata.restoreSelection;
+      final providerEntriesJson = skipLlmAccountMigration
+          ? null
+          : _providerEntriesInRestoredSettings(metadata, restoreSelection);
+      final restoreCredentialStore =
+          credentialStore ??
+          (providerEntriesJson == null ? null : PlatformLlmCredentialStore());
+      final credentialPreflight = providerEntriesJson == null
+          ? null
+          : await _snapshotRestoredCredentialRefs(
+              providerEntriesJson: providerEntriesJson,
+              credentialStore: restoreCredentialStore!,
+              useStartupPreferenceAdapter: useStartupPreferenceAdapter,
+              initialPreferences: _restoredLlmPreferenceSeed(metadata),
+            );
       _validateZipEntryChecksumsBeforeRestore(reader, restoreSelection);
       if (!replaceBrowserCookiesExactly) {
         await _preflightBrowserCookieMerge(
@@ -3083,10 +3229,10 @@ class BackupService {
       );
       final deferredTaskFlowExecutionIds =
           await _taskFlowExecutionIdsToCleanupAfterRestore(
-        restoreSelection,
-        metadata.taskFilesToReplace,
-        skipRollbackSnapshot: skipRollbackSnapshot,
-      );
+            restoreSelection,
+            metadata.taskFilesToReplace,
+            skipRollbackSnapshot: skipRollbackSnapshot,
+          );
       await _validateAttachmentRestoreTargets(
         restoreSelection,
         reader.entries.map((entry) => entry.name),
@@ -3115,15 +3261,23 @@ class BackupService {
       // This keeps a late ZIP read/decompression/filesystem failure from
       // leaving a partially restored app state.
       final appDir =
-          WebFileStore.isTestMode ? null : await AppStorage.directory;
-      final stageParent =
-          appDir == null ? Directory.systemTemp : Directory(appDir);
+          WebFileStore.isTestMode && restoreAppDirectoryForTesting == null
+          ? null
+          : restoreAppDirectoryForTesting ?? await AppStorage.directory;
+      final stageParent = appDir == null
+          ? Directory.systemTemp
+          : Directory(appDir);
       final stagingDirectory = await stageParent.createTemp(
         '.stroom-restore-$pid-',
       );
       final stagedEntries = <({String subDir, String fileName, String path})>[];
       Directory? rollbackDirectory;
       var retainRollbackSnapshot = false;
+      var retainCredentialRollbackCleanupRecord = false;
+      LlmCredentialTransactionLease? acquiredCredentialLease;
+      LlmCredentialTransactionLease? restoreCredentialLease;
+      Map<String, String?>? credentialRollbackSnapshot;
+      String? persistedCredentialRollbackId;
       try {
         debugPrint(
           '[BackupService] _restoreFromZipFile: staging binary files '
@@ -3160,45 +3314,94 @@ class BackupService {
         // Keep a streaming snapshot of the selected pre-restore state. If a
         // staged file cannot be published, the restore can roll back files,
         // manifest records, and selected preferences together.
+        acquiredCredentialLease =
+            credentialTransactionLease == null && providerEntriesJson != null
+            ? await LlmAccountMigrationService.acquireCredentialTransaction()
+            : null;
+        restoreCredentialLease =
+            credentialTransactionLease ?? acquiredCredentialLease;
+        if (providerEntriesJson != null) {
+          await _verifyRestoredCredentialRefs(
+            snapshot: credentialPreflight,
+            credentialStore: restoreCredentialStore!,
+          );
+          credentialRollbackSnapshot =
+              await _snapshotRestoredCredentialsForRollback(
+                providerEntriesJson: providerEntriesJson,
+                credentialStore: restoreCredentialStore,
+                useStartupPreferenceAdapter: useStartupPreferenceAdapter,
+                initialPreferences: _restoredLlmPreferenceSeed(metadata),
+              );
+        }
         String? rollbackArchivePath;
         File? rollbackMarker;
         if (!skipRollbackSnapshot) {
-          final rollbackParent =
-              appDir == null ? Directory.systemTemp : Directory(appDir);
+          final rollbackParent = appDir == null
+              ? Directory.systemTemp
+              : Directory(appDir);
           rollbackDirectory = await rollbackParent.createTemp(
             '$_restoreRollbackDirectoryPrefix$pid-',
           );
-          rollbackArchivePath =
-              p.join(rollbackDirectory.path, 'pre-restore.zip');
+          rollbackArchivePath = p.join(
+            rollbackDirectory.path,
+            'pre-restore.zip',
+          );
           await _createBackup(
             outputPath: rollbackArchivePath,
             selection: restoreSelection,
             useStartupPreferenceAdapter: useStartupPreferenceAdapter,
             skipMissingSelectedFiles: true,
           );
+          if (appDir != null && credentialRollbackSnapshot != null) {
+            persistedCredentialRollbackId = _credentialRollbackIdForDirectory(
+              rollbackDirectory,
+            );
+            if (persistedCredentialRollbackId == null) {
+              throw StateError(
+                'Could not create a secure restore snapshot ID.',
+              );
+            }
+            await _persistCredentialRollbackSnapshot(
+              id: persistedCredentialRollbackId,
+              snapshot: credentialRollbackSnapshot,
+              credentialStore: restoreCredentialStore!,
+            );
+          }
           if (appDir != null) {
-            final snapshotState =
-                await _readSnapshotSelection(rollbackArchivePath);
+            final snapshotState = await _readSnapshotSelection(
+              rollbackArchivePath,
+            );
             rollbackMarker = File(
               p.join(rollbackDirectory.path, _restoreInProgressMarker),
             );
             final markerContents = jsonEncode({
-              'version': 2,
+              'version': persistedCredentialRollbackId == null ? 2 : 3,
               'useStartupPreferenceAdapter': useStartupPreferenceAdapter,
               'selection': _restoreSelectionMarkerFields(restoreSelection),
-              'snapshotSelection':
-                  _restoreSelectionMarkerFields(snapshotState.selection),
+              'snapshotSelection': _restoreSelectionMarkerFields(
+                snapshotState.selection,
+              ),
+              if (persistedCredentialRollbackId != null)
+                'credentialRollbackId': persistedCredentialRollbackId,
             });
             final temporaryMarker = File('${rollbackMarker.path}.tmp');
-            await temporaryMarker.writeAsString(
-              markerContents,
-              flush: true,
-            );
+            await temporaryMarker.writeAsString(markerContents, flush: true);
             await temporaryMarker.rename(rollbackMarker.path);
           }
         }
 
         try {
+          if (providerEntriesJson != null) {
+            await _migrateRestoredProviderEntries(
+              metadata: metadata,
+              providerEntriesJson: providerEntriesJson,
+              credentialStore: restoreCredentialStore!,
+              transactionLease: restoreCredentialLease!,
+              useStartupPreferenceAdapter: useStartupPreferenceAdapter,
+              afterCredentialStagingForTest: afterCredentialStagingForTest,
+            );
+            await afterLlmAccountMigrationForTesting?.call();
+          }
           // 勾选即清空：先清除选中类别的现有文件（语义与内存版一致）。
           await _prepareSelectedFilesForRestore(
             restoreSelection,
@@ -3256,15 +3459,16 @@ class BackupService {
               !skipPostRestoreMigration && !_isBackupFlutterTest;
           final restoredPartVersions =
               await DataMigrationService.mergeRestoredPartVersions(
-            backupVersions: metadata.dataPartVersions,
-            restoredParts: restoredPartIds,
-            deferCommit: deferVersionCommit,
-          );
+                backupVersions: metadata.dataPartVersions,
+                restoredParts: restoredPartIds,
+                deferCommit: deferVersionCommit,
+              );
           if (!skipPostRestoreMigration && restoredPartIds.isNotEmpty) {
             await DataMigrationService.migrateDataFormatIfNeeded(
               onlyParts: restoredPartIds,
-              restoredPartVersions:
-                  deferVersionCommit ? restoredPartVersions : null,
+              restoredPartVersions: deferVersionCommit
+                  ? restoredPartVersions
+                  : null,
               validateRestoredDataBeforeVersionCommit: deferVersionCommit,
             );
           }
@@ -3295,38 +3499,100 @@ class BackupService {
           if (rollbackMarker != null && await rollbackMarker.exists()) {
             await rollbackMarker.delete();
           }
+          if (persistedCredentialRollbackId != null) {
+            try {
+              await _deletePersistedCredentialRollbackSnapshot(
+                id: persistedCredentialRollbackId!,
+                credentialStore: restoreCredentialStore!,
+              );
+            } catch (_) {
+              debugPrint('Secure restore rollback snapshot cleanup deferred.');
+              retainCredentialRollbackCleanupRecord = true;
+            }
+          }
           onProgress?.call(1.0);
           return metadata.skippedLabels;
         } catch (restoreError, restoreStackTrace) {
           if (skipRollbackSnapshot) {
             Error.throwWithStackTrace(restoreError, restoreStackTrace);
           }
+          if (skipRestoreRollbackForTesting) {
+            retainRollbackSnapshot = true;
+            Error.throwWithStackTrace(restoreError, restoreStackTrace);
+          }
           if (restoreError is _RestoreTemporaryArtifactCleanupException) {
             if (rollbackMarker != null && await rollbackMarker.exists()) {
               await rollbackMarker.delete();
+            }
+            if (persistedCredentialRollbackId != null) {
+              try {
+                await _deletePersistedCredentialRollbackSnapshot(
+                  id: persistedCredentialRollbackId!,
+                  credentialStore: restoreCredentialStore!,
+                );
+              } catch (_) {
+                debugPrint(
+                  'Secure restore rollback snapshot cleanup deferred.',
+                );
+              }
             }
             Error.throwWithStackTrace(restoreError, restoreStackTrace);
           }
           Object? rollbackError;
           StackTrace? rollbackStackTrace;
+          var rollbackArchiveRestored = false;
           try {
             await _restoreFromZipFile(
               rollbackArchivePath!,
               selection: restoreSelection,
               skipPostRestoreMigration: true,
+              credentialStore: restoreCredentialStore,
+              credentialTransactionLease: restoreCredentialLease,
+              skipLlmAccountMigration: true,
               useStartupPreferenceAdapter: useStartupPreferenceAdapter,
               skipAnkiMigrationMarkerInvalidation: true,
               skipAnkiSyncIndexClear: true,
               skipRollbackSnapshot: true,
               replaceBrowserCookiesExactly: true,
             );
-            if (rollbackMarker != null && await rollbackMarker.exists()) {
-              await rollbackMarker.delete();
-            }
+            rollbackArchiveRestored = true;
           } catch (error, stackTrace) {
             rollbackError = error;
             rollbackStackTrace = stackTrace;
             retainRollbackSnapshot = true;
+          }
+          try {
+            await _restoreCredentialSnapshot(
+              snapshot: credentialRollbackSnapshot,
+              credentialStore: restoreCredentialStore,
+              preserveNewValues:
+                  restoreError is _RestoredLlmPreferenceRollbackException,
+            );
+            if (restoreError is _RestoredLlmPreferenceRollbackException) {
+              await _removeRestoredProviderEntries(
+                useStartupPreferenceAdapter: useStartupPreferenceAdapter,
+              );
+            }
+            if (rollbackArchiveRestored &&
+                !retainRollbackSnapshot &&
+                rollbackMarker != null &&
+                await rollbackMarker.exists()) {
+              await rollbackMarker.delete();
+            }
+            if (rollbackArchiveRestored &&
+                !retainRollbackSnapshot &&
+                persistedCredentialRollbackId != null) {
+              await _deletePersistedCredentialRollbackSnapshot(
+                id: persistedCredentialRollbackId!,
+                credentialStore: restoreCredentialStore!,
+              );
+            }
+          } catch (error, stackTrace) {
+            rollbackError ??= error;
+            rollbackStackTrace ??= stackTrace;
+            retainRollbackSnapshot = true;
+          }
+          if (retainRollbackSnapshot) {
             debugPrint(
               '[BackupService] restore rollback failed; snapshot retained at '
               '${rollbackDirectory!.path}: $rollbackError\n'
@@ -3344,6 +3610,7 @@ class BackupService {
           Error.throwWithStackTrace(restoreError, restoreStackTrace);
         }
       } finally {
+        acquiredCredentialLease?.release();
         try {
           if (await stagingDirectory.exists()) {
             await stagingDirectory.delete(recursive: true);
@@ -3355,15 +3622,28 @@ class BackupService {
           );
         }
         if (!retainRollbackSnapshot && rollbackDirectory != null) {
-          try {
-            if (await rollbackDirectory.exists()) {
-              await rollbackDirectory.delete(recursive: true);
+          if (persistedCredentialRollbackId != null) {
+            try {
+              await _deletePersistedCredentialRollbackSnapshot(
+                id: persistedCredentialRollbackId!,
+                credentialStore: restoreCredentialStore!,
+              );
+            } catch (_) {
+              debugPrint('Secure restore rollback snapshot cleanup deferred.');
+              retainCredentialRollbackCleanupRecord = true;
             }
-          } catch (cleanupError) {
-            debugPrint(
-              '[BackupService] failed to remove restore rollback snapshot '
-              '${rollbackDirectory.path}: $cleanupError',
-            );
+          }
+          if (!retainCredentialRollbackCleanupRecord) {
+            try {
+              if (await rollbackDirectory.exists()) {
+                await rollbackDirectory.delete(recursive: true);
+              }
+            } catch (cleanupError) {
+              debugPrint(
+                '[BackupService] failed to remove restore rollback snapshot '
+                '${rollbackDirectory.path}: $cleanupError',
+              );
+            }
           }
         }
       }
@@ -3417,13 +3697,14 @@ class BackupService {
 
     // 数据库清单（stroom_manifest.json，兼容旧路径 database/manifest_data.json）
     Map<String, dynamic>? dbData;
-    final needsMediaManifest = selection.pictures ||
+    final needsMediaManifest =
+        selection.pictures ||
         selection.audio ||
         selection.videos ||
         selection.texts;
     final dbJson = needsMediaManifest
         ? readFile('stroom_manifest.json') ??
-            readFile('database/manifest_data.json')
+              readFile('database/manifest_data.json')
         : null;
     if (dbJson != null) {
       try {
@@ -3524,7 +3805,8 @@ class BackupService {
             }
 
             final hash = columns['hash'] as String;
-            final format = columns['format'] as String? ??
+            final format =
+                columns['format'] as String? ??
                 switch (field) {
                   'image_records' => 'jpg',
                   'video_records' => 'mp4',
@@ -3535,9 +3817,9 @@ class BackupService {
               'text_records' =>
                 '$hash.${format == 'srt' || format == 'vtt' ? format : 'txt'}',
               'audio_records' => AudioRecord.storageFileNameFor(
-                  hash: hash,
-                  format: format,
-                ),
+                hash: hash,
+                format: format,
+              ),
               _ => '$hash.$format',
             };
             if (!isSafeStorageComponent(storageName) ||
@@ -3686,7 +3968,8 @@ class BackupService {
             dbData: dbData,
             chatPrefs: isV1Format ? v1Prefs : chatPrefs,
             requireMediaFiles: selection.includeMediaFiles,
-            requireAttachmentFiles: selection.chatRecordsAndAttachments &&
+            requireAttachmentFiles:
+                selection.chatRecordsAndAttachments &&
                 selection.includeMediaFiles,
             readFile: readFile,
             requireTaskAttachments:
@@ -3701,13 +3984,15 @@ class BackupService {
             chatPrefs: chatPrefs,
             settingsPrefs: settingsPrefs,
             isV1: isV1Format,
-            hasTaskData: skipMissingCategories &&
+            hasTaskData:
+                skipMissingCategories &&
                 selection.tasks &&
                 (trustEmptyLegacyTaskPayloads
                     ? _hasTaskPayloadFile(archiveEntries)
                     : _hasNonEmptyTaskPayload(readFile)),
             requireMediaFiles: selection.includeMediaFiles,
-            requireAttachmentFiles: selection.chatRecordsAndAttachments &&
+            requireAttachmentFiles:
+                selection.chatRecordsAndAttachments &&
                 selection.includeMediaFiles,
             readFile: readFile,
             requireTaskAttachments:
@@ -3724,8 +4009,7 @@ class BackupService {
         );
       }
       final unavailableDeclaredCategories =
-          _intersectSelections(selection, declaredSelection)
-              .selectedLabels
+          _intersectSelections(selection, declaredSelection).selectedLabels
               .where(
                 (label) => !availableSelection.selectedLabels.contains(label),
               )
@@ -3739,10 +4023,10 @@ class BackupService {
     }
     final skippedLabels = skipMissingCategories
         ? selection.selectedLabels
-            .where(
-              (label) => !availableSelection.selectedLabels.contains(label),
-            )
-            .toList()
+              .where(
+                (label) => !availableSelection.selectedLabels.contains(label),
+              )
+              .toList()
         : <String>[];
     final candidateRestoreSelection = skipMissingCategories
         ? _intersectSelections(selection, availableSelection)
@@ -3764,7 +4048,8 @@ class BackupService {
             category == DataParts.browserCookies) {
           continue;
         }
-        final taskPayloadComplete = category != DataParts.tasks ||
+        final taskPayloadComplete =
+            category != DataParts.tasks ||
             const [
               'synthesis/tasks.json',
               'catcatch/tasks.json',
@@ -3794,13 +4079,13 @@ class BackupService {
     // contain, preserving task state and task types added in newer versions.
     final taskFilesToReplace = restoreSelection.tasks
         ? completeFileInventories.contains(DataParts.tasks)
-            ? <String>{
-                ..._taskPayloadFiles
-                    .map(_canonicalTaskPayloadName)
-                    .whereType<String>(),
-                ..._taskStateArchiveFiles,
-              }
-            : _taskFilesPresentInArchive(archiveEntries)
+              ? <String>{
+                  ..._taskPayloadFiles
+                      .map(_canonicalTaskPayloadName)
+                      .whereType<String>(),
+                  ..._taskStateArchiveFiles,
+                }
+              : _taskFilesPresentInArchive(archiveEntries)
         : <String>{};
 
     if (restoreSelection.tasks) {
@@ -3809,7 +4094,8 @@ class BackupService {
 
     Uint8List? browserCookiesData;
     if (restoreSelection.browserCookies) {
-      browserCookiesData = readFile(_browserCookieArchivePath) ??
+      browserCookiesData =
+          readFile(_browserCookieArchivePath) ??
           readFile(_legacyBrowserCookieArchivePath);
       if (browserCookiesData != null) {
         try {
@@ -3839,10 +4125,10 @@ class BackupService {
     }
     final dataPartVersions =
         _parseBackupPartVersions(manifest['dataPartVersions']) ??
-            _parseBackupPartVersions(versionPrefs?['data_format_versions']) ??
-            DataMigrationService.partVersionsFromLegacyGlobal(
-              versionPrefs?['data_format_version'],
-            );
+        _parseBackupPartVersions(versionPrefs?['data_format_versions']) ??
+        DataMigrationService.partVersionsFromLegacyGlobal(
+          versionPrefs?['data_format_version'],
+        );
 
     for (final part in restoreSelection.selectedPartIds) {
       final backupVersion = dataPartVersions?[part];
@@ -3858,7 +4144,8 @@ class BackupService {
 
     return _RestoreMetadata(
       isV1: isV1Format,
-      restoreChatPreferences: declaredSelection?.chatRecordsAndAttachments ??
+      restoreChatPreferences:
+          declaredSelection?.chatRecordsAndAttachments ??
           (isV1Format
               ? v1Prefs?.keys.any(_isChatPrefKey) ?? false
               : chatPrefs != null),
@@ -3931,20 +4218,20 @@ class BackupService {
   static BackupSelection _intersectSelections(
     BackupSelection requested,
     BackupSelection available,
-  ) =>
-      BackupSelection(
-        chatRecordsAndAttachments: requested.chatRecordsAndAttachments &&
-            available.chatRecordsAndAttachments,
-        settings: requested.settings && available.settings,
-        pictures: requested.pictures && available.pictures,
-        audio: requested.audio && available.audio,
-        videos: requested.videos && available.videos,
-        texts: requested.texts && available.texts,
-        tasks: requested.tasks && available.tasks,
-        ankiData: requested.ankiData && available.ankiData,
-        browserCookies: requested.browserCookies && available.browserCookies,
-        includeMediaFiles: requested.includeMediaFiles,
-      );
+  ) => BackupSelection(
+    chatRecordsAndAttachments:
+        requested.chatRecordsAndAttachments &&
+        available.chatRecordsAndAttachments,
+    settings: requested.settings && available.settings,
+    pictures: requested.pictures && available.pictures,
+    audio: requested.audio && available.audio,
+    videos: requested.videos && available.videos,
+    texts: requested.texts && available.texts,
+    tasks: requested.tasks && available.tasks,
+    ankiData: requested.ankiData && available.ankiData,
+    browserCookies: requested.browserCookies && available.browserCookies,
+    includeMediaFiles: requested.includeMediaFiles,
+  );
 
   static bool _isSafeRelativeArchivePath(String path) =>
       isSafeBackupArchivePath(path);
@@ -4099,7 +4386,8 @@ class BackupService {
 
     final hasManifest = dbData != null;
     return BackupSelection(
-      chatRecordsAndAttachments: declared.chatRecordsAndAttachments &&
+      chatRecordsAndAttachments:
+          declared.chatRecordsAndAttachments &&
           entries.contains('chat_data.json') &&
           _hasAllReferencedAttachmentFiles(
             chatPrefs: chatPrefs,
@@ -4115,7 +4403,8 @@ class BackupService {
                 requireMediaFiles: requireAttachmentFiles,
               )),
       settings: declared.settings && entries.contains('settings.json'),
-      pictures: declared.pictures &&
+      pictures:
+          declared.pictures &&
           hasManifest &&
           (!requireMediaFiles ||
               _hasAllMediaFiles(
@@ -4132,7 +4421,8 @@ class BackupService {
                     archiveEntrySizes: archiveEntrySizes,
                     requireMediaFiles: requireMediaFiles,
                   )),
-      audio: declared.audio &&
+      audio:
+          declared.audio &&
           hasManifest &&
           (!requireMediaFiles ||
               _hasAllMediaFiles(
@@ -4149,7 +4439,8 @@ class BackupService {
                     archiveEntrySizes: archiveEntrySizes,
                     requireMediaFiles: requireMediaFiles,
                   )),
-      videos: declared.videos &&
+      videos:
+          declared.videos &&
           hasManifest &&
           (!requireMediaFiles ||
               _hasAllMediaFiles(
@@ -4166,7 +4457,8 @@ class BackupService {
                     archiveEntrySizes: archiveEntrySizes,
                     requireMediaFiles: requireMediaFiles,
                   )),
-      texts: declared.texts &&
+      texts:
+          declared.texts &&
           hasManifest &&
           (!requireMediaFiles ||
               _hasAllMediaFiles(
@@ -4183,7 +4475,8 @@ class BackupService {
                     archiveEntrySizes: archiveEntrySizes,
                     requireMediaFiles: requireMediaFiles,
                   )),
-      tasks: !kIsWeb &&
+      tasks:
+          !kIsWeb &&
           declared.tasks &&
           const [
             'synthesis/tasks.json',
@@ -4204,7 +4497,8 @@ class BackupService {
                 readFile: readFile,
                 archiveEntries: entries,
               )),
-      ankiData: !kIsWeb &&
+      ankiData:
+          !kIsWeb &&
           declared.ankiData &&
           (entries.contains('anki/collection.anki2') ||
               entries.contains('collection.anki2')) &&
@@ -4216,7 +4510,8 @@ class BackupService {
                 archiveEntrySizes: archiveEntrySizes,
                 requireMediaFiles: requireMediaFiles,
               )),
-      browserCookies: declared.browserCookies &&
+      browserCookies:
+          declared.browserCookies &&
           !kIsWeb &&
           _hasBrowserCookieArchiveEntry(entries),
     );
@@ -4315,8 +4610,9 @@ class BackupService {
       if (value is! Map) return false;
       final reference = value['fileReference'];
       final artifact = value['temporaryArtifact'];
-      final artifactExecutionId =
-          artifact is Map ? artifact['executionId'] : null;
+      final artifactExecutionId = artifact is Map
+          ? artifact['executionId']
+          : null;
       final artifactBlockId = artifact is Map ? artifact['blockId'] : null;
       if (reference is! String ||
           artifact is! Map ||
@@ -4357,7 +4653,8 @@ class BackupService {
       if (value is String && value.startsWith(_portableAppDataPathPrefix)) {
         final relative = value.substring(_portableAppDataPathPrefix.length);
         final isTaskAttachment = relative.startsWith('attachments/');
-        final isCatCatchFile = relative.startsWith('catcatch/') &&
+        final isCatCatchFile =
+            relative.startsWith('catcatch/') &&
             _isCatCatchMediaPath(relative.substring('catcatch/'.length));
         final isTemporaryFlowArtifact = relative.startsWith(
           'task_flow_temporary/',
@@ -4367,7 +4664,7 @@ class BackupService {
         }
         final packagedPath = isTaskAttachment
             ? 'task_flow_attachments/'
-                '${relative.substring('attachments/'.length)}'
+                  '${relative.substring('attachments/'.length)}'
             : relative;
         if (!_isSafeRelativeArchivePath(relative) ||
             !entries.contains(packagedPath)) {
@@ -4380,24 +4677,27 @@ class BackupService {
           final steps = rawSteps.toList();
           for (var index = 0; index < steps.length; index++) {
             final step = steps[index];
-            final successor =
-                index + 1 < steps.length ? steps[index + 1] : null;
+            final successor = index + 1 < steps.length
+                ? steps[index + 1]
+                : null;
             final executionId = value['id'];
-            final cleanupStatus =
-                step is Map ? step['artifactCleanupStatus'] : null;
+            final cleanupStatus = step is Map
+                ? step['artifactCleanupStatus']
+                : null;
             final result = step is Map ? step['result'] : null;
             final snapshot = value['snapshot'];
             final snapshotFlow = snapshot is Map ? snapshot['flow'] : null;
-            final snapshotBlocks =
-                snapshotFlow is Map ? snapshotFlow['blocks'] : null;
+            final snapshotBlocks = snapshotFlow is Map
+                ? snapshotFlow['blocks']
+                : null;
             final snapshotBlock =
                 snapshotBlocks is List && index < snapshotBlocks.length
-                    ? snapshotBlocks[index]
-                    : null;
+                ? snapshotBlocks[index]
+                : null;
             final expectedBlockId =
                 snapshotBlock is Map && snapshotBlock['id'] is String
-                    ? snapshotBlock['id'] as String
-                    : '';
+                ? snapshotBlock['id'] as String
+                : '';
             final hasTemporaryArtifact =
                 result is Map && result.containsKey('temporaryArtifact');
             final hasValidTemporaryArtifact = hasPortableTemporaryFlowResult(
@@ -4405,7 +4705,8 @@ class BackupService {
               executionId: executionId is String ? executionId : '',
               expectedBlockId: expectedBlockId,
             );
-            final hasSuccessfulSuccessor = successor is Map &&
+            final hasSuccessfulSuccessor =
+                successor is Map &&
                 successor['outcome'] == 'succeeded' &&
                 hasPersistableFlowPayload(successor['result']);
             // Validate ownership even when the archive contains the referenced
@@ -4425,7 +4726,7 @@ class BackupService {
             }
             final cleanupCanSkip =
                 (cleanupStatus == 'pending' || cleanupStatus == 'cleaned') &&
-                    hasCleanupCheckpoint;
+                hasCleanupCheckpoint;
             // Deletion is idempotent and resume reconciles a pending cleanup
             // after its successor result was durably saved. A crash after the
             // file delete but before persisting `cleaned` can leave this ref
@@ -4567,9 +4868,11 @@ class BackupService {
       return hasNonEmptyList(dbData, foldersKey);
     }
 
-    final hasChatData = normalizedEntries.contains('chat_data.json') ||
+    final hasChatData =
+        normalizedEntries.contains('chat_data.json') ||
         (isV1 && hasV1Preference(_isChatPrefKey));
-    final chatAttachmentsPresent = _hasAllReferencedAttachmentFiles(
+    final chatAttachmentsPresent =
+        _hasAllReferencedAttachmentFiles(
           chatPrefs: isV1 ? v1Prefs : chatPrefs,
           archiveEntries: normalizedEntries,
           requireFiles: requireAttachmentFiles,
@@ -4585,7 +4888,8 @@ class BackupService {
 
     return BackupSelection(
       chatRecordsAndAttachments: hasChatData && chatAttachmentsPresent,
-      settings: hasSettingsPreference(settingsPrefs) ||
+      settings:
+          hasSettingsPreference(settingsPrefs) ||
           (isV1 &&
               hasV1Preference(
                 (key) =>
@@ -4593,7 +4897,8 @@ class BackupService {
                     key != _browserCookieRetentionKey &&
                     !DataMigrationService.isFormatMetadataKey(key),
               )),
-      pictures: hasMediaData(
+      pictures:
+          hasMediaData(
             'image_records',
             ManifestTables.imageFolders,
             'pictures',
@@ -4607,7 +4912,8 @@ class BackupService {
                 archiveEntrySizes: archiveEntrySizes,
                 requireMediaFiles: requireMediaFiles,
               )),
-      audio: (hasMediaData(
+      audio:
+          (hasMediaData(
                 'audio_records',
                 ManifestTables.audioFolders,
                 'tts_audio',
@@ -4622,7 +4928,8 @@ class BackupService {
                 archiveEntrySizes: archiveEntrySizes,
                 requireMediaFiles: requireMediaFiles,
               )),
-      videos: hasMediaData(
+      videos:
+          hasMediaData(
             'video_records',
             ManifestTables.videoFolders,
             'videos',
@@ -4636,7 +4943,8 @@ class BackupService {
                 archiveEntrySizes: archiveEntrySizes,
                 requireMediaFiles: requireMediaFiles,
               )),
-      texts: hasMediaData(
+      texts:
+          hasMediaData(
             'text_records',
             ManifestTables.textFolders,
             'texts',
@@ -4650,7 +4958,8 @@ class BackupService {
                 archiveEntrySizes: archiveEntrySizes,
                 requireMediaFiles: requireMediaFiles,
               )),
-      tasks: !kIsWeb &&
+      tasks:
+          !kIsWeb &&
           hasTaskData &&
           _hasCompleteFileInventory(
             manifest: manifest,
@@ -4664,7 +4973,8 @@ class BackupService {
                 readFile: readFile,
                 archiveEntries: normalizedEntries,
               )),
-      ankiData: !kIsWeb &&
+      ankiData:
+          !kIsWeb &&
           (normalizedEntries.contains('anki/collection.anki2') ||
               normalizedEntries.contains('collection.anki2')) &&
           (!requireMediaFiles ||
@@ -4787,20 +5097,21 @@ class BackupService {
   }
 
   static String? _canonicalTaskPayloadName(String name) {
-    var normalized =
-        name.startsWith('files/') ? name.substring('files/'.length) : name;
+    var normalized = name.startsWith('files/')
+        ? name.substring('files/'.length)
+        : name;
     if (normalized == 'tasks/synthesis_tasks.json') {
       normalized = 'synthesis/tasks.json';
     } else if (normalized == 'tasks/catcatch_tasks.json') {
       normalized = 'catcatch/tasks.json';
     }
     return const {
-      'synthesis/tasks.json',
-      'catcatch/tasks.json',
-      'background/tasks.json',
-      'task_flows/flows.json',
-      'task_flows/executions.json',
-    }.contains(normalized)
+          'synthesis/tasks.json',
+          'catcatch/tasks.json',
+          'background/tasks.json',
+          'task_flows/flows.json',
+          'task_flows/executions.json',
+        }.contains(normalized)
         ? normalized
         : null;
   }
@@ -4894,7 +5205,8 @@ class BackupService {
       'anki',
       'attachments',
     };
-    final appDirectory = restoreAppDirectoryForTesting ??
+    final appDirectory =
+        restoreAppDirectoryForTesting ??
         (kIsWeb || WebFileStore.isTestMode ? null : await AppStorage.directory);
     final nameRulesByDirectory = <String, (bool, bool)>{};
     final canonicalTargetDirectories = <String, String>{};
@@ -4913,8 +5225,8 @@ class BackupService {
       final targetDirectory = appDirectory == null
           ? p.posix.join(directory, p.posix.dirname(relativePath))
           : directory == 'anki'
-              ? p.join(appDirectory, p.posix.dirname(relativePath))
-              : p.join(appDirectory, directory, p.posix.dirname(relativePath));
+          ? p.join(appDirectory, p.posix.dirname(relativePath))
+          : p.join(appDirectory, directory, p.posix.dirname(relativePath));
       final bool caseInsensitive;
       final bool normalizationInsensitive;
       final override = restorePathsCaseInsensitiveForTesting;
@@ -4938,7 +5250,7 @@ class BackupService {
       final canonicalTargetDirectory = appDirectory == null
           ? targetDirectory
           : canonicalTargetDirectories[targetDirectory] ??=
-              await _canonicalRestoreTargetRoot(targetDirectory);
+                await _canonicalRestoreTargetRoot(targetDirectory);
       final targetPath = appDirectory == null
           ? '$directory/$relativePath'
           : p.join(canonicalTargetDirectory, p.posix.basename(relativePath));
@@ -4968,17 +5280,19 @@ class BackupService {
       );
       final windowsNameNormalization =
           restorePathsWindowsNameNormalizationInsensitiveForTesting == true ||
-              (restorePathsWindowsNameNormalizationInsensitiveForTesting ==
-                      null &&
-                  Platform.isWindows);
+          (restorePathsWindowsNameNormalizationInsensitiveForTesting == null &&
+              Platform.isWindows);
       if (caseInsensitive || windowsNameNormalization) {
-        final candidateHasExpansion = caseInsensitive &&
+        final candidateHasExpansion =
+            caseInsensitive &&
                 restorePathsCaseExpansionInsensitiveForTesting == true ||
             caseInsensitive && _hasExpandingCaseFold(candidate.destination);
-        final candidateHasWindowsNameNormalization = windowsNameNormalization &&
+        final candidateHasWindowsNameNormalization =
+            windowsNameNormalization &&
             _windowsNormalizedRestorePath(candidate.destination) !=
                 candidate.destination;
-        final possibleCandidates = candidateHasExpansion ||
+        final possibleCandidates =
+            candidateHasExpansion ||
                 candidateHasWindowsNameNormalization ||
                 windowsNameNormalization
             ? registeredCandidates
@@ -5002,13 +5316,13 @@ class BackupService {
           }
           final windowsOverrideMatches =
               restorePathsWindowsNameNormalizationInsensitiveForTesting ==
-                      true &&
-                  override != null &&
-                  _windowsNormalizedPathsOverlapForTesting(
-                    previous,
-                    candidate,
-                    caseInsensitive: override,
-                  );
+                  true &&
+              override != null &&
+              _windowsNormalizedPathsOverlapForTesting(
+                previous,
+                candidate,
+                caseInsensitive: override,
+              );
           if (restorePathsCaseExpansionInsensitiveForTesting == true &&
                   expandedPathsOverlap ||
               windowsOverrideMatches ||
@@ -5036,7 +5350,8 @@ class BackupService {
         () => <_RestoreCollisionCandidate>[],
       );
       if (matches.isNotEmpty) {
-        final sharedTaskAttachmentAlias = isAttachment &&
+        final sharedTaskAttachmentAlias =
+            isAttachment &&
             matches.length == 1 &&
             _isSafeSharedTaskAttachmentAlias(
               matches.single,
@@ -5160,7 +5475,8 @@ class BackupService {
     final destination = current.destination;
     final relativePath = destination.substring('attachments/'.length);
     final taskAlias = 'task_flow_attachments/$relativePath';
-    final isAliasPair = (previous.normalizedSourcePath == destination &&
+    final isAliasPair =
+        (previous.normalizedSourcePath == destination &&
             current.normalizedSourcePath == taskAlias) ||
         (current.normalizedSourcePath == destination &&
             previous.normalizedSourcePath == taskAlias);
@@ -5200,9 +5516,7 @@ class BackupService {
       final resolvedParent = await directory.resolveSymbolicLinks();
       return p.normalize(p.joinAll([resolvedParent, ...missingSegments]));
     } catch (error) {
-      throw DataManagementPreflightException(
-        '无法检查恢复目标目录是否指向相同位置，已取消导入：$error',
-      );
+      throw DataManagementPreflightException('无法检查恢复目标目录是否指向相同位置，已取消导入：$error');
     }
   }
 
@@ -5216,9 +5530,9 @@ class BackupService {
       _caseInsensitiveRestorePath(_windowsNormalizedRestorePath(path));
 
   static bool _hasExpandingCaseFold(String path) => path.runes.any((rune) {
-        if (rune == 0x0345) return false;
-        return String.fromCharCode(rune).toUpperCase().runes.length > 1;
-      });
+    if (rune == 0x0345) return false;
+    return String.fromCharCode(rune).toUpperCase().runes.length > 1;
+  });
 
   static bool _expandedPathsMayOverlap(
     _RestoreCollisionCandidate left,
@@ -5294,19 +5608,18 @@ class BackupService {
       if (leftOriginalPart == rightOriginalPart) {
         continue;
       }
-      final caseEquivalent = _caseInsensitiveRestorePath(leftPart) ==
+      final caseEquivalent =
+          _caseInsensitiveRestorePath(leftPart) ==
           _caseInsensitiveRestorePath(rightPart);
       final windowsNameNormalization =
           restorePathsWindowsNameNormalizationInsensitiveForTesting == true ||
-              (restorePathsWindowsNameNormalizationInsensitiveForTesting ==
-                      null &&
-                  Platform.isWindows);
-      final windowsNamesMatch = windowsNameNormalization &&
+          (restorePathsWindowsNameNormalizationInsensitiveForTesting == null &&
+              Platform.isWindows);
+      final windowsNamesMatch =
+          windowsNameNormalization &&
           _windowsNormalizedCaseInsensitiveRestorePath(leftPart) ==
               _windowsNormalizedCaseInsensitiveRestorePath(rightPart);
-      final parentDirectory = p.joinAll([
-        ...leftParts.take(i),
-      ]);
+      final parentDirectory = p.joinAll([...leftParts.take(i)]);
       if (caseEquivalent) {
         if (!await _restoreTargetNamesAreEquivalent(
           parentDirectory,
@@ -5455,8 +5768,9 @@ class BackupService {
     }
     if (archivedAttachmentKeys.isEmpty) return;
 
-    final appDirectory =
-        kIsWeb || WebFileStore.isTestMode ? null : await AppStorage.directory;
+    final appDirectory = kIsWeb || WebFileStore.isTestMode
+        ? null
+        : await AppStorage.directory;
 
     final protectedKeys = <String>{...taskFlowAttachmentKeysToPreserve};
     if (selection.tasks && !selection.chatRecordsAndAttachments) {
@@ -5486,14 +5800,15 @@ class BackupService {
           archivedAttachmentKeys[j],
         )) {
           final destination = archivedAttachmentKeys[i];
-          final taskAlias = 'task_flow_attachments/'
+          final taskAlias =
+              'task_flow_attachments/'
               '${destination.substring('attachments/'.length)}';
           final isSharedTaskAttachment =
               destination == archivedAttachmentKeys[j] &&
-                  ((normalizedSourcePaths[i] == destination &&
-                          normalizedSourcePaths[j] == taskAlias) ||
-                      (normalizedSourcePaths[j] == destination &&
-                          normalizedSourcePaths[i] == taskAlias));
+              ((normalizedSourcePaths[i] == destination &&
+                      normalizedSourcePaths[j] == taskAlias) ||
+                  (normalizedSourcePaths[j] == destination &&
+                      normalizedSourcePaths[i] == taskAlias));
           if (isSharedTaskAttachment) {
             final fingerprint = entryFingerprint(sourcePaths[i]);
             if (fingerprint != null &&
@@ -5572,12 +5887,14 @@ class BackupService {
       if (leftPart == rightPart) continue;
       final normalizationEquivalent =
           unorm.nfc(leftPart) == unorm.nfc(rightPart);
-      final caseEquivalent = _caseInsensitiveRestorePath(leftPart) ==
+      final caseEquivalent =
+          _caseInsensitiveRestorePath(leftPart) ==
           _caseInsensitiveRestorePath(rightPart);
       final expandedEquivalent =
           _expandedCaseInsensitiveRestorePath(leftPart) ==
-              _expandedCaseInsensitiveRestorePath(rightPart);
-      final windowsEquivalent = (Platform.isWindows ||
+          _expandedCaseInsensitiveRestorePath(rightPart);
+      final windowsEquivalent =
+          (Platform.isWindows ||
               restorePathsWindowsNameNormalizationInsensitiveForTesting ==
                   true) &&
           _windowsNormalizedCaseInsensitiveRestorePath(leftPart) ==
@@ -5659,10 +5976,9 @@ class BackupService {
       try {
         final existingCookies = replaceExisting
             ? const <Map<String, dynamic>>[]
-            : (await BrowserCookieService.getCookiesFromFileChecked())
-                .values
-                .expand((cookies) => cookies)
-                .toList();
+            : (await BrowserCookieService.getCookiesFromFileChecked()).values
+                  .expand((cookies) => cookies)
+                  .toList();
         final importedCookies = (jsonDecode(utf8.decode(cookieData)) as List)
             .cast<Map<String, dynamic>>();
         final cookieDataToWrite = replaceExisting
@@ -5700,22 +6016,21 @@ class BackupService {
   static Future<void> restoreBrowserCookiesSnapshotForTest(
     Uint8List cookieData, {
     bool replaceExisting = false,
-  }) =>
-      _restoreBrowserCookiesAfterDataRestore(
-        const BackupSelection(
-          chatRecordsAndAttachments: false,
-          settings: false,
-          pictures: false,
-          audio: false,
-          videos: false,
-          texts: false,
-          tasks: false,
-          ankiData: false,
-          browserCookies: true,
-        ),
-        cookieData,
-        replaceExisting: replaceExisting,
-      );
+  }) => _restoreBrowserCookiesAfterDataRestore(
+    const BackupSelection(
+      chatRecordsAndAttachments: false,
+      settings: false,
+      pictures: false,
+      audio: false,
+      videos: false,
+      texts: false,
+      tasks: false,
+      ankiData: false,
+      browserCookies: true,
+    ),
+    cookieData,
+    replaceExisting: replaceExisting,
+  );
 
   static Future<void> _rollbackCookiesAfterFailedRestore({
     required Uint8List? previousFileData,
@@ -5864,6 +6179,365 @@ class BackupService {
     }
   }
 
+  static String? _providerEntriesInRestoredSettings(
+    _RestoreMetadata metadata,
+    BackupSelection selection,
+  ) {
+    if (!selection.settings) return null;
+    final settings = metadata.isV1 ? metadata.v1Prefs : metadata.settingsPrefs;
+    final encoded = settings?['provider_entries'];
+    return encoded is String ? encoded : null;
+  }
+
+  static Future<Map<String, String?>?> _snapshotRestoredCredentialRefs({
+    required String? providerEntriesJson,
+    required LlmCredentialStore credentialStore,
+    required bool useStartupPreferenceAdapter,
+    required Map<String, String?> initialPreferences,
+  }) async {
+    if (providerEntriesJson == null) return null;
+    try {
+      final preferences = await _llmMigrationPreferences(
+        useStartupPreferenceAdapter: useStartupPreferenceAdapter,
+        initialValues: initialPreferences,
+      );
+      return await LlmAccountMigrationService(
+        preferences: preferences,
+        credentialStore: credentialStore,
+      ).snapshotKeylessCredentialReferences(providerEntriesJson);
+    } on LlmAccountMigrationException {
+      throw const BackupValidationException(
+        'Backup provider credentials could not be validated.',
+      );
+    } catch (_) {
+      throw const BackupValidationException(
+        'Backup provider credentials could not be validated.',
+      );
+    }
+  }
+
+  static Future<void> _verifyRestoredCredentialRefs({
+    required Map<String, String?>? snapshot,
+    required LlmCredentialStore credentialStore,
+  }) async {
+    if (snapshot == null) return;
+    try {
+      for (final entry in snapshot.entries) {
+        if (await credentialStore.read(entry.key) != entry.value) {
+          throw const BackupValidationException(
+            'Provider credentials changed while restore was waiting.',
+          );
+        }
+      }
+    } on BackupValidationException {
+      rethrow;
+    } catch (_) {
+      throw const BackupValidationException(
+        'Provider credentials could not be revalidated.',
+      );
+    }
+  }
+
+  static Future<Map<String, String?>?> _snapshotRestoredCredentialsForRollback({
+    required String? providerEntriesJson,
+    required LlmCredentialStore credentialStore,
+    required bool useStartupPreferenceAdapter,
+    required Map<String, String?> initialPreferences,
+  }) async {
+    if (providerEntriesJson == null) return null;
+    try {
+      final preferences = await _llmMigrationPreferences(
+        useStartupPreferenceAdapter: useStartupPreferenceAdapter,
+        initialValues: initialPreferences,
+      );
+      return await LlmAccountMigrationService(
+        preferences: preferences,
+        credentialStore: credentialStore,
+      ).snapshotCredentialReferencesForRestore(providerEntriesJson);
+    } catch (_) {
+      throw const BackupValidationException(
+        'Backup provider credentials could not be snapshotted.',
+      );
+    }
+  }
+
+  static Future<void> _restoreCredentialSnapshot({
+    required Map<String, String?>? snapshot,
+    required LlmCredentialStore? credentialStore,
+    bool preserveNewValues = false,
+  }) async {
+    if (snapshot == null || credentialStore == null) return;
+    try {
+      for (final entry in snapshot.entries) {
+        if (preserveNewValues && entry.value == null) continue;
+        if (await credentialStore.read(entry.key) == entry.value) continue;
+        if (entry.value == null) {
+          await credentialStore.delete(entry.key);
+          if (await credentialStore.read(entry.key) != null) {
+            throw StateError('Credential deletion could not be verified.');
+          }
+        } else {
+          await credentialStore.write(entry.key, entry.value!);
+          if (await credentialStore.read(entry.key) != entry.value) {
+            throw StateError('Credential restoration could not be verified.');
+          }
+        }
+      }
+    } catch (_) {
+      throw StateError('Restored credentials could not be safely rolled back.');
+    }
+  }
+
+  static String _credentialRollbackManifestKey(String id) =>
+      '$_credentialRollbackSecurePrefix$id.manifest';
+
+  static String _credentialRollbackValueKey(String id, String reference) =>
+      '$_credentialRollbackSecurePrefix$id.${sha256.convert(utf8.encode(reference))}';
+
+  static String? _credentialRollbackIdForDirectory(Directory directory) {
+    final basename = p.basename(directory.path);
+    if (!basename.startsWith(_restoreRollbackDirectoryPrefix)) return null;
+    final id = basename.substring(_restoreRollbackDirectoryPrefix.length);
+    return RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(id) ? id : null;
+  }
+
+  static Future<void> _persistCredentialRollbackSnapshot({
+    required String id,
+    required Map<String, String?> snapshot,
+    required LlmCredentialStore credentialStore,
+  }) async {
+    final manifest = jsonEncode({
+      'version': 1,
+      'items': [
+        for (final entry in snapshot.entries)
+          {'reference': entry.key, 'hasValue': entry.value != null},
+      ],
+    });
+    final valueKeys = [
+      for (final entry in snapshot.entries)
+        if (entry.value != null) _credentialRollbackValueKey(id, entry.key),
+    ];
+    try {
+      // The manifest comes first so startup can discard a partial snapshot if
+      // the process stops before the restore-in-progress marker is committed.
+      await credentialStore.write(_credentialRollbackManifestKey(id), manifest);
+      for (final entry in snapshot.entries) {
+        final value = entry.value;
+        if (value == null) continue;
+        await credentialStore.write(
+          _credentialRollbackValueKey(id, entry.key),
+          value,
+        );
+      }
+    } catch (_) {
+      var partialSnapshotRemoved = true;
+      for (final key in valueKeys) {
+        try {
+          await credentialStore.delete(key);
+          if (await credentialStore.read(key) != null) {
+            partialSnapshotRemoved = false;
+          }
+        } catch (_) {
+          partialSnapshotRemoved = false;
+        }
+      }
+      if (partialSnapshotRemoved) {
+        try {
+          final manifestKey = _credentialRollbackManifestKey(id);
+          await credentialStore.delete(manifestKey);
+          await credentialStore.read(manifestKey);
+        } catch (_) {
+          // The rollback directory remains discoverable for startup cleanup.
+        }
+      }
+      throw StateError(
+        'Secure credential rollback snapshot could not be saved.',
+      );
+    }
+  }
+
+  static Future<void> _restorePersistedCredentialRollbackSnapshot({
+    required String id,
+    required LlmCredentialStore credentialStore,
+  }) async {
+    final manifestJson = await credentialStore.read(
+      _credentialRollbackManifestKey(id),
+    );
+    if (manifestJson == null) {
+      throw StateError('Secure credential rollback snapshot is missing.');
+    }
+    final decoded = jsonDecode(manifestJson);
+    if (decoded is! Map ||
+        decoded['version'] != 1 ||
+        decoded['items'] is! List) {
+      throw const FormatException(
+        'Invalid secure credential rollback snapshot.',
+      );
+    }
+    for (final item in decoded['items'] as List) {
+      if (item is! Map ||
+          item['reference'] is! String ||
+          item['hasValue'] is! bool) {
+        throw const FormatException('Invalid secure credential rollback item.');
+      }
+      final reference = item['reference'] as String;
+      final hasValue = item['hasValue'] as bool;
+      if (!hasValue) {
+        await credentialStore.delete(reference);
+        if (await credentialStore.read(reference) != null) {
+          throw StateError('Credential deletion could not be verified.');
+        }
+        continue;
+      }
+      final previous = await credentialStore.read(
+        _credentialRollbackValueKey(id, reference),
+      );
+      if (previous == null) {
+        throw StateError('A secure credential rollback value is missing.');
+      }
+      await credentialStore.write(reference, previous);
+      if (await credentialStore.read(reference) != previous) {
+        throw StateError('Credential restoration could not be verified.');
+      }
+    }
+    await _deletePersistedCredentialRollbackSnapshot(
+      id: id,
+      credentialStore: credentialStore,
+    );
+  }
+
+  static Future<void> _deletePersistedCredentialRollbackSnapshot({
+    required String id,
+    required LlmCredentialStore credentialStore,
+  }) async {
+    final manifestJson = await credentialStore.read(
+      _credentialRollbackManifestKey(id),
+    );
+    if (manifestJson != null) {
+      final decoded = jsonDecode(manifestJson);
+      if (decoded is! Map || decoded['items'] is! List) {
+        throw const FormatException(
+          'Invalid secure credential rollback snapshot.',
+        );
+      }
+      for (final item in decoded['items'] as List) {
+        if (item is! Map || item['reference'] is! String) {
+          throw const FormatException(
+            'Invalid secure credential rollback item.',
+          );
+        }
+        final reference = item['reference'] as String;
+        final valueKey = _credentialRollbackValueKey(id, reference);
+        await credentialStore.delete(valueKey);
+        if (await credentialStore.read(valueKey) != null) {
+          throw StateError('Credential rollback value could not be deleted.');
+        }
+      }
+    }
+    final manifestKey = _credentialRollbackManifestKey(id);
+    await credentialStore.delete(manifestKey);
+    if (await credentialStore.read(manifestKey) != null) {
+      throw StateError('Credential rollback manifest could not be deleted.');
+    }
+  }
+
+  static Future<void> _removeRestoredProviderEntries({
+    required bool useStartupPreferenceAdapter,
+  }) async {
+    final preferences = await _llmMigrationPreferences(
+      useStartupPreferenceAdapter: useStartupPreferenceAdapter,
+    );
+    if (!await preferences.remove('provider_entries') ||
+        await preferences.getString('provider_entries') != null) {
+      throw StateError('Restored provider settings could not be cleared.');
+    }
+  }
+
+  static Future<void> _migrateRestoredProviderEntries({
+    required _RestoreMetadata metadata,
+    required String? providerEntriesJson,
+    required LlmCredentialStore credentialStore,
+    required LlmCredentialTransactionLease transactionLease,
+    required bool useStartupPreferenceAdapter,
+    Future<void> Function()? afterCredentialStagingForTest,
+  }) async {
+    if (providerEntriesJson == null || providerEntriesJson.isEmpty) return;
+    final preferences = await _llmMigrationPreferences(
+      useStartupPreferenceAdapter: useStartupPreferenceAdapter,
+      initialValues: _restoredLlmPreferenceSeed(metadata),
+    );
+    final expectedStoredProviderEntriesJson = await preferences.getString(
+      'provider_entries',
+    );
+    try {
+      await LlmAccountMigrationService(
+        preferences: preferences,
+        credentialStore: credentialStore,
+      ).migrate(
+        sourceProviderEntriesJson: providerEntriesJson,
+        expectedStoredProviderEntriesJson: expectedStoredProviderEntriesJson,
+        checkExpectedStoredProviderEntriesJson: true,
+        transactionLease: transactionLease,
+        afterCredentialStagingForTesting: afterCredentialStagingForTest,
+      );
+    } on LlmAccountMigrationException catch (error) {
+      if (error.preferenceRollbackFailure) {
+        await preferences.remove('provider_entries');
+        if (await preferences.getString('provider_entries') != null) {
+          throw StateError('Restored provider settings could not be cleared.');
+        }
+        throw _RestoredLlmPreferenceRollbackException();
+      }
+      if (error.preferenceWriteFailure) {
+        throw StateError('Could not persist restored provider settings.');
+      }
+      throw const BackupValidationException(
+        'Restored provider credentials could not be validated.',
+      );
+    }
+    final restoredSettings = metadata.isV1
+        ? metadata.v1Prefs
+        : metadata.settingsPrefs;
+    if (restoredSettings != null) {
+      for (final key in [
+        'provider_entries',
+        LlmAccountMigrationService.accountsPreferenceKey,
+        LlmAccountMigrationService.modelGroupsPreferenceKey,
+        LlmAccountMigrationService.migrationStateKey,
+      ]) {
+        final value = await preferences.getString(key);
+        if (value != null) restoredSettings[key] = value;
+      }
+    }
+  }
+
+  static Future<LlmAccountPreferences> _llmMigrationPreferences({
+    required bool useStartupPreferenceAdapter,
+    Map<String, String?> initialValues = const {},
+  }) async => _BackupLlmAccountPreferences(
+    startupPreferences: useStartupPreferenceAdapter
+        ? await StartupMigrationPreferences.load()
+        : null,
+    sharedPreferences: useStartupPreferenceAdapter
+        ? null
+        : await SharedPreferences.getInstance(),
+    initialValues: initialValues,
+  );
+
+  static Map<String, String?> _restoredLlmPreferenceSeed(
+    _RestoreMetadata metadata,
+  ) {
+    final settings = metadata.isV1 ? metadata.v1Prefs : metadata.settingsPrefs;
+    return {
+      for (final key in [
+        LlmAccountMigrationService.accountsPreferenceKey,
+        LlmAccountMigrationService.modelGroupsPreferenceKey,
+        LlmAccountMigrationService.migrationStateKey,
+      ])
+        key: settings?[key] is String ? settings![key] as String : null,
+    };
+  }
+
   /// 将归档条目 [rawKey] 恢复为应用数据文件（含旧格式路径重映射与
   /// selection 过滤）。返回是否实际处理了该条目。
   ///
@@ -5872,10 +6546,11 @@ class BackupService {
   ///
   /// [writeEntry] 负责把条目内容写出到 (subDir, fileName)。
   static Future<bool> _restoreArchiveEntry(
-      String rawKey,
-      BackupSelection selection,
-      Future<void> Function(String subDir, String fileName) writeEntry,
-      {bool deferAnkiMigrationMarkerInvalidation = false}) async {
+    String rawKey,
+    BackupSelection selection,
+    Future<void> Function(String subDir, String fileName) writeEntry, {
+    bool deferAnkiMigrationMarkerInvalidation = false,
+  }) async {
     var key = rawKey;
 
     // ZIP 归档可能包含显式目录条目；它们不是数据文件，不能作为类别
@@ -6092,47 +6767,48 @@ class BackupService {
   }) async {
     final imageRecords = selection.pictures
         ? (data['image_records'] as List<dynamic>?)
-                ?.cast<Map<String, dynamic>>() ??
-            <Map<String, dynamic>>[]
+                  ?.cast<Map<String, dynamic>>() ??
+              <Map<String, dynamic>>[]
         : <Map<String, dynamic>>[];
     final audioRecords = selection.audio
         ? (data['audio_records'] as List<dynamic>?)
-                ?.cast<Map<String, dynamic>>() ??
-            <Map<String, dynamic>>[]
+                  ?.cast<Map<String, dynamic>>() ??
+              <Map<String, dynamic>>[]
         : <Map<String, dynamic>>[];
     final videoRecords = selection.videos
         ? (data['video_records'] as List<dynamic>?)
-                ?.cast<Map<String, dynamic>>() ??
-            <Map<String, dynamic>>[]
+                  ?.cast<Map<String, dynamic>>() ??
+              <Map<String, dynamic>>[]
         : <Map<String, dynamic>>[];
     final textRecords = selection.texts
         ? (data['text_records'] as List<dynamic>?)
-                ?.cast<Map<String, dynamic>>() ??
-            <Map<String, dynamic>>[]
+                  ?.cast<Map<String, dynamic>>() ??
+              <Map<String, dynamic>>[]
         : <Map<String, dynamic>>[];
 
     // Per-type folders (v2+ backups)
     final textFolders = selection.texts
         ? (data[ManifestTables.textFolders] as List<dynamic>?)
-                ?.cast<String>() ??
-            <String>[]
+                  ?.cast<String>() ??
+              <String>[]
         : <String>[];
     final audioFolders = selection.audio
         ? (data[ManifestTables.audioFolders] as List<dynamic>?)
-                ?.cast<String>() ??
-            <String>[]
+                  ?.cast<String>() ??
+              <String>[]
         : <String>[];
     final imageFolders = selection.pictures
         ? (data[ManifestTables.imageFolders] as List<dynamic>?)
-                ?.cast<String>() ??
-            <String>[]
+                  ?.cast<String>() ??
+              <String>[]
         : <String>[];
     final videoFolders = selection.videos
         ? (data[ManifestTables.videoFolders] as List<dynamic>?)
-                ?.cast<String>() ??
-            <String>[]
+                  ?.cast<String>() ??
+              <String>[]
         : <String>[];
-    final usesLegacyFolders = (selection.texts && textFolders.isEmpty) ||
+    final usesLegacyFolders =
+        (selection.texts && textFolders.isEmpty) ||
         (selection.audio && audioFolders.isEmpty) ||
         (selection.pictures && imageFolders.isEmpty) ||
         (selection.videos && videoFolders.isEmpty);
@@ -6249,8 +6925,9 @@ class BackupService {
     }
 
     final keys = prefs?.getKeys() ?? await startupPrefs!.getKeys();
-    final keysToRemove =
-        keys.where((k) => _isKeyInSelection(k, selection)).toList();
+    final keysToRemove = keys
+        .where((k) => _isKeyInSelection(k, selection))
+        .toList();
     for (final key in keysToRemove) {
       if (prefs != null) {
         await prefs.remove(key);
@@ -6407,8 +7084,9 @@ class BackupService {
             BackupLocationManager.noBackupDirectorySelectedMessage) {
           displayPath = l10n.backupServiceNoBackupFolderSelected;
         }
-        savedLocation =
-            displayPath.isEmpty ? defaultName : '$displayPath/$defaultName';
+        savedLocation = displayPath.isEmpty
+            ? defaultName
+            : '$displayPath/$defaultName';
       } else {
         // 桌面：先选择保存位置，再流式写入，避免把整个备份留在内存中。
         final saveLocation = await getSaveLocation(
@@ -6483,7 +7161,8 @@ class BackupService {
         final errorText = e.toString();
         final noBackupFolderError =
             BackupLocationManager.noBackupDirectoryWriteErrorMessage;
-        final isMissingBackupFolderError = (e is Exception &&
+        final isMissingBackupFolderError =
+            (e is Exception &&
                 errorText == 'Exception: $noBackupFolderError') ||
             (e is PlatformException &&
                 e.message == 'Exception: $noBackupFolderError');
@@ -6493,11 +7172,13 @@ class BackupService {
         if (onError != null) {
           onError(errorDetail);
         } else {
-          unawaited(showBackupOperationErrorDialog(
-            context: context,
-            title: l10n.backupServiceExportFailed(''),
-            diagnostic: errorDetail,
-          ));
+          unawaited(
+            showBackupOperationErrorDialog(
+              context: context,
+              title: l10n.backupServiceExportFailed(''),
+              diagnostic: errorDetail,
+            ),
+          );
         }
       }
       return false;
@@ -6598,11 +7279,13 @@ class BackupService {
         if (onError != null) {
           onError(e);
         } else {
-          unawaited(showBackupOperationErrorDialog(
-            context: context,
-            title: l10n.backupServiceRestoreFailed(''),
-            diagnostic: e.toString(),
-          ));
+          unawaited(
+            showBackupOperationErrorDialog(
+              context: context,
+              title: l10n.backupServiceRestoreFailed(''),
+              diagnostic: e.toString(),
+            ),
+          );
         }
       }
       // 重新抛出：让调用方区分"恢复失败"与"用户取消"
@@ -6643,7 +7326,8 @@ class BackupService {
       selection,
     );
 
-    final guardsBrowserAction = selection.browserCookies &&
+    final guardsBrowserAction =
+        selection.browserCookies &&
         BrowserProfileService.currentPlatformName != null;
     if (guardsBrowserAction) BrowserProfileService.beginAction();
     try {
@@ -6671,11 +7355,11 @@ class BackupService {
     if (selection.browserCookies) {
       cookieDeleteFailed =
           await BrowserCookieService.runExclusiveRetentionOperation(() async {
-        await _clearLiveCookiesForSelectedData(selection);
-        final deleted = await _deleteFile('', 'browser_cookies.json');
-        await BrowserCookieService.clearBackupRestorePending();
-        return !deleted;
-      });
+            await _clearLiveCookiesForSelectedData(selection);
+            final deleted = await _deleteFile('', 'browser_cookies.json');
+            await BrowserCookieService.clearBackupRestorePending();
+            return !deleted;
+          });
     }
 
     // 1. SharedPreferences — 只删除选中类别的键
@@ -6692,8 +7376,9 @@ class BackupService {
         startupPrefs = null;
         keys = prefs.getKeys();
       }
-      final keysToRemove =
-          keys.where((key) => _isKeyInSelection(key, selection)).toList();
+      final keysToRemove = keys
+          .where((key) => _isKeyInSelection(key, selection))
+          .toList();
       for (final key in keysToRemove) {
         if (prefs != null) {
           await prefs.remove(key);
@@ -6885,8 +7570,9 @@ class BackupService {
     bool isWebStore,
   ) {
     final preservedKeys = <String>{};
-    final attachmentDir =
-        appDir == null ? null : p.normalize(p.join(appDir, 'attachments'));
+    final attachmentDir = appDir == null
+        ? null
+        : p.normalize(p.join(appDir, 'attachments'));
 
     void preserveReference(String reference) {
       final slashPath = reference.replaceAll('\\', '/');
@@ -7004,8 +7690,9 @@ class BackupService {
       final appDir = await AppStorage.directory;
       final attachmentDir = Directory(p.join(appDir, 'attachments'));
       if (!await attachmentDir.exists()) return true;
-      final comparablePreservedKeys =
-          preservedKeys.map(_comparableAttachmentPath).toSet();
+      final comparablePreservedKeys = preservedKeys
+          .map(_comparableAttachmentPath)
+          .toSet();
       await for (final entity in attachmentDir.list(
         recursive: true,
         followLinks: false,
@@ -7034,8 +7721,9 @@ class BackupService {
       if (raw == null) return <String>{};
       final decoded = jsonDecode(raw);
       if (decoded is! List) return null;
-      final appDir =
-          kIsWeb || WebFileStore.isTestMode ? null : await AppStorage.directory;
+      final appDir = kIsWeb || WebFileStore.isTestMode
+          ? null
+          : await AppStorage.directory;
       final keys = <String>{};
 
       String? canonicalKey(Object? value) {
@@ -7241,7 +7929,8 @@ class BackupService {
 
     // 任务文件
     if (selection.tasks) {
-      final taskFiles = taskFilesToReplace ??
+      final taskFiles =
+          taskFilesToReplace ??
           const {
             'synthesis/tasks.json',
             'catcatch/tasks.json',
@@ -7400,12 +8089,11 @@ class BackupService {
     void Function(double progress)? onProgress,
     bool Function()? isCancelled,
     BackupSelection selection = BackupSelection.all,
-  }) =>
-      _buildBackupBytes(
-        onProgress: onProgress,
-        isCancelled: isCancelled,
-        selection: selection,
-      );
+  }) => _buildBackupBytes(
+    onProgress: onProgress,
+    isCancelled: isCancelled,
+    selection: selection,
+  );
 
   /// 公开流式备份的同步构建核心供测试使用（大文件路径）。
   ///
@@ -7427,26 +8115,51 @@ class BackupService {
     Uint8List bytes, {
     void Function(double progress)? onProgress,
     BackupSelection selection = BackupSelection.all,
+    bool skipPostRestoreMigration = false,
+    LlmCredentialStore? credentialStore,
+    Future<void> Function()? afterCredentialStagingForTest,
+    Future<void> Function()? afterLlmAccountMigrationForTesting,
     bool skipMissingCategories = false,
   }) async {
     await _restoreFromBytes(
       bytes,
       onProgress: onProgress,
       selection: selection,
+      skipPostRestoreMigration: skipPostRestoreMigration,
+      credentialStore: credentialStore,
+      afterCredentialStagingForTest: afterCredentialStagingForTest,
+      afterLlmAccountMigrationForTesting: afterLlmAccountMigrationForTesting,
       skipMissingCategories: skipMissingCategories,
     );
   }
+
+  /// Exposes the streaming restore path to regression tests.
+  @visibleForTesting
+  static Future<List<String>> restoreFromZipFileForTest(
+    String zipPath, {
+    BackupSelection selection = BackupSelection.all,
+    bool skipPostRestoreMigration = false,
+    LlmCredentialStore? credentialStore,
+    Future<void> Function()? afterCredentialStagingForTest,
+    Future<void> Function()? afterLlmAccountMigrationForTesting,
+  }) => _restoreFromZipFile(
+    zipPath,
+    selection: selection,
+    skipPostRestoreMigration: skipPostRestoreMigration,
+    credentialStore: credentialStore,
+    afterCredentialStagingForTest: afterCredentialStagingForTest,
+    afterLlmAccountMigrationForTesting: afterLlmAccountMigrationForTesting,
+  );
 
   /// 公开 [_restoreDatabaseFromJson] 供测试使用。
   @visibleForTesting
   static Future<void> restoreDatabaseFromJsonForTest(
     String json, {
     BackupSelection selection = BackupSelection.all,
-  }) =>
-      _restoreDatabaseFromJson(
-        jsonDecode(json) as Map<String, dynamic>,
-        selection: selection,
-      );
+  }) => _restoreDatabaseFromJson(
+    jsonDecode(json) as Map<String, dynamic>,
+    selection: selection,
+  );
 }
 
 // ====================================================================
@@ -7457,17 +8170,16 @@ Map<String, String> _encodeBackupPreferenceGroups(
   Map<String, Object?> values,
   List<String> chatKeys,
   List<String> settingsKeys,
-) =>
-    {
-      'chat_data': jsonEncode({
-        for (final key in chatKeys)
-          if (values.containsKey(key)) key: values[key],
-      }),
-      'settings': jsonEncode({
-        for (final key in settingsKeys)
-          if (values.containsKey(key)) key: values[key],
-      }),
-    };
+) => {
+  'chat_data': jsonEncode({
+    for (final key in chatKeys)
+      if (values.containsKey(key)) key: values[key],
+  }),
+  'settings': jsonEncode({
+    for (final key in settingsKeys)
+      if (values.containsKey(key)) key: values[key],
+  }),
+};
 
 /// 备份计划：主 isolate 收集的数据与文件清单。
 ///
@@ -7604,9 +8316,9 @@ class _FileInputStream extends InputStream {
   int _pos = 0;
 
   _FileInputStream(String path)
-      : _file = File(path).openSync(),
-        _fileLength = File(path).lengthSync(),
-        super(byteOrder: ByteOrder.littleEndian);
+    : _file = File(path).openSync(),
+      _fileLength = File(path).lengthSync(),
+      super(byteOrder: ByteOrder.littleEndian);
 
   @override
   int get position => _pos;
@@ -7676,8 +8388,8 @@ class _FileOutputStream extends OutputStream {
   int _length = 0;
 
   _FileOutputStream(String path)
-      : _file = File(path).openSync(mode: FileMode.write),
-        super(byteOrder: ByteOrder.littleEndian);
+    : _file = File(path).openSync(mode: FileMode.write),
+      super(byteOrder: ByteOrder.littleEndian);
 
   @override
   int get length => _length;
@@ -7799,6 +8511,47 @@ bool _shouldRestoreDir(String dir, BackupSelection selection) {
 }
 
 /// 备份元数据校验结果（[_restoreFromBytes] / [_restoreFromZipFile] 共用）。
+class _BackupLlmAccountPreferences implements LlmAccountPreferences {
+  final StartupMigrationPreferences? startupPreferences;
+  final SharedPreferences? sharedPreferences;
+  final Map<String, String?> initialValues;
+  final Map<String, String?> _writes = {};
+
+  _BackupLlmAccountPreferences({
+    required this.startupPreferences,
+    required this.sharedPreferences,
+    required this.initialValues,
+  });
+
+  @override
+  Future<String?> getString(String key) async {
+    if (_writes.containsKey(key)) return _writes[key];
+    if (initialValues.containsKey(key)) return initialValues[key];
+    return startupPreferences != null
+        ? startupPreferences!.getString(key)
+        : sharedPreferences!.getString(key);
+  }
+
+  @override
+  Future<bool> setString(String key, String value) async {
+    final saved = startupPreferences != null
+        ? await startupPreferences!.setString(key, value)
+        : await sharedPreferences!.setString(key, value);
+    if (saved) _writes[key] = value;
+    return saved;
+  }
+
+  @override
+  Future<bool> remove(String key) async {
+    final removed = startupPreferences != null
+        ? await startupPreferences!.remove(key)
+        : await sharedPreferences!.remove(key);
+    if (removed) _writes[key] = null;
+    return removed;
+  }
+}
+
+/// 备份元数据校验结果（[_restoreFromBytes] / [_restoreFromZipFile] 共用）。
 class _RestoreMetadata {
   final bool isV1;
   final bool restoreChatPreferences;
@@ -7886,7 +8639,7 @@ class _ZipStreamReader {
   final Map<String, _ZipEntryInfo> _byName;
 
   _ZipStreamReader._fromFile(this._file, this._entries)
-      : _byName = {for (final e in _entries) e.name: e};
+    : _byName = {for (final e in _entries) e.name: e};
 
   /// 解析 [path] 指向的 ZIP 文件。结构损坏时抛 [FormatException]
   /// （由调用方包装为 [BackupValidationException]）。

@@ -872,7 +872,7 @@ void main() {
 
       await expectLater(
         notifier.removeMcpGroup(groupId),
-        throwsA(isA<ProviderEntriesRollbackException>()),
+        throwsA(isA<StateError>()),
       );
 
       expect(

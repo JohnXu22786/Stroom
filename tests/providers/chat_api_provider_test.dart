@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/providers/chat_api_provider.dart';
 import 'package:stroom/providers/locale_provider.dart';
+import 'package:stroom/providers/responses_stream_parser.dart';
 
 class _ResponseAdapter implements HttpClientAdapter {
   final String body;
@@ -46,66 +47,60 @@ Matcher _throwsContaining(String expected) => throwsA(isA<Exception>().having(
 
 void main() {
   group('OpenAI Responses direct provider', () {
-    test('legacy Chat Completions base URLs use the Responses endpoint', () {
-      for (final (baseUrl, expected) in [
-        (
-          'https://api.example.com/v1/chat/completions',
-          'https://api.example.com/v1/responses',
-        ),
-        (
-          'https://api.example.com/custom/path',
-          'https://api.example.com/custom/path/responses',
-        ),
-        (
-          'https://api.example.com/v1/responses',
-          'https://api.example.com/v1/responses',
-        ),
+    test('factory selects the configured Responses endpoint type', () {
+      for (final baseUrl in [
+        'https://api.example.com/v1/chat/completions',
+        'https://api.example.com/custom/path',
+        'https://api.example.com/v1/responses',
       ]) {
         final provider = createChatProviderFromConfig(
           providerName: 'Custom supplier',
           baseUrl: baseUrl,
           apiKey: 'test-key',
-          endpointType: 'openai.responses',
+          endpointType: 'responses',
         ) as OpenAICompatibleChatProvider;
 
-        expect(provider.requestUrlForTesting, expected);
+        expect(provider.endpointType, 'responses');
       }
     });
 
-    test('converts ChatService messages and tools to Responses input', () {
+    test('preserves prepared Responses input and tools', () {
       final provider = OpenAICompatibleChatProvider(
         baseUrl: 'https://api.example.com/v1/responses',
         apiKey: 'test-key',
-        apiProtocol: 'openai.responses',
+        endpointType: 'responses',
       );
 
       final body = provider.buildBody(
         const [
-          {'role': 'system', 'content': 'Be concise'},
-          {'role': 'user', 'content': 'hello'},
           {
-            'role': 'assistant',
-            'tool_calls': [
-              {
-                'id': 'call-1',
-                'type': 'function',
-                'function': {'name': 'lookup', 'arguments': '{"q":"x"}'},
-              },
+            'role': 'user',
+            'content': [
+              {'type': 'input_text', 'text': 'hello'},
             ],
           },
-          {'role': 'tool', 'tool_call_id': 'call-1', 'content': 'found'},
+          {
+            'type': 'function_call',
+            'call_id': 'call-1',
+            'name': 'lookup',
+            'arguments': '{"q":"x"}',
+          },
+          {
+            'type': 'function_call_output',
+            'call_id': 'call-1',
+            'output': 'found',
+          },
         ],
         model: 'gpt-test',
         maxTokens: 23,
         stream: true,
+        system: 'Be concise',
         tools: const [
           {
             'type': 'function',
-            'function': {
-              'name': 'lookup',
-              'description': 'Find an item',
-              'parameters': {'type': 'object'},
-            },
+            'name': 'lookup',
+            'description': 'Find an item',
+            'parameters': {'type': 'object'},
           },
         ],
       );
@@ -117,10 +112,9 @@ void main() {
       expect(body['messages'], isNull);
       expect(body['input'], [
         {
-          'type': 'message',
           'role': 'user',
           'content': [
-            {'type': 'input_text', 'text': 'hello'}
+            {'type': 'input_text', 'text': 'hello'},
           ],
         },
         {
@@ -145,11 +139,11 @@ void main() {
       ]);
     });
 
-    test('preserves PDF file parts when converting to Responses input', () {
+    test('preserves prepared PDF file parts in Responses input', () {
       final provider = OpenAICompatibleChatProvider(
         baseUrl: 'https://api.example.com/v1/responses',
         apiKey: 'test-key',
-        apiProtocol: 'openai.responses',
+        endpointType: 'responses',
       );
 
       final body = provider.buildBody([
@@ -170,14 +164,15 @@ void main() {
 
       expect(body['input'], [
         {
-          'type': 'message',
           'role': 'user',
           'content': [
-            {'type': 'input_text', 'text': 'Summarize this document.'},
+            {'type': 'text', 'text': 'Summarize this document.'},
             {
-              'type': 'input_file',
-              'filename': 'report.pdf',
-              'file_data': 'data:application/pdf;base64,cGRm',
+              'type': 'file',
+              'file': {
+                'filename': 'report.pdf',
+                'file_data': 'data:application/pdf;base64,cGRm',
+              },
             },
           ],
         },
@@ -185,23 +180,17 @@ void main() {
     });
 
     test('decodes Responses stream text, function calls, and usage', () {
-      final provider = OpenAICompatibleChatProvider(
-        baseUrl: 'https://api.example.com/v1/responses',
-        apiKey: 'test-key',
-        apiProtocol: 'openai.responses',
-      );
-      final calls = <String, Map<String, dynamic>>{};
+      final accumulator = ResponsesStreamAccumulator();
       expect(
-        provider
-            .parseResponsesEventForTesting(
+        processResponsesStreamData(
               {'type': 'response.output_text.delta', 'delta': 'hello'},
-              calls,
+              accumulator,
             )
             .single
             .text,
         'hello',
       );
-      provider.parseResponsesEventForTesting(
+      processResponsesStreamData(
         {
           'type': 'response.output_item.added',
           'item': {
@@ -211,30 +200,31 @@ void main() {
             'name': 'lookup',
             'arguments': '',
           },
+          'output_index': 0,
         },
-        calls,
+        accumulator,
       );
-      provider.parseResponsesEventForTesting(
+      processResponsesStreamData(
         {
           'type': 'response.function_call_arguments.delta',
-          'item_id': 'item-1',
+          'output_index': 0,
           'delta': '{"q":"x"}',
         },
-        calls,
+        accumulator,
       );
-      expect(calls['item-1']?['arguments'], '{"q":"x"}');
-      final usage = provider
-          .parseResponsesEventForTesting(
-            {
-              'type': 'response.completed',
-              'response': {
-                'usage': {'input_tokens': 2, 'output_tokens': 3},
-              },
-            },
-            calls,
-          )
-          .single
-          .usage;
+      expect(
+        buildResponsesToolCallEvent(accumulator)?.toolCalls?.single['function'],
+        {'name': 'lookup', 'arguments': '{"q":"x"}'},
+      );
+      final usage = processResponsesStreamData(
+        {
+          'type': 'response.completed',
+          'response': {
+            'usage': {'input_tokens': 2, 'output_tokens': 3},
+          },
+        },
+        accumulator,
+      ).single.usage;
       expect(usage, {'inputTokens': 2, 'outputTokens': 3});
     });
   });
