@@ -24,6 +24,7 @@ class ConstrainedText extends StatefulWidget {
     this.selectionColor,
     this.highlightedText,
     this.useNaturalWidthLayout = false,
+    this.onOverflowChanged,
   })  : speed = 24,
         marqueeTextAlign = null;
 
@@ -44,6 +45,7 @@ class ConstrainedText extends StatefulWidget {
         textScaler = null,
         semanticsLabel = null,
         selectionColor = null,
+        onOverflowChanged = null,
         highlightedText = null,
         useNaturalWidthLayout = false;
 
@@ -61,6 +63,12 @@ class ConstrainedText extends StatefulWidget {
   final int? maxLines;
   final String? semanticsLabel;
   final Color? selectionColor;
+
+  /// Reports the measured amount of clipped text in logical pixels.
+  ///
+  /// The callback runs after layout, so callers can update state based on
+  /// measurements without mutating an ancestor during its build.
+  final ValueChanged<double>? onOverflowChanged;
 
   /// Optional styled runs rendered in place of plain text while preserving
   /// [data] as the complete string used for measurement and semantics.
@@ -157,6 +165,8 @@ class _ConstrainedTextState extends State<ConstrainedText>
   bool _animating = false;
   bool _started = false;
   bool _motionAllowed = false;
+  double? _reportedOverflow;
+  int _overflowCallbackGeneration = 0;
   double _measuredWidth = -1;
   TextDirection? _measuredDirection;
   TextScaler? _measuredScaler;
@@ -205,6 +215,10 @@ class _ConstrainedTextState extends State<ConstrainedText>
         oldWidget.highlightedText != widget.highlightedText ||
         oldWidget.overflow != widget.overflow) {
       _reset();
+    }
+    if (oldWidget.onOverflowChanged != widget.onOverflowChanged) {
+      _reportedOverflow = null;
+      _reportOverflowIfChanged();
     }
   }
 
@@ -344,6 +358,7 @@ class _ConstrainedTextState extends State<ConstrainedText>
         _animating = false;
       }
     }
+    _reportOverflowIfChanged();
     _motionAllowed = allowMotion && _overflow > 0;
     if (_motionAllowed &&
         !_animating &&
@@ -367,6 +382,19 @@ class _ConstrainedTextState extends State<ConstrainedText>
         _animating = false;
       }
     }
+  }
+
+  void _reportOverflowIfChanged() {
+    final callback = widget.onOverflowChanged;
+    if (callback == null || _reportedOverflow == _overflow) return;
+    _reportedOverflow = _overflow;
+    final overflow = _overflow;
+    final generation = ++_overflowCallbackGeneration;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && generation == _overflowCallbackGeneration) {
+        callback(overflow);
+      }
+    });
   }
 
   void _startAnimation() {
