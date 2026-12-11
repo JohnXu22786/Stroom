@@ -29,6 +29,50 @@ ProviderContainer _createContainer({List<Conversation>? initialState}) {
   );
 }
 
+Future<
+  (
+    ProviderContainer,
+    ProviderSubscription<List<Conversation>?>,
+    ConversationsNotifier,
+  )
+>
+_createLoadedContainer(List<Conversation> conversations) async {
+  // Keep temporary conversations alive during _load; expiry checks in these
+  // tests are invoked explicitly after the real persistence path is ready.
+  final persistedConversations = conversations.map((conversation) {
+    if (!conversation.isTemporary) return conversation.toMap();
+    return {
+      ...conversation.toMap(),
+      'temporaryExpiresAt': DateTime.now()
+          .add(kTemporaryConversationDuration)
+          .toIso8601String(),
+    };
+  }).toList();
+  SharedPreferences.setMockInitialValues({
+    'conversations': jsonEncode(persistedConversations),
+  });
+  final container = ProviderContainer();
+  final subscription = container.listen<List<Conversation>?>(
+    conversationsProvider,
+    (_, __) {},
+  );
+  final notifier = container.read(conversationsProvider.notifier);
+  await notifier.ready;
+
+  // Restore the requested expiries only after _load has completed, so the
+  // fixture exercises a loaded notifier without its automatic startup sweep.
+  final originalExpiries = {
+    for (final conversation in conversations)
+      conversation.id: conversation.temporaryExpiresAt,
+  };
+  for (final conversation in container.read(conversationsProvider)) {
+    if (originalExpiries.containsKey(conversation.id)) {
+      conversation.temporaryExpiresAt = originalExpiries[conversation.id];
+    }
+  }
+  return (container, subscription, notifier);
+}
+
 Conversation _conv(String id, {bool isTemporary = false, DateTime? expiresAt}) {
   return Conversation(
     id: id,
@@ -253,18 +297,16 @@ void main() {
 
   group('expiry auto-deletion', () {
     test('an expired temporary conversation is deleted', () async {
-      final container = _createContainer(
-        initialState: [
-          _conv(
-            'expired',
-            isTemporary: true,
-            expiresAt: DateTime.now().subtract(const Duration(minutes: 1)),
-          ),
-          _conv('alive'),
-        ],
-      );
+      final (container, subscription, notifier) = await _createLoadedContainer([
+        _conv(
+          'expired',
+          isTemporary: true,
+          expiresAt: DateTime.now().subtract(const Duration(minutes: 1)),
+        ),
+        _conv('alive'),
+      ]);
       addTearDown(container.dispose);
-      final notifier = container.read(conversationsProvider.notifier);
+      addTearDown(subscription.close);
 
       await notifier.checkTemporaryExpiryNow();
 
@@ -274,23 +316,21 @@ void main() {
     });
 
     test('multiple expired conversations are swept in one pass', () async {
-      final container = _createContainer(
-        initialState: [
-          _conv(
-            'e1',
-            isTemporary: true,
-            expiresAt: DateTime.now().subtract(const Duration(minutes: 1)),
-          ),
-          _conv(
-            'e2',
-            isTemporary: true,
-            expiresAt: DateTime.now().subtract(const Duration(seconds: 5)),
-          ),
-          _conv('alive'),
-        ],
-      );
+      final (container, subscription, notifier) = await _createLoadedContainer([
+        _conv(
+          'e1',
+          isTemporary: true,
+          expiresAt: DateTime.now().subtract(const Duration(minutes: 1)),
+        ),
+        _conv(
+          'e2',
+          isTemporary: true,
+          expiresAt: DateTime.now().subtract(const Duration(seconds: 5)),
+        ),
+        _conv('alive'),
+      ]);
       addTearDown(container.dispose);
-      final notifier = container.read(conversationsProvider.notifier);
+      addTearDown(subscription.close);
 
       await notifier.checkTemporaryExpiryNow();
 
@@ -301,19 +341,17 @@ void main() {
     });
 
     test('expired active conversation clears the active selection', () async {
-      final container = _createContainer(
-        initialState: [
-          _conv(
-            'active-expired',
-            isTemporary: true,
-            expiresAt: DateTime.now().subtract(const Duration(minutes: 1)),
-          ),
-        ],
-      );
+      final (container, subscription, notifier) = await _createLoadedContainer([
+        _conv(
+          'active-expired',
+          isTemporary: true,
+          expiresAt: DateTime.now().subtract(const Duration(minutes: 1)),
+        ),
+      ]);
       addTearDown(container.dispose);
+      addTearDown(subscription.close);
       container.read(activeConversationIdProvider.notifier).state =
           'active-expired';
-      final notifier = container.read(conversationsProvider.notifier);
 
       await notifier.checkTemporaryExpiryNow();
 
