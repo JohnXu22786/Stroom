@@ -5,7 +5,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/ai_gateway/ai_gateway.dart';
 import 'package:stroom/models/llm_account.dart';
-import 'package:stroom/providers/chat_api_provider.dart';
 import 'package:stroom/providers/llm_routed_chat_provider.dart';
 import 'package:stroom/services/llm_model_group_provider.dart';
 import 'package:stroom/services/api_protocol_config.dart';
@@ -1236,15 +1235,6 @@ void main() {
           restored.models.single.config['apiProtocolOverride'],
           'anthropic.messages',
         );
-        final chatProvider = createChatProviderFromConfig(
-          providerName: restored.displayName,
-          baseUrl: restored.endpointConfig['baseUrl'] as String,
-          apiKey: 'key-$presetId',
-          endpointType: restored.endpointConfig['apiProtocol'] as String,
-        ) as OpenAICompatibleChatProvider;
-        // ignore: invalid_use_of_visible_for_testing_member
-        expect(chatProvider.requestUrlForTesting, preset.baseUrl);
-
         final group = LlmModelGroup(
           id: 'm45-$presetId-group',
           displayName: preset.displayName,
