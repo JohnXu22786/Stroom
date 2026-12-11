@@ -1,7 +1,7 @@
 name: Mermaid Android asset controls
 on:
   push:
-    branches: ['chore/mermaid-android-experiment--diagnostic']
+    branches: ['unused-mermaid-assets-branch']
 permissions:
   contents: read
 jobs:
