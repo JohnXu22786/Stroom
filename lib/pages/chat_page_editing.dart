@@ -228,6 +228,7 @@ extension _ChatPageEditingExt on _ChatPageState {
       final completeIndex = completeHistory.indexWhere(
         (message) => message.id == messageId,
       );
+      final historyBeforeAttempt = List<ChatMessage>.from(_history);
       final detachedSuffix = await _detachVisibleSuffix(
         messageId,
         controller: originalController,
@@ -279,13 +280,49 @@ extension _ChatPageEditingExt on _ChatPageState {
         if (originalConversationId != null &&
             completeIndex >= 0 &&
             replacementUserIndex >= 0) {
-          await conversationsNotifier.updateMessagesFromCompleteSnapshot(
+          final completeSnapshotSaved =
+              await conversationsNotifier.updateMessagesFromCompleteSnapshot(
             originalConversationId,
             [
               ...completeHistory.take(completeIndex),
               ...result.history.skip(replacementUserIndex),
             ],
           );
+          if (!completeSnapshotSaved) {
+            final priorHistoryRestored =
+                await conversationsNotifier.updateMessagesFromCompleteSnapshot(
+              originalConversationId,
+              completeHistory,
+            );
+            if (priorHistoryRestored) {
+              await conversationsNotifier.loadMessagesAroundMessage(
+                originalConversationId,
+                messageId,
+              );
+              await _syncHistoryFromProvider(
+                capturedConvId: originalConversationId,
+              );
+            } else {
+              _history
+                ..clear()
+                ..addAll(historyBeforeAttempt);
+              await AppLogService.error(
+                'ChatPage',
+                'Failed to persist edited or restored conversation history',
+              );
+            }
+            for (final message
+                in result.history.skip(replacementUserIndex)) {
+              await _removeMessageFromController(message.id);
+            }
+            await _restoreVisibleSuffix(
+              detachedSuffix,
+              controller: originalController,
+              conversationId: originalConversationId,
+            );
+            if (mounted) setState(() {});
+            return;
+          }
         }
         await _discardReplacedSuffixCaches(
           detachedSuffix,
