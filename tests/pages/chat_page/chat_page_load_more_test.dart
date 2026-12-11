@@ -103,6 +103,7 @@ class _CompletingStreamManager extends ChatStreamManager {
   _CompletingStreamManager({this.onSuccess}) : super(null);
 
   final receivedHistories = <List<ChatMessage>>[];
+  final receivedConversationIds = <String>[];
   final Future<void> Function(String, List<ChatMessage>)? onSuccess;
 
   @override
@@ -126,6 +127,7 @@ class _CompletingStreamManager extends ChatStreamManager {
     Assistant? assistant,
     ProviderEntriesState? entriesStateOverride,
   }) async {
+    receivedConversationIds.add(convId);
     receivedHistories.add(
       List<ChatMessage>.from(requestHistoryOverride ?? history),
     );
@@ -233,26 +235,6 @@ class _DeferredMessageMemoryRepository extends MemoryConversationRepository {
     int limit = 50,
   }) {
     if (deferReads && conversationId == 'search-old') {
-      if (!readStarted.isCompleted) readStarted.complete();
-      return pendingRead.future;
-    }
-    return super.getMessages(conversationId, offset: offset, limit: limit);
-  }
-}
-
-class _DeferredFullHistoryMemoryRepository
-    extends MemoryConversationRepository {
-  bool deferFullReads = false;
-  final readStarted = Completer<void>();
-  final pendingRead = Completer<List<StroomMessage>>();
-
-  @override
-  Future<List<StroomMessage>> getMessages(
-    String conversationId, {
-    int offset = 0,
-    int limit = 50,
-  }) {
-    if (deferFullReads && limit == 100 && conversationId == 'retry-old') {
       if (!readStarted.isCompleted) readStarted.complete();
       return pendingRead.future;
     }
@@ -1143,7 +1125,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'active_conversation_id': 'retry-old',
       });
-      final repository = _DeferredFullHistoryMemoryRepository();
+      final repository = MemoryConversationRepository();
       await repository.initialize();
       await repository.importConversation(
         StroomConversation(
@@ -1176,9 +1158,15 @@ void main() {
           ],
         ),
       );
-      final oldRows = await repository.getMessages('retry-old', limit: 100);
       addTearDown(repository.close);
-      final manager = _CompletingStreamManager();
+      final managerStarted = Completer<void>();
+      final finishManager = Completer<void>();
+      final manager = _CompletingStreamManager(
+        onSuccess: (_, __) async {
+          if (!managerStarted.isCompleted) managerStarted.complete();
+          await finishManager.future;
+        },
+      );
       final container = ProviderContainer(
         overrides: [
           conversationRepositoryProvider.overrideWithValue(repository),
@@ -1191,6 +1179,9 @@ void main() {
       );
       addTearDown(container.dispose);
       await container.read(conversationsProvider.notifier).ready;
+      await container
+          .read(conversationsProvider.notifier)
+          .loadMessages('retry-new');
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
@@ -1205,20 +1196,31 @@ void main() {
       for (var i = 0; i < 30; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
-      repository.deferFullReads = true;
-
       await tester.tap(find.byIcon(Icons.refresh).first);
       await tester.pump();
       await tester.tap(find.text('确定'));
       await tester.pump();
-      await repository.readStarted.future;
+      // Drive the fake-async widget test until the retry reaches the stream
+      // manager. Never await an unresolved repository future here: no
+      // repository read is part of this retry path, and such an await blocks
+      // the tester from pumping the work that would resolve it.
+      for (var i = 0; i < 10 && !managerStarted.isCompleted; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(managerStarted.isCompleted, isTrue);
 
       container.read(activeConversationIdProvider.notifier).state = 'retry-new';
-      repository.pendingRead.complete(oldRows);
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
+      finishManager.complete();
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
 
-      expect(manager.receivedHistories, isEmpty);
+      expect(manager.receivedConversationIds, ['retry-old']);
+      expect(manager.receivedHistories, hasLength(1));
+      final chat = tester.widget<Chat>(find.byType(Chat));
+      expect(chat.chatController.messages.map((message) => message.id), [
+        'new-r0',
+      ]);
       expect(await repository.countMessages(conversationId: 'retry-old'), 45);
       expect(await repository.countMessages(conversationId: 'retry-new'), 1);
       await tester.pumpWidget(const SizedBox.shrink());
