@@ -316,6 +316,56 @@ void main() {
         home: home,
       );
 
+  testWidgets('line-number rows include soft wraps at scaled text size', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const longLine = 'a long line that wraps several times in a narrow editor';
+    final controller = TextEditingController(text: '$longLine\nnext line');
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      localizedApp(
+        Scaffold(
+          body: SizedBox(
+            width: 280,
+            height: 120,
+            child: CodeEditorField(controller: controller),
+          ),
+        ),
+        textScaler: const TextScaler.linear(2),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final renderEditable = _findRenderEditable(
+      tester.renderObject(find.byType(EditableText)),
+    );
+    final firstLineTop = renderEditable
+        .getLocalRectForCaret(const TextPosition(offset: 0))
+        .top;
+    final nextLineTop = renderEditable
+        .getLocalRectForCaret(TextPosition(offset: longLine.length + 1))
+        .top;
+    final expectedLineHeight = nextLineTop - firstLineTop;
+    expect(expectedLineHeight, greaterThan(16.9));
+    final firstLineSlot = find
+        .ancestor(of: find.text('1'), matching: find.byType(SizedBox))
+        .first;
+    expect(
+      tester.getSize(firstLineSlot).height,
+      closeTo(expectedLineHeight, 0.01),
+    );
+    expect(
+      tester.getRect(find.text('2')).top - tester.getRect(find.text('1')).top,
+      closeTo(expectedLineHeight, 0.01),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
       'line-number rows follow scaled and wrapped lines while editing and scrolling',
       (

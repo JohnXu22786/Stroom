@@ -333,6 +333,13 @@ class CodeEditorField extends StatefulWidget {
 class _CodeEditorFieldState extends State<CodeEditorField> {
   final ScrollController _scrollController = ScrollController();
   double _scrollOffset = 0;
+  String? _lineHeightText;
+  double? _lineHeightWidth;
+  double? _lineHeightFontScale;
+  TextDirection? _lineHeightTextDirection;
+  Locale? _lineHeightLocale;
+  List<double> _lineHeights = const [];
+  double _totalLineHeight = 0;
 
   @override
   void initState() {
@@ -363,18 +370,87 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
     }
   }
 
+  List<double> _measureLineHeights(
+    List<String> lines, {
+    required String text,
+    required double width,
+    required TextScaler textScaler,
+    required TextDirection textDirection,
+    Locale? locale,
+  }) {
+    final fontScale = textScaler.scale(13);
+    if (_lineHeightText == text &&
+        _lineHeightWidth == width &&
+        _lineHeightFontScale == fontScale &&
+        _lineHeightTextDirection == textDirection &&
+        _lineHeightLocale == locale) {
+      return _lineHeights;
+    }
+
+    _lineHeightText = text;
+    _lineHeightWidth = width;
+    _lineHeightFontScale = fontScale;
+    _lineHeightTextDirection = textDirection;
+    _lineHeightLocale = locale;
+    _lineHeights = lines.map((line) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: line.isEmpty ? ' ' : line,
+          style: const TextStyle(
+            fontFamily: 'monospace',
+            fontSize: 13,
+            height: 1.3,
+          ),
+        ),
+        textDirection: textDirection,
+        textScaler: textScaler,
+        locale: locale,
+      )..layout(maxWidth: width);
+      final height = painter.height;
+      painter.dispose();
+      return height;
+    }).toList();
+    _totalLineHeight =
+        _lineHeights.fold<double>(0, (sum, height) => sum + height);
+    return _lineHeights;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final lineCount = widget.controller.text.split('\n').length;
+    final lines = widget.controller.text.split('\n');
+    final lineCount = lines.length;
     final digitCount = lineCount.toString().length;
     final lineNumWidth = (digitCount * 8.0 + 20.0).clamp(36.0, 80.0);
-    // 与文本区行高一致（fontSize 13 × height 1.3），行号与文本逐行对齐。
-    const lineHeight = 16.9;
     const textTopPadding = 11.0; // 与 contentPadding 顶部一致
+    const editorStyle = TextStyle(
+      fontFamily: 'monospace',
+      fontSize: 13,
+      height: 1.3,
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        // Match TextField's available text width, including its horizontal
+        // padding and the caret's reserved margin, so soft wraps consume the
+        // same number of visual rows in the gutter and editor.
+        const textFieldChromeWidth = 16.0 + 3.0;
+        final textWidth = (constraints.maxWidth -
+                lineNumWidth -
+                1.0 -
+                textFieldChromeWidth)
+            .clamp(1.0, double.infinity);
+        final textScaler = MediaQuery.textScalerOf(context);
+        final textDirection = Directionality.of(context);
+        final lineHeights = _measureLineHeights(
+          lines,
+          text: widget.controller.text,
+          width: textWidth,
+          textScaler: textScaler,
+          textDirection: textDirection,
+          locale: Localizations.maybeLocaleOf(context),
+        );
+
         // 行号列与文本区同高，随滚动偏移平移，避免长内容滚动时行号
         // 溢出或与文本错位。
         final height = constraints.maxHeight;
@@ -386,31 +462,42 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
               width: lineNumWidth,
               height: height,
               child: ClipRect(
-                child: Transform.translate(
-                  offset: Offset(0, -_scrollOffset),
-                  child: Padding(
-                    padding: const EdgeInsets.only(
-                      top: textTopPadding,
-                      right: 4,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: List.generate(lineCount, (i) {
-                        return SizedBox(
-                          height: lineHeight,
-                          child: Text(
-                            '${i + 1}',
-                            style: TextStyle(
-                              fontFamily: 'monospace',
-                              fontSize: 12,
-                              color: colorScheme.onSurfaceVariant,
-                              height: 1.3,
-                            ),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: textTopPadding + _totalLineHeight,
+                      child: Transform.translate(
+                        offset: Offset(0, -_scrollOffset),
+                        child: Padding(
+                          padding: const EdgeInsets.only(
+                            top: textTopPadding,
+                            right: 4,
                           ),
-                        );
-                      }),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: List.generate(lineCount, (i) {
+                              return SizedBox(
+                                height: lineHeights[i],
+                                child: Text(
+                                  '${i + 1}',
+                                  style: TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 12,
+                                    color: colorScheme.onSurfaceVariant,
+                                    height: 1.3,
+                                  ),
+                                ),
+                              );
+                            }),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),
@@ -427,11 +514,7 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
                 expands: true,
                 textAlignVertical: TextAlignVertical.top,
                 autofocus: widget.autofocus,
-                style: const TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 13,
-                  height: 1.3,
-                ),
+                style: editorStyle,
                 inputFormatters: const [CodeSmartInputFormatter()],
                 decoration: InputDecoration(
                   hintText: widget.hintText,
