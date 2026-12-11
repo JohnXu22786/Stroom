@@ -9,6 +9,15 @@ import '../database/col_dao.dart';
 import '../database/card_dao.dart';
 import '../../l10n/app_localizations.dart';
 
+Widget _scrollableError(Widget child) => LayoutBuilder(
+  builder: (context, constraints) => SingleChildScrollView(
+    child: ConstrainedBox(
+      constraints: BoxConstraints(minHeight: constraints.maxHeight),
+      child: Center(child: child),
+    ),
+  ),
+);
+
 /// Statistics page — queries SQLite directly for aggregate numbers.
 class AnkiStatsPage extends ConsumerWidget {
   const AnkiStatsPage({super.key});
@@ -28,13 +37,9 @@ class AnkiStatsPage extends ConsumerWidget {
       ),
       body: dbAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(
-          child: Text(
-            e is AnkiStatsUnsupportedException
-                ? l10n.ankiStatsUnsupportedPlatform
-                : l10n.ankiDeckLoadError(e.toString()),
-          ),
-        ),
+        error: (e, _) => e is AnkiStatsUnsupportedException
+            ? Center(child: Text(l10n.ankiStatsUnsupportedPlatform))
+            : _scrollableError(Text(l10n.ankiDeckLoadError(e.toString()))),
         data: (db) => _buildStats(context, db),
       ),
     );
@@ -51,14 +56,7 @@ class AnkiStatsPage extends ConsumerWidget {
       future: _loadStats(db),
       builder: (ctx, snap) {
         if (snap.hasError) {
-          return LayoutBuilder(
-            builder: (context, constraints) => SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: Center(child: Text(snap.error.toString())),
-              ),
-            ),
-          );
+          return _scrollableError(Text(snap.error.toString()));
         }
         if (!snap.hasData)
           return const Center(child: CircularProgressIndicator());

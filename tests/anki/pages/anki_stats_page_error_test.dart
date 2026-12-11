@@ -160,10 +160,19 @@ void main() {
             matching: find.byType(Scrollable),
           )
           .first;
+      expect(
+        tester.state<ScrollableState>(scrollable).position.maxScrollExtent,
+        greaterThan(0),
+      );
       await tester.drag(scrollable, const Offset(0, -10000));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('END OF DIAGNOSTIC'), findsOneWidget);
+      final diagnosticEnd = find.textContaining('END OF DIAGNOSTIC');
+      expect(diagnosticEnd, findsOneWidget);
+      expect(
+        tester.getRect(diagnosticEnd).bottom,
+        lessThanOrEqualTo(tester.getRect(scrollable).bottom),
+      );
       expect(tester.takeException(), isNull);
     },
   );
@@ -190,10 +199,19 @@ void main() {
             matching: find.byType(Scrollable),
           )
           .first;
+      expect(
+        tester.state<ScrollableState>(scrollable).position.maxScrollExtent,
+        greaterThan(0),
+      );
       await tester.drag(scrollable, const Offset(0, -10000));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('END OF DIAGNOSTIC'), findsOneWidget);
+      final diagnosticEnd = find.textContaining('END OF DIAGNOSTIC');
+      expect(diagnosticEnd, findsOneWidget);
+      expect(
+        tester.getRect(diagnosticEnd).bottom,
+        lessThanOrEqualTo(tester.getRect(scrollable).bottom),
+      );
       expect(tester.takeException(), isNull);
     },
   );
