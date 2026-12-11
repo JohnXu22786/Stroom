@@ -711,6 +711,36 @@ void main() {
     expect(failure.message, isNot(contains('格式异常')));
   });
 
+  test('safe OCR incomplete summaries retain their finish reason', () async {
+    final localizations = AppLocalizationsEn();
+    final source = await File('${directory.path}/incomplete_summary.png')
+        .writeAsBytes(_validPng());
+    final expectedError =
+        localizations.bgTaskOcrResultIncomplete('length');
+    BlockExecutionException? failure;
+
+    try {
+      await executeOcrBlock(
+        block: ocrBlock(),
+        def: BlockTypeDefinition.ocr,
+        input: source.path,
+        execId: execId,
+        execNotifier: executions,
+        flowSubTask: subTask,
+        bgNotifier: background,
+        providerEntries: providerForOcr(),
+        localizations: localizations,
+        requestOcr: (_, _) async => throw Exception(expectedError),
+      );
+    } on BlockExecutionException catch (error) {
+      failure = error;
+    }
+
+    expect(failure, isNotNull);
+    expect(failure!.message, expectedError);
+    expect(background.state.single.error, contains(expectedError));
+  });
+
   test('localized safe HTTP metadata is preserved during relocalization',
       () async {
     final localizations = AppLocalizationsEn();
