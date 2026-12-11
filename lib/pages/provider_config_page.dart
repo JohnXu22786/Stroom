@@ -467,6 +467,31 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _setMcpConfigEnabled(
+    ProviderConfigItem config,
+    bool value,
+  ) async {
+    final entry = _entry;
+    if (entry == null || entry.type != 'mcp') return;
+
+    final configs = entry.configs.map((item) {
+      final copy = item.copy();
+      if (item.id == config.id) copy.enabled = value;
+      return copy;
+    }).toList();
+    await ref.read(providerEntriesProvider.notifier).update(
+          entry.id,
+          ProviderEntry(
+            id: entry.id,
+            type: entry.type,
+            name: entry.name,
+            configs: configs,
+            enabled: entry.enabled,
+          ),
+        );
+    if (mounted) setState(() {});
+  }
+
   Future<String?> _showGroupNameDialog({String? initialName}) async {
     final controller = TextEditingController(text: initialName ?? '');
     final result = await showDialog<String>(
@@ -741,6 +766,8 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
         index: groupIndex,
         child: const Icon(Icons.drag_handle, color: Colors.grey),
       ),
+      enabled: config.enabled,
+      onEnabledChanged: (value) => _setMcpConfigEnabled(config, value),
       onSettings: null,
       onDelete: isVendor ? null : () => _deleteConfig(fullIndex),
       onTest: () => _testProviderConnectivity(fullIndex),
@@ -1338,6 +1365,8 @@ class _McpConfigCard extends StatelessWidget {
   final String? apiKeyHint;
   final String? mcpDescription;
   final Widget dragHandle;
+  final bool? enabled;
+  final ValueChanged<bool>? onEnabledChanged;
   final VoidCallback? onSettings;
   final IconData settingsIcon;
   final String? settingsTooltip;
@@ -1358,6 +1387,8 @@ class _McpConfigCard extends StatelessWidget {
     required this.apiKeyHint,
     required this.mcpDescription,
     required this.dragHandle,
+    this.enabled,
+    this.onEnabledChanged,
     required this.onSettings,
     this.settingsIcon = Icons.tune,
     this.settingsTooltip,
@@ -1534,6 +1565,14 @@ class _McpConfigCard extends StatelessWidget {
                       constraints: const BoxConstraints(),
                     ),
                   ],
+                  if (onEnabledChanged != null)
+                    Semantics(
+                      label: providerName,
+                      child: Switch(
+                        value: enabled ?? true,
+                        onChanged: onEnabledChanged,
+                      ),
+                    ),
                   const SizedBox(width: 4),
                   Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
                 ],
