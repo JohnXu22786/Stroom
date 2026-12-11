@@ -551,9 +551,10 @@ void main() {
         prompt: 'Help',
         defaultModelId: 'claude',
         defaultProviderName: 'Provider');
-    expect(flowChatEndpointType(assistant, providers), 'anthropic');
-    expect(flowChatEndpointType(null, providers, fallback: 'anthropic'),
-        'anthropic');
+    expect(flowChatEndpointType(assistant, providers), 'anthropic.messages');
+    expect(
+        flowChatEndpointType(null, providers, fallback: 'anthropic.messages'),
+        'anthropic.messages');
   });
 
   test('audio attachment over 10 MB is retained for the chat request',
