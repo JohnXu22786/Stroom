@@ -419,17 +419,20 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
   }
 
   /// 损坏的 provider_entries 原始数据备份（对齐 conversations 的
-  /// _backupCorruptConversationsFile 模式）：结构性损坏或全部条目损坏
+  /// _backupCorruptConversationsFile 模式）：结构性损坏或部分条目损坏
   /// 时把原始 JSON 存到独立 key，最多保留 [_maxCorruptProviderBackups] 份，
   /// 避免回退默认后后续 _persist 把含 API key 的原始配置永久覆盖。
-  Future<void> _backupCorruptProviderEntries(
+  Future<bool> _backupCorruptProviderEntries(
     SharedPreferences prefs,
     String corruptJson,
   ) async {
     try {
       final backupKey =
           'provider_entries_corrupt_${DateTime.now().millisecondsSinceEpoch}';
-      await prefs.setString(backupKey, corruptJson);
+      if (!await prefs.setString(backupKey, corruptJson) ||
+          prefs.getString(backupKey) != corruptJson) {
+        return false;
+      }
       // 只保留最近的 N 份
       final keys = prefs.getKeys().toList()
         ..sort()
@@ -440,9 +443,65 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
       debugPrint(
         '[ProviderEntriesNotifier] 已备份损坏的 provider_entries 到 $backupKey',
       );
+      return true;
     } catch (_) {
       debugPrint('Failed to back up corrupt provider entries.');
+      return false;
     }
+  }
+
+  Future<String?> _recoverCorruptProviderEntries(
+    SharedPreferences prefs,
+    String sourceJson,
+  ) async {
+    Object? decoded;
+    try {
+      decoded = jsonDecode(sourceJson);
+    } catch (_) {
+      decoded = null;
+    }
+    if (decoded is! List) {
+      if (!await _backupCorruptProviderEntries(prefs, sourceJson)) {
+        throw StateError('Failed to back up corrupt provider entries.');
+      }
+      final removed = await prefs.remove('provider_entries');
+      if (!removed || prefs.getString('provider_entries') != null) {
+        throw StateError('Failed to remove backed up provider entries.');
+      }
+      return null;
+    }
+
+    final validEntries = <Map<String, dynamic>>[];
+    var hasCorruptEntries = false;
+    for (final raw in decoded) {
+      try {
+        if (raw is! Map) throw const FormatException();
+        final entry = Map<String, dynamic>.from(raw);
+        ProviderEntry.fromMap(entry).toMap();
+        validEntries.add(entry);
+      } catch (_) {
+        hasCorruptEntries = true;
+      }
+    }
+    if (!hasCorruptEntries) return sourceJson;
+
+    if (!await _backupCorruptProviderEntries(prefs, sourceJson)) {
+      throw StateError('Failed to back up corrupt provider entries.');
+    }
+    if (validEntries.isEmpty) {
+      final removed = await prefs.remove('provider_entries');
+      if (!removed || prefs.getString('provider_entries') != null) {
+        throw StateError('Failed to remove backed up provider entries.');
+      }
+      return null;
+    }
+
+    final recoveredJson = jsonEncode(validEntries);
+    if (!await prefs.setString('provider_entries', recoveredJson) ||
+        prefs.getString('provider_entries') != recoveredJson) {
+      throw StateError('Failed to save recovered provider entries.');
+    }
+    return recoveredJson;
   }
 
   Future<void> _persist({
