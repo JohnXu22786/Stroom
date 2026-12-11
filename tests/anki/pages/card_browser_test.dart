@@ -366,6 +366,46 @@ void main() {
     expect(find.text('No cards'), findsOneWidget);
   });
 
+  testWidgets('does not reload after leaving during note deletion', (
+    tester,
+  ) async {
+    final card = anki.Card(id: 1234, note_id: 1, deck_id: 1);
+    final cardDao = _MutableCardDao([card]);
+    late _DelayedRemoveNoteActions actions;
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ankiCardDaoProvider.overrideWithValue(AsyncData(cardDao)),
+          ankiNoteDaoProvider.overrideWithValue(
+            AsyncData(
+              _StaticNoteDao(Note(id: 1, notetype_id: 1, fields: ['Front'])),
+            ),
+          ),
+          ankiActionsProvider.overrideWith((ref) {
+            actions = _DelayedRemoveNoteActions(ref, () => cardDao.cards = []);
+            return actions;
+          }),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const AnkiCardBrowser(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pump();
+
+    await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+    actions.deletion.complete();
+    await tester.pumpAndSettle();
+
+    expect(cardDao.queries, 1);
+  });
+
   testWidgets('waits for the note DAO before rendering card content', (
     tester,
   ) async {
