@@ -226,6 +226,10 @@ extension _SaveExt on _LlmModelConfigPageState {
 
     // Build typeConfig with context and all LLM-specific params (with toggles)
     final typeConfig = <String, dynamic>{'context': contextValue};
+    final originalTypeConfig = widget.model?.typeConfig;
+    if (originalTypeConfig?.containsKey('connectivityTest') ?? false) {
+      typeConfig['connectivityTest'] = originalTypeConfig!['connectivityTest'];
+    }
 
     // Only include enabled params
     if (_enableTemperature) {

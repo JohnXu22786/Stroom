@@ -1938,7 +1938,6 @@ void main() {
     await notifier.updateMessages(
       'message-metadata-retention',
       [current.copyWith(content: 'after')],
-      completeHistorySnapshot: true,
     );
 
     final upsert = repository.changesByWrite.last.single.upsertMessages.single;
@@ -1955,7 +1954,7 @@ void main() {
   });
 
   test(
-    'stale repository page read cannot replace newer complete history',
+    'stale repository page read cannot replace a newer page reload',
     () async {
       SharedPreferences.setMockInitialValues({
         'active_conversation_id': 'stale-page-load',
@@ -1990,11 +1989,11 @@ void main() {
       final completeHistory = await notifier.loadFullMessagesForContext(
         'stale-page-load',
       );
-      await notifier.updateMessages(
+      await repository.replaceMessages(
         'stale-page-load',
-        completeHistory.take(10).toList(),
-        completeHistorySnapshot: true,
+        _repositoryMessages(completeHistory.take(10).toList()),
       );
+      await notifier.reloadLatestMessagePage('stale-page-load');
       repository.releaseMessageRead.complete();
       await staleReload;
 
@@ -2112,48 +2111,53 @@ void main() {
     },
   );
 
-  test('complete history snapshots delete omitted repository rows', () async {
-    SharedPreferences.setMockInitialValues({
-      'active_conversation_id': 'complete-snapshot',
-    });
-    final repository = MemoryConversationRepository();
-    await repository.initialize();
-    await repository.importConversation(
-      StroomConversation(
-        id: 'complete-snapshot',
-        title: 'Complete snapshot',
-        messages: [
-          for (var index = 0; index < 45; index++) _message('c$index', index),
+  test(
+    'full-history context reads do not erase unloaded repository rows',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'active_conversation_id': 'complete-snapshot',
+      });
+      final repository = MemoryConversationRepository();
+      await repository.initialize();
+      await repository.importConversation(
+        StroomConversation(
+          id: 'complete-snapshot',
+          title: 'Complete snapshot',
+          messages: [
+            for (var index = 0; index < 45; index++)
+              _message('c$index', index),
+          ],
+        ),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          conversationRepositoryProvider.overrideWithValue(repository),
         ],
-      ),
-    );
-    final container = ProviderContainer(
-      overrides: [conversationRepositoryProvider.overrideWithValue(repository)],
-    );
-    addTearDown(() async {
-      container.dispose();
-      await repository.close();
-    });
+      );
+      addTearDown(() async {
+        container.dispose();
+        await repository.close();
+      });
 
-    final notifier = container.read(conversationsProvider.notifier);
-    await notifier.ready;
-    final fullHistory = await notifier.loadFullMessagesForContext(
-      'complete-snapshot',
-    );
-    await notifier.updateMessages(
-      'complete-snapshot',
-      fullHistory.take(10).toList(),
-      completeHistorySnapshot: true,
-    );
+      final notifier = container.read(conversationsProvider.notifier);
+      await notifier.ready;
+      final fullHistory = await notifier.loadFullMessagesForContext(
+        'complete-snapshot',
+      );
+      await notifier.updateMessages(
+        'complete-snapshot',
+        fullHistory.take(10).toList(),
+      );
 
-    final persisted = await repository.getMessages('complete-snapshot');
-    expect(persisted.map((message) => message.id), [
-      for (var index = 0; index < 10; index++) 'c$index',
-    ]);
-  });
+      final persisted = await repository.getMessages('complete-snapshot');
+      expect(persisted.map((message) => message.id), [
+        for (var index = 0; index < 25; index++) 'c$index',
+      ]);
+    },
+  );
 
   test(
-    'complete history snapshots persist edits after a full history read',
+    'paged edits persist after a full history context read',
     () async {
       SharedPreferences.setMockInitialValues({
         'active_conversation_id': 'complete-snapshot-edits',
@@ -2190,23 +2194,23 @@ void main() {
           ChatMessage(
             id: 'e$index',
             role: 'user',
-            content: index == 0 ? 'edited' : 'text',
+            content: index == 44 ? 'edited' : 'text',
             createdAt: DateTime.utc(2025, 1, 1, 0, index),
           ),
       ];
       await notifier.updateMessages(
         'complete-snapshot-edits',
         editedHistory,
-        completeHistorySnapshot: true,
       );
 
       final persisted = await repository.getMessages('complete-snapshot-edits');
-      expect(persisted.first.content.single.data['text'], 'edited');
+      expect(persisted.last.content.single.data['text'], 'edited');
+      expect(persisted.first.content.single.data['text'], 'text');
     },
   );
 
   test(
-    'failed complete snapshots do not delete after a paged reload',
+    'failed paged updates do not delete unloaded repository rows',
     () async {
       SharedPreferences.setMockInitialValues({
         'active_conversation_id': 'failed-complete-snapshot',
@@ -2241,7 +2245,6 @@ void main() {
       await notifier.updateMessages(
         'failed-complete-snapshot',
         fullHistory.take(10).toList(),
-        completeHistorySnapshot: true,
       );
       repository.failOrderWrites = false;
 
@@ -2261,7 +2264,7 @@ void main() {
   );
 
   test(
-    'failed complete snapshot intent survives a retry of its full state',
+    'retrying a failed paged update preserves unloaded repository rows',
     () async {
       SharedPreferences.setMockInitialValues({
         'active_conversation_id': 'failed-complete-retry',
@@ -2296,7 +2299,6 @@ void main() {
       await notifier.updateMessages(
         'failed-complete-retry',
         fullHistory.take(10).toList(),
-        completeHistorySnapshot: true,
       );
       repository.failOrderWrites = false;
       final retryState = container.read(conversationsProvider).single.messages;
@@ -2304,12 +2306,12 @@ void main() {
 
       expect(
         await repository.countMessages(conversationId: 'failed-complete-retry'),
-        10,
+        25,
       );
     },
   );
 
-  test('queued complete snapshots retain a newer deletion marker', () async {
+  test('queued page updates retain messages outside the loaded page', () async {
     SharedPreferences.setMockInitialValues({
       'active_conversation_id': 'queued-complete-snapshot',
     });
@@ -2341,13 +2343,11 @@ void main() {
     final firstWrite = notifier.updateMessages(
       'queued-complete-snapshot',
       fullHistory,
-      completeHistorySnapshot: true,
     );
     await repository.snapshotStarted.future;
     final secondWrite = notifier.updateMessages(
       'queued-complete-snapshot',
       fullHistory.take(10).toList(),
-      completeHistorySnapshot: true,
     );
     repository.releaseSnapshot.complete();
     await firstWrite;
@@ -2358,12 +2358,12 @@ void main() {
         'queued-complete-snapshot',
       ))
           .map((message) => message.id),
-      [for (var index = 0; index < 10; index++) 'q$index'],
+      [for (var index = 0; index < 25; index++) 'q$index'],
     );
   });
 
   test(
-    'queued paged snapshots cannot consume a later deletion marker',
+    'queued page truncation retains unloaded repository messages',
     () async {
       SharedPreferences.setMockInitialValues({
         'active_conversation_id': 'queued-paged-snapshot',
@@ -2417,7 +2417,6 @@ void main() {
       final truncationWrite = notifier.updateMessages(
         'queued-paged-snapshot',
         fullHistory.take(10).toList(),
-        completeHistorySnapshot: true,
       );
       repository.releaseSnapshot.complete();
       await blockingWrite;
@@ -2429,7 +2428,7 @@ void main() {
           'queued-paged-snapshot',
         ))
             .map((message) => message.id),
-        [for (var index = 0; index < 10; index++) 'q$index'],
+        [for (var index = 0; index < 25; index++) 'q$index'],
       );
     },
   );
@@ -3429,12 +3428,16 @@ void main() {
 
     final expiry = notifier.checkTemporaryExpiryNow();
     await repository.messageReadStarted.future;
-    await notifier.updateMessages(
+    final pauseCountdown = notifier.pauseTemporaryCountdown(
       'expiry-reset-during-read',
-      conversation.messages,
-      resetTemporaryCountdown: true,
+    );
+    final resetCountdown = notifier.finishTemporaryCountdown(
+      'expiry-reset-during-read',
+      successful: true,
     );
     repository.releaseMessageRead.complete();
+    await pauseCountdown;
+    await resetCountdown;
     await expiry;
 
     expect(
@@ -4016,6 +4019,11 @@ void main() {
     expect(legacy['opaqueNewField'], 'also preserved');
   });
 }
+
+List<StroomMessage> _repositoryMessages(List<ChatMessage> messages) => [
+      for (var index = 0; index < messages.length; index++)
+        StroomMessage.fromLegacy(messages[index], sequence: index),
+    ];
 
 StroomMessage _message(String id, int sequence, [String text = 'text']) =>
     StroomMessage(
