@@ -819,8 +819,17 @@ void main() {
     final statusFinder = find.text(statusText);
     final dialogRect = tester.getRect(dialogSurface);
     final statusRect = tester.getRect(statusFinder);
+    final cancelButtonRect = tester.getRect(
+      find.widgetWithText(
+        TextButton,
+        AppLocalizations.of(tester.element(dialogFinder))!.codeEditorCancel,
+      ),
+    );
     expect(tester.widget<Text>(statusFinder).maxLines, isNull);
     expect(tester.widget<Text>(statusFinder).overflow, isNull);
+    expect(statusRect.left, greaterThanOrEqualTo(dialogRect.left));
+    expect(statusRect.right, lessThanOrEqualTo(dialogRect.right));
+    expect(statusRect.overlaps(cancelButtonRect), isFalse);
     expect(statusRect.top, greaterThanOrEqualTo(dialogRect.top));
     expect(statusRect.bottom, lessThanOrEqualTo(dialogRect.bottom));
     expect(tester.takeException(), isNull);
