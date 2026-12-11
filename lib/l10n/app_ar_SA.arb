@@ -499,6 +499,10 @@
   "chatAutoContinuePrompt": "تابع إذا لم تكن قد انتهيت.",
   "chatSearchCurrent": "البحث في هذه المحادثة...",
   "chatSearchAll": "البحث في جميع المحادثات...",
+  "chatSearchCurrentMode": "المحادثة الحالية",
+  "chatSearchAllMode": "كل المحادثات",
+  "chatSearchError": "فشل البحث",
+  "chatSearchRetry": "إعادة البحث",
   "searchPrevious": "النتيجة السابقة",
   "searchNext": "النتيجة التالية",
   "searchClose": "إغلاق البحث",
@@ -8795,6 +8799,13 @@
   "llmAccountUiEditAccount": "تعديل إعدادات الحساب",
   "llmAccountUiEditCredentials": "تحديث بيانات اعتماد API",
   "llmGroupMemberCount": "{count, plural, =0{لا أعضاء} one{عضو واحد} two{عضوان} few{{count} أعضاء} many{{count} عضوًا} other{{count} عضو}}",
+  "@llmGroupMemberCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "llmAccountUiModelName": "اسم النموذج",
   "llmAccountUiRemainingQuota": "الحصة المتبقية",
   "llmAccountUiCatalogSource": "مصدر الفهرس",
