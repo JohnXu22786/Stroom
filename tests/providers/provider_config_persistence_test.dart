@@ -122,7 +122,7 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       final backupKeys = prefs
           .getKeys()
-          .where((key) => key.startsWith('provider_entries_corrupt_'))
+          .where((key) => key.startsWith('chat_configs_corrupt_'))
           .toList();
       expect(backupKeys, hasLength(1));
       expect(prefs.getString(backupKeys.single), legacyJson);
@@ -231,6 +231,45 @@ void main() {
             .any((entry) => entry['id'] == 'new_provider'),
         isTrue,
       );
+    });
+
+    test('corrupt entries are backed up before legacy parameter migration',
+        () async {
+      final original = jsonEncode([
+        {
+          'id': 'valid_llm',
+          'type': 'llm',
+          'name': 'LLM provider',
+          'configs': [
+            {
+              'providerName': 'Legacy provider',
+              'host': 'https://legacy.example.com',
+              'key': '',
+              'models': [
+                {
+                  'modelId': 'legacy-model',
+                  'customParams': [
+                    {'paramName': 'temperature'},
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        'corrupt entry',
+      ]);
+      SharedPreferences.setMockInitialValues({'provider_entries': original});
+
+      final notifier = ProviderEntriesNotifier();
+      await notifier.load();
+
+      final prefs = await SharedPreferences.getInstance();
+      final backupKeys = prefs
+          .getKeys()
+          .where((key) => key.startsWith('provider_entries_corrupt_'))
+          .toList();
+      expect(backupKeys, hasLength(1));
+      expect(prefs.getString(backupKeys.single), original);
     });
 
     test('legacy configs survive a malformed non-built-in LLM entry', () async {

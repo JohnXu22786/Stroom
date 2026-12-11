@@ -389,6 +389,7 @@ Map<String, Object?> _mergeLegacyChatConfigsSync(
         corruptExisting = true;
       } else {
         existingEntries = decoded.whereType<Map<String, dynamic>>().toList();
+        corruptExisting = existingEntries.length != decoded.length;
       }
     } catch (_) {
       corruptExisting = true;
