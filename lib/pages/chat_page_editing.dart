@@ -249,6 +249,8 @@ extension _ChatPageEditingExt on _ChatPageState {
           newText,
           newAttachments,
           historyForRequestPrefix: List<ChatMessage>.from(_history.take(index)),
+          historyForPersistencePrefix: completeHistory,
+          historyForSuccessPrefix: completeHistory,
           onUserMessageCreated: (id) => replacementUserMessageId = id,
           allowDuringHistoryModification: true,
         );

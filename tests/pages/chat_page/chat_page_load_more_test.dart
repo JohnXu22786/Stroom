@@ -241,7 +241,7 @@ class _FailingFullHistoryMemoryRepository extends MemoryConversationRepository {
 
 class _FailingCompleteSnapshotMemoryRepository
     extends MemoryConversationRepository {
-  bool failNextCompleteSnapshot = false;
+  int completeSnapshotFailuresRemaining = 0;
 
   @override
   Future<void> applySnapshotChanges({
@@ -249,9 +249,9 @@ class _FailingCompleteSnapshotMemoryRepository
     required List<String> conversationOrder,
     required List<String> deleteConversationIds,
   }) {
-    if (failNextCompleteSnapshot &&
+    if (completeSnapshotFailuresRemaining > 0 &&
         changes.any((change) => change.deleteMessageIds.isNotEmpty)) {
-      failNextCompleteSnapshot = false;
+      completeSnapshotFailuresRemaining--;
       throw StateError('simulated complete replacement persistence failure');
     }
     return super.applySnapshotChanges(
@@ -1334,7 +1334,7 @@ void main() {
     );
 
     testWidgets(
-      'failed complete snapshot persistence restores the old paged transcript',
+      'failed replacement and rollback writes preserve the old transcript',
       (tester) async {
         SharedPreferences.setMockInitialValues({
           'active_conversation_id': 'paged-edit-save-failure',
@@ -1367,7 +1367,7 @@ void main() {
             await container
                 .read(conversationsProvider.notifier)
                 .updateMessages(conversationId, messages);
-            repository.failNextCompleteSnapshot = true;
+            repository.completeSnapshotFailuresRemaining = 2;
           },
         );
         container = ProviderContainer(
@@ -1421,12 +1421,23 @@ void main() {
           await tester.pump(const Duration(milliseconds: 50));
         }
 
-        final persistedIds = (await repository.getMessages(
+        final persistedMessages = await repository.getMessages(
           'paged-edit-save-failure',
-        )).map((message) => message.id).toSet();
+        );
+        final persistedIds = persistedMessages
+            .map((message) => message.id)
+            .toSet();
         expect(
           persistedIds,
           containsAll([for (var index = 0; index < 45; index++) 's$index']),
+        );
+        expect(
+          persistedMessages
+              .firstWhere((message) => message.id == 's10')
+              .content
+              .first
+              .data['text'],
+          'Message 10 content',
         );
         await tester.pumpWidget(const SizedBox.shrink());
       },
