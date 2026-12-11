@@ -523,6 +523,15 @@ void main() {
     );
     final titleWidget = tester.widget<Text>(find.text(title));
     expect(titleWidget.maxLines, isNull);
+    final oneLineHeight = (TextPainter(
+      text: const TextSpan(
+        text: 'long task title',
+        style: TextStyle(fontSize: 12),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout())
+        .height;
+    expect(tester.getSize(find.text(title)).height, greaterThan(oneLineHeight));
   });
 
   testWidgets('updated banner title cancels a stale slide-out dismissal',
