@@ -654,37 +654,79 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
                   index: index,
                   child: Icon(Icons.drag_handle, color: cs.onSurfaceVariant),
                 ),
-      title: Row(
-        children: [
-          if (conv.isPinned)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: Icon(Icons.push_pin, size: 14, color: cs.primary),
-            ),
-          // 临时对话倒计时胶囊（标题前）
-          if (conv.isTemporary && conv.temporaryExpiresAt != null)
-            TemporaryCountdownCapsule(
-              expiresAt: conv.temporaryExpiresAt!,
-              pausedRemainingMilliseconds:
-                  conv.temporaryPausedRemainingMilliseconds,
-            ),
-          Expanded(
-            child: ConstrainedText(
-              conv.title.isEmpty
-                  ? AppLocalizations.of(context)!.conversationNew
-                  : conv.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
-                color: cs.onSurface,
+      title: LayoutBuilder(
+        builder: (context, constraints) {
+          final expiresAt = conv.temporaryExpiresAt;
+          final hasCountdown = conv.isTemporary && expiresAt != null;
+          final countdown = hasCountdown
+              ? TemporaryCountdownCapsule(
+                  expiresAt: expiresAt,
+                  pausedRemainingMilliseconds:
+                      conv.temporaryPausedRemainingMilliseconds,
+                )
+              : null;
+          final countdownText =
+              conv.temporaryPausedRemainingMilliseconds == null
+                  ? formatTemporaryCountdown(
+                      expiresAt?.difference(DateTime.now()) ?? Duration.zero,
+                    )
+                  : formatTemporaryCountdown(
+                      Duration(
+                        milliseconds:
+                            conv.temporaryPausedRemainingMilliseconds!,
+                      ),
+                    );
+          final stackCountdown = hasCountdown &&
+              TemporaryCountdownCapsule.measuredWidth(context, countdownText) +
+                      48 >
+                  constraints.maxWidth;
+          final titleRow = Row(
+            children: [
+              if (conv.isPinned)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Icon(Icons.push_pin, size: 14, color: cs.primary),
+                ),
+              if (countdown != null && !stackCountdown) countdown,
+              Expanded(
+                child: ConstrainedText(
+                  conv.title.isEmpty
+                      ? AppLocalizations.of(context)!.conversationNew
+                      : conv.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
+                    color: cs.onSurface,
+                  ),
+                ),
               ),
-            ),
-          ),
-          // Match count badge when searching globally
-          if (_searchQuery.isNotEmpty) _buildMatchBadge(conv, cs),
-        ],
+              // Match count badge when searching globally
+              if (_searchQuery.isNotEmpty) _buildMatchBadge(conv, cs),
+            ],
+          );
+
+          return hasCountdown
+              ? ResponsiveTemporaryCountdownHeader(
+                  row: titleRow,
+                  countdown: stackCountdown
+                      ? SizedBox(
+                          width: constraints.maxWidth,
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: FittedBox(
+                              alignment: Alignment.centerLeft,
+                              fit: BoxFit.scaleDown,
+                              child: countdown!,
+                            ),
+                          ),
+                        )
+                      : countdown!,
+                  stackCountdown: stackCountdown,
+                )
+              : titleRow;
+        },
       ),
       subtitle: Text(
         _formatDate(conv.updatedAt),
