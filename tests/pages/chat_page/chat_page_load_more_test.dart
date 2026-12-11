@@ -223,25 +223,6 @@ class _FailingFullHistoryMemoryRepository extends MemoryConversationRepository {
   }
 }
 
-class _DeferredMessageMemoryRepository extends MemoryConversationRepository {
-  bool deferReads = false;
-  final readStarted = Completer<void>();
-  final pendingRead = Completer<List<StroomMessage>>();
-
-  @override
-  Future<List<StroomMessage>> getMessages(
-    String conversationId, {
-    int offset = 0,
-    int limit = 50,
-  }) {
-    if (deferReads && conversationId == 'search-old') {
-      if (!readStarted.isCompleted) readStarted.complete();
-      return pendingRead.future;
-    }
-    return super.getMessages(conversationId, offset: offset, limit: limit);
-  }
-}
-
 class _DeferredConversationPageMemoryRepository
     extends MemoryConversationRepository {
   String deferredOldConversationId = 'switch-old';
@@ -873,13 +854,13 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
-    testWidgets('old conversation search failure is ignored after switching', (
+    testWidgets('current conversation search follows a conversation switch', (
       tester,
     ) async {
       SharedPreferences.setMockInitialValues({
         'active_conversation_id': 'search-old',
       });
-      final repository = _DeferredMessageMemoryRepository();
+      final repository = MemoryConversationRepository();
       await repository.initialize();
       await repository.importConversation(
         ConversationRecordAdapter.fromLegacyMap({
@@ -889,7 +870,7 @@ void main() {
             ChatMessage(
               id: 'old-message',
               role: 'user',
-              content: 'needle',
+              content: 'needle from old conversation',
               createdAt: DateTime(2025),
             ).toMap(),
           ],
@@ -903,7 +884,7 @@ void main() {
             ChatMessage(
               id: 'new-message',
               role: 'user',
-              content: 'new conversation',
+              content: 'needle from new conversation',
               createdAt: DateTime(2025),
             ).toMap(),
           ],
@@ -924,6 +905,9 @@ void main() {
       );
       addTearDown(container.dispose);
       await container.read(conversationsProvider.notifier).ready;
+      await container
+          .read(conversationsProvider.notifier)
+          .loadMessages('new-conversation');
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
@@ -938,21 +922,28 @@ void main() {
       for (var i = 0; i < 30; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
-      repository.deferReads = true;
-
       await tester.tap(find.byTooltip('搜索消息'));
       await tester.pump();
       await tester.enterText(find.byType(TextField).first, 'needle');
       await tester.pump(const Duration(milliseconds: 300));
-      await repository.readStarted.future;
 
       container.read(activeConversationIdProvider.notifier).state =
           'new-conversation';
-      repository.pendingRead.completeError(StateError('old read failed'));
-      await tester.pump();
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
 
       expect(find.text('搜索失败'), findsNothing);
-      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('1/1'), findsOneWidget);
+      final chat = tester.widget<Chat>(find.byType(Chat));
+      expect(
+        chat.chatController.messages.map((message) => message.id),
+        contains('new-message'),
+      );
+      expect(
+        chat.chatController.messages.map((message) => message.id),
+        isNot(contains('old-message')),
+      );
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
