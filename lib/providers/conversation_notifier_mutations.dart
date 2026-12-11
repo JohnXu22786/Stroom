@@ -944,10 +944,26 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
         !state.any((conversation) => conversation.id == conversationId)) {
       return false;
     }
+    final wasLoaded = _messageLoadedConversationIds.contains(conversationId);
+    final previousGeneration =
+        _completeMessageSnapshotGenerations[conversationId];
+    final generation = ++_completeMessageSnapshotGeneration;
     _messageLoadedConversationIds.add(conversationId);
-    _completeMessageSnapshotGenerations[conversationId] =
-        ++_completeMessageSnapshotGeneration;
-    return updateMessages(conversationId, messages);
+    _completeMessageSnapshotGenerations[conversationId] = generation;
+    try {
+      return await updateMessages(conversationId, messages);
+    } catch (_) {
+      if (_completeMessageSnapshotGenerations[conversationId] == generation) {
+        if (previousGeneration == null) {
+          _completeMessageSnapshotGenerations.remove(conversationId);
+        } else {
+          _completeMessageSnapshotGenerations[conversationId] =
+              previousGeneration;
+        }
+        if (!wasLoaded) _messageLoadedConversationIds.remove(conversationId);
+      }
+      rethrow;
+    }
   }
 
   /// Restores history after a failed destructive operation and records a

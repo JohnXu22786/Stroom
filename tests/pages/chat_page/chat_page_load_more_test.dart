@@ -1670,110 +1670,130 @@ void main() {
       },
     );
 
-    testWidgets('failed edit journal write preserves persisted history', (
-      tester,
-    ) async {
-      SharedPreferences.setMockInitialValues({
-        'active_conversation_id': 'paged-edit-journal-failure',
-      });
-      final storageDirectory = (await tester.runAsync(
-        () => Directory.systemTemp.createTemp('paged_edit_journal_failure_'),
-      ))!;
-      addTearDown(
-        () => tester.runAsync(() => storageDirectory.delete(recursive: true)),
-      );
-      final originalPathProvider = PathProviderPlatform.instance;
-      PathProviderPlatform.instance = _PagedEditDocumentsPathProvider(
-        storageDirectory.path,
-      );
-      AppStorage.resetCache();
-      addTearDown(() {
-        PathProviderPlatform.instance = originalPathProvider;
+    testWidgets(
+      'failed edit journal barrier does not poison a later paged save',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'active_conversation_id': 'paged-edit-journal-failure',
+        });
+        final storageDirectory = (await tester.runAsync(
+          () => Directory.systemTemp.createTemp('paged_edit_journal_failure_'),
+        ))!;
+        addTearDown(
+          () => tester.runAsync(() => storageDirectory.delete(recursive: true)),
+        );
+        final originalPathProvider = PathProviderPlatform.instance;
+        PathProviderPlatform.instance = _PagedEditDocumentsPathProvider(
+          storageDirectory.path,
+        );
         AppStorage.resetCache();
-      });
-      final repository = MemoryConversationRepository();
-      await repository.initialize();
-      await repository.importConversation(
-        ConversationRecordAdapter.fromLegacyMap({
-          'id': 'paged-edit-journal-failure',
-          'title': 'Paged edit journal failure',
-          'messages': [
-            for (var index = 0; index < 45; index++)
-              ChatMessage(
-                id: 'j$index',
-                role: index == 10 ? 'user' : 'assistant',
-                content: 'Message $index content',
-                createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
-              ).toMap(),
+        addTearDown(() {
+          PathProviderPlatform.instance = originalPathProvider;
+          AppStorage.resetCache();
+        });
+        final repository = MemoryConversationRepository();
+        await repository.initialize();
+        await repository.importConversation(
+          ConversationRecordAdapter.fromLegacyMap({
+            'id': 'paged-edit-journal-failure',
+            'title': 'Paged edit journal failure',
+            'messages': [
+              for (var index = 0; index < 45; index++)
+                ChatMessage(
+                  id: 'j$index',
+                  role: index == 10 ? 'user' : 'assistant',
+                  content: 'Message $index content',
+                  createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
+                ).toMap(),
+            ],
+          }),
+        );
+        addTearDown(repository.close);
+        final journalPath = p.join(
+          storageDirectory.path,
+          'conversation_stream_checkpoints.jsonl',
+        );
+        final container = ProviderContainer(
+          overrides: [
+            conversationRepositoryProvider.overrideWithValue(repository),
           ],
-        }),
-      );
-      addTearDown(repository.close);
-      final journalPath = p.join(
-        storageDirectory.path,
-        'conversation_stream_checkpoints.jsonl',
-      );
-      final container = ProviderContainer(
-        overrides: [
-          conversationRepositoryProvider.overrideWithValue(repository),
-        ],
-      );
-      addTearDown(container.dispose);
-      final notifier = container.read(conversationsProvider.notifier);
-      await notifier.ready;
-      expect(
-        await notifier.loadMessagesAroundMessage(
-          'paged-edit-journal-failure',
-          'j10',
-        ),
-        isTrue,
-      );
-      await tester.runAsync(
-        () => notifier.updateMessagesPeriodically(
-          'paged-edit-journal-failure',
-          checkpoint: {
-            'conversationId': 'paged-edit-journal-failure',
-            'messageId': 'j11',
-            'createdAt': DateTime(2025, 1, 1).toIso8601String(),
-            'textDeltas': const [],
-            'reasoningDeltas': const [],
-            'toolCalls': const [],
-            'toolCallRoundStarts': const [],
-            'historyMessages': const [],
-          },
-        ),
-      );
-      final journalFile = File(journalPath);
-      expect(await tester.runAsync(() => journalFile.exists()), isTrue);
-      await tester.runAsync(() => journalFile.rename('$journalPath.saved'));
-      await tester.runAsync(() => Directory(journalPath).create());
-      final completeHistory = await tester.runAsync(
-        () => notifier.loadFullMessagesForContext('paged-edit-journal-failure'),
-      );
-      final journalWriteFailed = await tester.runAsync(() async {
-        try {
-          await notifier.updateMessagesFromCompleteSnapshot(
+        );
+        addTearDown(container.dispose);
+        final notifier = container.read(conversationsProvider.notifier);
+        await notifier.ready;
+        expect(
+          await notifier.loadMessagesAroundMessage(
             'paged-edit-journal-failure',
-            completeHistory!.where((message) => message.id != 'j11').toList(),
-          );
-          return false;
-        } catch (_) {
-          return true;
-        }
-      });
-      expect(journalWriteFailed, isTrue);
-      final persistedIds = (await repository.getMessages(
-        'paged-edit-journal-failure',
-      )).map((message) => message.id).toSet();
-      expect(
-        persistedIds,
-        containsAll([for (var index = 0; index < 45; index++) 'j$index']),
-      );
-      expect(
-        notifier.state.single.messages.map((message) => message.id),
-        contains('j11'),
-      );
-    });
+            'j10',
+          ),
+          isTrue,
+        );
+        await tester.runAsync(
+          () => notifier.updateMessagesPeriodically(
+            'paged-edit-journal-failure',
+            checkpoint: {
+              'conversationId': 'paged-edit-journal-failure',
+              'messageId': 'j11',
+              'createdAt': DateTime(2025, 1, 1).toIso8601String(),
+              'textDeltas': const [],
+              'reasoningDeltas': const [],
+              'toolCalls': const [],
+              'toolCallRoundStarts': const [],
+              'historyMessages': const [],
+            },
+          ),
+        );
+        final journalFile = File(journalPath);
+        expect(await tester.runAsync(() => journalFile.exists()), isTrue);
+        await tester.runAsync(() => journalFile.rename('$journalPath.saved'));
+        await tester.runAsync(() => Directory(journalPath).create());
+        final completeHistory = await tester.runAsync(
+          () =>
+              notifier.loadFullMessagesForContext('paged-edit-journal-failure'),
+        );
+        final journalWriteFailed = await tester.runAsync(() async {
+          try {
+            await notifier.updateMessagesFromCompleteSnapshot(
+              'paged-edit-journal-failure',
+              completeHistory!.where((message) => message.id != 'j11').toList(),
+            );
+            return false;
+          } catch (_) {
+            return true;
+          }
+        });
+        expect(journalWriteFailed, isTrue);
+        final persistedIds = (await repository.getMessages(
+          'paged-edit-journal-failure',
+        )).map((message) => message.id).toSet();
+        expect(
+          persistedIds,
+          containsAll([for (var index = 0; index < 45; index++) 'j$index']),
+        );
+        expect(
+          notifier.state.single.messages.map((message) => message.id),
+          contains('j11'),
+        );
+        await tester.runAsync(() async {
+          await Directory(journalPath).delete();
+          await File('$journalPath.saved').rename(journalPath);
+        });
+        final subsequentSaveSucceeded = await tester.runAsync(
+          () => notifier.updateMessages(
+            'paged-edit-journal-failure',
+            List<ChatMessage>.from(notifier.state.single.messages),
+          ),
+        );
+        expect(subsequentSaveSucceeded, isTrue);
+        final messagesAfterSubsequentSave = await repository.getMessages(
+          'paged-edit-journal-failure',
+        );
+        expect(
+          messagesAfterSubsequentSave.map((message) => message.id),
+          containsAll([for (var index = 0; index < 45; index++) 'j$index']),
+        );
+      },
+    );
 
     testWidgets(
       'retry after opening a long conversation retains full context',
