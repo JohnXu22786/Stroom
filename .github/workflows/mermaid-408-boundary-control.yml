@@ -30,7 +30,6 @@ jobs:
           }
           gradle.beforeProject { project ->
             project.buildscript.repositories.maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
-            project.repositories.maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
           }
           GRADLE
       - name: Configure emulator ABI and diagnostic signing
