@@ -130,7 +130,8 @@ extension _ChatPageMessagesExt on _ChatPageState {
 
     final conversationId = ref.read(activeConversationIdProvider);
     final conversationsNotifier = ref.read(conversationsProvider.notifier);
-    final loadFromRepository = _loadedUpToIndex == 0 &&
+    final loadFromRepository =
+        _loadedUpToIndex == 0 &&
         conversationId != null &&
         conversationsNotifier.hasEarlierRepositoryMessages(conversationId);
     _isLoadingMore = true;
@@ -175,7 +176,8 @@ extension _ChatPageMessagesExt on _ChatPageState {
             toolCalls: message.toolCalls ?? [],
             toolCallRoundStarts: message.toolCallRoundStarts ?? [],
           )..addAll(message.blocks?.whereType<ErrorBlock>() ?? const []);
-          final hasCanonicalFields = message.toolCallRoundStarts != null ||
+          final hasCanonicalFields =
+              message.toolCallRoundStarts != null ||
               ((message.toolCalls == null || message.toolCalls!.isEmpty) &&
                   !(message.blocks?.any((block) => block is ToolCallBlock) ??
                       false) &&
@@ -186,6 +188,10 @@ extension _ChatPageMessagesExt on _ChatPageState {
               : (message.blocks ?? rebuiltBlocks);
           final segments = blocksToSegments(blocks);
           if (segments.isEmpty && message.content.isNotEmpty) {
+            segments.add(TextSegment(message.content));
+          } else if (message.textSections == null &&
+              message.content.isNotEmpty &&
+              !blocks.any((block) => block is ErrorBlock)) {
             segments.add(TextSegment(message.content));
           }
           if (segments.isNotEmpty) _chatSegments[message.id] = segments;

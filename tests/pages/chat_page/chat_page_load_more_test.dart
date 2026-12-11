@@ -2230,7 +2230,6 @@ void main() {
                 reasoningSections: index == 5
                     ? ['Reasoning for paged message']
                     : null,
-                textSections: index == 5 ? ['Message $index content'] : null,
                 toolCalls: index == 5
                     ? [
                         ToolCallData(
@@ -2304,7 +2303,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.pumpAndSettle();
       expect(find.byType(ToolCallCard), findsOneWidget);
-      expect(find.text('Repeated paged text'), findsOneWidget);
+      expect(find.text('Message 5 content'), findsOneWidget);
       expect(
         container
             .read(conversationsProvider.notifier)
