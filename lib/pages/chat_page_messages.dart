@@ -72,8 +72,9 @@ extension _ChatPageMessagesExt on _ChatPageState {
     // empty) snapshot would skip MCP discovery entirely and leave the tool
     // list at built-in-only.
     try {
-      final freshEntriesState =
-          mounted ? ref.read(providerEntriesProvider) : null;
+      final freshEntriesState = mounted
+          ? ref.read(providerEntriesProvider)
+          : null;
       await AppLogService.info(
         'ChatPage',
         '开始初始化 MCP 服务器，当前有 ${freshEntriesState?.entries.length ?? 0} 个供应商配置',
@@ -157,7 +158,8 @@ extension _ChatPageMessagesExt on _ChatPageState {
       // 若延迟放在插入之后，快速加载时新插入的旧消息会先闪现 0.5 秒，
       // 再被锚点拉回，产生可见跳动。先转满 0.5 秒再插入，指示器与内容
       // 就位保持同步，锚点校正的时机也与修复前一致。
-      final remaining = _ChatPageState._loadMoreMinDisplayDuration -
+      final remaining =
+          _ChatPageState._loadMoreMinDisplayDuration -
           DateTime.now().difference(loadStartedAt);
       // Search navigation skips the minimum-display delay so jumping to an
       // old match does not stall 500 ms per loaded batch.
@@ -191,6 +193,10 @@ extension _ChatPageMessagesExt on _ChatPageState {
   }
 
   void _clearConversationView() {
+    _invalidateCurrentSearch();
+    _searchHistoryConversationId = null;
+    _searchHistoryLoadConversationId = null;
+    _searchHistoryLoadFuture = null;
     _initialMessageLoadFailed = false;
     // The edit mode and its data-loss warning refer to the previous
     // conversation's messages — stale state would be misleading after the
@@ -379,8 +385,9 @@ extension _ChatPageMessagesExt on _ChatPageState {
       final savedChatSegments = _isStreamingActive
           ? Map<String, List<MessageSegment>>.from(_chatSegments)
           : null;
-      final savedFinalizedMessages =
-          _isStreamingActive ? Set<String>.from(_finalizedMessages) : null;
+      final savedFinalizedMessages = _isStreamingActive
+          ? Set<String>.from(_finalizedMessages)
+          : null;
       final savedReasoningContents = _isStreamingActive
           ? Map<String, List<String>>.from(_reasoningContents)
           : null;
@@ -439,13 +446,15 @@ extension _ChatPageMessagesExt on _ChatPageState {
           toolCallRoundStarts: msg.toolCallRoundStarts ?? [],
         );
         rebuiltBlocks.addAll(msg.blocks?.whereType<ErrorBlock>() ?? const []);
-        final hasCanonicalFields = msg.toolCallRoundStarts != null ||
+        final hasCanonicalFields =
+            msg.toolCallRoundStarts != null ||
             ((msg.toolCalls == null || msg.toolCalls!.isEmpty) &&
                 !(msg.blocks?.any((block) => block is ToolCallBlock) ??
                     false) &&
                 (msg.reasoningSections != null || msg.textSections != null));
-        final blocks =
-            hasCanonicalFields ? rebuiltBlocks : (msg.blocks ?? rebuiltBlocks);
+        final blocks = hasCanonicalFields
+            ? rebuiltBlocks
+            : (msg.blocks ?? rebuiltBlocks);
         final segments = blocksToSegments(blocks);
         // Fallback: no textSections, use content as single trailing block
         if (segments.isEmpty && msg.content.isNotEmpty) {
@@ -549,6 +558,9 @@ extension _ChatPageMessagesExt on _ChatPageState {
       // 保留搜索状态（用户正在搜索时后台流完成触发的重载不应
       // 静默关闭搜索）：保留 query 并按新历史重跑匹配；仅当
       // 未在搜索时才清空。
+      _searchHistoryConversationId = null;
+      _searchHistoryLoadConversationId = null;
+      _searchHistoryLoadFuture = null;
       if (_isSearching) {
         final searchQuery = _searchQuery;
         _searchMatches.clear();
@@ -614,10 +626,11 @@ extension _ChatPageMessagesExt on _ChatPageState {
         // without copying the full reply into the controller message.
         final inCtrl =
             _controller?.messages.any((m) => m.id == savedStreamingMsgId) ??
-                false;
+            false;
         if (!inCtrl) {
-          final restoredFullReply =
-              ref.read(chatStreamManagerProvider).fullReplyFor(activeId);
+          final restoredFullReply = ref
+              .read(chatStreamManagerProvider)
+              .fullReplyFor(activeId);
           _controller?.insertMessage(
             Message.text(
               id: savedStreamingMsgId,

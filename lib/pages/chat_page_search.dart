@@ -33,7 +33,8 @@ class _ChatPageSearchFieldState extends State<_ChatPageSearchField> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final baseHintStyle = (theme.useMaterial3
+    final baseHintStyle =
+        (theme.useMaterial3
             ? theme.textTheme.bodyLarge
             : theme.textTheme.titleMedium) ??
         theme.textTheme.bodyMedium ??
@@ -106,49 +107,223 @@ class _ChatPageSearchFieldState extends State<_ChatPageSearchField> {
 
 extension _ChatPageSearchExt on _ChatPageState {
   void _performSearch(String query) {
+    _invalidateCurrentSearch();
+    final generation = _searchGeneration;
+    final conversationId = ref.read(activeConversationIdProvider);
+    final notifier = ref.read(conversationsProvider.notifier);
+    final needsFullHistory =
+        query.isNotEmpty &&
+        conversationId != null &&
+        _searchHistoryConversationId != conversationId &&
+        (notifier.hasEarlierRepositoryMessages(conversationId) ||
+            notifier.hasLaterRepositoryMessages(conversationId));
+    if (!needsFullHistory) {
+      final matches = query.isEmpty
+          ? const <SearchMatch>[]
+          : _findCurrentSearchMatches(_history, query);
+      setState(() {
+        _searchQuery = query;
+        _searchMatches
+          ..clear()
+          ..addAll(matches);
+        _currentMatchIndex = 0;
+        _rebuildSearchMatchFirstIndex();
+      });
+      if (matches.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_isCurrentSearch(query, conversationId, generation)) {
+            _scrollToCurrentMatch();
+          }
+        });
+      }
+      return;
+    }
+
     setState(() {
       _searchQuery = query;
       _searchMatches.clear();
+      _searchMatchFirstIndexByMessageId.clear();
       _currentMatchIndex = 0;
-      if (query.isNotEmpty) {
-        for (final msg in _history) {
-          // AI messages are rendered as markdown: match only their rendered
-          // text nodes so code/math and queries crossing formatting boundaries
-          // cannot shift the "current" match.
-          // User messages are plain text and keep raw offsets (used by the
-          // plain-text highlight).
-          final matchOffsets = <(int, int)>[];
-          if (msg.role == 'user') {
-            matchOffsets.addAll(
-              caseInsensitiveMatchOffsets(msg.content, query),
-            );
-          } else {
-            var textNodeOffset = 0;
-            for (final node in searchableMarkdownTextNodes(msg.content)) {
-              matchOffsets.addAll(
-                caseInsensitiveMatchOffsets(node, query).map(
-                  (match) =>
-                      (match.$1 + textNodeOffset, match.$2 + textNodeOffset),
-                ),
-              );
-              textNodeOffset += node.length;
+    });
+    if (query.isEmpty) return;
+
+    unawaited(
+      _completeCurrentConversationSearch(
+        query,
+        conversationId: conversationId,
+        generation: generation,
+      ),
+    );
+  }
+
+  void _invalidateCurrentSearch() {
+    _searchGeneration++;
+    final scrollController = _chatScrollController;
+    if (_pendingSearchScroll != null &&
+        scrollController.hasClients &&
+        scrollController.position.isScrollingNotifier.value) {
+      // The chat controller's observer scroll has no cancellation API. A
+      // position jump at the current offset cancels its active animation
+      // without moving the viewport, and the generation guard prevents it
+      // from being restarted by a deferred callback.
+      final position = scrollController.position;
+      position.jumpTo(position.pixels);
+    }
+  }
+
+  Future<void> _completeCurrentConversationSearch(
+    String query, {
+    required String? conversationId,
+    required int generation,
+  }) async {
+    var messages = List<ChatMessage>.from(_history);
+    if (conversationId != null &&
+        _searchHistoryConversationId != conversationId) {
+      final notifier = ref.read(conversationsProvider.notifier);
+      final hasUnloadedMessages =
+          notifier.hasEarlierRepositoryMessages(conversationId) ||
+          notifier.hasLaterRepositoryMessages(conversationId);
+      if (hasUnloadedMessages) {
+        try {
+          messages = await _loadFullHistoryForCurrentSearch(
+            notifier,
+            conversationId,
+          );
+          if (!_isCurrentSearch(query, conversationId, generation)) return;
+
+          final persistedIndexes = {
+            for (var index = 0; index < messages.length; index++)
+              messages[index].id: index,
+          };
+          final unpersistedMessages = <ChatMessage>[];
+          for (final message in _history) {
+            final index = persistedIndexes[message.id];
+            if (index == null) {
+              unpersistedMessages.add(message);
+            } else {
+              messages[index] = message;
             }
           }
-          for (final (matchStart, matchEnd) in matchOffsets) {
-            _searchMatches.add(SearchMatch(msg.id, matchStart, matchEnd));
+          if (unpersistedMessages.isNotEmpty) {
+            messages = [...messages, ...unpersistedMessages]
+              ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
           }
+
+          // The controller still displays the latest page. Retain a complete
+          // history in memory so the existing load-more path can page older
+          // messages into the controller when navigating to a search match.
+          final loadedStart = _history.isEmpty
+              ? -1
+              : messages.indexWhere(
+                  (message) => message.id == _history.first.id,
+                );
+          var loadedWindowMatches =
+              loadedStart >= 0 &&
+              loadedStart + _history.length <= messages.length;
+          for (
+            var index = 0;
+            loadedWindowMatches && index < _history.length;
+            index++
+          ) {
+            loadedWindowMatches =
+                messages[loadedStart + index].id == _history[index].id;
+          }
+          if (loadedWindowMatches) {
+            _history
+              ..clear()
+              ..addAll(messages);
+            _loadedUpToIndex = loadedStart;
+            _searchHistoryConversationId = conversationId;
+          }
+        } catch (error, stackTrace) {
+          debugPrint(
+            '[ChatPage] full-history search failed: $error\n$stackTrace',
+          );
+          messages = List<ChatMessage>.from(_history);
         }
+      } else {
+        _searchHistoryConversationId = conversationId;
       }
+    }
+    if (!_isCurrentSearch(query, conversationId, generation)) return;
+
+    final matches = _findCurrentSearchMatches(messages, query);
+    setState(() {
+      _searchMatches
+        ..clear()
+        ..addAll(matches);
+      _currentMatchIndex = 0;
       _rebuildSearchMatchFirstIndex();
     });
-    if (_searchMatches.isNotEmpty) {
+    if (matches.isNotEmpty) {
       // Scroll after the rebuild so the message list reflects the new
       // highlight state (lazy items may not be built until then).
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _scrollToCurrentMatch();
+        if (_isCurrentSearch(query, conversationId, generation)) {
+          _scrollToCurrentMatch();
+        }
       });
     }
   }
+
+  Future<List<ChatMessage>> _loadFullHistoryForCurrentSearch(
+    ConversationsNotifier notifier,
+    String conversationId,
+  ) async {
+    final cachedFuture = _searchHistoryLoadFuture;
+    if (_searchHistoryLoadConversationId == conversationId &&
+        cachedFuture != null) {
+      return await cachedFuture;
+    }
+    final future = notifier.loadFullMessagesForContext(conversationId);
+    _searchHistoryLoadConversationId = conversationId;
+    _searchHistoryLoadFuture = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_searchHistoryLoadFuture, future)) {
+        _searchHistoryLoadConversationId = null;
+        _searchHistoryLoadFuture = null;
+      }
+    }
+  }
+
+  List<SearchMatch> _findCurrentSearchMatches(
+    List<ChatMessage> messages,
+    String query,
+  ) {
+    final matches = <SearchMatch>[];
+    for (final msg in messages) {
+      // AI messages are rendered as markdown: match only their rendered
+      // text nodes so code/math and queries crossing formatting boundaries
+      // cannot shift the "current" match. User messages are plain text and
+      // keep raw offsets (used by the plain-text highlight).
+      final matchOffsets = <(int, int)>[];
+      if (msg.role == 'user') {
+        matchOffsets.addAll(caseInsensitiveMatchOffsets(msg.content, query));
+      } else {
+        var textNodeOffset = 0;
+        for (final node in searchableMarkdownTextNodes(msg.content)) {
+          matchOffsets.addAll(
+            caseInsensitiveMatchOffsets(node, query).map(
+              (match) => (match.$1 + textNodeOffset, match.$2 + textNodeOffset),
+            ),
+          );
+          textNodeOffset += node.length;
+        }
+      }
+      for (final (matchStart, matchEnd) in matchOffsets) {
+        matches.add(SearchMatch(msg.id, matchStart, matchEnd));
+      }
+    }
+    return matches;
+  }
+
+  bool _isCurrentSearch(String query, String? conversationId, int generation) =>
+      mounted &&
+      generation == _searchGeneration &&
+      query == _searchQuery &&
+      conversationId == ref.read(activeConversationIdProvider);
 
   void _rebuildSearchMatchFirstIndex() {
     _searchMatchFirstIndexByMessageId.clear();
@@ -161,6 +336,9 @@ extension _ChatPageSearchExt on _ChatPageState {
   }
 
   Future<void> _scrollToCurrentMatch() async {
+    final searchGeneration = _searchGeneration;
+    final searchQuery = _searchQuery;
+    final searchConversationId = ref.read(activeConversationIdProvider);
     // Serialize navigations: a rapid second tap must wait for the first
     // one's pagination loads instead of racing them (load-more refuses
     // concurrent runs, which would silently drop the newer navigation).
@@ -169,7 +347,21 @@ extension _ChatPageSearchExt on _ChatPageState {
       try {
         await inFlight;
       } catch (_) {}
-      if (!mounted) return;
+      if (!_isCurrentSearch(
+        searchQuery,
+        searchConversationId,
+        searchGeneration,
+      )) {
+        return;
+      }
+    }
+
+    if (!_isCurrentSearch(
+      searchQuery,
+      searchConversationId,
+      searchGeneration,
+    )) {
+      return;
     }
 
     if (_currentMatchIndex < 0 || _currentMatchIndex >= _searchMatches.length) {
@@ -189,7 +381,7 @@ extension _ChatPageSearchExt on _ChatPageState {
         if (historyIdx == -1 || _loadedUpToIndex <= historyIdx) break;
         final before = _loadedUpToIndex;
         await _loadMoreMessages(skipMinDisplayDelay: true);
-        if (!mounted) return;
+        if (!mounted || searchGeneration != _searchGeneration) return;
         if (_loadedUpToIndex < before) {
           // The batch loaded — keep going.
           stalledRetries = 0;
@@ -222,62 +414,22 @@ extension _ChatPageSearchExt on _ChatPageState {
 
       // A newer query or navigation superseded this one: never scroll to a
       // stale match.
-      if (_currentMatchIndex != targetIndex ||
+      if (searchGeneration != _searchGeneration ||
+          _currentMatchIndex != targetIndex ||
           _currentMatchIndex >= _searchMatches.length ||
           _searchMatches[_currentMatchIndex].messageId != match.messageId) {
         return;
       }
 
-      // Already-built messages: ensureVisible scrolls the exact render box
-      // and bypasses the keyboard session's scroll swallow, matching the
-      // original behavior for visible items.
-      final key = _messageKeys[match.messageId];
-      if (key?.currentContext != null) {
-        Scrollable.ensureVisible(key!.currentContext!, alignment: 0.3);
-        return;
-      }
-
-      // Loaded but not built (scrolled out of the lazy list's cache): use
-      // the library's observer-based scroll-to-message, which repeatedly
-      // scrolls near the target until the item is found.
       final controller = _controller;
       if (controller == null) return;
-      try {
-        // The keyboard session swallows controller-initiated scrolls (they
-        // fight the page's own keyboard scroll). This is a user-initiated
-        // navigation, so lift the swallow for the duration of the scroll.
-        final wasSwallow = _chatScrollController.swallowScrolls;
-        _chatScrollController.swallowScrolls = false;
-        try {
-          // The load-more just inserted messages; the list has not laid them
-          // out yet. Defer one frame so the observer can locate the target
-          // item instead of silently aborting.
-          final scrolled = Completer<void>();
-          WidgetsBinding.instance.addPostFrameCallback((_) async {
-            try {
-              await controller.scrollToMessage(
-                match.messageId,
-                alignment: 0.3,
-                duration: const Duration(milliseconds: 250),
-              );
-            } catch (e, s) {
-              if (!scrolled.isCompleted) scrolled.completeError(e, s);
-            } finally {
-              if (!scrolled.isCompleted) scrolled.complete();
-            }
-          });
-          // Make sure a frame is scheduled so the deferred scroll always
-          // runs — if no frame were pending, `scrolled.future` would never
-          // complete and every later navigation would wedge behind it.
-          WidgetsBinding.instance.scheduleFrame();
-          await scrolled.future;
-        } finally {
-          _chatScrollController.swallowScrolls = wasSwallow;
-        }
-      } catch (_) {
-        // The observer could not locate the item; nothing more to do — the
-        // message simply is not in the current list.
-      }
+      await _scrollToLoadedSearchMatch(
+        match.messageId,
+        controller,
+        query: searchQuery,
+        conversationId: searchConversationId,
+        generation: searchGeneration,
+      );
     }
 
     final future = navigation();
@@ -289,10 +441,70 @@ extension _ChatPageSearchExt on _ChatPageState {
     }
   }
 
+  Future<void> _scrollToLoadedSearchMatch(
+    String messageId,
+    ChatController controller, {
+    required String query,
+    required String? conversationId,
+    required int generation,
+  }) async {
+    final targetIndex = controller.messages.indexWhere(
+      (message) => message.id == messageId,
+    );
+    if (targetIndex == -1) return;
+
+    for (var attempt = 0; attempt < 1000; attempt++) {
+      if (!_isCurrentSearch(query, conversationId, generation)) return;
+
+      final targetContext = _messageKeys[messageId]?.currentContext;
+      if (targetContext != null) {
+        await Scrollable.ensureVisible(
+          targetContext,
+          alignment: 0.3,
+          duration: Duration.zero,
+        );
+        return;
+      }
+      if (!_chatScrollController.hasClients) return;
+      final position = _chatScrollController.position;
+
+      var firstVisibleIndex = controller.messages.length;
+      var lastVisibleIndex = -1;
+      for (final entry in _messageKeys.entries) {
+        if (entry.value.currentContext == null) continue;
+        final index = controller.messages.indexWhere(
+          (message) => message.id == entry.key,
+        );
+        if (index == -1) continue;
+        if (index < firstVisibleIndex) firstVisibleIndex = index;
+        if (index > lastVisibleIndex) lastVisibleIndex = index;
+      }
+      if (lastVisibleIndex == -1) return;
+
+      final averageItemExtent =
+          position.viewportDimension /
+          (lastVisibleIndex - firstVisibleIndex + 1);
+      final visibleCenter = (firstVisibleIndex + lastVisibleIndex) / 2;
+      final estimatedOffset =
+          position.pixels + (targetIndex - visibleCenter) * averageItemExtent;
+      final nextOffset = estimatedOffset
+          .clamp(position.minScrollExtent, position.maxScrollExtent)
+          .toDouble();
+      if ((nextOffset - position.pixels).abs() < 1) return;
+
+      // Jumping in cancellable, frame-sized steps avoids the observer's
+      // long-running scrollToMessage operation. A newer query can stop this
+      // loop at its next frame check without moving to the old target.
+      position.jumpTo(nextOffset);
+      await WidgetsBinding.instance.endOfFrame;
+    }
+  }
+
   void _previousMatch() {
     if (_searchMatches.isEmpty) return;
     setState(() {
-      _currentMatchIndex = (_currentMatchIndex - 1 + _searchMatches.length) %
+      _currentMatchIndex =
+          (_currentMatchIndex - 1 + _searchMatches.length) %
           _searchMatches.length;
     });
     _scrollToCurrentMatch();
@@ -307,6 +519,8 @@ extension _ChatPageSearchExt on _ChatPageState {
   }
 
   void _closeSearch() {
+    _invalidateCurrentSearch();
+    _searchHistoryConversationId = null;
     _liveMarkdownSearchPreviews.clear();
     setState(() {
       _isSearching = false;
@@ -354,67 +568,69 @@ extension _ChatPageSearchExt on _ChatPageState {
   void _openGlobalSearch() {
     Navigator.of(context, rootNavigator: true)
         .push<Map<String, dynamic>>(
-      MaterialPageRoute(builder: (_) => const MessageSearchPage()),
-    )
+          MaterialPageRoute(builder: (_) => const MessageSearchPage()),
+        )
         .then((result) async {
-      if (!mounted || result == null) return;
-      final conversationId = result['conversationId'] as String?;
-      final query = result['query'] as String?;
-      if (conversationId == null || query == null || query.isEmpty) return;
+          if (!mounted || result == null) return;
+          final conversationId = result['conversationId'] as String?;
+          final query = result['query'] as String?;
+          if (conversationId == null || query == null || query.isEmpty) return;
 
-      // Step 1: Save current conversation's messages first (before switching)
-      await _saveMessages();
-      if (!mounted) return;
+          // Step 1: Save current conversation's messages first (before switching)
+          await _saveMessages();
+          if (!mounted) return;
 
-      // Step 2: If switching to a different conversation, select it.
-      // The activeConversationIdProvider listener schedules
-      // _loadConversationMessages in a post-frame callback, which clears
-      // search state. Schedule search activation in a subsequent
-      // post-frame callback so it runs AFTER that load completes.
-      final activeId = ref.read(activeConversationIdProvider);
-      if (conversationId != activeId) {
-        ref
-            .read(conversationsProvider.notifier)
-            .selectConversation(conversationId);
-      }
-      // Step 2b: Sync the session assistant selection to the opened
-      // conversation's bound assistant. Global search can open ANY
-      // conversation (not only the session assistant's), so the session
-      // selection would otherwise drift from what the chat actually uses —
-      // the topic page (which filters by the session selection) would then
-      // hide this conversation when navigating back. The conversation's
-      // binding is the source of truth; the session selection follows it.
-      // Guard: only sync when the binding still resolves to an existing
-      // assistant. A conversation whose assistant was deleted must NOT
-      // clobber the user's current selection with a dead id (the send path
-      // already falls back gracefully for such bindings).
-      final openedConv = ref
-          .read(conversationsProvider)
-          .where((c) => c.id == conversationId)
-          .firstOrNull;
-      final openedAssistantId = openedConv?.assistantId;
-      if (openedAssistantId != null &&
-          openedAssistantId.isNotEmpty &&
-          ref.read(assistantProvider).any((a) => a.id == openedAssistantId)) {
-        ref.read(selectedAssistantIdProvider.notifier).state =
-            openedAssistantId;
-      }
+          // Step 2: If switching to a different conversation, select it.
+          // The activeConversationIdProvider listener schedules
+          // _loadConversationMessages in a post-frame callback, which clears
+          // search state. Schedule search activation in a subsequent
+          // post-frame callback so it runs AFTER that load completes.
+          final activeId = ref.read(activeConversationIdProvider);
+          if (conversationId != activeId) {
+            ref
+                .read(conversationsProvider.notifier)
+                .selectConversation(conversationId);
+          }
+          // Step 2b: Sync the session assistant selection to the opened
+          // conversation's bound assistant. Global search can open ANY
+          // conversation (not only the session assistant's), so the session
+          // selection would otherwise drift from what the chat actually uses —
+          // the topic page (which filters by the session selection) would then
+          // hide this conversation when navigating back. The conversation's
+          // binding is the source of truth; the session selection follows it.
+          // Guard: only sync when the binding still resolves to an existing
+          // assistant. A conversation whose assistant was deleted must NOT
+          // clobber the user's current selection with a dead id (the send path
+          // already falls back gracefully for such bindings).
+          final openedConv = ref
+              .read(conversationsProvider)
+              .where((c) => c.id == conversationId)
+              .firstOrNull;
+          final openedAssistantId = openedConv?.assistantId;
+          if (openedAssistantId != null &&
+              openedAssistantId.isNotEmpty &&
+              ref
+                  .read(assistantProvider)
+                  .any((a) => a.id == openedAssistantId)) {
+            ref.read(selectedAssistantIdProvider.notifier).state =
+                openedAssistantId;
+          }
 
-      // Step 3: Schedule search activation for the next frame, after
-      // _loadConversationMessages has completed its synchronous part.
-      // Note: Setting _searchTextController.text triggers onChanged →
-      // _performSearch internally via the controller listener, so the
-      // explicit _performSearch call below is redundant but kept for
-      // safety in case the listener doesn't fire as expected.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        setState(() {
-          _searchTextController.text = query;
-          _isSearching = true;
+          // Step 3: Schedule search activation for the next frame, after
+          // _loadConversationMessages has completed its synchronous part.
+          // Note: Setting _searchTextController.text triggers onChanged →
+          // _performSearch internally via the controller listener, so the
+          // explicit _performSearch call below is redundant but kept for
+          // safety in case the listener doesn't fire as expected.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            setState(() {
+              _searchTextController.text = query;
+              _isSearching = true;
+            });
+            _performSearch(query);
+          });
         });
-        _performSearch(query);
-      });
-    });
   }
 
   Widget _buildHighlightedText(
@@ -428,8 +644,9 @@ extension _ChatPageSearchExt on _ChatPageState {
         style: textColor != null ? TextStyle(color: textColor) : null,
       );
     }
-    final matches =
-        _searchMatches.where((m) => m.messageId == messageId).toList();
+    final matches = _searchMatches
+        .where((m) => m.messageId == messageId)
+        .toList();
     if (matches.isEmpty) {
       return SelectableText(
         text,
@@ -572,8 +789,8 @@ extension _ChatPageSearchExt on _ChatPageState {
               children: [
                 Flexible(
                   child: _buildModeChip(
-                    label:
-                        AppLocalizations.of(context)!.searchCurrentConversation,
+                    label: AppLocalizations.of(context)!
+                        .searchCurrentConversation,
                     selected: _searchMode == SearchMode.current,
                     onTap: () {
                       if (_searchMode != SearchMode.current) {

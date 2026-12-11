@@ -375,7 +375,7 @@ void main() {
 
       await tester.tap(find.byTooltip('搜索消息'));
       await tester.pump();
-      await tester.enterText(find.byType(TextField).first, ' needle ');
+      await tester.enterText(find.byType(TextField).first, 'needle');
       await tester.pump(const Duration(milliseconds: 300));
       for (var i = 0; i < 20; i++) {
         await tester.pump(const Duration(milliseconds: 50));
@@ -387,6 +387,173 @@ void main() {
         chat.chatController.messages.map((message) => message.id),
         contains('s0'),
       );
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('current search refreshes history after conversation reload', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'active_conversation_id': 'search-refresh',
+      });
+      final repository = MemoryConversationRepository();
+      await repository.initialize();
+      await repository.importConversation(
+        ConversationRecordAdapter.fromLegacyMap({
+          'id': 'search-refresh',
+          'title': 'Search refresh',
+          'messages': [
+            for (var index = 0; index < 60; index++)
+              ChatMessage(
+                id: 'old$index',
+                role: index.isEven ? 'user' : 'assistant',
+                content: index == 50
+                    ? 'needle is in the original history'
+                    : 'Original message $index',
+                createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
+              ).toMap(),
+          ],
+        }),
+      );
+      addTearDown(repository.close);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            conversationRepositoryProvider.overrideWithValue(repository),
+            activeConversationIdProvider.overrideWith(
+              (ref) => 'search-refresh',
+            ),
+            providerEntriesProvider.overrideWith((ref) {
+              return ProviderEntriesNotifier();
+            }),
+          ],
+          child: const MaterialApp(
+            locale: Locale('zh', 'CN'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Material(child: ChatPage()),
+          ),
+        ),
+      );
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ChatPage)),
+      );
+
+      await tester.tap(find.byTooltip('搜索消息'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).first, 'needle');
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.text('1/1'), findsOneWidget);
+
+      await container.read(conversationsProvider.notifier).updateMessages(
+        'search-refresh',
+        [
+          for (var index = 0; index < 61; index++)
+            ChatMessage(
+              id: 'new$index',
+              role: index.isEven ? 'user' : 'assistant',
+              content: 'Replacement message $index',
+              createdAt: DateTime(2025, 2, 1).add(Duration(hours: index)),
+            ),
+        ],
+      );
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      expect(find.text('1/1'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('new query cancels a pending old-match scroll', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'active_conversation_id': 'search-scroll-cancel',
+      });
+      final repository = MemoryConversationRepository();
+      await repository.initialize();
+      await repository.importConversation(
+        ConversationRecordAdapter.fromLegacyMap({
+          'id': 'search-scroll-cancel',
+          'title': 'Search scroll cancellation',
+          'messages': [
+            for (var index = 0; index < 60; index++)
+              ChatMessage(
+                id: 'cancel$index',
+                role: index.isEven ? 'user' : 'assistant',
+                content: index == 0
+                    ? 'needle is in the oldest message'
+                    : 'Message $index',
+                createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
+              ).toMap(),
+          ],
+        }),
+      );
+      addTearDown(repository.close);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            conversationRepositoryProvider.overrideWithValue(repository),
+            activeConversationIdProvider.overrideWith(
+              (ref) => 'search-scroll-cancel',
+            ),
+            providerEntriesProvider.overrideWith((ref) {
+              return ProviderEntriesNotifier();
+            }),
+          ],
+          child: const MaterialApp(
+            locale: Locale('zh', 'CN'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Material(child: ChatPage()),
+          ),
+        ),
+      );
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.tap(find.byTooltip('搜索消息'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).first, 'needle');
+
+      final scrollable = find
+          .descendant(of: find.byType(Chat), matching: find.byType(Scrollable))
+          .first;
+      final position = tester.state<ScrollableState>(scrollable).position;
+      final initialOffset = position.pixels;
+      var oldMatchNavigationStarted = false;
+      for (var i = 0; i < 200; i++) {
+        await tester.pump(const Duration(milliseconds: 10));
+        final chat = tester.widget<Chat>(find.byType(Chat));
+        if (chat.chatController.messages.any(
+              (message) => message.id == 'cancel0',
+            ) &&
+            (position.pixels - initialOffset).abs() > 20) {
+          oldMatchNavigationStarted = true;
+          break;
+        }
+      }
+      expect(oldMatchNavigationStarted, isTrue);
+      expect(
+        tester
+            .widget<Chat>(find.byType(Chat))
+            .chatController
+            .messages
+            .map((message) => message.id),
+        contains('cancel0'),
+      );
+
+      await tester.enterText(find.byType(TextField).first, 'not-present');
+      await tester.pump();
+      final offsetAfterQueryChange = position.pixels;
+      for (var i = 0; i < 50; i++) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      expect(position.pixels, closeTo(offsetAfterQueryChange, 1));
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
