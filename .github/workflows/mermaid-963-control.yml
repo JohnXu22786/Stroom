@@ -1,7 +1,7 @@
 name: Mermaid 963 source update control
 on:
   push:
-    branches: ['unused-mermaid-963-branch']
+    branches: ['chore/mermaid-android-experiment--diagnostic']
 permissions:
   contents: read
 jobs:
@@ -27,6 +27,9 @@ jobs:
             settings.pluginManagement.repositories.google()
             settings.pluginManagement.repositories.gradlePluginPortal()
             settings.dependencyResolutionManagement.repositories.maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
+          }
+          gradle.beforeProject { project ->
+            project.buildscript.repositories.maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
           }
           GRADLE
       - name: Configure emulator ABI and diagnostic signing
