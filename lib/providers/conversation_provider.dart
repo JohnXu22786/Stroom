@@ -972,11 +972,19 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
   }
 
   /// Best-effort removal of a removed conversation's stored attachments and
-  /// image cache. Used by temporary expiry and replacement of a flow attempt.
-  /// Failures are ignored: removing the stale record is the critical part.
-  Future<void> _cleanupConversationFiles(Conversation conv) async {
+  /// image cache. Used by conversation deletion, temporary expiry, and
+  /// replacement of a flow attempt. Failures are ignored after the record is
+  /// removed.
+  Future<void> _cleanupConversationFiles(
+    Conversation conv, {
+    List<ChatMessage>? repositoryMessages,
+  }) async {
     final messages = {for (final message in conv.messages) message.id: message};
-    if (_repositoryReady) {
+    if (repositoryMessages != null) {
+      for (final message in repositoryMessages) {
+        messages[message.id] = message;
+      }
+    } else if (_repositoryReady) {
       try {
         for (final message in await _readAllRepositoryMessages(conv.id)) {
           messages[message.id] = message;
