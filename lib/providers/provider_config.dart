@@ -332,7 +332,18 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
         super(const ProviderEntriesState(isLoaded: false));
 
   Future<void> _loading = Future<void>.value();
+  Future<void> _mutationTail = Future<void>.value();
   Future<void> get ready => _loading;
+
+  Future<void> _runMutation(Future<void> Function() mutation) {
+    final run = _mutationTail.then((_) => mutation());
+    // A failed write must not prevent later mutations from being attempted.
+    _mutationTail = run.then<void>(
+      (_) {},
+      onError: (Object error, StackTrace stackTrace) {},
+    );
+    return run;
+  }
 
   Future<void> load() async {
     _lastLoadSucceeded = false;
@@ -645,14 +656,8 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
   }
 
   Future<void> _setStateAndPersist(ProviderEntriesState next) async {
-    final previous = state;
+    await _persist(rethrowOnFailure: true, stateToPersist: next);
     state = next;
-    try {
-      await _persist(rethrowOnFailure: true);
-    } catch (_) {
-      if (identical(state, next)) state = previous;
-      rethrow;
-    }
   }
 
   Future<void> _hydrateLlmCredentials(List<ProviderEntry> entries) async {
@@ -767,7 +772,10 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
   }
 
   /// 在列表第一个位置添加新条目
-  Future<void> addFirst(ProviderEntry entry) async {
+  Future<void> addFirst(ProviderEntry entry) =>
+      _runMutation(() => _addFirst(entry));
+
+  Future<void> _addFirst(ProviderEntry entry) async {
     await _reloadBeforeMutationIfNeeded();
     await _setStateAndPersist(
       state.copyWith(entries: [entry, ...state.entries]),
@@ -776,6 +784,15 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
 
   /// 更新条目
   Future<void> update(
+    String id,
+    ProviderEntry updated, {
+    bool requirePersistence = false,
+  }) =>
+      _runMutation(
+        () => _update(id, updated, requirePersistence: requirePersistence),
+      );
+
+  Future<void> _update(
     String id,
     ProviderEntry updated, {
     bool requirePersistence = false,
@@ -821,21 +838,29 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
       .toString();
 
   /// 删除条目
-  Future<void> remove(String id) async {
+  Future<void> remove(String id) => _runMutation(() => _remove(id));
+
+  Future<void> _remove(String id) async {
     await _reloadBeforeMutationIfNeeded();
     await _setStateAndPersist(
       state.copyWith(entries: state.entries.where((e) => e.id != id).toList()),
     );
   }
 
-  Future<void> addMcpGroup(McpProviderGroup group) async {
+  Future<void> addMcpGroup(McpProviderGroup group) =>
+      _runMutation(() => _addMcpGroup(group));
+
+  Future<void> _addMcpGroup(McpProviderGroup group) async {
     await _reloadBeforeMutationIfNeeded();
     await _setStateAndPersist(
       state.copyWith(mcpGroups: [...state.mcpGroups, group]),
     );
   }
 
-  Future<void> updateMcpGroup(McpProviderGroup updated) async {
+  Future<void> updateMcpGroup(McpProviderGroup updated) =>
+      _runMutation(() => _updateMcpGroup(updated));
+
+  Future<void> _updateMcpGroup(McpProviderGroup updated) async {
     await _reloadBeforeMutationIfNeeded();
     final current =
         state.mcpGroups.where((group) => group.id == updated.id).firstOrNull;
@@ -849,7 +874,10 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     );
   }
 
-  Future<void> setMcpGroupEnabled(String id, bool enabled) async {
+  Future<void> setMcpGroupEnabled(String id, bool enabled) =>
+      _runMutation(() => _setMcpGroupEnabled(id, enabled));
+
+  Future<void> _setMcpGroupEnabled(String id, bool enabled) async {
     await _reloadBeforeMutationIfNeeded();
     await _setStateAndPersist(
       state.copyWith(
@@ -863,7 +891,10 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     );
   }
 
-  Future<void> removeMcpGroup(String id) async {
+  Future<void> removeMcpGroup(String id) =>
+      _runMutation(() => _removeMcpGroup(id));
+
+  Future<void> _removeMcpGroup(String id) async {
     await _reloadBeforeMutationIfNeeded();
     final group = state.mcpGroups.where((item) => item.id == id).firstOrNull;
     if (group == null || group.isBuiltin) return;
@@ -895,7 +926,10 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     );
   }
 
-  Future<void> moveMcpConfigToGroup(String configId, String groupId) async {
+  Future<void> moveMcpConfigToGroup(String configId, String groupId) =>
+      _runMutation(() => _moveMcpConfigToGroup(configId, groupId));
+
+  Future<void> _moveMcpConfigToGroup(String configId, String groupId) async {
     await _reloadBeforeMutationIfNeeded();
     final entries = state.entries.map((entry) {
       if (entry.type != 'mcp' ||

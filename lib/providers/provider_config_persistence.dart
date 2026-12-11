@@ -445,13 +445,17 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
     }
   }
 
-  Future<void> _persist({bool rethrowOnFailure = false}) async {
+  Future<void> _persist({
+    bool rethrowOnFailure = false,
+    ProviderEntriesState? stateToPersist,
+  }) async {
     SharedPreferences? prefsForRollback;
     String? providerEntriesBeforeMigration;
     String? mcpGroupsBeforeMigration;
     String? attemptedProviderEntries;
     String? attemptedMcpGroups;
     var pairedWriteStarted = false;
+    var rollbackSucceeded = true;
     try {
       final prefs = await SharedPreferences.getInstance();
       prefsForRollback = prefs;
@@ -472,8 +476,9 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
         _providerEntriesSourceConflictGeneration++;
         throw StateError('Provider settings changed since they were loaded.');
       }
+      final targetState = stateToPersist ?? state;
       final groupsJson = jsonEncode(
-        state.mcpGroups.map((group) => group.toMap()).toList(),
+        targetState.mcpGroups.map((group) => group.toMap()).toList(),
       );
       if (!_jsonPreferenceEquals(
         prefs.getString('mcp_provider_groups'),
@@ -481,30 +486,26 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
       )) {
         throw StateError('Provider settings changed during persistence.');
       }
-      attemptedMcpGroups = groupsJson;
-      pairedWriteStarted = true;
-      final groupsSaved = await prefs.setString(
-        'mcp_provider_groups',
+      final groupsChanged = !_jsonPreferenceEquals(
+        mcpGroupsBeforeMigration,
         groupsJson,
       );
-      if (!groupsSaved ||
-          prefs.getString('mcp_provider_groups') != groupsJson) {
-        throw StateError('Failed to persist provider configuration.');
-      }
 
-      final persistedSourceEntries = state.entries.map((entry) {
-        if (entry.type != 'llm') return entry;
-        return ProviderEntry(
-          id: entry.id,
-          type: entry.type,
-          name: entry.name,
-          enabled: entry.enabled,
-          legacyFields: entry.legacyFields,
-          configs: entry.configs
-              .where((config) => !isLlmModelGroupProviderConfig(config))
-              .toList(),
-        );
-      }).toList(growable: false);
+      final persistedSourceEntries = targetState.entries
+          .map((entry) {
+            if (entry.type != 'llm') return entry;
+            return ProviderEntry(
+              id: entry.id,
+              type: entry.type,
+              name: entry.name,
+              enabled: entry.enabled,
+              legacyFields: entry.legacyFields,
+              configs: entry.configs
+                  .where((config) => !isLlmModelGroupProviderConfig(config))
+                  .toList(),
+            );
+          })
+          .toList(growable: false);
       _applyCredentialReferencesFromSavedEntries(
         persistedSourceEntries,
         prefs.getString('provider_entries'),
@@ -560,7 +561,7 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
       );
       final mcpGroupsMatch = _jsonPreferenceEquals(
         prefs.getString('mcp_provider_groups'),
-        groupsJson,
+        mcpGroupsBeforeMigration,
       );
       if (!providerEntriesMatch || !mcpGroupsMatch) {
         if (!providerEntriesMatch) {
@@ -573,62 +574,104 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
         prefs.getString('provider_entries'),
         json,
       );
-      final entriesSaved = entriesAlreadySaved ||
-          await prefs.setString('provider_entries', json);
+      var entriesSaved = entriesAlreadySaved;
+      if (!entriesAlreadySaved) {
+        pairedWriteStarted = true;
+        entriesSaved = await prefs.setString('provider_entries', json);
+      }
       final entriesVerified = _jsonPreferenceEquals(
         prefs.getString('provider_entries'),
         json,
       );
-      final groupsVerified =
-          prefs.getString('mcp_provider_groups') == groupsJson;
-      if (!entriesSaved || !entriesVerified || !groupsVerified) {
+      if (!entriesSaved || !entriesVerified) {
         if (!entriesVerified) {
           _providerEntriesSourceConflictGeneration++;
         }
         throw StateError('Failed to persist provider configuration.');
-      } else {
-        _loadedProviderEntriesSourceJson = prefs.getString('provider_entries');
-        _reloadBeforeNextMutation = false;
       }
+
+      if (groupsChanged) {
+        if (!_jsonPreferenceEquals(
+          prefs.getString('mcp_provider_groups'),
+          mcpGroupsBeforeMigration,
+        )) {
+          throw StateError('Provider settings changed during persistence.');
+        }
+        attemptedMcpGroups = groupsJson;
+        pairedWriteStarted = true;
+        final groupsSaved = await prefs.setString(
+          'mcp_provider_groups',
+          groupsJson,
+        );
+        if (!groupsSaved ||
+            prefs.getString('mcp_provider_groups') != groupsJson) {
+          throw StateError('Failed to persist provider configuration.');
+        }
+      }
+      final groupsVerified = _jsonPreferenceEquals(
+        prefs.getString('mcp_provider_groups'),
+        groupsJson,
+      );
+      final providerEntriesVerified = _jsonPreferenceEquals(
+        prefs.getString('provider_entries'),
+        json,
+      );
+      if (!providerEntriesVerified) {
+        _providerEntriesSourceConflictGeneration++;
+        throw StateError('Provider settings changed during persistence.');
+      }
+      if (!groupsVerified) {
+        throw StateError('Failed to persist provider configuration.');
+      }
+      _loadedProviderEntriesSourceJson = prefs.getString('provider_entries');
+      _reloadBeforeNextMutation = false;
     } catch (_) {
       if (pairedWriteStarted && prefsForRollback != null) {
-        await _rollbackPairedPreferenceWrite(
+        final providerEntriesRestored = await _rollbackPairedPreferenceWrite(
           prefsForRollback,
           'provider_entries',
           providerEntriesBeforeMigration,
           attemptedProviderEntries,
         );
-        await _rollbackPairedPreferenceWrite(
+        final mcpGroupsRestored = await _rollbackPairedPreferenceWrite(
           prefsForRollback,
           'mcp_provider_groups',
           mcpGroupsBeforeMigration,
           attemptedMcpGroups,
         );
+        rollbackSucceeded = providerEntriesRestored && mcpGroupsRestored;
       }
       _reloadBeforeNextMutation = true;
       debugPrint('Failed to persist provider entries.');
-      if (rethrowOnFailure) rethrow;
+      if (rethrowOnFailure) {
+        if (!rollbackSucceeded) {
+          throw StateError(
+            'Provider settings persistence failed and rollback was incomplete.',
+          );
+        }
+        rethrow;
+      }
     }
   }
 
-  Future<void> _rollbackPairedPreferenceWrite(
+  Future<bool> _rollbackPairedPreferenceWrite(
     SharedPreferences prefs,
     String key,
     String? previous,
     String? attempted,
   ) async {
-    if (attempted == null || attempted == previous) return;
+    if (attempted == null || attempted == previous) return true;
     try {
-      if (prefs.getString(key) != attempted) return;
+      if (!_jsonPreferenceEquals(prefs.getString(key), attempted)) return true;
       if (previous == null) {
         final removed = await prefs.remove(key);
-        if (!removed || prefs.getString(key) != null) return;
+        return removed && prefs.getString(key) == null;
       } else {
         final saved = await prefs.setString(key, previous);
-        if (!saved || prefs.getString(key) != previous) return;
+        return saved && prefs.getString(key) == previous;
       }
     } catch (_) {
-      // The notifier is marked for reload by _persist's caller on failure.
+      return false;
     }
   }
 
