@@ -438,6 +438,16 @@ class _InAppNotificationBannerState extends State<InAppNotificationBanner>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _tickerEnabled = TickerMode.valuesOf(context).enabled;
+    _scheduleDismissal(
+      _measuredOverflow,
+      _appVisible && _tickerEnabled,
+    );
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _appVisible = state == AppLifecycleState.resumed;
     _scheduleDismissal(
@@ -607,6 +617,13 @@ class _InAppNotificationBannerState extends State<InAppNotificationBanner>
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
+                          onOverflowChanged: (overflow) {
+                            _measuredOverflow = overflow;
+                            _scheduleDismissal(
+                              overflow,
+                              _appVisible && _tickerEnabled,
+                            );
+                          },
                         ),
                       ],
                     ),
