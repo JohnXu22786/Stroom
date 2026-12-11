@@ -224,9 +224,9 @@ void main() {
           ['p1', 'p2', 'c0', 'c1', 'c2', 'c3']);
     });
 
-    testWidgets(
+    test(
         'in-memory conversation created during the load window survives the '
-        'merge at the top of the unpinned block', (tester) async {
+        'merge at the top of the unpinned block', () async {
       final diskConvs = [
         Conversation(id: 'n1', title: '普通1'),
         Conversation(id: 'p1', title: '置顶', isPinned: true),
@@ -236,11 +236,10 @@ void main() {
         'conversations': jsonEncode(diskConvs.map((c) => c.toMap()).toList()),
       });
 
+      final repository = MemoryConversationRepository();
       final container = ProviderContainer(
         overrides: [
-          conversationRepositoryProvider.overrideWithValue(
-            MemoryConversationRepository(),
-          ),
+          conversationRepositoryProvider.overrideWithValue(repository),
         ],
       );
       addTearDown(container.dispose);
@@ -257,6 +256,7 @@ void main() {
       // 最终顺序一致：置顶块 + 新对话在非置顶块顶部。
       expect(
           notifier.state.map((c) => c.id).toList(), ['p1', newId, 'n1', 'n2']);
+      expect(await repository.getConversation(newId), isNotNull);
     });
   });
 }
