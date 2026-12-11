@@ -72,11 +72,16 @@ extension _ChatPageEditingExt on _ChatPageState {
   /// Shared by the edit / retry truncation loops. The controller removal is
   /// id-based (the message must be looked up at removal time — the loop
   /// mutates the controller list, so positions shift).
-  Future<void> _removeMessageFromController(String messageId) async {
-    final ctrlMsg =
-        _controller?.messages.where((m) => m.id == messageId).firstOrNull;
+  Future<void> _removeMessageFromController(
+    String messageId, {
+    InMemoryChatController? controller,
+  }) async {
+    final targetController = controller ?? _controller;
+    final ctrlMsg = targetController?.messages
+        .where((m) => m.id == messageId)
+        .firstOrNull;
     if (ctrlMsg != null) {
-      await _controller?.removeMessage(ctrlMsg);
+      await targetController?.removeMessage(ctrlMsg);
     }
     // Clean up cached maps for removed messages to prevent memory leaks.
     _chatSegments.remove(messageId);
@@ -220,11 +225,34 @@ extension _ChatPageEditingExt on _ChatPageState {
       final originalController = _controller;
       final originalConversationId = ref.read(activeConversationIdProvider);
       final conversationsNotifier = ref.read(conversationsProvider.notifier);
-      final completeHistory = originalConversationId == null
-          ? List<ChatMessage>.from(_history)
-          : await conversationsNotifier.loadFullMessagesForContext(
-              originalConversationId,
-            );
+      bool isOriginalConversationActive() =>
+          mounted &&
+          identical(_controller, originalController) &&
+          ref.read(activeConversationIdProvider) == originalConversationId;
+
+      late final List<ChatMessage> completeHistory;
+      try {
+        completeHistory = originalConversationId == null
+            ? List<ChatMessage>.from(_history)
+            : await conversationsNotifier.loadFullMessagesForContext(
+                originalConversationId,
+              );
+      } catch (error, stackTrace) {
+        await AppLogService.error(
+          'ChatPage',
+          'Failed to load complete conversation history for edit',
+          error,
+          stackTrace,
+        );
+        if (isOriginalConversationActive()) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(AppLocalizations.of(context)!.chatSendFailed),
+            ),
+          );
+        }
+        return;
+      }
       final completeIndex = completeHistory.indexWhere(
         (message) => message.id == messageId,
       );
@@ -322,15 +350,17 @@ extension _ChatPageEditingExt on _ChatPageState {
                   await _syncHistoryFromProvider(
                     capturedConvId: originalConversationId,
                   );
-                } else {
+                } else if (isOriginalConversationActive()) {
                   _history
                     ..clear()
                     ..addAll(historyBeforeAttempt);
                 }
               } catch (error) {
-                _history
-                  ..clear()
-                  ..addAll(historyBeforeAttempt);
+                if (isOriginalConversationActive()) {
+                  _history
+                    ..clear()
+                    ..addAll(historyBeforeAttempt);
+                }
                 await AppLogService.error(
                   'ChatPage',
                   'Failed to reload restored conversation history',
@@ -338,23 +368,29 @@ extension _ChatPageEditingExt on _ChatPageState {
                 );
               }
             } else {
-              _history
-                ..clear()
-                ..addAll(historyBeforeAttempt);
+              if (isOriginalConversationActive()) {
+                _history
+                  ..clear()
+                  ..addAll(historyBeforeAttempt);
+              }
               await AppLogService.error(
                 'ChatPage',
                 'Failed to persist edited or restored conversation history',
               );
             }
             for (final message in result.history.skip(replacementUserIndex)) {
-              await _removeMessageFromController(message.id);
+              if (!isOriginalConversationActive()) break;
+              await _removeMessageFromController(
+                message.id,
+                controller: originalController,
+              );
             }
             await _restoreVisibleSuffix(
               detachedSuffix,
               controller: originalController,
               conversationId: originalConversationId,
             );
-            if (mounted) setState(() {});
+            if (isOriginalConversationActive()) setState(() {});
             return;
           }
         }

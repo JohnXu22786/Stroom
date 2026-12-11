@@ -113,12 +113,16 @@ Future<void> settleAnchor(WidgetTester tester) async {
 }
 
 class _CompletingStreamManager extends ChatStreamManager {
-  _CompletingStreamManager({this.onSuccess, this.returnError = false})
-    : super(null);
+  _CompletingStreamManager({
+    this.onSuccess,
+    this.beforeSuccess,
+    this.returnError = false,
+  }) : super(null);
 
   final receivedHistories = <List<ChatMessage>>[];
   final receivedConversationIds = <String>[];
   final Future<void> Function(String, List<ChatMessage>)? onSuccess;
+  final Future<void> Function()? beforeSuccess;
   final bool returnError;
 
   @override
@@ -142,6 +146,7 @@ class _CompletingStreamManager extends ChatStreamManager {
     Assistant? assistant,
     ProviderEntriesState? entriesStateOverride,
   }) async {
+    await beforeSuccess?.call();
     receivedConversationIds.add(convId);
     receivedHistories.add(
       List<ChatMessage>.from(requestHistoryOverride ?? history),
@@ -1153,6 +1158,102 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
+    testWidgets('paged edit surfaces a full-history read failure', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'active_conversation_id': 'paged-edit-read-failure',
+      });
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repository = _FailingFullHistoryMemoryRepository();
+      await repository.initialize();
+      await repository.importConversation(
+        ConversationRecordAdapter.fromLegacyMap({
+          'id': 'paged-edit-read-failure',
+          'title': 'Paged edit read failure',
+          'messages': [
+            for (var index = 0; index < 45; index++)
+              ChatMessage(
+                id: 'read-failure-$index',
+                role: index == 10 ? 'user' : 'assistant',
+                content: 'Message $index content',
+                createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
+              ).toMap(),
+          ],
+        }),
+      );
+      addTearDown(repository.close);
+      final manager = _CompletingStreamManager();
+      final container = ProviderContainer(
+        overrides: [
+          conversationRepositoryProvider.overrideWithValue(repository),
+          chatStreamManagerProvider.overrideWith((ref) => manager),
+          activeConversationIdProvider.overrideWith(
+            (ref) => 'paged-edit-read-failure',
+          ),
+          providerEntriesProvider.overrideWith((ref) {
+            return ProviderEntriesNotifier();
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+      final notifier = container.read(conversationsProvider.notifier);
+      await notifier.ready;
+      expect(
+        await notifier.loadMessagesAroundMessage(
+          'paged-edit-read-failure',
+          'read-failure-10',
+        ),
+        isTrue,
+      );
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            locale: const Locale('zh', 'CN'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: ChatPage()),
+          ),
+        ),
+      );
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      repository.failFullHistoryReads = true;
+      await tester.tap(find.byTooltip('编辑'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).first, 'Edited message');
+      await tester.pump();
+      final sendButton = tester
+          .widgetList<IconButton>(
+            find.widgetWithIcon(IconButton, Icons.send_rounded),
+          )
+          .firstWhere((button) => button.onPressed != null);
+      await tester.tap(find.byWidget(sendButton));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      expect(repository.fullHistoryReadCount, 1);
+      expect(manager.receivedHistories, isEmpty);
+      expect(find.text('发送失败'), findsOneWidget);
+      final persistedIds = (await repository.getMessages(
+        'paged-edit-read-failure',
+      )).map((message) => message.id).toSet();
+      expect(persistedIds, contains('read-failure-44'));
+      final chat = tester.widget<Chat>(find.byType(Chat));
+      expect(
+        chat.chatController.messages.map((message) => message.id),
+        contains('read-failure-10'),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets(
       'editing a paged message truncates complete repository history',
       (tester) async {
@@ -1439,6 +1540,131 @@ void main() {
               .data['text'],
           'Message 10 content',
         );
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
+    testWidgets(
+      'failed edit persistence does not mutate the newly active conversation',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'active_conversation_id': 'switch-old',
+        });
+        tester.view.physicalSize = const Size(800, 3000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final repository = _FailingCompleteSnapshotMemoryRepository();
+        await repository.initialize();
+        await repository.importConversation(
+          ConversationRecordAdapter.fromLegacyMap({
+            'id': 'switch-old',
+            'title': 'Old conversation',
+            'messages': [
+              for (var index = 0; index < 45; index++)
+                ChatMessage(
+                  id: 'switch-old-$index',
+                  role: index == 10 ? 'user' : 'assistant',
+                  content: 'Old message $index',
+                  createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
+                ).toMap(),
+            ],
+          }),
+        );
+        await repository.importConversation(
+          ConversationRecordAdapter.fromLegacyMap({
+            'id': 'switch-new',
+            'title': 'New conversation',
+            'messages': [
+              ChatMessage(
+                id: 'switch-new-message',
+                role: 'user',
+                content: 'New conversation remains visible',
+                createdAt: DateTime(2025, 1, 1),
+              ).toMap(),
+            ],
+          }),
+        );
+        addTearDown(repository.close);
+        final streamStarted = Completer<void>();
+        final finishStream = Completer<void>();
+        late final ProviderContainer container;
+        final manager = _CompletingStreamManager(
+          beforeSuccess: () async {
+            if (!streamStarted.isCompleted) streamStarted.complete();
+            await finishStream.future;
+          },
+          onSuccess: (conversationId, messages) async {
+            await container
+                .read(conversationsProvider.notifier)
+                .updateMessages(conversationId, messages);
+            repository.completeSnapshotFailuresRemaining = 2;
+          },
+        );
+        container = ProviderContainer(
+          overrides: [
+            conversationRepositoryProvider.overrideWithValue(repository),
+            chatStreamManagerProvider.overrideWith((ref) => manager),
+            activeConversationIdProvider.overrideWith((ref) => 'switch-old'),
+            providerEntriesProvider.overrideWith((ref) {
+              return ProviderEntriesNotifier();
+            }),
+          ],
+        );
+        addTearDown(container.dispose);
+        final notifier = container.read(conversationsProvider.notifier);
+        await notifier.ready;
+        expect(
+          await notifier.loadMessagesAroundMessage(
+            'switch-old',
+            'switch-old-10',
+          ),
+          isTrue,
+        );
+        await notifier.loadMessages('switch-new');
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              locale: const Locale('zh', 'CN'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: ChatPage(),
+            ),
+          ),
+        );
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+
+        await tester.tap(find.byTooltip('编辑'));
+        await tester.pump();
+        await tester.enterText(find.byType(TextField).first, 'Edited old turn');
+        await tester.pump();
+        final sendButton = tester
+            .widgetList<IconButton>(
+              find.widgetWithIcon(IconButton, Icons.send_rounded),
+            )
+            .firstWhere((button) => button.onPressed != null);
+        await tester.tap(find.byWidget(sendButton));
+        await tester.pump();
+        await streamStarted.future;
+
+        container.read(activeConversationIdProvider.notifier).state =
+            'switch-new';
+        await tester.pump();
+        finishStream.complete();
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        final visibleIds = tester
+            .widget<Chat>(find.byType(Chat))
+            .chatController
+            .messages
+            .map((message) => message.id)
+            .toSet();
+        expect(visibleIds, contains('switch-new-message'));
+        expect(visibleIds, isNot(contains('switch-old-10')));
         await tester.pumpWidget(const SizedBox.shrink());
       },
     );
