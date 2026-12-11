@@ -775,9 +775,12 @@ extension _ChatPageMessagesExt on _ChatPageState {
     final convs = ref.read(conversationsProvider);
     final conv = convs.where((c) => c.id == convId).firstOrNull;
     if (conv != null && ref.read(activeConversationIdProvider) == convId) {
+      final preserveFullSearchHistory =
+          _hasFullHistoryLoadedForSearch &&
+          conv.messages.length >= _history.length;
       _history.clear();
       _history.addAll(conv.messages);
-      _hasFullHistoryLoadedForSearch = false;
+      _hasFullHistoryLoadedForSearch = preserveFullSearchHistory;
       // _history 被整体替换：使进行中的加载失效，并同步清除其加载标志。
       _isLoadingMore = false;
       _loadMoreGeneration++;
