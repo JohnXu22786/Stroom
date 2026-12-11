@@ -509,13 +509,14 @@ Map<String, Object?> _mergeLegacyChatConfigsSync(
     }
   }
 
-  // A top-level legacy LLM entry can only be promoted when at least one of
-  // its own configurations is represented by the incoming legacy payload.
-  // Otherwise the old shape cannot be merged without guessing how to combine
-  // two unrelated provider sets.
-  for (final entryIndex in topLevelIndexes) {
-    if (!topLevelMatchIndexes.contains(entryIndex)) {
-      throw StateError('Cannot safely merge legacy LLM configurations.');
+  // A single usable LLM entry with a top-level legacy config has an
+  // unambiguous destination for unmatched incoming configs. With multiple
+  // usable entries, unmatched configs cannot be assigned safely.
+  if (usableLlmEntryIndexes.length > 1) {
+    for (final entryIndex in topLevelIndexes) {
+      if (!topLevelMatchIndexes.contains(entryIndex)) {
+        throw StateError('Cannot safely merge legacy LLM configurations.');
+      }
     }
   }
 
