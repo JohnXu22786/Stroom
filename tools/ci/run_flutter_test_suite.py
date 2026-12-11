@@ -360,6 +360,7 @@ BROWSER_ONLY_TESTS: dict[str, str] = {
     "task_flow/task_flow_scheduler_web_test.dart": "tasks-workflow",
     "services/sse_client_web_connect_test.dart": "chat-ai-core",
     "services/userscript_http_web_test.dart": "component-integrations",
+    "services/assistant_catalog_transport_web_test.dart": "component-integrations",
     "utils/tts_storage_service_test.dart": "application-shared",
     "utils/web_file_store_blob_web_test.dart": "built-in-components",
 }
