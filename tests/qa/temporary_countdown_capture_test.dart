@@ -185,6 +185,14 @@ void main() {
       ),
     );
     await tester.pump();
+    final topicTitle = find.text('Topic title');
+    final countdown = find.byType(TemporaryCountdownCapsule);
+    final countdownText = find.text('20:00');
+    expect(
+      tester.getTopLeft(countdown).dy,
+      greaterThan(tester.getBottomRight(topicTitle).dy),
+    );
+    expect(tester.getSize(countdownText).height, lessThan(70));
     expect(tester.takeException(), isNull);
     await expectLater(
       find.byKey(topicCaptureKey),
@@ -211,5 +219,60 @@ void main() {
       ),
     );
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('narrow capsule wraps within available width', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    for (final (width, expectedText) in [
+      (80.0, '20\n:\n00'),
+      (60.0, '2\n0\n:\n0\n0'),
+      (40.0, '2\n0\n:\n0\n0'),
+    ]) {
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(4),
+              ),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: width,
+                  child: TemporaryCountdownCapsule(
+                    expiresAt: DateTime.now().add(const Duration(minutes: 20)),
+                    pausedRemainingMilliseconds: 20 * 60 * 1000,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final countdownText = find.byWidgetPredicate(
+        (widget) => widget is Text && widget.data == expectedText,
+      );
+      expect(countdownText, findsOneWidget);
+      expect(
+        tester.getSize(countdownText).width,
+        lessThanOrEqualTo(width == 40 ? width : width - 22),
+      );
+      expect(
+        tester.getSize(find.byType(TemporaryCountdownCapsule)).width,
+        lessThanOrEqualTo(width),
+      );
+      expect(tester.takeException(), isNull);
+    }
   });
 }
