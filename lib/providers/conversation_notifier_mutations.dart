@@ -82,6 +82,18 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     return pinnedFirstStable(restored);
   }
 
+  Future<Map<String, List<ChatMessage>>> _messagesBeforeConversationDeletion(
+    Iterable<Conversation> conversations,
+  ) async {
+    final messagesByConversationId = <String, List<ChatMessage>>{};
+    for (final conversation in conversations) {
+      messagesByConversationId[conversation.id] = _repositoryReady
+          ? await _readAllRepositoryMessages(conversation.id)
+          : List<ChatMessage>.from(conversation.messages);
+    }
+    return messagesByConversationId;
+  }
+
   // --------------------------------------------------------------------------
   // Mutations
   // --------------------------------------------------------------------------
@@ -228,6 +240,15 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     final original = List<Conversation>.from(state);
     final deleted = state.where((c) => c.id == id).toList();
     if (deleted.isEmpty) return false;
+    late final Map<String, List<ChatMessage>> messagesByConversationId;
+    try {
+      messagesByConversationId = await _messagesBeforeConversationDeletion(
+        deleted,
+      );
+    } catch (error) {
+      debugPrint('Failed to read conversation before deletion: $error');
+      return false;
+    }
     final deletedAt = _nextConversationCheckpointTime([id]);
     state = state.where((c) => c.id != id).toList();
     try {
@@ -246,12 +267,35 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     }
     _conversationDeletionTimestamps[id] = deletedAt;
     if (!mounted) return true;
+    _syncTemporaryTimer();
+    final previousActiveConversationId = _ref.read(
+      activeConversationIdProvider,
+    );
+    bool saved;
+    try {
+      saved = await _persistNowChecked();
+    } catch (error) {
+      debugPrint('Failed to persist conversation deletion: $error');
+      saved = false;
+    }
+    if (!saved) {
+      await restoreDeletedConversations(
+        deleted,
+        originalOrder: original,
+        previousActiveConversationId: previousActiveConversationId,
+      );
+      return false;
+    }
     if (_ref.read(activeConversationIdProvider) == id) {
       _ref.read(activeConversationIdProvider.notifier).state = null;
+      await _persistActiveId();
     }
-    _syncTemporaryTimer();
-    await _persist();
-    await _persistActiveId();
+    for (final conversation in deleted) {
+      await _cleanupConversationFiles(
+        conversation,
+        repositoryMessages: messagesByConversationId[conversation.id],
+      );
+    }
     return true;
   }
 
@@ -377,6 +421,13 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     final original = List<Conversation>.from(state);
     final old = state.where((c) => c.id == id).toList();
     if (old.isEmpty) return true;
+    late final Map<String, List<ChatMessage>> messagesByConversationId;
+    try {
+      messagesByConversationId = await _messagesBeforeConversationDeletion(old);
+    } catch (error) {
+      debugPrint('Failed to read flow conversation before deletion: $error');
+      return false;
+    }
     state = state.where((c) => c.id != id).toList();
     _syncTemporaryTimer();
     bool saved;
@@ -431,7 +482,10 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       await _persistActiveId();
     }
     for (final conversation in old) {
-      await _cleanupConversationFiles(conversation);
+      await _cleanupConversationFiles(
+        conversation,
+        repositoryMessages: messagesByConversationId[conversation.id],
+      );
     }
     return true;
   }
@@ -644,6 +698,15 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     final idSet = ids.toSet();
     final deleted = state.where((c) => idSet.contains(c.id)).toList();
     if (deleted.isEmpty) return false;
+    late final Map<String, List<ChatMessage>> messagesByConversationId;
+    try {
+      messagesByConversationId = await _messagesBeforeConversationDeletion(
+        deleted,
+      );
+    } catch (error) {
+      debugPrint('Failed to read conversations before batch deletion: $error');
+      return false;
+    }
     final deletedAt = _nextConversationCheckpointTime(
       deleted.map((conversation) => conversation.id),
     );
@@ -668,12 +731,35 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       _conversationDeletionTimestamps[conversation.id] = deletedAt;
     }
     if (!mounted) return true;
+    _syncTemporaryTimer();
+    final previousActiveConversationId = _ref.read(
+      activeConversationIdProvider,
+    );
+    bool saved;
+    try {
+      saved = await _persistNowChecked();
+    } catch (error) {
+      debugPrint('Failed to persist batch conversation deletion: $error');
+      saved = false;
+    }
+    if (!saved) {
+      await restoreDeletedConversations(
+        deleted,
+        originalOrder: original,
+        previousActiveConversationId: previousActiveConversationId,
+      );
+      return false;
+    }
     if (idSet.contains(_ref.read(activeConversationIdProvider))) {
       _ref.read(activeConversationIdProvider.notifier).state = null;
+      await _persistActiveId();
     }
-    _syncTemporaryTimer();
-    await _persist();
-    await _persistActiveId();
+    for (final conversation in deleted) {
+      await _cleanupConversationFiles(
+        conversation,
+        repositoryMessages: messagesByConversationId[conversation.id],
+      );
+    }
     return true;
   }
 
