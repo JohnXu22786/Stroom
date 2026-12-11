@@ -129,11 +129,13 @@ jobs:
               lib/services/data_integrity_json_parser_web.dart)
                 test_f="tests/startup/startup_check_service_web.dart"
                 ;;
+              lib/services/assistant_catalog_transport_web.dart)
+                test_f="tests/services/assistant_catalog_transport_web_test.dart"
+                ;;
               lib/services/assistant_catalog_transport.dart|\
               lib/services/assistant_catalog_transport_io.dart|\
               lib/services/assistant_catalog_transport_stub.dart|\
-              lib/services/assistant_catalog_transport_types.dart|\
-              lib/services/assistant_catalog_transport_web.dart)
+              lib/services/assistant_catalog_transport_types.dart)
                 test_f="tests/services/assistant_catalog_service_test.dart"
                 ;;
               lib/utils/audio_playback_stub.dart)
@@ -385,6 +387,39 @@ jobs:
         if: matrix.suite == 'chat-taskflow-core'
         timeout-minutes: 45
         run: python3 tools/ci/run_flutter_test_suite.py tasks-workflow
+      - name: Run assistant catalog transport regressions in Chrome
+        if: matrix.suite == 'component-integrations'
+        run: |
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+            -keyout "$RUNNER_TEMP/catalog-test.key" \
+            -out "$RUNNER_TEMP/catalog-test.crt" \
+            -subj '/CN=catalog.example' \
+            -addext 'subjectAltName=DNS:catalog.example'
+          cat > "$RUNNER_TEMP/chrome-with-catalog-fixture" <<'EOF'
+          #!/bin/sh
+          exec "${CHROME_EXECUTABLE_ORIGINAL}" \
+            --no-proxy-server \
+            --ignore-certificate-errors \
+            --host-resolver-rules='MAP catalog.example 127.0.0.1' "$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/chrome-with-catalog-fixture"
+          CATALOG_TLS_KEY="$RUNNER_TEMP/catalog-test.key" \
+          CATALOG_TLS_CERT="$RUNNER_TEMP/catalog-test.crt" \
+            node tests/fixtures/assistant_catalog_transport_server.cjs \
+            > "$RUNNER_TEMP/catalog-test-server.log" 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --noproxy '*' --silent --insecure \
+              --resolve catalog.example:8443:127.0.0.1 \
+              https://catalog.example:8443/stats >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          CHROME_EXECUTABLE_ORIGINAL="${{ steps.setup-chrome.outputs.chrome-path }}" \
+          CHROME_EXECUTABLE="$RUNNER_TEMP/chrome-with-catalog-fixture" \
+            flutter test --reporter expanded --platform chrome test/services/assistant_catalog_transport_web_test.dart
+        env:
+          CHROME_EXECUTABLE_ORIGINAL: ${{ steps.setup-chrome.outputs.chrome-path }}
       - name: Run userscript web HTTP adapter regressions in Chrome
         if: matrix.suite == 'component-integrations'
         run: flutter test --reporter expanded --platform chrome test/services/userscript_http_web_test.dart
