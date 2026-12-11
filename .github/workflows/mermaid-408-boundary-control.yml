@@ -38,6 +38,16 @@ jobs:
           sed -i 's|mavenCentral()|maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }|g' android/build.gradle.kts
           keytool -genkeypair -keystore "$RUNNER_TEMP/diagnostic.jks" -storepass android -keypass android -alias diagnostic -dname 'CN=Diagnostic' -keyalg RSA -validity 2 >/dev/null 2>&1
           printf 'KEYSTORE_PATH=%s\nKEYSTORE_PASSWORD=android\nKEY_ALIAS=diagnostic\nKEY_PASSWORD=android\n' "$RUNNER_TEMP/diagnostic.jks" >> "$GITHUB_ENV"
+      - name: Remove unused integration test plugin from diagnostic build
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          path = Path('pubspec.yaml')
+          source = path.read_text()
+          old = '  integration_test:\n    sdk: flutter\n'
+          assert source.count(old) == 1
+          path.write_text(source.replace(old, ''))
+          PYCODE
       - run: flutter pub get
       - run: flutter build apk --release --target=tool/qa/mermaid_408_boundary_control.dart --target-platform android-x64
       - name: Enable emulator acceleration
