@@ -1,7 +1,7 @@
 name: Mermaid 894 retry control
 on:
   push:
-    branches: ['chore/mermaid-android-experiment--diagnostic']
+    branches: ['unused-mermaid-894-branch']
 permissions:
   contents: read
 jobs:
