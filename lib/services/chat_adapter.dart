@@ -596,6 +596,7 @@ class ChatAdapter {
       ProviderEntriesState(entries: [llmEntry]),
       'llm',
       includeUnavailableGroupModels: true,
+      includeMigratedLegacyAliases: false,
     ).map((selected) => (selected.config, selected.model)).toList();
 
     bool matchesDisplayName((ProviderConfigItem, ModelConfig) pair) {
@@ -1243,7 +1244,11 @@ List<AvailableModel> availableLlmModels(ProviderEntriesState entriesState) {
   if (llmEntry == null) return const [];
 
   final result = <AvailableModel>[];
-  for (final selected in flattenProviderModels(entriesState, 'llm')) {
+  for (final selected in flattenProviderModels(
+    entriesState,
+    'llm',
+    includeMigratedLegacyAliases: false,
+  )) {
     final ci = llmEntry.configs.indexWhere(
       (config) => identical(config, selected.config),
     );

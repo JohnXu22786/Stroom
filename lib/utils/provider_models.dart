@@ -12,6 +12,7 @@ List<ProviderModel> flattenProviderModels(
   String type, {
   bool includeShadowedLegacyModels = false,
   bool includeUnavailableGroupModels = false,
+  bool includeMigratedLegacyAliases = true,
 }) {
   bool hasEquivalentGroup(ProviderConfigItem config, ModelConfig model) {
     final expectedGroupId = type == 'ocr'
@@ -72,6 +73,11 @@ List<ProviderModel> flattenProviderModels(
         if ((type == 'llm' || type == 'ocr') &&
             !includeShadowedLegacyModels &&
             !isGroupConfig &&
+            // Keep a migrated provider's old identity selectable; legacy
+            // references still resolve through the routed group adapter.
+            !(includeMigratedLegacyAliases &&
+                type == 'llm' &&
+                config.credentialRef != null) &&
             hasEquivalentGroup(config, model)) {
           continue;
         }
