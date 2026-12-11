@@ -156,6 +156,10 @@ class AnthropicChatProvider extends BaseChatProvider {
     Map<String, dynamic>? extraParams,
   }) {
     final thinking = _hasExtendedThinking(extraParams);
+    final bodyExtraParams = extraParams == null
+        ? null
+        : Map<String, dynamic>.from(extraParams);
+    if (thinking) bodyExtraParams?.remove('temperature');
     return {
       'model': model ?? defaultParams['model'],
       // Anthropic 官方要求 max_tokens 必填
@@ -166,7 +170,7 @@ class AnthropicChatProvider extends BaseChatProvider {
       if (temperature != null && !thinking) 'temperature': temperature,
       'stream': stream,
       if (tools != null && tools.isNotEmpty) 'tools': tools,
-      ...?extraParams,
+      ...?bodyExtraParams,
     };
   }
 
