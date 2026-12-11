@@ -1,7 +1,7 @@
 name: Mermaid 408 probe control
 on:
   push:
-    branches: ['chore/mermaid-android-experiment--diagnostic']
+    branches: ['unused-mermaid-408-probe-branch']
 permissions:
   contents: read
 jobs:
@@ -30,6 +30,7 @@ jobs:
           }
           gradle.beforeProject { project ->
             project.buildscript.repositories.maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
+            project.repositories.maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
           }
           GRADLE
       - name: Configure emulator ABI and diagnostic signing
