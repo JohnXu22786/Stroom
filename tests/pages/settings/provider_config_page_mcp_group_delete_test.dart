@@ -18,7 +18,7 @@ class _FailingGroupRemovalNotifier extends ProviderEntriesNotifier {
 
   @override
   Future<void> removeMcpGroup(String id) async {
-    throw const ProviderEntriesRollbackException();
+    throw StateError('Failed to persist provider configuration.');
   }
 }
 

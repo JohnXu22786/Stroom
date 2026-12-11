@@ -1006,11 +1006,7 @@ void main() {
         final manager = _CompletingStreamManager(
           onSuccess: (conversationId, messages) => container
               .read(conversationsProvider.notifier)
-              .updateMessages(
-                conversationId,
-                messages,
-                completeHistorySnapshot: true,
-              ),
+              .updateMessages(conversationId, messages),
         );
         container = ProviderContainer(
           overrides: [

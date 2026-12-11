@@ -60,6 +60,7 @@ class _ControlledStreamManager extends ChatStreamManager {
     Assistant? assistant,
     Map<String, String>? customParamValues,
     ProviderEntriesState? entriesStateOverride,
+    String? selectedAccountId,
   }) {
     _conversationId = convId;
     _messageId = streamingMsgId;

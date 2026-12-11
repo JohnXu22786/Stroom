@@ -15,7 +15,13 @@ abstract interface class LlmAccountPreferences {
 }
 
 class LlmAccountMigrationException implements Exception {
-  const LlmAccountMigrationException();
+  final bool preferenceWriteFailure;
+  final bool preferenceRollbackFailure;
+
+  const LlmAccountMigrationException({
+    this.preferenceWriteFailure = false,
+    this.preferenceRollbackFailure = false,
+  });
 
   @override
   String toString() => 'LLM account migration could not be completed.';
@@ -81,8 +87,10 @@ class LlmAccountMigrationService {
     String? sourceProviderEntriesJson,
     String? expectedStoredProviderEntriesJson,
     bool checkExpectedStoredProviderEntriesJson = false,
+    LlmCredentialTransactionLease? transactionLease,
+    Future<void> Function()? afterCredentialStagingForTesting,
   }) async {
-    final lease = await acquireCredentialTransaction();
+    final lease = transactionLease ?? await acquireCredentialTransaction();
     try {
       try {
         return await _migrate(
@@ -90,6 +98,7 @@ class LlmAccountMigrationService {
           expectedStoredProviderEntriesJson: expectedStoredProviderEntriesJson,
           checkExpectedStoredProviderEntriesJson:
               checkExpectedStoredProviderEntriesJson,
+          afterCredentialStagingForTesting: afterCredentialStagingForTesting,
         );
       } on LlmAccountMigrationException {
         rethrow;
@@ -99,7 +108,7 @@ class LlmAccountMigrationService {
         throw const LlmAccountMigrationException();
       }
     } finally {
-      lease.release();
+      if (transactionLease == null) lease.release();
     }
   }
 
@@ -115,10 +124,124 @@ class LlmAccountMigrationService {
     return LlmCredentialTransactionLease(_releaseCredentialTransaction);
   }
 
+  /// Reads current secure values for imported configs that contain only a
+  /// credential reference. Callers may compare this snapshot after waiting
+  /// for the transaction lease to avoid overwriting a concurrent migration.
+  Future<Map<String, String?>> snapshotKeylessCredentialReferences(
+    String sourceProviderEntriesJson,
+  ) async {
+    final source = await _readCredentialSnapshotSource(
+      sourceProviderEntriesJson,
+    );
+    final snapshots = source.snapshots;
+    final entries = source.entries;
+    final accountsById = source.accountsById;
+    final keylessReferences = <String>{};
+    for (final entry in entries.whereType<Map<String, dynamic>>()) {
+      if (entry['type'] != 'llm') continue;
+      final entryKey = entry['key'] is String ? entry['key'] as String : '';
+      final configs = entry['configs'];
+      if (configs is! List) continue;
+      for (final rawConfig in configs.whereType<Map>()) {
+        final config = Map<String, dynamic>.from(rawConfig);
+        final configKey = config['key'] is String
+            ? config['key'] as String
+            : '';
+        if (configKey.isNotEmpty || entryKey.isNotEmpty) continue;
+        final accountId = config['id'];
+        final account = accountId is String ? accountsById[accountId] : null;
+        final reference = config['credentialRef'] ?? account?['credentialRef'];
+        if (reference is String && reference.isNotEmpty) {
+          keylessReferences.add(reference);
+        }
+      }
+    }
+    return {
+      for (final reference in keylessReferences)
+        reference: snapshots[reference],
+    };
+  }
+
+  /// Captures current secure values for references an imported provider entry
+  /// can replace. Backup restore uses this snapshot to roll credentials back
+  /// if a later restore step fails after account migration has committed.
+  Future<Map<String, String?>> snapshotCredentialReferencesForRestore(
+    String sourceProviderEntriesJson,
+  ) async {
+    final source = await _readCredentialSnapshotSource(
+      sourceProviderEntriesJson,
+    );
+    final references = <String>{};
+    for (final entry in source.entries.whereType<Map<String, dynamic>>()) {
+      if (entry['type'] != 'llm') continue;
+      final entryKey = entry['key'] is String ? entry['key'] as String : '';
+      final configs = entry['configs'];
+      if (configs is! List) continue;
+      for (final rawConfig in configs.whereType<Map>()) {
+        final config = Map<String, dynamic>.from(rawConfig);
+        final configKey = config['key'] is String
+            ? config['key'] as String
+            : '';
+        final accountId = config['id'];
+        if (accountId is! String || accountId.isEmpty) continue;
+        final oldAccount = source.accountsById[accountId];
+        final reference =
+            config['credentialRef'] ??
+            oldAccount?['credentialRef'] ??
+            (entryKey.isNotEmpty || configKey.isNotEmpty
+                ? _credentialReference(accountId)
+                : null);
+        if (reference is String && reference.isNotEmpty) {
+          references.add(reference);
+        }
+      }
+    }
+    return {
+      for (final reference in references)
+        reference: source.snapshots[reference],
+    };
+  }
+
+  Future<
+    ({
+      List<dynamic> entries,
+      Map<String, Map<String, dynamic>> accountsById,
+      Map<String, String?> snapshots,
+    })
+  >
+  _readCredentialSnapshotSource(String sourceProviderEntriesJson) async {
+    final decoded = jsonDecode(sourceProviderEntriesJson);
+    if (decoded is! List) throw const LlmAccountMigrationException();
+    final entries = decoded
+        .map((item) => item is Map ? Map<String, dynamic>.from(item) : item)
+        .toList();
+    final accountsJson = await preferences.getString(accountsPreferenceKey);
+    final groupsJson = await preferences.getString(modelGroupsPreferenceKey);
+    _ensureSafeEnvelope(accountsJson);
+    _ensureSafeEnvelope(groupsJson);
+    final accounts = _readRecords(accountsJson);
+    final groups = _readRecords(groupsJson);
+    final accountsById = <String, Map<String, dynamic>>{
+      for (final record in accounts)
+        if (record['id'] is String) record['id'] as String: record,
+    };
+    final groupsById = <String, Map<String, dynamic>>{
+      for (final record in groups)
+        if (record['id'] is String) record['id'] as String: record,
+    };
+    final snapshots = await _preflightCredentialReferences(
+      entries,
+      accountsById,
+      groupsById,
+    );
+    return (entries: entries, accountsById: accountsById, snapshots: snapshots);
+  }
+
   Future<LlmAccountMigrationReport> _migrate(
     String? suppliedSource, {
     String? expectedStoredProviderEntriesJson,
     bool checkExpectedStoredProviderEntriesJson = false,
+    Future<void> Function()? afterCredentialStagingForTesting,
   }) async {
     final marker = await preferences.getString(migrationStateKey);
     final storedSource = await preferences.getString('provider_entries');
@@ -391,6 +514,7 @@ class LlmAccountMigrationService {
         groupsById,
         requireCredentialPresence: true,
       );
+      await afterCredentialStagingForTesting?.call();
 
       final sanitizedEntries = entries.map((entryValue) {
         if (entryValue is! Map || entryValue['type'] != 'llm') {
@@ -430,13 +554,21 @@ class LlmAccountMigrationService {
         accountsMigrated: accountsMigrated,
         modelGroupsCreated: groupsCreated,
       );
-    } catch (_) {
-      await _rollbackMigration(
+    } catch (error) {
+      final preferencesRestored = await _rollbackMigration(
         preferenceSnapshot,
         credentialSnapshot,
         migrationWrites,
         migrationCredentialWrites,
       );
+      if (!preferencesRestored) {
+        throw LlmAccountMigrationException(
+          preferenceWriteFailure:
+              error is LlmAccountMigrationException &&
+              error.preferenceWriteFailure,
+          preferenceRollbackFailure: true,
+        );
+      }
       rethrow;
     }
   }
@@ -733,7 +865,7 @@ class LlmAccountMigrationService {
     return changed;
   }
 
-  Future<void> _rollbackMigration(
+  Future<bool> _rollbackMigration(
     Map<String, String?> preferenceSnapshot,
     Map<String, String?> credentialSnapshot,
     Map<String, String> migrationWrites,
@@ -770,7 +902,7 @@ class LlmAccountMigrationService {
         preferencesRestored = false;
       }
     }
-    if (!preferencesRestored) return;
+    if (!preferencesRestored) return false;
 
     for (final entry in credentialSnapshot.entries) {
       try {
@@ -780,17 +912,18 @@ class LlmAccountMigrationService {
         final previous = entry.value;
         if (previous == null) {
           await credentialStore.delete(entry.key);
-          if (await credentialStore.read(entry.key) != null) return;
+          if (await credentialStore.read(entry.key) != null) return true;
         } else {
           await credentialStore.write(entry.key, previous);
-          if (await credentialStore.read(entry.key) != previous) return;
+          if (await credentialStore.read(entry.key) != previous) return true;
         }
       } catch (_) {
         // Keep the failed migration's credential in secure storage. The source
         // preferences have already been restored before any credential edits.
-        return;
+        return true;
       }
     }
+    return true;
   }
 
   Future<void> _writeAndVerify(
@@ -802,7 +935,7 @@ class LlmAccountMigrationService {
     migrationWrites[key] = value;
     final saved = await preferences.setString(key, value);
     if (!saved || await preferences.getString(key) != value) {
-      throw const LlmAccountMigrationException();
+      throw const LlmAccountMigrationException(preferenceWriteFailure: true);
     }
   }
 
