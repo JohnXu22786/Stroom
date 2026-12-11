@@ -731,6 +731,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ListTile), findsOneWidget);
+    expect(
+      find.text(
+          'Failed to load cards: Bad state: temporary note query failure'),
+      findsOneWidget,
+    );
     expect(noteDao.allCalls, 1);
   });
 
@@ -876,6 +881,101 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shows a visible error when the card DAO provider fails', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ankiCardDaoProvider.overrideWith((_) async {
+            throw StateError('card DAO unavailable');
+          }),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const AnkiCardBrowser(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Failed to load cards: Bad state: card DAO unavailable'),
+      findsOneWidget,
+    );
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shows a visible error when the note DAO provider fails', (
+    tester,
+  ) async {
+    final card = anki.Card(id: 1234, note_id: 1, deck_id: 1);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ankiCardDaoProvider.overrideWithValue(
+            AsyncData(_StaticCardDao([card])),
+          ),
+          ankiNoteDaoProvider.overrideWith((_) async {
+            throw StateError('note DAO unavailable');
+          }),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const AnkiCardBrowser(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Failed to load cards: Bad state: note DAO unavailable'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shows a visible error when note text search cannot load notes', (
+    tester,
+  ) async {
+    final card = anki.Card(id: 1234, note_id: 1, deck_id: 1);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          ankiCardDaoProvider.overrideWithValue(
+            AsyncData(_StaticCardDao([card])),
+          ),
+          ankiNoteDaoProvider.overrideWith((_) async {
+            throw StateError('note search unavailable');
+          }),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const AnkiCardBrowser(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'note content');
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Failed to load cards: Bad state: note search unavailable'),
+      findsOneWidget,
+    );
+    expect(find.text('No cards'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
