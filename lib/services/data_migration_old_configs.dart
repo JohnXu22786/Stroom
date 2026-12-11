@@ -94,9 +94,7 @@ Future<void> _writeMigratedPreference(
 /// 旧 chat_configs 迁移辅助（同库可见，外部仍通过
 /// DataMigrationService 的私有静态委托调用）。
 class DataMigrationOldConfigs {
-  static StartupMigrationPreferences _migrationPreferences(
-    Object preferences,
-  ) {
+  static StartupMigrationPreferences _migrationPreferences(Object preferences) {
     if (preferences is StartupMigrationPreferences) return preferences;
     if (preferences is SharedPreferences) {
       return StartupMigrationPreferences.forLegacyPreferences(preferences);
@@ -109,9 +107,7 @@ class DataMigrationOldConfigs {
   }
 
   /// 迁移旧版 chat_configs（被重构删除的格式）到 provider_entries。
-  static Future<void> migrateOldChatConfigs(
-    Object preferences,
-  ) async {
+  static Future<void> migrateOldChatConfigs(Object preferences) async {
     final prefs = _migrationPreferences(preferences);
     final oldJson = await prefs.getString('chat_configs');
     if (oldJson == null || oldJson.isEmpty) return;
@@ -126,16 +122,20 @@ class DataMigrationOldConfigs {
         await _quarantineCorruptData(prefs, 'chat_configs', oldJson);
       }
       if (status == 'parseError') {
-        debugPrint('[DataMigrationService] Failed to migrate old chat configs: '
-            '${prepared['error']}');
+        debugPrint(
+          '[DataMigrationService] Failed to migrate old chat configs: '
+          '${prepared['error']}',
+        );
         await _quarantineCorruptData(prefs, 'chat_configs', oldJson);
         await _removeMigratedPreference(prefs, 'chat_selected_config_id');
         await _removeMigratedPreference(prefs, 'chat_configs');
         return;
       }
       if (status == 'notList') {
-        debugPrint('[DataMigrationService] chat_configs 不是合法数组，'
-            '隔离后清理旧配置');
+        debugPrint(
+          '[DataMigrationService] chat_configs 不是合法数组，'
+          '隔离后清理旧配置',
+        );
         await _quarantineCorruptData(prefs, 'chat_configs', oldJson);
         await _removeMigratedPreference(prefs, 'chat_selected_config_id');
         await _removeMigratedPreference(prefs, 'chat_configs');
@@ -164,8 +164,10 @@ class DataMigrationOldConfigs {
         existingJson,
       );
       if (merged['corruptExisting'] == true) {
-        debugPrint('[DataMigrationService] 现有 provider_entries 不是'
-            '合法数组，开始隔离');
+        debugPrint(
+          '[DataMigrationService] 现有 provider_entries 不是'
+          '合法数组，开始隔离',
+        );
         await _quarantineCorruptData(prefs, 'provider_entries', existingJson!);
       }
       if (merged['status'] == 'write') {
@@ -189,7 +191,8 @@ class DataMigrationOldConfigs {
       await _removeMigratedPreference(prefs, 'chat_configs');
     } catch (error, stackTrace) {
       debugPrint(
-          '[DataMigrationService] Failed to migrate old chat configs: $error');
+        '[DataMigrationService] Failed to migrate old chat configs: $error',
+      );
       if (error is StartupPreferencesUnavailable ||
           error is StartupDataValidationUnavailable) {
         Error.throwWithStackTrace(error, stackTrace);
@@ -205,9 +208,7 @@ class DataMigrationOldConfigs {
   ///
   /// 旧版数据中某些条目的 id 可能为 null，导致 ProviderEntry.fromMap()
   /// 在 `map['id'] as String` 处抛出 TypeError，进而引发闪退。
-  static Future<void> fixNullIdsInProviderEntries(
-    Object preferences,
-  ) async {
+  static Future<void> fixNullIdsInProviderEntries(Object preferences) async {
     final prefs = _migrationPreferences(preferences);
     final json = await prefs.getString('provider_entries');
     if (json == null || json.isEmpty) return;
@@ -215,15 +216,19 @@ class DataMigrationOldConfigs {
     try {
       final migrated = await _fixProviderEntries(json);
       if (migrated['status'] == 'parseError') {
-        debugPrint('[DataMigrationService] Failed to fix provider entries: '
-            '${migrated['error']}');
+        debugPrint(
+          '[DataMigrationService] Failed to fix provider entries: '
+          '${migrated['error']}',
+        );
         await _quarantineCorruptData(prefs, 'provider_entries', json);
         await _writeMigratedPreference(prefs, 'provider_entries', '[]');
         return;
       }
       if (migrated['status'] == 'notList') {
-        debugPrint('[DataMigrationService] provider_entries 不是合法数组，'
-            '已隔离并重置为空列表');
+        debugPrint(
+          '[DataMigrationService] provider_entries 不是合法数组，'
+          '已隔离并重置为空列表',
+        );
         await _quarantineCorruptData(prefs, 'provider_entries', json);
         await _writeMigratedPreference(prefs, 'provider_entries', '[]');
         return;
@@ -242,11 +247,14 @@ class DataMigrationOldConfigs {
         }
         await _writeMigratedPreference(prefs, 'provider_entries', payload);
         debugPrint(
-            '[DataMigrationService] Fixed null IDs/types in provider_entries');
+          '[DataMigrationService] Fixed null IDs/types in provider_entries',
+        );
       }
     } catch (error, stackTrace) {
-      debugPrint('[DataMigrationService] Failed to fix provider entries: '
-          '$error');
+      debugPrint(
+        '[DataMigrationService] Failed to fix provider entries: '
+        '$error',
+      );
       if (error is StartupPreferencesUnavailable ||
           error is StartupDataValidationUnavailable) {
         Error.throwWithStackTrace(error, stackTrace);
@@ -319,10 +327,7 @@ Map<String, Object?> _prepareLegacyChatConfigsSync(String raw) {
   final oldList = decoded.whereType<Map<String, dynamic>>().toList();
   final malformedEntryCount = decoded.length - oldList.length;
   if (oldList.isEmpty) {
-    return {
-      'status': 'empty',
-      'malformedEntryCount': malformedEntryCount,
-    };
+    return {'status': 'empty', 'malformedEntryCount': malformedEntryCount};
   }
 
   final migratedConfigs = <Map<String, dynamic>>[];
@@ -339,10 +344,19 @@ Map<String, Object?> _prepareLegacyChatConfigsSync(String raw) {
       if (temperature != null) typeConfig['temperature'] = temperature;
       final context = model['maxTokens'] ?? model['context'];
       if (context != null) typeConfig['context'] = context;
-      final modelId = model['modelId'];
+      final rawModelId = model['modelId'];
+      final rawModelName = model['name'];
+      final modelId = rawModelId is String && rawModelId.isNotEmpty
+          ? rawModelId
+          : rawModelName is String
+          ? rawModelName
+          : '';
+      final modelName = rawModelName is String && rawModelName.isNotEmpty
+          ? rawModelName
+          : modelId;
       return <String, dynamic>{
-        'name': modelId is String ? modelId : '',
-        'modelId': modelId is String ? modelId : '',
+        'name': modelName,
+        'modelId': modelId,
         'supportStream': model['supportStream'] is bool
             ? model['supportStream'] as bool
             : true,
@@ -350,10 +364,17 @@ Map<String, Object?> _prepareLegacyChatConfigsSync(String raw) {
       };
     }).toList();
     migratedConfigs.add(<String, dynamic>{
-      'providerName':
-          oldItem['providerName'] is String ? oldItem['providerName'] : '',
+      'providerName': oldItem['providerName'] is String
+          ? oldItem['providerName']
+          : '',
       'host': oldItem['host'] is String ? oldItem['host'] : '',
       'key': oldItem['key'] is String ? oldItem['key'] : '',
+      if (oldItem['credentialRef'] is String &&
+          (oldItem['credentialRef'] as String).isNotEmpty)
+        'credentialRef': oldItem['credentialRef'],
+      if (oldItem['publicKey'] is String &&
+          (oldItem['publicKey'] as String).isNotEmpty)
+        'publicKey': oldItem['publicKey'],
       'models': models,
     });
   }
@@ -375,6 +396,11 @@ Map<String, Object?> _mergeLegacyChatConfigsSync(
   final migratedIdentities = <String>{};
   for (final config
       in decodedMigratedConfigs.whereType<Map<String, dynamic>>()) {
+    for (final previous in migratedConfigs) {
+      if (!_sameLegacyConfigSlot(previous, config)) continue;
+      _validateLegacyCredentialCompatibility(previous, config);
+      _mergeLegacyCredentialMetadata(previous, config);
+    }
     if (migratedIdentities.add(_legacyChatConfigIdentity(config))) {
       migratedConfigs.add(config);
     }
@@ -396,50 +422,27 @@ Map<String, Object?> _mergeLegacyChatConfigsSync(
     }
   }
 
-  final usableLlmEntryIndex = existingEntries.indexWhere((entry) {
-    if (entry['type'] != 'llm' || entry['id'] == 'builtin_llm') return false;
+  final usableLlmEntryIndexes = <int>[];
+  for (var index = 0; index < existingEntries.length; index++) {
+    final entry = existingEntries[index];
+    if (entry['type'] != 'llm' || entry['id'] == 'builtin_llm') continue;
     try {
       final parsed = ProviderEntry.fromMap(entry);
-      if (parsed.configs.isEmpty) return false;
+      if (parsed.configs.isEmpty) continue;
       jsonEncode(parsed.toMap());
-      return true;
     } catch (_) {
-      return false;
+      continue;
     }
-  });
-  if (usableLlmEntryIndex >= 0) {
-    final existingEntry = existingEntries[usableLlmEntryIndex];
-    final rawConfigs = existingEntry['configs'];
-    final parsedEntry = ProviderEntry.fromMap(existingEntry);
-    final configs = rawConfigs is List
-        ? rawConfigs.whereType<Map<String, dynamic>>().toList()
-        : (jsonDecode(
-            _prepareLegacyChatConfigsSync(
-                jsonEncode([existingEntry]))['payload']! as String,
-          ) as List)
-            .whereType<Map<String, dynamic>>()
-            .toList();
-    final representedConfigs = rawConfigs is List ? configs : [existingEntry];
-    final representedIdentities = representedConfigs
-        .map(
-          (config) => _legacyChatConfigIdentity(
-            config,
-            legacyFormat: rawConfigs is! List,
-          ),
-        )
-        .toSet();
-    final unrepresentedConfigs = migratedConfigs
-        .where(
-          (config) => representedIdentities.add(
-            _legacyChatConfigIdentity(config),
-          ),
-        )
-        .toList();
-    if (unrepresentedConfigs.isEmpty) {
-      return {'status': 'alreadyMigrated', 'corruptExisting': corruptExisting};
-    }
-    configs.addAll(unrepresentedConfigs);
-    existingEntry['configs'] = configs;
+    usableLlmEntryIndexes.add(index);
+  }
+
+  if (usableLlmEntryIndexes.isEmpty) {
+    existingEntries.add({
+      'id': 'migrated_llm',
+      'type': 'llm',
+      'name': 'LLM供应商',
+      'configs': migratedConfigs,
+    });
     return {
       'status': 'write',
       'corruptExisting': corruptExisting,
@@ -447,12 +450,149 @@ Map<String, Object?> _mergeLegacyChatConfigsSync(
     };
   }
 
-  existingEntries.add({
-    'id': 'migrated_llm',
-    'type': 'llm',
-    'name': 'LLM供应商',
-    'configs': migratedConfigs,
-  });
+  final representedIdentities = <String>{};
+  final mergedCredentialMetadata = <String>{};
+  var changed = false;
+  final topLevelIndexes = <int>{};
+  final topLevelMatchIndexes = <int>{};
+  for (final entryIndex in usableLlmEntryIndexes) {
+    final existingEntry = existingEntries[entryIndex];
+    final rawConfigs = existingEntry['configs'];
+    if (rawConfigs is List) {
+      for (final config in rawConfigs.whereType<Map<String, dynamic>>()) {
+        representedIdentities.add(_legacyChatConfigIdentity(config));
+        for (final migrated in migratedConfigs) {
+          if (!_sameLegacyConfigSlot(config, migrated)) continue;
+          _validateLegacyCredentialCompatibility(config, migrated);
+          if (_hasCredentialMetadata(migrated)) {
+            changed =
+                _mergeLegacyCredentialMetadata(config, migrated) || changed;
+            if (_legacyChatConfigIdentity(config) ==
+                _legacyChatConfigIdentity(migrated)) {
+              mergedCredentialMetadata.add(
+                _legacyChatConfigIdentity(migrated),
+              );
+            }
+          }
+        }
+      }
+    } else {
+      topLevelIndexes.add(entryIndex);
+      final prepared = _prepareLegacyChatConfigsSync(
+        jsonEncode([existingEntry]),
+      );
+      final normalized = (jsonDecode(prepared['payload']! as String) as List)
+          .whereType<Map<String, dynamic>>()
+          .single;
+      for (final migrated in migratedConfigs) {
+        if (!_sameLegacyConfigSlot(normalized, migrated)) continue;
+        _validateLegacyCredentialCompatibility(normalized, migrated);
+        if (normalized['key'] == migrated['key']) {
+          topLevelMatchIndexes.add(entryIndex);
+          representedIdentities.add(
+            _legacyChatConfigIdentity(normalized, legacyFormat: true),
+          );
+          if (_hasCredentialMetadata(migrated)) {
+            changed =
+                _mergeLegacyCredentialMetadata(normalized, migrated) || changed;
+            if (_legacyChatConfigIdentity(normalized, legacyFormat: true) ==
+                _legacyChatConfigIdentity(migrated)) {
+              mergedCredentialMetadata.add(
+                _legacyChatConfigIdentity(migrated),
+              );
+            }
+          }
+        }
+      }
+      // Keep the normalized form available for the promotion performed below.
+      existingEntry['_migrationNormalizedConfig'] = normalized;
+    }
+  }
+
+  // A top-level legacy LLM entry can only be promoted when at least one of
+  // its own configurations is represented by the incoming legacy payload.
+  // Otherwise the old shape cannot be merged without guessing how to combine
+  // two unrelated provider sets.
+  for (final entryIndex in topLevelIndexes) {
+    if (!topLevelMatchIndexes.contains(entryIndex)) {
+      throw StateError('Cannot safely merge legacy LLM configurations.');
+    }
+  }
+
+  final matchedMigratedIdentities = <String>{};
+  for (final entryIndex in topLevelIndexes) {
+    final entry = existingEntries[entryIndex];
+    final normalized = entry.remove('_migrationNormalizedConfig');
+    final configs = <Map<String, dynamic>>[
+      if (normalized is Map<String, dynamic>) normalized,
+    ];
+    final represented = configs
+        .map((config) => _legacyChatConfigIdentity(config, legacyFormat: true))
+        .toSet();
+    for (final migrated in migratedConfigs) {
+      final identity = _legacyChatConfigIdentity(migrated);
+      final belongsToTopLevel =
+          _sameLegacyConfigSlot(normalized!, migrated) &&
+          normalized['key'] == migrated['key'];
+      if (belongsToTopLevel) matchedMigratedIdentities.add(identity);
+      if (mergedCredentialMetadata.contains(identity) || !belongsToTopLevel) {
+        continue;
+      }
+      if (represented.add(identity)) {
+        configs.add(migrated);
+        representedIdentities.add(identity);
+        changed = true;
+      }
+    }
+    entry['configs'] = configs;
+    entry.remove('providerName');
+    entry.remove('host');
+    entry.remove('key');
+    entry.remove('models');
+    changed = true;
+  }
+
+  if (topLevelIndexes.isNotEmpty) {
+    final topLevelDestination = existingEntries[topLevelIndexes.first];
+    final destinationConfigs = topLevelDestination['configs'] as List;
+    final destinationIdentities = destinationConfigs
+        .whereType<Map<String, dynamic>>()
+        .map(_legacyChatConfigIdentity)
+        .toSet();
+    for (final migrated in migratedConfigs) {
+      final identity = _legacyChatConfigIdentity(migrated);
+      if (matchedMigratedIdentities.contains(identity) ||
+          mergedCredentialMetadata.contains(identity) ||
+          representedIdentities.contains(identity)) {
+        continue;
+      }
+      if (destinationIdentities.add(identity)) {
+        destinationConfigs.add(migrated);
+        representedIdentities.add(identity);
+        changed = true;
+      }
+    }
+  }
+
+  final destinationIndex = usableLlmEntryIndexes.first;
+  final destination = existingEntries[destinationIndex];
+  if (!topLevelIndexes.contains(destinationIndex) &&
+      destination['configs'] is List) {
+    final configs = destination['configs'] as List;
+    for (final migrated in migratedConfigs) {
+      final identity = _legacyChatConfigIdentity(migrated);
+      if (mergedCredentialMetadata.contains(identity)) continue;
+      if (representedIdentities.add(identity)) {
+        configs.add(migrated);
+        changed = true;
+      }
+    }
+  }
+
+  if (!changed) {
+    return {'status': 'alreadyMigrated', 'corruptExisting': corruptExisting};
+  }
+
   return {
     'status': 'write',
     'corruptExisting': corruptExisting,
@@ -460,17 +600,114 @@ Map<String, Object?> _mergeLegacyChatConfigsSync(
   };
 }
 
+bool _hasCredentialMetadata(Map<String, dynamic> config) =>
+    (config['credentialRef'] is String &&
+        (config['credentialRef'] as String).isNotEmpty) ||
+    (config['publicKey'] is String &&
+        (config['publicKey'] as String).isNotEmpty);
+
+void _validateLegacyCredentialCompatibility(
+  Map<String, dynamic> existing,
+  Map<String, dynamic> incoming,
+) {
+  final existingReference = existing['credentialRef'];
+  final incomingReference = incoming['credentialRef'];
+  if (existingReference is String &&
+      incomingReference is String &&
+      existingReference.isNotEmpty &&
+      incomingReference.isNotEmpty &&
+      existingReference != incomingReference) {
+    throw StateError('Conflicting legacy credential references.');
+  }
+  final existingPublicKey = existing['publicKey'];
+  final incomingPublicKey = incoming['publicKey'];
+  if (existingPublicKey is String &&
+      incomingPublicKey is String &&
+      existingPublicKey.isNotEmpty &&
+      incomingPublicKey.isNotEmpty &&
+      existingPublicKey != incomingPublicKey) {
+    throw StateError('Conflicting legacy credential metadata.');
+  }
+  if (existingReference is String &&
+      existingReference.isNotEmpty &&
+      incoming['key'] is String &&
+      (incoming['key'] as String).isNotEmpty) {
+    throw StateError('Inline legacy key conflicts with secure credentials.');
+  }
+  if (incomingReference is String &&
+      incomingReference.isNotEmpty &&
+      existing['key'] is String &&
+      (existing['key'] as String).isNotEmpty) {
+    throw StateError(
+      'Secure credentials conflict with an existing inline key.',
+    );
+  }
+  final existingKey = existing['key'];
+  final incomingKey = incoming['key'];
+  if (existingKey is String &&
+      existingKey.isNotEmpty &&
+      incomingKey is String &&
+      incomingKey.isNotEmpty &&
+      existingKey != incomingKey) {
+    throw StateError('Conflicting legacy provider credentials.');
+  }
+}
+
+bool _mergeLegacyCredentialMetadata(
+  Map<String, dynamic> existing,
+  Map<String, dynamic> incoming,
+) {
+  var changed = false;
+  for (final field in const ['credentialRef', 'publicKey']) {
+    final value = incoming[field];
+    if ((existing[field] is! String || (existing[field] as String).isEmpty) &&
+        value is String &&
+        value.isNotEmpty) {
+      existing[field] = value;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+bool _sameLegacyConfigSlot(
+  Map<String, dynamic> first,
+  Map<String, dynamic> second,
+) {
+  final firstModelIds = _stableLegacyModelIds(first);
+  final secondModelIds = _stableLegacyModelIds(second);
+  return firstModelIds != null &&
+      secondModelIds != null &&
+      (first['providerName'] is String ? first['providerName'] : '') ==
+          (second['providerName'] is String ? second['providerName'] : '') &&
+      (first['host'] is String ? first['host'] : '') ==
+          (second['host'] is String ? second['host'] : '') &&
+      jsonEncode(firstModelIds) == jsonEncode(secondModelIds);
+}
+
+List<String>? _stableLegacyModelIds(Map<String, dynamic> config) {
+  final models = config['models'];
+  if (models is! List) return null;
+  final ids = <String>[];
+  for (final model in models) {
+    if (model is! Map || model['modelId'] is! String) return null;
+    final id = model['modelId'] as String;
+    if (id.isEmpty) return null;
+    ids.add(id);
+  }
+  return ids;
+}
+
 String _legacyChatConfigIdentity(
   Map<String, dynamic> config, {
   bool legacyFormat = false,
-}) =>
-    jsonEncode([
-      config['providerName'] is String ? config['providerName'] : '',
-      config['host'] is String ? config['host'] : '',
-      config['key'] is String ? config['key'] : '',
-      (config['models'] is List ? config['models'] as List : const [])
-          .whereType<Map<String, dynamic>>()
-          .map((model) {
+}) => jsonEncode([
+  config['providerName'] is String ? config['providerName'] : '',
+  config['host'] is String ? config['host'] : '',
+  config['key'] is String ? config['key'] : '',
+  (config['models'] is List ? config['models'] as List : const [])
+      .whereType<Map<String, dynamic>>()
+      .map((model) {
         final typeConfig = model['typeConfig'] is Map
             ? Map<String, dynamic>.from(model['typeConfig'] as Map)
             : <String, dynamic>{};
@@ -479,14 +716,20 @@ String _legacyChatConfigIdentity(
         final context = model['maxTokens'] ?? model['context'];
         if (context != null) typeConfig['context'] = context;
         return [
+          model['name'] is String
+              ? model['name']
+              : model['modelId'] is String
+              ? model['modelId']
+              : '',
           model['modelId'] is String ? model['modelId'] : '',
           model['supportStream'] is bool
               ? model['supportStream']
               : legacyFormat,
           _canonicalLegacyChatIdentityValue(typeConfig),
         ];
-      }).toList(),
-    ]);
+      })
+      .toList(),
+]);
 
 Object? _canonicalLegacyChatIdentityValue(Object? value) {
   if (value is Map) {

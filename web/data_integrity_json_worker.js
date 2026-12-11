@@ -317,9 +317,13 @@ function prepareLegacyChatConfigs(json) {
       if (model.temperature != null) typeConfig.temperature = model.temperature;
       const context = model.maxTokens != null ? model.maxTokens : model.context;
       if (context != null) typeConfig.context = context;
-      const modelId = typeof model.modelId === 'string' ? model.modelId : '';
+      const rawModelId = typeof model.modelId === 'string'
+        ? model.modelId
+        : '';
+      const rawModelName = typeof model.name === 'string' ? model.name : '';
+      const modelId = rawModelId || rawModelName;
       return {
-        name: modelId,
+        name: rawModelName || modelId,
         modelId,
         supportStream: typeof model.supportStream === 'boolean'
           ? model.supportStream
@@ -333,6 +337,12 @@ function prepareLegacyChatConfigs(json) {
         : '',
       host: typeof oldItem.host === 'string' ? oldItem.host : '',
       key: typeof oldItem.key === 'string' ? oldItem.key : '',
+      ...(typeof oldItem.credentialRef === 'string' && oldItem.credentialRef
+        ? {credentialRef: oldItem.credentialRef}
+        : {}),
+      ...(typeof oldItem.publicKey === 'string' && oldItem.publicKey
+        ? {publicKey: oldItem.publicKey}
+        : {}),
       models,
     };
   });
@@ -354,6 +364,11 @@ function mergeLegacyChatConfigs(migratedConfigsJson, existingJson) {
   if (Array.isArray(decodedMigratedConfigs)) {
     for (const config of decodedMigratedConfigs) {
       if (!isRecord(config)) continue;
+      for (const previous of migratedConfigs) {
+        if (!sameLegacyConfigSlot(previous, config)) continue;
+        validateLegacyCredentialCompatibility(previous, config);
+        mergeLegacyCredentialMetadata(previous, config);
+      }
       const identity = legacyChatConfigIdentity(config);
       if (!migratedIdentities.has(identity)) {
         migratedIdentities.add(identity);
@@ -378,69 +393,236 @@ function mergeLegacyChatConfigs(migratedConfigsJson, existingJson) {
     }
   }
 
-  const usableLlmEntryIndex = existingEntries.findIndex((entry) => {
+  const usableLlmEntryIndexes = [];
+  for (let index = 0; index < existingEntries.length; index++) {
+    const entry = existingEntries[index];
     if (!isRecord(entry) || entry.type !== 'llm' ||
         entry.id === 'builtin_llm' || typeof entry.id !== 'string' ||
         !isOptionalType(entry.type, 'string') ||
-        !isOptionalType(entry.name, 'string')) return false;
+        !isOptionalType(entry.name, 'string')) continue;
+    let usable;
     if (!Object.prototype.hasOwnProperty.call(entry, 'configs')) {
-      return isOptionalType(entry.providerName, 'string') &&
+      usable = isOptionalType(entry.providerName, 'string') &&
         isOptionalType(entry.host, 'string') &&
         isOptionalType(entry.key, 'string') &&
         isList(entry.models, isUsableModel) &&
         [entry.providerName, entry.host, entry.key]
           .some((value) => typeof value === 'string' && value.length > 0);
-    }
-    return isOptionalType(entry.enabled, 'boolean') &&
-      Array.isArray(entry.configs) && entry.configs.length > 0 &&
-      entry.configs.every(isUsableProviderConfig);
-  });
-  if (usableLlmEntryIndex >= 0) {
-    const existingEntry = existingEntries[usableLlmEntryIndex];
-    const configs = Array.isArray(existingEntry.configs)
-      ? existingEntry.configs
-      : JSON.parse(prepareLegacyChatConfigs(JSON.stringify([existingEntry])).payload);
-    const representedConfigs = Array.isArray(existingEntry.configs)
-      ? configs
-      : [existingEntry];
-    const representedIdentities = new Set(
-      representedConfigs.filter(isRecord).map((config) =>
-        legacyChatConfigIdentity(
-          config,
-          !Array.isArray(existingEntry.configs),
-        ),
-      ),
-    );
-    const unrepresentedConfigs = migratedConfigs.filter((config) => {
-      const identity = legacyChatConfigIdentity(config);
-      if (representedIdentities.has(identity)) return false;
-      representedIdentities.add(identity);
-      return true;
-    });
-    if (unrepresentedConfigs.length === 0) {
-      return { metadata: { status: 'alreadyMigrated', corruptExisting } };
-    }
-    if (Array.isArray(existingEntry.configs)) {
-      existingEntry.configs.push(...unrepresentedConfigs);
     } else {
-      existingEntry.configs = [...configs, ...unrepresentedConfigs];
+      usable = isOptionalType(entry.enabled, 'boolean') &&
+        Array.isArray(entry.configs) && entry.configs.length > 0 &&
+        entry.configs.every(isUsableProviderConfig);
     }
+    if (usable) usableLlmEntryIndexes.push(index);
+  }
+
+  if (usableLlmEntryIndexes.length === 0) {
+    existingEntries.push({
+      id: 'migrated_llm',
+      type: 'llm',
+      name: 'LLM供应商',
+      configs: migratedConfigs,
+    });
     return {
       metadata: { status: 'write', corruptExisting },
       payload: JSON.stringify(existingEntries),
     };
   }
 
-  existingEntries.push({
-    id: 'migrated_llm',
-    type: 'llm',
-    name: 'LLM供应商',
-    configs: migratedConfigs,
-  });
+  const representedIdentities = new Set();
+  const mergedCredentialMetadata = new Set();
+  let changed = false;
+  const topLevelIndexes = new Set();
+  const topLevelMatchIndexes = new Set();
+  for (const entryIndex of usableLlmEntryIndexes) {
+    const existingEntry = existingEntries[entryIndex];
+    if (Array.isArray(existingEntry.configs)) {
+      for (const config of existingEntry.configs.filter(isRecord)) {
+        representedIdentities.add(legacyChatConfigIdentity(config));
+        for (const migrated of migratedConfigs) {
+          if (!sameLegacyConfigSlot(config, migrated)) continue;
+          validateLegacyCredentialCompatibility(config, migrated);
+          if (hasCredentialMetadata(migrated)) {
+            changed =
+              mergeLegacyCredentialMetadata(config, migrated) ||
+              changed;
+            if (legacyChatConfigIdentity(config) ===
+                legacyChatConfigIdentity(migrated)) {
+              mergedCredentialMetadata.add(legacyChatConfigIdentity(migrated));
+            }
+          }
+        }
+      }
+    } else {
+      topLevelIndexes.add(entryIndex);
+      const normalized = JSON.parse(
+        prepareLegacyChatConfigs(JSON.stringify([existingEntry])).payload,
+      )[0];
+      for (const migrated of migratedConfigs) {
+        if (!sameLegacyConfigSlot(normalized, migrated)) continue;
+        validateLegacyCredentialCompatibility(normalized, migrated);
+        if (normalized.key === migrated.key) {
+          topLevelMatchIndexes.add(entryIndex);
+          representedIdentities.add(
+            legacyChatConfigIdentity(normalized, true),
+          );
+          if (hasCredentialMetadata(migrated)) {
+            changed =
+              mergeLegacyCredentialMetadata(normalized, migrated) ||
+              changed;
+            if (legacyChatConfigIdentity(normalized, true) ===
+                legacyChatConfigIdentity(migrated)) {
+              mergedCredentialMetadata.add(legacyChatConfigIdentity(migrated));
+            }
+          }
+        }
+      }
+      existingEntry._migrationNormalizedConfig = normalized;
+    }
+  }
+
+  for (const entryIndex of topLevelIndexes) {
+    if (!topLevelMatchIndexes.has(entryIndex)) {
+      throw new Error('Cannot safely merge legacy LLM configurations.');
+    }
+  }
+
+  const matchedMigratedIdentities = new Set();
+  for (const entryIndex of topLevelIndexes) {
+    const entry = existingEntries[entryIndex];
+    const normalized = entry._migrationNormalizedConfig;
+    delete entry._migrationNormalizedConfig;
+    const configs = isRecord(normalized) ? [normalized] : [];
+    const represented = new Set(
+      configs.map((config) => legacyChatConfigIdentity(config, true)),
+    );
+    for (const migrated of migratedConfigs) {
+      const identity = legacyChatConfigIdentity(migrated);
+      const belongsToTopLevel = sameLegacyConfigSlot(normalized, migrated) &&
+        normalized.key === migrated.key;
+      if (belongsToTopLevel) matchedMigratedIdentities.add(identity);
+      if (mergedCredentialMetadata.has(identity) || !belongsToTopLevel) continue;
+      if (represented.has(identity)) continue;
+      represented.add(identity);
+      configs.push(migrated);
+      representedIdentities.add(identity);
+      changed = true;
+    }
+    entry.configs = configs;
+    delete entry.providerName;
+    delete entry.host;
+    delete entry.key;
+    delete entry.models;
+    changed = true;
+  }
+
+  if (topLevelIndexes.size > 0) {
+    const topLevelDestination = existingEntries[[...topLevelIndexes][0]];
+    const destinationIdentities = new Set(
+      topLevelDestination.configs.filter(isRecord)
+        .map((config) => legacyChatConfigIdentity(config)),
+    );
+    for (const migrated of migratedConfigs) {
+      const identity = legacyChatConfigIdentity(migrated);
+      if (matchedMigratedIdentities.has(identity) ||
+          mergedCredentialMetadata.has(identity) ||
+          representedIdentities.has(identity)) continue;
+      if (destinationIdentities.has(identity)) continue;
+      destinationIdentities.add(identity);
+      topLevelDestination.configs.push(migrated);
+      representedIdentities.add(identity);
+      changed = true;
+    }
+  }
+
+  const destinationIndex = usableLlmEntryIndexes[0];
+  const destination = existingEntries[destinationIndex];
+  if (!topLevelIndexes.has(destinationIndex) &&
+      Array.isArray(destination.configs)) {
+    for (const migrated of migratedConfigs) {
+      const identity = legacyChatConfigIdentity(migrated);
+      if (mergedCredentialMetadata.has(identity)) continue;
+      if (!representedIdentities.has(identity)) {
+        representedIdentities.add(identity);
+        destination.configs.push(migrated);
+        changed = true;
+      }
+    }
+  }
+
+  if (!changed) {
+    return { metadata: { status: 'alreadyMigrated', corruptExisting } };
+  }
+
   return {
     metadata: { status: 'write', corruptExisting },
     payload: JSON.stringify(existingEntries),
   };
+}
+
+function hasCredentialMetadata(config) {
+  return (typeof config.credentialRef === 'string' && config.credentialRef) ||
+    (typeof config.publicKey === 'string' && config.publicKey);
+}
+
+function validateLegacyCredentialCompatibility(existing, incoming) {
+  if (typeof existing.credentialRef === 'string' && existing.credentialRef &&
+      typeof incoming.credentialRef === 'string' && incoming.credentialRef &&
+      existing.credentialRef !== incoming.credentialRef) {
+    throw new Error('Conflicting legacy credential references.');
+  }
+  if (typeof existing.publicKey === 'string' && existing.publicKey &&
+      typeof incoming.publicKey === 'string' && incoming.publicKey &&
+      existing.publicKey !== incoming.publicKey) {
+    throw new Error('Conflicting legacy credential metadata.');
+  }
+  if (typeof existing.credentialRef === 'string' && existing.credentialRef &&
+      typeof incoming.key === 'string' && incoming.key) {
+    throw new Error('Inline legacy key conflicts with secure credentials.');
+  }
+  if (typeof incoming.credentialRef === 'string' && incoming.credentialRef &&
+      typeof existing.key === 'string' && existing.key) {
+    throw new Error('Secure credentials conflict with an existing inline key.');
+  }
+  if (typeof existing.key === 'string' && existing.key &&
+      typeof incoming.key === 'string' && incoming.key &&
+      existing.key !== incoming.key) {
+    throw new Error('Conflicting legacy provider credentials.');
+  }
+}
+
+function mergeLegacyCredentialMetadata(existing, incoming) {
+  let changed = false;
+  for (const field of ['credentialRef', 'publicKey']) {
+    if ((typeof existing[field] !== 'string' || existing[field] === '') &&
+        typeof incoming[field] === 'string' && incoming[field]) {
+      existing[field] = incoming[field];
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function sameLegacyConfigSlot(first, second) {
+  const firstModelIds = stableLegacyModelIds(first);
+  const secondModelIds = stableLegacyModelIds(second);
+  return firstModelIds != null && secondModelIds != null &&
+    (typeof first.providerName === 'string' ? first.providerName : '') ===
+      (typeof second.providerName === 'string' ? second.providerName : '') &&
+    (typeof first.host === 'string' ? first.host : '') ===
+      (typeof second.host === 'string' ? second.host : '') &&
+    JSON.stringify(firstModelIds) === JSON.stringify(secondModelIds);
+}
+
+function stableLegacyModelIds(config) {
+  if (!Array.isArray(config.models)) return null;
+  const ids = [];
+  for (const model of config.models) {
+    if (!isRecord(model) || typeof model.modelId !== 'string' ||
+        model.modelId.length === 0) return null;
+    ids.push(model.modelId);
+  }
+  return ids;
 }
 
 function legacyChatConfigIdentity(config, legacyFormat = false) {
@@ -457,6 +639,11 @@ function legacyChatConfigIdentity(config, legacyFormat = false) {
       const context = model.maxTokens ?? model.context;
       if (context != null) typeConfig.context = context;
       return [
+        typeof model.name === 'string'
+          ? model.name
+          : typeof model.modelId === 'string'
+            ? model.modelId
+            : '',
         typeof model.modelId === 'string' ? model.modelId : '',
         typeof model.supportStream === 'boolean'
           ? model.supportStream
