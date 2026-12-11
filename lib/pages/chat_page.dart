@@ -327,7 +327,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   final Map<String, _CachedStreamingMarkdown> _streamingMarkdownCache = {};
   final Map<String, StreamingFenceInfoCache> _streamingFenceInfoCaches = {};
   final Map<String, _StreamingSearchOccurrenceCount>
-      _streamingSearchOccurrenceCache = {};
+  _streamingSearchOccurrenceCache = {};
   final Map<String, _LiveMarkdownSearchPreview> _liveMarkdownSearchPreviews =
       {};
   final Map<String, int> _liveMarkdownAppendCounts = {};
@@ -444,6 +444,10 @@ class _ChatPageState extends ConsumerState<ChatPage>
   String _searchQuery = '';
   final List<SearchMatch> _searchMatches = [];
   final Map<String, int> _searchMatchFirstIndexByMessageId = {};
+  int _searchGeneration = 0;
+  String? _searchHistoryConversationId;
+  String? _searchHistoryLoadConversationId;
+  Future<List<ChatMessage>>? _searchHistoryLoadFuture;
   int _currentMatchIndex = 0;
   final TextEditingController _searchTextController = TextEditingController();
   final Map<String, GlobalKey> _messageKeys = {};
@@ -655,8 +659,9 @@ class _ChatPageState extends ConsumerState<ChatPage>
     }
     final streamingConvs = ref.watch(streamingConversationsProvider);
     final isStreaming = activeId != null && streamingConvs.contains(activeId);
-    final streamingMsgId =
-        activeId != null ? ref.watch(streamingMsgIdProvider(activeId)) : null;
+    final streamingMsgId = activeId != null
+        ? ref.watch(streamingMsgIdProvider(activeId))
+        : null;
 
     // ── Streaming listeners (per-conversation via family providers) ──
     // Each listener watches its conversation's family instance. When the
@@ -710,10 +715,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
         // ── Top bar ──
         RepaintBoundary(
           key: const ValueKey('chat-page-topbar'),
-          child: _buildTopBar(
-            title: title,
-            conversation: currentConversation,
-          ),
+          child: _buildTopBar(title: title, conversation: currentConversation),
         ),
         // ── 上下文统计行（标题栏下方悬挂，简洁风格）──
         if (activeId != null &&
@@ -797,10 +799,12 @@ class _ChatPageState extends ConsumerState<ChatPage>
                         _pendingInitialScrollAdjustment)
                       Positioned.fill(
                         child: ColoredBox(
-                          color:
-                              Theme.of(context).colorScheme.surfaceContainerLow,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerLow,
                           child: TickerMode(
-                            enabled: TickerMode.of(context) &&
+                            enabled:
+                                TickerMode.of(context) &&
                                 ChatTabVisibility.of(context),
                             child: const ChatConversationStateView(
                               state: ChatConversationState.loading,
@@ -811,8 +815,9 @@ class _ChatPageState extends ConsumerState<ChatPage>
                     else if (_initialMessageLoadFailed && _history.isEmpty)
                       Positioned.fill(
                         child: ColoredBox(
-                          color:
-                              Theme.of(context).colorScheme.surfaceContainerLow,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerLow,
                           child: ChatConversationStateView(
                             state: ChatConversationState.loadFailed,
                             onRetry: _retryConversationLoad,
@@ -822,8 +827,9 @@ class _ChatPageState extends ConsumerState<ChatPage>
                     else if (_history.isEmpty && !isStreaming)
                       Positioned.fill(
                         child: ColoredBox(
-                          color:
-                              Theme.of(context).colorScheme.surfaceContainerLow,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerLow,
                           child: ChatConversationStateView(
                             state: currentConversation == null
                                 ? ChatConversationState.noConversation
@@ -873,8 +879,8 @@ class _ChatPageState extends ConsumerState<ChatPage>
                       flex: shortKeyboardViewport && _editingMessageId != null
                           ? 0
                           : shortKeyboardViewport
-                              ? 2
-                              : 1,
+                          ? 2
+                          : 1,
                       fit: shortKeyboardViewport && _editingMessageId != null
                           ? FlexFit.loose
                           : FlexFit.tight,
@@ -913,12 +919,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
     return Stack(
       fit: StackFit.expand,
       children: [
-        PopScope(
-          canPop: true,
-          child: SafeArea(
-            child: pageLayout,
-          ),
-        ),
+        PopScope(canPop: true, child: SafeArea(child: pageLayout)),
         Positioned(
           left: 0,
           top: 0,
