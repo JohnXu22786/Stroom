@@ -180,12 +180,23 @@ class _StatCard extends StatelessWidget {
                 style: TextStyle(fontSize: 15, color: cs.onSurface),
               ),
             ),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: color,
+            Flexible(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Tooltip(
+                  message: value,
+                  child: ConstrainedText(
+                    value,
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: color,
+                    ),
+                  ),
+                ),
               ),
             ),
           ],
