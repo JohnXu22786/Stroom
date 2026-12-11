@@ -870,7 +870,7 @@ void main() {
             ChatMessage(
               id: 'old-message',
               role: 'user',
-              content: 'needle from old conversation',
+              content: 'needle from old conversation; needle again',
               createdAt: DateTime(2025),
             ).toMap(),
           ],
