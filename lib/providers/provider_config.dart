@@ -347,6 +347,30 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
       // 第1步：迁移旧版 chat_configs → provider_entries
       await _migrateOldChatConfigs(prefs);
 
+      // Back up and remove corrupt rows before the field migrations below
+      // rewrite provider_entries and could otherwise drop those rows.
+      var json = prefs.getString('provider_entries');
+      if (json != null && json.isNotEmpty) {
+        try {
+          json = await _recoverCorruptProviderEntries(prefs, json);
+        } catch (_) {
+          _providerEntriesSourceUnreadable = true;
+          _reloadBeforeNextMutation = true;
+          if (!mounted) return;
+          state = _defaultEntries(mcpGroups: mcpGroups);
+          return;
+        }
+        if (json == null) {
+          _providerEntriesSourceUnreadable = false;
+          _reloadBeforeNextMutation = false;
+          _loadedProviderEntriesSourceJson = null;
+          if (!mounted) return;
+          state = _defaultEntries(mcpGroups: mcpGroups);
+          _lastLoadSucceeded = true;
+          return;
+        }
+      }
+
       // 第2步：迁移旧版 CustomParam 缺少 type 字段的问题
       await _migrateOldCustomParams(prefs);
 
@@ -354,7 +378,7 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
       await _migrateLegacyEffortParams(prefs);
 
       // 第3步：正常加载 provider_entries
-      final json = prefs.getString('provider_entries');
+      json = prefs.getString('provider_entries');
       if (json != null && json.isNotEmpty) {
         final List<dynamic> rawList;
         var credentialMigrationUnavailable = false;

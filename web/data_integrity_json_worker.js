@@ -369,6 +369,7 @@ function mergeLegacyChatConfigs(migratedConfigsJson, existingJson) {
       const decoded = JSON.parse(existingJson);
       if (Array.isArray(decoded)) {
         existingEntries = decoded.filter(isRecord);
+        corruptExisting = existingEntries.length !== decoded.length;
       } else {
         corruptExisting = true;
       }

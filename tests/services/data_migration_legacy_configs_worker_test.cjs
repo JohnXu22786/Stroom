@@ -114,3 +114,16 @@ test('web migration preserves distinct model settings and removes duplicates', (
   assert.equal(createNewEntry.metadata.status, 'write');
   assert.equal(createNewEntry.payload[0].configs.length, 1);
 });
+
+test('web migration marks mixed corrupt provider entries for quarantine', () => {
+  const merged = mergeLegacyConfigs(
+    [legacyConfig(0.7)],
+    [{id: 'existing_ocr', type: 'ocr', name: 'OCR', configs: []}, 'corrupt'],
+  );
+
+  assert.equal(merged.metadata.corruptExisting, true);
+  assert.deepEqual(
+    merged.payload.map((entry) => entry.id),
+    ['existing_ocr', 'migrated_llm'],
+  );
+});
