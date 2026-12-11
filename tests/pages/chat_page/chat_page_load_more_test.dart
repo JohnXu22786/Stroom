@@ -1274,7 +1274,7 @@ void main() {
               for (var index = 0; index < 45; index++)
                 ChatMessage(
                   id: 'e$index',
-                  role: index == 10 ? 'user' : 'assistant',
+                  role: index == 30 ? 'user' : 'assistant',
                   content: 'Message $index content',
                   createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
                 ).toMap(),
@@ -1302,7 +1302,7 @@ void main() {
         final notifier = container.read(conversationsProvider.notifier);
         await notifier.ready;
         expect(
-          await notifier.loadMessagesAroundMessage('paged-edit', 'e10'),
+          await notifier.loadMessagesAroundMessage('paged-edit', 'e30'),
           isTrue,
         );
         await tester.pumpWidget(
@@ -1336,13 +1336,14 @@ void main() {
 
         expect(manager.receivedHistories, hasLength(1));
         expect(manager.receivedHistories.single.first.id, 'e0');
-        expect(manager.receivedHistories.single, hasLength(11));
+        expect(manager.receivedHistories.single, hasLength(31));
         expect(manager.receivedHistories.single.last.content, 'Edited message');
         final persistedMessages = await repository.getMessages('paged-edit');
         final persistedIds = persistedMessages.map((message) => message.id);
         // The edited turn replaces the original message and truncates later
         // turns from the complete persisted history.
-        expect(persistedIds, isNot(contains('e10')));
+        expect(persistedIds, isNot(contains('e30')));
+        expect(persistedIds, isNot(contains('e31')));
         expect(persistedIds, isNot(contains('e44')));
         await tester.pumpWidget(const SizedBox.shrink());
       },

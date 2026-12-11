@@ -276,7 +276,11 @@ extension _ChatPageEditingExt on _ChatPageState {
         result = await _onMessageSend(
           newText,
           newAttachments,
-          historyForRequestPrefix: List<ChatMessage>.from(_history.take(index)),
+          historyForRequestPrefix: List<ChatMessage>.from(
+            completeIndex >= 0
+                ? completeHistory.take(completeIndex)
+                : _history.take(index),
+          ),
           historyForPersistencePrefix: completeHistory,
           historyForSuccessPrefix: completeHistory,
           onUserMessageCreated: (id) => replacementUserMessageId = id,
