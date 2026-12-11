@@ -933,6 +933,23 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     return _persistNowChecked();
   }
 
+  /// Replaces messages using a complete repository snapshot as the source of
+  /// truth, allowing rows outside the currently loaded page to be deleted.
+  Future<bool> updateMessagesFromCompleteSnapshot(
+    String conversationId,
+    List<ChatMessage> messages,
+  ) async {
+    if (!mounted ||
+        !_repositoryReady ||
+        !state.any((conversation) => conversation.id == conversationId)) {
+      return false;
+    }
+    _messageLoadedConversationIds.add(conversationId);
+    _completeMessageSnapshotGenerations[conversationId] =
+        ++_completeMessageSnapshotGeneration;
+    return updateMessages(conversationId, messages);
+  }
+
   /// Restores history after a failed destructive operation and records a
   /// tombstone cancellation for any checkpointed messages in [restoredIds].
   Future<bool> restoreMessagesChecked(

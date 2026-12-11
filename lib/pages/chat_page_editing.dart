@@ -219,6 +219,15 @@ extension _ChatPageEditingExt on _ChatPageState {
       if (index == -1 || index >= _history.length) return;
       final originalController = _controller;
       final originalConversationId = ref.read(activeConversationIdProvider);
+      final conversationsNotifier = ref.read(conversationsProvider.notifier);
+      final completeHistory = originalConversationId == null
+          ? List<ChatMessage>.from(_history)
+          : await conversationsNotifier.loadFullMessagesForContext(
+              originalConversationId,
+            );
+      final completeIndex = completeHistory.indexWhere(
+        (message) => message.id == messageId,
+      );
       final detachedSuffix = await _detachVisibleSuffix(
         messageId,
         controller: originalController,
@@ -262,6 +271,22 @@ extension _ChatPageEditingExt on _ChatPageState {
           beforeMessageId: replacementUserMessageId,
         );
       } else {
+        final replacementUserIndex = replacementUserMessageId == null
+            ? -1
+            : result.history.indexWhere(
+                (message) => message.id == replacementUserMessageId,
+              );
+        if (originalConversationId != null &&
+            completeIndex >= 0 &&
+            replacementUserIndex >= 0) {
+          await conversationsNotifier.updateMessagesFromCompleteSnapshot(
+            originalConversationId,
+            [
+              ...completeHistory.take(completeIndex),
+              ...result.history.skip(replacementUserIndex),
+            ],
+          );
+        }
         await _discardReplacedSuffixCaches(
           detachedSuffix,
           controller: originalController,
