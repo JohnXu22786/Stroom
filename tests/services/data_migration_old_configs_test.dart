@@ -452,7 +452,11 @@ void main() {
                 'host': 'https://api.example.test',
                 'key': '',
                 'models': [
-                  {'name': 'Exact model', 'modelId': 'model-id'},
+                  {
+                    'name': 'Exact model',
+                    'modelId': 'model-id',
+                    'supportStream': true,
+                  },
                 ],
               },
             ],
@@ -466,7 +470,7 @@ void main() {
             'credentialRef': 'safe-credential-reference',
             'publicKey': 'safe-public-key-metadata',
             'models': [
-              {'modelId': 'model-id'},
+              {'modelId': 'model-id', 'name': 'Exact model'},
             ],
           },
         ]),
@@ -607,6 +611,125 @@ void main() {
 
       expect(prefs.getString('provider_entries'), isNull);
       expect(prefs.getString('chat_configs'), legacy);
+    });
+
+    test('preserves credential metadata from a deduplicated legacy config',
+        () async {
+      final legacy = jsonEncode([
+        {
+          'providerName': 'Duplicate provider',
+          'host': 'https://duplicate.example.test',
+          'key': '',
+          'models': [
+            {'modelId': 'same-model'},
+          ],
+        },
+        {
+          'providerName': 'Duplicate provider',
+          'host': 'https://duplicate.example.test',
+          'key': '',
+          'credentialRef': 'safe-reference',
+          'publicKey': 'safe-public-key',
+          'models': [
+            {'modelId': 'same-model'},
+          ],
+        },
+      ]);
+      SharedPreferences.setMockInitialValues({'chat_configs': legacy});
+      final prefs = await SharedPreferences.getInstance();
+
+      await DataMigrationOldConfigs.migrateOldChatConfigs(prefs);
+
+      final entries = jsonDecode(prefs.getString('provider_entries')!) as List;
+      final configs = (entries.single as Map)['configs'] as List;
+      expect(configs, hasLength(1));
+      expect((configs.single as Map)['credentialRef'], 'safe-reference');
+      expect((configs.single as Map)['publicKey'], 'safe-public-key');
+    });
+
+    test('rejects attaching a secure reference to an existing inline key',
+        () async {
+      final existing = jsonEncode([
+        {
+          'id': 'existing-llm',
+          'type': 'llm',
+          'name': 'Existing providers',
+          'configs': [
+            {
+              'id': 'existing-config',
+              'providerName': 'Referenced provider',
+              'host': 'https://referenced.example.test',
+              'key': 'sk_existing_inline_key',
+              'models': [
+                {'modelId': 'model-id'},
+              ],
+            },
+          ],
+        },
+      ]);
+      final legacy = jsonEncode([
+        {
+          'providerName': 'Referenced provider',
+          'host': 'https://referenced.example.test',
+          'key': '',
+          'credentialRef': 'incoming-reference',
+          'models': [
+            {'modelId': 'model-id'},
+          ],
+        },
+      ]);
+      SharedPreferences.setMockInitialValues({
+        'provider_entries': existing,
+        'chat_configs': legacy,
+      });
+      final prefs = await SharedPreferences.getInstance();
+
+      await expectLater(
+        DataMigrationOldConfigs.migrateOldChatConfigs(prefs),
+        throwsA(isA<Exception>()),
+      );
+
+      expect(prefs.getString('provider_entries'), existing);
+      expect(prefs.getString('chat_configs'), legacy);
+    });
+
+    test('preserves credential metadata when an existing config has no models',
+        () async {
+      final existing = jsonEncode([
+        {
+          'id': 'existing-llm',
+          'type': 'llm',
+          'name': 'Existing providers',
+          'configs': [
+            {
+              'providerName': 'Empty models provider',
+              'host': 'https://empty-models.example.test',
+              'key': '',
+              'models': [],
+            },
+          ],
+        },
+      ]);
+      final legacy = jsonEncode([
+        {
+          'providerName': 'Empty models provider',
+          'host': 'https://empty-models.example.test',
+          'key': '',
+          'credentialRef': 'empty-models-reference',
+          'models': [],
+        },
+      ]);
+      SharedPreferences.setMockInitialValues({
+        'provider_entries': existing,
+        'chat_configs': legacy,
+      });
+      final prefs = await SharedPreferences.getInstance();
+
+      await DataMigrationOldConfigs.migrateOldChatConfigs(prefs);
+
+      final entries = jsonDecode(prefs.getString('provider_entries')!) as List;
+      final configs = ((entries.single as Map)['configs'] as List);
+      expect((configs.single as Map)['credentialRef'], 'empty-models-reference');
     });
 
     test('uses a model name when the legacy model ID is empty', () async {
@@ -790,6 +913,387 @@ void main() {
 
       expect(prefs.getString('provider_entries'), existing);
       expect(prefs.getString('chat_configs'), legacy);
+    });
+
+    test('keeps migrated configs with their matching top-level LLM entries',
+        () async {
+      final existing = jsonEncode([
+        {
+          'id': 'first-llm',
+          'type': 'llm',
+          'name': 'First provider',
+          'providerName': 'First provider',
+          'host': 'https://first.example.test',
+          'key': '',
+          'models': [
+            {'modelId': 'first-model'},
+          ],
+        },
+        {
+          'id': 'second-llm',
+          'type': 'llm',
+          'name': 'Second provider',
+          'providerName': 'Second provider',
+          'host': 'https://second.example.test',
+          'key': '',
+          'models': [
+            {'modelId': 'second-model'},
+          ],
+        },
+      ]);
+      final legacy = jsonEncode([
+        {
+          'providerName': 'First provider',
+          'host': 'https://first.example.test',
+          'key': '',
+          'models': [
+            {'modelId': 'first-model'},
+          ],
+        },
+        {
+          'providerName': 'Second provider',
+          'host': 'https://second.example.test',
+          'key': '',
+          'models': [
+            {'modelId': 'second-model'},
+          ],
+        },
+      ]);
+      SharedPreferences.setMockInitialValues({
+        'provider_entries': existing,
+        'chat_configs': legacy,
+      });
+      final prefs = await SharedPreferences.getInstance();
+
+      await DataMigrationOldConfigs.migrateOldChatConfigs(prefs);
+
+      final entries = jsonDecode(prefs.getString('provider_entries')!) as List;
+      final first = entries.whereType<Map<String, dynamic>>().singleWhere(
+            (entry) => entry['id'] == 'first-llm',
+          );
+      final second = entries.whereType<Map<String, dynamic>>().singleWhere(
+            (entry) => entry['id'] == 'second-llm',
+          );
+      expect(
+        (first['configs'] as List)
+            .cast<Map<String, dynamic>>()
+            .every((config) => config['providerName'] == 'First provider'),
+        isTrue,
+      );
+      expect(
+        (second['configs'] as List)
+            .cast<Map<String, dynamic>>()
+            .every((config) => config['providerName'] == 'Second provider'),
+        isTrue,
+      );
+      expect(prefs.getString('chat_configs'), isNull);
+    });
+
+    test('does not duplicate configs already represented in another LLM entry',
+        () async {
+      final existing = jsonEncode([
+        {
+          'id': 'modern-llm',
+          'type': 'llm',
+          'name': 'Modern provider',
+          'configs': [
+            {
+              'providerName': 'Modern provider',
+              'host': 'https://modern.example.test',
+              'key': '',
+              'models': [
+                {'modelId': 'modern-model', 'supportStream': true},
+              ],
+            },
+          ],
+        },
+        {
+          'id': 'legacy-llm',
+          'type': 'llm',
+          'name': 'Legacy provider',
+          'providerName': 'Legacy provider',
+          'host': 'https://legacy.example.test',
+          'key': '',
+          'models': [
+            {'modelId': 'legacy-model'},
+          ],
+        },
+      ]);
+      final legacy = jsonEncode([
+        {
+          'providerName': 'Legacy provider',
+          'host': 'https://legacy.example.test',
+          'key': '',
+          'models': [
+            {'modelId': 'legacy-model'},
+          ],
+        },
+        {
+          'providerName': 'Modern provider',
+          'host': 'https://modern.example.test',
+          'key': '',
+          'models': [
+            {'modelId': 'modern-model'},
+          ],
+        },
+      ]);
+      SharedPreferences.setMockInitialValues({
+        'provider_entries': existing,
+        'chat_configs': legacy,
+      });
+      final prefs = await SharedPreferences.getInstance();
+
+      await DataMigrationOldConfigs.migrateOldChatConfigs(prefs);
+
+      final entries = jsonDecode(prefs.getString('provider_entries')!) as List;
+      final modern = entries.whereType<Map<String, dynamic>>().singleWhere(
+            (entry) => entry['id'] == 'modern-llm',
+          );
+      final promotedLegacy = entries.whereType<Map<String, dynamic>>().singleWhere(
+            (entry) => entry['id'] == 'legacy-llm',
+          );
+      expect(modern['configs'], hasLength(1));
+      expect(promotedLegacy['configs'], hasLength(1));
+      expect(
+        (((promotedLegacy['configs'] as List).single as Map)['providerName']),
+        'Legacy provider',
+      );
+    });
+
+    test('replaces empty credential metadata with incoming values', () async {
+      final existing = jsonEncode([
+        {
+          'id': 'existing-llm',
+          'type': 'llm',
+          'name': 'Existing providers',
+          'configs': [
+            {
+              'providerName': 'Empty metadata provider',
+              'host': 'https://empty-metadata.example.test',
+              'key': '',
+              'credentialRef': '',
+              'publicKey': '',
+              'models': [
+                {'modelId': 'same-model', 'supportStream': true},
+              ],
+            },
+          ],
+        },
+      ]);
+      final legacy = jsonEncode([
+        {
+          'providerName': 'Empty metadata provider',
+          'host': 'https://empty-metadata.example.test',
+          'key': '',
+          'credentialRef': 'incoming-reference',
+          'publicKey': 'incoming-public-key',
+          'models': [
+            {'modelId': 'same-model'},
+          ],
+        },
+      ]);
+      SharedPreferences.setMockInitialValues({
+        'provider_entries': existing,
+        'chat_configs': legacy,
+      });
+      final prefs = await SharedPreferences.getInstance();
+
+      await DataMigrationOldConfigs.migrateOldChatConfigs(prefs);
+
+      final entries = jsonDecode(prefs.getString('provider_entries')!) as List;
+      final config = (((entries.single as Map)['configs'] as List).single as Map);
+      expect(config['credentialRef'], 'incoming-reference');
+      expect(config['publicKey'], 'incoming-public-key');
+    });
+
+    test('replaces invalid credential metadata with incoming values', () async {
+      final existing = jsonEncode([
+        {
+          'id': 'existing-llm',
+          'type': 'llm',
+          'name': 'Existing providers',
+          'configs': [
+            {
+              'providerName': 'Invalid metadata provider',
+              'host': 'https://invalid-metadata.example.test',
+              'key': '',
+              'credentialRef': 7,
+              'publicKey': false,
+              'models': [
+                {'modelId': 'same-model', 'supportStream': true},
+              ],
+            },
+          ],
+        },
+      ]);
+      final legacy = jsonEncode([
+        {
+          'providerName': 'Invalid metadata provider',
+          'host': 'https://invalid-metadata.example.test',
+          'key': '',
+          'credentialRef': 'valid-reference',
+          'publicKey': 'valid-public-key',
+          'models': [
+            {'modelId': 'same-model'},
+          ],
+        },
+      ]);
+      SharedPreferences.setMockInitialValues({
+        'provider_entries': existing,
+        'chat_configs': legacy,
+      });
+      final prefs = await SharedPreferences.getInstance();
+
+      await DataMigrationOldConfigs.migrateOldChatConfigs(prefs);
+
+      final entries = jsonDecode(prefs.getString('provider_entries')!) as List;
+      final config = (((entries.single as Map)['configs'] as List).single as Map);
+      expect(config['credentialRef'], 'valid-reference');
+      expect(config['publicKey'], 'valid-public-key');
+    });
+
+    test('retains model settings when merging credential metadata', () async {
+      final existing = jsonEncode([
+        {
+          'id': 'existing-llm',
+          'type': 'llm',
+          'name': 'Existing providers',
+          'configs': [
+            {
+              'providerName': 'Settings provider',
+              'host': 'https://settings.example.test',
+              'key': '',
+              'models': [
+                {
+                  'modelId': 'same-model',
+                  'typeConfig': {'temperature': 0.2},
+                },
+              ],
+            },
+          ],
+        },
+      ]);
+      final legacy = jsonEncode([
+        {
+          'providerName': 'Settings provider',
+          'host': 'https://settings.example.test',
+          'key': '',
+          'credentialRef': 'settings-reference',
+          'models': [
+            {
+              'modelId': 'same-model',
+              'temperature': 0.8,
+            },
+          ],
+        },
+      ]);
+      SharedPreferences.setMockInitialValues({
+        'provider_entries': existing,
+        'chat_configs': legacy,
+      });
+      final prefs = await SharedPreferences.getInstance();
+
+      await DataMigrationOldConfigs.migrateOldChatConfigs(prefs);
+
+      final entries = jsonDecode(prefs.getString('provider_entries')!) as List;
+      final configs = ((entries.single as Map)['configs'] as List)
+          .cast<Map<String, dynamic>>();
+      final migrated = configs.singleWhere((config) {
+        final model = (config['models'] as List).single as Map;
+        return (model['typeConfig'] as Map)['temperature'] == 0.8;
+      });
+      expect(migrated['credentialRef'], 'settings-reference');
+    });
+
+    test('preserves a legacy model name when the model ID already matches',
+        () async {
+      final existing = jsonEncode([
+        {
+          'id': 'existing-llm',
+          'type': 'llm',
+          'name': 'Existing providers',
+          'configs': [
+            {
+              'providerName': 'Named model provider',
+              'host': 'https://named-model.example.test',
+              'key': '',
+              'models': [
+                {
+                  'modelId': 'same-model',
+                  'name': 'Existing name',
+                  'supportStream': true,
+                },
+              ],
+            },
+          ],
+        },
+      ]);
+      final legacy = jsonEncode([
+        {
+          'providerName': 'Named model provider',
+          'host': 'https://named-model.example.test',
+          'key': '',
+          'models': [
+            {
+              'modelId': 'same-model',
+              'name': 'Legacy name',
+              'supportStream': true,
+            },
+          ],
+        },
+      ]);
+      SharedPreferences.setMockInitialValues({
+        'provider_entries': existing,
+        'chat_configs': legacy,
+      });
+      final prefs = await SharedPreferences.getInstance();
+
+      await DataMigrationOldConfigs.migrateOldChatConfigs(prefs);
+
+      final entries = jsonDecode(prefs.getString('provider_entries')!) as List;
+      final configs = ((entries.single as Map)['configs'] as List)
+          .cast<Map<String, dynamic>>();
+      expect(
+        configs.any((config) =>
+            ((config['models'] as List).single as Map)['name'] == 'Legacy name'),
+        isTrue,
+      );
+    });
+
+    test('does not deduplicate legacy configs with different model names',
+        () async {
+      final legacy = jsonEncode([
+        {
+          'providerName': 'Duplicate provider',
+          'host': 'https://duplicate.example.test',
+          'key': '',
+          'models': [
+            {'modelId': 'same-model', 'name': 'First name'},
+          ],
+        },
+        {
+          'providerName': 'Duplicate provider',
+          'host': 'https://duplicate.example.test',
+          'key': '',
+          'models': [
+            {'modelId': 'same-model', 'name': 'Second name'},
+          ],
+        },
+      ]);
+      SharedPreferences.setMockInitialValues({'chat_configs': legacy});
+      final prefs = await SharedPreferences.getInstance();
+
+      await DataMigrationOldConfigs.migrateOldChatConfigs(prefs);
+
+      final entries = jsonDecode(prefs.getString('provider_entries')!) as List;
+      final configs = ((entries.single as Map)['configs'] as List)
+          .cast<Map<String, dynamic>>();
+      expect(configs, hasLength(2));
+      expect(
+        configs.map((config) =>
+            ((config['models'] as List).single as Map)['name']),
+        ['First name', 'Second name'],
+      );
     });
   });
 }
