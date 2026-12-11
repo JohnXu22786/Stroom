@@ -961,7 +961,17 @@ class ManifestDatabase {
           final data = await _loadWebData();
           final list =
               data[ManifestTables.imageRecords] as List<dynamic>? ?? [];
-          list.add(record);
+          final jsonRecord = _jsonRecordWithTextId(record);
+          final id = jsonRecord['id'] as String?;
+          final index = id == null
+              ? -1
+              : list.indexWhere((r) => (r as Map)['id']?.toString() == id);
+          if (index == -1) {
+            list.add(jsonRecord);
+          } else {
+            list.removeWhere((r) => (r as Map)['id']?.toString() == id);
+            list.insert(index, jsonRecord);
+          }
           await _saveWebData();
         });
         return;
@@ -1272,7 +1282,17 @@ class ManifestDatabase {
           final data = await _loadWebData();
           final list =
               data[ManifestTables.videoRecords] as List<dynamic>? ?? [];
-          list.add(record);
+          final jsonRecord = _jsonRecordWithTextId(record);
+          final id = jsonRecord['id'] as String?;
+          final index = id == null
+              ? -1
+              : list.indexWhere((r) => (r as Map)['id']?.toString() == id);
+          if (index == -1) {
+            list.add(jsonRecord);
+          } else {
+            list.removeWhere((r) => (r as Map)['id']?.toString() == id);
+            list.insert(index, jsonRecord);
+          }
           await _saveWebData();
         });
         return;
@@ -1407,13 +1427,26 @@ class ManifestDatabase {
         await _withJsonRecordRegistrationLock(() async {
           final data = await _loadWebData();
           final list = data[ManifestTables.textRecords] as List<dynamic>? ?? [];
+          final previousRecords = List<dynamic>.of(list);
           beforeCommit?.call();
-          list.add(record);
-          await _saveWebData();
+          final jsonRecord = _jsonRecordWithTextId(record);
+          final id = jsonRecord['id'] as String?;
+          final index = id == null
+              ? -1
+              : list.indexWhere((r) => (r as Map)['id']?.toString() == id);
+          if (index == -1) {
+            list.add(jsonRecord);
+          } else {
+            list.removeWhere((r) => (r as Map)['id']?.toString() == id);
+            list.insert(index, jsonRecord);
+          }
           try {
+            await _saveWebData();
             beforeCommit?.call();
           } catch (_) {
-            list.remove(record);
+            list
+              ..clear()
+              ..addAll(previousRecords.cast<Map<String, dynamic>>());
             await _saveWebData();
             rethrow;
           }
