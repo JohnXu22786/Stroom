@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "devDependencies": {
+    "core-js": "3.47.0",
+    "esbuild": "0.25.12"
+  }
+}

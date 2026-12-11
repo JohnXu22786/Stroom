@@ -1,0 +1,32 @@
+import 'package:flutter/material.dart';
+import 'package:stroom/l10n/app_localizations.dart';
+import 'package:stroom/widgets/mermaid_render_widget.dart' as candidate;
+import 'package:stroom/widgets/mermaid_baseline_control.dart' as baseline;
+
+void main() => runApp(const Control());
+class Control extends StatefulWidget {
+  const Control({super.key});
+  @override
+  State<Control> createState() => _ControlState();
+}
+class _ControlState extends State<Control> {
+  bool old = true;
+  @override
+  Widget build(BuildContext context) {
+    print('CONTROL_SELECTED_' + (old ? 'baseline' : 'candidate'));
+    return MaterialApp(
+    locale: const Locale('en', 'US'),
+    supportedLocales: AppLocalizations.supportedLocales,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    home: Scaffold(body: SafeArea(child: Column(children: [
+      Row(children: [
+        TextButton(onPressed: () => setState(() => old = true), child: const Text('BASELINE')),
+        TextButton(onPressed: () => setState(() => old = false), child: const Text('CANDIDATE')),
+      ]),
+      SizedBox(height: 450, child: old
+        ? const baseline.MermaidRenderWidget(mermaidCode: 'graph TD\nA[Start] --> B[Done]', height: 450)
+        : const candidate.MermaidRenderWidget(mermaidCode: 'graph TD\nA[Start] --> B[Done]', height: 450)),
+    ]))),
+  );
+  }
+}

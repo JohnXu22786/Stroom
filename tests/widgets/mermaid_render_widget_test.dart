@@ -732,9 +732,9 @@ void main() {
       // so URLSearchParams could not find the code and the template showed
       // the empty-code placeholder instead of the diagram.
       final url = MermaidRenderWidget.buildWebAssetUrl('graph TD\nA-->B');
-      expect(url, contains('mermaid_render.html?v=18&code='));
+      expect(url, contains('mermaid_render.html?v=19&code='));
       expect(url, isNot(contains('?code')));
-      expect(url, isNot(contains('v=18?')));
+      expect(url, isNot(contains('v=19?')));
       // The code must be percent-encoded inside the query string.
       expect(url, contains('graph+TD'));
       expect(Uri.parse(url).queryParameters, {
@@ -762,7 +762,7 @@ void main() {
       );
       // Empty code -> version parameter only, no dangling '&'.
       final empty = MermaidRenderWidget.buildWebAssetUrl('   ');
-      expect(empty, '${MermaidRenderWidget.webAssetTemplateUrl}?v=18');
+      expect(empty, '${MermaidRenderWidget.webAssetTemplateUrl}?v=19');
     });
 
     test('large source uses a bounded storage-key URL', () async {
@@ -1256,7 +1256,7 @@ void main() {
       // in sync with the ?v= in buildWebAssetUrl.
       final templateVersion =
           RegExp(r"TEMPLATE_VERSION = '(v\d+)'").firstMatch(html)?.group(1);
-      expect(templateVersion, 'v18');
+      expect(templateVersion, 'v19');
       final urlVersion = templateVersion!.substring(1);
       final populatedUrl = MermaidRenderWidget.buildWebAssetUrl('graph TD');
       final emptyUrl = MermaidRenderWidget.buildWebAssetUrl('  ');
