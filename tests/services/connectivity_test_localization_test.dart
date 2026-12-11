@@ -118,12 +118,32 @@ void main() {
       expect(todoMutation.summary, expected.todoMutationSummary);
       expect(todoMutation.details, expected.todoMutationDetails);
 
-      await TodoToolService.handleTodo({
-        'todos': List.generate(
-          30,
-          (index) => {'content': 'item-$index ${List.filled(300, 'x').join()}'},
-        ),
-      }, locale: expected.locale);
+      final todos = List.generate(
+        30,
+        (index) => <String, String>{
+          'content': 'item-$index ${List.filled(300, 'x').join()}',
+          'status': 'pending',
+          'priority': 'medium',
+        },
+      );
+      todos.first['content'] = '';
+      await TodoToolService.handleTodo(
+        {'todos': todos},
+        locale: expected.locale,
+      );
+      final todoDetails = await TodoToolService.handleTodo(
+        {},
+        locale: expected.locale,
+      );
+      final contentStart =
+          todoDetails.indexOf('"content":"') + '"content":"'.length;
+      todos.first['content'] =
+          '${List.filled(3999 - contentStart, 'x').join()}😀';
+      final todoWriteResult = await TodoToolService.handleTodo(
+        {'todos': todos},
+        locale: expected.locale,
+      );
+      expect(todoWriteResult, startsWith(strings.toolResultTodoCount(30)));
       final truncated = await ConnectivityTestService.runBuiltinTest(
         toolName: 'todowrite',
         testContent: '{}',
@@ -134,6 +154,11 @@ void main() {
         truncated.details,
         endsWith(strings.connectivityTestResultTruncated),
       );
+      expect(
+        truncated.details.length,
+        4000 + strings.connectivityTestResultTruncated.length,
+      );
+      expect(truncated.details.codeUnits, isNot(contains(0xD83D)));
       // ignore: invalid_use_of_visible_for_testing_member
       TodoToolService.reset();
 

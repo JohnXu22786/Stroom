@@ -307,13 +307,28 @@ class ConnectivityTestService {
     const maxDetailsLength = 4000;
     final visibleDetails = details.length <= maxDetailsLength
         ? details
-        : '${details.substring(0, maxDetailsLength)}\n${localizations.connectivityTestResultTruncated}';
+        : '${details.substring(
+            0,
+            _splitsSurrogatePairAt(details, maxDetailsLength)
+                ? maxDetailsLength - 1
+                : maxDetailsLength,
+          )}\n${localizations.connectivityTestResultTruncated}';
     return ConnectivityTestResult(
       succeeded: succeeded,
       summary: summary,
-      details: details,
+      details: visibleDetails,
       elapsed: stopwatch.elapsed,
     );
+  }
+
+  static bool _splitsSurrogatePairAt(String value, int index) {
+    if (index <= 0 || index >= value.length) return false;
+    final previousCodeUnit = value.codeUnitAt(index - 1);
+    final nextCodeUnit = value.codeUnitAt(index);
+    return previousCodeUnit >= 0xD800 &&
+        previousCodeUnit <= 0xDBFF &&
+        nextCodeUnit >= 0xDC00 &&
+        nextCodeUnit <= 0xDFFF;
   }
 
   static String _readableError(Object error, AppLocalizations localizations) {
