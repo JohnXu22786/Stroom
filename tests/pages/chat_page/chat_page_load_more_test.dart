@@ -1541,6 +1541,27 @@ void main() {
               .data['text'],
           'Message 10 content',
         );
+        expect(
+          await notifier.loadMessagesAroundMessage(
+            'paged-edit-save-failure',
+            's30',
+          ),
+          isTrue,
+        );
+        expect(
+          await notifier.updateMessages(
+            'paged-edit-save-failure',
+            List<ChatMessage>.from(notifier.state.single.messages),
+          ),
+          isTrue,
+        );
+        final idsAfterLaterPageSave = (await repository.getMessages(
+          'paged-edit-save-failure',
+        )).map((message) => message.id).toSet();
+        expect(
+          idsAfterLaterPageSave,
+          containsAll([for (var index = 0; index < 45; index++) 's$index']),
+        );
         await tester.pumpWidget(const SizedBox.shrink());
       },
     );

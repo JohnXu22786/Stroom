@@ -950,18 +950,25 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     final generation = ++_completeMessageSnapshotGeneration;
     _messageLoadedConversationIds.add(conversationId);
     _completeMessageSnapshotGenerations[conversationId] = generation;
-    try {
-      return await updateMessages(conversationId, messages);
-    } catch (_) {
-      if (_completeMessageSnapshotGenerations[conversationId] == generation) {
-        if (previousGeneration == null) {
-          _completeMessageSnapshotGenerations.remove(conversationId);
-        } else {
-          _completeMessageSnapshotGenerations[conversationId] =
-              previousGeneration;
-        }
-        if (!wasLoaded) _messageLoadedConversationIds.remove(conversationId);
+    void restoreTemporarySnapshotState() {
+      if (_completeMessageSnapshotGenerations[conversationId] != generation) {
+        return;
       }
+      if (previousGeneration == null) {
+        _completeMessageSnapshotGenerations.remove(conversationId);
+      } else {
+        _completeMessageSnapshotGenerations[conversationId] =
+            previousGeneration;
+      }
+      if (!wasLoaded) _messageLoadedConversationIds.remove(conversationId);
+    }
+
+    try {
+      final saved = await updateMessages(conversationId, messages);
+      if (!saved) restoreTemporarySnapshotState();
+      return saved;
+    } catch (_) {
+      restoreTemporarySnapshotState();
       rethrow;
     }
   }
