@@ -1663,7 +1663,7 @@ void main() {
     );
 
     test(
-      'does not persist provider entries when the group preference write fails',
+      'rolls back provider entries when the provider entries write fails',
       () async {
         SharedPreferences.setMockInitialValues({
           'provider_entries': _legacyProviderEntries(),
@@ -1671,6 +1671,9 @@ void main() {
         final credentials = _MemoryCredentialStore();
         final notifier = ProviderEntriesNotifier(credentialStore: credentials);
         await notifier.load();
+        final entriesStateBefore = notifier.state.entries
+            .map((entry) => entry.toMap())
+            .toList();
         final prefs = await SharedPreferences.getInstance();
         final entriesBefore = prefs.getString('provider_entries')!;
         final groupsBefore = prefs.getString('mcp_provider_groups');
@@ -1681,7 +1684,7 @@ void main() {
         SharedPreferencesStorePlatform.instance =
             _RejectOnePreferenceWriteStore(
           initialValues,
-          rejectedKey: 'mcp_provider_groups',
+          rejectedKey: 'provider_entries',
         );
         addTearDown(
           () => SharedPreferencesStorePlatform.instance = previousStore,
@@ -1705,12 +1708,17 @@ void main() {
         );
 
         expect(
+          notifier.state.entries.map((item) => item.toMap()).toList(),
+          entriesStateBefore,
+        );
+        expect(
             notifier.state.entries
                 .singleWhere((item) => item.id == 'llm-entry')
                 .configs
                 .first
                 .host,
             oldConfig.host);
+        expect(prefs.getString('provider_entries'), entriesBefore);
         final persistedConfig = _configsFor(
           _decodeList(prefs.getString('provider_entries')!),
           'llm',
@@ -1740,7 +1748,7 @@ void main() {
     );
 
     test(
-      'does not restore stale state when an earlier concurrent mutation fails',
+      'does not restore stale state when an earlier provider write fails',
       () async {
         SharedPreferences.setMockInitialValues({
           'provider_entries': _legacyProviderEntries(),
@@ -1754,7 +1762,8 @@ void main() {
         final initialValues = <String, Object>{
           for (final key in prefs.getKeys()) 'flutter.$key': prefs.get(key)!,
         };
-        final blockingStore = _BlockFirstMcpGroupWriteStore(initialValues);
+        final blockingStore =
+            _BlockFirstProviderEntriesWriteStore(initialValues);
         SharedPreferencesStorePlatform.instance = blockingStore;
         addTearDown(
           () => SharedPreferencesStorePlatform.instance = previousStore,
@@ -1774,18 +1783,20 @@ void main() {
         final asr = notifier.state.entries
             .singleWhere((entry) => entry.id == 'builtin_asr');
         final first =
-            notifier.update(ocr.id, named(ocr, 'First successful edit'));
-        await blockingStore.firstMcpGroupWriteStarted.future;
+            notifier.update(ocr.id, named(ocr, 'First failed edit'));
+        await blockingStore.firstProviderEntriesWriteStarted.future;
 
-        await notifier.update(asr.id, named(asr, 'Later successful edit'));
-        blockingStore.releaseFirstMcpGroupWrite.complete();
+        final later =
+            notifier.update(asr.id, named(asr, 'Later successful edit'));
+        blockingStore.releaseFirstProviderEntriesWrite.complete();
         await expectLater(first, throwsA(isA<StateError>()));
+        await later;
 
         expect(
           notifier.state.entries
               .singleWhere((entry) => entry.id == ocr.id)
               .name,
-          'First successful edit',
+          ocr.name,
         );
         expect(
           notifier.state.entries
@@ -1796,7 +1807,7 @@ void main() {
         final persisted = _decodeList(prefs.getString('provider_entries')!);
         expect(
           persisted.singleWhere((entry) => entry['id'] == ocr.id)['name'],
-          'First successful edit',
+          ocr.name,
         );
         expect(
           persisted.singleWhere((entry) => entry['id'] == asr.id)['name'],
@@ -2301,20 +2312,21 @@ class _RejectOnePreferenceWriteStore extends InMemorySharedPreferencesStore {
   }
 }
 
-class _BlockFirstMcpGroupWriteStore extends InMemorySharedPreferencesStore {
-  final Completer<void> firstMcpGroupWriteStarted = Completer<void>();
-  final Completer<void> releaseFirstMcpGroupWrite = Completer<void>();
+class _BlockFirstProviderEntriesWriteStore
+    extends InMemorySharedPreferencesStore {
+  final Completer<void> firstProviderEntriesWriteStarted = Completer<void>();
+  final Completer<void> releaseFirstProviderEntriesWrite = Completer<void>();
   var _blocked = false;
 
-  _BlockFirstMcpGroupWriteStore(Map<String, Object> values)
+  _BlockFirstProviderEntriesWriteStore(Map<String, Object> values)
       : super.withData(values);
 
   @override
   Future<bool> setValue(String valueType, String key, Object value) async {
-    if (!_blocked && key == 'flutter.mcp_provider_groups') {
+    if (!_blocked && key == 'flutter.provider_entries') {
       _blocked = true;
-      firstMcpGroupWriteStarted.complete();
-      await releaseFirstMcpGroupWrite.future;
+      firstProviderEntriesWriteStarted.complete();
+      await releaseFirstProviderEntriesWrite.future;
       return false;
     }
     return super.setValue(valueType, key, value);
