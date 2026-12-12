@@ -1,0 +1,77 @@
+name: Mermaid legacy WebView control
+on:
+  push:
+    branches: ['fix/mermaid-android-webview--support-older-webview']
+permissions:
+  contents: read
+jobs:
+  control:
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 35]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.8
+          cache: true
+      - name: Prepare baseline and build environment
+        run: |
+          git show 00299e1b:assets/vendor/mermaid.min.js > assets/vendor/mermaid-baseline-control.js
+          cp tool/qa/mermaid_legacy_control.dart.txt tool/qa/mermaid_legacy_control.dart
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          path = Path('lib/widgets/mermaid_render_widget.dart')
+          source = path.read_text()
+          needle = '          window.fitToViewport();'
+          assert source.count(needle) >= 1
+          probe = "          var svg = document.querySelector('#mermaid-code svg'); var rect = svg && svg.getBoundingClientRect(); console.log('CONTROL_RENDER_' + (svg && rect.width > 0 && rect.height > 0 && svg.textContent.indexOf('Start') >= 0 && svg.textContent.indexOf('Done') >= 0 ? 'OK' : 'BAD'));"
+          source = source.replace(needle, needle + '\n' + probe, 1)
+          source = source.replace('      } catch(e) {\n        if (hint)', "      } catch(e) {\n        console.log('CONTROL_ERROR_' + e.message);\n        if (hint)", 1)
+          Path('lib/widgets/mermaid_baseline_control.dart').write_text(source.replace('assets/vendor/mermaid.min.js', 'assets/vendor/mermaid-baseline-control.js').replace('CONTROL_RENDER_', 'CONTROL_RENDER_baseline_'))
+          path.write_text(source.replace('CONTROL_RENDER_', 'CONTROL_RENDER_candidate_'))
+          PYCODE
+          sed -i 's/abiFilters.add("arm64-v8a")/abiFilters.add("x86_64")/' android/app/build.gradle.kts
+          sed -i 's|mavenCentral()|maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }|g' android/build.gradle.kts
+          python3 -c "from pathlib import Path; p=Path('pubspec.yaml'); s=p.read_text(); assert s.count('  integration_test:\\n    sdk: flutter\\n') == 1; p.write_text(s.replace('  integration_test:\\n    sdk: flutter\\n', ''))"
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/init.gradle <<'GRADLE'
+          beforeSettings { settings ->
+            settings.pluginManagement.repositories.maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
+            settings.pluginManagement.repositories.google()
+            settings.pluginManagement.repositories.gradlePluginPortal()
+            settings.dependencyResolutionManagement.repositories.maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
+          }
+          GRADLE
+          keytool -genkeypair -keystore "$RUNNER_TEMP/diagnostic.jks" -storepass android -keypass android -alias diagnostic -dname 'CN=Diagnostic' -keyalg RSA -validity 2 >/dev/null 2>&1
+          printf 'KEYSTORE_PATH=%s\nKEYSTORE_PASSWORD=android\nKEY_ALIAS=diagnostic\nKEY_PASSWORD=android\n' "$RUNNER_TEMP/diagnostic.jks" >> "$GITHUB_ENV"
+      - run: flutter pub get
+      - run: flutter build apk --release --target=tool/qa/mermaid_legacy_control.dart --target-platform android-x64
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          mkdir -p "$RUNNER_TEMP/mermaid-evidence"
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash .github/mermaid-legacy-control.sh ${{ matrix.api }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mermaid-legacy-control-${{ matrix.api }}
+          path: ${{ runner.temp }}/mermaid-evidence

@@ -28,6 +28,7 @@ jobs:
         with:
           node-version: 22
       - run: node --test tests/widgets/mermaid_render_widget_js_test.cjs
+      - run: node --test tests/widgets/mermaid_legacy_runtime_test.cjs
       - run: node --test tests/catcatch/js_hook_script_test.cjs
       - run: node --test tests/services/data_migration_legacy_configs_worker_test.cjs
 

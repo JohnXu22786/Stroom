@@ -542,7 +542,7 @@ class MermaidRenderWidget extends StatefulWidget {
   static int _webSourceStorageGeneration = 0;
 
   static String buildWebAssetUrl(String code, {String? sourceKey}) {
-    final base = '$webAssetTemplateUrl?v=18';
+    final base = '$webAssetTemplateUrl?v=19';
     final trimmed = code.trim();
     if (trimmed.isEmpty) return base;
 
