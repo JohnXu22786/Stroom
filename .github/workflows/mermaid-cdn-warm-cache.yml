@@ -72,7 +72,7 @@ jobs:
             echo "NETWORK_$name"; grep -E 'Active default network' "$RUNNER_TEMP/evidence/$name-connectivity.txt" || true
             adb logcat -c
             adb shell monkey -p com.johntsui.stroom 1 >/dev/null
-            sleep 30
+            sleep 45
             adb exec-out screencap -p > "$RUNNER_TEMP/evidence/$name.png"
             adb logcat -d -v threadtime > "$RUNNER_TEMP/evidence/$name.log"
             echo "RESULT_$name"
