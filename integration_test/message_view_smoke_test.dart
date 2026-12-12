@@ -181,7 +181,8 @@ const probeTimer = setInterval(() => {
         String text, {
         String conversationId = 'native-smoke',
         String messageId = 'assistant-1',
-      }) => MaterialApp(
+      }) =>
+          MaterialApp(
             home: Scaffold(
               body: DshMessageView(
                 key: key,
@@ -260,6 +261,10 @@ final nativeValue = 1;
         ),
       );
       await tester.pump();
+      final commands =
+          tester.widget<MessageWebHost>(find.byType(MessageWebHost)).commands;
+      final oldPatch = commands.value!;
+      expect(oldPatch['type'], 'patch');
       final patched = await search('patched paragraph');
       expect(patched, hasLength(1));
       expect(patched.single['messageId'], 'assistant-1');
@@ -276,6 +281,14 @@ final nativeValue = 1;
       final updated = await search('updated smoke');
       expect(updated, hasLength(1));
       expect(updated.single['messageId'], 'assistant-2');
+      // Replay the actual previous session's patch at the host boundary.
+      // DshMessageView.send would overwrite its session with the active one.
+      expect(commands.value!['session'], isNot(oldPatch['session']));
+      commands.value = oldPatch;
+      await tester.pump();
+      expect(await search('patched paragraph'), isEmpty);
+      expect(
+          (await search('updated smoke')).single['messageId'], 'assistant-2');
       expect(await search('status'), isEmpty);
       expect(await search('formatted paragraph'), isEmpty);
       debugPrint('DSH native smoke: conversation snapshot replacement passed');
