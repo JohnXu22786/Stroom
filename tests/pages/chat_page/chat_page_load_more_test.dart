@@ -2437,9 +2437,9 @@ void main() {
       expect(pagedIds, contains('m0'));
       expect(pagedIds, contains('m44'));
       expect(pagedIds.toSet(), hasLength(pagedIds.length));
-      expect(repository.messageReadCount, readsAfterSend);
       await dragToTop(tester);
       expect(find.byKey(loadMoreIndicatorKey), findsNothing);
+      expect(repository.messageReadCount, readsAfterSend);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 

@@ -606,7 +606,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
               historyForStream.last,
             ];
       final historyOnSuccess = historyForSuccessPrefix == null
-          ? requestHistory
+          ? requestHistoryForSend
           : <ChatMessage>[
               ...historyForSuccessPrefix,
               historyForStream.last,
@@ -632,27 +632,6 @@ extension _ChatPagePersistenceExt on _ChatPageState {
             !result.cancelled &&
             !result.failed &&
             result.assistantMessage?.isError != true;
-        if (successful && result != null) {
-          final committedMessages = ref
-              .read(conversationsProvider)
-              .where((conversation) => conversation.id == convId)
-              .firstOrNull
-              ?.messages;
-          final committedIds =
-              committedMessages?.map((message) => message.id).toSet() ??
-              const <String>{};
-          if (requestHistoryForSend.every(
-            (message) => committedIds.contains(message.id),
-          )) {
-            _hasFullHistoryLoadedInMemory = true;
-            _fullHistoryConversationId = convId;
-            _fullHistoryMessageCount = committedMessages!.length;
-          } else {
-            _hasFullHistoryLoadedInMemory = false;
-            _fullHistoryConversationId = null;
-            _fullHistoryMessageCount = 0;
-          }
-        }
       } finally {
         if (capturedTemporaryState != null) {
           countdownResolved = true;
@@ -668,6 +647,25 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       // not execute reliably if the widget was disposed or an async error
       // occurred during background streaming.
       await _syncHistoryFromProvider(capturedConvId: convId);
+      final committedMessages = ref
+          .read(conversationsProvider)
+          .where((conversation) => conversation.id == convId)
+          .firstOrNull
+          ?.messages;
+      final committedIds =
+          committedMessages?.map((message) => message.id).toSet() ??
+          const <String>{};
+      if (requestHistoryForSend.every(
+        (message) => committedIds.contains(message.id),
+      )) {
+        _hasFullHistoryLoadedInMemory = true;
+        _fullHistoryConversationId = convId;
+        _fullHistoryMessageCount = committedMessages!.length;
+      } else {
+        _hasFullHistoryLoadedInMemory = false;
+        _fullHistoryConversationId = null;
+        _fullHistoryMessageCount = 0;
+      }
 
       try {
         await AppLogService.info(
