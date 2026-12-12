@@ -502,6 +502,52 @@ void main() {
         await tester.pump(const Duration(milliseconds: 500));
       }
     });
+
+    testWidgets(
+        'stream follow pauses for reading history and resumes after returning '
+        'to the bottom', (tester) async {
+      final container = await pumpChat(tester);
+      await scrollToBottom(tester);
+      await startStreaming(tester);
+      await scrollToBottom(tester);
+
+      streamChunk(container, 'first response ' * 300);
+      await tester.pump();
+      await pumpUntil(tester, () => _isAtBottom(tester));
+      expect(_isAtBottom(tester), isTrue);
+
+      await scrollUp(tester);
+      final readingPosition = _chatPosition(tester).pixels;
+      expect(_isAtBottom(tester), isFalse);
+      streamChunk(container, 'first response ' * 300 + 'more response ' * 100);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(
+        _chatPosition(tester).pixels,
+        closeTo(readingPosition, 1),
+        reason: 'new stream text must not displace the reader from history',
+      );
+
+      await tester.tap(find.byIcon(Icons.arrow_downward));
+      await tester.pump(const Duration(milliseconds: 300));
+      await pumpUntil(tester, () => _isAtBottom(tester));
+      expect(_isAtBottom(tester), isTrue);
+
+      streamChunk(
+        container,
+        'first response ' * 300 + 'more response ' * 100 + 'final tail ' * 100,
+      );
+      await tester.pump();
+      await pumpUntil(tester, () => _isAtBottom(tester));
+      expect(
+        _isAtBottom(tester),
+        isTrue,
+        reason: 'following resumes once the user returns to the latest reply',
+      );
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+    });
   });
 }
 
