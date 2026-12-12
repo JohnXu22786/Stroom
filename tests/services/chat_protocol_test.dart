@@ -72,6 +72,277 @@ void main() {
     });
 
     test(
+      'reuses the preloaded current PDF and leaves room for its encoded payload',
+      () async {
+        addTearDown(
+          () => AttachmentStorage.readFileBoundedOverrideForTesting = null,
+        );
+        const fileBytes = 5 * 1024 * 1024;
+        final payload = Uint8List(fileBytes);
+        var reads = 0;
+        final requestedLimits = <int?>[];
+        AttachmentStorage.readFileBoundedOverrideForTesting = (
+          storagePath, {
+          required maxBytes,
+        }) async {
+          reads++;
+          requestedLimits.add(maxBytes);
+          if (maxBytes != null && maxBytes < payload.length) {
+            throw AttachmentTooLargeException(maxBytes);
+          }
+          return payload;
+        };
+        Attachment file(String name) => Attachment(
+              fileName: name,
+              mimeType: 'application/pdf',
+              fileType: 'document',
+              hash: name,
+              storagePath: '/unused/$name',
+              fileSize: fileBytes,
+            );
+
+        final request = await OpenAIProtocol().buildRequest(
+          history: [
+            ChatMessage(
+              role: 'user',
+              content: 'earlier',
+              attachments: [file('old.pdf')],
+            ),
+            ChatMessage(
+              role: 'user',
+              content: 'current',
+              attachments: [file('current.pdf')],
+            ),
+          ],
+          maxRequestBodyBytes: 512 * 1000 * 1000,
+          maxFileInputBytes: 50 * 1000 * 1000,
+        );
+        final body = jsonEncode(request.messages);
+        final content = (request.messages.last['content'] as List).cast<Map>();
+
+        expect(reads, 2, reason: 'each source file should be read only once');
+        expect(
+          requestedLimits.first,
+          lessThanOrEqualTo(10 * 1024 * 1024 * 3 ~/ 4),
+        );
+        expect(body, contains(unavailableAttachmentPlaceholder('old.pdf')));
+        expect(content.any((part) => part['type'] == 'file'), isTrue);
+        expect(body.contains('current.pdf'), isTrue);
+        expect(utf8.encode(body).length, lessThanOrEqualTo(10 * 1024 * 1024));
+      },
+    );
+
+    test('rejects a current PDF before reading beyond the local budget',
+        () async {
+      addTearDown(
+        () => AttachmentStorage.readFileBoundedOverrideForTesting = null,
+      );
+      int? requestedMaxBytes;
+      AttachmentStorage.readFileBoundedOverrideForTesting = (
+        storagePath, {
+        required maxBytes,
+      }) async {
+        requestedMaxBytes = maxBytes;
+        throw AttachmentTooLargeException(maxBytes!);
+      };
+
+      await expectLater(
+        OpenAIProtocol().buildRequest(
+          history: [
+            ChatMessage(
+              role: 'user',
+              content: 'current',
+              attachments: [
+                Attachment(
+                  fileName: 'large.pdf',
+                  mimeType: 'application/pdf',
+                  fileType: 'document',
+                  hash: 'large-current-pdf',
+                  storagePath: '/unused/large.pdf',
+                  fileSize: 50 * 1024 * 1024,
+                ),
+              ],
+            ),
+          ],
+          maxRequestBodyBytes: 512 * 1000 * 1000,
+          maxFileInputBytes: 50 * 1000 * 1000,
+        ),
+        throwsFormatException,
+      );
+      expect(
+        requestedMaxBytes,
+        lessThanOrEqualTo(10 * 1024 * 1024 * 3 ~/ 4),
+      );
+    });
+
+    test('skips historical image reads after fixed content exhausts budget',
+        () async {
+      addTearDown(
+        () => AttachmentStorage.readFileBoundedOverrideForTesting = null,
+      );
+      var reads = 0;
+      AttachmentStorage.readFileBoundedOverrideForTesting = (
+        storagePath, {
+        required maxBytes,
+      }) async {
+        reads++;
+        return Uint8List(1024);
+      };
+      final request = await OpenAIProtocol().buildRequest(
+        history: [
+          ChatMessage(
+            role: 'user',
+            content: '',
+            attachments: [
+              Attachment(
+                fileName: 'old.jpg',
+                mimeType: 'image/jpeg',
+                fileType: 'image',
+                hash: 'old-image',
+                storagePath: '/unused/old.jpg',
+                fileSize: 1024,
+              ),
+            ],
+          ),
+          ChatMessage(role: 'user', content: 'x' * 1200),
+        ],
+        maxRequestBodyBytes: 1000,
+        maxImageInputBytes: 500 * 1000 * 1000,
+      );
+
+      expect(reads, 0);
+      expect(jsonEncode(request.messages), contains(unavailableAttachmentPlaceholder('old.jpg')));
+    });
+
+    test('bounds historical image source reads to remaining inline budget',
+        () async {
+      addTearDown(
+        () => AttachmentStorage.readFileBoundedOverrideForTesting = null,
+      );
+      const imageBytes = 1024;
+      int? requestedMaxBytes;
+      AttachmentStorage.readFileBoundedOverrideForTesting = (
+        storagePath, {
+        required maxBytes,
+      }) async {
+        requestedMaxBytes = maxBytes;
+        if (maxBytes != null && maxBytes < imageBytes) {
+          throw AttachmentTooLargeException(maxBytes);
+        }
+        return Uint8List(imageBytes);
+      };
+      final request = await OpenAIProtocol().buildRequest(
+        history: [
+          ChatMessage(
+            role: 'user',
+            content: '',
+            attachments: [
+              Attachment(
+                fileName: 'old.jpg',
+                mimeType: 'image/jpeg',
+                fileType: 'image',
+                hash: 'old-image-positive-budget',
+                storagePath: '/unused/old.jpg',
+                fileSize: imageBytes,
+              ),
+            ],
+          ),
+          ChatMessage(role: 'user', content: 'x' * 600),
+        ],
+        maxRequestBodyBytes: 1000,
+        maxImageInputBytes: 500 * 1000 * 1000,
+      );
+
+      expect(requestedMaxBytes, lessThan(imageBytes));
+      expect(jsonEncode(request.messages), contains(unavailableAttachmentPlaceholder('old.jpg')));
+    });
+
+    test('Anthropic reuses preloaded PDF bytes instead of reading twice',
+        () async {
+      addTearDown(
+        () => AttachmentStorage.readFileBoundedOverrideForTesting = null,
+      );
+      final payload = Uint8List(1024);
+      var reads = 0;
+      int? requestedMaxBytes;
+      AttachmentStorage.readFileBoundedOverrideForTesting = (
+        storagePath, {
+        required maxBytes,
+      }) async {
+        reads++;
+        requestedMaxBytes = maxBytes;
+        return payload;
+      };
+      final request = await AnthropicProtocol().buildRequest(
+        history: [
+          ChatMessage(
+            role: 'user',
+            content: 'current',
+            attachments: [
+              Attachment(
+                fileName: 'current.pdf',
+                mimeType: 'application/pdf',
+                fileType: 'other',
+                hash: 'current-pdf',
+                storagePath: '/unused/current.pdf',
+                fileSize: payload.length,
+              ),
+            ],
+          ),
+        ],
+        maxRequestBodyBytes: maxAnthropicRequestBodyBytes,
+      );
+
+      expect(reads, 1);
+      expect(
+        requestedMaxBytes,
+        lessThanOrEqualTo(10 * 1024 * 1024 * 3 ~/ 4),
+      );
+      expect(jsonEncode(request.messages), contains('current.pdf'));
+    });
+
+    test('OpenAI and Anthropic reuse preloaded current text attachment',
+        () async {
+      addTearDown(
+        () => AttachmentStorage.readFileBoundedOverrideForTesting = null,
+      );
+      var reads = 0;
+      AttachmentStorage.readFileBoundedOverrideForTesting = (
+        storagePath, {
+        required maxBytes,
+      }) async {
+        reads++;
+        return Uint8List.fromList(utf8.encode('attached text'));
+      };
+      final message = ChatMessage(
+        role: 'user',
+        content: 'current',
+        attachments: [
+          Attachment(
+            fileName: 'notes.txt',
+            mimeType: 'text/plain',
+            fileType: 'text',
+            hash: 'current-text',
+            storagePath: '/unused/notes.txt',
+            fileSize: 13,
+          ),
+        ],
+      );
+
+      final openAiRequest = await OpenAIProtocol().buildRequest(
+        history: [message],
+      );
+      expect(reads, 1);
+      expect(jsonEncode(openAiRequest.messages), contains('attached text'));
+
+      final anthropicRequest = await AnthropicProtocol().buildRequest(
+        history: [message],
+      );
+      expect(reads, 2);
+      expect(jsonEncode(anthropicRequest.messages), contains('attached text'));
+    });
+
+    test(
       'Anthropic reserves supported PDFs but ignores unsupported binaries',
       () async {
         Attachment attachment(String name, int size) => Attachment(
@@ -698,7 +969,7 @@ void main() {
           ],
           maxRequestBodyBytes: 512 * 1000 * 1000,
         );
-        expect(requestedMaxBytes, maxUnconfiguredAttachmentBytes);
+        expect(requestedMaxBytes, lessThanOrEqualTo(10 * 1024 * 1024));
         expect(
           (request.messages.single['content'] as List)
               .cast<Map>()
