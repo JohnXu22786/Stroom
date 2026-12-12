@@ -177,14 +177,18 @@ const probeTimer = setInterval(() => {
       final key = GlobalKey<DshMessageViewState>();
       final events = <Map<String, dynamic>>[];
 
-      Widget render(String text) => MaterialApp(
+      Widget render(
+        String text, {
+        String conversationId = 'native-smoke',
+        String messageId = 'assistant-1',
+      }) => MaterialApp(
             home: Scaffold(
               body: DshMessageView(
                 key: key,
-                conversationId: 'native-smoke',
+                conversationId: conversationId,
                 messages: [
                   {
-                    'id': 'assistant-1',
+                    'id': messageId,
                     'role': 'assistant',
                     'blocks': [
                       {'type': 'text', 'text': text},
@@ -221,9 +225,18 @@ const probeTimer = setInterval(() => {
       }
 
       debugPrint('DSH native smoke: mounting DSH document');
-      await tester.pumpWidget(
-        render('**native smoke**\n\n```dart\nfinal value = 1;\n```'),
-      );
+      const richMessage = '''# Native smoke
+
+This **formatted paragraph** has a [link](https://example.com).
+
+| Column | Value |
+| --- | --- |
+| status | ready |
+
+```dart
+final nativeValue = 1;
+```''';
+      await tester.pumpWidget(render(richMessage));
       debugPrint(
         'DSH native smoke: DSH document mounted; waiting for ready bridge',
       );
@@ -232,18 +245,40 @@ const probeTimer = setInterval(() => {
         'The bundled document must initialize its real WebView bridge',
       );
       debugPrint('DSH native smoke: document ready');
-      final matches = await search('native smoke');
+      final matches = await search('formatted paragraph');
       expect(matches, hasLength(1));
       expect(matches.single['messageId'], 'assistant-1');
-      debugPrint('DSH native smoke: initial Markdown search passed');
+      expect(await search('status'), hasLength(1));
+      debugPrint('DSH native smoke: rich Markdown search passed');
 
-      await tester.pumpWidget(render('**updated smoke**'));
+      await tester.pumpWidget(
+        render(
+          richMessage.replaceFirst(
+            'formatted paragraph',
+            'patched paragraph',
+          ),
+        ),
+      );
+      await tester.pump();
+      final patched = await search('patched paragraph');
+      expect(patched, hasLength(1));
+      expect(patched.single['messageId'], 'assistant-1');
+      expect(await search('formatted paragraph'), isEmpty);
+
+      await tester.pumpWidget(
+        render(
+          '**updated smoke**',
+          conversationId: 'native-smoke-next',
+          messageId: 'assistant-2',
+        ),
+      );
       await tester.pump();
       final updated = await search('updated smoke');
       expect(updated, hasLength(1));
-      expect(updated.single['messageId'], 'assistant-1');
-      expect(await search('native smoke'), isEmpty);
-      debugPrint('DSH native smoke: message patch search passed');
+      expect(updated.single['messageId'], 'assistant-2');
+      expect(await search('status'), isEmpty);
+      expect(await search('formatted paragraph'), isEmpty);
+      debugPrint('DSH native smoke: conversation snapshot replacement passed');
       expect(tester.takeException(), isNull);
       debugPrint('DSH native smoke: disposing document');
       await tester.pumpWidget(const SizedBox());
