@@ -153,21 +153,9 @@ void registerBundledAssetLicenses() {
       ),
     );
 
-    final mermaidSource =
-        await rootBundle.loadString('assets/vendor/mermaid.min.js');
-    final bundledNotices = RegExp(
-      r'/\*!\s*Bundled license information:\s*([\s\S]*?)\*/',
-    )
-        .allMatches(mermaidSource)
-        .map((match) => match.group(1)!.trim())
-        .where((notice) => notice.isNotEmpty)
-        .toList(growable: false);
-
-    if (bundledNotices.isNotEmpty) {
-      yield LicenseEntryWithLineBreaks(
-        const ['Mermaid 11.16.1 embedded bundled dependency attributions'],
-        bundledNotices.join('\n\n'),
-      );
-    }
+    yield LicenseEntryWithLineBreaks(
+      const ['Mermaid 11.16.1 embedded bundled dependency attributions'],
+      await rootBundle.loadString('assets/vendor/mermaid/EMBEDDED-NOTICES.txt'),
+    );
   });
 }

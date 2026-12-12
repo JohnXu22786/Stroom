@@ -11,7 +11,6 @@ import 'package:stroom/pages/mermaid_chart_page.dart';
 import 'package:stroom/pages/text_preview_edit_page.dart';
 import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/utils/text_manifest.dart';
-import 'package:stroom/widgets/mermaid_render_widget.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import '../../qa/round14_qa_font_loader.dart';
@@ -1088,7 +1087,6 @@ void main() {
             previousPlatform ?? _TestMermaidWebViewPlatform());
 
         const editedContent = 'graph TD\n  A[Edited] --> B[End]';
-        await tester.runAsync(MermaidRenderWidget.loadBundledMermaidJs);
         await tester.pumpWidget(_buildTestApp(mmdFile, mmdContent));
         await navigateToEditor(tester);
 

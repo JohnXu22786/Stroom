@@ -1,8 +1,7 @@
-import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
@@ -11,80 +10,55 @@ import 'package:stroom/widgets/mermaid_render_widget.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets(
-    'delayed asset loading does not consume the WebView creation fallback',
-    (tester) async {
-      final assetBytes = ByteData.view(
-        Uint8List.fromList(utf8.encode('var mermaid = {};')).buffer,
-      );
-      final delayedAsset = Completer<ByteData>();
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      var assetLoadCount = 0;
-      messenger.setMockMessageHandler('flutter/assets', (message) async {
-        final assetKey = utf8.decode(
-          message!.buffer.asUint8List(
-            message.offsetInBytes,
-            message.lengthInBytes,
-          ),
-        );
-        if (assetKey != MermaidRenderWidget.bundledMermaidJsAsset) {
-          return null;
-        }
-        assetLoadCount++;
-        return delayedAsset.future;
-      });
-      addTearDown(() {
-        messenger.setMockMessageHandler('flutter/assets', null);
-      });
+  test('the app asset manifest excludes the Mermaid library', () async {
+    final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+    final assets = manifest.listAssets();
+    expect(assets, isNot(contains('assets/vendor/mermaid.min.js')));
+    expect(assets, isNot(contains('assets/vendor/mermaid.min.js.gz')));
+    expect(assets, contains('assets/vendor/mermaid_render.html'));
+    expect(assets, contains('assets/vendor/mermaid/EMBEDDED-NOTICES.txt'));
+  });
 
-      final previousPlatform = InAppWebViewPlatform.instance;
-      final platform = _DelayedAssetWebViewPlatform();
-      InAppWebViewPlatform.instance = platform;
-      addTearDown(() {
-        InAppWebViewPlatform.instance =
-            previousPlatform ?? _DelayedAssetWebViewPlatform();
-      });
-
-      const creationError = '图表渲染引擎初始化失败，请重试';
-      await tester.pumpWidget(
-        const MaterialApp(
-          locale: Locale('zh', 'CN'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: Scaffold(
-            body: MermaidRenderWidget(mermaidCode: 'graph TD\nA-->B'),
-          ),
+  testWidgets('remote rendering does not wait for a bundled asset', (
+    tester,
+  ) async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    var mermaidAssetReads = 0;
+    messenger.setMockMessageHandler('flutter/assets', (message) async {
+      final key = utf8.decode(
+        message!.buffer.asUint8List(
+          message.offsetInBytes,
+          message.lengthInBytes,
         ),
       );
-      final bundledLoad = MermaidRenderWidget.loadBundledMermaidJs();
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pump(const Duration(seconds: 12));
-
-      delayedAsset.complete(assetBytes);
-      expect(await bundledLoad, isNotNull);
-      await tester.pump();
-
-      expect(assetLoadCount, 1);
-      expect(platform.webView, isNotNull);
-      expect(
-        find.text(creationError),
-        findsNothing,
-        reason:
-            'the asset delay must not leave a stale timeout over the diagram',
-      );
-
-      await tester.pump(const Duration(seconds: 12));
-      expect(
-        find.text(creationError),
-        findsOneWidget,
-        reason: 'the fallback must still report a WebView that never mounts',
-      );
-      expect(tester.takeException(), isNull);
-
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-  );
+      if (key.contains('mermaid.min.js')) mermaidAssetReads++;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMessageHandler('flutter/assets', null));
+    final previousPlatform = InAppWebViewPlatform.instance;
+    final platform = _DelayedAssetWebViewPlatform();
+    InAppWebViewPlatform.instance = platform;
+    addTearDown(() {
+      InAppWebViewPlatform.instance =
+          previousPlatform ?? _DelayedAssetWebViewPlatform();
+    });
+    await tester.pumpWidget(
+      const MaterialApp(
+        locale: Locale('zh', 'CN'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Scaffold(
+          body: MermaidRenderWidget(mermaidCode: 'graph TD\nA-->B'),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(platform.webView, isNotNull);
+    expect(mermaidAssetReads, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
 
 class _DelayedAssetWebViewPlatform extends InAppWebViewPlatform {

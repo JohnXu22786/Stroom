@@ -247,7 +247,7 @@ function extractTouchGestureScript() {
   const start = webTemplateSource.indexOf('    // Touch events for mobile pan');
   assert.notEqual(start, -1, 'Could not find web touch gesture handlers');
   const end = webTemplateSource.indexOf(
-    '    // Asset version: the mermaid code arrives via the ?code= query',
+    '    // A pinned, Chrome 83-compatible build.',
     start,
   );
   assert.notEqual(end, -1, 'Could not find the end of web touch gesture handlers');
@@ -1708,105 +1708,42 @@ async function flushLoaderPromises() {
   await new Promise((resolve) => setImmediate(resolve));
 }
 
-test('stalled .gz fetch reports a bounded library-load error', () => {
-  let fetchCount = 0;
-  const harness = createWebLibraryLoaderHarness(() => {
-    fetchCount++;
-    return new Promise(() => {});
-  });
-
-  assert.equal(fetchCount, 1);
-  assert.equal(harness.scripts.length, 0);
-  fireLibraryLoadTimeout(harness);
-
-  assert.equal(harness.loadingHint.style.display, 'none');
-  assert.equal(harness.errorElements[0].textContent, 'Mermaid 资源加载超时');
-  assert.deepEqual(harness.bridgeCalls, [
-    ['onMermaidError', 'Mermaid 资源加载超时'],
-  ]);
-});
-
-test('stalled raw-library fallback reports a bounded library-load error', async () => {
-  const harness = createWebLibraryLoaderHarness(
-    () => Promise.reject(new Error('compressed asset unavailable')),
-  );
-  await flushLoaderPromises();
-
+test('remote load failure shows network guidance', () => {
+  const harness = createWebLibraryLoaderHarness(() => { throw new Error('unexpected fetch'); });
   assert.equal(harness.scripts.length, 1);
-  assert.equal(harness.scripts[0].src, 'mermaid.min.js');
-  fireLibraryLoadTimeout(harness);
-
-  assert.equal(harness.loadingHint.style.display, 'none');
-  assert.equal(harness.errorElements[0].textContent, 'Mermaid 资源加载超时');
-  assert.deepEqual(harness.bridgeCalls, [
-    ['onMermaidError', 'Mermaid 资源加载超时'],
-  ]);
-
-  harness.scripts[0].onload();
-  assert.equal(harness.timers.size, 0);
-  assert.deepEqual(harness.bridgeCalls, [
-    ['onMermaidError', 'Mermaid 资源加载超时'],
-  ]);
-});
-
-test('a failed cached Mermaid script reloads gzip and renders', async () => {
-  const cachedBlob = {name: 'cached'};
-  const refreshedBlob = {
-    name: 'refreshed',
-    stream: () => ({pipeThrough: () => ({name: 'refreshed'})}),
-  };
-  let fetchCount = 0;
-  const harness = createWebLibraryLoaderHarness(() => {
-    fetchCount++;
-    return Promise.resolve({
-      ok: true,
-      blob: () => Promise.resolve(refreshedBlob),
-    });
-  }, {cacheHit: cachedBlob});
-  await flushLoaderPromises();
-
-  assert.equal(harness.scripts.length, 1);
-  assert.equal(harness.scripts[0].src, 'blob:cached');
+  assert.match(harness.scripts[0].src, /cdn\.jsdelivr\.net\/gh\/JohnXu22786\/Stroom@6f0fdbb8/);
+  assert.match(harness.scripts[0].integrity, /^sha384-/);
+  assert.equal(harness.scripts[0].referrerPolicy, 'no-referrer');
   harness.scripts[0].onerror();
-  await flushLoaderPromises();
+  assert.equal(harness.loadingHint.style.display, 'none');
+  assert.match(harness.errorElements[0].textContent, /network connection/);
+  assert.equal(harness.timers.size, 0);
+});
 
-  assert.equal(fetchCount, 1);
-  assert.equal(harness.scripts.length, 2);
-  assert.equal(harness.scripts[1].src, 'blob:refreshed');
-  harness.scripts[1].onload();
-  await flushLoaderPromises();
+test('remote load timeout remains an error after a late load callback', () => {
+  const harness = createWebLibraryLoaderHarness(() => { throw new Error('unexpected fetch'); });
+  fireLibraryLoadTimeout(harness);
+  assert.match(harness.errorElements[0].textContent, /network connection/);
+  harness.scripts[0].onload();
+  assert.equal(harness.renderCount, 0);
+  assert.equal(harness.bridgeCalls.length, 1);
+});
 
+test('remote script load initializes and renders', async () => {
+  const harness = createWebLibraryLoaderHarness(() => {}, {cacheHit: {}});
+  harness.scripts[0].onload();
+  await flushLoaderPromises();
   assert.equal(harness.renderCount, 1);
   assert.equal(harness.loadingHint.style.display, 'none');
+  assert.equal(harness.bridgeCalls.length, 0);
 });
 
-test('a failed refreshed gzip script falls back to raw once', async () => {
-  const cachedBlob = {name: 'cached'};
-  const refreshedBlob = {
-    name: 'refreshed',
-    stream: () => ({pipeThrough: () => ({name: 'refreshed'})}),
-  };
-  let fetchCount = 0;
-  const harness = createWebLibraryLoaderHarness(() => {
-    fetchCount++;
-    return Promise.resolve({
-      ok: true,
-      blob: () => Promise.resolve(refreshedBlob),
-    });
-  }, {cacheHit: cachedBlob});
-  await flushLoaderPromises();
+test('a late script error after timeout does not replace network guidance', () => {
+  const harness = createWebLibraryLoaderHarness(() => {});
+  fireLibraryLoadTimeout(harness);
   harness.scripts[0].onerror();
-  await flushLoaderPromises();
-  harness.scripts[1].onerror();
-
-  assert.equal(fetchCount, 1);
-  assert.equal(harness.scripts.length, 3);
-  assert.equal(harness.scripts[2].src, 'mermaid.min.js');
-  harness.scripts[2].onerror();
-
-  assert.equal(harness.scripts.length, 3);
-  assert.equal(harness.errorElements[0].textContent,
-    'Mermaid 资源加载失败: mermaid.min.js');
+  assert.equal(harness.bridgeCalls.length, 1);
+  assert.match(harness.errorElements[0].textContent, /network connection/);
 });
 
 for (const [templateName, templateSource] of mouseGestureTargets) {
@@ -1992,4 +1929,72 @@ test('fullscreen inline pinch restarts from the remaining fingers after a three-
 
   assert.equal(move.defaultPrevented, true);
   assert.deepEqual(harness.zoomCalls, [[1.1, 11, -10, true]]);
+});
+
+function createNativeCdnLoaderHarness({run, fit} = {}) {
+  const match = dartSource.match(/static const _cdnLoaderScript = '''([\s\S]*?)''';/);
+  assert.ok(match, 'Could not find native CDN loader');
+  const loader = match[1]
+    .replaceAll('CDN_TIMEOUT_MESSAGE_PLACEHOLDER', "'network timeout'")
+    .replaceAll('CDN_LOAD_FAILED_MESSAGE_PLACEHOLDER', "'check network'")
+    .replaceAll('RENDER_ERROR_PREFIX_PLACEHOLDER', "'render error: '")
+    .replaceAll('INITIALIZE_ERROR_PREFIX_PLACEHOLDER', "'initialize error: '");
+  const timers = new Map();
+  const errors = [];
+  const scripts = [];
+  const hint = {style: {display: 'block'}};
+  let nextTimer = 0;
+  let initialized = 0;
+  const context = {
+    document: {
+      getElementById: (id) => id === 'loading-hint' ? hint : {},
+      createElement: () => ({}),
+      head: {appendChild: (script) => scripts.push(script)},
+    },
+    window: {fitToViewport: fit || (() => {})},
+    mermaid: {initialize() { initialized++; }, run: run || (() => new Promise(() => {}))},
+    reportError: (message) => errors.push(message),
+    setTimeout: (callback) => { const id = ++nextTimer; timers.set(id, callback); return id; },
+    clearTimeout: (id) => timers.delete(id),
+  };
+  vm.runInNewContext(loader, context);
+  return {scripts, errors, timers, hint, get initialized() { return initialized; }};
+}
+
+test('native CDN failure displays network guidance immediately', () => {
+  const harness = createNativeCdnLoaderHarness();
+  assert.match(harness.scripts[0].integrity, /^sha384-/);
+  assert.equal(harness.scripts[0].referrerPolicy, 'no-referrer');
+  harness.scripts[0].onerror();
+  assert.deepEqual(harness.errors, ['check network']);
+  assert.equal(harness.hint.style.display, 'none');
+  assert.equal(harness.timers.size, 0);
+});
+
+test('native CDN timeout rejects a late script callback', () => {
+  const harness = createNativeCdnLoaderHarness();
+  [...harness.timers.values()][0]();
+  harness.scripts[0].onload();
+  assert.deepEqual(harness.errors, ['network timeout']);
+  assert.equal(harness.initialized, 0);
+});
+
+test('native render promise that never settles has a deadline', () => {
+  const harness = createNativeCdnLoaderHarness();
+  harness.scripts[0].onload();
+  assert.equal(harness.initialized, 1);
+  [...harness.timers.values()][0]();
+  assert.deepEqual(harness.errors, ['render error: timed out']);
+});
+
+
+test('native viewport fitting errors reach the user', async () => {
+  const harness = createNativeCdnLoaderHarness({
+    run: () => Promise.resolve(),
+    fit: () => { throw new Error('fit failed'); },
+  });
+  harness.scripts[0].onload();
+  await flushLoaderPromises();
+  assert.deepEqual(harness.errors, ['render error: fit failed']);
+  assert.equal(harness.timers.size, 0);
 });

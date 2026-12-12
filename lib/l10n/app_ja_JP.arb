@@ -1332,7 +1332,7 @@
   "mermaidEmptyPlaceholder": "レンダリングする Mermaid コードがありません",
   "mathClose": "閉じる",
   "mermaidLoadTimeout": "マーメイドの読み込みがタイムアウトしました。ネットワークを確認して、もう一度試してください。",
-  "mermaidCdnLoadFailed": "cdn.jsdelivr.net にアクセスして Mermaid をロードできませんでした。",
+  "mermaidCdnLoadFailed": "Mermaid を読み込めませんでした。ネットワーク接続を確認して再試行してください。",
   "mermaidLoadingDiagram": "図を読み込み中…",
   "mermaidEngineInitFailed": "ダイアグラム レンダラーを初期化できませんでした。もう一度やり直してください。",
   "mermaidPageTimeout": "ページの読み込みがタイムアウトしました。もう一度やり直してください。",

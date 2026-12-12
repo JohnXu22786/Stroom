@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -9,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:stroom/pages/chat/dialogs/mermaid_preview_dialog.dart';
-import 'package:stroom/widgets/mermaid_render_widget.dart';
 import 'mermaid_preview_dialog_web_controls_test_dom_stub.dart'
     if (dart.library.html) 'mermaid_preview_dialog_web_controls_test_dom_web.dart'
     as previewDom;
@@ -240,66 +238,35 @@ void main() {
     },
   );
 
-  testWidgets(
-    'can close the fullscreen preview while its Mermaid asset is loading',
-    (tester) async {
-      if (kIsWeb) return;
-
-      final delayedAsset = Completer<ByteData>();
-      final messenger =
-          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      messenger.setMockMessageHandler('flutter/assets', (message) async {
-        final assetKey = utf8.decode(
-          message!.buffer.asUint8List(
-            message.offsetInBytes,
-            message.lengthInBytes,
-          ),
-        );
-        if (assetKey != MermaidRenderWidget.bundledMermaidJsAsset) {
-          return null;
-        }
-        return delayedAsset.future;
-      });
-      addTearDown(() {
-        messenger.setMockMessageHandler('flutter/assets', null);
-      });
-
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          home: Builder(
-            builder: (context) => ElevatedButton(
-              onPressed: () => showMermaidPreviewDialog(
-                context: context,
-                mermaidCode: 'graph TD\nA-->B',
-              ),
-              child: const Text('Open preview'),
-            ),
-          ),
-        ),
-      );
-      await tester.tap(find.text('Open preview'));
+  testWidgets('shows network guidance in narrow light and dark previews',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (final theme in [ThemeData.light(), ThemeData.dark()]) {
+      final preview = await _openPreviewWithEarlyControls(tester, theme: theme);
+      preview.webView.controller.captureHandlers = true;
+      preview.webView.params.onWebViewCreated!(preview.controller);
       await tester.pump();
-
-      expect(find.text('加载图表预览...'), findsOneWidget);
-      expect(find.byTooltip('关闭预览'), findsOneWidget);
-
-      await tester.tap(find.byTooltip('关闭预览'));
+      const message = 'Mermaid 加载失败，请检查网络连接后重试';
+      preview.webView.controller.handlers['onMermaidError']!([message]);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(message), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  }, skip: kIsWeb);
 
-      expect(find.byType(Dialog), findsNothing);
-      delayedAsset.completeError(StateError('Simulated asset load failure'));
-      await tester.pump();
-    },
-  );
+  testWidgets('can close the fullscreen preview while the page is loading',
+      (tester) async {
+    await _openPreviewWithEarlyControls(tester);
+    expect(find.byTooltip('关闭预览'), findsOneWidget);
+    await tester.tap(find.byTooltip('关闭预览'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(Dialog), findsNothing);
+  });
 
   testWidgets(
     'can close the fullscreen preview after a main-frame load failure',
@@ -569,32 +536,6 @@ void main() {
     'toolbar zoom controls continue from the JavaScript-fitted zoom '
     'without a transform handler',
     (tester) async {
-      final delayedAsset = Completer<ByteData>();
-      final assetBytes = ByteData.view(
-        Uint8List.fromList(utf8.encode('var mermaid = {};')).buffer,
-      );
-      var assetLoadCount = 0;
-      if (!kIsWeb) {
-        final messenger =
-            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-        messenger.setMockMessageHandler('flutter/assets', (message) async {
-          final assetKey = utf8.decode(
-            message!.buffer.asUint8List(
-              message.offsetInBytes,
-              message.lengthInBytes,
-            ),
-          );
-          if (assetKey != MermaidRenderWidget.bundledMermaidJsAsset) {
-            return null;
-          }
-          assetLoadCount++;
-          return delayedAsset.future;
-        });
-        addTearDown(() {
-          messenger.setMockMessageHandler('flutter/assets', null);
-        });
-      }
-
       final previousPlatform = InAppWebViewPlatform.instance;
       final platform = _ZoomTrackingWebViewPlatform();
       InAppWebViewPlatform.instance = platform;
@@ -624,11 +565,6 @@ void main() {
       );
       await tester.tap(find.text('Open preview'));
       await tester.pump();
-      if (!kIsWeb) {
-        expect(assetLoadCount, 1);
-        expect(platform.webView, isNull);
-        delayedAsset.complete(assetBytes);
-      }
       await tester.pump();
       await tester.pump();
 
@@ -670,6 +606,7 @@ void main() {
 Future<_WebPreviewHarness> _openPreviewWithEarlyControls(
   WidgetTester tester, {
   Locale locale = const Locale('zh', 'CN'),
+  ThemeData? theme,
 }) async {
   final previousPlatform = InAppWebViewPlatform.instance;
   final platform = _ZoomTrackingWebViewPlatform();
@@ -680,6 +617,7 @@ Future<_WebPreviewHarness> _openPreviewWithEarlyControls(
   await tester.pumpWidget(
     MaterialApp(
       locale: locale,
+      theme: theme,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [
         AppLocalizations.delegate,
@@ -745,6 +683,8 @@ class _ZoomTrackingWebView extends PlatformInAppWebViewWidget {
 
 class _ZoomTrackingWebViewController extends PlatformInAppWebViewController {
   final evaluatedScripts = <String>[];
+  bool captureHandlers = false;
+  final handlers = <String, JavaScriptHandlerCallback>{};
   double zoomLevel = 1.0;
   bool zoomHelperAvailable = false;
   bool failNextZoomEvaluation = false;
@@ -781,8 +721,12 @@ class _ZoomTrackingWebViewController extends PlatformInAppWebViewController {
   void addJavaScriptHandler({
     required String handlerName,
     required JavaScriptHandlerCallback callback,
-  }) =>
+  }) {
+    if (!captureHandlers) {
       throw UnimplementedError('JavaScript handlers are unavailable on web');
+    }
+    handlers[handlerName] = callback;
+  }
 
   @override
   Future<dynamic> evaluateJavascript({

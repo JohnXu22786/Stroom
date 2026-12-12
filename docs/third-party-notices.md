@@ -315,7 +315,7 @@ Stroom remains licensed under AGPL-3.0.
   `(MPL-2.0 OR Apache-2.0)`. Both full license alternatives for DOMPurify are
   included. `khroma` 2.1.0 omits license metadata from its package JSON, but its
   npm tarball contains an MIT license, which is retained and identified in the
-  corpus. These entries describe the checked-in Mermaid bundle and do not
+  corpus. The compatible build is fetched from a pinned CDN URL and is not included in the application package. These entries describe that build and do not
   claim license coverage for future bundle versions. The in-app page also keeps
   Mermaid's embedded bundled-license comment block as a separate attribution
   entry; it includes additional MIT attributions for code embedded within

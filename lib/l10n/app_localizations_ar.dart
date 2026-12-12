@@ -4692,7 +4692,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get mermaidCdnLoadFailed =>
-      'تعذّر الوصول إلى cdn.jsdelivr.net لتحميل Mermaid.';
+      'تعذر تحميل Mermaid. تحقق من اتصال الإنترنت وحاول مرة أخرى.';
 
   @override
   String get mermaidLoadingDiagram => 'جارٍ تحميل المخطط…';
@@ -17005,7 +17005,7 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get mermaidCdnLoadFailed =>
-      'تعذّر الوصول إلى cdn.jsdelivr.net لتحميل Mermaid.';
+      'تعذر تحميل Mermaid. تحقق من اتصال الإنترنت وحاول مرة أخرى.';
 
   @override
   String get mermaidLoadingDiagram => 'جارٍ تحميل المخطط…';

@@ -4429,7 +4429,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mermaidLoadTimeout => 'Mermaid 加载超时：请检查网络连接后重试';
 
   @override
-  String get mermaidCdnLoadFailed => 'Mermaid 加载失败：无法访问 cdn.jsdelivr.net';
+  String get mermaidCdnLoadFailed => 'Mermaid 加载失败，请检查网络连接后重试';
 
   @override
   String get mermaidLoadingDiagram => '图表加载中...';
@@ -15983,7 +15983,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get mermaidLoadTimeout => 'Mermaid 加载超时：请检查网络连接后重试';
 
   @override
-  String get mermaidCdnLoadFailed => 'Mermaid 加载失败：无法访问 cdn.jsdelivr.net';
+  String get mermaidCdnLoadFailed => 'Mermaid 加载失败，请检查网络连接后重试';
 
   @override
   String get mermaidLoadingDiagram => '图表加载中...';

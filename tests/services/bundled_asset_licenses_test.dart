@@ -37,6 +37,16 @@ void main() {
         contains('source code provided by NVIDIA Corporation.'),
       );
       expect(packageEntry, isNot(same(sourceNoticeEntry)));
+
+      final mermaidEntry = entries.singleWhere(
+        (entry) => entry.packages.contains(
+          'Mermaid 11.16.1 embedded bundled dependency attributions',
+        ),
+      );
+      final mermaidText =
+          mermaidEntry.paragraphs.map((paragraph) => paragraph.text).join('\n');
+      expect(mermaidText, contains('Lodash'));
+      expect(mermaidText, contains('DOMPurify'));
     },
   );
 }

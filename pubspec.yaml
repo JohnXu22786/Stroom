@@ -156,7 +156,8 @@ flutter:
     # catalog-declared versioned prompt is listed explicitly here.
     - assets/official_assistants/homework/1.1.1/assistant.md
     - assets/official_assistants/shige/1.1.1/assistant.md
-    - assets/vendor/
+    - assets/vendor/flutter_math_fork-katex-fonts-LICENSE.txt
+    - assets/vendor/mermaid_render.html
     - assets/vendor/native/
     - assets/vendor/mermaid/
     - web/data_integrity_json_worker.js

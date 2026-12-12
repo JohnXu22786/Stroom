@@ -1806,7 +1806,7 @@
   "mermaidEmptyPlaceholder": "Aucun code Mermaid à afficher",
   "mathClose": "Fermer",
   "mermaidLoadTimeout": "Le chargement de Mermaid a expiré. Vérifiez votre connexion et réessayez.",
-  "mermaidCdnLoadFailed": "Impossible d’accéder à cdn.jsdelivr.net pour charger Mermaid.",
+  "mermaidCdnLoadFailed": "Impossible de charger Mermaid. Vérifiez votre connexion Internet et réessayez.",
   "mermaidLoadingDiagram": "Chargement du diagramme…",
   "mermaidEngineInitFailed": "Impossible d’initialiser le moteur de rendu du diagramme. Réessayez.",
   "mermaidPageTimeout": "Le chargement de la page a expiré. Réessayez.",

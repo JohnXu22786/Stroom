@@ -1332,7 +1332,7 @@
   "mermaidEmptyPlaceholder": "No hay código de sirena para renderizar",
   "mathClose": "Cerrar",
   "mermaidLoadTimeout": "Se agotó el tiempo de carga de la sirena. Verifique su red e inténtelo nuevamente.",
-  "mermaidCdnLoadFailed": "No se pudo acceder a cdn.jsdelivr.net para cargar Mermaid.",
+  "mermaidCdnLoadFailed": "No se pudo cargar Mermaid. Comprueba tu conexión a Internet y vuelve a intentarlo.",
   "mermaidLoadingDiagram": "Cargando diagrama…",
   "mermaidEngineInitFailed": "No se pudo inicializar el renderizador de diagramas. Intentar otra vez.",
   "mermaidPageTimeout": "Se agotó el tiempo de carga de la página. Intentar otra vez.",
