@@ -35,6 +35,7 @@ class AnthropicProtocol implements ChatProtocol {
     int? maxFileInputBytes,
     int reservedAdditionalBodyBytes = 0,
     RequestContentCache? contentCache,
+    Map<String, String> providerFileReferences = const {},
   }) async {
     final result = <Map<String, dynamic>>[];
     final inlineAttachmentBodyLimit =
@@ -60,12 +61,13 @@ class AnthropicProtocol implements ChatProtocol {
       ),
       maxImageInputBytes: maxImageInputBytes,
       includeAttachment: (attachment) =>
-          (attachment.fileType == 'image' &&
-              isSupportedImageAttachmentMimeType(attachment.mimeType)) ||
-          _isPdfAttachment(attachment) ||
-          (isTextAttachment(attachment) &&
-              attachment.fileType != 'file' &&
-              attachment.fileType != 'document'),
+          !providerFileReferences.containsKey(attachment.id) &&
+          ((attachment.fileType == 'image' &&
+                  isSupportedImageAttachmentMimeType(attachment.mimeType)) ||
+              _isPdfAttachment(attachment) ||
+              (isTextAttachment(attachment) &&
+                  attachment.fileType != 'file' &&
+                  attachment.fileType != 'document')),
     );
     final attachmentBudget = RequestAttachmentBudget(inlineAttachmentBodyLimit)
       ..reserveCurrentBytes(
@@ -167,6 +169,15 @@ class AnthropicProtocol implements ChatProtocol {
           if (att.fileType == 'image' ||
               att.fileType == 'file' ||
               att.fileType == 'document') {
+            final providerFileId = providerFileReferences[att.id];
+            if (providerFileId != null && _isPdfAttachment(att)) {
+              parts.add({
+                'type': 'document',
+                'source': {'type': 'file', 'file_id': providerFileId},
+                'title': att.fileName,
+              });
+              continue;
+            }
             // ── 图片 / 文档（PDF 等）: 官方 image/document 块 ──
             final outcome = att.fileType == 'image'
                 ? currentFileInputs.imageOutcomes[att] ??

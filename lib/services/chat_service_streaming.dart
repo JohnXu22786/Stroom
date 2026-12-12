@@ -59,6 +59,18 @@ extension ChatServiceStreamingExt on ChatService {
         final requestLimit = _protocol.name == 'anthropic'
             ? anthropicRequestBodyBytesForEndpoint(_providerConfig?.host)
             : openAiRequestBodyBytesForEndpoint(_providerConfig?.host);
+        final providerFileReferences = await ProviderFileReferenceCache.prepare(
+          provider: _provider!,
+          history: history,
+          endpoint: _providerConfig?.host,
+          protocol: _protocol.name,
+          cancelToken: cancelToken,
+        );
+        if (cancelToken.isCancelled ||
+            !identical(_cancelToken, cancelToken) ||
+            !identical(_controller, controller)) {
+          return;
+        }
         final req = await _protocol.buildRequest(
           history: history,
           assistantPrompt: _assistantPrompt,
@@ -80,6 +92,7 @@ extension ChatServiceStreamingExt on ChatService {
           maxFileInputBytes: openAiFileInputBytesForEndpoint(
             _providerConfig?.host,
           ),
+          providerFileReferences: providerFileReferences,
         );
         if (cancelToken.isCancelled ||
             !identical(_cancelToken, cancelToken) ||
@@ -251,6 +264,19 @@ extension ChatServiceStreamingExt on ChatService {
         final toolOutputMaxChars = ChatService.getEffectiveToolOutputMaxChars(
           _assistantSettings,
         );
+        final providerFileReferences = await ProviderFileReferenceCache.prepare(
+          provider: _provider!,
+          history: history,
+          endpoint: _providerConfig?.host,
+          protocol: _protocol.name,
+          cancelToken: _cancelToken,
+        );
+        if (_isCancelledByUser ||
+            _cancelToken?.isCancelled == true ||
+            controller.isClosed ||
+            !identical(_chatEventController, controller)) {
+          return;
+        }
         late final ProtocolRequest req;
         try {
           req = await _protocol.buildRequest(
@@ -279,6 +305,7 @@ extension ChatServiceStreamingExt on ChatService {
             maxFileInputBytes: openAiFileInputBytesForEndpoint(
               _providerConfig?.host,
             ),
+            providerFileReferences: providerFileReferences,
             contentCache: contentCache,
           );
         } finally {

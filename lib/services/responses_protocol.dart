@@ -5,6 +5,11 @@ import '../models/tool_call.dart';
 import 'chat_protocol.dart';
 import 'chat_service_shared.dart' show audioFormatFromMimeType;
 
+bool _isPdfAttachment(Attachment attachment) =>
+    attachment.mimeType.split(';').first.trim().toLowerCase() ==
+        'application/pdf' ||
+    attachment.fileName.toLowerCase().endsWith('.pdf');
+
 /// Protocol-neutral conversation history encoded for OpenAI's Responses API.
 ///
 /// Responses uses an `input` item stream rather than Chat Completions' role
@@ -29,6 +34,7 @@ class ResponsesProtocol implements ChatProtocol {
     int? maxFileInputBytes,
     int reservedAdditionalBodyBytes = 0,
     RequestContentCache? contentCache,
+    Map<String, String> providerFileReferences = const {},
   }) async {
     final instructions = <String>[];
     if (assistantPrompt != null && assistantPrompt.trim().isNotEmpty) {
@@ -39,15 +45,19 @@ class ResponsesProtocol implements ChatProtocol {
     }
 
     final input = <Map<String, dynamic>>[];
-    final fileInputLimit = maxFileInputBytes ?? maxUnconfiguredFileInputBytes;
+    final fileInputLimit = (maxFileInputBytes ?? maxUnconfiguredFileInputBytes)
+        .clamp(0, maxUnconfiguredFileInputBytes);
+    final availableFileInputBytes = (fileInputLimit -
+            providerFileReferenceBytes(history, providerFileReferences))
+        .clamp(0, fileInputLimit);
     final inlineAttachmentBodyLimit =
         inlineAttachmentRequestBodyLimit(maxRequestBodyBytes);
-    var remainingFileInputBytes = fileInputLimit;
+    var remainingFileInputBytes = availableFileInputBytes;
     final currentUserMessageIndex = latestUserMessageIndex(history);
     final currentFileInputs = await preloadCurrentMessageFileInputs(
       history,
       currentUserMessageIndex,
-      fileInputLimit,
+      availableFileInputBytes,
       inlineAttachmentBodyLimit,
       currentMessageText: currentUserMessageIndex < 0
           ? null
@@ -64,6 +74,7 @@ class ResponsesProtocol implements ChatProtocol {
       ),
       maxImageInputBytes: maxImageInputBytes,
       includeAttachment: (attachment) =>
+          !providerFileReferences.containsKey(attachment.id) &&
           attachment.fileType != 'video' &&
           (attachment.fileType != 'image' ||
               isSupportedImageAttachmentMimeType(attachment.mimeType)) &&
@@ -314,6 +325,11 @@ class ResponsesProtocol implements ChatProtocol {
           }
           parts.add({'type': 'input_text', 'text': fileText});
         } else {
+          final providerFileId = providerFileReferences[att.id];
+          if (providerFileId != null && _isPdfAttachment(att)) {
+            parts.add({'type': 'input_file', 'file_id': providerFileId});
+            continue;
+          }
           final availableFileBytes = remainingFileInputBytes;
           final historyFileBudget = availableFileBytes > currentFileInputReserve
               ? availableFileBytes - currentFileInputReserve

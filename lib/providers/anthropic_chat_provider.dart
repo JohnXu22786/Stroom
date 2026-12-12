@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show Locale;
 
@@ -70,6 +72,36 @@ class AnthropicChatProvider extends BaseChatProvider {
 
   @override
   String get name => _name;
+
+  @override
+  String get fileUploadCacheNamespace =>
+      'anthropic:${Uri.tryParse(_baseUrl)?.host.toLowerCase()}:${md5.convert(utf8.encode(_apiKey))}';
+
+  @override
+  Future<String?> uploadPdfFile(String path, String fileName,
+      {CancelToken? cancelToken}) async {
+    if (Uri.tryParse(_baseUrl)?.host.toLowerCase() != 'api.anthropic.com') {
+      return null;
+    }
+    final file = File(path);
+    final form = FormData.fromMap({
+      'expires_in_seconds': '604800',
+      'file': MultipartFile.fromStream(
+        () => file.openRead(),
+        await file.length(),
+        filename: fileName,
+        contentType: DioMediaType('application', 'pdf'),
+      ),
+    });
+    final response = await _dio.post<Map<String, dynamic>>(
+      'https://api.anthropic.com/v1/files',
+      data: form,
+      cancelToken: cancelToken,
+      options: Options(contentType: 'multipart/form-data'),
+    );
+    final id = response.data?['id'];
+    return id is String && id.startsWith('file_') ? id : null;
+  }
 
   @override
   Map<String, dynamic>? get lastRequestBody => _lastRequestBody;

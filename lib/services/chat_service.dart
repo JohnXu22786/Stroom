@@ -15,6 +15,7 @@ import '../providers/locale_provider.dart' show appLocalizationsForLocale;
 import '../providers/chat_api_provider.dart';
 import '../providers/provider_config.dart';
 import 'chat_protocol.dart';
+import 'provider_file_reference_cache.dart';
 import 'context_manager.dart'
     show
         kInterruptedToolResultPlaceholder,
@@ -336,6 +337,14 @@ class ChatService {
       final requestLimit = _protocol.name == 'anthropic'
           ? anthropicRequestBodyBytesForEndpoint(_providerConfig?.host)
           : openAiRequestBodyBytesForEndpoint(_providerConfig?.host);
+      final providerFileReferences = await ProviderFileReferenceCache.prepare(
+        provider: _provider!,
+        history: history,
+        endpoint: _providerConfig?.host,
+        protocol: _protocol.name,
+        cancelToken: token,
+      );
+      if (token.isCancelled) return '';
       final req = await _protocol.buildRequest(
         history: history,
         assistantPrompt: systemPrompt,
@@ -351,6 +360,7 @@ class ChatService {
         maxFileInputBytes: openAiFileInputBytesForEndpoint(
           _providerConfig?.host,
         ),
+        providerFileReferences: providerFileReferences,
       );
       final body = _protocol.name == 'responses'
           ? {

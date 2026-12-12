@@ -17,6 +17,11 @@ bool _isSupportedOpenAiAudioMimeType(String mimeType) => const {
       'audio/wave',
     }.contains(mimeType.split(';').first.trim().toLowerCase());
 
+bool _isPdfAttachment(Attachment attachment) =>
+    attachment.mimeType.split(';').first.trim().toLowerCase() ==
+        'application/pdf' ||
+    attachment.fileName.toLowerCase().endsWith('.pdf');
+
 class OpenAIProtocol implements ChatProtocol {
   const OpenAIProtocol();
 
@@ -35,17 +40,22 @@ class OpenAIProtocol implements ChatProtocol {
     int? maxFileInputBytes,
     int reservedAdditionalBodyBytes = 0,
     RequestContentCache? contentCache,
+    Map<String, String> providerFileReferences = const {},
   }) async {
     final result = <Map<String, dynamic>>[];
-    final fileInputLimit = maxFileInputBytes ?? maxUnconfiguredFileInputBytes;
+    final fileInputLimit = (maxFileInputBytes ?? maxUnconfiguredFileInputBytes)
+        .clamp(0, maxUnconfiguredFileInputBytes);
+    final availableFileInputBytes = (fileInputLimit -
+            providerFileReferenceBytes(history, providerFileReferences))
+        .clamp(0, fileInputLimit);
     final inlineAttachmentBodyLimit =
         inlineAttachmentRequestBodyLimit(maxRequestBodyBytes);
-    var remainingFileInputBytes = fileInputLimit;
+    var remainingFileInputBytes = availableFileInputBytes;
     final currentUserMessageIndex = latestUserMessageIndex(history);
     final currentFileInputs = await preloadCurrentMessageFileInputs(
       history,
       currentUserMessageIndex,
-      fileInputLimit,
+      availableFileInputBytes,
       inlineAttachmentBodyLimit,
       currentMessageText: currentUserMessageIndex < 0
           ? null
@@ -62,6 +72,7 @@ class OpenAIProtocol implements ChatProtocol {
       ),
       maxImageInputBytes: maxImageInputBytes,
       includeAttachment: (attachment) =>
+          !providerFileReferences.containsKey(attachment.id) &&
           (attachment.fileType != 'audio' ||
               _isSupportedOpenAiAudioMimeType(attachment.mimeType)) &&
           (attachment.fileType != 'image' ||
@@ -395,6 +406,14 @@ class OpenAIProtocol implements ChatProtocol {
               }
             } else {
               // ── Non-text document files: send as file content part ──
+              final providerFileId = providerFileReferences[att.id];
+              if (providerFileId != null && _isPdfAttachment(att)) {
+                parts.add({
+                  'type': 'file',
+                  'file': {'file_id': providerFileId},
+                });
+                continue;
+              }
               // OpenRouter supports the `file` content type for PDFs and other
               // documents. Format: { type: "file", file: { filename: "...",
               // file_data: "data:application/pdf;base64,..." } }

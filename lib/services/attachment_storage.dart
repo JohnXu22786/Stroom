@@ -288,6 +288,19 @@ class AttachmentStorage {
     }
   }
 
+  /// Returns the native attachment path without materializing its bytes.
+  static Future<String?> nativeFilePath(String storagePath) async {
+    if (kIsWeb) return null;
+    final dir = await _storageDir;
+    final path = p.join(dir, p.basename(storagePath));
+    return await File(path).exists() ? path : null;
+  }
+
+  static Future<int?> nativeFileSize(String storagePath) async {
+    final path = await nativeFilePath(storagePath);
+    return path == null ? null : File(path).length();
+  }
+
   static Future<bool> deleteFile(String storagePath) async {
     final override = deleteFileOverrideForTesting;
     if (override != null) return override(storagePath);

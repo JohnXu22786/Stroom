@@ -166,4 +166,13 @@ abstract class BaseChatProvider {
   });
 
   Map<String, dynamic> get defaultParams;
+
+  Future<String?> uploadPdfFile(
+    String path,
+    String fileName, {
+    CancelToken? cancelToken,
+  }) async =>
+      null;
+
+  String get fileUploadCacheNamespace => name;
 }

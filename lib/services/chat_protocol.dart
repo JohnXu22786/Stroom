@@ -124,6 +124,21 @@ int latestUserMessageIndex(List<ChatMessage> history) {
   return -1;
 }
 
+int providerFileReferenceBytes(
+  List<ChatMessage> history,
+  Map<String, String> providerFileReferences,
+) {
+  var bytes = 0;
+  for (final message in history) {
+    for (final attachment in message.attachments) {
+      if (providerFileReferences.containsKey(attachment.id)) {
+        bytes += attachment.fileSize;
+      }
+    }
+  }
+  return bytes;
+}
+
 String unavailableAttachmentPlaceholder(String fileName) =>
     '[附件不可用: $fileName]';
 
@@ -1276,6 +1291,7 @@ abstract class ChatProtocol {
     int? maxFileInputBytes,
     int reservedAdditionalBodyBytes = 0,
     RequestContentCache? contentCache,
+    Map<String, String> providerFileReferences = const {},
   });
 
   /// 将工具定义转换为协议要求的 JSON 数组。
