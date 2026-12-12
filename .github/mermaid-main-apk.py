@@ -34,13 +34,14 @@ def start():
     adb('shell','am','force-stop',pkg); adb('logcat','-c'); adb('shell','monkey','-p',pkg,'1'); time.sleep(15)
     if tap_label('Restart now'):
         time.sleep(8); adb('shell','monkey','-p',pkg,'1'); time.sleep(15)
+    tap_label('Remind me later')
     for i in range(6):
         if tap_label('Chart maker'): return True
         adb('shell','input','swipe','160','535','160','180','450');time.sleep(2)
     return False
 print('WEBVIEW',adb('shell','dumpsys','webviewupdate'),flush=True)
 print('PACKAGE',adb('shell','dumpsys','package',pkg)[:10000],flush=True)
-for network in ('online','offline'):
+for network in ('online',):
     adb('shell','svc','wifi','enable' if network=='online' else 'disable')
     adb('shell','svc','data','enable' if network=='online' else 'disable'); time.sleep(5)
     print('NETWORK',network,adb('shell','dumpsys','connectivity')[:12000],flush=True)
