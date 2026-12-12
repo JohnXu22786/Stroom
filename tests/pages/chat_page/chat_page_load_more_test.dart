@@ -2193,8 +2193,7 @@ void main() {
         SharedPreferences.setMockInitialValues({
           'active_conversation_id': 'stream-page',
         });
-        final repository = _DeferredConversationPageMemoryRepository()
-          ..deferredOldConversationId = 'stream-page';
+        final repository = MemoryConversationRepository();
         await repository.initialize();
         await repository.importConversation(
           ConversationRecordAdapter.fromLegacyMap({
@@ -2210,11 +2209,6 @@ void main() {
                 ).toMap(),
             ],
           }),
-        );
-        final oldestRows = await repository.getMessages(
-          'stream-page',
-          offset: 0,
-          limit: 5,
         );
         addTearDown(repository.close);
 
@@ -2232,6 +2226,29 @@ void main() {
         );
         addTearDown(container.dispose);
         await container.read(conversationsProvider.notifier).ready;
+        // The repository-backed provider initially exposes only its latest
+        // message window. Seed the page's complete history explicitly so the
+        // first drag can load one older batch and the next drag can start a
+        // genuinely in-flight older-page load.
+        container.read(conversationsProvider.notifier).state = [
+          Conversation.fromMap({
+            'id': 'stream-page',
+            'title': 'Stream page conversation',
+            'createdAt': DateTime(2025).toIso8601String(),
+            'updatedAt': DateTime(2025).toIso8601String(),
+            'messages': [
+              for (var index = 0; index < 45; index++)
+                ChatMessage(
+                  id: 'stream-page-$index',
+                  role: index.isEven ? 'user' : 'assistant',
+                  content: 'Stream page message $index',
+                  createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
+                ).toMap(),
+            ],
+            'isPinned': false,
+            'sortOrder': 0,
+          }),
+        ];
         await tester.pumpWidget(
           UncontrolledProviderScope(
             container: container,
@@ -2247,19 +2264,34 @@ void main() {
           await tester.pump(const Duration(milliseconds: 50));
         }
 
+        final initiallyVisibleIds = tester
+            .widget<Chat>(find.byType(Chat))
+            .chatController
+            .messages
+            .map((message) => message.id)
+            .toList();
+        expect(initiallyVisibleIds, [
+          for (var index = 25; index < 45; index++) 'stream-page-$index',
+        ]);
         await dragToTop(tester);
         await tester.pump(const Duration(milliseconds: 600));
         await settleAnchor(tester);
-        expect(
-          tester.widget<Chat>(find.byType(Chat)).chatController.messages,
-          hasLength(40),
-        );
-        repository
-          ..deferredOldOffset = 0
-          ..deferredOldLimit = 5
-          ..deferOldConversationPage = true;
+        final baselineIds = tester
+            .widget<Chat>(find.byType(Chat))
+            .chatController
+            .messages
+            .map((message) => message.id)
+            .toList();
+        expect(baselineIds, [
+          for (var index = 5; index < 45; index++) 'stream-page-$index',
+        ]);
+        expect(find.byKey(loadMoreIndicatorKey), findsNothing);
         await dragToTop(tester);
-        await repository.oldPageStarted.future;
+        expect(find.byKey(loadMoreIndicatorKey), findsOneWidget);
+        // Older pages come from the in-memory history; hold the real load in
+        // flight inside its minimum-display delay instead of waiting for a
+        // repository read that pagination never performs.
+        await tester.pump(const Duration(milliseconds: 100));
         expect(find.byKey(loadMoreIndicatorKey), findsOneWidget);
 
         await tester.enterText(find.byType(TextField), 'hello');
@@ -2271,14 +2303,33 @@ void main() {
             .firstWhere((button) => button.onPressed != null);
         await tester.tap(find.byWidget(sendButton));
         for (var i = 0; i < 20; i++) {
-          await tester.pump(const Duration(milliseconds: 50));
+          await tester.pump(const Duration(milliseconds: 10));
+          if (find.byKey(loadMoreIndicatorKey).evaluate().isEmpty) break;
         }
 
         expect(find.byKey(loadMoreIndicatorKey), findsNothing);
-        repository.deferOldConversationPage = false;
-        repository.pendingOldPage.complete(oldestRows);
+        final messageIdsAfterStream = tester
+            .widget<Chat>(find.byType(Chat))
+            .chatController
+            .messages
+            .map((message) => message.id)
+            .toList();
+        expect(messageIdsAfterStream, hasLength(baselineIds.length + 2));
+        for (var index = 0; index < 5; index++) {
+          expect(messageIdsAfterStream, isNot(contains('stream-page-$index')));
+        }
+
         await tester.pump(const Duration(milliseconds: 600));
         expect(find.byKey(loadMoreIndicatorKey), findsNothing);
+        expect(
+          tester
+              .widget<Chat>(find.byType(Chat))
+              .chatController
+              .messages
+              .map((message) => message.id),
+          orderedEquals(messageIdsAfterStream),
+          reason: 'the cancelled older page must not be inserted later',
+        );
         await tester.pumpWidget(const SizedBox.shrink());
       },
     );
