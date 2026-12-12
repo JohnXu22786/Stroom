@@ -1,0 +1,79 @@
+name: Mermaid Android asset controls
+on:
+  push:
+    branches: ['test/mermaid-assets-ab']
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d3b6aecb3e3599822494b1a4bace34faeadd91cf
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.8
+          cache: true
+      - name: Configure Maven Central mirror for diagnostic build
+        run: |
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/init.gradle <<'GRADLE'
+          beforeSettings { settings ->
+            settings.pluginManagement.repositories.maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
+            settings.pluginManagement.repositories.google()
+            settings.pluginManagement.repositories.gradlePluginPortal()
+            settings.dependencyResolutionManagement.repositories.maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
+          }
+          GRADLE
+      - name: Build isolated asset control application
+        run: |
+          flutter create --platforms=android --org com.example --project-name mermaid_asset_control /tmp/mermaid_asset_control
+          cp tool/qa/mermaid_asset_controls.dart /tmp/mermaid_asset_control/lib/main.dart
+          cd /tmp/mermaid_asset_control
+          flutter build apk --debug --target-platform android-x64
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          mkdir -p "$RUNNER_TEMP/mermaid-evidence"
+      - name: Exercise production Mermaid widget
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            set -euo pipefail
+            adb shell getprop ro.build.fingerprint > "$RUNNER_TEMP/mermaid-evidence/device.txt"
+            adb shell dumpsys webviewupdate >> "$RUNNER_TEMP/mermaid-evidence/device.txt"
+            adb install /tmp/mermaid_asset_control/build/app/outputs/flutter-apk/app-debug.apk
+            for condition in online offline; do
+              if [ "$condition" = offline ]; then adb shell svc wifi disable; adb shell svc data disable; else adb shell svc wifi enable; adb shell svc data enable; fi
+              sleep 5
+              adb shell dumpsys connectivity > "$RUNNER_TEMP/mermaid-evidence/$condition-connectivity.txt"
+              for run in 1 2 3; do
+                adb shell am force-stop com.example.mermaid_asset_control
+                adb shell pm clear com.example.mermaid_asset_control >/dev/null
+                adb logcat -c
+                adb shell monkey -p com.example.mermaid_asset_control 1 >/dev/null
+                sleep 15
+                adb logcat -d -v threadtime > "$RUNNER_TEMP/mermaid-evidence/$condition-$run.log"
+                adb exec-out screencap -p > "$RUNNER_TEMP/mermaid-evidence/$condition-$run.png"
+                grep -E 'CONTROL_815|CONTROL_966|CONTROLS_PASS' "$RUNNER_TEMP/mermaid-evidence/$condition-$run.log"
+                grep -q CONTROLS_PASS "$RUNNER_TEMP/mermaid-evidence/$condition-$run.log"
+              done
+            done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mermaid-android-diagnostic
+          path: ${{ runner.temp }}/mermaid-evidence
