@@ -12,4 +12,7 @@ sleep 45
 adb exec-out screencap -p > "$out/start.png"
 adb shell uiautomator dump /sdcard/window.xml
 adb pull /sdcard/window.xml "$out/start.xml"
+echo XML_START; cat "$out/start.xml"; echo XML_END
+echo PNG_START; base64 -w0 "$out/start.png"; echo; echo PNG_END
+echo WEBVIEW_START; cat "$out/webview.txt"; echo WEBVIEW_END
 adb logcat -d -v threadtime > "$out/start.log"
