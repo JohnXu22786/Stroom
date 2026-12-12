@@ -1804,7 +1804,7 @@
   "mermaidEmptyPlaceholder": "No Mermaid code to render",
   "mathClose": "Close",
   "mermaidLoadTimeout": "Mermaid loading timed out. Check your network and try again.",
-  "mermaidCdnLoadFailed": "Could not reach cdn.jsdelivr.net to load Mermaid.",
+  "mermaidCdnLoadFailed": "Could not load Mermaid. Check your network connection and try again.",
   "mermaidLoadingDiagram": "Loading diagram…",
   "mermaidEngineInitFailed": "Could not initialize the diagram renderer. Try again.",
   "mermaidPageTimeout": "Page load timed out. Try again.",

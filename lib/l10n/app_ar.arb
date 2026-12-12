@@ -1806,7 +1806,7 @@
   "mermaidEmptyPlaceholder": "لا توجد شيفرة Mermaid لعرضها",
   "mathClose": "إغلاق",
   "mermaidLoadTimeout": "انتهت مهلة تحميل Mermaid. تحقّق من اتصال الشبكة ثم أعد المحاولة.",
-  "mermaidCdnLoadFailed": "تعذّر الوصول إلى cdn.jsdelivr.net لتحميل Mermaid.",
+  "mermaidCdnLoadFailed": "تعذر تحميل Mermaid. تحقق من اتصال الإنترنت وحاول مرة أخرى.",
   "mermaidLoadingDiagram": "جارٍ تحميل المخطط…",
   "mermaidEngineInitFailed": "تعذّر تهيئة عارض المخططات. أعد المحاولة.",
   "mermaidPageTimeout": "انتهت مهلة تحميل الصفحة. أعد المحاولة.",

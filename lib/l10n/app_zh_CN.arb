@@ -1804,7 +1804,7 @@
   "mermaidEmptyPlaceholder": "没有可渲染的 Mermaid 代码",
   "mathClose": "关闭",
   "mermaidLoadTimeout": "Mermaid 加载超时：请检查网络连接后重试",
-  "mermaidCdnLoadFailed": "Mermaid 加载失败：无法访问 cdn.jsdelivr.net",
+  "mermaidCdnLoadFailed": "Mermaid 加载失败，请检查网络连接后重试",
   "mermaidLoadingDiagram": "图表加载中...",
   "mermaidEngineInitFailed": "图表渲染引擎初始化失败，请重试",
   "mermaidPageTimeout": "页面加载超时，请重试",
