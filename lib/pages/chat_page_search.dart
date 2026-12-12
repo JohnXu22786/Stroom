@@ -106,6 +106,35 @@ class _ChatPageSearchFieldState extends State<_ChatPageSearchField> {
 // ignore_for_file: invalid_use_of_protected_member
 
 extension _ChatPageSearchExt on _ChatPageState {
+  void _includeSelectedGlobalSearchTarget(
+    List<SearchMatch> matches,
+    List<ChatMessage> messages,
+    String query,
+  ) {
+    final messageId = _globalSearchTargetMessageId;
+    if (_globalSearchTargetQuery != query || messageId == null) return;
+    final selectedMatchIndex = matches.indexWhere(
+      (match) => match.messageId == messageId,
+    );
+    if (selectedMatchIndex >= 0) {
+      if (selectedMatchIndex > 0) {
+        matches.insert(0, matches.removeAt(selectedMatchIndex));
+      }
+      return;
+    }
+
+    final target = messages
+        .where((message) => message.id == messageId)
+        .firstOrNull;
+    if (target == null) return;
+    final offsets = caseInsensitiveMatchOffsets(target.content, query);
+    if (offsets.isEmpty) return;
+    matches.insert(
+      0,
+      SearchMatch(messageId, offsets.first.$1, offsets.first.$2),
+    );
+  }
+
   void _performSearch(String query) {
     _invalidateCurrentSearch();
     final generation = _searchGeneration;
@@ -121,6 +150,7 @@ extension _ChatPageSearchExt on _ChatPageState {
       final matches = query.isEmpty
           ? const <SearchMatch>[]
           : _findCurrentSearchMatches(_history, query);
+      _includeSelectedGlobalSearchTarget(matches, _history, query);
       setState(() {
         _searchQuery = query;
         _searchMatches
@@ -251,6 +281,7 @@ extension _ChatPageSearchExt on _ChatPageState {
     if (!_isCurrentSearch(query, conversationId, generation)) return;
 
     final matches = _findCurrentSearchMatches(messages, query);
+    _includeSelectedGlobalSearchTarget(matches, messages, query);
     setState(() {
       _searchMatches
         ..clear()
@@ -524,6 +555,8 @@ extension _ChatPageSearchExt on _ChatPageState {
   void _closeSearch() {
     _invalidateCurrentSearch();
     _searchHistoryConversationId = null;
+    _globalSearchTargetMessageId = null;
+    _globalSearchTargetQuery = null;
     _liveMarkdownSearchPreviews.clear();
     setState(() {
       _isSearching = false;
@@ -577,6 +610,7 @@ extension _ChatPageSearchExt on _ChatPageState {
           if (!mounted || result == null) return;
           final conversationId = result['conversationId'] as String?;
           final query = result['query'] as String?;
+          final messageId = result['messageId'] as String?;
           if (conversationId == null || query == null || query.isEmpty) return;
 
           // Step 1: Save current conversation's messages first (before switching)
@@ -627,7 +661,10 @@ extension _ChatPageSearchExt on _ChatPageState {
           // safety in case the listener doesn't fire as expected.
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
+            _globalSearchTargetMessageId = messageId;
+            _globalSearchTargetQuery = query;
             setState(() {
+              _searchMode = SearchMode.current;
               _searchTextController.text = query;
               _isSearching = true;
             });
