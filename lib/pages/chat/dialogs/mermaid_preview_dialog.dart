@@ -151,9 +151,8 @@ class _MermaidPreviewDialogContentState
           '[MermaidPreviewDialog] web navigation did not settle '
           'within 3s',
         );
-        _timedOutSourceCleanup = _pendingWebSourceKey == null
-            ? null
-            : _cleanupPendingWebSource();
+        _timedOutSourceCleanup =
+            _pendingWebSourceKey == null ? null : _cleanupPendingWebSource();
         setState(() {
           _isLoading = false;
           _hasError = true;
@@ -266,8 +265,7 @@ class _MermaidPreviewDialogContentState
     _clearPendingWebSource(sourceKey);
     try {
       final result = await controller.evaluateJavascript(
-        source:
-            '(() => { '
+        source: '(() => { '
             'const key = ${jsonEncode(sourceKey)}; '
             'const wasPending = window.sessionStorage.getItem(key) !== null; '
             'window.sessionStorage.removeItem(key); '
@@ -429,8 +427,7 @@ class _MermaidPreviewDialogContentState
     });
   }
 
-  String get _emptyPlaceholderHtml =>
-      '''
+  String get _emptyPlaceholderHtml => '''
 <html>
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -468,7 +465,7 @@ class _MermaidPreviewDialogContentState
     final isEmptyCode = widget.mermaidCode.trim().isEmpty;
     final showControls =
         (!_isLoading || widget.showControlsBeforeWebViewReadyForTesting) &&
-        !_hasError;
+            !_hasError;
     final showWebControls = kIsWeb && (showControls || _hasError);
     final showFlutterClose = !showControls && !showWebControls;
 
@@ -486,157 +483,157 @@ class _MermaidPreviewDialogContentState
           clipBehavior: Clip.hardEdge,
           children: [
             // Full-screen WebView; the page fetches the pinned library.
-              InAppWebView(
-                key: currentWebViewKey,
-                initialSettings: InAppWebViewSettings(
-                  javaScriptEnabled: true,
-                  transparentBackground: true,
-                ),
-                // Non-empty web diagrams load through the bundled asset
-                // template (same origin) — a data: URL cannot carry
-                // mermaid.js (Chromium truncates data: URLs at ~1MB) nor
-                // reach same-origin assets. Empty previews use the static
-                // placeholder HTML directly.
-                initialData: kIsWeb
-                    ? (isEmptyCode
-                          ? InAppWebViewInitialData(
-                              data: _emptyPlaceholderHtml,
-                              mimeType: 'text/html',
-                              encoding: 'utf8',
-                            )
-                          : null)
-                    : InAppWebViewInitialData(
-                        data: _buildHtml(),
-                        mimeType: 'text/html',
-                        encoding: 'utf8',
-                      ),
-                onWebViewCreated: (ctrl) {
-                  if (currentWebViewKey != _webViewKey) return;
+            InAppWebView(
+              key: currentWebViewKey,
+              initialSettings: InAppWebViewSettings(
+                javaScriptEnabled: true,
+                transparentBackground: true,
+              ),
+              // Non-empty web diagrams load through the bundled asset
+              // template (same origin) — a data: URL cannot carry
+              // mermaid.js (Chromium truncates data: URLs at ~1MB) nor
+              // reach same-origin assets. Empty previews use the static
+              // placeholder HTML directly.
+              initialData: kIsWeb
+                  ? (isEmptyCode
+                      ? InAppWebViewInitialData(
+                          data: _emptyPlaceholderHtml,
+                          mimeType: 'text/html',
+                          encoding: 'utf8',
+                        )
+                      : null)
+                  : InAppWebViewInitialData(
+                      data: _buildHtml(),
+                      mimeType: 'text/html',
+                      encoding: 'utf8',
+                    ),
+              onWebViewCreated: (ctrl) {
+                if (currentWebViewKey != _webViewKey) return;
+                _readyFallbackTimer?.cancel();
+                final hadError = _hasError;
+                _webViewController = ctrl;
+                _canApplyZoomDeltasAfterFit = false;
+                _zoomReadinessRetryTimer?.cancel();
+                _zoomReadinessRetryTimer = null;
+                if (hadError && mounted) {
+                  setState(() {
+                    _hasError = false;
+                    _errorMessage = null;
+                    _isLoading = !kIsWeb;
+                    _webNavigationTimedOut = false;
+                  });
+                }
+                if (_pendingZoomDeltas.isNotEmpty) {
+                  unawaited(_checkZoomReadiness());
+                }
+                // Give a created WebView its own navigation deadline,
+                // separate from the deadline for platform creation.
+                _armReadyFallback();
+                // On web the iframe manages its loading state; the fallback
+                // reports an error only if navigation never settles.
+                if (kIsWeb) {
+                  _isLoading = false;
+                  if (!isEmptyCode) _loadCode();
+                }
+                // Register the JS→Flutter message bridge. The web platform
+                // of flutter_inappwebview does not implement
+                // addJavaScriptHandler (UnimplementedError); the diagram
+                // still renders with the template's JS gesture fallbacks,
+                // so guard the registration to keep the WebView working.
+                try {
+                  ctrl.addJavaScriptHandler(
+                    handlerName: 'onMermaidError',
+                    callback: (args) {
+                      if (mounted && currentWebViewKey == _webViewKey) {
+                        setState(() {
+                          _hasError = true;
+                          _errorMessage =
+                              args.isEmpty ? null : args.first.toString();
+                          _webNavigationTimedOut = false;
+                        });
+                      }
+                    },
+                  );
+                  ctrl.addJavaScriptHandler(
+                    handlerName: 'onTransformChanged',
+                    callback: (args) {
+                      // Mirrors the JS-side zoom level (the dialog does
+                      // not track pan; zoom buttons anchor in JS). No
+                      // setState: _zoomLevel is not read in build() and
+                      // the WebView reflects the transform visually.
+                      if (mounted &&
+                          currentWebViewKey == _webViewKey &&
+                          args.isNotEmpty) {
+                        _zoomLevel = double.tryParse(args[0].toString()) ?? 1.0;
+                      }
+                    },
+                  );
+                } catch (e) {
+                  debugPrint(
+                    '[MermaidPreviewDialog] JS handler bridge unavailable: $e',
+                  );
+                }
+              },
+              onLoadStop: (ctrl, url) {
+                if (currentWebViewKey != _webViewKey) return;
+                final sourceKey = Uri.tryParse(url?.toString() ?? '')
+                    ?.queryParameters['sourceKey'];
+                if (sourceKey != null) {
+                  _clearPendingWebSource(sourceKey);
+                }
+                void finishLoadStop(bool sourceWasAbandoned) {
+                  if (!mounted) return;
                   _readyFallbackTimer?.cancel();
-                  final hadError = _hasError;
-                  _webViewController = ctrl;
-                  _canApplyZoomDeltasAfterFit = false;
                   _zoomReadinessRetryTimer?.cancel();
                   _zoomReadinessRetryTimer = null;
-                  if (hadError && mounted) {
-                    setState(() {
+                  _canApplyZoomDeltasAfterFit = true;
+                  unawaited(_flushPendingZoomDeltas(ctrl));
+                  setState(() {
+                    _isLoading = false;
+                    if (kIsWeb &&
+                        _webNavigationTimedOut &&
+                        !sourceWasAbandoned) {
                       _hasError = false;
                       _errorMessage = null;
-                      _isLoading = !kIsWeb;
                       _webNavigationTimedOut = false;
-                    });
-                  }
-                  if (_pendingZoomDeltas.isNotEmpty) {
-                    unawaited(_checkZoomReadiness());
-                  }
-                  // Give a created WebView its own navigation deadline,
-                  // separate from the deadline for platform creation.
-                  _armReadyFallback();
-                  // On web the iframe manages its loading state; the fallback
-                  // reports an error only if navigation never settles.
-                  if (kIsWeb) {
-                    _isLoading = false;
-                    if (!isEmptyCode) _loadCode();
-                  }
-                  // Register the JS→Flutter message bridge. The web platform
-                  // of flutter_inappwebview does not implement
-                  // addJavaScriptHandler (UnimplementedError); the diagram
-                  // still renders with the template's JS gesture fallbacks,
-                  // so guard the registration to keep the WebView working.
-                  try {
-                    ctrl.addJavaScriptHandler(
-                      handlerName: 'onMermaidError',
-                      callback: (args) {
-                        if (mounted && currentWebViewKey == _webViewKey) {
-                          setState(() {
-                            _hasError = true;
-                            _errorMessage = args.isEmpty ? null : args.first.toString();
-                            _webNavigationTimedOut = false;
-                          });
-                        }
-                      },
-                    );
-                    ctrl.addJavaScriptHandler(
-                      handlerName: 'onTransformChanged',
-                      callback: (args) {
-                        // Mirrors the JS-side zoom level (the dialog does
-                        // not track pan; zoom buttons anchor in JS). No
-                        // setState: _zoomLevel is not read in build() and
-                        // the WebView reflects the transform visually.
-                        if (mounted &&
-                            currentWebViewKey == _webViewKey &&
-                            args.isNotEmpty) {
-                          _zoomLevel =
-                              double.tryParse(args[0].toString()) ?? 1.0;
-                        }
-                      },
-                    );
-                  } catch (e) {
-                    debugPrint(
-                      '[MermaidPreviewDialog] JS handler bridge unavailable: $e',
-                    );
-                  }
-                },
-                onLoadStop: (ctrl, url) {
-                  if (currentWebViewKey != _webViewKey) return;
-                  final sourceKey = Uri.tryParse(url?.toString() ?? '')
-                      ?.queryParameters['sourceKey'];
-                  if (sourceKey != null) {
-                    _clearPendingWebSource(sourceKey);
-                  }
-                  void finishLoadStop(bool sourceWasAbandoned) {
-                    if (!mounted) return;
-                    _readyFallbackTimer?.cancel();
-                    _zoomReadinessRetryTimer?.cancel();
-                    _zoomReadinessRetryTimer = null;
-                    _canApplyZoomDeltasAfterFit = true;
-                    unawaited(_flushPendingZoomDeltas(ctrl));
-                    setState(() {
-                      _isLoading = false;
-                      if (kIsWeb &&
-                          _webNavigationTimedOut &&
-                          !sourceWasAbandoned) {
-                        _hasError = false;
-                        _errorMessage = null;
-                        _webNavigationTimedOut = false;
-                      }
-                      if (sourceWasAbandoned) {
-                        _hasError = true;
-                      }
-                    });
-                  }
-
-                  final sourceCleanup = _timedOutSourceCleanup;
-                  if (sourceCleanup == null) {
-                    finishLoadStop(false);
-                  } else {
-                    unawaited(sourceCleanup.then<void>(finishLoadStop));
-                  }
-                },
-                onReceivedError: (controller, request, error) {
-                  if (currentWebViewKey != _webViewKey) return;
-                  if (request.isForMainFrame == false) return;
-                  if (kIsWeb) {
-                    final sourceKey = Uri.tryParse(request.url.toString())
-                        ?.queryParameters['sourceKey'];
-                    if (sourceKey != null &&
-                        sourceKey == _pendingWebSourceKey &&
-                        controller == _pendingWebSourceController) {
-                      _cleanupPendingWebSourceWithoutWaiting();
                     }
-                  }
-                  _readyFallbackTimer?.cancel();
-                  _zoomReadinessRetryTimer?.cancel();
-                  _zoomReadinessRetryTimer = null;
-                  if (mounted) {
-                    setState(() {
-                      _isLoading = false;
+                    if (sourceWasAbandoned) {
                       _hasError = true;
-                      _webNavigationTimedOut = false;
-                    });
+                    }
+                  });
+                }
+
+                final sourceCleanup = _timedOutSourceCleanup;
+                if (sourceCleanup == null) {
+                  finishLoadStop(false);
+                } else {
+                  unawaited(sourceCleanup.then<void>(finishLoadStop));
+                }
+              },
+              onReceivedError: (controller, request, error) {
+                if (currentWebViewKey != _webViewKey) return;
+                if (request.isForMainFrame == false) return;
+                if (kIsWeb) {
+                  final sourceKey = Uri.tryParse(request.url.toString())
+                      ?.queryParameters['sourceKey'];
+                  if (sourceKey != null &&
+                      sourceKey == _pendingWebSourceKey &&
+                      controller == _pendingWebSourceController) {
+                    _cleanupPendingWebSourceWithoutWaiting();
                   }
-                },
-              ),
+                }
+                _readyFallbackTimer?.cancel();
+                _zoomReadinessRetryTimer?.cancel();
+                _zoomReadinessRetryTimer = null;
+                if (mounted) {
+                  setState(() {
+                    _isLoading = false;
+                    _hasError = true;
+                    _webNavigationTimedOut = false;
+                  });
+                }
+              },
+            ),
 
             // Loading overlay
             if (_isLoading)
@@ -671,17 +668,22 @@ class _MermaidPreviewDialogContentState
                 child: Container(
                   color: cs.surface,
                   child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.error_outline, size: 48, color: cs.error),
-                        const SizedBox(height: 12),
-                        Text(
-                          _errorMessage ?? AppLocalizations.of(context)!.chatPreviewLoadFailed,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 16, color: cs.onSurface),
-                        ),
-                      ],
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.error_outline, size: 48, color: cs.error),
+                          const SizedBox(height: 12),
+                          Text(
+                            _errorMessage ??
+                                AppLocalizations.of(context)!
+                                    .chatPreviewLoadFailed,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 16, color: cs.onSurface),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -806,8 +808,8 @@ class _MermaidPreviewDialogContentState
                         ),
                         child: IconButton(
                           icon: const Icon(Icons.close, size: 24),
-                          tooltip: AppLocalizations.of(context)!
-                              .chatPreviewClose,
+                          tooltip:
+                              AppLocalizations.of(context)!.chatPreviewClose,
                           color: cs.onSurface,
                           onPressed: () => Navigator.pop(context),
                         ),

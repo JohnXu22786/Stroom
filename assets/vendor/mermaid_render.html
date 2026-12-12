@@ -54,6 +54,9 @@
       background: #fdf0ef;
       font-family: monospace;
       white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      max-height: calc(100% - 32px);
+      overflow: auto;
     }
   </style>
 </head>
@@ -597,6 +600,7 @@
       script.src = url;
       script.integrity = 'sha384-FXx1gSxYlEEAPc5VX4N06NxRCvdXvcgin91FfznWee55F3UmKpdyKhXkK5QNznf9';
       script.crossOrigin = 'anonymous';
+      script.referrerPolicy = 'no-referrer';
       document.head.appendChild(script);
     }
 

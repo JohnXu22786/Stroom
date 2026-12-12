@@ -2,6 +2,7 @@
 set -euo pipefail
 adb install build/app/outputs/flutter-apk/app-release.apk
 adb shell dumpsys webviewupdate | head -25 || true
+coords=''
 for network in offline online; do
   if [ "$network" = offline ]; then adb shell cmd connectivity airplane-mode enable; adb shell svc wifi disable; adb shell svc data disable; else adb shell cmd connectivity airplane-mode disable; adb shell svc wifi enable; adb shell svc data enable; fi
   sleep 15
@@ -23,9 +24,10 @@ for network in offline online; do
       grep -E 'CONTROL_RENDER_|CONTROL_ERROR_|FATAL EXCEPTION' "$RUNNER_TEMP/evidence/$name.log" || true
       if [ "$network" = online ]; then grep -q CONTROL_RENDER_OK "$RUNNER_TEMP/evidence/$name.log"; else grep -q 'CONTROL_ERROR_.*network' "$RUNNER_TEMP/evidence/$name.log"; fi
       if [ "$diagram" -lt "$types" ]; then
-        adb shell uiautomator dump /sdcard/stroom-ui.xml >/dev/null
-        adb exec-out cat /sdcard/stroom-ui.xml > "$RUNNER_TEMP/evidence/$name.xml"
-        coords=$(python3 - "$RUNNER_TEMP/evidence/$name.xml" <<'PY'
+        if [ -z "$coords" ]; then
+          adb shell uiautomator dump /sdcard/stroom-ui.xml >/dev/null
+          adb exec-out cat /sdcard/stroom-ui.xml > "$RUNNER_TEMP/evidence/$name.xml"
+          coords=$(python3 - "$RUNNER_TEMP/evidence/$name.xml" <<'PY'
 import re,sys,xml.etree.ElementTree as ET
 root=ET.parse(sys.argv[1]).getroot()
 for node in root.iter():
@@ -36,6 +38,7 @@ for node in root.iter():
 else: raise SystemExit('NEXT_DIAGRAM button not found')
 PY
 )
+        fi
         adb logcat -c
         adb shell input tap $coords
       fi
