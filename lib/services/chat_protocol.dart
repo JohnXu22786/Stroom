@@ -865,7 +865,9 @@ Future<TextAttachmentReadOutcome> readPreloadedTextAttachmentContent(
       maxBytes: maxBytes,
     );
     return TextAttachmentReadOutcome(
-      content == null ? AttachmentReadStatus.unreadable : AttachmentReadStatus.ok,
+      content == null
+          ? AttachmentReadStatus.unreadable
+          : AttachmentReadStatus.ok,
       content,
     );
   } on AttachmentTooLargeException {
@@ -997,7 +999,9 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
         continue;
       }
       textAttachmentOutcomes[attachment] = TextAttachmentReadOutcome(
-        text == null ? AttachmentReadStatus.unreadable : AttachmentReadStatus.ok,
+        text == null
+            ? AttachmentReadStatus.unreadable
+            : AttachmentReadStatus.ok,
         text,
       );
       if (text != null) {
@@ -1031,6 +1035,10 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
         attachment,
         maxBytes: minNonNull(imageCompressThresholdBytes, imageLimit)!,
         maxAllowedBytes: imageLimit,
+        maxSourceBytes: minNonNull(
+          maxAttachmentSourceBytes,
+          imageLimit! + 2 * imageCompressThresholdBytes,
+        ),
       );
       imageOutcomes[attachment] = outcome;
       if (outcome.status == AttachmentReadStatus.ok && outcome.base64 != null) {

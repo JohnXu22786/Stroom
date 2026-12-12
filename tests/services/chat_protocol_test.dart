@@ -211,7 +211,8 @@ void main() {
       );
 
       expect(reads, 0);
-      expect(jsonEncode(request.messages), contains(unavailableAttachmentPlaceholder('old.jpg')));
+      expect(jsonEncode(request.messages),
+          contains(unavailableAttachmentPlaceholder('old.jpg')));
     });
 
     test('bounds historical image source reads to remaining inline budget',
@@ -254,7 +255,49 @@ void main() {
       );
 
       expect(requestedMaxBytes, lessThan(imageBytes));
-      expect(jsonEncode(request.messages), contains(unavailableAttachmentPlaceholder('old.jpg')));
+      expect(jsonEncode(request.messages),
+          contains(unavailableAttachmentPlaceholder('old.jpg')));
+    });
+
+    test('bounds current image source reads by remaining budget and headroom',
+        () async {
+      addTearDown(
+        () => AttachmentStorage.readFileBoundedOverrideForTesting = null,
+      );
+      int? requestedMaxBytes;
+      AttachmentStorage.readFileBoundedOverrideForTesting = (
+        storagePath, {
+        required maxBytes,
+      }) async {
+        requestedMaxBytes = maxBytes;
+        throw AttachmentTooLargeException(maxBytes!);
+      };
+
+      await expectLater(
+        OpenAIProtocol().buildRequest(
+          history: [
+            ChatMessage(
+              role: 'user',
+              content: 'x' * 600,
+              attachments: [
+                Attachment(
+                  fileName: 'large-current.jpg',
+                  mimeType: 'image/jpeg',
+                  fileType: 'image',
+                  hash: 'large-current-image',
+                  storagePath: '/unused/large-current.jpg',
+                  fileSize: 50 * 1024 * 1024,
+                ),
+              ],
+            ),
+          ],
+          maxRequestBodyBytes: 1000,
+          maxImageInputBytes: 500 * 1000 * 1000,
+        ),
+        throwsFormatException,
+      );
+
+      expect(requestedMaxBytes, lessThan(5 * 1024 * 1024));
     });
 
     test('Anthropic reuses preloaded PDF bytes instead of reading twice',
