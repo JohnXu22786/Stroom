@@ -10,6 +10,9 @@ for fix, before, after in [('854','f79eaace','dacc660f'),('942','d31f8769','33e6
   if fix=='854':
    inject="                  debugPrint('EXPERIMENT_SUPPRESS_CREATION');\n                  if (DateTime.now().millisecondsSinceEpoch > 0) return;\n"
    s=s.replace(trigger,trigger+inject)
+   loadstop='                onLoadStop: (ctrl, url) {\n'
+   assert s.count(loadstop)==1
+   s=s.replace(loadstop,loadstop+"                  debugPrint('EXPERIMENT_SUPPRESS_LOAD_STOP');\n                  if (DateTime.now().millisecondsSinceEpoch > 0) return;\n")
   else:
    marker='                onReceivedError: (controller, request, error) {\n'
    assert s.count(marker)==1
