@@ -70,11 +70,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/evidence"
           adb shell getprop ro.build.fingerprint > "$RUNNER_TEMP/evidence/device.txt"
           adb shell dumpsys webviewupdate >> "$RUNNER_TEMP/evidence/device.txt"
+          cat "$RUNNER_TEMP/evidence/device.txt"
           adb install build/app/outputs/flutter-apk/app-release.apk
           for condition in online offline; do
             if [ "$condition" = offline ]; then adb shell svc wifi disable; adb shell svc data disable; else adb shell svc wifi enable; adb shell svc data enable; fi
             sleep 5
             adb shell dumpsys connectivity > "$RUNNER_TEMP/evidence/$condition-connectivity.txt"
+            echo "NETWORK_CONDITION=$condition"
+            grep 'Active default network' "$RUNNER_TEMP/evidence/$condition-connectivity.txt" || true
             for variant in before after; do
               for run in 1 2 3; do
                 adb shell am force-stop com.johntsui.stroom
