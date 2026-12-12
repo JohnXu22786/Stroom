@@ -518,6 +518,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
   /// delay is still pending) must not clear the flag of a load that started
   /// in the new conversation.
   int _loadMoreGeneration = 0;
+  Completer<void>? _loadMoreCompleter;
 
   /// Minimum display duration of the top load-more indicator. The spinner
   /// must stay up for at least this long even when the page loads

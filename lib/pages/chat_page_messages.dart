@@ -121,7 +121,10 @@ extension _ChatPageMessagesExt on _ChatPageState {
   /// chat controller. Called by [ChatAnimatedList.onEndReached] when the user
   /// scrolls near the top of the message list.
   Future<void> _loadMoreMessages({bool skipMinDisplayDelay = false}) async {
-    if (_isLoadingMore) return;
+    if (_isLoadingMore) {
+      await _loadMoreCompleter?.future;
+      return;
+    }
     if (!_hasMoreMessages) {
       // 顶部没有更早的历史消息：提示"没有更多内容了"。
       _markNoMoreMessagesReached();
@@ -134,6 +137,8 @@ extension _ChatPageMessagesExt on _ChatPageState {
         _loadedUpToIndex == 0 &&
         conversationId != null &&
         conversationsNotifier.hasEarlierRepositoryMessages(conversationId);
+    final loadCompleter = Completer<void>();
+    _loadMoreCompleter = loadCompleter;
     _isLoadingMore = true;
     if (mounted) setState(() {});
     // 记录加载起点：即使数据瞬间就绪，加载指示器也要至少显示 0.5 秒，
@@ -268,6 +273,10 @@ extension _ChatPageMessagesExt on _ChatPageState {
         _isLoadingMore = false;
         if (mounted) setState(() {});
       }
+      if (identical(_loadMoreCompleter, loadCompleter)) {
+        _loadMoreCompleter = null;
+      }
+      if (!loadCompleter.isCompleted) loadCompleter.complete();
     }
   }
 

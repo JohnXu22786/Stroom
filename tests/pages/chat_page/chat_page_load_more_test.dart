@@ -1902,6 +1902,87 @@ void main() {
       },
     );
 
+    testWidgets('retry waits for an in-flight older repository page', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'active_conversation_id': 'retry-in-flight-page',
+      });
+      tester.view.physicalSize = const Size(800, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repository = _DeferredConversationPageMemoryRepository()
+        ..deferredOldConversationId = 'retry-in-flight-page'
+        ..deferOldConversationPage = true;
+      final messages = [
+        for (var index = 0; index < 45; index++)
+          StroomMessage(
+            id: 'r$index',
+            role: index == 25 ? 'assistant' : 'user',
+            sequence: index,
+            createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
+            content: [StroomContentPart.text('Message $index content')],
+          ),
+      ];
+      await repository.initialize();
+      await repository.importConversation(
+        StroomConversation(
+          id: 'retry-in-flight-page',
+          title: 'Retry with an in-flight page',
+          messages: messages,
+        ),
+      );
+      addTearDown(repository.close);
+      final manager = _CompletingStreamManager();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            conversationRepositoryProvider.overrideWithValue(repository),
+            chatStreamManagerProvider.overrideWith((ref) => manager),
+            activeConversationIdProvider.overrideWith(
+              (ref) => 'retry-in-flight-page',
+            ),
+            providerEntriesProvider.overrideWith((ref) {
+              return ProviderEntriesNotifier();
+            }),
+          ],
+          child: const MaterialApp(
+            locale: Locale('zh', 'CN'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: ChatPage(),
+          ),
+        ),
+      );
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      await dragToTop(tester);
+      await repository.oldPageStarted.future;
+      expect(find.byKey(loadMoreIndicatorKey), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.refresh));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('确定'));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(manager.receivedHistories, isEmpty);
+
+      repository.deferOldConversationPage = false;
+      repository.pendingOldPage.complete(messages.sublist(5, 25));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      expect(manager.receivedHistories, hasLength(1));
+      expect(manager.receivedHistories.single.first.id, 'r0');
+      expect(manager.receivedHistories.single, hasLength(25));
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets('retry stops if the active conversation changes during load', (
       tester,
     ) async {
