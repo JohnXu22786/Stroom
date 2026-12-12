@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,32 +10,39 @@ import 'package:stroom/providers/locale_provider.dart';
 import 'package:stroom/providers/update_provider.dart';
 import 'package:stroom/providers/theme_provider.dart';
 
+var _updateApiRequestCount = 0;
+
 /// Creates a mock [Dio] that returns the given [jsonResponse] wrapped in
 /// a list (matching the [/releases] array response from the unified endpoint).
 Dio _createMockDio(String jsonResponse, {int statusCode = 200}) {
   final dio = Dio(BaseOptions());
-  dio.interceptors.add(InterceptorsWrapper(
-    onRequest: (options, handler) {
-      handler.resolve(
-        Response(
-          requestOptions: options,
-          statusCode: statusCode,
-          data: statusCode == 200
-              ? jsonDecode('[$jsonResponse]') as List<dynamic>
-              : jsonResponse,
-        ),
-      );
-    },
-  ));
+  dio.interceptors.add(
+    InterceptorsWrapper(
+      onRequest: (options, handler) {
+        _updateApiRequestCount++;
+        handler.resolve(
+          Response(
+            requestOptions: options,
+            statusCode: statusCode,
+            data: statusCode == 200
+                ? jsonDecode('[$jsonResponse]') as List<dynamic>
+                : jsonResponse,
+          ),
+        );
+      },
+    ),
+  );
   return dio;
 }
 
 /// Build a GitHub releases API response for the given tag.
-String _githubRelease(String tagName,
-    {String body = '',
-    String? htmlUrl,
-    List<Map<String, String>>? assets,
-    String publishedAt = '2024-01-15T10:00:00Z'}) {
+String _githubRelease(
+  String tagName, {
+  String body = '',
+  String? htmlUrl,
+  List<Map<String, String>>? assets,
+  String publishedAt = '2024-01-15T10:00:00Z',
+}) {
   htmlUrl ??= 'https://github.com/JohnXu22786/Stroom/releases/tag/$tagName';
   final assetsJson = assets != null
       ? ',\n  "assets": [${assets.map((a) => '{\n      "name": "${a['name']}",\n      "browser_download_url": "${a['browser_download_url']}"\n    }').join(',\n    ')}]'
@@ -56,27 +64,27 @@ List<Map<String, String>> _allPlatformAssets(String tagName) {
     {
       'name': 'stroom-android-release-v$version.apk',
       'browser_download_url':
-          'https://github.com/JohnXu22786/Stroom/releases/download/$tagName/stroom-android-release-v$version.apk'
+          'https://github.com/JohnXu22786/Stroom/releases/download/$tagName/stroom-android-release-v$version.apk',
     },
     {
       'name': 'stroom-windows-x64-installer-v$version.exe',
       'browser_download_url':
-          'https://github.com/JohnXu22786/Stroom/releases/download/$tagName/stroom-windows-x64-installer-v$version.exe'
+          'https://github.com/JohnXu22786/Stroom/releases/download/$tagName/stroom-windows-x64-installer-v$version.exe',
     },
     {
       'name': 'stroom-macos-arm64-release-v$version.zip',
       'browser_download_url':
-          'https://github.com/JohnXu22786/Stroom/releases/download/$tagName/stroom-macos-arm64-release-v$version.zip'
+          'https://github.com/JohnXu22786/Stroom/releases/download/$tagName/stroom-macos-arm64-release-v$version.zip',
     },
     {
       'name': 'stroom-linux-x64-release-v$version.zip',
       'browser_download_url':
-          'https://github.com/JohnXu22786/Stroom/releases/download/$tagName/stroom-linux-x64-release-v$version.zip'
+          'https://github.com/JohnXu22786/Stroom/releases/download/$tagName/stroom-linux-x64-release-v$version.zip',
     },
     {
       'name': 'stroom-web-release-v$version.zip',
       'browser_download_url':
-          'https://github.com/JohnXu22786/Stroom/releases/download/$tagName/stroom-web-release-v$version.zip'
+          'https://github.com/JohnXu22786/Stroom/releases/download/$tagName/stroom-web-release-v$version.zip',
     },
   ];
 }
@@ -105,10 +113,12 @@ Widget _buildTestApp({Dio? dio}) {
 /// so migration is skipped, allowing the test to focus on update check behavior.
 ///
 /// [extraPrefs] allows setting additional SharedPreferences keys.
-Future<void> _pumpThroughStartup(WidgetTester tester,
-    {required Dio dio,
-    int dataFormatVersion = 2,
-    Map<String, Object>? extraPrefs}) async {
+Future<void> _pumpThroughStartup(
+  WidgetTester tester, {
+  required Dio dio,
+  int dataFormatVersion = 2,
+  Map<String, Object>? extraPrefs,
+}) async {
   final prefs = <String, Object>{
     'data_format_version': dataFormatVersion,
     localePreferenceKey: 'zh_CN',
@@ -131,14 +141,32 @@ Future<void> _pumpThroughStartup(WidgetTester tester,
     await tester.pump();
     localeLoaded =
         tester.widget<MaterialApp>(find.byType(MaterialApp)).locale ==
-            expectedLocale;
+        expectedLocale;
   }
   expect(localeLoaded, isTrue, reason: 'saved app locale should load');
 
   startupReadyNotifier.value = true;
   await tester.pump();
-  // Process post-frame callback → _performStartupChecks starts
-  await tester.pump(const Duration(milliseconds: 100));
+  // Wait for the startup update request to complete instead of assuming a
+  // fixed delay is enough. The test Dio runs through the same async startup
+  // path as the app, and disposing the provider while it is still loading
+  // can otherwise make later tests fail nondeterministically.
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(Application)),
+  );
+  final updateNotifier = container.read(updateProvider.notifier);
+  final requestCountBeforeStartup = _updateApiRequestCount;
+  var checkFinished = false;
+  for (var i = 0; i < 100 && !checkFinished; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 25)),
+    );
+    await tester.pump(const Duration(milliseconds: 25));
+    checkFinished =
+        _updateApiRequestCount > requestCountBeforeStartup &&
+        !updateNotifier.state.isChecking;
+  }
+  expect(checkFinished, isTrue, reason: 'startup update check should finish');
   await tester.pump();
 
   // Update dialog should appear if new version available
@@ -156,8 +184,9 @@ void main() {
   });
 
   group('Application - Startup Update Check', () {
-    testWidgets('post-update restart dialog follows the saved app locale',
-        (tester) async {
+    testWidgets('post-update restart dialog follows the saved app locale', (
+      tester,
+    ) async {
       addTearDown(() {
         setPendingRestartInMemory(false);
         startupReadyNotifier.value = false;
@@ -165,9 +194,11 @@ void main() {
 
       final dio = _createMockDio(_githubRelease('v0.2.13'));
 
-      await _pumpThroughStartup(tester, dio: dio, extraPrefs: {
-        localePreferenceKey: 'en_US',
-      });
+      await _pumpThroughStartup(
+        tester,
+        dio: dio,
+        extraPrefs: {localePreferenceKey: 'en_US'},
+      );
 
       // Set the installer marker after Application is mounted so an earlier
       // lifecycle notification cannot consume the warm-resume state.
@@ -207,56 +238,60 @@ void main() {
       expect(find.text('Restart Now'), findsOneWidget);
     });
 
-    testWidgets('shows update dialog on startup when new version available',
-        (tester) async {
+    testWidgets('shows update dialog on startup when new version available', (
+      tester,
+    ) async {
       final dio = _createMockDio(
-        _githubRelease('v0.2.14',
-            body: 'New features', assets: _allPlatformAssets('v0.2.14')),
+        _githubRelease(
+          'v0.5.6',
+          body: 'New features',
+          assets: _allPlatformAssets('v0.5.6'),
+        ),
       );
 
       await _pumpThroughStartup(tester, dio: dio);
 
       // The update dialog should appear
       expect(find.text('发现新版本'), findsOneWidget);
-      expect(find.text('最新版本: 0.2.14'), findsOneWidget);
+      expect(find.text('最新版本: 0.5.6'), findsOneWidget);
       expect(find.text('立即更新'), findsOneWidget);
       expect(find.text('跳过此版本'), findsOneWidget);
       expect(find.text('稍后提醒'), findsOneWidget);
     });
 
     testWidgets(
-        'shows no dialog on startup when current version matches latest',
-        (tester) async {
-      final dio = _createMockDio(
-        _githubRelease('v0.2.13'), // Same as the installed test version.
+      'shows no dialog on startup when current version matches latest',
+      (tester) async {
+        final dio = _createMockDio(
+          _githubRelease('v0.5.5'), // Same as the installed test version.
+        );
+
+        await _pumpThroughStartup(tester, dio: dio);
+
+        // No dialog should appear
+        expect(find.text('发现新版本'), findsNothing);
+      },
+    );
+
+    testWidgets('shows no dialog on startup when version was skipped', (
+      tester,
+    ) async {
+      final dio = _createMockDio(_githubRelease('v0.5.6'));
+
+      await _pumpThroughStartup(
+        tester,
+        dio: dio,
+        extraPrefs: {'update_skipped_version': '0.5.6'},
       );
-
-      await _pumpThroughStartup(tester, dio: dio);
-
-      // No dialog should appear
-      expect(find.text('发现新版本'), findsNothing);
-    });
-
-    testWidgets('shows no dialog on startup when version was skipped',
-        (tester) async {
-      final dio = _createMockDio(
-        _githubRelease('v0.2.14'),
-      );
-
-      await _pumpThroughStartup(tester, dio: dio, extraPrefs: {
-        'update_skipped_version': '0.2.14',
-      });
 
       // No dialog should appear (version was skipped)
       expect(find.text('发现新版本'), findsNothing);
     });
 
-    testWidgets('shows no dialog on startup when API call fails',
-        (tester) async {
-      final dio = _createMockDio(
-        _githubRelease('v0.2.14'),
-        statusCode: 500,
-      );
+    testWidgets('shows no dialog on startup when API call fails', (
+      tester,
+    ) async {
+      final dio = _createMockDio(_githubRelease('v0.5.6'), statusCode: 500);
 
       await _pumpThroughStartup(tester, dio: dio);
 

@@ -52,11 +52,8 @@ Widget _buildAsrSelectedDropdownText(
   );
 }
 
-Widget _buildProviderInputLabel(String label) => ConstrainedText(
-      label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    );
+Widget _buildProviderInputLabel(String label) =>
+    ConstrainedText(label, maxLines: 1, overflow: TextOverflow.ellipsis);
 
 Widget _buildResponsiveSettingsRow(
   BuildContext context, {
@@ -81,7 +78,10 @@ Widget _buildResponsiveSettingsRow(
         maxLines: 1,
       )..layout();
       const rowGap = 16.0;
-      final fitsSideBySide = constraints.hasBoundedWidth &&
+      final useDesktopRow = MediaQuery.sizeOf(context).width >= 800;
+      final fitsSideBySide =
+          useDesktopRow &&
+          constraints.hasBoundedWidth &&
           constraints.maxWidth >=
               labelPainter.width + rowGap + minimumControlWidth;
       if (!fitsSideBySide) {
@@ -90,10 +90,7 @@ Widget _buildResponsiveSettingsRow(
           children: [
             labelWidget,
             const SizedBox(height: 8),
-            SizedBox(
-              width: constraints.maxWidth,
-              child: controlBuilder(true),
-            ),
+            SizedBox(width: constraints.maxWidth, child: controlBuilder(true)),
           ],
         );
       }
@@ -103,9 +100,7 @@ Widget _buildResponsiveSettingsRow(
         children: [
           labelWidget,
           const SizedBox(width: rowGap),
-          Flexible(
-            child: controlBuilder(constraints.maxWidth < 1100),
-          ),
+          Flexible(child: controlBuilder(constraints.maxWidth < 1100)),
         ],
       );
     },
@@ -164,9 +159,11 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
   late final TextEditingController _seedController;
   final _maxTokensHintStates = MaterialStatesController();
   final _seedHintStates = MaterialStatesController();
-  final Map<ReasoningParam,
-          (MaterialStatesController, MaterialStatesController)>
-      _reasoningValueHintStates = {};
+  final Map<
+    ReasoningParam,
+    (MaterialStatesController, MaterialStatesController)
+  >
+  _reasoningValueHintStates = {};
   final Map<ReasoningParam, MaterialStatesController> _reasoningNameHintStates =
       {};
   final Map<ReasoningParam, MaterialStatesController> _reasoningJsonHintStates =
@@ -196,8 +193,8 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
 
   void _showMaxFileSizeError() {
     setState(() {
-      _maxFileSizeError =
-          AppLocalizations.of(context)!.providerMaxUploadSizePositive;
+      _maxFileSizeError = AppLocalizations.of(context)!
+          .providerMaxUploadSizePositive;
     });
   }
 
@@ -252,9 +249,9 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
     _ocrRequestSizeBudgetController = TextEditingController(
       text: _isOcrType && ocrRequestBudget is num
           ? (ocrRequestBudget / (1024 * 1024)).toString().replaceFirst(
-                RegExp(r'\.0$'),
-                '',
-              )
+              RegExp(r'\.0$'),
+              '',
+            )
           : '',
     );
     // Initialize JSON validation for existing params
@@ -278,15 +275,17 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
       );
       final savedPreprocessing =
           c.typeConfig['preprocessing'] as String? ?? 'none';
-      _preprocessing =
-          savedPreprocessing == 'resampleMono' ? savedPreprocessing : 'none';
+      _preprocessing = savedPreprocessing == 'resampleMono'
+          ? savedPreprocessing
+          : 'none';
       final savedChunking = c.typeConfig['chunking'] as String? ?? 'silence';
-      _chunking = const {
-        'none',
-        'silence',
-        'fixedDuration',
-        'fixedSize',
-      }.contains(savedChunking)
+      _chunking =
+          const {
+            'none',
+            'silence',
+            'fixedDuration',
+            'fixedSize',
+          }.contains(savedChunking)
           ? savedChunking
           : 'silence';
       // Only codecs with valid standalone output are supported
@@ -298,12 +297,13 @@ class _ProviderSettingsPanelState extends State<_ProviderSettingsPanel>
           : 'none';
       final savedFallbackMethod =
           c.typeConfig['fallbackMethod'] as String? ?? 'all';
-      _fallbackMethod = const {
-        'none',
-        'specific',
-        'generic',
-        'all',
-      }.contains(savedFallbackMethod)
+      _fallbackMethod =
+          const {
+            'none',
+            'specific',
+            'generic',
+            'all',
+          }.contains(savedFallbackMethod)
           ? savedFallbackMethod
           : 'all';
     } else {

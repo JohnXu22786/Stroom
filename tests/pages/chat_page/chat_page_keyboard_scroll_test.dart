@@ -35,6 +35,7 @@ import 'package:stroom/pages/chat_page.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/conversation_repository_memory.dart';
+import 'package:stroom/services/conversation_record_adapter.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 
 /// Test messages alternating user/assistant roles.
@@ -80,6 +81,7 @@ Future<ProviderContainer> pumpChat(
 }) async {
   final messages = _testMessages(messageCount);
   SharedPreferences.setMockInitialValues({
+    'active_conversation_id': 'test-conv-id',
     'conversations': jsonEncode([
       {
         'id': 'test-conv-id',
@@ -89,14 +91,26 @@ Future<ProviderContainer> pumpChat(
         'messages': messages.map((m) => m.toMap()).toList(),
         'isPinned': false,
         'sortOrder': 0,
-      }
+      },
     ]),
   });
+  final repository = MemoryConversationRepository();
+  await repository.initialize();
+  await repository.importConversation(
+    ConversationRecordAdapter.fromLegacyMap({
+      'id': 'test-conv-id',
+      'title': 'Test Conversation',
+      'createdAt': DateTime(2025, 1, 1).toIso8601String(),
+      'updatedAt': DateTime(2025, 1, 1).toIso8601String(),
+      'messages': messages.map((message) => message.toMap()).toList(),
+      'isPinned': false,
+      'sortOrder': 0,
+    }),
+  );
+  addTearDown(repository.close);
   final container = ProviderContainer(
     overrides: [
-      conversationRepositoryProvider.overrideWithValue(
-        MemoryConversationRepository(),
-      ),
+      conversationRepositoryProvider.overrideWithValue(repository),
       activeConversationIdProvider.overrideWith((ref) => 'test-conv-id'),
       providerEntriesProvider.overrideWith((ref) => ProviderEntriesNotifier()),
     ],
@@ -115,9 +129,8 @@ Future<ProviderContainer> pumpChat(
               ? null
               : ThemeData(platform: platform, useMaterial3: true),
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: TextScaler.linear(textScale),
-            ),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
             child: child!,
           ),
           // In production ChatPage lives inside HomePage's Scaffold,
@@ -165,8 +178,10 @@ Finder _chatScrollable({bool skipOffstage = true}) {
       .first;
 }
 
-ScrollPosition _scrollPosition(WidgetTester tester,
-    {bool skipOffstage = true}) {
+ScrollPosition _scrollPosition(
+  WidgetTester tester, {
+  bool skipOffstage = true,
+}) {
   return tester
       .state<ScrollableState>(_chatScrollable(skipOffstage: skipOffstage))
       .position;
@@ -192,12 +207,7 @@ Future<void> scrollUp(WidgetTester tester, {double amount = 400}) async {
 /// [icon]) — NOT the 20x20 icon rect inside the 36x36 button.
 Rect _buttonRect(WidgetTester tester, IconData icon) {
   return tester.getRect(
-    find
-        .ancestor(
-          of: find.byIcon(icon),
-          matching: find.byType(Material),
-        )
-        .first,
+    find.ancestor(of: find.byIcon(icon), matching: find.byType(Material)).first,
   );
 }
 
@@ -247,8 +257,7 @@ Future<void> closeKeyboard(WidgetTester tester) async {
 
 void main() {
   group('ChatPage keyboard scroll', () {
-    testWidgets(
-        'the keyboard opening or closing never moves the list — the '
+    testWidgets('the keyboard opening or closing never moves the list — the '
         'library keyboard scroll is swallowed', (tester) async {
       await pumpChat(tester);
       await scrollToBottom(tester);
@@ -280,7 +289,8 @@ void main() {
       expect(
         _scrollPosition(tester).pixels,
         closeTo(saved, 1.0),
-        reason: 'the keyboard appearing must not scroll the list — the '
+        reason:
+            'the keyboard appearing must not scroll the list — the '
             'library scroll is swallowed and nothing else moves it',
       );
 
@@ -297,132 +307,147 @@ void main() {
     });
 
     testWidgets(
-        'the constrained large-text page layout keeps its chat position across keyboard insets',
-        (tester) async {
-      // Keep a 800x600 logical viewport as the test simulates a 300px keyboard.
-      tester.view.physicalSize = const Size(2400, 1800);
-      tester.view.devicePixelRatio = 3;
-      await pumpChat(tester, textScale: 4);
+      'the constrained large-text page layout keeps its chat position across keyboard insets',
+      (tester) async {
+        // Keep a 800x600 logical viewport as the test simulates a 300px keyboard.
+        tester.view.physicalSize = const Size(2400, 1800);
+        tester.view.devicePixelRatio = 3;
+        await pumpChat(tester, textScale: 4);
 
-      expect(find.byKey(const ValueKey('chat-page-header-scroll')),
-          findsOneWidget);
-      await scrollToBottom(tester);
-      await scrollUp(tester, amount: 400);
-      final savedPosition = _scrollPosition(tester).pixels;
+        expect(
+          find.byKey(const ValueKey('chat-page-header-scroll')),
+          findsOneWidget,
+        );
+        await scrollToBottom(tester);
+        await scrollUp(tester, amount: 400);
+        final savedPosition = _scrollPosition(tester).pixels;
 
-      await setKeyboardInset(tester, 300);
-      expect(find.byKey(const ValueKey('chat-page-header-scroll')),
-          findsOneWidget);
-      expect(_scrollPosition(tester).pixels, closeTo(savedPosition, 1));
-      expect(tester.takeException(), isNull);
+        await setKeyboardInset(tester, 300);
+        expect(
+          find.byKey(const ValueKey('chat-page-header-scroll')),
+          findsOneWidget,
+        );
+        expect(_scrollPosition(tester).pixels, closeTo(savedPosition, 1));
+        expect(tester.takeException(), isNull);
 
-      await closeKeyboard(tester);
-      expect(find.byKey(const ValueKey('chat-page-header-scroll')),
-          findsOneWidget);
-      expect(_scrollPosition(tester).pixels, closeTo(savedPosition, 1));
-      expect(tester.takeException(), isNull);
-      await settle(tester);
-    });
-
-    testWidgets(
-        'scrolling to the bottom while the keyboard is open (user action) '
-        'is clamped when the keyboard closes', (tester) async {
-      await pumpChat(tester);
-      await scrollToBottom(tester);
-      await scrollUp(tester);
-      final saved = _scrollPosition(tester).pixels;
-
-      // Open the keyboard: the list does not move (no keyboard scroll).
-      await setKeyboardInset(tester, 300);
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(
-        _scrollPosition(tester).pixels,
-        closeTo(saved, 1.0),
-        reason: 'precondition: keyboard open does not move the list',
-      );
-
-      // The user scrolls to the bottom while the keyboard is up (the
-      // keyboard-shrunk bottom is past the pre-keyboard bottom).
-      await scrollToBottom(tester);
-      final openBottom = _scrollPosition(tester).pixels;
-
-      // Dismiss: the list must NOT be animated; the viewport growing back
-      // shrinks maxScrollExtent, so the offset is snapped back to the
-      // (smaller) bottom — an instant correction, not a motion.
-      await closeKeyboard(tester);
-      await tester.pump(const Duration(milliseconds: 16));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(
-        _scrollPosition(tester).pixels,
-        closeTo(_scrollPosition(tester).maxScrollExtent, 1.0),
-        reason: 'the overflow from the keyboard-shrunk bottom is clamped '
-            'to the restored bottom, without any animation',
-      );
-      expect(
-        _scrollPosition(tester).pixels,
-        lessThan(openBottom),
-        reason: 'the clamp moved the list back by the viewport growth',
-      );
-      await settle(tester);
-    });
+        await closeKeyboard(tester);
+        expect(
+          find.byKey(const ValueKey('chat-page-header-scroll')),
+          findsOneWidget,
+        );
+        expect(_scrollPosition(tester).pixels, closeTo(savedPosition, 1));
+        expect(tester.takeException(), isNull);
+        await settle(tester);
+      },
+    );
 
     testWidgets(
-        'a keyboard appearing while the list is scrolled far up does not '
-        'move it — the library scroll is swallowed', (tester) async {
-      await pumpChat(tester);
-      await scrollToBottom(tester);
-      // Scroll far up; the keyboard must not scroll the list at all.
-      await scrollUp(tester, amount: 1500);
-      final saved = _scrollPosition(tester).pixels;
+      'scrolling to the bottom while the keyboard is open (user action) '
+      'is clamped when the keyboard closes',
+      (tester) async {
+        await pumpChat(tester);
+        await scrollToBottom(tester);
+        await scrollUp(tester);
+        final saved = _scrollPosition(tester).pixels;
 
-      await tester.tap(find.byType(TextField));
-      await tester.pump(const Duration(milliseconds: 16));
-      await setKeyboardInset(tester, 300);
-      // Well past the library's debounce window: nothing may move.
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(
-        _scrollPosition(tester).pixels,
-        closeTo(saved, 1.0),
-        reason: 'the keyboard must not scroll the list, no matter how far '
-            'up it is — the library scroll is swallowed',
-      );
+        // Open the keyboard: the list does not move (no keyboard scroll).
+        await setKeyboardInset(tester, 300);
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(
+          _scrollPosition(tester).pixels,
+          closeTo(saved, 1.0),
+          reason: 'precondition: keyboard open does not move the list',
+        );
 
-      await closeKeyboard(tester);
-      await tester.pump(const Duration(milliseconds: 16));
-      await settle(tester);
-      expect(tester.takeException(), isNull);
-    });
+        // The user scrolls to the bottom while the keyboard is up (the
+        // keyboard-shrunk bottom is past the pre-keyboard bottom).
+        await scrollToBottom(tester);
+        final openBottom = _scrollPosition(tester).pixels;
 
-    testWidgets(
-        'a keyboard opening without a focus event does not move the list '
-        'either', (tester) async {
-      await pumpChat(tester);
-      await scrollToBottom(tester);
-      await scrollUp(tester);
-      final savedPos = _scrollPosition(tester).pixels;
-      expect(savedPos, greaterThan(0));
-
-      // Keyboard appears with no focus event.
-      await setKeyboardInset(tester, 300);
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(
-        _scrollPosition(tester).pixels,
-        closeTo(savedPos, 1.0),
-        reason: 'the keyboard must not scroll the list even without a '
-            'focus event',
-      );
-
-      await closeKeyboard(tester);
-      await tester.pump(const Duration(milliseconds: 16));
-      await settle(tester);
-      expect(tester.takeException(), isNull);
-    });
+        // Dismiss: the list must NOT be animated; the viewport growing back
+        // shrinks maxScrollExtent, so the offset is snapped back to the
+        // (smaller) bottom — an instant correction, not a motion.
+        await closeKeyboard(tester);
+        await tester.pump(const Duration(milliseconds: 16));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(
+          _scrollPosition(tester).pixels,
+          closeTo(_scrollPosition(tester).maxScrollExtent, 1.0),
+          reason:
+              'the overflow from the keyboard-shrunk bottom is clamped '
+              'to the restored bottom, without any animation',
+        );
+        expect(
+          _scrollPosition(tester).pixels,
+          lessThan(openBottom),
+          reason: 'the clamp moved the list back by the viewport growth',
+        );
+        await settle(tester);
+      },
+    );
 
     testWidgets(
-        'desktop platforms handle the on-screen keyboard the same way: '
+      'a keyboard appearing while the list is scrolled far up does not '
+      'move it — the library scroll is swallowed',
+      (tester) async {
+        await pumpChat(tester);
+        await scrollToBottom(tester);
+        // Scroll far up; the keyboard must not scroll the list at all.
+        await scrollUp(tester, amount: 1500);
+        final saved = _scrollPosition(tester).pixels;
+
+        await tester.tap(find.byType(TextField));
+        await tester.pump(const Duration(milliseconds: 16));
+        await setKeyboardInset(tester, 300);
+        // Well past the library's debounce window: nothing may move.
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(
+          _scrollPosition(tester).pixels,
+          closeTo(saved, 1.0),
+          reason:
+              'the keyboard must not scroll the list, no matter how far '
+              'up it is — the library scroll is swallowed',
+        );
+
+        await closeKeyboard(tester);
+        await tester.pump(const Duration(milliseconds: 16));
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'a keyboard opening without a focus event does not move the list '
+      'either',
+      (tester) async {
+        await pumpChat(tester);
+        await scrollToBottom(tester);
+        await scrollUp(tester);
+        final savedPos = _scrollPosition(tester).pixels;
+        expect(savedPos, greaterThan(0));
+
+        // Keyboard appears with no focus event.
+        await setKeyboardInset(tester, 300);
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(
+          _scrollPosition(tester).pixels,
+          closeTo(savedPos, 1.0),
+          reason:
+              'the keyboard must not scroll the list even without a '
+              'focus event',
+        );
+
+        await closeKeyboard(tester);
+        await tester.pump(const Duration(milliseconds: 16));
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('desktop platforms handle the on-screen keyboard the same way: '
         'nothing moves on tap or insets change', (tester) async {
       await pumpChat(tester, platform: TargetPlatform.windows);
       await scrollToBottom(tester);
@@ -448,7 +473,8 @@ void main() {
       expect(
         _scrollPosition(tester).pixels,
         closeTo(saved, 1.0),
-        reason: 'the keyboard must not scroll the list on desktop '
+        reason:
+            'the keyboard must not scroll the list on desktop '
             'platforms either',
       );
 
@@ -463,8 +489,7 @@ void main() {
       await settle(tester);
     });
 
-    testWidgets(
-        'tapping the input while already at the bottom has no '
+    testWidgets('tapping the input while already at the bottom has no '
         'side effects', (tester) async {
       await pumpChat(tester);
       await scrollToBottom(tester);
@@ -482,8 +507,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets(
-        'user dragging the list while the keyboard is open cancels the '
+    testWidgets('user dragging the list while the keyboard is open cancels the '
         'follow-up scroll', (tester) async {
       await pumpChat(tester);
       await scrollToBottom(tester);
@@ -513,7 +537,8 @@ void main() {
       expect(
         pos.pixels,
         lessThan(pos.maxScrollExtent - 100),
-        reason: 'the follow-up must not yank the list back after the user '
+        reason:
+            'the follow-up must not yank the list back after the user '
             'took over the scroll',
       );
 
@@ -523,8 +548,9 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('empty conversation survives input tap + keyboard open/close',
-        (tester) async {
+    testWidgets('empty conversation survives input tap + keyboard open/close', (
+      tester,
+    ) async {
       await pumpChat(tester, messageCount: 0);
       await tester.tap(find.byType(TextField));
       await tester.pump(const Duration(milliseconds: 16));
@@ -535,8 +561,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets(
-        'the keyboard-dismiss button unfocuses the input and sits '
+    testWidgets('the keyboard-dismiss button unfocuses the input and sits '
         'bottom-right, LEFT of the scroll-to-bottom button', (tester) async {
       await pumpChat(tester);
       await scrollToBottom(tester);
@@ -576,7 +601,8 @@ void main() {
       expect(
         dismissRect.right + 8,
         closeTo(scrollRect.left, 1.0),
-        reason: 'the dismiss button sits LEFT of the scroll-to-bottom '
+        reason:
+            'the dismiss button sits LEFT of the scroll-to-bottom '
             'button with the 8px gap between them',
       );
       expect(
@@ -615,16 +641,17 @@ void main() {
       expect(
         _scrollPosition(tester).pixels,
         closeTo(saved, 1.0),
-        reason: 'dismissing the keyboard must not move the list — it stays '
+        reason:
+            'dismissing the keyboard must not move the list — it stays '
             'where it was before the keyboard opened',
       );
       await settle(tester);
     });
 
-    testWidgets(
-        'with the list at the bottom and the keyboard open, the '
-        'keyboard-dismiss button alone occupies the bottom-right corner',
-        (tester) async {
+    testWidgets('with the list at the bottom and the keyboard open, the '
+        'keyboard-dismiss button alone occupies the bottom-right corner', (
+      tester,
+    ) async {
       await pumpChat(tester);
       await scrollToBottom(tester);
       await scrollUp(tester);
@@ -661,15 +688,15 @@ void main() {
       expect(
         dismissRect.right,
         closeTo(screenWidth - 16, 1.0),
-        reason: 'without the scroll-to-bottom button the dismiss button '
+        reason:
+            'without the scroll-to-bottom button the dismiss button '
             'occupies the bottom-right corner slot',
       );
       await closeKeyboard(tester);
       await settle(tester);
     });
 
-    testWidgets(
-        'opening the keyboard while at the bottom surfaces the '
+    testWidgets('opening the keyboard while at the bottom surfaces the '
         'scroll-to-bottom button again — a viewport-only change, no scroll '
         'event fires', (tester) async {
       await pumpChat(tester);
@@ -711,7 +738,8 @@ void main() {
       expect(
         find.byIcon(Icons.arrow_downward),
         findsOneWidget,
-        reason: 'the keyboard-shrunk viewport puts the list away from the '
+        reason:
+            'the keyboard-shrunk viewport puts the list away from the '
             'bottom — the scroll-to-bottom button must reappear without '
             'any scroll action',
       );
@@ -719,8 +747,7 @@ void main() {
       await settle(tester);
     });
 
-    testWidgets(
-        'switching the scroll-to-bottom button in/out animates the '
+    testWidgets('switching the scroll-to-bottom button in/out animates the '
         'keyboard-dismiss button to/from the corner and scales the scroll '
         'button', (tester) async {
       await pumpChat(tester);
@@ -765,7 +792,8 @@ void main() {
       expect(
         dismissMid.left,
         lessThan(cornerLeft),
-        reason: 'mid-animation the dismiss button has not reached the '
+        reason:
+            'mid-animation the dismiss button has not reached the '
             'corner yet',
       );
       final fade = tester.widget<FadeTransition>(
@@ -795,7 +823,8 @@ void main() {
       expect(
         dismissAfter.left,
         closeTo(cornerLeft, 1.0),
-        reason: 'after the animation the dismiss button occupies the '
+        reason:
+            'after the animation the dismiss button occupies the '
             'corner slot',
       );
       expect(
@@ -807,8 +836,7 @@ void main() {
       await settle(tester);
     });
 
-    testWidgets(
-        'keyboard opening while the chat tab is hidden does not move '
+    testWidgets('keyboard opening while the chat tab is hidden does not move '
         'the chat list (IndexedStack keep-alive)', (tester) async {
       // Chat tab hidden — as when another main page is selected.
       await pumpChat(tester, visible: false);
@@ -834,7 +862,8 @@ void main() {
       expect(
         _scrollPosition(tester, skipOffstage: false).pixels,
         closeTo(savedPos, 1.0),
-        reason: 'a keyboard opening on another tab must not move the '
+        reason:
+            'a keyboard opening on another tab must not move the '
             'hidden chat list',
       );
 
@@ -843,129 +872,139 @@ void main() {
     });
 
     testWidgets(
-        'keyboard dismissed while the chat tab is hidden: the list is not '
-        'moved (no dismiss restore)', (tester) async {
-      // Session starts while the chat tab is visible.
-      final container = await pumpChat(tester);
-      await scrollToBottom(tester);
-      await scrollUp(tester);
-      final savedPos = _scrollPosition(tester).pixels;
+      'keyboard dismissed while the chat tab is hidden: the list is not '
+      'moved (no dismiss restore)',
+      (tester) async {
+        // Session starts while the chat tab is visible.
+        final container = await pumpChat(tester);
+        await scrollToBottom(tester);
+        await scrollUp(tester);
+        final savedPos = _scrollPosition(tester).pixels;
 
-      await setKeyboardInset(tester, 300);
-      // The keyboard open must not move the list.
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(
-        _scrollPosition(tester).pixels,
-        closeTo(savedPos, 1.0),
-        reason: 'precondition: keyboard open does not move the list',
-      );
+        await setKeyboardInset(tester, 300);
+        // The keyboard open must not move the list.
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(
+          _scrollPosition(tester).pixels,
+          closeTo(savedPos, 1.0),
+          reason: 'precondition: keyboard open does not move the list',
+        );
 
-      // Switch to another tab while the keyboard is still open (the same
-      // widget tree is re-pumped with the Visibility flag flipped, keeping
-      // all State).
-      await tester.pumpWidget(
-        _wrapTabVisibility(
-          UncontrolledProviderScope(
-            container: container,
-            child: const MaterialApp(
+        // Switch to another tab while the keyboard is still open (the same
+        // widget tree is re-pumped with the Visibility flag flipped, keeping
+        // all State).
+        await tester.pumpWidget(
+          _wrapTabVisibility(
+            UncontrolledProviderScope(
+              container: container,
+              child: const MaterialApp(
                 locale: const Locale('zh', 'CN'),
                 localizationsDelegates: AppLocalizations.localizationsDelegates,
                 supportedLocales: AppLocalizations.supportedLocales,
-                home: Scaffold(body: ChatPage())),
+                home: Scaffold(body: ChatPage()),
+              ),
+            ),
+            visible: false,
           ),
-          visible: false,
-        ),
-      );
-      await tester.pump();
+        );
+        await tester.pump();
 
-      // The keyboard dismisses while the chat tab is hidden — the close
-      // transition is honored (session cleanup), but the list is not
-      // moved.
-      await closeKeyboard(tester);
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.pump(const Duration(milliseconds: 100));
+        // The keyboard dismisses while the chat tab is hidden — the close
+        // transition is honored (session cleanup), but the list is not
+        // moved.
+        await closeKeyboard(tester);
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(const Duration(milliseconds: 100));
 
-      // Return to the chat tab — the list is still where it was (no
-      // dismiss restore, no motion).
-      await tester.pumpWidget(
-        _wrapTabVisibility(
-          UncontrolledProviderScope(
-            container: container,
-            child: const MaterialApp(
+        // Return to the chat tab — the list is still where it was (no
+        // dismiss restore, no motion).
+        await tester.pumpWidget(
+          _wrapTabVisibility(
+            UncontrolledProviderScope(
+              container: container,
+              child: const MaterialApp(
                 locale: const Locale('zh', 'CN'),
                 localizationsDelegates: AppLocalizations.localizationsDelegates,
                 supportedLocales: AppLocalizations.supportedLocales,
-                home: Scaffold(body: ChatPage())),
+                home: Scaffold(body: ChatPage()),
+              ),
+            ),
+            visible: true,
           ),
-          visible: true,
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
 
-      expect(
-        _scrollPosition(tester).pixels,
-        closeTo(savedPos, 5.0),
-        reason: 'dismissing the keyboard while hidden must not move the '
-            'list',
-      );
-      await settle(tester);
-    });
-
-    testWidgets(
-        'keyboard open/close does not rebuild the chat list — the overlay '
-        'buttons own their visibility state', (tester) async {
-      await pumpChat(tester);
-      await scrollToBottom(tester);
-      await scrollUp(tester);
-      // The Chat widget instance is replaced whenever the page rebuilds
-      // (build constructs a fresh Chat + Builders). Identity therefore
-      // detects a page-level rebuild — which would re-parse every visible
-      // markdown message (MarkdownWidget re-parses on any rebuild) and
-      // drop frames during the keyboard animation.
-      final chatBefore = tester.widget<Chat>(find.byType(Chat));
-
-      // Open the keyboard: the dismiss button fades in; the page itself
-      // must NOT rebuild.
-      await tester.tap(find.byType(TextField));
-      await tester.pump(const Duration(milliseconds: 16));
-      await setKeyboardInset(tester, 300);
-      await tester.pump(const Duration(milliseconds: 260));
-      expect(
-        find.byIcon(Icons.keyboard_hide),
-        findsOneWidget,
-        reason: 'precondition: the dismiss button is shown while the '
-            'keyboard is open',
-      );
-      expect(
-        identical(chatBefore, tester.widget<Chat>(find.byType(Chat))),
-        isTrue,
-        reason: 'the keyboard OPEN transition must not rebuild the chat '
-            'list (the overlay owns the dismiss-button state)',
-      );
-
-      // Close the keyboard: the dismiss button fades out; still no page
-      // rebuild.
-      await closeKeyboard(tester);
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(
-        find.byIcon(Icons.keyboard_hide),
-        findsNothing,
-        reason: 'precondition: the dismiss button is gone after the '
-            'keyboard closed',
-      );
-      expect(
-        identical(chatBefore, tester.widget<Chat>(find.byType(Chat))),
-        isTrue,
-        reason: 'the keyboard CLOSE transition must not rebuild the chat '
-            'list either',
-      );
-      await settle(tester);
-    });
+        expect(
+          _scrollPosition(tester).pixels,
+          closeTo(savedPos, 5.0),
+          reason:
+              'dismissing the keyboard while hidden must not move the '
+              'list',
+        );
+        await settle(tester);
+      },
+    );
 
     testWidgets(
-        'keyboard open while at the bottom (scroll-to-bottom button '
+      'keyboard open/close does not rebuild the chat list — the overlay '
+      'buttons own their visibility state',
+      (tester) async {
+        await pumpChat(tester);
+        await scrollToBottom(tester);
+        await scrollUp(tester);
+        // The Chat widget instance is replaced whenever the page rebuilds
+        // (build constructs a fresh Chat + Builders). Identity therefore
+        // detects a page-level rebuild — which would re-parse every visible
+        // markdown message (MarkdownWidget re-parses on any rebuild) and
+        // drop frames during the keyboard animation.
+        final chatBefore = tester.widget<Chat>(find.byType(Chat));
+
+        // Open the keyboard: the dismiss button fades in; the page itself
+        // must NOT rebuild.
+        await tester.tap(find.byType(TextField));
+        await tester.pump(const Duration(milliseconds: 16));
+        await setKeyboardInset(tester, 300);
+        await tester.pump(const Duration(milliseconds: 260));
+        expect(
+          find.byIcon(Icons.keyboard_hide),
+          findsOneWidget,
+          reason:
+              'precondition: the dismiss button is shown while the '
+              'keyboard is open',
+        );
+        expect(
+          identical(chatBefore, tester.widget<Chat>(find.byType(Chat))),
+          isTrue,
+          reason:
+              'the keyboard OPEN transition must not rebuild the chat '
+              'list (the overlay owns the dismiss-button state)',
+        );
+
+        // Close the keyboard: the dismiss button fades out; still no page
+        // rebuild.
+        await closeKeyboard(tester);
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          find.byIcon(Icons.keyboard_hide),
+          findsNothing,
+          reason:
+              'precondition: the dismiss button is gone after the '
+              'keyboard closed',
+        );
+        expect(
+          identical(chatBefore, tester.widget<Chat>(find.byType(Chat))),
+          isTrue,
+          reason:
+              'the keyboard CLOSE transition must not rebuild the chat '
+              'list either',
+        );
+        await settle(tester);
+      },
+    );
+
+    testWidgets('keyboard open while at the bottom (scroll-to-bottom button '
         'reappears) does not rebuild the chat list', (tester) async {
       await pumpChat(tester);
       await scrollToBottom(tester);
@@ -996,13 +1035,15 @@ void main() {
       expect(
         find.byIcon(Icons.arrow_downward),
         findsOneWidget,
-        reason: 'precondition: the keyboard-shrunk viewport surfaces the '
+        reason:
+            'precondition: the keyboard-shrunk viewport surfaces the '
             'scroll button again',
       );
       expect(
         identical(chatBefore, tester.widget<Chat>(find.byType(Chat))),
         isTrue,
-        reason: 'the at-bottom flip on keyboard open must rebuild only '
+        reason:
+            'the at-bottom flip on keyboard open must rebuild only '
             'the overlay, never the chat list',
       );
 

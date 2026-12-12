@@ -288,21 +288,21 @@ class AssistantEditorFields extends StatelessWidget {
   static const double minFillWindowHeight = 540;
 
   Widget _promptField(AppLocalizations strings) => TextField(
-        controller: promptController,
-        decoration: InputDecoration(
-          label: ConstrainedText(
-            strings.builtInPromptSystemPromptHeading,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          border: OutlineInputBorder(),
-          alignLabelWithHint: true,
-        ),
-        maxLines: null,
-        expands: true,
-        textAlignVertical: TextAlignVertical.top,
-        keyboardType: TextInputType.multiline,
-      );
+    controller: promptController,
+    decoration: InputDecoration(
+      label: ConstrainedText(
+        strings.builtInPromptSystemPromptHeading,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      border: OutlineInputBorder(),
+      alignLabelWithHint: true,
+    ),
+    maxLines: null,
+    expands: true,
+    textAlignVertical: TextAlignVertical.top,
+    keyboardType: TextInputType.multiline,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -330,7 +330,6 @@ class AssistantEditorFields extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                hintText: nameHint,
                 border: const OutlineInputBorder(),
               ),
             ),
@@ -348,7 +347,6 @@ class AssistantEditorFields extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          hintText: descriptionHint,
           border: const OutlineInputBorder(),
         ),
       ),

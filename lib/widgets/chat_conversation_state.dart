@@ -19,41 +19,47 @@ class ChatConversationStateView extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     if (state == ChatConversationState.loading) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 40, maxHeight: 40),
-              child: const AspectRatio(
-                aspectRatio: 1,
-                child: CircularProgressIndicator(),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 40, maxHeight: 40),
+                child: const AspectRatio(
+                  aspectRatio: 1,
+                  child: CircularProgressIndicator(),
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            Text(l10n.chatLoadingConversation),
-          ],
+              const SizedBox(height: 12),
+              Text(l10n.chatLoadingConversation, textAlign: TextAlign.center),
+            ],
+          ),
         ),
       );
     }
 
     if (state == ChatConversationState.loadFailed) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.error_outline,
-              color: Theme.of(context).colorScheme.error,
-              size: 36,
-            ),
-            const SizedBox(height: 8),
-            Text(l10n.chatConversationLoadError),
-            TextButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh),
-              label: Text(l10n.chatRetryLoadConversation),
-            ),
-          ],
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.error_outline,
+                color: Theme.of(context).colorScheme.error,
+                size: 36,
+              ),
+              const SizedBox(height: 8),
+              Text(l10n.chatConversationLoadError, textAlign: TextAlign.center),
+              TextButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh),
+                label: Text(l10n.chatRetryLoadConversation),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -61,13 +67,15 @@ class ChatConversationStateView extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
-        child: Text(
-          state == ChatConversationState.noConversation
-              ? l10n.chatNoActiveConversation
-              : l10n.chatEmptyConversation,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
+        child: SingleChildScrollView(
+          child: Text(
+            state == ChatConversationState.noConversation
+                ? l10n.chatNoActiveConversation
+                : l10n.chatEmptyConversation,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
       ),

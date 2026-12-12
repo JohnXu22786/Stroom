@@ -4,6 +4,7 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/provider_settings_panel.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/asr_service.dart';
+import 'package:stroom/widgets/constrained_text.dart';
 
 void main() {
   testWidgets('LLM reasoning controls reflow below their labels at 320 px', (
@@ -76,11 +77,15 @@ void main() {
       localizations.chatReasoningEffort,
     ]) {
       final titleRect = tester.getRect(find.text(title));
-      final card =
-          find.ancestor(of: find.text(title), matching: find.byType(Card));
+      final card = find.ancestor(
+        of: find.text(title),
+        matching: find.byType(Card),
+      );
       final dropdownRect = tester.getRect(
         find.descendant(
-            of: card, matching: find.byType(DropdownButton<String>)),
+          of: card,
+          matching: find.byType(DropdownButton<String>),
+        ),
       );
       expect(
         dropdownRect.top,
@@ -92,8 +97,10 @@ void main() {
       (widget) =>
           widget is TextFormField && widget.initialValue == 'thinking.budget',
     );
-    final additionalCard =
-        find.ancestor(of: additionalName, matching: find.byType(Card));
+    final additionalCard = find.ancestor(
+      of: additionalName,
+      matching: find.byType(Card),
+    );
     final additionalDropdown = find.descendant(
       of: additionalCard,
       matching: find.byType(DropdownButton<String>),
@@ -117,7 +124,9 @@ void main() {
       matching: find.byType(IconButton),
     );
     expect(
-        tester.widget<IconButton>(deleteAdditionalParam).onPressed, isNotNull);
+      tester.widget<IconButton>(deleteAdditionalParam).onPressed,
+      isNotNull,
+    );
     expect(tester.takeException(), isNull);
   });
   testWidgets('ASR setting labels and dropdowns fit narrow and wide dialogs', (
@@ -226,7 +235,10 @@ void main() {
           expect(labelRect.right, lessThanOrEqualTo(dialogRect.right));
         }
         final customParamsHeader = tester.getRect(
-          find.text(localizations.chatCustomParameters),
+          find.ancestor(
+            of: find.text(localizations.chatCustomParameters),
+            matching: find.byType(ConstrainedText),
+          ),
         );
         final addCustomParamButton = tester.getRect(
           find.ancestor(

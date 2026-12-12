@@ -175,9 +175,13 @@ class AnkiDroidPage extends ConsumerWidget {
         ),
         content: TextField(
           controller: c,
+          statesController: hintStates,
           autofocus: true,
           decoration: InputDecoration(
-            hintText: l10n.ankiDeckNameHint,
+            hint: ConstrainedInputHint(
+              l10n.ankiDeckNameHint,
+              statesController: hintStates,
+            ),
             border: OutlineInputBorder(),
           ),
         ),
@@ -379,7 +383,7 @@ class AnkiDroidPage extends ConsumerWidget {
                         isCloze = m.name == 'Cloze';
                         hintText = isCloze
                             ? AppLocalizations.of(ctx)!
-                                .ankiClozeTextHint('{{c1::答案}}')
+                                  .ankiClozeTextHint('{{c1::答案}}')
                             : AppLocalizations.of(ctx)!.ankiFrontQuestionHint;
                       });
                     },
@@ -416,6 +420,7 @@ class AnkiDroidPage extends ConsumerWidget {
                 const SizedBox(height: 12),
                 TextField(
                   controller: tc,
+                  statesController: tagsHintStates,
                   decoration: InputDecoration(
                     label: ConstrainedText(
                       AppLocalizations.of(ctx)!.ankiTagsLabel,
@@ -423,7 +428,10 @@ class AnkiDroidPage extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     border: OutlineInputBorder(),
-                    hintText: AppLocalizations.of(ctx)!.ankiTagsHint,
+                    hint: ConstrainedInputHint(
+                      AppLocalizations.of(ctx)!.ankiTagsHint,
+                      statesController: tagsHintStates,
+                    ),
                   ),
                 ),
               ],
@@ -440,7 +448,9 @@ class AnkiDroidPage extends ConsumerWidget {
               FilledButton(
                 onPressed: () {
                   if (fc.text.trim().isNotEmpty && bc.text.trim().isNotEmpty) {
-                    ref.read(ankiActionsProvider).addCard(
+                    ref
+                        .read(ankiActionsProvider)
+                        .addCard(
                           did,
                           fc.text.trim(),
                           bc.text.trim(),
@@ -705,8 +715,9 @@ class _AnkiStudyPageState extends ConsumerState<AnkiStudyPage> {
     try {
       final previousCardId = _current?.id;
       final previousCardAnswered = _currentAnswered;
-      final card =
-          await ref.read(ankiActionsProvider).getNextCard(widget.deckId);
+      final card = await ref
+          .read(ankiActionsProvider)
+          .getNextCard(widget.deckId);
       Note? note;
       if (card != null) {
         try {

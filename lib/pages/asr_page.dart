@@ -101,7 +101,7 @@ class SelectedAudio {
   Uint8List bytes;
   Future<Uint8List> Function()? _loadBytes;
   Future<Uint8List> Function(CancelToken? cancelToken)?
-      _loadBytesWithCancellation;
+  _loadBytesWithCancellation;
   Uint8List? _cachedLoadedBytes;
   Future<Uint8List>? _loadingBytes;
   final bool hasCustomLoader;
@@ -118,7 +118,7 @@ class SelectedAudio {
     Uint8List? bytes,
     Future<Uint8List> Function()? loadBytes,
     Future<Uint8List> Function(CancelToken? cancelToken)?
-        loadBytesWithCancellation,
+    loadBytesWithCancellation,
     int? byteLength,
     this.resolveFormat,
     void Function()? onSourceReleased,
@@ -127,14 +127,13 @@ class SelectedAudio {
     this.audioReference,
     List<AsrChunkResult> priorChunks = const [],
     this.resetChunkCheckpoint = false,
-  })  : bytes = Uint8List.fromList(bytes ?? Uint8List(0)),
-        _loadBytes = loadBytes,
-        _loadBytesWithCancellation = loadBytesWithCancellation,
-        hasCustomLoader =
-            loadBytes != null || loadBytesWithCancellation != null,
-        _onSourceReleased = onSourceReleased,
-        byteLength = byteLength ?? bytes?.length ?? 0,
-        priorChunks = List.unmodifiable(priorChunks);
+  }) : bytes = Uint8List.fromList(bytes ?? Uint8List(0)),
+       _loadBytes = loadBytes,
+       _loadBytesWithCancellation = loadBytesWithCancellation,
+       hasCustomLoader = loadBytes != null || loadBytesWithCancellation != null,
+       _onSourceReleased = onSourceReleased,
+       byteLength = byteLength ?? bytes?.length ?? 0,
+       priorChunks = List.unmodifiable(priorChunks);
 
   Future<Uint8List> loadBytes() => loadBytesWithCancellation(null);
 
@@ -159,18 +158,19 @@ class SelectedAudio {
   }
 
   SelectedAudio copyForChunkCheckpointReset() => SelectedAudio(
-        bytes: bytes,
-        loadBytes: hasCustomLoader ? loadBytes : null,
-        loadBytesWithCancellation:
-            hasCustomLoader ? loadBytesWithCancellation : null,
-        byteLength: byteLength,
-        resolveFormat: resolveFormat,
-        onSourceReleased: releaseSource,
-        name: name,
-        format: format,
-        audioReference: audioReference,
-        resetChunkCheckpoint: true,
-      );
+    bytes: bytes,
+    loadBytes: hasCustomLoader ? loadBytes : null,
+    loadBytesWithCancellation: hasCustomLoader
+        ? loadBytesWithCancellation
+        : null,
+    byteLength: byteLength,
+    resolveFormat: resolveFormat,
+    onSourceReleased: releaseSource,
+    name: name,
+    format: format,
+    audioReference: audioReference,
+    resetChunkCheckpoint: true,
+  );
 
   Future<Uint8List> loadBytesWithCancellation(CancelToken? cancelToken) async {
     throwIfAsrAudioCanceled(cancelToken);
@@ -403,8 +403,8 @@ class _AsrPageState extends ConsumerState<AsrPage> {
           if (!mounted) return;
           if (audioData is! Map) {
             _retrySourcesIncomplete = true;
-            _errorMessage =
-                AppLocalizations.of(context)!.asrLegacyRetryUnavailable;
+            _errorMessage = AppLocalizations.of(context)!
+                .asrLegacyRetryUnavailable;
             continue;
           }
           final url = audioData['url'];
@@ -417,8 +417,8 @@ class _AsrPageState extends ConsumerState<AsrPage> {
           final bytesStr = audioData['bytes'];
           if (bytesStr is! String) {
             _retrySourcesIncomplete = true;
-            _errorMessage =
-                AppLocalizations.of(context)!.asrLegacyRetryUnavailable;
+            _errorMessage = AppLocalizations.of(context)!
+                .asrLegacyRetryUnavailable;
             continue;
           }
           final byteLength = await validateAsrLegacyBase64AudioByteLength(
@@ -429,8 +429,8 @@ class _AsrPageState extends ConsumerState<AsrPage> {
           throwIfAsrAudioCanceled(_retryLoadCancelToken);
           if (byteLength == null) {
             _retrySourcesIncomplete = true;
-            _errorMessage =
-                AppLocalizations.of(context)!.asrLegacyRetryUnavailable;
+            _errorMessage = AppLocalizations.of(context)!
+                .asrLegacyRetryUnavailable;
             continue;
           }
           _selectedAudios.add(
@@ -605,22 +605,22 @@ class _AsrPageState extends ConsumerState<AsrPage> {
             border: Border.all(color: cs.error.withValues(alpha: 0.3)),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              Icon(Icons.warning_amber_rounded, size: 20, color: cs.error),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  AppLocalizations.of(context)!.asrModel,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: cs.onSurfaceVariant,
-                  ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final stacked =
+                  constraints.maxWidth < 360 ||
+                  MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+              final label = ConstrainedText(
+                AppLocalizations.of(context)!.asrModel,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: cs.onSurfaceVariant,
                 ),
-              ),
-              const SizedBox(width: 4),
-              TextButton(
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              );
+              final configure = TextButton(
                 onPressed: () {
                   final entryId = _getFirstAsrEntryId(ref);
                   if (entryId != null) {
@@ -649,8 +649,28 @@ class _AsrPageState extends ConsumerState<AsrPage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-              ),
-            ],
+              );
+              final heading = Row(
+                children: [
+                  Icon(Icons.warning_amber_rounded, size: 20, color: cs.error),
+                  const SizedBox(width: 10),
+                  Expanded(child: label),
+                  if (!stacked) const SizedBox(width: 4),
+                  if (!stacked) configure,
+                ],
+              );
+              if (!stacked) return heading;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  heading,
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: configure,
+                  ),
+                ],
+              );
+            },
           ),
         ),
       );
@@ -667,115 +687,131 @@ class _AsrPageState extends ConsumerState<AsrPage> {
           border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.4)),
         ),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        child: Row(
-          children: [
-            Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                color: cs.primary.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              // 机器人图标，与对话页面输入框的模型标识一致（同 OCR 页面）
-              child: Icon(
-                Icons.smart_toy_outlined,
-                size: 16,
-                color: cs.primary,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Text(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final label = ConstrainedText(
               AppLocalizations.of(context)!.asrModel,
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
                 color: cs.onSurfaceVariant,
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Container(
-                height: 34,
-                decoration: BoxDecoration(
-                  color: cs.surface.withValues(alpha: 0.7),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: cs.outlineVariant.withValues(alpha: 0.3),
-                  ),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<int>(
-                    dropdownColor: StroomMenuStyle.surface(context),
-                    borderRadius: StroomMenuStyle.borderRadius,
-                    value: selectedIndex,
-                    hint: ConstrainedText(
-                      _modelSelectionRequired || _selectedModelReference != null
-                          ? AppLocalizations.of(context)!.reselectModel
-                          : AppLocalizations.of(context)!.selectAsrModel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    isDense: true,
-                    isExpanded: true,
-                    icon: Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 20,
-                      color: cs.primary,
-                    ),
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: cs.onSurface,
-                    ),
-                    onChanged: _isProcessing || _retryLoading
-                        ? null
-                        : (idx) {
-                            if (idx == null || idx >= modelOptions.length) {
-                              return;
-                            }
-                            final option = modelOptions[idx];
-                            final newReference = {
-                              'configId': option.configId,
-                              'modelId': option.modelId,
-                            };
-                            final resetRetryState = _modelSelectionRequired ||
-                                !_sameModelReference(
-                                  _selectedModelReference,
-                                  newReference,
-                                );
-                            setState(() {
-                              _selectedModelReference = newReference;
-                              _modelSelectionRequired = false;
-                              _errorMessage = null;
-                              if (resetRetryState) {
-                                _retryConfigSnapshot = null;
-                                _clearCompletedChunkCheckpoints();
-                              }
-                            });
-                          },
-                    items: List.generate(modelOptions.length, (i) {
-                      final opt = modelOptions[i];
-                      final modelName = opt.model.name.isNotEmpty
-                          ? opt.model.name
-                          : opt.model.modelId;
-                      final displayText = opt.providerName.isNotEmpty
-                          ? '$modelName | ${opt.providerName}'
-                          : modelName;
-                      return DropdownMenuItem<int>(
-                        value: i,
-                        child: ConstrainedText(
-                          displayText,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      );
-                    }),
-                  ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            );
+            final dropdown = Container(
+              height: 34,
+              width: constraints.maxWidth,
+              decoration: BoxDecoration(
+                color: cs.surface.withValues(alpha: 0.7),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: cs.outlineVariant.withValues(alpha: 0.3),
                 ),
               ),
-            ),
-          ],
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<int>(
+                  dropdownColor: StroomMenuStyle.surface(context),
+                  borderRadius: StroomMenuStyle.borderRadius,
+                  value: selectedIndex,
+                  hint: ConstrainedText(
+                    _modelSelectionRequired || _selectedModelReference != null
+                        ? AppLocalizations.of(context)!.reselectModel
+                        : AppLocalizations.of(context)!.selectAsrModel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  isDense: true,
+                  isExpanded: true,
+                  icon: Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 20,
+                    color: cs.primary,
+                  ),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: cs.onSurface,
+                  ),
+                  onChanged: _isProcessing || _retryLoading
+                      ? null
+                      : (idx) {
+                          if (idx == null || idx >= modelOptions.length) {
+                            return;
+                          }
+                          final option = modelOptions[idx];
+                          final newReference = {
+                            'configId': option.configId,
+                            'modelId': option.modelId,
+                          };
+                          final resetRetryState =
+                              _modelSelectionRequired ||
+                              !_sameModelReference(
+                                _selectedModelReference,
+                                newReference,
+                              );
+                          setState(() {
+                            _selectedModelReference = newReference;
+                            _modelSelectionRequired = false;
+                            _errorMessage = null;
+                            if (resetRetryState) {
+                              _retryConfigSnapshot = null;
+                              _clearCompletedChunkCheckpoints();
+                            }
+                          });
+                        },
+                  items: List.generate(modelOptions.length, (i) {
+                    final opt = modelOptions[i];
+                    final modelName = opt.model.name.isNotEmpty
+                        ? opt.model.name
+                        : opt.model.modelId;
+                    final displayText = opt.providerName.isNotEmpty
+                        ? '$modelName | ${opt.providerName}'
+                        : modelName;
+                    return DropdownMenuItem<int>(
+                      value: i,
+                      child: ConstrainedText(
+                        displayText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    );
+                  }),
+                ),
+              ),
+            );
+            final stacked =
+                constraints.maxWidth < 360 ||
+                MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+            final heading = Row(
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: cs.primary.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  // 机器人图标，与对话页面输入框的模型标识一致（同 OCR 页面）
+                  child: Icon(
+                    Icons.smart_toy_outlined,
+                    size: 16,
+                    color: cs.primary,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                if (stacked) Expanded(child: label) else label,
+                if (!stacked) const SizedBox(width: 8),
+                if (!stacked) Expanded(child: dropdown),
+              ],
+            );
+            if (!stacked) return heading;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [heading, const SizedBox(height: 8), dropdown],
+            );
+          },
         ),
       ),
     );
@@ -810,85 +846,100 @@ class _AsrPageState extends ConsumerState<AsrPage> {
       );
     }
 
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: SizedBox(
-              height: 48,
-              child: ElevatedButton.icon(
-                onPressed:
-                    sourceControlsDisabled ? null : _showAudioSourceSheet,
-                style: ElevatedButton.styleFrom(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final stacked = constraints.maxWidth < 380 || textScale >= 1.5;
+          Widget sourceButton(IconData icon, String label) => ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: ElevatedButton.icon(
+              onPressed: sourceControlsDisabled ? null : _showAudioSourceSheet,
+              style: ElevatedButton.styleFrom(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                icon: const Icon(Icons.mic, size: 20),
-                label: ConstrainedText(
-                  AppLocalizations.of(context)!.recordingSelection,
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
                 ),
               ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: SizedBox(
-              height: 48,
-              child: ElevatedButton.icon(
-                onPressed:
-                    sourceControlsDisabled ? null : _showAudioSourceSheet,
-                style: ElevatedButton.styleFrom(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+              icon: Icon(icon, size: 20),
+              label: ConstrainedText(
+                label,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
                 ),
-                icon: const Icon(Icons.audio_file_outlined, size: 20),
-                label: ConstrainedText(
-                  AppLocalizations.of(context)!.audioFiles,
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-          ),
-        ],
+          );
+          final recording = sourceButton(
+            Icons.mic,
+            AppLocalizations.of(context)!.recordingSelection,
+          );
+          final audioFiles = sourceButton(
+            Icons.audio_file_outlined,
+            AppLocalizations.of(context)!.audioFiles,
+          );
+          if (stacked) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [recording, const SizedBox(height: 8), audioFiles],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: recording),
+              const SizedBox(width: 12),
+              Expanded(child: audioFiles),
+            ],
+          );
+        },
       ),
     );
   }
 
   Widget _buildEmptyState(ColorScheme cs) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.multitrack_audio_outlined,
-            size: 64,
-            color: cs.onSurfaceVariant.withValues(alpha: 0.4),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            AppLocalizations.of(context)!.noAudioSelected,
-            style: TextStyle(
-              fontSize: 16,
-              color: cs.onSurfaceVariant.withValues(alpha: 0.6),
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.multitrack_audio_outlined,
+                  size: 64,
+                  color: cs.onSurfaceVariant.withValues(alpha: 0.4),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  AppLocalizations.of(context)!.noAudioSelected,
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: cs.onSurfaceVariant.withValues(alpha: 0.6),
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  AppLocalizations.of(context)!.supportedAudioFormats,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: cs.onSurfaceVariant.withValues(alpha: 0.4),
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            AppLocalizations.of(context)!.supportedAudioFormats,
-            style: TextStyle(
-              fontSize: 13,
-              color: cs.onSurfaceVariant.withValues(alpha: 0.4),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -928,8 +979,8 @@ class _AsrPageState extends ConsumerState<AsrPage> {
                       onPressed: _isProcessing || _retryLoading
                           ? null
                           : _getCurrentUploadMethod() == AudioUploadMethod.url
-                              ? _showUrlInputDialog
-                              : _showAudioSourceSheet,
+                          ? _showUrlInputDialog
+                          : _showAudioSourceSheet,
                       icon: const Icon(Icons.refresh, size: 18),
                       label: ConstrainedText(
                         AppLocalizations.of(context)!.asrReselect,
@@ -1053,7 +1104,7 @@ class _AsrPageState extends ConsumerState<AsrPage> {
                 Text(
                   _retrySourcesIncomplete
                       ? (_errorMessage ??
-                          AppLocalizations.of(context)!.asrRetryIncomplete)
+                            AppLocalizations.of(context)!.asrRetryIncomplete)
                       : _errorMessage!,
                   style: TextStyle(color: cs.onErrorContainer, fontSize: 13),
                 ),
@@ -1166,34 +1217,37 @@ class _AsrPageState extends ConsumerState<AsrPage> {
               ),
             SizedBox(
               width: double.infinity,
-              height: 48,
-              child: FilledButton.icon(
-                onPressed: _selectedAudios.isEmpty ||
-                        _isProcessing ||
-                        _retryLoading ||
-                        _retrySourcesIncomplete
-                    ? null
-                    : _startTranscription,
-                icon: _isProcessing
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.transcribe, size: 20),
-                label: ConstrainedText(
-                  _isProcessing
-                      ? AppLocalizations.of(context)!.asrWorking
-                      : AppLocalizations.of(context)!.asrStart,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: FilledButton.icon(
+                  onPressed:
+                      _selectedAudios.isEmpty ||
+                          _isProcessing ||
+                          _retryLoading ||
+                          _retrySourcesIncomplete
+                      ? null
+                      : _startTranscription,
+                  icon: _isProcessing
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.transcribe, size: 20),
+                  label: ConstrainedText(
+                    _isProcessing
+                        ? AppLocalizations.of(context)!.asrWorking
+                        : AppLocalizations.of(context)!.asrStart,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ),
@@ -1362,9 +1416,7 @@ class _AsrPageState extends ConsumerState<AsrPage> {
               const SizedBox(height: 24),
               Text(
                 AppLocalizations.of(context)!.chooseAudioSource,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
+                style: Theme.of(context).textTheme.titleLarge
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 24),
@@ -1373,8 +1425,8 @@ class _AsrPageState extends ConsumerState<AsrPage> {
                   ChoiceCard(
                     icon: Icons.library_music_outlined,
                     title: AppLocalizations.of(context)!.inAppRecordings,
-                    subtitle:
-                        AppLocalizations.of(context)!.chooseGeneratedRecordings,
+                    subtitle: AppLocalizations.of(context)!
+                        .chooseGeneratedRecordings,
                     color: Colors.green,
                     onTap: () {
                       Navigator.pop(ctx);
@@ -1385,8 +1437,8 @@ class _AsrPageState extends ConsumerState<AsrPage> {
                   ChoiceCard(
                     icon: Icons.audio_file_outlined,
                     title: AppLocalizations.of(context)!.systemAudioFiles,
-                    subtitle:
-                        AppLocalizations.of(context)!.chooseDeviceAudioFiles,
+                    subtitle: AppLocalizations.of(context)!
+                        .chooseDeviceAudioFiles,
                     color: Colors.blue,
                     onTap: () {
                       Navigator.pop(ctx);
@@ -1664,8 +1716,9 @@ class _AsrPageState extends ConsumerState<AsrPage> {
       _selectedAudios.map(
         (audio) => AsrTaskAudio(
           bytes: audio.bytes,
-          loadBytesWithCancellation:
-              audio.hasCustomLoader ? audio.loadBytesWithCancellation : null,
+          loadBytesWithCancellation: audio.hasCustomLoader
+              ? audio.loadBytesWithCancellation
+              : null,
           byteLength: audio.byteLength,
           resolveFormat: audio.resolveFormat == null
               ? null
@@ -1879,11 +1932,13 @@ class _UrlInputDialog extends StatefulWidget {
 
 class _UrlInputDialogState extends State<_UrlInputDialog> {
   final TextEditingController _controller = TextEditingController();
+  final _hintStates = WidgetStatesController();
   String? _errorText;
 
   @override
   void dispose() {
     _controller.dispose();
+    _hintStates.dispose();
     super.dispose();
   }
 
@@ -1898,6 +1953,7 @@ class _UrlInputDialogState extends State<_UrlInputDialog> {
 
   @override
   Widget build(BuildContext context) {
+    const urlHint = 'https://example.com/audio.mp3';
     return AlertDialog(
       title: ConstrainedText(
         AppLocalizations.of(context)!.asrEnterAudioUrl,
@@ -1912,17 +1968,29 @@ class _UrlInputDialogState extends State<_UrlInputDialog> {
             style: TextStyle(fontSize: 12),
           ),
           const SizedBox(height: 12),
-          TextField(
-            controller: _controller,
-            keyboardType: TextInputType.url,
-            autofocus: true,
-            decoration: InputDecoration(
-              hintText: 'https://example.com/audio.mp3',
-              border: const OutlineInputBorder(),
-              isDense: true,
-              errorText: _errorText,
+          MergeSemantics(
+            child: Semantics(
+              hint: _errorText == null ? urlHint : '$urlHint. $_errorText',
+              child: TextField(
+                controller: _controller,
+                statesController: _hintStates,
+                keyboardType: TextInputType.url,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hint: ExcludeSemantics(
+                    child: ConstrainedInputHint(
+                      urlHint,
+                      statesController: _hintStates,
+                      hasError: _errorText != null,
+                    ),
+                  ),
+                  border: const OutlineInputBorder(),
+                  isDense: true,
+                  errorText: _errorText,
+                ),
+                onSubmitted: (_) => _submit(),
+              ),
             ),
-            onSubmitted: (_) => _submit(),
           ),
         ],
       ),

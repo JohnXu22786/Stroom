@@ -65,65 +65,64 @@ class _RollbackObserver {
 const _journalName = 'conversation_stream_checkpoints.jsonl';
 
 Conversation _conversation() => Conversation(
-      id: 'delete-test',
-      title: 'Delete test',
-      assistantId: 'assistant',
-      messages: [
-        ChatMessage(
-          id: 'message',
-          role: 'user',
-          content: 'attached',
-          attachments: [
-            Attachment(
-              id: 'attachment',
-              fileName: 'file.txt',
-              mimeType: 'text/plain',
-              fileType: 'file',
-              hash: 'hash',
-              storagePath: 'attachments/file.txt',
-              fileSize: 4,
-            ),
-            Attachment(
-              id: 'attachment-2',
-              fileName: 'second.txt',
-              mimeType: 'text/plain',
-              fileType: 'file',
-              hash: 'hash-2',
-              storagePath: 'attachments/second.txt',
-              fileSize: 6,
-            ),
-          ],
+  id: 'delete-test',
+  title: 'Delete test',
+  assistantId: 'assistant',
+  messages: [
+    ChatMessage(
+      id: 'message',
+      role: 'user',
+      content: 'attached',
+      attachments: [
+        Attachment(
+          id: 'attachment',
+          fileName: 'file.txt',
+          mimeType: 'text/plain',
+          fileType: 'file',
+          hash: 'hash',
+          storagePath: 'attachments/file.txt',
+          fileSize: 4,
+        ),
+        Attachment(
+          id: 'attachment-2',
+          fileName: 'second.txt',
+          mimeType: 'text/plain',
+          fileType: 'file',
+          hash: 'hash-2',
+          storagePath: 'attachments/second.txt',
+          fileSize: 6,
         ),
       ],
-    );
+    ),
+  ],
+);
 
 Conversation _conversationSharingFile({
   required String id,
   required String storagePath,
-}) =>
-    Conversation(
-      id: id,
-      title: 'Delete test shared',
-      assistantId: 'assistant',
-      messages: [
-        ChatMessage(
-          id: 'shared-message',
-          role: 'user',
-          content: 'attached',
-          attachments: [
-            Attachment(
-              id: 'shared-attachment',
-              fileName: 'file.txt',
-              mimeType: 'text/plain',
-              fileType: 'file',
-              hash: 'hash',
-              storagePath: storagePath,
-              fileSize: 4,
-            ),
-          ],
+}) => Conversation(
+  id: id,
+  title: 'Delete test shared',
+  assistantId: 'assistant',
+  messages: [
+    ChatMessage(
+      id: 'shared-message',
+      role: 'user',
+      content: 'attached',
+      attachments: [
+        Attachment(
+          id: 'shared-attachment',
+          fileName: 'file.txt',
+          mimeType: 'text/plain',
+          fileType: 'file',
+          hash: 'hash',
+          storagePath: storagePath,
+          fileSize: 4,
         ),
       ],
-    );
+    ),
+  ],
+);
 
 Directory _blockConversationJournal() {
   final root = Directory.systemTemp.createTempSync('stroom_delete_test_');
@@ -134,39 +133,29 @@ Directory _blockConversationJournal() {
   return root;
 }
 
-Widget _app({
-  required Widget home,
-  List<Conversation>? conversations,
-}) =>
-    ProviderScope(
-      overrides: [
-        assistantProvider.overrideWith((ref) {
-          final notifier = AssistantsNotifier();
-          notifier.state = [
-            Assistant(
-              id: 'assistant',
-              name: 'Assistant',
-              prompt: 'Prompt',
-              emoji: '🤖',
-            ),
-          ];
-          return notifier;
-        }),
-        selectedAssistantIdProvider.overrideWith((ref) => 'assistant'),
-        conversationsInitialLoadProvider.overrideWith((ref) async {}),
-        conversationsProvider.overrideWith((ref) {
-          final notifier = ConversationsNotifier(ref);
-          notifier.state = conversations ?? [_conversation()];
-          return notifier;
-        }),
-      ],
-      child: MaterialApp(
-        locale: const Locale('en', 'US'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: home,
-      ),
-    );
+Widget _app({required Widget home}) => ProviderScope(
+  overrides: [
+    assistantProvider.overrideWith((ref) {
+      final notifier = AssistantsNotifier();
+      notifier.state = [
+        Assistant(
+          id: 'assistant',
+          name: 'Assistant',
+          prompt: 'Prompt',
+          emoji: '🤖',
+        ),
+      ];
+      return notifier;
+    }),
+    selectedAssistantIdProvider.overrideWith((ref) => 'assistant'),
+  ],
+  child: MaterialApp(
+    locale: const Locale('en', 'US'),
+    supportedLocales: AppLocalizations.supportedLocales,
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    home: home,
+  ),
+);
 
 Future<void> _pumpUi(WidgetTester tester) async {
   for (var frame = 0; frame < 5; frame++) {
@@ -217,7 +206,9 @@ void main() {
 
   setUp(() {
     originalPathProvider = PathProviderPlatform.instance;
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'conversations': jsonEncode([_conversation().toMap()]),
+    });
     AttachmentStorage.resetOverridesForTesting();
   });
 
@@ -337,8 +328,8 @@ void main() {
       addTearDown(() => root.deleteSync(recursive: true));
       final attemptedPaths = <String>[];
       final restoredPaths = <String>[];
-      AttachmentStorage.readFileOverrideForTesting =
-          (_) async => Uint8List.fromList([1, 2, 3]);
+      AttachmentStorage.readFileOverrideForTesting = (_) async =>
+          Uint8List.fromList([1, 2, 3]);
       AttachmentStorage.restoreFileOverrideForTesting = (path, _) async {
         restoredPaths.add(path);
       };
@@ -367,8 +358,10 @@ void main() {
       await _pumpUi(tester);
       await _awaitFinder(tester, find.textContaining('attachments/second.txt'));
 
-      expect(
-          attemptedPaths, ['attachments/file.txt', 'attachments/second.txt']);
+      expect(attemptedPaths, [
+        'attachments/file.txt',
+        'attachments/second.txt',
+      ]);
       expect(restoredPaths.toSet(), {'file.txt', 'second.txt'});
       expect(find.textContaining('attachments/file.txt'), findsNothing);
       expect(find.text('Delete test'), findsOneWidget);
@@ -376,231 +369,225 @@ void main() {
     },
   );
 
-  test(
-    'notifier persists conversation recovery after disposal',
-    () async {
-      final root = Directory.systemTemp.createTempSync('stroom_delete_test_');
-      PathProviderPlatform.instance = _DocumentsPathProvider(root.path);
-      AppStorage.resetCache();
-      addTearDown(() => root.deleteSync(recursive: true));
-      Directory(p.join(root.path, _journalName)).createSync();
-      final container = ProviderContainer();
-      final notifier = container.read(conversationsProvider.notifier);
-      await notifier.ready;
-      final conversation = _conversation();
-      container.dispose();
-      await notifier.restoreDeletedConversations(
-        [conversation],
-        originalOrder: [conversation],
-      );
-      Directory(p.join(root.path, _journalName)).deleteSync();
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('conversations', '[]');
-      final replayContainer = ProviderContainer();
-      addTearDown(replayContainer.dispose);
-      await replayContainer.read(conversationsProvider.notifier).ready;
-      expect(
-        replayContainer.read(conversationsProvider).single.id,
-        conversation.id,
-      );
-    },
-  );
+  test('notifier persists conversation recovery after disposal', () async {
+    final root = Directory.systemTemp.createTempSync('stroom_delete_test_');
+    PathProviderPlatform.instance = _DocumentsPathProvider(root.path);
+    AppStorage.resetCache();
+    addTearDown(() => root.deleteSync(recursive: true));
+    Directory(p.join(root.path, _journalName)).createSync();
+    final container = ProviderContainer();
+    final notifier = container.read(conversationsProvider.notifier);
+    await notifier.ready;
+    final conversation = _conversation();
+    container.dispose();
+    await notifier.restoreDeletedConversations(
+      [conversation],
+      originalOrder: [conversation],
+    );
+    Directory(p.join(root.path, _journalName)).deleteSync();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('conversations', '[]');
+    final replayContainer = ProviderContainer();
+    addTearDown(replayContainer.dispose);
+    await replayContainer.read(conversationsProvider.notifier).ready;
+    expect(
+      replayContainer.read(conversationsProvider).single.id,
+      conversation.id,
+    );
+  });
 
-  test(
-    'restart replay preserves restored attachments and newer journal state',
-    () async {
-      final root = Directory.systemTemp.createTempSync('stroom_delete_test_');
-      PathProviderPlatform.instance = _DocumentsPathProvider(root.path);
-      AppStorage.resetCache();
-      addTearDown(() => root.deleteSync(recursive: true));
-      final replayConversation = _conversation()
-        ..draftAttachments = [
-          Attachment(
-            id: 'draft-attachment',
-            fileName: 'draft.png',
-            mimeType: 'image/png',
-            fileType: 'image',
-            hash: 'draft-hash',
-            storagePath: 'attachments/draft.png',
-            fileSize: 3,
-            base64Data: 'AQID',
-          ),
-        ];
-      final deletedAt = DateTime.now().toIso8601String();
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('conversations', '[]');
-      await prefs.setBool('conversation_stream_checkpoints_present', true);
-      await prefs.remove('conversation_stream_pending_restores');
-      await File(p.join(root.path, _journalName)).writeAsString(
-        [
-          {
-            'kind': 'conversationDeleted',
-            'conversationId': replayConversation.id,
-            'deletedAt': deletedAt,
-          },
-          {
-            'kind': 'conversationRestored',
-            'conversationId': replayConversation.id,
-            'conversation': replayConversation.toMap(),
-            'index': 0,
-          },
-        ].map(jsonEncode).join('\n'),
-      );
-      final replayContainer = ProviderContainer();
-      addTearDown(replayContainer.dispose);
-      await replayContainer.read(conversationsProvider.notifier).ready;
-      expect(
-        replayContainer
-            .read(conversationsProvider)
-            .single
-            .draftAttachments
-            .single
-            .base64Data,
-        'AQID',
-      );
-
-      await prefs.setString('conversations', '[]');
-      final fallbackRestoredAt = DateTime.now().add(const Duration(seconds: 1));
-      await prefs.setString(
-        'conversation_stream_pending_restore_snapshots',
-        jsonEncode({
-          replayConversation.id: {
-            'conversation': replayConversation.toMap(),
-            'index': 0,
-            'restoredAt': fallbackRestoredAt.toIso8601String(),
-          },
-        }),
-      );
-      await File(p.join(root.path, _journalName)).writeAsString(
-        jsonEncode({
+  test('restart replay preserves restored attachments and newer journal state', () async {
+    final root = Directory.systemTemp.createTempSync('stroom_delete_test_');
+    PathProviderPlatform.instance = _DocumentsPathProvider(root.path);
+    AppStorage.resetCache();
+    addTearDown(() => root.deleteSync(recursive: true));
+    final replayConversation = _conversation()
+      ..draftAttachments = [
+        Attachment(
+          id: 'draft-attachment',
+          fileName: 'draft.png',
+          mimeType: 'image/png',
+          fileType: 'image',
+          hash: 'draft-hash',
+          storagePath: 'attachments/draft.png',
+          fileSize: 3,
+          base64Data: 'AQID',
+        ),
+      ];
+    final deletedAt = DateTime.now().toIso8601String();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('conversations', '[]');
+    await prefs.setBool('conversation_stream_checkpoints_present', true);
+    await prefs.remove('conversation_stream_pending_restores');
+    await File(p.join(root.path, _journalName)).writeAsString(
+      [
+        {
           'kind': 'conversationDeleted',
           'conversationId': replayConversation.id,
           'deletedAt': deletedAt,
-        }),
-      );
-      final fallbackContainer = ProviderContainer();
-      addTearDown(fallbackContainer.dispose);
-      await fallbackContainer.read(conversationsProvider.notifier).ready;
-      expect(
-        fallbackContainer
-            .read(conversationsProvider)
-            .single
-            .draftAttachments
-            .single
-            .base64Data,
-        'AQID',
-      );
-      final newerSelection = _conversationSharingFile(
-        id: 'delete-test-new-active',
-        storagePath: 'attachments/new-active.txt',
-      );
-      fallbackContainer.read(conversationsProvider.notifier).state = [
-        newerSelection,
-      ];
-      fallbackContainer.read(activeConversationIdProvider.notifier).state =
-          newerSelection.id;
-      await fallbackContainer
-          .read(conversationsProvider.notifier)
-          .restoreDeletedConversations(
-        [replayConversation],
-        originalOrder: [replayConversation, newerSelection],
-        previousActiveConversationId: replayConversation.id,
-      );
-      expect(
-        fallbackContainer.read(activeConversationIdProvider),
-        newerSelection.id,
-      );
-
-      await prefs.setString(
-        'conversations',
-        jsonEncode([replayConversation.toMap()]),
-      );
-      await prefs.setBool('conversation_stream_checkpoints_present', true);
-      await prefs.setString(
-        'conversation_stream_pending_restore_snapshots',
-        jsonEncode({
-          replayConversation.id: {
-            'conversation': replayConversation.toMap(),
-            'index': 0,
-            'restoredAt': fallbackRestoredAt.toIso8601String(),
-          },
-        }),
-      );
-      await prefs.setString(
-        'conversation_stream_pending_restores',
-        jsonEncode({
-          replayConversation.id:
-              '${replayConversation.createdAt.toIso8601String()}|${fallbackRestoredAt.toIso8601String()}',
-        }),
-      );
-      await File(p.join(root.path, _journalName)).writeAsString(
-        jsonEncode({
-          'kind': 'conversationDeleted',
+        },
+        {
+          'kind': 'conversationRestored',
           'conversationId': replayConversation.id,
-          'deletedAt': fallbackRestoredAt.toIso8601String(),
-        }),
-      );
-      final laterDeleteContainer = ProviderContainer();
-      addTearDown(laterDeleteContainer.dispose);
-      await laterDeleteContainer.read(conversationsProvider.notifier).ready;
-      expect(laterDeleteContainer.read(conversationsProvider), isEmpty);
+          'conversation': replayConversation.toMap(),
+          'index': 0,
+        },
+      ].map(jsonEncode).join('\n'),
+    );
+    final replayContainer = ProviderContainer();
+    addTearDown(replayContainer.dispose);
+    await replayContainer.read(conversationsProvider.notifier).ready;
+    expect(
+      replayContainer
+          .read(conversationsProvider)
+          .single
+          .draftAttachments
+          .single
+          .base64Data,
+      'AQID',
+    );
 
-      await prefs.setString('conversations', '[]');
-      await prefs.setBool('conversation_stream_checkpoints_present', false);
-      await prefs.setString(
-        'conversation_stream_pending_restore_snapshots',
-        jsonEncode({
-          replayConversation.id: {
-            'conversation': replayConversation.toMap(),
-            'index': 0,
-            'restoredAt': fallbackRestoredAt.toIso8601String(),
-            'supersededAt': DateTime.now().toIso8601String(),
-          },
-        }),
-      );
-      await File(p.join(root.path, _journalName)).writeAsString('');
-      final supersededContainer = ProviderContainer();
-      addTearDown(supersededContainer.dispose);
-      await supersededContainer.read(conversationsProvider.notifier).ready;
-      expect(supersededContainer.read(conversationsProvider), isEmpty);
+    await prefs.setString('conversations', '[]');
+    final fallbackRestoredAt = DateTime.now().add(const Duration(seconds: 1));
+    await prefs.setString(
+      'conversation_stream_pending_restore_snapshots',
+      jsonEncode({
+        replayConversation.id: {
+          'conversation': replayConversation.toMap(),
+          'index': 0,
+          'restoredAt': fallbackRestoredAt.toIso8601String(),
+        },
+      }),
+    );
+    await File(p.join(root.path, _journalName)).writeAsString(
+      jsonEncode({
+        'kind': 'conversationDeleted',
+        'conversationId': replayConversation.id,
+        'deletedAt': deletedAt,
+      }),
+    );
+    final fallbackContainer = ProviderContainer();
+    addTearDown(fallbackContainer.dispose);
+    await fallbackContainer.read(conversationsProvider.notifier).ready;
+    expect(
+      fallbackContainer
+          .read(conversationsProvider)
+          .single
+          .draftAttachments
+          .single
+          .base64Data,
+      'AQID',
+    );
+    final newerSelection = _conversationSharingFile(
+      id: 'delete-test-new-active',
+      storagePath: 'attachments/new-active.txt',
+    );
+    fallbackContainer.read(conversationsProvider.notifier).state = [
+      newerSelection,
+    ];
+    fallbackContainer.read(activeConversationIdProvider.notifier).state =
+        newerSelection.id;
+    await fallbackContainer
+        .read(conversationsProvider.notifier)
+        .restoreDeletedConversations(
+          [replayConversation],
+          originalOrder: [replayConversation, newerSelection],
+          previousActiveConversationId: replayConversation.id,
+        );
+    expect(
+      fallbackContainer.read(activeConversationIdProvider),
+      newerSelection.id,
+    );
 
-      await prefs.setString('conversations', '[]');
-      await prefs.setBool('conversation_stream_checkpoints_present', true);
-      final newerJournalConversation = Conversation.fromMap(
-        replayConversation.toMap(),
-      )..title = 'Journal restoration is newer';
-      await prefs.setString(
-        'conversation_stream_pending_restore_snapshots',
-        jsonEncode({
-          replayConversation.id: {
-            'conversation': replayConversation.toMap(),
-            'index': 0,
-            'restoredAt': fallbackRestoredAt.toIso8601String(),
-          },
-        }),
-      );
-      await File(p.join(root.path, _journalName)).writeAsString(
-        [
-          {
-            'kind': 'conversationRestored',
-            'conversationId': newerJournalConversation.id,
-            'conversation': newerJournalConversation.toMap(),
-            'index': 0,
-            'restoredAt': fallbackRestoredAt
-                .add(const Duration(seconds: 1))
-                .toIso8601String(),
-          },
-        ].map(jsonEncode).join('\n'),
-      );
-      final newerRestoreContainer = ProviderContainer();
-      addTearDown(newerRestoreContainer.dispose);
-      await newerRestoreContainer.read(conversationsProvider.notifier).ready;
-      expect(
-        newerRestoreContainer.read(conversationsProvider).single.title,
-        'Journal restoration is newer',
-      );
-    },
-  );
+    await prefs.setString(
+      'conversations',
+      jsonEncode([replayConversation.toMap()]),
+    );
+    await prefs.setBool('conversation_stream_checkpoints_present', true);
+    await prefs.setString(
+      'conversation_stream_pending_restore_snapshots',
+      jsonEncode({
+        replayConversation.id: {
+          'conversation': replayConversation.toMap(),
+          'index': 0,
+          'restoredAt': fallbackRestoredAt.toIso8601String(),
+        },
+      }),
+    );
+    await prefs.setString(
+      'conversation_stream_pending_restores',
+      jsonEncode({
+        replayConversation.id:
+            '${replayConversation.createdAt.toIso8601String()}|${fallbackRestoredAt.toIso8601String()}',
+      }),
+    );
+    await File(p.join(root.path, _journalName)).writeAsString(
+      jsonEncode({
+        'kind': 'conversationDeleted',
+        'conversationId': replayConversation.id,
+        'deletedAt': fallbackRestoredAt.toIso8601String(),
+      }),
+    );
+    final laterDeleteContainer = ProviderContainer();
+    addTearDown(laterDeleteContainer.dispose);
+    await laterDeleteContainer.read(conversationsProvider.notifier).ready;
+    expect(laterDeleteContainer.read(conversationsProvider), isEmpty);
+
+    await prefs.setString('conversations', '[]');
+    await prefs.setBool('conversation_stream_checkpoints_present', false);
+    await prefs.setString(
+      'conversation_stream_pending_restore_snapshots',
+      jsonEncode({
+        replayConversation.id: {
+          'conversation': replayConversation.toMap(),
+          'index': 0,
+          'restoredAt': fallbackRestoredAt.toIso8601String(),
+          'supersededAt': DateTime.now().toIso8601String(),
+        },
+      }),
+    );
+    await File(p.join(root.path, _journalName)).writeAsString('');
+    final supersededContainer = ProviderContainer();
+    addTearDown(supersededContainer.dispose);
+    await supersededContainer.read(conversationsProvider.notifier).ready;
+    expect(supersededContainer.read(conversationsProvider), isEmpty);
+
+    await prefs.setString('conversations', '[]');
+    await prefs.setBool('conversation_stream_checkpoints_present', true);
+    final newerJournalConversation = Conversation.fromMap(
+      replayConversation.toMap(),
+    )..title = 'Journal restoration is newer';
+    await prefs.setString(
+      'conversation_stream_pending_restore_snapshots',
+      jsonEncode({
+        replayConversation.id: {
+          'conversation': replayConversation.toMap(),
+          'index': 0,
+          'restoredAt': fallbackRestoredAt.toIso8601String(),
+        },
+      }),
+    );
+    await File(p.join(root.path, _journalName)).writeAsString(
+      [
+        {
+          'kind': 'conversationRestored',
+          'conversationId': newerJournalConversation.id,
+          'conversation': newerJournalConversation.toMap(),
+          'index': 0,
+          'restoredAt': fallbackRestoredAt
+              .add(const Duration(seconds: 1))
+              .toIso8601String(),
+        },
+      ].map(jsonEncode).join('\n'),
+    );
+    final newerRestoreContainer = ProviderContainer();
+    addTearDown(newerRestoreContainer.dispose);
+    await newerRestoreContainer.read(conversationsProvider.notifier).ready;
+    expect(
+      newerRestoreContainer.read(conversationsProvider).single.title,
+      'Journal restoration is newer',
+    );
+  });
 
   testWidgets(
     'single delete preserves a late shared attachment and restores on cleanup failure',
@@ -641,19 +628,20 @@ void main() {
       );
       var sawConversationRemoval = false;
       final conversationRestored = Completer<void>();
-      final restorationSubscription = container.listen(
-        conversationsProvider,
-        (_, conversations) {
-          final isPresent = conversations
-              .any((conversation) => conversation.id == 'delete-test');
-          if (!isPresent) {
-            sawConversationRemoval = true;
-          } else if (sawConversationRemoval &&
-              !conversationRestored.isCompleted) {
-            conversationRestored.complete();
-          }
-        },
-      );
+      final restorationSubscription = container.listen(conversationsProvider, (
+        _,
+        conversations,
+      ) {
+        final isPresent = conversations.any(
+          (conversation) => conversation.id == 'delete-test',
+        );
+        if (!isPresent) {
+          sawConversationRemoval = true;
+        } else if (sawConversationRemoval &&
+            !conversationRestored.isCompleted) {
+          conversationRestored.complete();
+        }
+      });
       addTearDown(restorationSubscription.close);
       await tester.tap(find.byIcon(Icons.more_vert).first);
       await _pumpUi(tester);
@@ -698,8 +686,8 @@ void main() {
       addTearDown(() => root.deleteSync(recursive: true));
       final restoredPaths = <String>[];
       final attemptedPaths = <String>[];
-      AttachmentStorage.readFileOverrideForTesting =
-          (_) async => Uint8List.fromList([1, 2, 3]);
+      AttachmentStorage.readFileOverrideForTesting = (_) async =>
+          Uint8List.fromList([1, 2, 3]);
       AttachmentStorage.restoreFileOverrideForTesting = (path, _) async {
         restoredPaths.add(path);
       };
@@ -710,22 +698,20 @@ void main() {
         }
         return true;
       };
-      await tester.pumpWidget(
-        _app(
-          home: const TopicSelectionPage(),
-          conversations: [
-            _conversation(),
-            _conversationSharingFile(
-              id: 'delete-test-shared',
-              storagePath: 'attachments/file.txt',
-            ),
-            _conversationSharingFile(
-              id: 'delete-test-retained',
-              storagePath: 'temp_edited/file.txt',
-            ),
-          ],
-        ),
-      );
+      SharedPreferences.setMockInitialValues({
+        'conversations': jsonEncode([
+          _conversation().toMap(),
+          _conversationSharingFile(
+            id: 'delete-test-shared',
+            storagePath: 'attachments/file.txt',
+          ).toMap(),
+          _conversationSharingFile(
+            id: 'delete-test-retained',
+            storagePath: 'temp_edited/file.txt',
+          ).toMap(),
+        ]),
+      });
+      await tester.pumpWidget(_app(home: const TopicSelectionPage()));
       await _pumpUi(tester);
       final rollback = _RollbackObserver(
         ProviderScope.containerOf(
@@ -762,13 +748,18 @@ void main() {
     'conversation deletion still cleans files if the page is disposed',
     (tester) async {
       final root = Directory.systemTemp.createTempSync('stroom_delete_test_');
-      final documentsPath = Completer<String?>();
-      PathProviderPlatform.instance =
-          _GatedDocumentsPathProvider(documentsPath.future);
+      PathProviderPlatform.instance = _DocumentsPathProvider(root.path);
       AppStorage.resetCache();
       addTearDown(() => root.deleteSync(recursive: true));
       final deletedPaths = <String>[];
+      final readStarted = Completer<void>();
+      final allowRead = Completer<void>();
       final cleanupComplete = Completer<void>();
+      AttachmentStorage.readFileOverrideForTesting = (_) async {
+        if (!readStarted.isCompleted) readStarted.complete();
+        await allowRead.future;
+        return Uint8List.fromList([1, 2, 3]);
+      };
       AttachmentStorage.deleteFileOverrideForTesting = (path) async {
         deletedPaths.add(path);
         if (deletedPaths.length == 2 && !cleanupComplete.isCompleted) {
@@ -783,9 +774,9 @@ void main() {
       await tester.tap(find.text('Delete').last);
       await _pumpUi(tester);
       await tester.tap(find.widgetWithText(TextButton, 'Delete').last);
-      await tester.pump();
+      await _awaitSignal(tester, readStarted);
       await tester.pumpWidget(const SizedBox.shrink());
-      documentsPath.complete(root.path);
+      allowRead.complete();
       await _awaitSignal(tester, cleanupComplete);
       await _pumpUi(tester);
 

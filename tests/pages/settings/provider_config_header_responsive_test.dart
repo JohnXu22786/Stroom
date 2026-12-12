@@ -8,7 +8,8 @@ import 'package:stroom/providers/provider_config.dart';
 class _ProviderEntriesNotifier extends ProviderEntriesNotifier {
   _ProviderEntriesNotifier() {
     state = ProviderEntriesState(
-      entries: [ProviderEntry(id: 'test_llm', type: 'llm', name: 'LLM')],
+      entries: [ProviderEntry(id: 'test_ocr', type: 'ocr', name: 'OCR')],
+      isLoaded: true,
     );
   }
 }
@@ -47,7 +48,7 @@ void main() {
               ),
               child: child!,
             ),
-            home: const ProviderConfigPage(entryId: 'test_llm'),
+            home: const ProviderConfigPage(entryId: 'test_ocr'),
           ),
         ),
       );
@@ -101,7 +102,7 @@ void main() {
               ),
               child: child!,
             ),
-            home: const ProviderConfigPage(entryId: 'test_llm'),
+            home: const ProviderConfigPage(entryId: 'test_ocr'),
           ),
         ),
       );

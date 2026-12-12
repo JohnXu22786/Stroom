@@ -1,3 +1,6 @@
+@TestOn('browser')
+library;
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/services/sse_client_web.dart' as web_sse;

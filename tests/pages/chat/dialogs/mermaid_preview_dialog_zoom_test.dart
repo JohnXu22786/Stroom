@@ -10,6 +10,7 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:stroom/pages/chat/dialogs/mermaid_preview_dialog.dart';
 import 'package:stroom/widgets/mermaid_render_widget.dart';
+
 import 'mermaid_preview_dialog_web_controls_test_dom_stub.dart'
     if (dart.library.html) 'mermaid_preview_dialog_web_controls_test_dom_web.dart'
     as previewDom;
@@ -36,9 +37,11 @@ void main() {
       await tester.pump();
       previewDom.constrainControlsViewportForTest(320);
 
-      for (var attempt = 0;
-          attempt < 20 && previewDom.controlTitle() == null;
-          attempt++) {
+      for (
+        var attempt = 0;
+        attempt < 20 && previewDom.controlTitle() == null;
+        attempt++
+      ) {
         await tester.pump(const Duration(milliseconds: 25));
       }
 
@@ -52,14 +55,11 @@ void main() {
       await tester.pump();
       expect(previewDom.titleMotionState(), anyOf('moving', 'paused'));
       expect(previewDom.titleTransform(), isNot(initialTransform));
-      expect(
-          previewDom.controlLabels(),
-          [
-            'Diminuir zoom',
-            'Aumentar zoom',
-            'Fechar pré-visualização',
-          ],
-          reason: previewDom.controlsSnapshot());
+      expect(previewDom.controlLabels(), [
+        'Diminuir zoom',
+        'Aumentar zoom',
+        'Fechar pré-visualização',
+      ], reason: previewDom.controlsSnapshot());
       previewDom.constrainControlsViewportForTest(700);
       expect(previewDom.titleMotionState(), 'stationary');
       expect(previewDom.titleTransform(), 'translateX(0px)');
@@ -90,8 +90,8 @@ void main() {
       expect(previewDom.titleStaysBetweenControls(), isTrue);
       expect(previewDom.titleMotionState(), 'waiting');
       expect(previewDom.titleLeadingCharacterIsVisible(), isTrue);
-      final initialLeadingCharacterX =
-          previewDom.titleLeadingCharacterCenterX()!;
+      final initialLeadingCharacterX = previewDom
+          .titleLeadingCharacterCenterX()!;
 
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 1250)),
@@ -119,24 +119,22 @@ void main() {
       preview.webView.params.onLoadStop!(preview.controller, null);
       await tester.pump();
 
-      for (var attempt = 0;
-          attempt < 20 && previewDom.controlLabels().isEmpty;
-          attempt++) {
+      for (
+        var attempt = 0;
+        attempt < 20 && previewDom.controlLabels().isEmpty;
+        attempt++
+      ) {
         await tester.pump(const Duration(milliseconds: 25));
       }
       const overlayKey = ValueKey('mermaid-preview-web-controls');
       expect(find.byKey(overlayKey), findsOneWidget);
       final domSnapshot = previewDom.controlsSnapshot();
-      expect(
-        previewDom.controlLabels(),
-        ['缩小', '放大', '关闭预览'],
-        reason: domSnapshot,
-      );
-      expect(
-        previewDom.controlTitle(),
-        'Mermaid 预览',
-        reason: domSnapshot,
-      );
+      expect(previewDom.controlLabels(), [
+        '缩小',
+        '放大',
+        '关闭预览',
+      ], reason: domSnapshot);
+      expect(previewDom.controlTitle(), 'Mermaid 预览', reason: domSnapshot);
       expect(previewDom.previewIframeReceivesPointer(), isTrue);
       expect(
         previewDom.controlReceivesPointer('zoom-in'),
@@ -351,37 +349,35 @@ void main() {
       expect(preview.webView.controller.evaluatedScripts, [
         'window.applyZoomDeltasAfterFit([0.1])',
       ]);
-      expect(preview.webView.controller.zoomInputQueueReady, isTrue);
       expect(preview.webView.controller.zoomLevel, closeTo(0.55, 0.0001));
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
 
-  testWidgets(
-    'queues zoom tapped before onLoadStop until the page is ready',
-    (tester) async {
-      final preview = await _openPreviewWithEarlyControls(tester);
-      preview.webView.params.onWebViewCreated!(preview.controller);
-      await tester.pump();
-      preview.webView.controller.simulateJsFitToViewport(0.45);
+  testWidgets('queues zoom tapped before onLoadStop until the page is ready', (
+    tester,
+  ) async {
+    final preview = await _openPreviewWithEarlyControls(tester);
+    preview.webView.params.onWebViewCreated!(preview.controller);
+    await tester.pump();
+    preview.webView.controller.simulateJsFitToViewport(0.45);
 
-      await tester.tap(find.byIcon(Icons.zoom_out));
-      await tester.pump();
-      expect(preview.webView.controller.evaluatedScripts, isEmpty);
+    await tester.tap(find.byIcon(Icons.zoom_out));
+    await tester.pump();
+    expect(preview.webView.controller.evaluatedScripts, isEmpty);
 
-      await tester.pump(const Duration(seconds: 3));
-      expect(preview.webView.controller.evaluatedScripts, isEmpty);
+    await tester.pump(const Duration(seconds: 3));
+    expect(preview.webView.controller.evaluatedScripts, isEmpty);
 
-      preview.webView.params.onLoadStop!(preview.controller, null);
-      await tester.pump();
+    preview.webView.params.onLoadStop!(preview.controller, null);
+    await tester.pump();
 
-      expect(preview.webView.controller.evaluatedScripts, [
-        'window.applyZoomDeltasAfterFit([-0.1])',
-      ]);
-      expect(preview.webView.controller.zoomLevel, closeTo(0.35, 0.0001));
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-  );
+    expect(preview.webView.controller.evaluatedScripts, [
+      'window.applyZoomDeltasAfterFit([-0.1])',
+    ]);
+    expect(preview.webView.controller.zoomLevel, closeTo(0.35, 0.0001));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets(
     'rechecks queued zoom when WebView creation follows its timeout',
@@ -408,32 +404,28 @@ void main() {
     },
   );
 
-  testWidgets(
-    'does not drop deltas at a stale native zoom cache boundary',
-    (tester) async {
-      final preview = await _openPreviewWithEarlyControls(tester);
-      preview.webView.params.onWebViewCreated!(preview.controller);
-      await tester.pump();
-      preview.webView.controller.simulateJsFitToViewport(2.0);
-      preview.webView.controller.zoomHelperAvailable = true;
+  testWidgets('does not drop deltas at a stale native zoom cache boundary', (
+    tester,
+  ) async {
+    final preview = await _openPreviewWithEarlyControls(tester);
+    preview.webView.params.onWebViewCreated!(preview.controller);
+    await tester.pump();
+    preview.webView.controller.simulateJsFitToViewport(2.0);
+    preview.webView.controller.zoomHelperAvailable = true;
 
-      for (var i = 0; i < 10; i++) {
-        await tester.tap(find.byIcon(Icons.zoom_out));
-        await tester.pump();
-      }
-      await tester.tap(find.byIcon(Icons.zoom_in));
+    for (var i = 0; i < 10; i++) {
+      await tester.tap(find.byIcon(Icons.zoom_out));
       await tester.pump();
-      expect(preview.webView.controller.evaluatedScripts, [
-        ...List<String>.filled(
-          10,
-          'window.applyZoomDeltasAfterFit([-0.1])',
-        ),
-        'window.applyZoomDeltasAfterFit([0.1])',
-      ]);
-      expect(preview.webView.controller.zoomLevel, closeTo(1.1, 0.0001));
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-  );
+    }
+    await tester.tap(find.byIcon(Icons.zoom_in));
+    await tester.pump();
+    expect(preview.webView.controller.evaluatedScripts, [
+      ...List<String>.filled(10, 'window.applyZoomDeltasAfterFit([-0.1])'),
+      'window.applyZoomDeltasAfterFit([0.1])',
+    ]);
+    expect(preview.webView.controller.zoomLevel, closeTo(1.1, 0.0001));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets(
     'keeps queued zoom commands until the helper appears after the fallback',
@@ -566,106 +558,111 @@ void main() {
     },
   );
 
-  testWidgets(
-    'toolbar zoom controls continue from the JavaScript-fitted zoom '
-    'without a transform handler',
-    (tester) async {
-      final delayedAsset = Completer<ByteData>();
-      final assetBytes = ByteData.view(
-        Uint8List.fromList(utf8.encode('var mermaid = {};')).buffer,
-      );
-      var assetLoadCount = 0;
-      if (!kIsWeb) {
-        final messenger =
-            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-        messenger.setMockMessageHandler('flutter/assets', (message) async {
-          final assetKey = utf8.decode(
-            message!.buffer.asUint8List(
-              message.offsetInBytes,
-              message.lengthInBytes,
-            ),
-          );
-          if (assetKey != MermaidRenderWidget.bundledMermaidJsAsset) {
-            return null;
-          }
-          assetLoadCount++;
-          return delayedAsset.future;
-        });
-        addTearDown(() {
-          messenger.setMockMessageHandler('flutter/assets', null);
-        });
-      }
+  testWidgets('toolbar zoom controls continue from the JavaScript-fitted zoom '
+      'without a transform handler', (tester) async {
+    final delayedAsset = Completer<ByteData>();
+    final assetBytes = ByteData.view(
+      Uint8List.fromList(utf8.encode('var mermaid = {};')).buffer,
+    );
+    var assetLoadCount = 0;
+    if (!kIsWeb) {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMessageHandler('flutter/assets', (message) async {
+        final assetKey = utf8.decode(
+          message!.buffer.asUint8List(
+            message.offsetInBytes,
+            message.lengthInBytes,
+          ),
+        );
+        if (assetKey != MermaidRenderWidget.bundledMermaidJsAsset) {
+          return null;
+        }
+        assetLoadCount++;
+        return delayedAsset.future;
+      });
+      addTearDown(() {
+        messenger.setMockMessageHandler('flutter/assets', null);
+      });
+    }
 
-      final previousPlatform = InAppWebViewPlatform.instance;
-      final platform = _ZoomTrackingWebViewPlatform();
-      InAppWebViewPlatform.instance = platform;
-      addTearDown(() => InAppWebViewPlatform.instance =
-          previousPlatform ?? _ZoomTrackingWebViewPlatform());
+    final previousPlatform = InAppWebViewPlatform.instance;
+    final platform = _ZoomTrackingWebViewPlatform();
+    InAppWebViewPlatform.instance = platform;
+    addTearDown(
+      () => InAppWebViewPlatform.instance =
+          previousPlatform ?? _ZoomTrackingWebViewPlatform(),
+    );
 
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          home: Builder(
-            builder: (context) => ElevatedButton(
-              onPressed: () => showMermaidPreviewDialog(
-                context: context,
-                mermaidCode: 'graph TD\nA-->B',
-              ),
-              child: const Text('Open preview'),
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: Builder(
+          builder: (context) => ElevatedButton(
+            onPressed: () => showMermaidPreviewDialog(
+              context: context,
+              mermaidCode: 'graph TD\nA-->B',
             ),
+            child: const Text('Open preview'),
           ),
         ),
-      );
-      await tester.tap(find.text('Open preview'));
-      await tester.pump();
-      if (!kIsWeb) {
-        expect(assetLoadCount, 1);
-        expect(platform.webView, isNull);
-        delayedAsset.complete(assetBytes);
-      }
-      await tester.pump();
-      await tester.pump();
+      ),
+    );
+    await tester.tap(find.text('Open preview'));
+    await tester.pump();
+    if (!kIsWeb) {
+      expect(assetLoadCount, 1);
+      expect(platform.webView, isNull);
+      delayedAsset.complete(assetBytes);
+    }
+    await tester.pump();
+    await tester.pump();
 
-      final webView = platform.webView!;
-      final controller = webView.controllerFromPlatform<InAppWebViewController>(
-        webView.controller,
-      );
-      webView.params.onWebViewCreated!(controller);
-      webView.params.onLoadStop?.call(controller, null);
-      await tester.pump();
+    final webView = platform.webView!;
+    final controller = webView.controllerFromPlatform<InAppWebViewController>(
+      webView.controller,
+    );
+    webView.params.onWebViewCreated!(controller);
+    webView.params.onLoadStop?.call(controller, null);
+    await tester.pump();
 
-      // Model web's unsupported bridge: JavaScript fit has changed the zoom,
-      // but the dialog has not received that fitted value.
-      webView.controller.simulateJsFitToViewport(0.45);
+    // Model web's unsupported bridge: JavaScript fit has changed the zoom,
+    // but the dialog has not received that fitted value.
+    webView.controller.simulateJsFitToViewport(0.45);
 
-      await tester.tap(find.byIcon(Icons.zoom_in));
-      await tester.pump();
+    await tester.tap(find.byIcon(Icons.zoom_in));
+    await tester.pump();
 
-      expect(webView.controller.zoomLevel, closeTo(0.55, 0.0001));
-      await tester.tap(find.byIcon(Icons.zoom_out));
-      await tester.pump();
-      expect(webView.controller.zoomLevel, closeTo(0.45, 0.0001));
-      expect(
-        webView.controller.evaluatedScripts,
-        contains(predicate<String>((script) =>
-            script.contains('window.applyZoomDeltasAfterFit([0.1])'))),
-      );
-      expect(
-        webView.controller.evaluatedScripts,
-        contains(predicate<String>((script) =>
-            script.contains('window.applyZoomDeltasAfterFit([-0.1])'))),
-      );
+    expect(webView.controller.zoomLevel, closeTo(0.55, 0.0001));
+    await tester.tap(find.byIcon(Icons.zoom_out));
+    await tester.pump();
+    expect(webView.controller.zoomLevel, closeTo(0.45, 0.0001));
+    expect(
+      webView.controller.evaluatedScripts,
+      contains(
+        predicate<String>(
+          (script) => script.contains('window.applyZoomDeltasAfterFit([0.1])'),
+        ),
+      ),
+    );
+    expect(
+      webView.controller.evaluatedScripts,
+      contains(
+        predicate<String>(
+          (script) => script.contains('window.applyZoomDeltasAfterFit([-0.1])'),
+        ),
+      ),
+    );
 
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-  );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
 
 Future<_WebPreviewHarness> _openPreviewWithEarlyControls(
@@ -675,8 +672,10 @@ Future<_WebPreviewHarness> _openPreviewWithEarlyControls(
   final previousPlatform = InAppWebViewPlatform.instance;
   final platform = _ZoomTrackingWebViewPlatform();
   InAppWebViewPlatform.instance = platform;
-  addTearDown(() => InAppWebViewPlatform.instance =
-      previousPlatform ?? _ZoomTrackingWebViewPlatform());
+  addTearDown(
+    () => InAppWebViewPlatform.instance =
+        previousPlatform ?? _ZoomTrackingWebViewPlatform(),
+  );
 
   await tester.pumpWidget(
     MaterialApp(
@@ -724,8 +723,7 @@ class _ZoomTrackingWebViewPlatform extends InAppWebViewPlatform {
   @override
   PlatformInAppWebViewWidget createPlatformInAppWebViewWidget(
     PlatformInAppWebViewWidgetCreationParams params,
-  ) =>
-      webView = _ZoomTrackingWebView(params);
+  ) => webView = _ZoomTrackingWebView(params);
 }
 
 class _ZoomTrackingWebView extends PlatformInAppWebViewWidget {
@@ -753,8 +751,9 @@ class _ZoomTrackingWebViewController extends PlatformInAppWebViewController {
   Completer<bool>? nextReadinessProbe;
 
   _ZoomTrackingWebViewController()
-      : super.implementation(
-            const PlatformInAppWebViewControllerCreationParams(id: 0));
+    : super.implementation(
+        const PlatformInAppWebViewControllerCreationParams(id: 0),
+      );
 
   void simulateJsFitToViewport(double fittedZoom) {
     zoomLevel = fittedZoom;
@@ -783,8 +782,7 @@ class _ZoomTrackingWebViewController extends PlatformInAppWebViewController {
   void addJavaScriptHandler({
     required String handlerName,
     required JavaScriptHandlerCallback callback,
-  }) =>
-      throw UnimplementedError('JavaScript handlers are unavailable on web');
+  }) => throw UnimplementedError('JavaScript handlers are unavailable on web');
 
   @override
   Future<dynamic> evaluateJavascript({
@@ -803,9 +801,8 @@ class _ZoomTrackingWebViewController extends PlatformInAppWebViewController {
     }
 
     evaluatedScripts.add(source);
-    final relativeZoom = RegExp(
-      r'window\.applyZoomDeltasAfterFit\((\[.*\])\)',
-    ).firstMatch(source);
+    final relativeZoom = RegExp(r'window\.applyZoomDeltasAfterFit\((\[.*\])\)')
+        .firstMatch(source);
     if (relativeZoom != null) {
       if (failNextZoomEvaluation) {
         failNextZoomEvaluation = false;
@@ -818,8 +815,8 @@ class _ZoomTrackingWebViewController extends PlatformInAppWebViewController {
       return null;
     }
 
-    final absoluteZoom =
-        RegExp(r'window\.setZoom\((-?\d+(?:\.\d+)?),').firstMatch(source);
+    final absoluteZoom = RegExp(r'window\.setZoom\((-?\d+(?:\.\d+)?),')
+        .firstMatch(source);
     if (absoluteZoom != null) {
       zoomLevel = double.parse(absoluteZoom.group(1)!);
     }

@@ -126,9 +126,8 @@ Widget _buildTestApp({
         GlobalCupertinoLocalizations.delegate,
       ],
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          disableAnimations: disableAnimations,
-        ),
+        data: MediaQuery.of(context)
+            .copyWith(disableAnimations: disableAnimations),
         child: child!,
       ),
       home: BackgroundOptimizationPage(),
@@ -216,7 +215,7 @@ class MockBackgroundServicePlatform extends FlutterBackgroundServicePlatform {
 class _FailingDesktopCloseMinimizePreferenceStore
     extends InMemorySharedPreferencesStore {
   _FailingDesktopCloseMinimizePreferenceStore(Map<String, Object> data)
-      : super.withData(data);
+    : super.withData(data);
 
   @override
   Future<bool> setValue(String valueType, String key, Object value) {
@@ -231,8 +230,8 @@ class _FailingRecoveryPreferenceStore extends InMemorySharedPreferencesStore {
   _FailingRecoveryPreferenceStore(
     Map<String, Object> data, {
     required Set<String> failedKeys,
-  })  : _failedKeys = failedKeys,
-        super.withData(data);
+  }) : _failedKeys = failedKeys,
+       super.withData(data);
 
   final Set<String> _failedKeys;
 
@@ -273,12 +272,12 @@ MockBackgroundServicePlatform registerMockPlatform() {
   // platform channel calls that fail the test after completion.
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
-    const MethodChannel('com.johntsui.stroom/keepalive'),
-    (MethodCall methodCall) async {
-      keepAliveCalls.add(methodCall);
-      return true;
-    },
-  );
+        const MethodChannel('com.johntsui.stroom/keepalive'),
+        (MethodCall methodCall) async {
+          keepAliveCalls.add(methodCall);
+          return true;
+        },
+      );
   // Mock the notification permission channel: without a handler the
   // status check future never completes in widget tests, forcing the
   // production 8s timeout to elapse in fake time for every start flow.
@@ -286,15 +285,15 @@ MockBackgroundServicePlatform registerMockPlatform() {
   // Permission.notification has index 17 in permission_handler.
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
-    const MethodChannel('flutter.baseflow.com/permissions/methods'),
-    (MethodCall call) async {
-      if (call.method == 'checkPermissionStatus') return 1;
-      if (call.method == 'requestPermissions') {
-        return <int, int>{17: 1}; // notification permission -> granted
-      }
-      return true;
-    },
-  );
+        const MethodChannel('flutter.baseflow.com/permissions/methods'),
+        (MethodCall call) async {
+          if (call.method == 'checkPermissionStatus') return 1;
+          if (call.method == 'requestPermissions') {
+            return <int, int>{17: 1}; // notification permission -> granted
+          }
+          return true;
+        },
+      );
   final mock = MockBackgroundServicePlatform();
   FlutterBackgroundServicePlatform.instance = mock;
   return mock;
@@ -523,8 +522,7 @@ void main() {
       },
     );
 
-    testWidgets('tapping stop service button stops service and updates status',
-        (
+    testWidgets('tapping stop service button stops service and updates status', (
       tester,
     ) async {
       final mock = registerMockPlatform();
@@ -933,10 +931,10 @@ void main() {
       // Mock reports exact alarms are NOT permitted (Android 14+ default).
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-        const MethodChannel('com.johntsui.stroom/keepalive'),
-        (MethodCall methodCall) async =>
-            methodCall.method == 'canScheduleExactAlarms' ? false : true,
-      );
+            const MethodChannel('com.johntsui.stroom/keepalive'),
+            (MethodCall methodCall) async =>
+                methodCall.method == 'canScheduleExactAlarms' ? false : true,
+          );
 
       tester.view.physicalSize = const Size(1080, 4000);
       tester.view.devicePixelRatio = 1.0;
@@ -960,12 +958,12 @@ void main() {
       registerMockPlatform();
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-        const MethodChannel('com.johntsui.stroom/keepalive'),
-        (MethodCall methodCall) async =>
-            methodCall.method == 'canScheduleExactAlarms'
+            const MethodChannel('com.johntsui.stroom/keepalive'),
+            (MethodCall methodCall) async =>
+                methodCall.method == 'canScheduleExactAlarms'
                 ? exactAlarmsAllowed
                 : true,
-      );
+          );
 
       tester.view.physicalSize = const Size(1080, 4000);
       tester.view.devicePixelRatio = 1.0;
@@ -994,8 +992,7 @@ void main() {
     });
   });
 
-  group('BackgroundOptimizationPage - keep-alive strategy toggles (watchdog)',
-      () {
+  group('BackgroundOptimizationPage - keep-alive strategy toggles (watchdog)', () {
     testWidgets('turning the watchdog off disarms the native alarm', (
       tester,
     ) async {
@@ -1058,7 +1055,8 @@ void main() {
         expect(
           await stopBackgroundServiceIfNotUserEnabled(),
           isTrue,
-          reason: 'CatCatch idle cleanup must still be allowed to stop a '
+          reason:
+              'CatCatch idle cleanup must still be allowed to stop a '
               'temporary service after the watchdog is enabled',
         );
         expect(mock._isRunning, isFalse);
@@ -1096,7 +1094,8 @@ void main() {
         expect(
           keepAliveCalls.map((call) => call.method),
           contains('rearmKeepAlive'),
-          reason: 'enabling the watchdog must retain recovery for a running '
+          reason:
+              'enabling the watchdog must retain recovery for a running '
               'service with persistent user intent',
         );
       },
@@ -1138,7 +1137,8 @@ void main() {
         expect(
           keepAliveCalls.map((call) => call.method),
           contains('rearmKeepAlive'),
-          reason: 'a stopped but persistently enabled service must regain its '
+          reason:
+              'a stopped but persistently enabled service must regain its '
               'native recovery schedule when the watchdog is enabled',
         );
       },
@@ -1178,7 +1178,8 @@ void main() {
         expect(
           keepAliveCalls.map((call) => call.method),
           contains('rearmKeepAlive'),
-          reason: 'an unreadable persisted intent must retain recovery instead '
+          reason:
+              'an unreadable persisted intent must retain recovery instead '
               'of reporting success without scheduling the watchdog',
         );
       },
@@ -1197,12 +1198,12 @@ void main() {
 
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(
-          const MethodChannel('com.johntsui.stroom/keepalive'),
-          (MethodCall call) async {
-            keepAliveCalls.add(call);
-            return call.method != 'rearmKeepAlive';
-          },
-        );
+              const MethodChannel('com.johntsui.stroom/keepalive'),
+              (MethodCall call) async {
+                keepAliveCalls.add(call);
+                return call.method != 'rearmKeepAlive';
+              },
+            );
 
         tester.view.physicalSize = const Size(1080, 5000);
         tester.view.devicePixelRatio = 1.0;
@@ -1273,7 +1274,8 @@ void main() {
         expect(
           keepAliveCalls.map((call) => call.method),
           contains('rearmKeepAlive'),
-          reason: 'the pending first check must not leave persisted recovery '
+          reason:
+              'the pending first check must not leave persisted recovery '
               'intent without a native alarm',
         );
 
@@ -1366,7 +1368,8 @@ void main() {
       expect(
         keepAliveCalls.map((call) => call.method),
         contains('rearmKeepAlive'),
-        reason: 'enabling the watchdog after an unknown status must attempt '
+        reason:
+            'enabling the watchdog after an unknown status must attempt '
             'to restore the native recovery schedule',
       );
     });
@@ -1382,12 +1385,12 @@ void main() {
 
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(
-          const MethodChannel('com.johntsui.stroom/keepalive'),
-          (MethodCall call) async {
-            keepAliveCalls.add(call);
-            return call.method != 'rearmKeepAlive';
-          },
-        );
+              const MethodChannel('com.johntsui.stroom/keepalive'),
+              (MethodCall call) async {
+                keepAliveCalls.add(call);
+                return call.method != 'rearmKeepAlive';
+              },
+            );
 
         tester.view.physicalSize = const Size(1080, 5000);
         tester.view.devicePixelRatio = 1.0;
@@ -1561,16 +1564,19 @@ void main() {
       'toggling watchdog off persists the pref and disables the alarm',
       (tester) async {
         registerMockPlatform();
+        SharedPreferences.setMockInitialValues({
+          'background_service_watchdog': true,
+        });
         // Record keep-alive channel calls.
         final keepAliveCalls = <String>[];
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(
-          const MethodChannel('com.johntsui.stroom/keepalive'),
-          (MethodCall call) async {
-            keepAliveCalls.add(call.method);
-            return true;
-          },
-        );
+              const MethodChannel('com.johntsui.stroom/keepalive'),
+              (MethodCall call) async {
+                keepAliveCalls.add(call.method);
+                return true;
+              },
+            );
 
         tester.view.physicalSize = const Size(1080, 5000);
         tester.view.devicePixelRatio = 1.0;
@@ -1710,8 +1716,9 @@ void main() {
           // ...but the close interception must NEVER be released:
           // releasing it would let the native layer destroy the window
           // before the quit confirmation can run.
-          final preventCloseCalls =
-              windowCalls.where((c) => c.method == 'setPreventClose').toList();
+          final preventCloseCalls = windowCalls
+              .where((c) => c.method == 'setPreventClose')
+              .toList();
           expect(preventCloseCalls, isNotEmpty);
           expect(
             preventCloseCalls.every(
@@ -1741,8 +1748,8 @@ void main() {
           final originalStore = SharedPreferencesStorePlatform.instance;
           SharedPreferencesStorePlatform.instance =
               _FailingDesktopCloseMinimizePreferenceStore({
-            'flutter.desktop_close_minimize': true,
-          });
+                'flutter.desktop_close_minimize': true,
+              });
           await prefs.reload();
           addTearDown(() {
             SharedPreferencesStorePlatform.instance = originalStore;
@@ -1818,8 +1825,9 @@ void main() {
           await tester.pumpAndSettle();
 
           // 页面加载与切换开关都不应武装关闭拦截。
-          final preventCloseCalls =
-              windowCalls.where((c) => c.method == 'setPreventClose').toList();
+          final preventCloseCalls = windowCalls
+              .where((c) => c.method == 'setPreventClose')
+              .toList();
           expect(preventCloseCalls, isEmpty, reason: '托盘不可用时重新武装拦截会制造无法关闭的窗口');
         } finally {
           debugDefaultTargetPlatformOverride = null;
@@ -1932,38 +1940,32 @@ void main() {
   });
 
   group('BackgroundOptimizationPage - iOS background note card', () {
-    testWidgets(
-      'no carrier shows unsupported notice',
-      (tester) async {
-        registerMockPlatform();
-        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-        try {
-          tester.view.physicalSize = const Size(1080, 5000);
-          tester.view.devicePixelRatio = 1.0;
-          addTearDown(() {
-            tester.view.resetPhysicalSize();
-            tester.view.resetDevicePixelRatio();
-          });
+    testWidgets('no carrier shows unsupported notice', (tester) async {
+      registerMockPlatform();
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      try {
+        tester.view.physicalSize = const Size(1080, 5000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
 
-          await tester.pumpWidget(_buildTestApp());
-          await tester.pumpAndSettle();
+        await tester.pumpWidget(_buildTestApp());
+        await tester.pumpAndSettle();
 
-          // 原生载体未实现，iOS 卡片显示不支持提示。
-          expect(find.text('iOS 后台任务提示'), findsOneWidget);
-          expect(
-            find.textContaining('当前应用版本尚未提供任务常驻后台功能'),
-            findsOneWidget,
-          );
-          expect(find.textContaining('每隔几分钟返回一次'), findsOneWidget);
-          // 通用警示：勿在 App 切换器中划掉。
-          expect(find.textContaining('请勿在 App 切换器中划掉'), findsOneWidget);
-          // 桌面端卡片不显示。
-          expect(find.text('关闭窗口时最小化'), findsNothing);
-        } finally {
-          debugDefaultTargetPlatformOverride = null;
-        }
-      },
-    );
+        // 原生载体未实现，iOS 卡片显示不支持提示。
+        expect(find.text('iOS 后台任务提示'), findsOneWidget);
+        expect(find.textContaining('当前应用版本尚未提供任务常驻后台功能'), findsOneWidget);
+        expect(find.textContaining('每隔几分钟返回一次'), findsOneWidget);
+        // 通用警示：勿在 App 切换器中划掉。
+        expect(find.textContaining('请勿在 App 切换器中划掉'), findsOneWidget);
+        // 桌面端卡片不显示。
+        expect(find.text('关闭窗口时最小化'), findsNothing);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
 
     testWidgets('test override shows supported notice', (tester) async {
       registerMockPlatform();

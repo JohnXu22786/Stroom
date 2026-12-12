@@ -1,4 +1,5 @@
 part of 'chat_page.dart';
+
 // Extension methods on the State class cannot use @protected members
 // (setState / state) without analyzer warnings, but the receiver IS the
 // State/StateNotifier, so runtime behavior is identical to the original
@@ -89,24 +90,33 @@ extension _ChatPageEditingExt on _ChatPageState {
     _finalizedMessages.remove(messageId);
     _isReasoningCompletedForMsg.remove(messageId);
     _messageKeys.remove(messageId);
-    _streamingMarkdownCache
-        .removeWhere((key, _) => key.startsWith('$messageId:'));
-    _streamingFenceInfoCaches
-        .removeWhere((key, _) => key.startsWith('$messageId:'));
-    _streamingSearchOccurrenceCache
-        .removeWhere((key, _) => key.startsWith('$messageId:'));
-    _liveMarkdownSearchPreviews
-        .removeWhere((key, _) => key.startsWith('$messageId:'));
-    _liveMarkdownAppendCounts
-        .removeWhere((key, _) => key.startsWith('$messageId:'));
-    _livePlainTextFragments
-        .removeWhere((key, _) => key.startsWith('$messageId:'));
-    _legacyFullReplySnapshots
-        .removeWhere((key, _) => key.endsWith(':$messageId'));
-    _legacyFullReplySequences
-        .removeWhere((key, _) => key.endsWith(':$messageId'));
-    _legacyFullReplyGenerations
-        .removeWhere((key, _) => key.endsWith(':$messageId'));
+    _streamingMarkdownCache.removeWhere(
+      (key, _) => key.startsWith('$messageId:'),
+    );
+    _streamingFenceInfoCaches.removeWhere(
+      (key, _) => key.startsWith('$messageId:'),
+    );
+    _streamingSearchOccurrenceCache.removeWhere(
+      (key, _) => key.startsWith('$messageId:'),
+    );
+    _liveMarkdownSearchPreviews.removeWhere(
+      (key, _) => key.startsWith('$messageId:'),
+    );
+    _liveMarkdownAppendCounts.removeWhere(
+      (key, _) => key.startsWith('$messageId:'),
+    );
+    _livePlainTextFragments.removeWhere(
+      (key, _) => key.startsWith('$messageId:'),
+    );
+    _legacyFullReplySnapshots.removeWhere(
+      (key, _) => key.endsWith(':$messageId'),
+    );
+    _legacyFullReplySequences.removeWhere(
+      (key, _) => key.endsWith(':$messageId'),
+    );
+    _legacyFullReplyGenerations.removeWhere(
+      (key, _) => key.endsWith(':$messageId'),
+    );
   }
 
   /// Removes every controller message that is NOT part of [_history].
@@ -282,7 +292,11 @@ extension _ChatPageEditingExt on _ChatPageState {
                 : _history.take(index),
           ),
           historyForPersistencePrefix: completeHistory,
-          historyForSuccessPrefix: completeHistory,
+          historyForSuccessPrefix: List<ChatMessage>.from(
+            completeIndex >= 0
+                ? completeHistory.take(completeIndex)
+                : _history.take(index),
+          ),
           editedMessageId: messageId,
           onUserMessageCreated: (id) => replacementUserMessageId = id,
           allowDuringHistoryModification: true,
@@ -452,9 +466,13 @@ extension _ChatPageEditingExt on _ChatPageState {
         (message) => message.id == messageId,
       );
       if (retryConversationId != null &&
-          ref.read(conversationsProvider).any((conversation) =>
-              conversation.id == retryConversationId &&
-              conversation.isTemporary)) {
+          ref
+              .read(conversationsProvider)
+              .any(
+                (conversation) =>
+                    conversation.id == retryConversationId &&
+                    conversation.isTemporary,
+              )) {
         countdownPaused = true;
         await conversationsNotifier.pauseTemporaryCountdown(
           retryConversationId,
@@ -502,7 +520,8 @@ extension _ChatPageEditingExt on _ChatPageState {
         countdownResolved = true;
         await conversationsNotifier.finishTemporaryCountdown(
           retryConversationId!,
-          successful: result != null &&
+          successful:
+              result != null &&
               !result.cancelled &&
               !result.failed &&
               result.assistantMessage?.isError != true,
@@ -539,9 +558,7 @@ extension _ChatPageEditingExt on _ChatPageState {
             _hasFullHistoryLoadedInMemory = true;
             _fullHistoryConversationId = retryConversationId;
             _fullHistoryMessageCount = committedMessages!.length;
-            await _syncHistoryFromProvider(
-              capturedConvId: retryConversationId,
-            );
+            await _syncHistoryFromProvider(capturedConvId: retryConversationId);
           }
         }
       }
@@ -579,10 +596,9 @@ extension _ChatPageEditingExt on _ChatPageState {
     // message, and removing them mid-stream would cause null-assert crashes.
     if (messageId == _streamingMsgId) return;
     final activeId = ref.read(activeConversationIdProvider);
-    if (activeId != null &&
-        ref.read(streamingConversationsProvider).contains(activeId)) {
+    if (activeId == null ||
+        ref.read(streamingConversationsProvider).contains(activeId))
       return;
-    }
     final index = _history.indexWhere((m) => m.id == messageId);
     // 孤儿消息：只存在于 controller/缓存、不在 _history 中（如 Stop 掉
     // 的部分回复）。直接移除 controller 项与缓存——否则其工具卡片会
@@ -599,14 +615,15 @@ extension _ChatPageEditingExt on _ChatPageState {
     Future<void> restoreHistory() async {
       var persisted = false;
       try {
-        persisted = activeId != null &&
+        persisted =
+            activeId != null &&
             await ref
                 .read(conversationsProvider.notifier)
                 .restoreMessagesChecked(
-              activeId,
-              historyBeforeDelete,
-              restoredIds: [messageId],
-            );
+                  activeId,
+                  historyBeforeDelete,
+                  restoredIds: [messageId],
+                );
       } finally {
         if (mounted &&
             ref.read(activeConversationIdProvider) == activeId &&
@@ -641,15 +658,11 @@ extension _ChatPageEditingExt on _ChatPageState {
     }
 
     final attachmentsToDelete = <Attachment>[];
+    final otherAttachmentPaths = await ref
+        .read(conversationsProvider.notifier)
+        .getOtherMessageAttachmentPaths(activeId, messageId);
     for (final att in msg.attachments) {
-      final isReferencedElsewhere = _history.asMap().entries.any(
-            (entry) =>
-                entry.key != index &&
-                entry.value.attachments.any(
-                  (a) => a.storagePath == att.storagePath,
-                ),
-          );
-      if (!isReferencedElsewhere) {
+      if (!otherAttachmentPaths.contains(att.storagePath)) {
         attachmentsToDelete.add(att);
       }
     }

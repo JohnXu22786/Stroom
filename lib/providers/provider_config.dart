@@ -1,8 +1,10 @@
 import 'dart:convert';
+
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../ai_gateway/ai_gateway.dart';
 import '../models/mcp.dart';
 import '../models/mcp_provider_group.dart';
@@ -30,10 +32,10 @@ const kBuiltinWebSearchEntryName = 'Built-in Web Search';
 /// Static read-only catalog row for local web search; it is never persisted
 /// with the configurable provider entries.
 ProviderEntry createBuiltinWebSearchEntry() => ProviderEntry(
-      id: kBuiltinWebSearchEntryId,
-      type: kBuiltinWebSearchEntryType,
-      name: kBuiltinWebSearchEntryName,
-    );
+  id: kBuiltinWebSearchEntryId,
+  type: kBuiltinWebSearchEntryType,
+  name: kBuiltinWebSearchEntryName,
+);
 
 // ============================================================================
 // 供应商条目列表状态
@@ -59,14 +61,13 @@ class ProviderEntriesState {
   ProviderEntriesState copyWith({
     List<ProviderEntry>? entries,
     List<McpProviderGroup>? mcpGroups,
-  }) =>
-      ProviderEntriesState(
-        entries: entries ?? this.entries,
-        mcpGroups: mcpGroups ?? this.mcpGroups,
-        isLoaded: isLoaded,
-        llmCredentialMigrationUnavailable: llmCredentialMigrationUnavailable,
-        llmModelGroupCatalogUnavailable: llmModelGroupCatalogUnavailable,
-      );
+  }) => ProviderEntriesState(
+    entries: entries ?? this.entries,
+    mcpGroups: mcpGroups ?? this.mcpGroups,
+    isLoaded: isLoaded,
+    llmCredentialMigrationUnavailable: llmCredentialMigrationUnavailable,
+    llmModelGroupCatalogUnavailable: llmModelGroupCatalogUnavailable,
+  );
 }
 
 /// Removes legacy selector rows when their account is explicitly deleted.
@@ -75,12 +76,11 @@ class ProviderEntriesState {
 ProviderEntriesState removeLegacyLlmAccountSourceConfigs(
   ProviderEntriesState state,
   LlmAccount account,
-) =>
-    removeLegacyLlmAccountSourceConfigsById(
-      state,
-      accountId: account.id,
-      endpointConfig: account.endpointConfig,
-    );
+) => removeLegacyLlmAccountSourceConfigsById(
+  state,
+  accountId: account.id,
+  endpointConfig: account.endpointConfig,
+);
 
 /// Account-management UI adapter that only needs the safe account identifier
 /// and legacy OCR source marker exposed through the Gateway contract.
@@ -91,26 +91,32 @@ ProviderEntriesState removeLegacyLlmAccountSourceConfigsById(
 }) {
   final legacyOcrConfigId = endpointConfig['legacyOcrProviderConfigId'];
   var changed = false;
-  final entries = state.entries.map((entry) {
-    final configs = entry.configs.where((config) {
-      final removeLlmSource = entry.type == 'llm' && config.id == accountId;
-      final removeOcrSource = legacyOcrConfigId is String &&
-          legacyOcrConfigId.isNotEmpty &&
-          entry.type == 'ocr' &&
-          config.id == legacyOcrConfigId;
-      return !(removeLlmSource || removeOcrSource);
-    }).toList(growable: false);
-    if (configs.length == entry.configs.length) return entry;
-    changed = true;
-    return ProviderEntry(
-      id: entry.id,
-      type: entry.type,
-      name: entry.name,
-      enabled: entry.enabled,
-      legacyFields: entry.legacyFields,
-      configs: configs,
-    );
-  }).toList(growable: false);
+  final entries = state.entries
+      .map((entry) {
+        final configs = entry.configs
+            .where((config) {
+              final removeLlmSource =
+                  entry.type == 'llm' && config.id == accountId;
+              final removeOcrSource =
+                  legacyOcrConfigId is String &&
+                  legacyOcrConfigId.isNotEmpty &&
+                  entry.type == 'ocr' &&
+                  config.id == legacyOcrConfigId;
+              return !(removeLlmSource || removeOcrSource);
+            })
+            .toList(growable: false);
+        if (configs.length == entry.configs.length) return entry;
+        changed = true;
+        return ProviderEntry(
+          id: entry.id,
+          type: entry.type,
+          name: entry.name,
+          enabled: entry.enabled,
+          legacyFields: entry.legacyFields,
+          configs: configs,
+        );
+      })
+      .toList(growable: false);
   if (!changed) return state;
   return ProviderEntriesState(
     entries: entries,
@@ -132,7 +138,8 @@ bool isMcpProviderConfigEnabled(
 }
 
 String defaultMcpGroupIdForConfig(ProviderConfigItem config) {
-  final stableHttpToolName = config.models.isNotEmpty &&
+  final stableHttpToolName =
+      config.models.isNotEmpty &&
           config.models[0].typeConfig['isHttpTool'] == true
       ? config.models[0].name
       : null;
@@ -150,8 +157,9 @@ Map<String, String> mcpPlaceholderToolNamesByConfigId(
   final serverNamesByConfigId = <String, String>{};
   final configIdsByBaseName = <String, List<String>>{};
   for (final config in configs) {
-    final typeConfig =
-        config.models.isNotEmpty ? config.models[0].typeConfig : null;
+    final typeConfig = config.models.isNotEmpty
+        ? config.models[0].typeConfig
+        : null;
     if (typeConfig?['isHttpTool'] == true) continue;
     final serverConfig = McpServerConfig.fromProviderConfig(
       providerName: config.providerName,
@@ -208,8 +216,8 @@ String _uniqueMcpPlaceholderToolName(
     final stem = maxStemLength <= 0
         ? ''
         : baseStem.length <= maxStemLength
-            ? baseStem
-            : _truncateMcpToolNameStem(baseStem, maxStemLength);
+        ? baseStem
+        : _truncateMcpToolNameStem(baseStem, maxStemLength);
     final name = '${stem}_${suffix}_mcp';
     if (usedNames.add(name)) return name;
     if (suffixLength < maxSuffixLength) {
@@ -217,11 +225,12 @@ String _uniqueMcpPlaceholderToolName(
       if (suffixLength > maxSuffixLength) suffixLength = maxSuffixLength;
       continue;
     }
-    for (var index = 2;; index++) {
+    for (var index = 2; ; index++) {
       final indexText = index.toString();
       final suffixBudget = 58 - indexText.length;
-      final duplicateSuffixLength =
-          stableId.length <= suffixBudget ? stableId.length : suffixBudget;
+      final duplicateSuffixLength = stableId.length <= suffixBudget
+          ? stableId.length
+          : suffixBudget;
       final duplicateSuffix = stableId.substring(
         stableId.length - duplicateSuffixLength,
       );
@@ -230,8 +239,8 @@ String _uniqueMcpPlaceholderToolName(
       final duplicateStem = duplicateStemLength <= 0
           ? ''
           : baseStem.length <= duplicateStemLength
-              ? baseStem
-              : _truncateMcpToolNameStem(baseStem, duplicateStemLength);
+          ? baseStem
+          : _truncateMcpToolNameStem(baseStem, duplicateStemLength);
       final duplicateName =
           '${duplicateStem}_${duplicateSuffix}_${indexText}_mcp';
       if (usedNames.add(duplicateName)) return duplicateName;
@@ -255,8 +264,9 @@ String? mcpProviderConfigToolName(
   ProviderConfigItem config, {
   Map<String, String>? placeholderNamesByConfigId,
 }) {
-  final typeConfig =
-      config.models.isNotEmpty ? config.models[0].typeConfig : null;
+  final typeConfig = config.models.isNotEmpty
+      ? config.models[0].typeConfig
+      : null;
   if (typeConfig?['isHttpTool'] == true) {
     // The provider name is editable in the settings panel. Keep matching the
     // registered HTTP handler through the model's stable built-in name.
@@ -279,8 +289,9 @@ String? mcpProviderConfigToolName(
 }
 
 Set<String> disabledMcpToolNames(ProviderEntriesState state) {
-  final mcpEntry =
-      state.entries.where((entry) => entry.type == 'mcp').firstOrNull;
+  final mcpEntry = state.entries
+      .where((entry) => entry.type == 'mcp')
+      .firstOrNull;
   final mcpConfigs = mcpEntry?.configs ?? const <ProviderConfigItem>[];
   final placeholderNamesByConfigId = mcpPlaceholderToolNamesByConfigId(
     mcpConfigs,
@@ -310,10 +321,10 @@ Set<String> disabledMcpToolNames(ProviderEntriesState state) {
 /// 供应商条目列表提供器（持久化）
 final providerEntriesProvider =
     StateNotifierProvider<ProviderEntriesNotifier, ProviderEntriesState>((ref) {
-  final notifier = ProviderEntriesNotifier();
-  notifier._loading = notifier.load();
-  return notifier;
-});
+      final notifier = ProviderEntriesNotifier();
+      notifier._loading = notifier.load();
+      return notifier;
+    });
 
 class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
   final LlmCredentialStore _credentialStore;
@@ -328,9 +339,9 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
   ProviderEntriesNotifier({
     LlmCredentialStore? credentialStore,
     Future<AiGatewayFacade> Function()? gatewayFactory,
-  })  : _credentialStore = credentialStore ?? PlatformLlmCredentialStore(),
-        _gatewayFactory = gatewayFactory ?? AiGateway.createPlatform,
-        super(const ProviderEntriesState(isLoaded: false));
+  }) : _credentialStore = credentialStore ?? PlatformLlmCredentialStore(),
+       _gatewayFactory = gatewayFactory ?? AiGateway.createPlatform,
+       super(const ProviderEntriesState(isLoaded: false));
 
   Future<void> _loading = Future<void>.value();
   Future<void> _mutationTail = Future<void>.value();
@@ -346,7 +357,13 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     return run;
   }
 
-  Future<void> load() async {
+  Future<void> load() {
+    final loading = _load();
+    _loading = loading;
+    return loading;
+  }
+
+  Future<void> _load() async {
     _lastLoadSucceeded = false;
     _providerEntriesSourceUnreadable = false;
     _loadedProviderEntriesSourceJson = null;
@@ -429,8 +446,8 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
               try {
                 sourceForLoad =
                     await ProviderModelMigration.migrateSettingsContent(
-                  currentSource,
-                );
+                      currentSource,
+                    );
               } catch (_) {
                 if (!mounted) return;
                 state = ProviderEntriesState(
@@ -643,9 +660,7 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     }
   }
 
-  Future<void> _appendLlmModelGroupConfigs(
-    List<ProviderEntry> entries,
-  ) async {
+  Future<void> _appendLlmModelGroupConfigs(List<ProviderEntry> entries) async {
     final gateway = await _gatewayFactory();
     final accountManagement = gateway.accountManagement;
     final accounts = await accountManagement.listAccounts();
@@ -761,10 +776,13 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
       for (final builtin in builtinMcpProviderGroups)
         builtin.copyWith(enabled: saved[builtin.id]?.enabled ?? true),
     ];
-    final builtinIds =
-        builtinMcpProviderGroups.map((group) => group.id).toSet();
+    final builtinIds = builtinMcpProviderGroups
+        .map((group) => group.id)
+        .toSet();
     groups.addAll(
-      saved.values.where((group) => !builtinIds.contains(group.id)).map(
+      saved.values
+          .where((group) => !builtinIds.contains(group.id))
+          .map(
             (group) => McpProviderGroup(
               id: group.id,
               name: group.name.trim(),
@@ -812,10 +830,9 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     String id,
     ProviderEntry updated, {
     bool requirePersistence = false,
-  }) =>
-      _runMutation(
-        () => _update(id, updated, requirePersistence: requirePersistence),
-      );
+  }) => _runMutation(
+    () => _update(id, updated, requirePersistence: requirePersistence),
+  );
 
   Future<void> _update(
     String id,
@@ -847,9 +864,7 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     entries[index] = updated;
     final conflictGeneration = _providerEntriesSourceConflictGeneration;
     try {
-      await _setStateAndPersist(
-        state.copyWith(entries: entries),
-      );
+      await _setStateAndPersist(state.copyWith(entries: entries));
     } catch (_) {
       if (_providerEntriesSourceConflictGeneration != conflictGeneration) {
         _conflictedEntryUpdateFingerprints[id] = updateFingerprint;
@@ -887,8 +902,9 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
 
   Future<void> _updateMcpGroup(McpProviderGroup updated) async {
     await _reloadBeforeMutationIfNeeded();
-    final current =
-        state.mcpGroups.where((group) => group.id == updated.id).firstOrNull;
+    final current = state.mcpGroups
+        .where((group) => group.id == updated.id)
+        .firstOrNull;
     if (current == null || current.isBuiltin) return;
     await _setStateAndPersist(
       state.copyWith(
@@ -973,8 +989,6 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
         }).toList(),
       );
     }).toList();
-    await _setStateAndPersist(
-      state.copyWith(entries: entries),
-    );
+    await _setStateAndPersist(state.copyWith(entries: entries));
   }
 }

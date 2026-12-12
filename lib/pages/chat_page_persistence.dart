@@ -109,10 +109,10 @@ Future<bool> persistConversationFallbackIfRecovered(
   final existingJson = prefs.getString('conversations');
   if (existingJson != null) {
     final hasMatchingBackup = prefs.getKeys().any(
-          (key) =>
-              key.startsWith('conversations.corrupt.') &&
-              prefs.getString(key) == existingJson,
-        );
+      (key) =>
+          key.startsWith('conversations.corrupt.') &&
+          prefs.getString(key) == existingJson,
+    );
     if (!hasMatchingBackup) return false;
   }
 
@@ -150,17 +150,20 @@ extension _ChatPagePersistenceExt on _ChatPageState {
     // Keep preferences for tools temporarily hidden by an MCP ancestor. They
     // reappear with the same selection when that ancestor is enabled again.
     final entriesState = ref.read(providerEntriesProvider);
-    final mcpEntry =
-        entriesState.entries.where((entry) => entry.type == 'mcp').firstOrNull;
+    final mcpEntry = entriesState.entries
+        .where((entry) => entry.type == 'mcp')
+        .firstOrNull;
     final configuredMcpNames = mcpPlaceholderToolNamesByConfigId(
       mcpEntry?.configs ?? const <ProviderConfigItem>[],
     ).values.toSet();
     final currentTools = _adapter.getAllToolDefinitions();
-    final hiddenSavedNames = conv.enabledMcpToolNames.where((name) =>
-        !enabledTools.contains(name) &&
-        !currentTools.any((tool) => tool.name == name) &&
-        (configuredMcpNames.contains(name) ||
-            kMcpSearchToolNames.contains(name)));
+    final hiddenSavedNames = conv.enabledMcpToolNames.where(
+      (name) =>
+          !enabledTools.contains(name) &&
+          !currentTools.any((tool) => tool.name == name) &&
+          (configuredMcpNames.contains(name) ||
+              kMcpSearchToolNames.contains(name)),
+    );
     final savedEnabledTools = {...enabledTools, ...hiddenSavedNames};
     // 从未配置过偏好的对话：运行时集与当前自动启用基线一致（用户没有
     // 手动偏离过）时不写入——保持"未配置"状态，MCP 总开关重新开启后
@@ -198,11 +201,9 @@ extension _ChatPagePersistenceExt on _ChatPageState {
     try {
       final convId = capturedConvId ?? ref.read(activeConversationIdProvider);
       if (convId == null) return false;
-      final persisted =
-          await ref.read(conversationsProvider.notifier).updateMessages(
-        convId,
-        [...historySnapshot],
-      );
+      final persisted = await ref
+          .read(conversationsProvider.notifier)
+          .updateMessages(convId, [...historySnapshot]);
       return persisted;
     } catch (e, s) {
       // Fallback: save directly to SharedPreferences if the notifier is
@@ -391,11 +392,14 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       final draftAccountName = _nextRequestAccountName;
       final draftModelIdentity = _nextRequestAccountModelIdentity;
       final draftModel = _getCurrentAvailableModel();
-      final createdId =
-          ref.read(conversationsProvider.notifier).createConversation();
+      final createdId = ref
+          .read(conversationsProvider.notifier)
+          .createConversation();
       convId = createdId;
       if (draftModel != null) {
-        ref.read(conversationsProvider.notifier).updateLastUsedModel(
+        ref
+            .read(conversationsProvider.notifier)
+            .updateLastUsedModel(
               createdId,
               draftModel.displayName,
               modelId: draftModel.modelId,
@@ -424,9 +428,10 @@ extension _ChatPagePersistenceExt on _ChatPageState {
     );
     final conversationsNotifier = ref.read(conversationsProvider.notifier);
     final draftAttachments = attachments
-        .map((attachment) => Attachment.fromMap(
-              attachment.toMap(includeBase64Data: true),
-            ))
+        .map(
+          (attachment) =>
+              Attachment.fromMap(attachment.toMap(includeBase64Data: true)),
+        )
         .toList();
 
     Future<void> preserveUnsentDraft() async {
@@ -449,13 +454,16 @@ extension _ChatPagePersistenceExt on _ChatPageState {
         recoveredText,
         draftAttachments: [
           ...draftAttachments,
-          ...currentAttachments
-              .where((item) => !recoveredIds.contains(item.id)),
+          ...currentAttachments.where(
+            (item) => !recoveredIds.contains(item.id),
+          ),
         ],
       );
       if (!saved) {
         await AppLogService.error(
-            'ChatPage', 'Unable to persist interrupted draft');
+          'ChatPage',
+          'Unable to persist interrupted draft',
+        );
       }
     }
 
@@ -555,8 +563,8 @@ extension _ChatPagePersistenceExt on _ChatPageState {
           .firstOrNull;
       final capturedTemporaryState =
           temporaryConversation == null || activeTemporaryConversation == null
-              ? null
-              : activeTemporaryConversation.toMap();
+          ? null
+          : activeTemporaryConversation.toMap();
 
       final userMsgId = 'u${DateTime.now().microsecondsSinceEpoch}';
 
@@ -607,10 +615,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
             ];
       final historyOnSuccess = historyForSuccessPrefix == null
           ? requestHistoryForSend
-          : <ChatMessage>[
-              ...historyForSuccessPrefix,
-              historyForStream.last,
-            ];
+          : <ChatMessage>[...historyForSuccessPrefix, historyForStream.last];
       final saveFuture = _saveMessages(
         capturedConvId: convId,
         capturedTemporaryState: capturedTemporaryState,
@@ -628,7 +633,8 @@ extension _ChatPagePersistenceExt on _ChatPageState {
           historyOnSuccess: historyOnSuccess,
         );
         await saveFuture;
-        successful = result != null &&
+        successful =
+            result != null &&
             !result.cancelled &&
             !result.failed &&
             result.assistantMessage?.isError != true;
@@ -646,7 +652,9 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       // manager's persisted messages. Post-stream code in _startStreaming may
       // not execute reliably if the widget was disposed or an async error
       // occurred during background streaming.
+      if (!mounted) return result;
       await _syncHistoryFromProvider(capturedConvId: convId);
+      if (!mounted) return result;
       final committedMessages = ref
           .read(conversationsProvider)
           .where((conversation) => conversation.id == convId)

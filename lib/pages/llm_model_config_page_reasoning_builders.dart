@@ -9,11 +9,8 @@ part of 'llm_model_config_page.dart';
 extension _ReasoningBuildersExt on _LlmModelConfigPageState {
   /// Keeps localized field labels inside the input's finite label slot while
   /// leaving editable text and its native caret behavior untouched.
-  Widget _reasoningFieldLabel(String text) => ConstrainedText(
-        text,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      );
+  Widget _reasoningFieldLabel(String text) =>
+      ConstrainedText(text, maxLines: 1, overflow: TextOverflow.ellipsis);
 
   /// 判断 [param] 的当前参数名是否与「本模型其他已填写参数」或
   /// 自定义参数重名（除自身外）。
@@ -40,44 +37,9 @@ extension _ReasoningBuildersExt on _LlmModelConfigPageState {
 
   /// 添加力度值：弹出输入框，输入后作为勾选块出现（默认选中）。
   Future<void> _addEffortBlockWithDialog() async {
-    final controller = TextEditingController();
     final value = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: ConstrainedText(
-          AppLocalizations.of(context)!.reasoningAddEffortValue,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: AppLocalizations.of(context)!.reasoningEffortExample,
-            border: OutlineInputBorder(),
-            isDense: true,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: ConstrainedText(
-              AppLocalizations.of(context)!.batchDlgCancel,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          TextButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
-            child: ConstrainedText(
-              AppLocalizations.of(context)!.batchDlgConfirm,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      ),
+      builder: (_) => const _ReasoningEffortValueDialog(),
     );
     if (value == null || value.isEmpty || !mounted) return;
     setState(() {
@@ -153,8 +115,8 @@ extension _ReasoningBuildersExt on _LlmModelConfigPageState {
                 IconButton(
                   icon: const Icon(Icons.refresh, size: 20),
                   visualDensity: VisualDensity.compact,
-                  tooltip:
-                      AppLocalizations.of(context)!.reasoningResetParameter,
+                  tooltip: AppLocalizations.of(context)!
+                      .reasoningResetParameter,
                   onPressed: () => _resetReasoningParam(toggle),
                 ),
                 // 推理开关是固定结构（不允许删除）：用启用开关替代删除
@@ -183,7 +145,7 @@ extension _ReasoningBuildersExt on _LlmModelConfigPageState {
                 isDense: true,
                 errorText: isToggleDuplicate
                     ? AppLocalizations.of(context)!
-                        .modelParamDuplicate(toggle.paramName.trim())
+                          .modelParamDuplicate(toggle.paramName.trim())
                     : null,
                 errorStyle: const TextStyle(fontSize: 11),
               ),
@@ -207,40 +169,74 @@ extension _ReasoningBuildersExt on _LlmModelConfigPageState {
               Row(
                 children: [
                   Expanded(
-                    child: TextFormField(
-                      initialValue: toggle.onValue ?? '',
-                      decoration: InputDecoration(
-                        label: _reasoningFieldLabel(
-                          AppLocalizations.of(context)!.reasoningOnValue,
+                    child: MergeSemantics(
+                      child: Semantics(
+                        hint: AppLocalizations.of(context)!.reasoningOnExample,
+                        child: TextFormField(
+                          initialValue: toggle.onValue ?? '',
+                          statesController: _hintStatesForReasoning(
+                            toggle,
+                            'on',
+                          ),
+                          decoration: InputDecoration(
+                            label: _reasoningFieldLabel(
+                              AppLocalizations.of(context)!.reasoningOnValue,
+                            ),
+                            hint: ExcludeSemantics(
+                              child: ConstrainedInputHint(
+                                AppLocalizations.of(context)!
+                                    .reasoningOnExample,
+                                statesController: _hintStatesForReasoning(
+                                  toggle,
+                                  'on',
+                                ),
+                              ),
+                            ),
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          onChanged: (v) {
+                            toggle.onValue = v;
+                            setState(() {});
+                          },
                         ),
-                        hintText:
-                            AppLocalizations.of(context)!.reasoningOnExample,
-                        border: const OutlineInputBorder(),
-                        isDense: true,
                       ),
-                      onChanged: (v) {
-                        toggle.onValue = v;
-                        setState(() {});
-                      },
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: TextFormField(
-                      initialValue: toggle.offValue ?? '',
-                      decoration: InputDecoration(
-                        label: _reasoningFieldLabel(
-                          AppLocalizations.of(context)!.reasoningOffValue,
+                    child: MergeSemantics(
+                      child: Semantics(
+                        hint: AppLocalizations.of(context)!.reasoningOffExample,
+                        child: TextFormField(
+                          initialValue: toggle.offValue ?? '',
+                          statesController: _hintStatesForReasoning(
+                            toggle,
+                            'off',
+                          ),
+                          decoration: InputDecoration(
+                            label: _reasoningFieldLabel(
+                              AppLocalizations.of(context)!.reasoningOffValue,
+                            ),
+                            hint: ExcludeSemantics(
+                              child: ConstrainedInputHint(
+                                AppLocalizations.of(context)!
+                                    .reasoningOffExample,
+                                statesController: _hintStatesForReasoning(
+                                  toggle,
+                                  'off',
+                                ),
+                              ),
+                            ),
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          onChanged: (v) {
+                            toggle.offValue = v;
+                            setState(() {});
+                          },
                         ),
-                        hintText:
-                            AppLocalizations.of(context)!.reasoningOffExample,
-                        border: const OutlineInputBorder(),
-                        isDense: true,
                       ),
-                      onChanged: (v) {
-                        toggle.offValue = v;
-                        setState(() {});
-                      },
                     ),
                   ),
                 ],
@@ -328,8 +324,8 @@ extension _ReasoningBuildersExt on _LlmModelConfigPageState {
                 IconButton(
                   icon: const Icon(Icons.refresh, size: 20),
                   visualDensity: VisualDensity.compact,
-                  tooltip:
-                      AppLocalizations.of(context)!.reasoningResetParameter,
+                  tooltip: AppLocalizations.of(context)!
+                      .reasoningResetParameter,
                   onPressed: () => _resetReasoningParam(effort),
                 ),
                 // 推理力度参数有且只有一个（不允许删除）：用启用开关
@@ -359,7 +355,7 @@ extension _ReasoningBuildersExt on _LlmModelConfigPageState {
                 isDense: true,
                 errorText: isDuplicate
                     ? AppLocalizations.of(context)!
-                        .modelParamDuplicate(effort.paramName.trim())
+                          .modelParamDuplicate(effort.paramName.trim())
                     : null,
                 errorStyle: const TextStyle(fontSize: 11),
               ),
@@ -383,8 +379,9 @@ extension _ReasoningBuildersExt on _LlmModelConfigPageState {
               )
             else if (effort.type == 'json')
               TextFormField(
-                initialValue:
-                    effort.options.isNotEmpty ? effort.options.first : '',
+                initialValue: effort.options.isNotEmpty
+                    ? effort.options.first
+                    : '',
                 readOnly: false,
                 maxLines: 5,
                 decoration: InputDecoration(
@@ -395,9 +392,10 @@ extension _ReasoningBuildersExt on _LlmModelConfigPageState {
                       .reasoningJsonExample('{"thinking": {"budget": 1024}}'),
                   border: const OutlineInputBorder(),
                   alignLabelWithHint: true,
-                  errorText: _jsonValueError(
-                    effort.options.isNotEmpty ? effort.options.first : '',
-                  )
+                  errorText:
+                      _jsonValueError(
+                        effort.options.isNotEmpty ? effort.options.first : '',
+                      )
                       ? AppLocalizations.of(context)!.codeEditorInvalidFormat
                       : null,
                   errorStyle: const TextStyle(fontSize: 11),
@@ -482,7 +480,26 @@ extension _ReasoningBuildersExt on _LlmModelConfigPageState {
               .toList(),
           onChanged: (v) {
             if (v != null) {
-              setState(() => param.type = v);
+              setState(() {
+                if (param.isEffortParam) {
+                  param.type = v;
+                  return;
+                }
+                final previousType = param.type;
+                if (previousType == 'json') {
+                  _syncJsonValueIntoAdditionalOptionBlocks(param);
+                } else {
+                  _saveAdditionalOptionBlocks(param);
+                }
+                if (v == 'json') {
+                  _additionalJsonInitialValues[param] = param.options.isEmpty
+                      ? null
+                      : param.options.first;
+                } else if (v != 'boolean') {
+                  _initializeAdditionalOptionBlocks(param);
+                }
+                param.type = v;
+              });
             }
           },
         ),
@@ -507,49 +524,76 @@ extension _ReasoningBuildersExt on _LlmModelConfigPageState {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                // 卡片间拖拽把手（附加参数排序）
-                _buildDragHandle(index: displayIndex),
-                const SizedBox(width: 2),
-                Expanded(
-                  child: TextFormField(
-                    initialValue: param.paramName,
-                    decoration: InputDecoration(
-                      label: _reasoningFieldLabel(
-                        AppLocalizations.of(context)!
-                            .reasoningParameterNameSource(
-                          _paramSourceLabel(param),
-                        ),
-                      ),
-                      border: const OutlineInputBorder(),
-                      isDense: true,
-                      hintText:
-                          AppLocalizations.of(context)!.reasoningNameExample,
-                      errorText: isDuplicate
-                          ? AppLocalizations.of(context)!
-                              .modelParamDuplicate(param.paramName.trim())
-                          : null,
-                      errorStyle: const TextStyle(fontSize: 11),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final stackHeader =
+                    constraints.maxWidth < 440 ||
+                    MediaQuery.textScalerOf(context).scale(1) > 1.3;
+                final nameField = TextFormField(
+                  initialValue: param.paramName,
+                  decoration: InputDecoration(
+                    label: _reasoningFieldLabel(
+                      AppLocalizations.of(
+                        context,
+                      )!.reasoningParameterNameSource(_paramSourceLabel(param)),
                     ),
-                    onChanged: (v) {
-                      param.paramName = v;
-                      setState(() {});
-                    },
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                    hintText: AppLocalizations.of(context)!
+                        .reasoningNameExample,
+                    errorText: isDuplicate
+                        ? AppLocalizations.of(context)!
+                              .modelParamDuplicate(param.paramName.trim())
+                        : null,
+                    errorStyle: const TextStyle(fontSize: 11),
                   ),
-                ),
-                const SizedBox(width: 4),
-                _buildTypeDropdown(param, cs),
-                const SizedBox(width: 4),
-                // 供应商传递下来的附加参数不允许删除（只可取消勾选/
-                // 排序）；模型自己添加的参数保留删除按钮。
-                if (!_isReasoningParamInherited(param))
-                  IconButton(
-                    icon: const Icon(Icons.delete, color: Colors.red, size: 20),
-                    onPressed: () => _removeReasoningParam(actualIndex),
-                    tooltip: AppLocalizations.of(context)!.modelParamDelete,
-                  ),
-              ],
+                  onChanged: (v) {
+                    param.paramName = v;
+                    setState(() {});
+                  },
+                );
+                final deleteButton = _isReasoningParamInherited(param)
+                    ? null
+                    : IconButton(
+                        icon: const Icon(
+                          Icons.delete,
+                          color: Colors.red,
+                          size: 20,
+                        ),
+                        onPressed: () => _removeReasoningParam(actualIndex),
+                        tooltip: AppLocalizations.of(context)!.modelParamDelete,
+                      );
+                if (stackHeader) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          _buildDragHandle(index: displayIndex),
+                          const SizedBox(width: 2),
+                          Expanded(child: nameField),
+                          if (deleteButton != null) deleteButton,
+                        ],
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 26, top: 6),
+                        child: _buildTypeDropdown(param, cs),
+                      ),
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    _buildDragHandle(index: displayIndex),
+                    const SizedBox(width: 2),
+                    Expanded(child: nameField),
+                    const SizedBox(width: 4),
+                    _buildTypeDropdown(param, cs),
+                    const SizedBox(width: 4),
+                    if (deleteButton != null) deleteButton,
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 8),
             // 参数值区按类型区分：string/number → 勾选块（与推理力度
@@ -565,8 +609,9 @@ extension _ReasoningBuildersExt on _LlmModelConfigPageState {
               )
             else if (param.type == 'json')
               TextFormField(
-                initialValue:
-                    param.options.isNotEmpty ? param.options.first : '',
+                initialValue: param.options.isNotEmpty
+                    ? param.options.first
+                    : '',
                 maxLines: 5,
                 decoration: InputDecoration(
                   label: _reasoningFieldLabel(
@@ -576,9 +621,10 @@ extension _ReasoningBuildersExt on _LlmModelConfigPageState {
                       .reasoningJsonExample('{"thinking": {"budget": 1024}}'),
                   border: const OutlineInputBorder(),
                   alignLabelWithHint: true,
-                  errorText: _jsonValueError(
-                    param.options.isNotEmpty ? param.options.first : '',
-                  )
+                  errorText:
+                      _jsonValueError(
+                        param.options.isNotEmpty ? param.options.first : '',
+                      )
                       ? AppLocalizations.of(context)!.codeEditorInvalidFormat
                       : null,
                   errorStyle: const TextStyle(fontSize: 11),
@@ -632,4 +678,76 @@ extension _ReasoningBuildersExt on _LlmModelConfigPageState {
       ),
     );
   }
+}
+
+class _ReasoningEffortValueDialog extends StatefulWidget {
+  const _ReasoningEffortValueDialog();
+
+  @override
+  State<_ReasoningEffortValueDialog> createState() =>
+      _ReasoningEffortValueDialogState();
+}
+
+class _ReasoningEffortValueDialogState
+    extends State<_ReasoningEffortValueDialog> {
+  final TextEditingController _controller = TextEditingController();
+  final WidgetStatesController _hintStates = WidgetStatesController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _hintStates.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
+    return AlertDialog(
+      title: ConstrainedText(
+        strings.reasoningAddEffortValue,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      content: MergeSemantics(
+        child: Semantics(
+          hint: strings.reasoningEffortExample,
+          child: TextField(
+            controller: _controller,
+            statesController: _hintStates,
+            autofocus: true,
+            onSubmitted: (_) => _confirm(),
+            decoration: InputDecoration(
+              hint: ConstrainedInputHint(
+                strings.reasoningEffortExample,
+                statesController: _hintStates,
+              ),
+              border: const OutlineInputBorder(),
+              isDense: true,
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: ConstrainedText(
+            strings.batchDlgCancel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        TextButton(
+          onPressed: _confirm,
+          child: ConstrainedText(
+            strings.batchDlgConfirm,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _confirm() => Navigator.pop(context, _controller.text.trim());
 }

@@ -32,7 +32,9 @@ import 'package:stroom/services/ocr_retry_storage.dart';
 import 'package:stroom/utils/image_manifest.dart';
 import 'package:stroom/utils/ocr_image_payload.dart';
 import 'package:stroom/utils/text_manifest.dart';
+
 import '../../qa/round14_qa_font_loader.dart';
+
 import 'package:stroom/utils/web_file_store.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
@@ -94,25 +96,28 @@ Widget _buildTestApp({
   ProviderEntriesNotifier? testProviderEntriesNotifier,
   Future<OcrImagePayload> Function(Uint8List bytes)? testImagePayloadPreparer,
   Future<int?> Function(OcrConfig config, List<SelectedImage> images)?
-      testRequestSizePreflight,
+  testRequestSizePreflight,
   OcrService Function(OcrConfig config)? testOcrServiceFactory,
   Future<OcrRetryRestoreResult> Function(OcrRetrySnapshot snapshot)?
-      testRetryImageRestorer,
+  testRetryImageRestorer,
   Future<Map<String, dynamic>?> Function({
     required String taskId,
     required OcrRetrySnapshot snapshot,
-  })? testRetrySnapshotCacher,
+  })?
+  testRetrySnapshotCacher,
   Future<XFile?> Function({
     double? maxWidth,
     double? maxHeight,
     int? imageQuality,
-  })? testCameraPicker,
+  })?
+  testCameraPicker,
   OcrInstructionsNotifier Function(Ref ref)? testInstructionsNotifierBuilder,
   Future<List<XFile>> Function({
     double? maxWidth,
     double? maxHeight,
     int? imageQuality,
-  })? testGalleryPicker,
+  })?
+  testGalleryPicker,
 }) {
   var sourceTaskGeneration = retryTaskGeneration;
   if (sourceTaskGeneration == null && retryTaskId != null) {
@@ -430,10 +435,10 @@ SelectedImage _createTestImage({int seed = 1}) {
 }
 
 SelectedImage _createValidOcrTestImage() => SelectedImage.fromPayload(
-      payload: prepareOcrImagePayloadSync(
-        img.encodePng(img.Image(width: 1, height: 1, numChannels: 3)),
-      ),
-    );
+  payload: prepareOcrImagePayloadSync(
+    img.encodePng(img.Image(width: 1, height: 1, numChannels: 3)),
+  ),
+);
 
 Future<void> _storeAppAlbumImage({
   required String name,
@@ -456,21 +461,20 @@ Map<String, dynamic> _createVersionedRetryData({
   required String modelId,
   String? instructionContent,
   String saveFolder = '',
-}) =>
+}) => {
+  'type': 'ocr',
+  'version': 1,
+  'modelRef': {'configId': configId, 'modelId': modelId},
+  'images': [
     {
-      'type': 'ocr',
-      'version': 1,
-      'modelRef': {'configId': configId, 'modelId': modelId},
-      'images': [
-        {
-          'bytes': base64Encode(_createTestPngBytes()),
-          'format': 'png',
-          'name': 'retry-image.png',
-        },
-      ],
-      if (instructionContent != null) 'instructionContent': instructionContent,
-      'saveFolder': saveFolder,
-    };
+      'bytes': base64Encode(_createTestPngBytes()),
+      'format': 'png',
+      'name': 'retry-image.png',
+    },
+  ],
+  if (instructionContent != null) 'instructionContent': instructionContent,
+  'saveFolder': saveFolder,
+};
 
 class _UnreadPickerFile extends XFile {
   int reads = 0;
@@ -507,7 +511,7 @@ class _NamedPickerFile extends XFile {
 
 class _CompletablePickerFile extends XFile {
   _CompletablePickerFile({required this.readStarted, required this.finishRead})
-      : super('slow.png');
+    : super('slow.png');
 
   final Completer<void> readStarted;
   final Completer<Uint8List> finishRead;
@@ -530,9 +534,7 @@ void main() {
     TextManifest.invalidateCache();
   });
 
-  testWidgets('OCR source buttons grow for large text scaling', (
-    tester,
-  ) async {
+  testWidgets('OCR source buttons grow for large text scaling', (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -549,9 +551,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
-    final strings = AppLocalizations.of(
-      tester.element(find.byType(OcrPage)),
-    )!;
+    final strings = AppLocalizations.of(tester.element(find.byType(OcrPage)))!;
     final button = find.ancestor(
       of: find.text(strings.ocrTakePhoto),
       matching: find.byType(ElevatedButton),
@@ -668,9 +668,7 @@ void main() {
 
         expect(
           tester
-              .widget<FilledButton>(
-                find.widgetWithText(FilledButton, '开始识别'),
-              )
+              .widget<FilledButton>(find.widgetWithText(FilledButton, '开始识别'))
               .onPressed,
           isNotNull,
           reason: 'cancelling a picker must clear its pending state',
@@ -1103,10 +1101,7 @@ void main() {
         );
         await tester.pump(travel - const Duration(seconds: 2));
         final clip = find
-            .ancestor(
-              of: movingText,
-              matching: find.byType(ClipRect),
-            )
+            .ancestor(of: movingText, matching: find.byType(ClipRect))
             .first;
         final clipRect = tester.getRect(clip);
         final endRect = tester.getRect(movingText);
@@ -1163,10 +1158,10 @@ void main() {
               ],
             );
         ModelConfig selectedModel() => ModelConfig(
-              id: 'selected-model',
-              name: 'Selected Model',
-              modelId: 'selected-model-api',
-            );
+          id: 'selected-model',
+          name: 'Selected Model',
+          modelId: 'selected-model-api',
+        );
         final replacementModel = ModelConfig(
           id: 'replacement-model',
           name: 'Replacement Model',
@@ -1357,8 +1352,9 @@ void main() {
         await _pumpUntil(tester, () => adapter.requests.isNotEmpty);
 
         final body = adapter.requests.single.data as Map<String, dynamic>;
-        final content = ((body['messages'] as List)[1]
-            as Map<String, dynamic>)['content'] as List;
+        final content =
+            ((body['messages'] as List)[1] as Map<String, dynamic>)['content']
+                as List;
         expect(content, hasLength(1));
         expect(
           (content.single as Map<String, dynamic>)['image_url'],
@@ -1433,25 +1429,25 @@ void main() {
       const rotatedApiKey = 'rotated-provider-api-key';
       final image = _createValidOcrTestImage();
       ProviderEntry entryWithKey(String apiKey) => ProviderEntry(
-            id: providerId,
-            type: 'ocr',
-            name: 'Rotated Key Provider',
-            configs: [
-              ProviderConfigItem(
-                id: configId,
-                providerName: 'Rotated Key Provider',
-                host: 'https://ocr.example.test/run',
-                key: apiKey,
-                models: [
-                  ModelConfig(
-                    id: modelRecordId,
-                    name: 'Vision Model',
-                    modelId: 'vision-model',
-                  ),
-                ],
+        id: providerId,
+        type: 'ocr',
+        name: 'Rotated Key Provider',
+        configs: [
+          ProviderConfigItem(
+            id: configId,
+            providerName: 'Rotated Key Provider',
+            host: 'https://ocr.example.test/run',
+            key: apiKey,
+            models: [
+              ModelConfig(
+                id: modelRecordId,
+                name: 'Vision Model',
+                modelId: 'vision-model',
               ),
             ],
-          );
+          ),
+        ],
+      );
       final providerNotifier = ProviderEntriesNotifier()
         ..state = ProviderEntriesState(entries: [entryWithKey(oldApiKey)]);
       final taskNotifier = _InspectableBackgroundTaskNotifier();
@@ -1564,6 +1560,8 @@ void main() {
         expect(notifier.tasksForTest, isEmpty);
         expect(find.text('查看详细错误'), findsOneWidget);
 
+        await tester.ensureVisible(find.text('查看详细错误'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('查看详细错误'));
         await tester.pumpAndSettle();
         expect(find.text('错误详情'), findsOneWidget);
@@ -1575,6 +1573,8 @@ void main() {
         await tester.tap(find.byIcon(Icons.close).last);
         await tester.pumpAndSettle();
 
+        await tester.ensureVisible(find.byType(DropdownButton<int>).first);
+        await tester.pumpAndSettle();
         await tester.tap(find.byType(DropdownButton<int>).first);
         await tester.pumpAndSettle();
         await tester.tap(find.text('GPT-4o Mini | OpenAI').last);
@@ -1645,12 +1645,16 @@ void main() {
 
       await tester.tap(find.text('开始识别'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('查看详细错误'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('查看详细错误'));
       await tester.pumpAndSettle();
       expect(find.textContaining('StateError'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.close).last);
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(find.byType(DropdownButton<int>).first);
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(DropdownButton<int>).first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('GPT-4o Mini | OpenAI').last);
@@ -1660,6 +1664,8 @@ void main() {
       await tester.tap(find.text('开始识别'));
       await tester.pumpAndSettle();
       expect(find.text('second preparation failure'), findsOneWidget);
+      await tester.ensureVisible(find.text('查看详细错误'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('查看详细错误'));
       await tester.pumpAndSettle();
       expect(find.textContaining('FormatException'), findsOneWidget);
@@ -1687,10 +1693,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('开始识别'));
-      await _pumpUntil(
-        tester,
-        () => find.text('查看详细错误').evaluate().isNotEmpty,
-      );
+      await _pumpUntil(tester, () => find.text('查看详细错误').evaluate().isNotEmpty);
       expect(find.text('查看详细错误'), findsOneWidget);
 
       providerNotifier.state = const ProviderEntriesState(entries: []);
@@ -1859,10 +1862,10 @@ void main() {
             entries: [_createOcrEntry(withModels: true)],
             testImages: [_createValidOcrTestImage()],
             backgroundTasksNotifier: notifier,
-            testRetrySnapshotCacher: (
-                {required taskId, required snapshot}) async {
-              throw StateError('cache write failed');
-            },
+            testRetrySnapshotCacher:
+                ({required taskId, required snapshot}) async {
+                  throw StateError('cache write failed');
+                },
           ),
         );
         await tester.pumpAndSettle();
@@ -1913,11 +1916,11 @@ void main() {
           retryData: legacyRetryData,
           retryTaskId: taskId,
           backgroundTasksNotifier: notifier,
-          testRetrySnapshotCacher: (
-              {required taskId, required snapshot}) async {
-            cacheAttempts++;
-            throw StateError('cache write failed');
-          },
+          testRetrySnapshotCacher:
+              ({required taskId, required snapshot}) async {
+                cacheAttempts++;
+                throw StateError('cache write failed');
+              },
         ),
       );
       await _pumpUntil(tester, () => cacheAttempts == 1);
@@ -1994,19 +1997,19 @@ void main() {
                 images: snapshot.images,
                 missingImageCount: 0,
               ),
-              testRetrySnapshotCacher: (
-                  {required taskId, required snapshot}) async {
-                final result = await OcrRetryStorage.cacheSnapshot(
-                  taskId: taskId,
-                  snapshot: snapshot,
-                );
-                migratedReference = OcrRetryStorage.referencesFromSnapshot(
-                  result,
-                ).single;
-                migrationStarted.complete();
-                await finishMigration.future;
-                return result;
-              },
+              testRetrySnapshotCacher:
+                  ({required taskId, required snapshot}) async {
+                    final result = await OcrRetryStorage.cacheSnapshot(
+                      taskId: taskId,
+                      snapshot: snapshot,
+                    );
+                    migratedReference = OcrRetryStorage.referencesFromSnapshot(
+                      result,
+                    ).single;
+                    migrationStarted.complete();
+                    await finishMigration.future;
+                    return result;
+                  },
             ),
           );
           await _pumpUntil(tester, () => migrationStarted.isCompleted);
@@ -2166,18 +2169,18 @@ void main() {
             images: snapshot.images,
             missingImageCount: 0,
           ),
-          testRetrySnapshotCacher: (
-              {required taskId, required snapshot}) async {
-            migrationStarted.complete();
-            await finishMigration.future;
-            return {
-              'type': 'ocr',
-              'version': OcrRetrySnapshot.currentVersion,
-              'images': [
-                {'storageRef': 'ocr_retry_cache/migrated-current-owner'},
-              ],
-            };
-          },
+          testRetrySnapshotCacher:
+              ({required taskId, required snapshot}) async {
+                migrationStarted.complete();
+                await finishMigration.future;
+                return {
+                  'type': 'ocr',
+                  'version': OcrRetrySnapshot.currentVersion,
+                  'images': [
+                    {'storageRef': 'ocr_retry_cache/migrated-current-owner'},
+                  ],
+                };
+              },
         ),
       );
       await _pumpUntil(tester, () => migrationStarted.isCompleted);
@@ -2198,8 +2201,10 @@ void main() {
       final migratedImage =
           notifier.tasksForTest.single.retryData?['images'] as List;
       expect(migratedImage, hasLength(1));
-      expect((migratedImage.single as Map)['storageRef'],
-          startsWith('ocr_retry_cache/'));
+      expect(
+        (migratedImage.single as Map)['storageRef'],
+        startsWith('ocr_retry_cache/'),
+      );
       expect((migratedImage.single as Map).containsKey('bytes'), isFalse);
       await tester.pumpWidget(const SizedBox.shrink());
     });
@@ -2288,8 +2293,10 @@ void main() {
               ),
             ),
           );
-          final sharedReference = (((sharedRetryData!['images'] as List).single
-              as Map)['storageRef'] as String);
+          final sharedReference =
+              (((sharedRetryData!['images'] as List).single
+                      as Map)['storageRef']
+                  as String);
           final skippedRow = {
             // The invalid status makes this OCR row skippable on restore;
             // its valid retry reference must keep owning the cache entry.
@@ -2346,20 +2353,21 @@ void main() {
                 ],
               },
               retryTaskId: legacyTaskId,
-              testRetrySnapshotCacher: (
-                  {required taskId, required snapshot}) async {
-                final result = await OcrRetryStorage.cacheSnapshot(
-                  taskId: taskId,
-                  snapshot: snapshot,
-                );
-                unreferencedCandidateReference =
-                    OcrRetryStorage.referencesFromSnapshot(result).firstWhere(
-                  (reference) => reference != sharedReference,
-                );
-                migrationStarted.complete();
-                await finishMigration.future;
-                return result;
-              },
+              testRetrySnapshotCacher:
+                  ({required taskId, required snapshot}) async {
+                    final result = await OcrRetryStorage.cacheSnapshot(
+                      taskId: taskId,
+                      snapshot: snapshot,
+                    );
+                    unreferencedCandidateReference =
+                        OcrRetryStorage.referencesFromSnapshot(result)
+                            .firstWhere(
+                              (reference) => reference != sharedReference,
+                            );
+                    migrationStarted.complete();
+                    await finishMigration.future;
+                    return result;
+                  },
             ),
           );
           notifierOwnedByWidget = true;
@@ -2419,8 +2427,9 @@ void main() {
             ),
           ),
         );
-        final sharedReference = (((sharedRetryData!['images'] as List).single
-            as Map)['storageRef'] as String);
+        final sharedReference =
+            (((sharedRetryData!['images'] as List).single as Map)['storageRef']
+                as String);
         final legacyRetryData = {
           'type': 'ocr',
           'version': 1,
@@ -2452,16 +2461,16 @@ void main() {
             backgroundTasksNotifier: notifier,
             retryData: legacyRetryData,
             retryTaskId: legacyTaskId,
-            testRetrySnapshotCacher: (
-                {required taskId, required snapshot}) async {
-              final result = await OcrRetryStorage.cacheSnapshot(
-                taskId: taskId,
-                snapshot: snapshot,
-              );
-              migrationStarted.complete();
-              await finishMigration.future;
-              return result;
-            },
+            testRetrySnapshotCacher:
+                ({required taskId, required snapshot}) async {
+                  final result = await OcrRetryStorage.cacheSnapshot(
+                    taskId: taskId,
+                    snapshot: snapshot,
+                  );
+                  migrationStarted.complete();
+                  await finishMigration.future;
+                  return result;
+                },
           ),
         );
         await tester.pumpAndSettle();
@@ -2653,12 +2662,12 @@ void main() {
                   locale: selectedLocale,
                   testImages: [_createValidOcrTestImage()],
                   retryTaskId: 'unknown-image-count-$importMethod',
-                  testCameraPicker: (
-                          {maxWidth, maxHeight, imageQuality}) async =>
-                      XFile.fromData(
-                    replacementImage.bytes,
-                    name: 'replacement.png',
-                  ),
+                  testCameraPicker:
+                      ({maxWidth, maxHeight, imageQuality}) async =>
+                          XFile.fromData(
+                            replacementImage.bytes,
+                            name: 'replacement.png',
+                          ),
                   testImagePayloadPreparer: (_) async =>
                       prepareOcrImagePayloadSync(replacementImage.bytes),
                 );
@@ -2763,10 +2772,10 @@ void main() {
           backgroundTasksNotifier: notifier,
           testInstructionsNotifierBuilder: (ref) =>
               _InstructionsLoadFailsOnRetryNotifier(
-            ref,
-            loadStarted: loadStarted,
-            finishFirstLoad: finishFirstLoad,
-          ),
+                ref,
+                loadStarted: loadStarted,
+                finishFirstLoad: finishFirstLoad,
+              ),
           testImagePayloadPreparer: (bytes) async =>
               OcrImagePayload(bytes: bytes, format: 'png', width: 1, height: 1),
         ),
@@ -2815,11 +2824,11 @@ void main() {
             backgroundTasksNotifier: backgroundTasks,
             testInstructionsNotifierBuilder: (ref) =>
                 _InstructionsLoadFailsTwiceNotifier(
-              ref,
-              firstLoadStarted: firstLoadStarted,
-              failFirstLoad: failFirstLoad,
-              secondLoadStarted: secondLoadStarted,
-            ),
+                  ref,
+                  firstLoadStarted: firstLoadStarted,
+                  failFirstLoad: failFirstLoad,
+                  secondLoadStarted: secondLoadStarted,
+                ),
             testImagePayloadPreparer: (_) => imagePreparation.future,
           ),
         );
@@ -2875,7 +2884,11 @@ void main() {
             testInstructionsNotifierBuilder: (ref) => instructionsNotifier =
                 _InstructionsLoadAlwaysFailsNotifier(ref),
             testImagePayloadPreparer: (bytes) async => OcrImagePayload(
-                bytes: bytes, format: 'png', width: 1, height: 1),
+              bytes: bytes,
+              format: 'png',
+              width: 1,
+              height: 1,
+            ),
           ),
         );
         await tester.pumpAndSettle();
@@ -3028,23 +3041,22 @@ void main() {
                     'images': [
                       presentImage,
                       {
-                        'storageRef':
-                            'ocr_retry_cache/ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.bin',
+                        'storageRef': 'ocr_retry_cache/ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.bin',
                         'format': 'png',
                         'name': 'missing.png',
                       },
                     ],
                   },
-                  testGalleryPicker: (
-                      {maxWidth, maxHeight, imageQuality}) async {
-                    gallerySelections++;
-                    return [
-                      XFile.fromData(
-                        replacementBytes,
-                        name: 'replacement-$gallerySelections.png',
-                      ),
-                    ];
-                  },
+                  testGalleryPicker:
+                      ({maxWidth, maxHeight, imageQuality}) async {
+                        gallerySelections++;
+                        return [
+                          XFile.fromData(
+                            replacementBytes,
+                            name: 'replacement-$gallerySelections.png',
+                          ),
+                        ];
+                      },
                   testImagePayloadPreparer: (_) async =>
                       prepareOcrImagePayloadSync(replacementBytes),
                 );
@@ -3763,8 +3775,7 @@ void main() {
               'modelRef': {'modelId': 'vision-model'},
               'images': [
                 {
-                  'storageRef':
-                      'ocr_retry_cache/ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.bin',
+                  'storageRef': 'ocr_retry_cache/ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.bin',
                   'format': 'png',
                 },
               ],
@@ -3882,12 +3893,12 @@ void main() {
 
         await tester.tap(find.text('Jedes Bild einzeln erkennen'));
         await tester.pump(const Duration(milliseconds: 300));
-        final concurrency = find.byKey(
-          const Key('ocr_per_image_concurrency'),
-        );
+        final concurrency = find.byKey(const Key('ocr_per_image_concurrency'));
         expect(concurrency, findsOneWidget);
         expect(tester.getRect(concurrency).right, lessThanOrEqualTo(584));
 
+        await tester.ensureVisible(find.text('Ergebnisse zusammenführen'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Ergebnisse zusammenführen'));
         await tester.pump(const Duration(milliseconds: 300));
         tester.view.physicalSize = const Size(600, 1000);
@@ -3900,6 +3911,8 @@ void main() {
             locale: const Locale('de', 'DE'),
           ),
         );
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Jedes Bild einzeln erkennen'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Jedes Bild einzeln erkennen'));
         await tester.pump(const Duration(milliseconds: 300));
@@ -3960,9 +3973,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final narrowChineseSelector = find.byKey(
-          const Key('ocr_batch_mode'),
-        );
+        final narrowChineseSelector = find.byKey(const Key('ocr_batch_mode'));
         expect(
           tester.widget<SegmentedButton<OcrBatchMode>>(narrowChineseSelector),
           isNotNull,
@@ -3988,9 +3999,7 @@ void main() {
         );
         expect(
           tester
-              .widget<SegmentedButton<OcrBatchMode>>(
-                scaledShortLocaleSelector,
-              )
+              .widget<SegmentedButton<OcrBatchMode>>(scaledShortLocaleSelector)
               .selected,
           {OcrBatchMode.perImage},
         );
@@ -4019,9 +4028,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final tightChineseSelector = find.byKey(
-          const Key('ocr_batch_mode'),
-        );
+        final tightChineseSelector = find.byKey(const Key('ocr_batch_mode'));
         expect(
           tester.widget<SegmentedButton<OcrBatchMode>>(tightChineseSelector),
           isNotNull,
@@ -4042,7 +4049,7 @@ void main() {
         await tester.pumpAndSettle();
         final englishSelector = find.byKey(const Key('ocr_batch_mode'));
         expect(
-          tester.widget<RadioGroup<OcrBatchMode>>(englishSelector),
+          tester.widget<SegmentedButton<OcrBatchMode>>(englishSelector),
           isNotNull,
         );
         expect(tester.takeException(), isNull);
@@ -4503,14 +4510,14 @@ void main() {
           entries: [_createOcrEntry(withModels: true)],
           testImages: [_createValidOcrTestImage()],
           backgroundTasksNotifier: notifier,
-          testRetrySnapshotCacher: (
-              {required taskId, required snapshot}) async {
-            capturedSnapshot = snapshot;
-            return OcrRetryStorage.unavailableSnapshot(
-              taskId: taskId,
-              snapshot: snapshot,
-            );
-          },
+          testRetrySnapshotCacher:
+              ({required taskId, required snapshot}) async {
+                capturedSnapshot = snapshot;
+                return OcrRetryStorage.unavailableSnapshot(
+                  taskId: taskId,
+                  snapshot: snapshot,
+                );
+              },
         ),
       );
       await tester.pumpAndSettle();
@@ -4552,14 +4559,14 @@ void main() {
             testImages: [_createValidOcrTestImage()],
             ocrInstructions: instructions,
             backgroundTasksNotifier: notifier,
-            testRetrySnapshotCacher: (
-                {required taskId, required snapshot}) async {
-              capturedSnapshot = snapshot;
-              return OcrRetryStorage.unavailableSnapshot(
-                taskId: taskId,
-                snapshot: snapshot,
-              );
-            },
+            testRetrySnapshotCacher:
+                ({required taskId, required snapshot}) async {
+                  capturedSnapshot = snapshot;
+                  return OcrRetryStorage.unavailableSnapshot(
+                    taskId: taskId,
+                    snapshot: snapshot,
+                  );
+                },
           ),
         );
         await tester.pumpAndSettle();
@@ -4888,30 +4895,30 @@ void main() {
                           },
                           testImagePayloadPreparer: (bytes) async =>
                               OcrImagePayload(
-                            bytes: bytes,
-                            format: 'png',
-                            width: 1,
-                            height: 1,
-                          ),
-                          testRetrySnapshotCacher: ({
-                            required taskId,
-                            required snapshot,
-                          }) async =>
-                              OcrRetrySnapshot.capture(
-                            configId: snapshot.configId,
-                            modelId: snapshot.modelId,
-                            images: [
-                              for (final image in snapshot.images)
-                                OcrRetryImage.reference(
-                                  storageRef:
-                                      'ocr_retry_cache/${List.filled(64, 'a').join()}.bin',
-                                  format: image.format,
-                                  name: image.name,
-                                ),
-                            ],
-                            instructionContent: snapshot.instructionContent,
-                            saveFolder: snapshot.saveFolder,
-                          ).toMap(),
+                                bytes: bytes,
+                                format: 'png',
+                                width: 1,
+                                height: 1,
+                              ),
+                          testRetrySnapshotCacher:
+                              ({
+                                required taskId,
+                                required snapshot,
+                              }) async => OcrRetrySnapshot.capture(
+                                configId: snapshot.configId,
+                                modelId: snapshot.modelId,
+                                images: [
+                                  for (final image in snapshot.images)
+                                    OcrRetryImage.reference(
+                                      storageRef:
+                                          'ocr_retry_cache/${List.filled(64, 'a').join()}.bin',
+                                      format: image.format,
+                                      name: image.name,
+                                    ),
+                                ],
+                                instructionContent: snapshot.instructionContent,
+                                saveFolder: snapshot.saveFolder,
+                              ).toMap(),
                         ),
                       ),
                     ),
@@ -5046,8 +5053,10 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('管理识别指令'), findsOneWidget);
-        expect(find.text('这些指令适用于所有识别模型。未选择指令时，不会添加自定义指令；仍会使用默认 OCR 提示。'),
-            findsOneWidget);
+        expect(
+          find.text('这些指令适用于所有识别模型。未选择指令时，不会添加自定义指令；仍会使用默认 OCR 提示。'),
+          findsOneWidget,
+        );
         expect(find.text('我的识别名称'), findsOneWidget);
         expect(find.text('保持原始提示文字'), findsOneWidget);
         expect(find.byTooltip('编辑指令'), findsOneWidget);
@@ -5275,11 +5284,11 @@ void main() {
           entries: [entry],
           testInstructionsNotifierBuilder: (ref) =>
               _DelayedRemoveInstructionsNotifier(
-            ref,
-            instructions: instructions,
-            removeStarted: removeStarted,
-            finishRemove: finishRemove,
-          ),
+                ref,
+                instructions: instructions,
+                removeStarted: removeStarted,
+                finishRemove: finishRemove,
+              ),
         ),
       );
       await tester.pumpAndSettle();
@@ -5365,9 +5374,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final fields = tester
-          .widgetList<TextField>(
-            find.byType(TextField),
-          )
+          .widgetList<TextField>(find.byType(TextField))
           .toList();
       expect(fields, hasLength(2));
       expect(fields[0].decoration!.label, isA<ConstrainedText>());
@@ -5438,8 +5445,7 @@ void main() {
       expect(tc.containsKey('userInstruction'), isFalse);
     });
 
-    test(
-        'default selection removes a legacy per-model instruction from the '
+    test('default selection removes a legacy per-model instruction from the '
         'request copy', () {
       // The request copy inherits the model's stored typeConfig, which may
       // still carry a legacy per-model userInstruction (kept in storage for
@@ -5535,9 +5541,9 @@ void main() {
       expect(tester.getSize(appDescription).height, greaterThan(16));
       await tester.ensureVisible(systemDescription);
       expect(
-        tester.getRect(systemDescription).overlaps(
-              const Rect.fromLTWH(0, 0, 320, 640),
-            ),
+        tester
+            .getRect(systemDescription)
+            .overlaps(const Rect.fromLTWH(0, 0, 320, 640)),
         isTrue,
       );
     });
@@ -5995,8 +6001,7 @@ void main() {
   }
 
   group('OcrPage - async image validation races', () {
-    testWidgets(
-        'folder picker started before OCR preflight cannot '
+    testWidgets('folder picker started before OCR preflight cannot '
         'change the snapped destination', (tester) async {
       await TextManifest.addFolder('destination');
       final folderLoadStarted = Completer<void>();
@@ -6480,8 +6485,7 @@ void main() {
           testRetrySnapshotCacher: ({
             required taskId,
             required snapshot,
-          }) async =>
-              retryData,
+          }) async => retryData,
         ),
       );
       await tester.pumpAndSettle();
@@ -6535,8 +6539,9 @@ void main() {
             final service = OcrService(config: currentConfig);
             try {
               encodedRequestBytes = service.encodedRequestSizeBytes(
-                imageBytesList:
-                    images.map((image) => (image.bytes, image.format)).toList(),
+                imageBytesList: images
+                    .map((image) => (image.bytes, image.format))
+                    .toList(),
               );
             } finally {
               service.close();
@@ -6621,8 +6626,9 @@ void main() {
             final service = OcrService(config: currentConfig);
             try {
               encodedRequestBytes = service.encodedRequestSizeBytes(
-                imageBytesList:
-                    images.map((image) => (image.bytes, image.format)).toList(),
+                imageBytesList: images
+                    .map((image) => (image.bytes, image.format))
+                    .toList(),
               );
             } finally {
               service.close();
@@ -7497,9 +7503,7 @@ void main() {
       final originalOrder = List.generate(
         images.length,
         (index) => tester
-            .widget<ImageGridItem>(
-              find.byKey(Key('ocr_grid_item_$index')),
-            )
+            .widget<ImageGridItem>(find.byKey(Key('ocr_grid_item_$index')))
             .image,
       );
 
