@@ -13606,6 +13606,15 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get siwcManageUsageFailed =>
       'Could not open ChatGPT usage settings. Please try again.';
+
+  @override
+  String get llmChatGptSubscription => 'ChatGPT サブスクリプション';
+
+  @override
+  String get llmLocalCodexCli => 'ローカルの Codex CLI';
+
+  @override
+  String get llmSearchProvidersAndPresets => 'プロバイダーとプリセットを検索';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -27192,4 +27201,13 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get llmAccountUiAuthUnavailable => '利用不可';
+
+  @override
+  String get llmChatGptSubscription => 'ChatGPT サブスクリプション';
+
+  @override
+  String get llmLocalCodexCli => 'ローカルの Codex CLI';
+
+  @override
+  String get llmSearchProvidersAndPresets => 'プロバイダーとプリセットを検索';
 }

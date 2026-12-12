@@ -13189,6 +13189,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get siwcManageUsageFailed => '无法打开 ChatGPT 用量设置，请重试。';
+
+  @override
+  String get llmChatGptSubscription => 'ChatGPT 订阅';
+
+  @override
+  String get llmLocalCodexCli => '本机 Codex CLI';
+
+  @override
+  String get llmSearchProvidersAndPresets => '搜索供应商和预设';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -26375,4 +26384,13 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get siwcManageUsageFailed => '无法打开 ChatGPT 用量设置，请重试。';
+
+  @override
+  String get llmChatGptSubscription => 'ChatGPT 订阅';
+
+  @override
+  String get llmLocalCodexCli => '本机 Codex CLI';
+
+  @override
+  String get llmSearchProvidersAndPresets => '搜索供应商和预设';
 }

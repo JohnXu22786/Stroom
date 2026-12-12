@@ -8844,5 +8844,8 @@
   "llmAccountUiPersonalAccessToken": "Persönliches Zugriffstoken",
   "@llmAccountUiPersonalAccessToken": {"description": "Account authentication label."},
   "llmAccountUiAuthUnavailable": "Nicht verfügbar",
-  "@llmAccountUiAuthUnavailable": {"description": "Account authentication label."}
+  "@llmAccountUiAuthUnavailable": {"description": "Account authentication label."},
+  "llmChatGptSubscription": "ChatGPT-Abo",
+  "llmLocalCodexCli": "Lokale Codex CLI",
+  "llmSearchProvidersAndPresets": "Anbieter und Voreinstellungen suchen"
 }

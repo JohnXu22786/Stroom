@@ -8844,5 +8844,8 @@
   "llmAccountUiPersonalAccessToken": "Jeton d’accès personnel",
   "@llmAccountUiPersonalAccessToken": {"description": "Account authentication label."},
   "llmAccountUiAuthUnavailable": "Indisponible",
-  "@llmAccountUiAuthUnavailable": {"description": "Account authentication label."}
+  "@llmAccountUiAuthUnavailable": {"description": "Account authentication label."},
+  "llmChatGptSubscription": "Abonnement ChatGPT",
+  "llmLocalCodexCli": "CLI Codex locale",
+  "llmSearchProvidersAndPresets": "Rechercher des fournisseurs et préréglages"
 }

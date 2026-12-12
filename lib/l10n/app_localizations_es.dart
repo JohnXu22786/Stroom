@@ -14223,6 +14223,15 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get siwcManageUsageFailed =>
       'Could not open ChatGPT usage settings. Please try again.';
+
+  @override
+  String get llmChatGptSubscription => 'Suscripción a ChatGPT';
+
+  @override
+  String get llmLocalCodexCli => 'CLI de Codex local';
+
+  @override
+  String get llmSearchProvidersAndPresets => 'Buscar proveedores y preajustes';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -28428,4 +28437,13 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get llmAccountUiAuthUnavailable => 'No disponible';
+
+  @override
+  String get llmChatGptSubscription => 'Suscripción a ChatGPT';
+
+  @override
+  String get llmLocalCodexCli => 'CLI de Codex local';
+
+  @override
+  String get llmSearchProvidersAndPresets => 'Buscar proveedores y preajustes';
 }

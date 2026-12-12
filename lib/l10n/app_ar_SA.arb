@@ -8844,5 +8844,8 @@
   "llmAccountUiPersonalAccessToken": "رمز وصول شخصي",
   "@llmAccountUiPersonalAccessToken": {"description": "Account authentication label."},
   "llmAccountUiAuthUnavailable": "غير متاح",
-  "@llmAccountUiAuthUnavailable": {"description": "Account authentication label."}
+  "@llmAccountUiAuthUnavailable": {"description": "Account authentication label."},
+  "llmChatGptSubscription": "اشتراك ChatGPT",
+  "llmLocalCodexCli": "واجهة Codex CLI المحلية",
+  "llmSearchProvidersAndPresets": "البحث عن موفّرين وإعدادات مسبقة"
 }

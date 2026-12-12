@@ -14111,6 +14111,15 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get siwcManageUsageFailed =>
       'Could not open ChatGPT usage settings. Please try again.';
+
+  @override
+  String get llmChatGptSubscription => 'اشتراك ChatGPT';
+
+  @override
+  String get llmLocalCodexCli => 'واجهة Codex CLI المحلية';
+
+  @override
+  String get llmSearchProvidersAndPresets => 'البحث عن موفّرين وإعدادات مسبقة';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -28202,4 +28211,13 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get llmAccountUiAuthUnavailable => 'غير متاح';
+
+  @override
+  String get llmChatGptSubscription => 'اشتراك ChatGPT';
+
+  @override
+  String get llmLocalCodexCli => 'واجهة Codex CLI المحلية';
+
+  @override
+  String get llmSearchProvidersAndPresets => 'البحث عن موفّرين وإعدادات مسبقة';
 }

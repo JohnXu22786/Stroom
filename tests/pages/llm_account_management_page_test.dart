@@ -45,7 +45,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pumpAndSettle();
     expect(
-      find.text('API service presets · ${llmOpenAiProviderPresets.length}'),
+      find.byKey(const ValueKey('llm_service_preset_agentrouter')),
       findsOneWidget,
     );
     await tester.enterText(
@@ -111,13 +111,21 @@ void main() {
     );
     await tester.pumpAndSettle();
     final firstVendors = ['oneminai', 'aihorde', 'aistudio'];
-    final firstVendorOffsets = firstVendors
-        .map(
-          (id) => tester
-              .getTopLeft(find.byKey(ValueKey('llm_connector_choice_$id')))
-              .dy,
+    final firstVendorOffsets = <double>[];
+    final results = find
+        .descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
         )
-        .toList();
+        .first;
+    for (final id in firstVendors) {
+      final choice = find.byKey(ValueKey('llm_connector_choice_$id'));
+      await tester.scrollUntilVisible(choice, 300, scrollable: results);
+      final scroll = tester.state<ScrollableState>(results);
+      firstVendorOffsets.add(
+        tester.getTopLeft(choice).dy + scroll.position.pixels,
+      );
+    }
     expect(
       firstVendorOffsets,
       orderedEquals(firstVendorOffsets.toList()..sort()),
@@ -252,12 +260,18 @@ void main() {
       const ValueKey('llm_connector_choice_openai-compatibility'),
     );
     expect(custom, findsOneWidget);
-    final firstChoice = find.byKey(
-      const ValueKey('llm_connector_choice_openai-compatibility'),
-    );
+    final first = find.byKey(const ValueKey('llm_connector_choice_oneminai'));
+    final preset = find.byKey(const ValueKey('llm_service_preset_agentrouter'));
+    final horde = find.byKey(const ValueKey('llm_connector_choice_aihorde'));
+    expect(tester.getTopLeft(custom).dy, lessThan(tester.getTopLeft(first).dy));
+    expect(tester.getTopLeft(first).dy, lessThan(tester.getTopLeft(preset).dy));
+    expect(tester.getTopLeft(preset).dy, lessThan(tester.getTopLeft(horde).dy));
+    await tester.tap(preset);
+    await tester.pumpAndSettle();
+    expect(find.text('AgentRouter'), findsWidgets);
     expect(
-      tester.getTopLeft(firstChoice).dy,
-      lessThan(tester.getTopLeft(find.text('1min.AI').first).dy),
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      findsNothing,
     );
   });
 
@@ -284,14 +298,16 @@ void main() {
       final openAiCompany = find.byKey(
         const ValueKey('llm_connector_company_openai'),
       );
-      await tester.drag(
-        find
+      await tester.scrollUntilVisible(
+        openAiCompany,
+        450,
+        maxScrolls: 60,
+        scrollable: find
             .descendant(
-              of: find.byType(Dialog),
-              matching: find.byType(ListView),
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
             )
             .first,
-        const Offset(0, -1800),
       );
       await tester.pumpAndSettle();
       expect(openAiCompany, findsOneWidget);
@@ -313,6 +329,9 @@ void main() {
         find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
         findsNothing,
       );
+      expect(find.text('ChatGPT subscription'), findsOneWidget);
+      expect(find.text('Local Codex CLI'), findsOneWidget);
+      expect(find.text('OAuth'), findsNothing);
       await tester.enterText(
         find.byKey(const ValueKey('llm_connector_picker_search')),
         'codex',
@@ -819,6 +838,60 @@ void main() {
         expect(values, isNot(contains('api_key')));
       }
     }
+  });
+
+  testWidgets('picker distinguishes legacy Codex keys from subscriptions', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'legacy-codex-route',
+        connectorType: 'codex',
+        authType: 'api_key',
+        displayName: 'Legacy Codex',
+      ),
+      secret: 'legacy-token',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Legacy Codex');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('llm_connector_picker_open')),
+        matching: find.text('OpenAI Codex'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('ChatGPT 订阅'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'Codex',
+    );
+    await tester.pumpAndSettle();
+    final codex = find.byKey(const ValueKey('llm_connector_choice_codex'));
+    expect(
+      find.descendant(of: codex, matching: find.text('OpenAI Codex')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: codex, matching: find.textContaining('API 密钥')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('picker keeps unavailable auth routes disabled while editing', (

@@ -14267,6 +14267,16 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get siwcManageUsageFailed =>
       'Could not open ChatGPT usage settings. Please try again.';
+
+  @override
+  String get llmChatGptSubscription => 'Abonnement ChatGPT';
+
+  @override
+  String get llmLocalCodexCli => 'CLI Codex locale';
+
+  @override
+  String get llmSearchProvidersAndPresets =>
+      'Rechercher des fournisseurs et préréglages';
 }
 
 /// The translations for French, as used in France (`fr_FR`).
@@ -28514,4 +28524,14 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get llmAccountUiAuthUnavailable => 'Indisponible';
+
+  @override
+  String get llmChatGptSubscription => 'Abonnement ChatGPT';
+
+  @override
+  String get llmLocalCodexCli => 'CLI Codex locale';
+
+  @override
+  String get llmSearchProvidersAndPresets =>
+      'Rechercher des fournisseurs et préréglages';
 }
