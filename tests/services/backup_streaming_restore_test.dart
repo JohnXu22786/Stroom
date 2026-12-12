@@ -52,8 +52,7 @@ void main() {
     ManifestDatabase.enableTestMode();
     await ManifestDatabase.clearAllData();
     workDir =
-        '${Directory.systemTemp.path}/backup_stream_restore_${DateTime.now().millisecondsSinceEpoch}';
-    await Directory(workDir).create(recursive: true);
+        (await Directory.systemTemp.createTemp('backup_stream_restore_')).path;
   });
 
   tearDown(() async {
@@ -2864,24 +2863,17 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'data_format_versions': jsonEncode(DataParts.currentVersions),
       });
-      final appDir = await AppStorage.directory;
-      for (final relativePath in const [
-        'synthesis/tasks.json',
-        'catcatch/tasks.json',
-        'background/tasks.json',
-        'task_flows/flows.json',
-        'task_flows/executions.json',
-      ]) {
-        final taskFile = File('$appDir/$relativePath');
-        if (await taskFile.exists()) await taskFile.delete();
-      }
-      final videosDir = Directory('$appDir/videos');
-      await videosDir.create(recursive: true);
-      addTearDown(() async {
-        if (await videosDir.exists()) {
-          await videosDir.delete(recursive: true);
-        }
+      // Keep production writes and rollback away from other suites' videos.
+      final previousPathProvider = PathProviderPlatform.instance;
+      final appDir = '$workDir/production_app_data';
+      PathProviderPlatform.instance = _RestoreTestPathProvider(appDir);
+      AppStorage.resetCache();
+      addTearDown(() {
+        PathProviderPlatform.instance = previousPathProvider;
+        AppStorage.resetCache();
       });
+      await Directory('$appDir/videos').create(recursive: true);
+      expect(await AppStorage.directory, appDir);
       final videoPath = '$appDir/videos/prod_big.mp4';
       await File(videoPath).writeAsBytes(data, flush: true);
 
