@@ -46,6 +46,15 @@ function(APPLY_STANDARD_SETTINGS TARGET)
   target_compile_definitions(${TARGET} PRIVATE "$<$<NOT:$<CONFIG:Debug>>:NDEBUG>")
 endfunction()
 
+# The Linux WebView plugin FetchContent downloads nlohmann/json during both
+# release and debug builds. CI supplies a checksum-verified source tree so a
+# transient release-host outage does not prevent either configuration.
+if(DEFINED ENV{STROOM_NLOHMANN_JSON_SOURCE})
+  set(FETCHCONTENT_SOURCE_DIR_NLOHMANN_JSON
+    "$ENV{STROOM_NLOHMANN_JSON_SOURCE}" CACHE PATH
+    "Verified nlohmann/json source for Linux builds" FORCE)
+endif()
+
 # Flutter library and tool build rules.
 set(FLUTTER_MANAGED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/flutter")
 add_subdirectory(${FLUTTER_MANAGED_DIR})
