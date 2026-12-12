@@ -4717,7 +4717,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get mermaidCdnLoadFailed =>
-      'Verbindung zu cdn.jsdelivr.net zum Laden von Mermaid nicht möglich.';
+      'Mermaid konnte nicht geladen werden. Prüfe deine Internetverbindung und versuche es erneut.';
 
   @override
   String get mermaidLoadingDiagram => 'Diagramm wird geladen …';
@@ -17089,7 +17089,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get mermaidCdnLoadFailed =>
-      'Verbindung zu cdn.jsdelivr.net zum Laden von Mermaid nicht möglich.';
+      'Mermaid konnte nicht geladen werden. Prüfe deine Internetverbindung und versuche es erneut.';
 
   @override
   String get mermaidLoadingDiagram => 'Diagramm wird geladen …';

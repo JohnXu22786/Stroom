@@ -1088,7 +1088,6 @@ void main() {
             previousPlatform ?? _TestMermaidWebViewPlatform());
 
         const editedContent = 'graph TD\n  A[Edited] --> B[End]';
-        await tester.runAsync(MermaidRenderWidget.loadBundledMermaidJs);
         await tester.pumpWidget(_buildTestApp(mmdFile, mmdContent));
         await navigateToEditor(tester);
 

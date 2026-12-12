@@ -1806,7 +1806,7 @@
   "mermaidEmptyPlaceholder": "Não há código Mermaid para renderizar",
   "mathClose": "Fechar",
   "mermaidLoadTimeout": "O tempo para carregar o Mermaid expirou. Verifique sua conexão e tente novamente.",
-  "mermaidCdnLoadFailed": "Não foi possível acessar cdn.jsdelivr.net para carregar o Mermaid.",
+  "mermaidCdnLoadFailed": "Não foi possível carregar o Mermaid. Verifique sua conexão com a internet e tente novamente.",
   "mermaidLoadingDiagram": "Carregando diagrama…",
   "mermaidEngineInitFailed": "Não foi possível inicializar o renderizador de diagramas. Tente novamente.",
   "mermaidPageTimeout": "O tempo para carregar a página expirou. Tente novamente.",

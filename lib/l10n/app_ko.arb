@@ -1809,7 +1809,7 @@
   "mermaidEmptyPlaceholder": "표시할 Mermaid 코드가 없습니다",
   "mathClose": "닫기",
   "mermaidLoadTimeout": "Mermaid를 불러오는 시간이 초과되었습니다. 네트워크를 확인하고 다시 시도하세요.",
-  "mermaidCdnLoadFailed": "Mermaid를 불러오기 위해 cdn.jsdelivr.net에 연결하지 못했습니다.",
+  "mermaidCdnLoadFailed": "Mermaid를 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.",
   "mermaidLoadingDiagram": "다이어그램 불러오는 중…",
   "mermaidEngineInitFailed": "다이어그램 렌더러를 초기화하지 못했습니다. 다시 시도하세요.",
   "mermaidPageTimeout": "페이지 로드 시간이 초과되었습니다. 다시 시도하세요.",

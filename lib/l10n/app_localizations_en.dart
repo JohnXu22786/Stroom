@@ -4647,7 +4647,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mermaidCdnLoadFailed =>
-      'Could not reach cdn.jsdelivr.net to load Mermaid.';
+      'Could not load Mermaid. Check your network connection and try again.';
 
   @override
   String get mermaidLoadingDiagram => 'Loading diagram…';
@@ -16847,7 +16847,7 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get mermaidCdnLoadFailed =>
-      'Could not reach cdn.jsdelivr.net to load Mermaid.';
+      'Could not load Mermaid. Check your network connection and try again.';
 
   @override
   String get mermaidLoadingDiagram => 'Loading diagram…';

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart'
     show
@@ -599,68 +598,6 @@ void main() {
     },
   );
 
-  group('MermaidRenderWidget - bundled JavaScript loading', () {
-    test(
-      'failed asset reads retry while concurrent callers share the load',
-      () async {
-        final assetBytes = await rootBundle.load(
-          MermaidRenderWidget.bundledMermaidJsAsset,
-        );
-        final successfulAssetLoad = Completer<ByteData>();
-        final messenger =
-            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-        var assetLoadCount = 0;
-        messenger.setMockMessageHandler('flutter/assets', (message) async {
-          final assetKey = utf8.decode(
-            message!.buffer.asUint8List(
-              message.offsetInBytes,
-              message.lengthInBytes,
-            ),
-          );
-          if (assetKey != MermaidRenderWidget.bundledMermaidJsAsset) {
-            return null;
-          }
-          assetLoadCount++;
-          if (assetLoadCount == 1) {
-            return null;
-          }
-          return successfulAssetLoad.future;
-        });
-        addTearDown(() {
-          messenger.setMockMessageHandler('flutter/assets', null);
-        });
-
-        expect(await MermaidRenderWidget.loadBundledMermaidJs(), isNull);
-        expect(assetLoadCount, 1);
-
-        final firstLoad = MermaidRenderWidget.loadBundledMermaidJs();
-        final secondLoad = MermaidRenderWidget.loadBundledMermaidJs();
-        await Future<void>.delayed(Duration.zero);
-        successfulAssetLoad.complete(assetBytes);
-
-        final loadedSources = await Future.wait([firstLoad, secondLoad]);
-        expect(loadedSources, hasLength(2));
-        expect(loadedSources.first, isNotNull);
-        expect(
-          identical(loadedSources.last, loadedSources.first),
-          isTrue,
-          reason: 'concurrent callers should receive the shared loaded source',
-        );
-        expect(assetLoadCount, 2);
-
-        expect(
-          await MermaidRenderWidget.loadBundledMermaidJs(),
-          loadedSources.first,
-        );
-        expect(
-          assetLoadCount,
-          2,
-          reason: 'successful results should stay cached',
-        );
-      },
-    );
-  });
-
   group('MermaidRenderWidget - buildMermaidHtml', () {
     test('replaces MERMAID_CODE_PLACEHOLDER with escaped code', () {
       final code = 'graph TD\nA-->B';
@@ -680,7 +617,7 @@ void main() {
 
     test('includes mermaid.js script reference', () {
       final html = MermaidRenderWidget.buildMermaidHtml('graph TD');
-      expect(html, contains('mermaid@11'));
+      expect(html, contains('Stroom@6f0fdbb8'));
       expect(html, contains('mermaid.min.js'));
     });
 
@@ -697,7 +634,7 @@ void main() {
       expect(
           html,
           contains(
-              "script.src = 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js'"));
+              "script.src = 'https://cdn.jsdelivr.net/gh/JohnXu22786/Stroom@6f0fdbb8b402b6800f6e7975b5a5ec768507fc41/assets/vendor/mermaid.min.js'"));
     });
 
     test('shows a visible error when the mermaid CDN fails or times out', () {
@@ -732,13 +669,13 @@ void main() {
       // so URLSearchParams could not find the code and the template showed
       // the empty-code placeholder instead of the diagram.
       final url = MermaidRenderWidget.buildWebAssetUrl('graph TD\nA-->B');
-      expect(url, contains('mermaid_render.html?v=19&code='));
+      expect(url, contains('mermaid_render.html?v=20&code='));
       expect(url, isNot(contains('?code')));
-      expect(url, isNot(contains('v=19?')));
+      expect(url, isNot(contains('v=20?')));
       // The code must be percent-encoded inside the query string.
       expect(url, contains('graph+TD'));
       expect(Uri.parse(url).queryParameters, {
-        'v': '19',
+        'v': '20',
         'code': 'graph TD\nA-->B',
       });
 
@@ -762,7 +699,7 @@ void main() {
       );
       // Empty code -> version parameter only, no dangling '&'.
       final empty = MermaidRenderWidget.buildWebAssetUrl('   ');
-      expect(empty, '${MermaidRenderWidget.webAssetTemplateUrl}?v=19');
+      expect(empty, '${MermaidRenderWidget.webAssetTemplateUrl}?v=20');
     });
 
     test('large source uses a bounded storage-key URL', () async {
@@ -782,7 +719,7 @@ void main() {
       expect(url.length, lessThan(512));
       final query = Uri.parse(url).queryParameters;
       expect(query.keys, containsAll(['v', 'sourceKey']));
-      expect(query['v'], '19');
+      expect(query['v'], '20');
       expect(query['sourceKey'], storedSources.single.key);
       expect(storedSources.single.value, code.trim());
       expect(url, isNot(contains(Uri.encodeQueryComponent(code))));
@@ -847,7 +784,7 @@ void main() {
       expect(
           html,
           contains(
-              "script.src = 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js'"));
+              "script.src = 'https://cdn.jsdelivr.net/gh/JohnXu22786/Stroom@6f0fdbb8b402b6800f6e7975b5a5ec768507fc41/assets/vendor/mermaid.min.js'"));
       expect(html, isNot(contains('var libAAA = 1;')));
     });
 
@@ -1223,16 +1160,11 @@ void main() {
       expect(html, isNot(contains("securityLevel: 'loose'")));
     });
 
-    test('loads mermaid.min.js from the same asset directory (no CDN)',
-        () async {
+    test('loads the pinned compatible Mermaid from CDN', () async {
       final html = await loadAssetTemplate();
-      // The library ships gzip-compressed (dev-server transfer stays
-      // fast); it is fetched from the same asset directory, decompressed
-      // in the browser, and falls back to the raw file if needed.
-      expect(html, contains("fetch('mermaid.min.js.gz')"));
-      expect(html, contains("DecompressionStream('gzip')"));
-      expect(html, contains("runScriptUrl('mermaid.min.js')"));
-      expect(html, isNot(contains('cdn.jsdelivr.net')));
+      expect(html, contains('Stroom@6f0fdbb8'));
+      expect(html, contains("script.integrity = 'sha384-"));
+      expect(html, isNot(contains("fetch('mermaid.min.js.gz')")));
     });
 
     test('reads large diagram code from same-origin session storage', () async {
@@ -1243,28 +1175,10 @@ void main() {
       expect(html, contains('window.sessionStorage.removeItem'));
     });
 
-    test('caches the decompressed library in CacheStorage for repeat renders',
-        () async {
+    test('versioned web template URL matches its template', () async {
       final html = await loadAssetTemplate();
-      // Every diagram opens a fresh iframe document; without a persistent
-      // cache each one would re-download the gz and re-decompress the
-      // library, so the renderer caches the decompressed blob per version.
-      expect(html, contains('caches.open'));
-      expect(html, contains('cache.match'));
-      // The cache key must be versioned: a stale key would keep serving
-      // the previous library after an update. TEMPLATE_VERSION must stay
-      // in sync with the ?v= in buildWebAssetUrl.
-      final templateVersion =
-          RegExp(r"TEMPLATE_VERSION = '(v\d+)'").firstMatch(html)?.group(1);
-      expect(templateVersion, 'v19');
-      final urlVersion = templateVersion!.substring(1);
-      final populatedUrl = MermaidRenderWidget.buildWebAssetUrl('graph TD');
-      final emptyUrl = MermaidRenderWidget.buildWebAssetUrl('  ');
-      expect(populatedUrl, contains('mermaid_render.html?v=$urlVersion&code='));
-      expect(
-        emptyUrl,
-        '${MermaidRenderWidget.webAssetTemplateUrl}?v=$urlVersion',
-      );
+      final version = RegExp(r"TEMPLATE_VERSION = '(v\d+)'").firstMatch(html)!.group(1)!;
+      expect(MermaidRenderWidget.buildWebAssetUrl('graph TD'), contains('mermaid_render.html?v=${version.substring(1)}&code='));
     });
 
     test(
@@ -1293,7 +1207,6 @@ void main() {
           previousPlatform ?? _MermaidWebViewPlatform());
 
       if (!kIsWeb) {
-        await tester.runAsync(MermaidRenderWidget.loadBundledMermaidJs);
       }
       await tester.pumpWidget(
         const MaterialApp(
@@ -1421,7 +1334,6 @@ void main() {
       addTearDown(() => InAppWebViewPlatform.instance =
           previousPlatform ?? _MermaidWebViewPlatform());
 
-      await tester.runAsync(MermaidRenderWidget.loadBundledMermaidJs);
       await tester.pumpWidget(
         const MaterialApp(
           locale: Locale('zh', 'CN'),
@@ -1500,7 +1412,6 @@ void main() {
       addTearDown(() => InAppWebViewPlatform.instance =
           previousPlatform ?? _MermaidWebViewPlatform());
 
-      await tester.runAsync(MermaidRenderWidget.loadBundledMermaidJs);
       await tester.pumpWidget(
         const MaterialApp(
           locale: Locale('zh', 'CN'),
@@ -1630,7 +1541,6 @@ void main() {
       addTearDown(() => InAppWebViewPlatform.instance =
           previousPlatform ?? _MermaidWebViewPlatform());
 
-      await tester.runAsync(MermaidRenderWidget.loadBundledMermaidJs);
       final scrollController = ScrollController();
       await tester.pumpWidget(
         MaterialApp(
@@ -2823,7 +2733,6 @@ void main() {
           debugDefaultTargetPlatformOverride = TargetPlatform.windows;
           final windowsPlatform = _MermaidWebViewPlatform();
           InAppWebViewPlatform.instance = windowsPlatform;
-          await tester.runAsync(MermaidRenderWidget.loadBundledMermaidJs);
           await tester.pumpWidget(
             const MaterialApp(
               locale: Locale('zh', 'CN'),
@@ -2981,7 +2890,6 @@ void main() {
         addTearDown(() => InAppWebViewPlatform.instance =
             previousPlatform ?? _MermaidWebViewPlatform());
 
-        await tester.runAsync(MermaidRenderWidget.loadBundledMermaidJs);
         await tester.pumpWidget(
           const MaterialApp(
             locale: Locale('zh', 'CN'),
@@ -4160,7 +4068,6 @@ void main() {
         addTearDown(() => InAppWebViewPlatform.instance =
             previousPlatform ?? _MermaidWebViewPlatform());
 
-        await tester.runAsync(MermaidRenderWidget.loadBundledMermaidJs);
         await tester.pumpWidget(
           const MaterialApp(
             locale: Locale('zh', 'CN'),
@@ -4228,7 +4135,6 @@ void main() {
             previousPlatform ?? _MermaidWebViewPlatform());
 
         const mermaidCode = 'graph TD\nA-->B';
-        await tester.runAsync(MermaidRenderWidget.loadBundledMermaidJs);
         await tester.pumpWidget(
           MaterialApp(
             locale: const Locale('zh', 'CN'),
@@ -5632,7 +5538,6 @@ Future<_MermaidWebView> _mountReadyMermaidWidget(
   Widget body, {
   bool supportsJavaScriptHandlers = false,
 }) async {
-  await tester.runAsync(MermaidRenderWidget.loadBundledMermaidJs);
   await tester.pumpWidget(MaterialApp(
     locale: const Locale('zh', 'CN'),
     supportedLocales: AppLocalizations.supportedLocales,
@@ -5662,7 +5567,6 @@ Future<_MermaidWebView> _mountMermaidWidgetBeforeNativeCreation(
   WidgetTester tester,
   _MermaidWebViewPlatform platform,
 ) async {
-  await tester.runAsync(MermaidRenderWidget.loadBundledMermaidJs);
   await tester.pumpWidget(
     const MaterialApp(
       locale: Locale('zh', 'CN'),
@@ -5688,7 +5592,6 @@ Future<List<_MermaidWebView>> _mountReadyMermaidWidgets(
   List<Widget> bodies, {
   bool supportsJavaScriptHandlers = false,
 }) async {
-  await tester.runAsync(MermaidRenderWidget.loadBundledMermaidJs);
   await tester.pumpWidget(
     MaterialApp(
       locale: const Locale('zh', 'CN'),

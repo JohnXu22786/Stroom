@@ -1804,7 +1804,7 @@
   "mermaidEmptyPlaceholder": "Kein Mermaid-Code zum Darstellen",
   "mathClose": "Schließen",
   "mermaidLoadTimeout": "Zeitüberschreitung beim Laden von Mermaid. Prüfe deine Netzwerkverbindung und versuche es erneut.",
-  "mermaidCdnLoadFailed": "Verbindung zu cdn.jsdelivr.net zum Laden von Mermaid nicht möglich.",
+  "mermaidCdnLoadFailed": "Mermaid konnte nicht geladen werden. Prüfe deine Internetverbindung und versuche es erneut.",
   "mermaidLoadingDiagram": "Diagramm wird geladen …",
   "mermaidEngineInitFailed": "Diagramm-Renderer konnte nicht initialisiert werden. Versuche es erneut.",
   "mermaidPageTimeout": "Zeitüberschreitung beim Laden der Seite. Versuche es erneut.",

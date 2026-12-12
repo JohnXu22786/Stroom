@@ -528,81 +528,16 @@
       }
     });
 
-    // Asset version: the mermaid code arrives via the ?code= query
-    // parameter, and mermaid.min.js is loaded from the SAME asset
-    // directory (same origin) — no CDN request, no network dependency.
-    // The library is shipped gzip-compressed (~1MB instead of 3.5MB) to
-    // keep the dev-server transfer fast; it is decompressed in the
-    // browser and executed from a blob URL. Falls back to the raw file
-    // when decompression is unavailable.
-    //
-    // Bump TEMPLATE_VERSION (and the ?v= in buildWebAssetUrl) whenever
-    // this template or the bundled library changes: the version keys the
-    // CacheStorage entry, so a stale version would keep serving the
-    // previous library.
-    var TEMPLATE_VERSION = 'v19';
-    var LIB_CACHE_NAME = 'mermaid-render-' + TEMPLATE_VERSION;
-    var LIB_CACHE_KEY = 'mermaid-lib-' + TEMPLATE_VERSION;
+    // A pinned, Chrome 83-compatible build. The immutable URL is also used
+    // by the native renderer. Browser HTTP caching may permit later offline use.
+    var TEMPLATE_VERSION = 'v20';
     var libraryLoadTimer = null;
     var libraryLoadTimedOut = false;
-
     function clearLibraryLoadTimer() {
       if (libraryLoadTimer !== null) {
         clearTimeout(libraryLoadTimer);
         libraryLoadTimer = null;
       }
-    }
-
-    // Loads the mermaid library blob. Every diagram opens a fresh iframe
-    // document, so without a persistent cache each one would re-download
-    // the gz and re-decompress the library; the decompressed blob is
-    // cached in CacheStorage (origin-wide, survives between iframes) so
-    // only the FIRST diagram pays that cost. Any cache failure falls back
-    // to the plain gz path.
-    function loadLibrary(skipCache) {
-      function fromGz() {
-        return fetch('mermaid.min.js.gz').then(function(resp) {
-          if (!resp.ok) throw new Error('HTTP ' + resp.status);
-          return resp.blob();
-        }).then(function(blob) {
-          return new Response(
-            blob.stream().pipeThrough(new DecompressionStream('gzip'))
-          ).blob();
-        }).then(function(jsBlob) {
-          // Persist for the next diagram; a storage failure must not
-          // break the current render.
-          try {
-            if (window.caches) {
-              caches.open(LIB_CACHE_NAME).then(function(cache) {
-                return cache.put(LIB_CACHE_KEY, new Response(jsBlob));
-              }).catch(function() {});
-            }
-          } catch(_) {}
-          return jsBlob;
-        });
-      }
-      if (skipCache || !window.caches) {
-        return fromGz().then(function(blob) {
-          return {blob: blob, cached: false};
-        });
-      }
-      return caches.open(LIB_CACHE_NAME).then(function(cache) {
-        return cache.match(LIB_CACHE_KEY);
-      }).then(function(hit) {
-        return hit ? hit.blob().then(function(blob) {
-          return {blob: blob, cached: true};
-        }) : null;
-      }).catch(function() {
-        // CacheStorage unavailable or errored (including a corrupt cache
-        // entry): fall back to the plain gz path. A gz-path failure must
-        // NOT land here (it would re-fetch the gz redundantly) — it
-        // propagates to the caller, which then uses the raw file.
-        return null;
-      }).then(function(blob) {
-        return blob || fromGz().then(function(jsBlob) {
-          return {blob: jsBlob, cached: false};
-        });
-      });
     }
 
     function initMermaid() {
@@ -657,9 +592,11 @@
         clearLibraryLoadTimer();
         var hint = document.getElementById('loading-hint');
         if (hint) hint.style.display = 'none';
-        reportError('Mermaid 资源加载失败: ' + url);
+        reportError(new URLSearchParams(window.location.search).get('loadError') || 'Could not load Mermaid. Check your network connection and try again.');
       };
       script.src = url;
+      script.integrity = 'sha384-FXx1gSxYlEEAPc5VX4N06NxRCvdXvcgin91FfznWee55F3UmKpdyKhXkK5QNznf9';
+      script.crossOrigin = 'anonymous';
       document.head.appendChild(script);
     }
 
@@ -692,35 +629,9 @@
         libraryLoadTimer = null;
         libraryLoadTimedOut = true;
         if (hint) hint.style.display = 'none';
-        reportError('Mermaid 资源加载超时');
+        reportError(params.get('loadError') || 'Could not load Mermaid. Check your network connection and try again.');
       }, 15000);
-      try {
-        loadLibrary().then(function(library) {
-          if (libraryLoadTimedOut) return;
-          runScriptUrl(URL.createObjectURL(library.blob), function() {
-            if (!library.cached) {
-              runScriptUrl('mermaid.min.js');
-              return;
-            }
-            loadLibrary(true).then(function(fallbackLibrary) {
-              if (libraryLoadTimedOut) return;
-              runScriptUrl(URL.createObjectURL(fallbackLibrary.blob), function() {
-                runScriptUrl('mermaid.min.js');
-              });
-            }).catch(function() {
-              if (libraryLoadTimedOut) return;
-              runScriptUrl('mermaid.min.js');
-            });
-          });
-        }).catch(function(err) {
-          if (libraryLoadTimedOut) return;
-          // DecompressionStream unavailable or the gz asset missing:
-          // fall back to the raw library file.
-          runScriptUrl('mermaid.min.js');
-        });
-      } catch(e) {
-        runScriptUrl('mermaid.min.js');
-      }
+      runScriptUrl('https://cdn.jsdelivr.net/gh/JohnXu22786/Stroom@6f0fdbb8b402b6800f6e7975b5a5ec768507fc41/assets/vendor/mermaid.min.js');
     })();
   </script>
 </body>

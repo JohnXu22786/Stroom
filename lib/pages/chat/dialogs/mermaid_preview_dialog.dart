@@ -58,6 +58,7 @@ class _MermaidPreviewDialogContentState
   InAppWebViewController? _webViewController;
   bool _isLoading = true;
   bool _hasError = false;
+  String? _errorMessage;
   bool _webNavigationTimedOut = false;
   double _zoomLevel = 1.0;
   bool _canApplyZoomDeltasAfterFit = false;
@@ -70,8 +71,6 @@ class _MermaidPreviewDialogContentState
   /// diagram renders fully offline on every platform (no CDN request).
   /// Null while the asset is loading, or when the asset is unavailable
   /// (template then falls back to its CDN loader).
-  String? _inlineMermaidJs;
-  bool _mermaidJsLoading = true;
 
   /// Fallback timer that settles the preview if [onLoadStop] never fires.
   /// Web shows an error because it does not use the Flutter loading overlay;
@@ -87,16 +86,13 @@ class _MermaidPreviewDialogContentState
     super.initState();
     if (kIsWeb) {
       // On web the iframe manages its own loading state: no Flutter
-      // overlay, no asset pre-load (the asset template loads
-      // mermaid.min.js itself) — the diagram appears when rendered.
+      // overlay: the asset template reports its own loading state.
       _isLoading = false;
-      _mermaidJsLoading = false;
       _armReadyFallback();
     } else if (widget.showControlsBeforeWebViewReadyForTesting) {
-      _mermaidJsLoading = false;
       _armReadyFallback();
     } else {
-      _loadMermaidAsset();
+      _armReadyFallback();
     }
   }
 
@@ -114,6 +110,7 @@ class _MermaidPreviewDialogContentState
     _webViewKey = UniqueKey();
     _webViewController = null;
     _hasError = false;
+    _errorMessage = null;
     _isLoading = !kIsWeb;
     _webNavigationTimedOut = false;
     _canApplyZoomDeltasAfterFit = false;
@@ -125,19 +122,6 @@ class _MermaidPreviewDialogContentState
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _armReadyFallback();
     });
-  }
-
-  Future<void> _loadMermaidAsset() async {
-    final js = await MermaidRenderWidget.loadBundledMermaidJs();
-    if (!mounted) return;
-    setState(() {
-      _inlineMermaidJs = js;
-      _mermaidJsLoading = false;
-    });
-    // The WebView is now eligible to mount. Starting the timeout before the
-    // bundled asset is available can consume the entire creation deadline
-    // while no WebView exists in the widget tree.
-    _armReadyFallback();
   }
 
   @override
@@ -167,8 +151,9 @@ class _MermaidPreviewDialogContentState
           '[MermaidPreviewDialog] web navigation did not settle '
           'within 3s',
         );
-        _timedOutSourceCleanup =
-            _pendingWebSourceKey == null ? null : _cleanupPendingWebSource();
+        _timedOutSourceCleanup = _pendingWebSourceKey == null
+            ? null
+            : _cleanupPendingWebSource();
         setState(() {
           _isLoading = false;
           _hasError = true;
@@ -201,7 +186,6 @@ class _MermaidPreviewDialogContentState
     final strings = AppLocalizations.of(context)!;
     return _initialHtml ??= MermaidRenderWidget.buildMermaidHtml(
       code,
-      inlineMermaidJs: _inlineMermaidJs,
       loadingMessage: strings.mermaidLoadingDiagram,
       cdnLoadTimeoutMessage: strings.mermaidLoadTimeout,
       cdnLoadFailedMessage: strings.mermaidCdnLoadFailed,
@@ -211,9 +195,8 @@ class _MermaidPreviewDialogContentState
     );
   }
 
-  /// Web-only: loads the bundled asset template (same origin) with the
-  /// diagram code as a query parameter. The template loads mermaid.min.js
-  /// itself from the same asset directory, so no CDN request is made.
+  /// Web-only: loads the same-origin template with the diagram code.
+  /// The template fetches the pinned Mermaid build from the CDN.
   Future<void> _loadCode() async {
     final ctrl = _webViewController;
     if (ctrl == null || widget.mermaidCode.trim().isEmpty) return;
@@ -230,6 +213,7 @@ class _MermaidPreviewDialogContentState
                 'window.sessionStorage.setItem(${jsonEncode(key)}, ${jsonEncode(source)});',
           );
         },
+        loadError: AppLocalizations.of(context)!.mermaidCdnLoadFailed,
       );
       preparedSourceKey ??= Uri.parse(url).queryParameters['sourceKey'];
       final sourceKey = preparedSourceKey;
@@ -282,7 +266,8 @@ class _MermaidPreviewDialogContentState
     _clearPendingWebSource(sourceKey);
     try {
       final result = await controller.evaluateJavascript(
-        source: '(() => { '
+        source:
+            '(() => { '
             'const key = ${jsonEncode(sourceKey)}; '
             'const wasPending = window.sessionStorage.getItem(key) !== null; '
             'window.sessionStorage.removeItem(key); '
@@ -444,7 +429,8 @@ class _MermaidPreviewDialogContentState
     });
   }
 
-  String get _emptyPlaceholderHtml => '''
+  String get _emptyPlaceholderHtml =>
+      '''
 <html>
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -482,7 +468,7 @@ class _MermaidPreviewDialogContentState
     final isEmptyCode = widget.mermaidCode.trim().isEmpty;
     final showControls =
         (!_isLoading || widget.showControlsBeforeWebViewReadyForTesting) &&
-            !_hasError;
+        !_hasError;
     final showWebControls = kIsWeb && (showControls || _hasError);
     final showFlutterClose = !showControls && !showWebControls;
 
@@ -499,12 +485,7 @@ class _MermaidPreviewDialogContentState
         child: Stack(
           clipBehavior: Clip.hardEdge,
           children: [
-            // WebView — full screen rendering. On native platforms it is
-            // created only after the bundled mermaid.js asset is loaded,
-            // so the initial HTML can inline it (offline, no CDN). On web
-            // the asset template loads mermaid.min.js itself (same origin),
-            // so the WebView can be created immediately.
-            if (!_mermaidJsLoading || kIsWeb)
+            // Full-screen WebView; the page fetches the pinned library.
               InAppWebView(
                 key: currentWebViewKey,
                 initialSettings: InAppWebViewSettings(
@@ -518,12 +499,12 @@ class _MermaidPreviewDialogContentState
                 // placeholder HTML directly.
                 initialData: kIsWeb
                     ? (isEmptyCode
-                        ? InAppWebViewInitialData(
-                            data: _emptyPlaceholderHtml,
-                            mimeType: 'text/html',
-                            encoding: 'utf8',
-                          )
-                        : null)
+                          ? InAppWebViewInitialData(
+                              data: _emptyPlaceholderHtml,
+                              mimeType: 'text/html',
+                              encoding: 'utf8',
+                            )
+                          : null)
                     : InAppWebViewInitialData(
                         data: _buildHtml(),
                         mimeType: 'text/html',
@@ -540,6 +521,7 @@ class _MermaidPreviewDialogContentState
                   if (hadError && mounted) {
                     setState(() {
                       _hasError = false;
+                      _errorMessage = null;
                       _isLoading = !kIsWeb;
                       _webNavigationTimedOut = false;
                     });
@@ -568,6 +550,7 @@ class _MermaidPreviewDialogContentState
                         if (mounted && currentWebViewKey == _webViewKey) {
                           setState(() {
                             _hasError = true;
+                            _errorMessage = args.isEmpty ? null : args.first.toString();
                             _webNavigationTimedOut = false;
                           });
                         }
@@ -614,6 +597,7 @@ class _MermaidPreviewDialogContentState
                           _webNavigationTimedOut &&
                           !sourceWasAbandoned) {
                         _hasError = false;
+                        _errorMessage = null;
                         _webNavigationTimedOut = false;
                       }
                       if (sourceWasAbandoned) {
@@ -655,7 +639,7 @@ class _MermaidPreviewDialogContentState
               ),
 
             // Loading overlay
-            if (_isLoading || _mermaidJsLoading)
+            if (_isLoading)
               Positioned.fill(
                 child: Container(
                   color: cs.surface,
@@ -693,7 +677,8 @@ class _MermaidPreviewDialogContentState
                         Icon(Icons.error_outline, size: 48, color: cs.error),
                         const SizedBox(height: 12),
                         Text(
-                          AppLocalizations.of(context)!.chatPreviewLoadFailed,
+                          _errorMessage ?? AppLocalizations.of(context)!.chatPreviewLoadFailed,
+                          textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 16, color: cs.onSurface),
                         ),
                       ],
@@ -821,8 +806,8 @@ class _MermaidPreviewDialogContentState
                         ),
                         child: IconButton(
                           icon: const Icon(Icons.close, size: 24),
-                          tooltip:
-                              AppLocalizations.of(context)!.chatPreviewClose,
+                          tooltip: AppLocalizations.of(context)!
+                              .chatPreviewClose,
                           color: cs.onSurface,
                           onPressed: () => Navigator.pop(context),
                         ),

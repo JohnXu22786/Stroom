@@ -4717,7 +4717,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get mermaidCdnLoadFailed =>
-      'No se pudo acceder a cdn.jsdelivr.net para cargar Mermaid.';
+      'No se pudo cargar Mermaid. Comprueba tu conexión a Internet y vuelve a intentarlo.';
 
   @override
   String get mermaidLoadingDiagram => 'Cargando diagrama…';
@@ -17119,7 +17119,7 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get mermaidCdnLoadFailed =>
-      'No se pudo acceder a cdn.jsdelivr.net para cargar Mermaid.';
+      'No se pudo cargar Mermaid. Comprueba tu conexión a Internet y vuelve a intentarlo.';
 
   @override
   String get mermaidLoadingDiagram => 'Cargando diagrama…';

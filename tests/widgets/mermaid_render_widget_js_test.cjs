@@ -247,7 +247,7 @@ function extractTouchGestureScript() {
   const start = webTemplateSource.indexOf('    // Touch events for mobile pan');
   assert.notEqual(start, -1, 'Could not find web touch gesture handlers');
   const end = webTemplateSource.indexOf(
-    '    // Asset version: the mermaid code arrives via the ?code= query',
+    '    // A pinned, Chrome 83-compatible build.',
     start,
   );
   assert.notEqual(end, -1, 'Could not find the end of web touch gesture handlers');
@@ -1708,105 +1708,41 @@ async function flushLoaderPromises() {
   await new Promise((resolve) => setImmediate(resolve));
 }
 
-test('stalled .gz fetch reports a bounded library-load error', () => {
-  let fetchCount = 0;
-  const harness = createWebLibraryLoaderHarness(() => {
-    fetchCount++;
-    return new Promise(() => {});
-  });
-
-  assert.equal(fetchCount, 1);
-  assert.equal(harness.scripts.length, 0);
-  fireLibraryLoadTimeout(harness);
-
-  assert.equal(harness.loadingHint.style.display, 'none');
-  assert.equal(harness.errorElements[0].textContent, 'Mermaid 资源加载超时');
-  assert.deepEqual(harness.bridgeCalls, [
-    ['onMermaidError', 'Mermaid 资源加载超时'],
-  ]);
-});
-
-test('stalled raw-library fallback reports a bounded library-load error', async () => {
-  const harness = createWebLibraryLoaderHarness(
-    () => Promise.reject(new Error('compressed asset unavailable')),
-  );
-  await flushLoaderPromises();
-
+test('remote load failure shows network guidance', () => {
+  const harness = createWebLibraryLoaderHarness(() => { throw new Error('unexpected fetch'); });
   assert.equal(harness.scripts.length, 1);
-  assert.equal(harness.scripts[0].src, 'mermaid.min.js');
-  fireLibraryLoadTimeout(harness);
-
-  assert.equal(harness.loadingHint.style.display, 'none');
-  assert.equal(harness.errorElements[0].textContent, 'Mermaid 资源加载超时');
-  assert.deepEqual(harness.bridgeCalls, [
-    ['onMermaidError', 'Mermaid 资源加载超时'],
-  ]);
-
-  harness.scripts[0].onload();
-  assert.equal(harness.timers.size, 0);
-  assert.deepEqual(harness.bridgeCalls, [
-    ['onMermaidError', 'Mermaid 资源加载超时'],
-  ]);
-});
-
-test('a failed cached Mermaid script reloads gzip and renders', async () => {
-  const cachedBlob = {name: 'cached'};
-  const refreshedBlob = {
-    name: 'refreshed',
-    stream: () => ({pipeThrough: () => ({name: 'refreshed'})}),
-  };
-  let fetchCount = 0;
-  const harness = createWebLibraryLoaderHarness(() => {
-    fetchCount++;
-    return Promise.resolve({
-      ok: true,
-      blob: () => Promise.resolve(refreshedBlob),
-    });
-  }, {cacheHit: cachedBlob});
-  await flushLoaderPromises();
-
-  assert.equal(harness.scripts.length, 1);
-  assert.equal(harness.scripts[0].src, 'blob:cached');
+  assert.match(harness.scripts[0].src, /cdn\.jsdelivr\.net\/gh\/JohnXu22786\/Stroom@6f0fdbb8/);
+  assert.match(harness.scripts[0].integrity, /^sha384-/);
   harness.scripts[0].onerror();
-  await flushLoaderPromises();
+  assert.equal(harness.loadingHint.style.display, 'none');
+  assert.match(harness.errorElements[0].textContent, /network connection/);
+  assert.equal(harness.timers.size, 0);
+});
 
-  assert.equal(fetchCount, 1);
-  assert.equal(harness.scripts.length, 2);
-  assert.equal(harness.scripts[1].src, 'blob:refreshed');
-  harness.scripts[1].onload();
-  await flushLoaderPromises();
+test('remote load timeout remains an error after a late load callback', () => {
+  const harness = createWebLibraryLoaderHarness(() => { throw new Error('unexpected fetch'); });
+  fireLibraryLoadTimeout(harness);
+  assert.match(harness.errorElements[0].textContent, /network connection/);
+  harness.scripts[0].onload();
+  assert.equal(harness.renderCount, 0);
+  assert.equal(harness.bridgeCalls.length, 1);
+});
 
+test('remote script load initializes and renders', async () => {
+  const harness = createWebLibraryLoaderHarness(() => {}, {cacheHit: {}});
+  harness.scripts[0].onload();
+  await flushLoaderPromises();
   assert.equal(harness.renderCount, 1);
   assert.equal(harness.loadingHint.style.display, 'none');
+  assert.equal(harness.bridgeCalls.length, 0);
 });
 
-test('a failed refreshed gzip script falls back to raw once', async () => {
-  const cachedBlob = {name: 'cached'};
-  const refreshedBlob = {
-    name: 'refreshed',
-    stream: () => ({pipeThrough: () => ({name: 'refreshed'})}),
-  };
-  let fetchCount = 0;
-  const harness = createWebLibraryLoaderHarness(() => {
-    fetchCount++;
-    return Promise.resolve({
-      ok: true,
-      blob: () => Promise.resolve(refreshedBlob),
-    });
-  }, {cacheHit: cachedBlob});
-  await flushLoaderPromises();
+test('a late script error after timeout does not replace network guidance', () => {
+  const harness = createWebLibraryLoaderHarness(() => {});
+  fireLibraryLoadTimeout(harness);
   harness.scripts[0].onerror();
-  await flushLoaderPromises();
-  harness.scripts[1].onerror();
-
-  assert.equal(fetchCount, 1);
-  assert.equal(harness.scripts.length, 3);
-  assert.equal(harness.scripts[2].src, 'mermaid.min.js');
-  harness.scripts[2].onerror();
-
-  assert.equal(harness.scripts.length, 3);
-  assert.equal(harness.errorElements[0].textContent,
-    'Mermaid 资源加载失败: mermaid.min.js');
+  assert.equal(harness.bridgeCalls.length, 1);
+  assert.match(harness.errorElements[0].textContent, /network connection/);
 });
 
 for (const [templateName, templateSource] of mouseGestureTargets) {

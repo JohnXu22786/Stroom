@@ -7879,7 +7879,7 @@ abstract class AppLocalizations {
   /// No description provided for @mermaidCdnLoadFailed.
   ///
   /// In en, this message translates to:
-  /// **'Could not reach cdn.jsdelivr.net to load Mermaid.'**
+  /// **'Could not load Mermaid. Check your network connection and try again.'**
   String get mermaidCdnLoadFailed;
 
   /// No description provided for @mermaidLoadingDiagram.

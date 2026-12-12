@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -200,7 +199,7 @@ class MermaidRenderWidget extends StatefulWidget {
   /// false to omit these handlers (e.g., when the parent Flutter widget
   /// handles gestures and communicates via [InAppWebViewController]).
   ///
-  /// If [inlineMermaidJs] is provided (the bundled mermaid.min.js asset),
+  /// If [inlineMermaidJs] is provided,
   /// the library is inlined directly into the page so the diagram renders
   /// fully offline, with no CDN request. Otherwise mermaid.js is loaded
   /// dynamically from the CDN (non-blocking, with a visible error on
@@ -317,7 +316,8 @@ class MermaidRenderWidget extends StatefulWidget {
     String initializeErrorPrefix,
   ) {
     final source = _buildMermaidLoader(inlineMermaidJs);
-    final sameSource = identical(source, _cachedLocalizedLoaderSource) ||
+    final sameSource =
+        identical(source, _cachedLocalizedLoaderSource) ||
         source == _cachedLocalizedLoaderSource;
     if (sameSource &&
         cdnLoadTimeoutMessage == _cachedLocalizedLoaderTimeout &&
@@ -379,7 +379,8 @@ class MermaidRenderWidget extends StatefulWidget {
       // script tag early (</script) or start an HTML comment (<!--) inside
       // the inlined code.
       final encoded = jsonEncode(inlineMermaidJs).replaceAll('<', r'\u003C');
-      final loader = '''
+      final loader =
+          '''
     (function loadMermaid() {
       var hint = document.getElementById('loading-hint');
       var script = document.createElement('script');
@@ -470,14 +471,26 @@ class MermaidRenderWidget extends StatefulWidget {
   static const _cdnLoaderScript = '''
     (function loadMermaid() {
       var hint = document.getElementById('loading-hint');
+      var librarySettled = false;
       var mermaidTimer = setTimeout(function() {
+        librarySettled = true;
         if (hint) hint.style.display = 'none';
         reportError(CDN_TIMEOUT_MESSAGE_PLACEHOLDER);
       }, 20000);
       var script = document.createElement('script');
-      script.src = 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js';
+      script.src = 'https://cdn.jsdelivr.net/gh/JohnXu22786/Stroom@6f0fdbb8b402b6800f6e7975b5a5ec768507fc41/assets/vendor/mermaid.min.js';
+      script.integrity = 'sha384-FXx1gSxYlEEAPc5VX4N06NxRCvdXvcgin91FfznWee55F3UmKpdyKhXkK5QNznf9';
+      script.crossOrigin = 'anonymous';
       script.onload = function() {
+        if (librarySettled) return;
+        librarySettled = true;
         clearTimeout(mermaidTimer);
+        var renderSettled = false;
+        var renderTimer = setTimeout(function() {
+          renderSettled = true;
+          if (hint) hint.style.display = 'none';
+          reportError(RENDER_ERROR_PREFIX_PLACEHOLDER + 'timed out');
+        }, 20000);
         try {
           mermaid.initialize({
             theme: 'default',
@@ -487,18 +500,29 @@ class MermaidRenderWidget extends StatefulWidget {
           mermaid.run({
             nodes: [document.getElementById('mermaid-code')],
           }).then(function() {
+            if (renderSettled) return;
+            renderSettled = true;
+            clearTimeout(renderTimer);
             if (hint) hint.style.display = 'none';
             window.fitToViewport();
           }).catch(function(err) {
+            if (renderSettled) return;
+            renderSettled = true;
+            clearTimeout(renderTimer);
             if (hint) hint.style.display = 'none';
             reportError(RENDER_ERROR_PREFIX_PLACEHOLDER + err.message);
           });
         } catch(e) {
+          if (renderSettled) return;
+          renderSettled = true;
+          clearTimeout(renderTimer);
           if (hint) hint.style.display = 'none';
           reportError(INITIALIZE_ERROR_PREFIX_PLACEHOLDER + e.message);
         }
       };
       script.onerror = function() {
+        if (librarySettled) return;
+        librarySettled = true;
         clearTimeout(mermaidTimer);
         if (hint) hint.style.display = 'none';
         reportError(CDN_LOAD_FAILED_MESSAGE_PLACEHOLDER);
@@ -515,17 +539,11 @@ class MermaidRenderWidget extends StatefulWidget {
         .replaceAll('>', '&gt;');
   }
 
-  /// Path of the bundled mermaid.js library. Inlined into the render
-  /// template so diagrams render fully offline on every platform — no CDN
-  /// request is ever made (CDN fallback exists only for asset-loading
-  /// failures, which do not happen in normal builds).
-  static const bundledMermaidJsAsset = 'assets/vendor/mermaid.min.js';
-
   /// Web-only: URL of the bundled asset template loaded via
   /// [InAppWebViewController.loadUrl]. Keeping it relative lets the browser
   /// resolve it against Flutter web's configured `<base href>`, including
-  /// deployments under a path prefix. The template loads mermaid.min.js from
-  /// the same directory (same origin, no CDN request).
+  /// deployments under a path prefix. The template fetches the pinned
+  /// Mermaid build from the CDN.
   static const webAssetTemplateUrl = 'assets/assets/vendor/mermaid_render.html';
 
   /// Web-only: builds the full template URL for [code]. The ?v= query
@@ -534,22 +552,27 @@ class MermaidRenderWidget extends StatefulWidget {
   /// Small sources travel in the query string; large sources use same-origin
   /// session storage so chart data does not grow the navigation URL.
   ///
-  /// Bump ?v= whenever assets/vendor/mermaid_render.html changes (and keep
-  /// the template's TEMPLATE_VERSION in sync: it keys the decompressed
-  /// library's CacheStorage entry, so a stale version would serve the
-  /// previous library forever).
+  /// Bump ?v= whenever assets/vendor/mermaid_render.html changes and keep
+  /// the template's TEMPLATE_VERSION in sync.
   static const _webCodeQueryEncodedLimit = 1500;
   static int _webSourceStorageGeneration = 0;
 
-  static String buildWebAssetUrl(String code, {String? sourceKey}) {
-    final base = '$webAssetTemplateUrl?v=19';
+  static String buildWebAssetUrl(
+    String code, {
+    String? sourceKey,
+    String? loadError,
+  }) {
+    final base = '$webAssetTemplateUrl?v=20';
+    final errorQuery = loadError == null
+        ? ''
+        : '&loadError=${Uri.encodeQueryComponent(loadError)}';
     final trimmed = code.trim();
-    if (trimmed.isEmpty) return base;
+    if (trimmed.isEmpty) return '$base$errorQuery';
 
     final encodedCode = Uri.encodeQueryComponent(trimmed);
     if (encodedCode.length > _webCodeQueryEncodedLimit) {
       if (sourceKey != null && sourceKey.isNotEmpty) {
-        return '$base&sourceKey=${Uri.encodeQueryComponent(sourceKey)}';
+        return '$base&sourceKey=${Uri.encodeQueryComponent(sourceKey)}$errorQuery';
       }
       throw ArgumentError.value(
         code,
@@ -557,7 +580,7 @@ class MermaidRenderWidget extends StatefulWidget {
         'Large Mermaid sources must be prepared for web storage first.',
       );
     }
-    return '$base&code=$encodedCode';
+    return '$base&code=$encodedCode$errorQuery';
   }
 
   /// Stores long source outside the navigation URL, then returns a template
@@ -565,54 +588,23 @@ class MermaidRenderWidget extends StatefulWidget {
   /// web view's same-origin browsing context.
   static Future<String> prepareWebAssetUrl(
     String code,
-    Future<void> Function(String key, String source) storeSource,
-  ) async {
+    Future<void> Function(String key, String source) storeSource, {
+    String? loadError,
+  }) async {
     final trimmed = code.trim();
     if (trimmed.isEmpty ||
         Uri.encodeQueryComponent(trimmed).length <= _webCodeQueryEncodedLimit) {
-      return buildWebAssetUrl(trimmed);
+      return buildWebAssetUrl(trimmed, loadError: loadError);
     }
 
     final storageKey =
         'mermaid-${DateTime.now().microsecondsSinceEpoch}-${++_webSourceStorageGeneration}';
     await storeSource(storageKey, trimmed);
-    return buildWebAssetUrl(trimmed, sourceKey: storageKey);
-  }
-
-  /// Load-once cache of the bundled mermaid.js source, shared by every
-  /// [MermaidRenderWidget] instance and the preview dialog.
-  static Future<String?>? _bundledMermaidJsLoad;
-
-  /// Loads the bundled mermaid.js source once, sharing an in-flight load.
-  /// Returns null if the asset cannot be loaded — the caller then lets the
-  /// template fall back to its CDN loader.
-  static Future<String?> loadBundledMermaidJs() {
-    final cachedLoad = _bundledMermaidJsLoad;
-    if (cachedLoad != null) {
-      return cachedLoad;
-    }
-
-    late final Future<String?> load;
-    load = _loadBundledMermaidJs().then((source) {
-      if (source == null && identical(_bundledMermaidJsLoad, load)) {
-        _bundledMermaidJsLoad = null;
-      }
-      return source;
-    });
-    _bundledMermaidJsLoad = load;
-    return load;
-  }
-
-  static Future<String?> _loadBundledMermaidJs() async {
-    try {
-      return await rootBundle.loadString(bundledMermaidJsAsset, cache: false);
-    } catch (e) {
-      debugPrint(
-        '[MermaidRenderWidget] Failed to load bundled mermaid.js '
-        '($bundledMermaidJsAsset), falling back to CDN: $e',
-      );
-      return null;
-    }
+    return buildWebAssetUrl(
+      trimmed,
+      sourceKey: storageKey,
+      loadError: loadError,
+    );
   }
 
   /// Core HTML/CSS/JS template. [GESTURE_SCRIPT_PLACEHOLDER] is replaced
@@ -1257,12 +1249,6 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
   /// Whether the source code view is shown instead of the rendered diagram.
   bool _showSourceCode = false;
 
-  /// Bundled mermaid.js source, inlined into the render template so the
-  /// diagram renders fully offline (no CDN request). Null while the asset
-  /// is loading, or when the asset is unavailable (template then falls
-  /// back to its CDN loader).
-  String? _inlineMermaidJs;
-  bool _mermaidJsLoading = true;
 
   /// Fallback timer that force-ends the loading state if [onLoadStop] never
   /// fires (e.g. the web platform's iframe load event or its JS bridge is
@@ -1292,13 +1278,15 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
 
   /// Zoom inputs made before the WebView is ready to accept commands.
   final List<
-      ({
-        double delta,
-        double? centerX,
-        double? centerY,
-        double inputTimestamp,
-        int? inputSequence,
-      })> _pendingZoomOperations = [];
+    ({
+      double delta,
+      double? centerX,
+      double? centerY,
+      double inputTimestamp,
+      int? inputSequence,
+    })
+  >
+  _pendingZoomOperations = [];
 
   /// Pan offset tracked on the Flutter side for mouse/trackpad gesture
   /// handling (desktop). Updated by [_onScaleUpdate] and sent to JS via
@@ -1340,13 +1328,6 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
         }
       });
     });
-    // Load the bundled mermaid.js (inlined into the page so rendering
-    // works offline). The WebView is created only after it is ready.
-    // On web the asset template loads mermaid.min.js itself (same
-    // origin), so no pre-loading is needed.
-    if (!kIsWeb) {
-      _loadMermaidAsset();
-    }
   }
 
   @override
@@ -1384,16 +1365,6 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
     });
   }
 
-  Future<void> _loadMermaidAsset() async {
-    final js = await MermaidRenderWidget.loadBundledMermaidJs();
-    if (!mounted) return;
-    setState(() {
-      _inlineMermaidJs = js;
-      _mermaidJsLoading = false;
-    });
-    _armWebViewCreationFallback();
-  }
-
   @override
   void didUpdateWidget(MermaidRenderWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -1401,15 +1372,18 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
       final wasShowingWebSource = kIsWeb && _showSourceCode;
       final hasNonEmptyCode = widget.mermaidCode.trim().isNotEmpty;
       final wasEmptyCode = oldWidget.mermaidCode.trim().isEmpty;
-      final shouldRetryWebViewCreation = kIsWeb &&
+      final shouldRetryWebViewCreation =
+          kIsWeb &&
           hasNonEmptyCode &&
           _hasWebViewCreationTimeoutError &&
           _webViewController == null;
-      final isPendingWebRetry = kIsWeb &&
+      final isPendingWebRetry =
+          kIsWeb &&
           !_isReady &&
           _webViewController != null &&
           (_readyFallbackTimer?.isActive ?? false);
-      final isTimedOutWebRetry = kIsWeb &&
+      final isTimedOutWebRetry =
+          kIsWeb &&
           _hasWebRetryTimeoutError &&
           _webRetryUrl != null &&
           _webViewController != null;
@@ -1497,7 +1471,6 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
   /// onWebViewCreated never fired), show an error instead of loading forever.
   void _armWebViewCreationFallback() {
     if (!_shouldCreateWebView ||
-        (!kIsWeb && _mermaidJsLoading) ||
         widget.mermaidCode.trim().isEmpty) {
       return;
     }
@@ -1570,11 +1543,7 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
     if (ctrl == null) return;
 
     if (kIsWeb) {
-      // Web: load the bundled asset template (same origin, no CDN request).
-      // Large sources use session storage to keep the navigation URL small.
-      // A data: URL cannot be used
-      // here — Chromium truncates data: URLs at ~1MB, and the bundled
-      // mermaid.min.js cannot be reached from a data: page (opaque origin).
+      // Web loads the same-origin template; long source uses session storage.
       // The iframe manages its own initial loading state; retained-view
       // retries arm a Flutter fallback separately in [_retry].
       unawaited(_loadWebMermaidCode(ctrl, code, generation));
@@ -1605,16 +1574,15 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
     // keeps zoom anchoring and auto-fit behavior identical everywhere.
     final html = MermaidRenderWidget.buildMermaidHtml(
       code,
-      inlineMermaidJs: _inlineMermaidJs,
       errorDocumentGeneration: _mermaidDocumentGeneration,
       transformDocumentGeneration: _mermaidDocumentGeneration,
       loadingMessage: AppLocalizations.of(context)!.mermaidLoadingDiagram,
       cdnLoadTimeoutMessage: AppLocalizations.of(context)!.mermaidLoadTimeout,
       cdnLoadFailedMessage: AppLocalizations.of(context)!.mermaidCdnLoadFailed,
-      renderErrorPrefix:
-          AppLocalizations.of(context)!.mermaidRenderErrorPrefix(''),
-      initializeErrorPrefix:
-          AppLocalizations.of(context)!.mermaidInitializeErrorPrefix(''),
+      renderErrorPrefix: AppLocalizations.of(context)!
+          .mermaidRenderErrorPrefix(''),
+      initializeErrorPrefix: AppLocalizations.of(context)!
+          .mermaidInitializeErrorPrefix(''),
       resourceErrorMessage: AppLocalizations.of(context)!.mermaidResourceError,
     );
     _armReadyFallback();
@@ -1641,7 +1609,7 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
           source:
               'window.sessionStorage.setItem(${jsonEncode(key)}, ${jsonEncode(source)});',
         );
-      });
+      }, loadError: AppLocalizations.of(context)!.mermaidCdnLoadFailed);
       preparedSourceKey = Uri.parse(baseUrl).queryParameters['sourceKey'];
       if (!mounted || generation != _mermaidDocumentGeneration) {
         if (preparedSourceKey != null) {
@@ -1656,8 +1624,8 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
       final url = isTrackedRetry
           ? '$baseUrl&attempt=${++_webRetryGeneration}'
           : _webLoadUrl != null
-              ? '$baseUrl&sourceUpdate=${++_webSourceUpdateGeneration}'
-              : baseUrl;
+          ? '$baseUrl&sourceUpdate=${++_webSourceUpdateGeneration}'
+          : baseUrl;
       _webLoadUrl = _resolveWebUrl(url);
       if (isTrackedRetry) {
         _webRetryUrl = _webLoadUrl;
@@ -1818,7 +1786,8 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
 
     final position = details.localPosition;
     controller.evaluateJavascript(
-      source: '''
+      source:
+          '''
         (() => {
           const target = document.elementFromPoint(
             ${position.dx},
@@ -1904,7 +1873,8 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
     required double? centerY,
   }) {
     _webViewController?.evaluateJavascript(
-      source: 'window.applyGestureTransformAfterFit($gestureId, $scale, '
+      source:
+          'window.applyGestureTransformAfterFit($gestureId, $scale, '
           '$panDeltaX, $panDeltaY, $centerX, $centerY);',
     );
   }
@@ -1996,35 +1966,40 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
                   // Forward stationary taps to Mermaid's existing DOM click
                   // handlers. This recognizer is deliberately not on [team]:
                   // a tap must not accept the scale team's pan recognizer.
-                  TapGestureRecognizer: GestureRecognizerFactoryWithHandlers<
-                      TapGestureRecognizer>(
-                    TapGestureRecognizer.new,
-                    (instance) => instance.onTapUp = _onDiagramTap,
-                  ),
+                  TapGestureRecognizer:
+                      GestureRecognizerFactoryWithHandlers<
+                        TapGestureRecognizer
+                      >(
+                        TapGestureRecognizer.new,
+                        (instance) => instance.onTapUp = _onDiagramTap,
+                      ),
                   // ScaleGestureRecognizer handles pan + pinch zoom.
                   // It enters the gesture arena via the team, so it
                   // automatically accepts when the immediate recognizer wins.
-                  ScaleGestureRecognizer: GestureRecognizerFactoryWithHandlers<
-                      ScaleGestureRecognizer>(
-                    () {
-                      final recognizer = ScaleGestureRecognizer()..team = team;
-                      // Set ScaleGestureRecognizer as the team captain so
-                      // that when ImmediateMermaidGestureRecognizer wins the
-                      // parent arena via the team, the
-                      // ScaleGestureRecognizer's acceptGesture is called
-                      // (instead of being rejected). Without a captain, the
-                      // team would accept the immediately-resolved recognizer
-                      // and reject the ScaleGestureRecognizer, breaking
-                      // pan/zoom entirely.
-                      team.captain = recognizer;
-                      return recognizer;
-                    },
-                    (instance) {
-                      instance.onStart = _onScaleStart;
-                      instance.onUpdate = _onScaleUpdate;
-                      instance.onEnd = (_) {};
-                    },
-                  ),
+                  ScaleGestureRecognizer:
+                      GestureRecognizerFactoryWithHandlers<
+                        ScaleGestureRecognizer
+                      >(
+                        () {
+                          final recognizer = ScaleGestureRecognizer()
+                            ..team = team;
+                          // Set ScaleGestureRecognizer as the team captain so
+                          // that when ImmediateMermaidGestureRecognizer wins the
+                          // parent arena via the team, the
+                          // ScaleGestureRecognizer's acceptGesture is called
+                          // (instead of being rejected). Without a captain, the
+                          // team would accept the immediately-resolved recognizer
+                          // and reject the ScaleGestureRecognizer, breaking
+                          // pan/zoom entirely.
+                          team.captain = recognizer;
+                          return recognizer;
+                        },
+                        (instance) {
+                          instance.onStart = _onScaleStart;
+                          instance.onUpdate = _onScaleUpdate;
+                          instance.onEnd = (_) {};
+                        },
+                      ),
                   // ImmediateMermaidGestureRecognizer: wins the gesture arena
                   // after movement exceeds gesture slop (any direction).
                   // Defined after ScaleGestureRecognizer so it enters the
@@ -2032,10 +2007,11 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
                   // 'possible' state before the team resolves.
                   ImmediateMermaidGestureRecognizer:
                       GestureRecognizerFactoryWithHandlers<
-                          ImmediateMermaidGestureRecognizer>(
-                    () => ImmediateMermaidGestureRecognizer()..team = team,
-                    (instance) {},
-                  ),
+                        ImmediateMermaidGestureRecognizer
+                      >(
+                        () => ImmediateMermaidGestureRecognizer()..team = team,
+                        (instance) {},
+                      ),
                 },
                 behavior: HitTestBehavior.opaque,
                 child: Container(color: Colors.transparent),
@@ -2190,8 +2166,9 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
 
     late final Set<String> folders;
     try {
-      folders = await (widget.testOnlyGetAllFolders?.call() ??
-          TextManifest.getAllFolders(throwOnError: true));
+      folders =
+          await (widget.testOnlyGetAllFolders?.call() ??
+              TextManifest.getAllFolders(throwOnError: true));
     } catch (e) {
       _isSaving = false;
       if (mounted) {
@@ -2330,7 +2307,8 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
     }
   }
 
-  String get _emptyPlaceholderHtml => '''
+  String get _emptyPlaceholderHtml =>
+      '''
 <html>
 <body style="background:transparent;display:flex;justify-content:center;align-items:center;height:100%;font-family:sans-serif;color:#999;font-size:14px;padding:16px;text-align:center;">
 <div>${AppLocalizations.of(context)!.mermaidEmptyPlaceholder}</div>
@@ -2360,20 +2338,18 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
     if (code.isEmpty) {
       return _emptyPlaceholderHtml;
     }
-    // Same shared template as the fullscreen dialog, with the bundled
-    // mermaid.js inlined (offline rendering, no CDN request).
+    // Same shared template and remote loader as the fullscreen dialog.
     return _initialHtml ??= MermaidRenderWidget.buildMermaidHtml(
       code,
-      inlineMermaidJs: _inlineMermaidJs,
       errorDocumentGeneration: _mermaidDocumentGeneration,
       transformDocumentGeneration: _mermaidDocumentGeneration,
       loadingMessage: AppLocalizations.of(context)!.mermaidLoadingDiagram,
       cdnLoadTimeoutMessage: AppLocalizations.of(context)!.mermaidLoadTimeout,
       cdnLoadFailedMessage: AppLocalizations.of(context)!.mermaidCdnLoadFailed,
-      renderErrorPrefix:
-          AppLocalizations.of(context)!.mermaidRenderErrorPrefix(''),
-      initializeErrorPrefix:
-          AppLocalizations.of(context)!.mermaidInitializeErrorPrefix(''),
+      renderErrorPrefix: AppLocalizations.of(context)!
+          .mermaidRenderErrorPrefix(''),
+      initializeErrorPrefix: AppLocalizations.of(context)!
+          .mermaidInitializeErrorPrefix(''),
       resourceErrorMessage: AppLocalizations.of(context)!.mermaidResourceError,
     );
   }
@@ -2447,11 +2423,9 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
   /// (see [build]).
   Widget _buildRenderLayer(ColorScheme cs, double? effectiveHeight) {
     // ---- Loading placeholder (deferred WebView creation) ----
-    // On native platforms the WebView is created only after the bundled
-    // mermaid.js asset is loaded (so the initial HTML can inline it) AND
-    // after the first frame. On web the asset template loads the library
+    // Create the WebView after the first frame. The template loads the library
     // itself, so only the first-frame deferral applies.
-    if (!_shouldCreateWebView || (!kIsWeb && _mermaidJsLoading)) {
+    if (!_shouldCreateWebView) {
       return _buildBorderedContainer(
         height: effectiveHeight,
         cs: cs,
@@ -2484,8 +2458,8 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
     final currentWebViewKey = _webViewKey;
     final initialNativeSourceCode =
         !kIsWeb && defaultTargetPlatform != TargetPlatform.windows
-            ? _getNativeInitialSourceCode()
-            : null;
+        ? _getNativeInitialSourceCode()
+        : null;
 
     return _buildBorderedContainer(
       height: effectiveHeight,
@@ -2501,10 +2475,7 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
                 javaScriptEnabled: true,
                 transparentBackground: true,
               ),
-              // On web the initial page is loaded via loadUrl (the bundled
-              // asset template, same origin): a data: URL cannot carry the
-              // bundled mermaid.js (Chromium truncates data: URLs at ~1MB)
-              // and cannot reach same-origin assets from an opaque origin.
+              // On web the same-origin template is loaded via loadUrl.
               initialData: kIsWeb
                   ? null
                   : InAppWebViewInitialData(
@@ -2654,8 +2625,8 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
                 }
                 if (kIsWeb && request.isForMainFrame == true) {
                   final requestUrl = _resolveWebUrl(request.url.toString());
-                  final sourceKey =
-                      Uri.tryParse(requestUrl)?.queryParameters['sourceKey'];
+                  final sourceKey = Uri.tryParse(requestUrl)
+                      ?.queryParameters['sourceKey'];
                   if (sourceKey != null) {
                     unawaited(_removeStoredWebSource(controller, sourceKey));
                   }
@@ -2670,8 +2641,9 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
                 // to the iframe's own loading/error UI. Native behavior still
                 // only reports load errors while its initial page is pending;
                 // the readiness fallback only hides the loading overlay.
-                final shouldShowError =
-                    kIsWeb ? request.isForMainFrame == true : !_hasLoadedPage;
+                final shouldShowError = kIsWeb
+                    ? request.isForMainFrame == true
+                    : !_hasLoadedPage;
                 if (mounted && shouldShowError) {
                   _readyFallbackTimer?.cancel();
                   setState(() {
@@ -2939,11 +2911,14 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
   Widget _buildErrorWidget(ColorScheme cs, String message) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final toolbarInset =
-            widget.showToolbar || widget.showZoomControls ? 48.0 : 16.0;
+        final toolbarInset = widget.showToolbar || widget.showZoomControls
+            ? 48.0
+            : 16.0;
         final contentHeight = constraints.hasBoundedHeight
-            ? (constraints.maxHeight - toolbarInset)
-                .clamp(0.0, constraints.maxHeight)
+            ? (constraints.maxHeight - toolbarInset).clamp(
+                0.0,
+                constraints.maxHeight,
+              )
             : 0.0;
         return Padding(
           padding: EdgeInsets.only(top: toolbarInset),
@@ -2970,8 +2945,10 @@ class _MermaidRenderWidgetState extends State<MermaidRenderWidget> {
                     Text(
                       message,
                       textAlign: TextAlign.center,
-                      style:
-                          TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: cs.onSurfaceVariant,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(

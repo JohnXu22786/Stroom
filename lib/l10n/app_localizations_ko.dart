@@ -4539,7 +4539,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get mermaidCdnLoadFailed =>
-      'Mermaid를 불러오기 위해 cdn.jsdelivr.net에 연결하지 못했습니다.';
+      'Mermaid를 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.';
 
   @override
   String get mermaidLoadingDiagram => '다이어그램 불러오는 중…';
@@ -16415,7 +16415,7 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get mermaidCdnLoadFailed =>
-      'Mermaid를 불러오기 위해 cdn.jsdelivr.net에 연결하지 못했습니다.';
+      'Mermaid를 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.';
 
   @override
   String get mermaidLoadingDiagram => '다이어그램 불러오는 중…';

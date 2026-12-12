@@ -27,33 +27,27 @@ void registerBundledAssetLicenses() {
     );
 
     yield LicenseEntryWithLineBreaks(
-      const [
-        'FFmpeg shared libraries (Linux, Windows, Android, Apple)',
-      ],
+      const ['FFmpeg shared libraries (Linux, Windows, Android, Apple)'],
       await rootBundle.loadString(
         'assets/vendor/native/ffmpeg-COPYING.LGPLv2.1',
       ),
     );
 
-    yield LicenseEntryWithLineBreaks(
-      const ['libass (Windows, Android, macOS; observed runtime)'],
-      await rootBundle.loadString('assets/vendor/native/libass-COPYING'),
-    );
+    yield LicenseEntryWithLineBreaks(const [
+      'libass (Windows, Android, macOS; observed runtime)',
+    ], await rootBundle.loadString('assets/vendor/native/libass-COPYING'));
 
-    yield LicenseEntryWithLineBreaks(
-      const ['dav1d (macOS framework slice; observed runtime)'],
-      await rootBundle.loadString('assets/vendor/native/dav1d-COPYING'),
-    );
+    yield LicenseEntryWithLineBreaks(const [
+      'dav1d (macOS framework slice; observed runtime)',
+    ], await rootBundle.loadString('assets/vendor/native/dav1d-COPYING'));
 
-    yield LicenseEntryWithLineBreaks(
-      const ['mdk-braw (Linux, Windows, macOS; observed runtime plugins)'],
-      await rootBundle.loadString('assets/vendor/native/mdk-braw-LICENSE'),
-    );
+    yield LicenseEntryWithLineBreaks(const [
+      'mdk-braw (Linux, Windows, macOS; observed runtime plugins)',
+    ], await rootBundle.loadString('assets/vendor/native/mdk-braw-LICENSE'));
 
-    yield LicenseEntryWithLineBreaks(
-      const ['mdk-r3d (Linux, Windows, macOS; observed runtime plugins)'],
-      await rootBundle.loadString('assets/vendor/native/mdk-r3d-LICENSE'),
-    );
+    yield LicenseEntryWithLineBreaks(const [
+      'mdk-r3d (Linux, Windows, macOS; observed runtime plugins)',
+    ], await rootBundle.loadString('assets/vendor/native/mdk-r3d-LICENSE'));
 
     yield LicenseEntryWithLineBreaks(
       const [
@@ -139,35 +133,20 @@ void registerBundledAssetLicenses() {
       ),
     );
 
-    yield LicenseEntryWithLineBreaks(
-      const ['Mermaid 11.16.1'],
-      await rootBundle.loadString('assets/vendor/mermaid/LICENSE.txt'),
-    );
+    yield LicenseEntryWithLineBreaks(const [
+      'Mermaid 11.16.1',
+    ], await rootBundle.loadString('assets/vendor/mermaid/LICENSE.txt'));
 
     yield LicenseEntryWithLineBreaks(
-      const [
-        'Mermaid 11.16.1 dependencies (59 package/version entries)',
-      ],
+      const ['Mermaid 11.16.1 dependencies (59 package/version entries)'],
       await rootBundle.loadString(
         'assets/vendor/mermaid/THIRD-PARTY-LICENSES.txt',
       ),
     );
 
-    final mermaidSource =
-        await rootBundle.loadString('assets/vendor/mermaid.min.js');
-    final bundledNotices = RegExp(
-      r'/\*!\s*Bundled license information:\s*([\s\S]*?)\*/',
-    )
-        .allMatches(mermaidSource)
-        .map((match) => match.group(1)!.trim())
-        .where((notice) => notice.isNotEmpty)
-        .toList(growable: false);
-
-    if (bundledNotices.isNotEmpty) {
-      yield LicenseEntryWithLineBreaks(
-        const ['Mermaid 11.16.1 embedded bundled dependency attributions'],
-        bundledNotices.join('\n\n'),
-      );
-    }
+    yield LicenseEntryWithLineBreaks(
+      const ['Mermaid 11.16.1 embedded bundled dependency attributions'],
+      await rootBundle.loadString('assets/vendor/mermaid/EMBEDDED-NOTICES.txt'),
+    );
   });
 }

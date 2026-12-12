@@ -4536,7 +4536,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get mermaidCdnLoadFailed =>
-      'cdn.jsdelivr.net にアクセスして Mermaid をロードできませんでした。';
+      'Mermaid を読み込めませんでした。ネットワーク接続を確認して再試行してください。';
 
   @override
   String get mermaidLoadingDiagram => '図を読み込み中…';
@@ -16420,7 +16420,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get mermaidCdnLoadFailed =>
-      'cdn.jsdelivr.net にアクセスして Mermaid をロードできませんでした。';
+      'Mermaid を読み込めませんでした。ネットワーク接続を確認して再試行してください。';
 
   @override
   String get mermaidLoadingDiagram => '図を読み込み中…';
