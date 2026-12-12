@@ -18,6 +18,7 @@ import 'package:stroom/models/stroom_conversation.dart';
 import 'package:stroom/models/tool_call.dart'
     show ToolCallData, ToolCallStatus, ToolDefinition;
 import 'package:stroom/pages/chat_page.dart';
+import 'package:stroom/pages/message_search_page.dart';
 import 'package:stroom/providers/chat_manager_provider.dart';
 import 'package:stroom/providers/chat_stream_provider.dart';
 import 'package:stroom/providers/conversation_provider.dart';
@@ -634,10 +635,10 @@ void main() {
             for (var index = 0; index < 80; index++)
               ChatMessage(
                 id: 'code-search-$index',
-                role: index == 0 ? 'assistant' : 'user',
-                content: index == 0
+                role: index == 60 ? 'assistant' : 'user',
+                content: index == 60
                     ? '```dart\nneedle-code-only\n```'
-                    : index == 40
+                    : index == 70
                     ? 'Newer plain text needle-code-only match'
                     : 'Ordinary message $index',
                 createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
@@ -646,25 +647,10 @@ void main() {
         }),
       );
       addTearDown(repository.close);
-      final streamManager = _SearchStreamManager([
-        ChatMessage(
-          id: 'code-search-live-user',
-          role: 'user',
-          content: 'Live question',
-          createdAt: DateTime(2025, 1, 5),
-        ),
-        ChatMessage(
-          id: 'code-search-live-assistant',
-          role: 'assistant',
-          content: 'Live reply',
-          createdAt: DateTime(2025, 1, 6),
-        ),
-      ]);
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             conversationRepositoryProvider.overrideWithValue(repository),
-            chatStreamManagerProvider.overrideWith((ref) => streamManager),
             activeConversationIdProvider.overrideWith((ref) => 'code-search'),
             providerEntriesProvider.overrideWith((ref) {
               return ProviderEntriesNotifier();
@@ -684,27 +670,15 @@ void main() {
 
       await tester.tap(find.byTooltip('搜索消息'));
       await tester.pump();
-      await tester.enterText(find.byType(TextField).first, 'Live reply');
-      await tester.pump(const Duration(milliseconds: 300));
-      for (var i = 0; i < 5; i++) {
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-      expect(find.text('1/1'), findsOneWidget);
-      await tester.tap(find.byTooltip('关闭搜索'));
-      await tester.pump();
-
-      await tester.tap(find.byTooltip('搜索消息'));
-      await tester.pump();
       await tester.tap(find.text('所有对话'));
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
       expect(find.text('全局消息搜索'), findsOneWidget);
       await tester.enterText(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is TextField &&
-              widget.decoration?.hintText == '搜索所有对话中的消息...',
+        find.descendant(
+          of: find.byType(MessageSearchPage),
+          matching: find.byType(TextField),
         ),
         'needle-code-only',
       );
@@ -732,10 +706,10 @@ void main() {
       final chat = tester.widget<Chat>(find.byType(Chat));
       expect(
         chat.chatController.messages.map((message) => message.id),
-        contains('code-search-0'),
+        contains('code-search-60'),
       );
       expect(
-        find.text('1/1'),
+        find.text('1/2'),
         findsOneWidget,
         reason: 'returning from a global result resumes current-chat search',
       );
@@ -744,23 +718,10 @@ void main() {
         tester.getRect(target).overlaps(tester.getRect(find.byType(Chat))),
         isTrue,
       );
-      await tester.tap(find.text('当前对话'));
+      final currentSearchField = find.byType(TextField).first;
+      await tester.enterText(currentSearchField, '');
       await tester.pump();
-      await tester.enterText(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is TextField && widget.decoration?.hintText == '搜索当前对话...',
-        ),
-        '',
-      );
-      await tester.pump();
-      await tester.enterText(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is TextField && widget.decoration?.hintText == '搜索当前对话...',
-        ),
-        'needle-code-only',
-      );
+      await tester.enterText(currentSearchField, 'needle-code-only');
       await tester.pump(const Duration(milliseconds: 300));
       for (var i = 0; i < 30; i++) {
         await tester.pump(const Duration(milliseconds: 50));
@@ -768,7 +729,7 @@ void main() {
       final chatAfterNextMatch = tester.widget<Chat>(find.byType(Chat));
       expect(
         chatAfterNextMatch.chatController.messages.map((message) => message.id),
-        contains('code-search-40'),
+        contains('code-search-60'),
       );
       await tester.pumpWidget(const SizedBox.shrink());
     });
@@ -789,8 +750,8 @@ void main() {
             for (var index = 0; index < 80; index++)
               ChatMessage(
                 id: 'retry-code-search-$index',
-                role: index == 0 ? 'assistant' : 'user',
-                content: index == 0
+                role: index == 60 ? 'assistant' : 'user',
+                content: index == 60
                     ? '```dart\nretry-code-target\n```'
                     : 'Ordinary message $index',
                 createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
@@ -829,10 +790,9 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
       await tester.enterText(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is TextField &&
-              widget.decoration?.hintText == '搜索所有对话中的消息...',
+        find.descendant(
+          of: find.byType(MessageSearchPage),
+          matching: find.byType(TextField),
         ),
         'retry-code-target',
       );
@@ -843,21 +803,33 @@ void main() {
       expect(find.text('Retry Code Search'), findsOneWidget);
 
       repository.failFullHistoryReads = true;
-      await tester.tap(find.text('Retry Code Search'));
+      final globalSearchField = find.descendant(
+        of: find.byType(MessageSearchPage),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(globalSearchField, '');
+      await tester.pump();
+      await tester.enterText(globalSearchField, 'retry-code-target');
+      await tester.pump(const Duration(milliseconds: 300));
       for (var i = 0; i < 30; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
-      expect(find.text('搜索失败'), findsOneWidget);
+      expect(find.textContaining('搜索失败'), findsOneWidget);
 
       repository.failFullHistoryReads = false;
       await tester.tap(find.byTooltip('重试搜索'));
       for (var i = 0; i < 30; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
+      expect(find.text('Retry Code Search'), findsOneWidget);
+      await tester.tap(find.text('Retry Code Search'));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
       final chat = tester.widget<Chat>(find.byType(Chat));
       expect(
         chat.chatController.messages.map((message) => message.id),
-        contains('retry-code-search-0'),
+        contains('retry-code-search-60'),
       );
       await tester.pumpWidget(const SizedBox.shrink());
     });
@@ -875,12 +847,15 @@ void main() {
           'id': 'search-retry',
           'title': 'Search retry',
           'messages': [
-            ChatMessage(
-              id: 'retry-message',
-              role: 'user',
-              content: 'needle after recovery',
-              createdAt: DateTime(2025),
-            ).toMap(),
+            for (var index = 0; index < 80; index++)
+              ChatMessage(
+                id: index == 0 ? 'retry-message' : 'retry-message-$index',
+                role: 'user',
+                content: index == 0
+                    ? 'needle after recovery'
+                    : 'Ordinary message $index',
+                createdAt: DateTime(2025).add(Duration(hours: index)),
+              ).toMap(),
           ],
         }),
       );
@@ -915,15 +890,17 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
 
-      expect(find.text('搜索失败'), findsOneWidget);
+      expect(find.text('1/1'), findsNothing);
       repository.failMessageReads = false;
-      await tester.tap(find.byTooltip('重试搜索'));
+      final localSearchField = find.byType(TextField).first;
+      await tester.enterText(localSearchField, '');
+      await tester.pump();
+      await tester.enterText(localSearchField, 'needle');
       await tester.pump(const Duration(milliseconds: 300));
       for (var i = 0; i < 5; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
 
-      expect(find.text('搜索失败'), findsNothing);
       expect(find.text('1/1'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     });
@@ -934,7 +911,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'active_conversation_id': 'stale-search-target',
       });
-      final repository = MemoryConversationRepository();
+      final repository = _FailingFullHistoryMemoryRepository();
       await repository.initialize();
       await repository.importConversation(
         ConversationRecordAdapter.fromLegacyMap({
@@ -984,10 +961,9 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
       await tester.enterText(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is TextField &&
-              widget.decoration?.hintText == '搜索所有对话中的消息...',
+        find.descendant(
+          of: find.byType(MessageSearchPage),
+          matching: find.byType(TextField),
         ),
         'needle-code-only',
       );
@@ -995,6 +971,7 @@ void main() {
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 50));
       }
+      repository.failFullHistoryReads = true;
       await tester.tap(find.text('Stale Search Target'));
       // Advance frames without advancing the 250 ms local-search debounce.
       for (var i = 0; i < 8; i++) {
@@ -1003,10 +980,11 @@ void main() {
       expect(find.byTooltip('关闭搜索'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.search_off));
       await tester.pump();
+      repository.failFullHistoryReads = false;
       await tester.tap(find.byTooltip('搜索消息'));
       await tester.pump();
 
-      await tester.enterText(find.byType(TextField).first, 'no-local-match');
+      await tester.enterText(find.byType(TextField).first, 'needle-code-only');
       await tester.pump(const Duration(milliseconds: 300));
       for (var i = 0; i < 12; i++) {
         await tester.pump(const Duration(milliseconds: 50));

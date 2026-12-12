@@ -444,6 +444,8 @@ class _ChatPageState extends ConsumerState<ChatPage>
   String _searchQuery = '';
   final List<SearchMatch> _searchMatches = [];
   final Map<String, int> _searchMatchFirstIndexByMessageId = {};
+  String? _globalSearchTargetMessageId;
+  String? _globalSearchTargetQuery;
   int _searchGeneration = 0;
   String? _searchHistoryConversationId;
   String? _searchHistoryLoadConversationId;
