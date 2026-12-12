@@ -14195,6 +14195,16 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get siwcManageUsageFailed =>
       'Could not open ChatGPT usage settings. Please try again.';
+
+  @override
+  String get llmChatGptSubscription => 'ChatGPT-Abo';
+
+  @override
+  String get llmLocalCodexCli => 'Lokale Codex CLI';
+
+  @override
+  String get llmSearchProvidersAndPresets =>
+      'Anbieter und Voreinstellungen suchen';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -28370,4 +28380,14 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get llmAccountUiAuthUnavailable => 'Nicht verfügbar';
+
+  @override
+  String get llmChatGptSubscription => 'ChatGPT-Abo';
+
+  @override
+  String get llmLocalCodexCli => 'Lokale Codex CLI';
+
+  @override
+  String get llmSearchProvidersAndPresets =>
+      'Anbieter und Voreinstellungen suchen';
 }

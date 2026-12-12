@@ -8844,5 +8844,8 @@
   "llmAccountUiPersonalAccessToken": "개인 액세스 토큰",
   "@llmAccountUiPersonalAccessToken": {"description": "Account authentication label."},
   "llmAccountUiAuthUnavailable": "사용할 수 없음",
-  "@llmAccountUiAuthUnavailable": {"description": "Account authentication label."}
+  "@llmAccountUiAuthUnavailable": {"description": "Account authentication label."},
+  "llmChatGptSubscription": "ChatGPT 구독",
+  "llmLocalCodexCli": "로컬 Codex CLI",
+  "llmSearchProvidersAndPresets": "제공업체 및 사전 설정 검색"
 }

@@ -14180,6 +14180,16 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get siwcManageUsageFailed =>
       'Could not open ChatGPT usage settings. Please try again.';
+
+  @override
+  String get llmChatGptSubscription => 'Assinatura do ChatGPT';
+
+  @override
+  String get llmLocalCodexCli => 'CLI local do Codex';
+
+  @override
+  String get llmSearchProvidersAndPresets =>
+      'Buscar provedores e predefinições';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -28341,4 +28351,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get llmAccountUiAuthUnavailable => 'Indisponível';
+
+  @override
+  String get llmChatGptSubscription => 'Assinatura do ChatGPT';
+
+  @override
+  String get llmLocalCodexCli => 'CLI local do Codex';
+
+  @override
+  String get llmSearchProvidersAndPresets =>
+      'Buscar provedores e predefinições';
 }

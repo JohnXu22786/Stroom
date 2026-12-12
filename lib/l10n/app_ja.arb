@@ -8844,5 +8844,8 @@
   "llmAccountUiPersonalAccessToken": "個人アクセストークン",
   "@llmAccountUiPersonalAccessToken": {"description": "Account authentication label."},
   "llmAccountUiAuthUnavailable": "利用不可",
-  "@llmAccountUiAuthUnavailable": {"description": "Account authentication label."}
+  "@llmAccountUiAuthUnavailable": {"description": "Account authentication label."},
+  "llmChatGptSubscription": "ChatGPT サブスクリプション",
+  "llmLocalCodexCli": "ローカルの Codex CLI",
+  "llmSearchProvidersAndPresets": "プロバイダーとプリセットを検索"
 }

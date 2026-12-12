@@ -23075,6 +23075,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not open ChatGPT usage settings. Please try again.'**
   String get siwcManageUsageFailed;
+
+  /// No description provided for @llmChatGptSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'ChatGPT subscription'**
+  String get llmChatGptSubscription;
+
+  /// No description provided for @llmLocalCodexCli.
+  ///
+  /// In en, this message translates to:
+  /// **'Local Codex CLI'**
+  String get llmLocalCodexCli;
+
+  /// No description provided for @llmSearchProvidersAndPresets.
+  ///
+  /// In en, this message translates to:
+  /// **'Search providers and presets'**
+  String get llmSearchProvidersAndPresets;
 }
 
 class _AppLocalizationsDelegate

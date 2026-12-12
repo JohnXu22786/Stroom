@@ -13581,6 +13581,15 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get siwcManageUsageFailed =>
       'Could not open ChatGPT usage settings. Please try again.';
+
+  @override
+  String get llmChatGptSubscription => 'ChatGPT 구독';
+
+  @override
+  String get llmLocalCodexCli => '로컬 Codex CLI';
+
+  @override
+  String get llmSearchProvidersAndPresets => '제공업체 및 사전 설정 검색';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -27142,4 +27151,13 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get llmAccountUiAuthUnavailable => '사용할 수 없음';
+
+  @override
+  String get llmChatGptSubscription => 'ChatGPT 구독';
+
+  @override
+  String get llmLocalCodexCli => '로컬 Codex CLI';
+
+  @override
+  String get llmSearchProvidersAndPresets => '제공업체 및 사전 설정 검색';
 }
