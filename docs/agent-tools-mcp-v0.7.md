@@ -98,6 +98,12 @@ The existing web file store uses IndexedDB and does not provide a general raw-fi
 - Text Storage tools can safely list, search, read, create, and explicitly replace supported text formats on all platforms (merged in PR #1395).
 - No tool can access arbitrary OS paths, provider secrets, or another conversation's private data.
 
+### Final cross-platform validation (2026-12-12)
+
+PR [#2809](https://github.com/JohnXu22786/Stroom/pull/2809) merged the tool acceptance checks and MCP routing/preferences fixes into `v0.7` as `613f53e5`. Its [CI run 49009144578](https://github.com/JohnXu22786/Stroom/actions/runs/49009144578) completed all 28 checks, including Android, iOS Simulator, Windows, macOS, Linux, and Web message-view build/smoke jobs. The acceptance checks cover tool discovery and enablement, text documents, todo persistence, media provider boundaries, and saved-flow execution, status, and control. They use disposable native SQLite/documents fixtures or a unique Web IndexedDB database. Provider and flow behavior uses test-configured dependencies and fixtures; it does not claim validation against live external model services or production user data. Desktop first-write preference behavior is covered with isolated real file I/O, including protection of corrupt files.
+
+The checks verify Stroom's in-app first-party tool path. They do not add or verify an MCP server endpoint or arbitrary npm MCP package support; those remain deferred below. See the [message UI final validation record](dsh-message-ui-migration.md#v07-final-validation-record-2026-12-12) for the full six-platform CI and interaction-test limits.
+
 ## Deferred
 
 - A standalone MCP server endpoint for other applications to connect to Stroom.
