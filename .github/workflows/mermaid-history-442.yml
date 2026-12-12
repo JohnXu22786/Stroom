@@ -38,6 +38,7 @@ jobs:
           }
           gradle.beforeProject { project -> project.buildscript.repositories.maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') } }
           GRADLE
+          sed -i 's|mavenCentral()|maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }|g' android/build.gradle.kts android/settings.gradle.kts
           sed -i 's/abiFilters.add("arm64-v8a")/abiFilters.add("x86_64")/' android/app/build.gradle.kts
           keytool -genkeypair -keystore "$RUNNER_TEMP/diagnostic.jks" -storepass android -keypass android -alias diagnostic -dname 'CN=Diagnostic' -keyalg RSA -validity 2 >/dev/null 2>&1
           printf 'KEYSTORE_PATH=%s\nKEYSTORE_PASSWORD=android\nKEY_ALIAS=diagnostic\nKEY_PASSWORD=android\n' "$RUNNER_TEMP/diagnostic.jks" >> "$GITHUB_ENV"
@@ -49,7 +50,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           cat > "$RUNNER_TEMP/experiment.sh" <<'SCRIPT'
-          set -euo pipefail
+          set -euxo pipefail
           mkdir -p "$RUNNER_TEMP/evidence"
           adb shell getprop ro.build.fingerprint > "$RUNNER_TEMP/evidence/device.txt"
           adb shell dumpsys webviewupdate >> "$RUNNER_TEMP/evidence/device.txt"
@@ -67,7 +68,7 @@ jobs:
                 adb shell pm clear com.johntsui.stroom >/dev/null
                 adb logcat -c
                 adb shell monkey -p com.johntsui.stroom 1 >/dev/null
-                sleep 3
+                sleep 10
                 if [ "$variant" = before ]; then adb shell input tap 35 50; else adb shell input tap 110 50; fi
                 sleep 6
                 name="${condition}-${variant}-${run}"
@@ -76,6 +77,9 @@ jobs:
                 name="${condition}-${variant}-${run}"
                 adb exec-out screencap -p > "$RUNNER_TEMP/evidence/$name.png"
                 adb logcat -d -v threadtime > "$RUNNER_TEMP/evidence/$name.log"
+                echo "DIAGNOSTIC $name"
+                tail -120 "$RUNNER_TEMP/evidence/$name.log" | cut -c1-500 || true
+                printf 'SCREEN_%s-debug=' "$name"; base64 -w0 "$RUNNER_TEMP/evidence/$name.png"; printf '\n'
                 echo "=== $name ==="
                 grep -iE 'EXPERIMENT_|mermaid|FATAL EXCEPTION' "$RUNNER_TEMP/evidence/$name.log" | tail -50 || true
                 grep -q "EXPERIMENT_SELECTED_$variant" "$RUNNER_TEMP/evidence/$name.log"
