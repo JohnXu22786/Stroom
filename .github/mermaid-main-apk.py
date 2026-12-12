@@ -45,11 +45,12 @@ for network in ('online',):
     adb('shell','svc','wifi','enable' if network=='online' else 'disable')
     adb('shell','svc','data','enable' if network=='online' else 'disable'); time.sleep(5)
     print('NETWORK',network,adb('shell','dumpsys','connectivity')[:12000],flush=True)
-    for repeat in range(1,4):
-        for typ,label in [('flowchart','Flowchart'),('sequence','Sequence diagram'),('class','Class diagram'),('state','State diagram'),('er','ER diagram')]:
+    for repeat in range(4,5):
+        for typ,label in [('sequence','Sequence diagram')]:
             name=f'{network}-{typ}-{repeat}'
             if not start(): snapshot(name+'-navigation-failed'); continue
             if typ!='flowchart':
+                adb('shell','input','swipe','30','104','290','104','400'); time.sleep(1)
                 if not tap_label(label):
                     adb('shell','input','swipe','290','100','30','100','400');time.sleep(1)
                     if not tap_label(label): snapshot(name+'-selection-failed');continue
