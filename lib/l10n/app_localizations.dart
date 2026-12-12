@@ -23045,6 +23045,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unavailable'**
   String get llmAccountUiAuthUnavailable;
+
+  /// No description provided for @siwcWelcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You’re using your ChatGPT plan'**
+  String get siwcWelcomeTitle;
+
+  /// No description provided for @siwcWelcomeMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Eligible AI requests in Stroom use the ChatGPT plan for this account. Manage plan usage and limits in ChatGPT settings.'**
+  String get siwcWelcomeMessage;
+
+  /// No description provided for @siwcWelcomeDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get siwcWelcomeDismiss;
+
+  /// No description provided for @siwcManageUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage usage'**
+  String get siwcManageUsage;
+
+  /// No description provided for @siwcManageUsageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open ChatGPT usage settings. Please try again.'**
+  String get siwcManageUsageFailed;
 }
 
 class _AppLocalizationsDelegate

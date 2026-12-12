@@ -8844,5 +8844,10 @@
   "llmAccountUiPersonalAccessToken": "个人访问令牌",
   "@llmAccountUiPersonalAccessToken": {"description": "Account authentication label."},
   "llmAccountUiAuthUnavailable": "不可用",
-  "@llmAccountUiAuthUnavailable": {"description": "Account authentication label."}
+  "@llmAccountUiAuthUnavailable": {"description": "Account authentication label."},
+  "siwcWelcomeTitle": "正在使用你的 ChatGPT 套餐",
+  "siwcWelcomeMessage": "Stroom 中符合条件的 AI 请求将使用此账号的 ChatGPT 套餐。你可以在 ChatGPT 设置中管理套餐用量和限额。",
+  "siwcWelcomeDismiss": "知道了",
+  "siwcManageUsage": "管理用量",
+  "siwcManageUsageFailed": "无法打开 ChatGPT 用量设置，请重试。"
 }

@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_localizations.dart';
 import '../ai_gateway/ai_gateway.dart';
@@ -253,6 +254,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       final saved = await _saveAccountResult(gateway, result);
       if (saved == null) return;
       await widget.onAccountSaved?.call(saved);
+      await _showOpenAiPlanWelcomeIfNeeded(saved);
       await _reload();
     } catch (_) {
       if (mounted) {
@@ -321,6 +323,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         }
       }
       await widget.onAccountSaved?.call(saved);
+      await _showOpenAiPlanWelcomeIfNeeded(saved);
       await _reload();
       onChanged?.call();
       return true;
@@ -332,6 +335,80 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         );
       }
       return false;
+    }
+  }
+
+  Future<void> _showOpenAiPlanWelcomeIfNeeded(AiGatewayAccount account) async {
+    if (account.connectorType != 'codex' ||
+        account.authType != 'oauth' ||
+        !account.hasCredential) {
+      return;
+    }
+    const preferenceKey = 'stroom.openai.siwc.welcome_seen.v1';
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      if (preferences.getBool(preferenceKey) == true || !mounted) return;
+      var launchingUsageSettings = false;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          icon: const Icon(Icons.open_in_new),
+          title: Text(
+            AppLocalizations.of(dialogContext)?.siwcWelcomeTitle ??
+                'You’re using your ChatGPT plan',
+          ),
+          content: Text(
+            AppLocalizations.of(dialogContext)?.siwcWelcomeMessage ?? 'Eligible AI requests in Stroom use the ChatGPT plan for this account. Manage plan usage and limits in ChatGPT settings.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(
+                AppLocalizations.of(dialogContext)?.siwcWelcomeDismiss ??
+                    'Got it',
+              ),
+            ),
+            FilledButton(
+              onPressed: () async {
+                if (launchingUsageSettings) return;
+                launchingUsageSettings = true;
+                var opened = false;
+                try {
+                  opened = await launchUrl(
+                    Uri.parse('https://chatgpt.com/settings/usage'),
+                    mode: LaunchMode.externalApplication,
+                  );
+                } catch (_) {}
+                launchingUsageSettings = false;
+                if (opened) {
+                  if (dialogContext.mounted &&
+                      ModalRoute.of(dialogContext)?.isCurrent == true) {
+                    Navigator.pop(dialogContext);
+                  }
+                } else if (dialogContext.mounted &&
+                    ModalRoute.of(dialogContext)?.isCurrent == true) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        AppLocalizations.of(dialogContext)
+                                ?.siwcManageUsageFailed ??
+                            'Could not open ChatGPT usage settings. Please try again.',
+                      ),
+                    ),
+                  );
+                }
+              },
+              child: Text(
+                AppLocalizations.of(dialogContext)?.siwcManageUsage ??
+                    'Manage usage',
+              ),
+            ),
+          ],
+        ),
+      );
+      await preferences.setBool(preferenceKey, true);
+    } catch (_) {
+      // A notice or preference failure must not make account authorization fail.
     }
   }
 

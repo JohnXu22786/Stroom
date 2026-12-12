@@ -13973,6 +13973,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get llmAccountUiAuthUnavailable => 'Unavailable';
+
+  @override
+  String get siwcWelcomeTitle => 'You’re using your ChatGPT plan';
+
+  @override
+  String get siwcWelcomeMessage =>
+      'Eligible AI requests in Stroom use the ChatGPT plan for this account. Manage plan usage and limits in ChatGPT settings.';
+
+  @override
+  String get siwcWelcomeDismiss => 'Got it';
+
+  @override
+  String get siwcManageUsage => 'Manage usage';
+
+  @override
+  String get siwcManageUsageFailed =>
+      'Could not open ChatGPT usage settings. Please try again.';
 }
 
 /// The translations for English, as used in the United States (`en_US`).
