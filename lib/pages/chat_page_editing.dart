@@ -283,6 +283,7 @@ extension _ChatPageEditingExt on _ChatPageState {
           ),
           historyForPersistencePrefix: completeHistory,
           historyForSuccessPrefix: completeHistory,
+          editedMessageId: messageId,
           onUserMessageCreated: (id) => replacementUserMessageId = id,
           allowDuringHistoryModification: true,
         );
@@ -420,8 +421,36 @@ extension _ChatPageEditingExt on _ChatPageState {
     var countdownPaused = false;
     var countdownResolved = false;
     try {
-      final index = _history.indexWhere((m) => m.id == messageId);
-      if (index == -1 || index == 0 || index >= _history.length) return;
+      var index = _history.indexWhere((m) => m.id == messageId);
+      if (index == -1 || index >= _history.length) return;
+      // The latest visible page can begin with an assistant message whose
+      // preceding user turn is still in the repository. Load older pages
+      // until the retry target has its preceding message in local history.
+      while (index == 0 && _hasMoreMessages) {
+        final previousIndex = index;
+        await _loadMoreMessages(skipMinDisplayDelay: true);
+        if (!mounted ||
+            !identical(_controller, originalController) ||
+            ref.read(activeConversationIdProvider) != originalConversationId) {
+          return;
+        }
+        index = _history.indexWhere((message) => message.id == messageId);
+        if (index <= previousIndex) break;
+      }
+      if (index <= 0 || index >= _history.length) return;
+      final fullHistory = retryConversationId == null
+          ? List<ChatMessage>.from(_history)
+          : await conversationsNotifier.loadFullMessagesForContext(
+              retryConversationId,
+            );
+      if (!mounted ||
+          !identical(_controller, originalController) ||
+          ref.read(activeConversationIdProvider) != originalConversationId) {
+        return;
+      }
+      final fullIndex = fullHistory.indexWhere(
+        (message) => message.id == messageId,
+      );
       if (retryConversationId != null &&
           ref.read(conversationsProvider).any((conversation) =>
               conversation.id == retryConversationId &&
@@ -437,7 +466,9 @@ extension _ChatPageEditingExt on _ChatPageState {
         }
       }
       final historyBeforeAttempt = List<ChatMessage>.from(_history);
-      final historyForSuccess = historyBeforeAttempt.sublist(0, index);
+      final retryHistory = fullIndex < 0 ? historyBeforeAttempt : fullHistory;
+      final retryIndex = fullIndex < 0 ? index : fullIndex;
+      final historyForSuccess = retryHistory.sublist(0, retryIndex);
       final detachedSuffix = await _detachVisibleSuffix(
         messageId,
         controller: originalController,
@@ -447,7 +478,7 @@ extension _ChatPageEditingExt on _ChatPageState {
           ref.read(activeConversationIdProvider) != originalConversationId) {
         return;
       }
-      final userMsg = _history[index - 1];
+      final userMsg = retryHistory[retryIndex - 1];
       StreamResult? result;
       try {
         result = await _startStreaming(
@@ -493,6 +524,26 @@ extension _ChatPageEditingExt on _ChatPageState {
           controller: originalController,
           conversationId: originalConversationId,
         );
+        if (retryConversationId != null) {
+          final committedMessages = ref
+              .read(conversationsProvider)
+              .where((conversation) => conversation.id == retryConversationId)
+              .firstOrNull
+              ?.messages;
+          final committedIds =
+              committedMessages?.map((message) => message.id).toSet() ??
+              const <String>{};
+          if (historyForSuccess.every(
+            (message) => committedIds.contains(message.id),
+          )) {
+            _hasFullHistoryLoadedInMemory = true;
+            _fullHistoryConversationId = retryConversationId;
+            _fullHistoryMessageCount = committedMessages!.length;
+            await _syncHistoryFromProvider(
+              capturedConvId: retryConversationId,
+            );
+          }
+        }
       }
     } finally {
       if (countdownPaused && !countdownResolved) {

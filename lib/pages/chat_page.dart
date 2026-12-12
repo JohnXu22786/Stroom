@@ -502,12 +502,23 @@ class _ChatPageState extends ConsumerState<ChatPage>
   /// message. Reset when the conversation view is cleared or reloaded.
   bool _hasReachedTopWithoutMore = false;
 
+  /// Invalidates an async full-history search load when the query or active
+  /// conversation changes before the repository read completes.
+  int _searchHistoryLoadGeneration = 0;
+
+  /// Whether [_history] contains the complete transcript, independent of the
+  /// provider's page offset.
+  bool _hasFullHistoryLoadedInMemory = false;
+  String? _fullHistoryConversationId;
+  int _fullHistoryMessageCount = 0;
+
   /// Bumped when a pagination load starts. The load's `finally` only clears
   /// [_isLoadingMore] if its captured generation is still current — a stale
   /// load that outlived a conversation switch (its 500ms minimum-display
   /// delay is still pending) must not clear the flag of a load that started
   /// in the new conversation.
   int _loadMoreGeneration = 0;
+  Completer<void>? _loadMoreCompleter;
 
   /// Minimum display duration of the top load-more indicator. The spinner
   /// must stay up for at least this long even when the page loads
@@ -532,8 +543,20 @@ class _ChatPageState extends ConsumerState<ChatPage>
   /// awaiting persistence/logging/controller work.
   int _conversationLoadGeneration = 0;
 
-  /// Whether there are more older messages to load.
-  bool get _hasMoreMessages => _loadedUpToIndex > 0;
+  /// Whether there are more older messages to load from the in-memory history
+  /// or the persisted conversation pages.
+  bool get _hasMoreMessages {
+    final conversationId = ref.read(activeConversationIdProvider);
+    if (_loadedUpToIndex > 0) return true;
+    if (_hasFullHistoryLoadedInMemory &&
+        _fullHistoryConversationId == conversationId) {
+      return false;
+    }
+    return conversationId != null &&
+        ref
+            .read(conversationsProvider.notifier)
+            .hasEarlierRepositoryMessages(conversationId);
+  }
 
   @override
   void initState() {

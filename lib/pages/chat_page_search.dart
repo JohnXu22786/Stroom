@@ -232,6 +232,9 @@ extension _ChatPageSearchExt on _ChatPageState {
             _history
               ..clear()
               ..addAll(messages);
+            _hasFullHistoryLoadedInMemory = true;
+            _fullHistoryConversationId = conversationId;
+            _fullHistoryMessageCount = messages.length;
             _loadedUpToIndex = loadedStart;
             _searchHistoryConversationId = conversationId;
           }

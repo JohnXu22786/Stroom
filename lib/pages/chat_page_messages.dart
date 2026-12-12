@@ -121,13 +121,24 @@ extension _ChatPageMessagesExt on _ChatPageState {
   /// chat controller. Called by [ChatAnimatedList.onEndReached] when the user
   /// scrolls near the top of the message list.
   Future<void> _loadMoreMessages({bool skipMinDisplayDelay = false}) async {
-    if (_isLoadingMore) return;
+    if (_isLoadingMore) {
+      await _loadMoreCompleter?.future;
+      return;
+    }
     if (!_hasMoreMessages) {
       // 顶部没有更早的历史消息：提示"没有更多内容了"。
       _markNoMoreMessagesReached();
       return;
     }
 
+    final conversationId = ref.read(activeConversationIdProvider);
+    final conversationsNotifier = ref.read(conversationsProvider.notifier);
+    final loadFromRepository =
+        _loadedUpToIndex == 0 &&
+        conversationId != null &&
+        conversationsNotifier.hasEarlierRepositoryMessages(conversationId);
+    final loadCompleter = Completer<void>();
+    _loadMoreCompleter = loadCompleter;
     _isLoadingMore = true;
     if (mounted) setState(() {});
     // 记录加载起点：即使数据瞬间就绪，加载指示器也要至少显示 0.5 秒，
@@ -139,7 +150,58 @@ extension _ChatPageMessagesExt on _ChatPageState {
       final newStart = _loadedUpToIndex >= _ChatPageState._pageSize
           ? _loadedUpToIndex - _ChatPageState._pageSize
           : 0;
-      final batchMessages = _history.sublist(newStart, _loadedUpToIndex);
+      final fetchedMessages = loadFromRepository
+          ? await conversationsNotifier.loadEarlierRepositoryMessages(
+              conversationId,
+            )
+          : _history.sublist(newStart, _loadedUpToIndex);
+      final existingIds = loadFromRepository
+          ? _history.map((message) => message.id).toSet()
+          : const <String>{};
+      final batchMessages = loadFromRepository
+          ? fetchedMessages
+                .where((message) => !existingIds.contains(message.id))
+                .toList()
+          : fetchedMessages;
+
+      if (loadFromRepository) {
+        for (final message in batchMessages) {
+          if (message.reasoningSections != null &&
+              message.reasoningSections!.isNotEmpty) {
+            _reasoningContents[message.id] = List<String>.from(
+              message.reasoningSections!,
+            );
+          } else if (message.reasoningContent != null &&
+              message.reasoningContent!.isNotEmpty) {
+            _reasoningContents[message.id] = [message.reasoningContent!];
+          }
+          final rebuiltBlocks = legacyToBlocks(
+            reasoningSections: message.reasoningSections ?? [],
+            textChunks: message.textSections ?? [],
+            toolCalls: message.toolCalls ?? [],
+            toolCallRoundStarts: message.toolCallRoundStarts ?? [],
+          )..addAll(message.blocks?.whereType<ErrorBlock>() ?? const []);
+          final hasCanonicalFields =
+              message.toolCallRoundStarts != null ||
+              ((message.toolCalls == null || message.toolCalls!.isEmpty) &&
+                  !(message.blocks?.any((block) => block is ToolCallBlock) ??
+                      false) &&
+                  (message.reasoningSections != null ||
+                      message.textSections != null));
+          final blocks = hasCanonicalFields
+              ? rebuiltBlocks
+              : (message.blocks ?? rebuiltBlocks);
+          final segments = blocksToSegments(blocks);
+          if (segments.isEmpty && message.content.isNotEmpty) {
+            segments.add(TextSegment(message.content));
+          } else if (message.textSections == null &&
+              message.content.isNotEmpty &&
+              !blocks.any((block) => block is ErrorBlock)) {
+            segments.add(TextSegment(message.content));
+          }
+          if (segments.isNotEmpty) _chatSegments[message.id] = segments;
+        }
+      }
 
       // Convert ChatMessage list to flutter_chat_ui Message list
       final msgs = batchMessages
@@ -167,17 +229,39 @@ extension _ChatPageMessagesExt on _ChatPageState {
         await Future<void>.delayed(remaining);
       }
       // 延迟期间可能已切换对话（_loadMoreGeneration 已推进）：放弃本批。
-      if (loadGeneration != _loadMoreGeneration) return;
+      if (loadGeneration != _loadMoreGeneration ||
+          (loadFromRepository &&
+              ref.read(activeConversationIdProvider) != conversationId)) {
+        return;
+      }
 
       // Guard: controller might have been disposed during the async gap
       // (e.g., conversation switched).
       if (_controller != null) {
         // Prepend all messages at the beginning (index 0) of the controller
-        await _controller!.insertAllMessages(msgs, index: 0);
+        final currentController = _controller!;
+        await currentController.insertAllMessages(msgs, index: 0);
         // Re-check after await: conversation might have switched during the
         // insertion.
-        if (loadGeneration == _loadMoreGeneration) {
-          _loadedUpToIndex = newStart;
+        if (loadGeneration == _loadMoreGeneration &&
+            (!loadFromRepository ||
+                ref.read(activeConversationIdProvider) == conversationId)) {
+          if (loadFromRepository) {
+            _history.insertAll(0, batchMessages);
+            conversationsNotifier.commitLoadedRepositoryMessages(
+              conversationId!,
+              batchMessages,
+            );
+          } else {
+            _loadedUpToIndex = newStart;
+          }
+        } else if (identical(_controller, currentController)) {
+          // A stream completion or conversation change can invalidate the
+          // repository request while the controller insertion is pending.
+          // Remove its rows if this controller still belongs to the page.
+          for (final message in msgs) {
+            await currentController.removeMessage(message, animated: false);
+          }
         }
       }
     } catch (e, s) {
@@ -189,6 +273,10 @@ extension _ChatPageMessagesExt on _ChatPageState {
         _isLoadingMore = false;
         if (mounted) setState(() {});
       }
+      if (identical(_loadMoreCompleter, loadCompleter)) {
+        _loadMoreCompleter = null;
+      }
+      if (!loadCompleter.isCompleted) loadCompleter.complete();
     }
   }
 
@@ -210,6 +298,9 @@ extension _ChatPageMessagesExt on _ChatPageState {
     final oldCtrl = _controller;
     _controller = InMemoryChatController();
     _history.clear();
+    _hasFullHistoryLoadedInMemory = false;
+    _fullHistoryConversationId = null;
+    _fullHistoryMessageCount = 0;
     _chatSegments.clear();
     _streamingSearchOccurrenceCache.clear();
     _legacyFullReplySnapshots.clear();
@@ -538,6 +629,17 @@ extension _ChatPageMessagesExt on _ChatPageState {
       _history
         ..clear()
         ..addAll(loadedHistory);
+      final preserveFullHistory =
+          _hasFullHistoryLoadedInMemory &&
+          _fullHistoryConversationId == activeId &&
+          messages.length >= _fullHistoryMessageCount;
+      _hasFullHistoryLoadedInMemory = preserveFullHistory;
+      if (!preserveFullHistory) {
+        _fullHistoryConversationId = null;
+        _fullHistoryMessageCount = 0;
+      } else {
+        _fullHistoryMessageCount = messages.length;
+      }
       _chatSegments
         ..clear()
         ..addAll(loadedChatSegments);
@@ -700,8 +802,26 @@ extension _ChatPageMessagesExt on _ChatPageState {
     final convs = ref.read(conversationsProvider);
     final conv = convs.where((c) => c.id == convId).firstOrNull;
     if (conv != null && ref.read(activeConversationIdProvider) == convId) {
+      final preserveFullHistory =
+          _hasFullHistoryLoadedInMemory &&
+          _fullHistoryConversationId == convId &&
+          conv.messages.length >= _fullHistoryMessageCount;
+      final firstVisibleId = _controller?.messages.firstOrNull?.id;
+      final firstVisibleIndex = firstVisibleId == null
+          ? null
+          : conv.messages.indexWhere((message) => message.id == firstVisibleId);
       _history.clear();
       _history.addAll(conv.messages);
+      _loadedUpToIndex = firstVisibleIndex != null && firstVisibleIndex > 0
+          ? firstVisibleIndex
+          : 0;
+      _hasFullHistoryLoadedInMemory = preserveFullHistory;
+      if (preserveFullHistory) {
+        _fullHistoryMessageCount = conv.messages.length;
+      } else {
+        _fullHistoryConversationId = null;
+        _fullHistoryMessageCount = 0;
+      }
       // _history 被整体替换：使进行中的加载失效，并同步清除其加载标志。
       _isLoadingMore = false;
       _loadMoreGeneration++;

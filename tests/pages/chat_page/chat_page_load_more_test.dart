@@ -376,7 +376,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'active_conversation_id': 'paged-search',
       });
-      final repository = MemoryConversationRepository();
+      final repository = _ToggleFailingMessageMemoryRepository();
       await repository.initialize();
       await repository.importConversation(
         ConversationRecordAdapter.fromLegacyMap({
@@ -396,10 +396,12 @@ void main() {
         }),
       );
       addTearDown(repository.close);
+      final manager = _CompletingStreamManager();
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             conversationRepositoryProvider.overrideWithValue(repository),
+            chatStreamManagerProvider.overrideWith((ref) => manager),
             activeConversationIdProvider.overrideWith((ref) => 'paged-search'),
             providerEntriesProvider.overrideWith((ref) {
               return ProviderEntriesNotifier();
@@ -431,6 +433,21 @@ void main() {
         chat.chatController.messages.map((message) => message.id),
         contains('s0'),
       );
+      await tester.enterText(find.byType(TextField).last, 'hello');
+      await tester.pump();
+      final sendButton = tester
+          .widgetList<IconButton>(
+            find.widgetWithIcon(IconButton, Icons.send_rounded),
+          )
+          .firstWhere((button) => button.onPressed != null);
+      await tester.tap(find.byWidget(sendButton));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      final readsAfterSend = repository.messageReadCount;
+      await dragToTop(tester);
+      expect(find.byKey(loadMoreIndicatorKey), findsNothing);
+      expect(repository.messageReadCount, readsAfterSend);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
@@ -607,7 +624,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'active_conversation_id': 'code-search',
       });
-      final repository = MemoryConversationRepository();
+      final repository = _ToggleFailingMessageMemoryRepository();
       await repository.initialize();
       await repository.importConversation(
         ConversationRecordAdapter.fromLegacyMap({
@@ -1255,7 +1272,7 @@ void main() {
     });
 
     testWidgets(
-      'editing a paged message truncates complete repository history',
+      'editing a paged message sends its full prior context',
       (tester) async {
         SharedPreferences.setMockInitialValues({
           'active_conversation_id': 'paged-edit',
@@ -1885,6 +1902,87 @@ void main() {
       },
     );
 
+    testWidgets('retry waits for an in-flight older repository page', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        'active_conversation_id': 'retry-in-flight-page',
+      });
+      tester.view.physicalSize = const Size(800, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repository = _DeferredConversationPageMemoryRepository()
+        ..deferredOldConversationId = 'retry-in-flight-page'
+        ..deferOldConversationPage = true;
+      final messages = [
+        for (var index = 0; index < 45; index++)
+          StroomMessage(
+            id: 'r$index',
+            role: index == 25 ? 'assistant' : 'user',
+            sequence: index,
+            createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
+            content: [StroomContentPart.text('Message $index content')],
+          ),
+      ];
+      await repository.initialize();
+      await repository.importConversation(
+        StroomConversation(
+          id: 'retry-in-flight-page',
+          title: 'Retry with an in-flight page',
+          messages: messages,
+        ),
+      );
+      addTearDown(repository.close);
+      final manager = _CompletingStreamManager();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            conversationRepositoryProvider.overrideWithValue(repository),
+            chatStreamManagerProvider.overrideWith((ref) => manager),
+            activeConversationIdProvider.overrideWith(
+              (ref) => 'retry-in-flight-page',
+            ),
+            providerEntriesProvider.overrideWith((ref) {
+              return ProviderEntriesNotifier();
+            }),
+          ],
+          child: const MaterialApp(
+            locale: Locale('zh', 'CN'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: ChatPage(),
+          ),
+        ),
+      );
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      await dragToTop(tester);
+      await repository.oldPageStarted.future;
+      expect(find.byKey(loadMoreIndicatorKey), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.refresh));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('确定'));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(manager.receivedHistories, isEmpty);
+
+      repository.deferOldConversationPage = false;
+      repository.pendingOldPage.complete(messages.sublist(5, 25));
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      expect(manager.receivedHistories, hasLength(1));
+      expect(manager.receivedHistories.single.first.id, 'r0');
+      expect(manager.receivedHistories.single, hasLength(25));
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
     testWidgets('retry stops if the active conversation changes during load', (
       tester,
     ) async {
@@ -2213,7 +2311,6 @@ void main() {
                 reasoningSections: index == 5
                     ? ['Reasoning for paged message']
                     : null,
-                textSections: index == 5 ? ['Message $index content'] : null,
                 toolCalls: index == 5
                     ? [
                         ToolCallData(
@@ -2266,18 +2363,34 @@ void main() {
         for (var i = 5; i < 45; i++) 'm$i',
       ]);
 
-      final loadedPageMessage =
-          ProviderScope.containerOf(tester.element(find.byType(ChatPage)))
-              .read(conversationsProvider)
-              .single
-              .messages
-              .singleWhere((message) => message.id == 'm5');
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(ChatPage)),
+      );
+      final pagedConversation = container.read(conversationsProvider).single;
+      expect(pagedConversation.messages.map((message) => message.id), [
+        for (var i = 5; i < 45; i++) 'm$i',
+      ]);
+      expect(
+        container
+            .read(conversationsProvider.notifier)
+            .hasEarlierRepositoryMessages('paged-send'),
+        isTrue,
+      );
+      final loadedPageMessage = pagedConversation.messages.singleWhere(
+        (message) => message.id == 'm5',
+      );
       expect(loadedPageMessage.toolCalls?.single.name, 'web_search');
       await dragToTop(tester);
       await tester.pumpAndSettle();
       await tester.pumpAndSettle();
       expect(find.byType(ToolCallCard), findsOneWidget);
-      expect(find.text('Repeated paged text'), findsOneWidget);
+      expect(find.text('Message 5 content'), findsOneWidget);
+      expect(
+        container
+            .read(conversationsProvider.notifier)
+            .hasEarlierRepositoryMessages('paged-send'),
+        isFalse,
+      );
 
       await tester.enterText(find.byType(TextField), 'hello');
       await tester.pump();
@@ -2316,7 +2429,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'active_conversation_id': 'paged-send-full-context',
       });
-      final repository = MemoryConversationRepository();
+      final repository = _ToggleFailingMessageMemoryRepository();
       await repository.initialize();
       await repository.importConversation(
         ConversationRecordAdapter.fromLegacyMap({
@@ -2334,19 +2447,31 @@ void main() {
         }),
       );
       addTearDown(repository.close);
-      final manager = _CompletingStreamManager();
+      late final ProviderContainer container;
+      final manager = _CompletingStreamManager(
+        onSuccess: (conversationId, messages) async {
+          await container
+              .read(conversationsProvider.notifier)
+              .updateMessages(conversationId, messages);
+        },
+      );
+      container = ProviderContainer(
+        overrides: [
+          conversationRepositoryProvider.overrideWithValue(repository),
+          chatStreamManagerProvider.overrideWith((ref) => manager),
+          activeConversationIdProvider.overrideWith(
+            (ref) => 'paged-send-full-context',
+          ),
+          providerEntriesProvider.overrideWith((ref) {
+            return ProviderEntriesNotifier();
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(conversationsProvider.notifier).ready;
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            conversationRepositoryProvider.overrideWithValue(repository),
-            chatStreamManagerProvider.overrideWith((ref) => manager),
-            activeConversationIdProvider.overrideWith(
-              (ref) => 'paged-send-full-context',
-            ),
-            providerEntriesProvider.overrideWith((ref) {
-              return ProviderEntriesNotifier();
-            }),
-          ],
+        UncontrolledProviderScope(
+          container: container,
           child: const MaterialApp(
             locale: Locale('zh', 'CN'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -2378,6 +2503,24 @@ void main() {
       expect(manager.receivedHistories.single.first.id, 'm0');
       expect(manager.receivedHistories.single[44].id, 'm44');
       expect(manager.receivedHistories.single.last.content, 'hello');
+      final readsAfterSend = repository.messageReadCount;
+      for (var page = 0; page < 2; page++) {
+        await dragToTop(tester);
+        await tester.pump(const Duration(milliseconds: 600));
+        await settleAnchor(tester);
+      }
+      final pagedIds = tester
+          .widget<Chat>(find.byType(Chat))
+          .chatController
+          .messages
+          .map((message) => message.id)
+          .toList();
+      expect(pagedIds, contains('m0'));
+      expect(pagedIds, contains('m44'));
+      expect(pagedIds.toSet(), hasLength(pagedIds.length));
+      await dragToTop(tester);
+      expect(find.byKey(loadMoreIndicatorKey), findsNothing);
+      expect(repository.messageReadCount, readsAfterSend);
       await tester.pumpWidget(const SizedBox.shrink());
     });
 

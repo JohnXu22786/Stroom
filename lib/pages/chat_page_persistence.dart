@@ -362,6 +362,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
     List<ChatMessage>? historyForRequestPrefix,
     List<ChatMessage>? historyForPersistencePrefix,
     List<ChatMessage>? historyForSuccessPrefix,
+    String? editedMessageId,
     void Function(String messageId)? onUserMessageCreated,
     bool allowDuringHistoryModification = false,
   }) async {
@@ -514,6 +515,33 @@ extension _ChatPagePersistenceExt on _ChatPageState {
         return null;
       }
 
+      // The visible page can contain only the newest repository window.
+      // Keep model context complete without expanding the chat's display
+      // history, while preferring current in-memory edits over persisted
+      // copies of the same messages.
+      final fullRequestHistory = await conversationsNotifier
+          .loadFullMessagesForContext(convId);
+      if (!mounted ||
+          ref.read(activeConversationIdProvider) != convId ||
+          sendConversationChanged) {
+        await preserveUnsentDraft();
+        return null;
+      }
+      final requestHistory = List<ChatMessage>.from(fullRequestHistory);
+      final requestIndexes = {
+        for (var index = 0; index < requestHistory.length; index++)
+          requestHistory[index].id: index,
+      };
+      for (final message in _history) {
+        final existingIndex = requestIndexes[message.id];
+        if (existingIndex == null) {
+          requestIndexes[message.id] = requestHistory.length;
+          requestHistory.add(message);
+        } else {
+          requestHistory[existingIndex] = message;
+        }
+      }
+
       // Save the current enabled tools to the conversation before sending.
       // This ensures the tool preferences are persisted even if the user
       // switches conversations or navigates away during streaming.
@@ -554,12 +582,23 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       // page is disposed during generation, the next page instance can load
       // this message even before the manager's periodic partial save runs.
       final historyForStream = List<ChatMessage>.from(_history);
-      final requestHistory = historyForRequestPrefix == null
-          ? null
-          : <ChatMessage>[
-              ...historyForRequestPrefix,
-              historyForStream.last,
-            ];
+      final requestPrefix = historyForRequestPrefix == null
+          ? requestHistory
+          : () {
+              final editIndex = editedMessageId == null
+                  ? -1
+                  : requestHistory.indexWhere(
+                      (message) => message.id == editedMessageId,
+                    );
+              if (editIndex < 0) {
+                return List<ChatMessage>.from(historyForRequestPrefix);
+              }
+              return requestHistory.sublist(0, editIndex);
+            }();
+      final requestHistoryForSend = <ChatMessage>[
+        ...requestPrefix,
+        historyForStream.last,
+      ];
       final persistenceHistory = historyForPersistencePrefix == null
           ? historyForStream
           : <ChatMessage>[
@@ -567,7 +606,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
               historyForStream.last,
             ];
       final historyOnSuccess = historyForSuccessPrefix == null
-          ? requestHistory
+          ? requestHistoryForSend
           : <ChatMessage>[
               ...historyForSuccessPrefix,
               historyForStream.last,
@@ -585,7 +624,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
           text,
           capturedConvId: convId,
           historyOverride: persistenceHistory,
-          requestHistoryOverride: requestHistory,
+          requestHistoryOverride: requestHistoryForSend,
           historyOnSuccess: historyOnSuccess,
         );
         await saveFuture;
@@ -608,6 +647,25 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       // not execute reliably if the widget was disposed or an async error
       // occurred during background streaming.
       await _syncHistoryFromProvider(capturedConvId: convId);
+      final committedMessages = ref
+          .read(conversationsProvider)
+          .where((conversation) => conversation.id == convId)
+          .firstOrNull
+          ?.messages;
+      final committedIds =
+          committedMessages?.map((message) => message.id).toSet() ??
+          const <String>{};
+      if (requestHistoryForSend.every(
+        (message) => committedIds.contains(message.id),
+      )) {
+        _hasFullHistoryLoadedInMemory = true;
+        _fullHistoryConversationId = convId;
+        _fullHistoryMessageCount = committedMessages!.length;
+      } else {
+        _hasFullHistoryLoadedInMemory = false;
+        _fullHistoryConversationId = null;
+        _fullHistoryMessageCount = 0;
+      }
 
       try {
         await AppLogService.info(
