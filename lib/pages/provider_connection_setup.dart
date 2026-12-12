@@ -242,6 +242,7 @@ List<ProviderConnectionPreset> filterProviderConnectionPresets(
       })
       .toList(growable: false);
   return presets.toList()..sort((a, b) {
+    if (a.isCustom != b.isCustom) return a.isCustom ? -1 : 1;
     final aVendor = a.isCustom ? customEndpointLabel ?? a.vendor : a.vendor;
     final bVendor = b.isCustom ? customEndpointLabel ?? b.vendor : b.vendor;
     final vendorOrder = _comparePickerText(aVendor, bVendor);

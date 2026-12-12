@@ -16,6 +16,7 @@ import 'package:stroom/ai_gateway/ai_gateway.dart';
 import 'package:stroom/src/ai_gateway/ai_gateway_facade.dart';
 import 'package:stroom/services/llm_connector_service.dart';
 import 'package:stroom/services/llm_connector_model_catalog.dart';
+import 'package:stroom/services/llm_provider_preset_catalog.dart';
 import 'package:stroom/services/cloudflare_workers_ai_connector.dart';
 import 'package:stroom/services/llm_credential_store.dart';
 import 'package:stroom/services/llm_model_group_provider.dart';
@@ -28,9 +29,25 @@ const _devinCliTestExecutableSha256 =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
 void main() {
+  Finder authenticationField() => find.byWidgetPredicate((widget) {
+    if (widget is! DropdownButtonFormField<String>) return false;
+    final label = (widget.decoration.labelText ?? '').toLowerCase();
+    return label.contains('认证') ||
+        label.contains('authentication') ||
+        label.contains('autent') ||
+        label.contains('認証');
+  });
+
   Future<void> selectConnector(WidgetTester tester, String connectorId) async {
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
     await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pumpAndSettle();
+    expect(
+      find.text('API service presets · ${llmOpenAiProviderPresets.length}'),
+      findsOneWidget,
+    );
     await tester.enterText(
       find.byKey(const ValueKey('llm_connector_picker_search')),
       connectorId,
@@ -90,12 +107,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('llm_connector_picker_search')),
-      'a',
+      'api_key',
     );
     await tester.pumpAndSettle();
-    final firstVendors = ['1min.AI', 'AI', 'Alibaba Cloud'];
+    final firstVendors = ['oneminai', 'aihorde', 'aistudio'];
     final firstVendorOffsets = firstVendors
-        .map((vendor) => tester.getTopLeft(find.text(vendor).first).dy)
+        .map(
+          (id) => tester
+              .getTopLeft(find.byKey(ValueKey('llm_connector_choice_$id')))
+              .dy,
+        )
         .toList();
     expect(
       firstVendorOffsets,
@@ -156,12 +177,21 @@ void main() {
       findsNothing,
     );
 
-    await searchConnector('kimi', 'kimi-coding');
-    expect(find.text('Kimi Code CLI'), findsOneWidget);
-    expect(find.textContaining('OAuth'), findsWidgets);
+    await searchConnector('kimi', 'moonshot');
+    expect(find.text('Moonshot AI (Kimi API)'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'kimi-coding',
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('llm_connector_choice_kimi-coding')),
+      findsNothing,
+    );
+
     await tester.enterText(
       find.byKey(const ValueKey('llm_connector_picker_search')),
       'OpenAI API',
@@ -200,6 +230,1911 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('connector browser puts custom endpoint first', (tester) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+
+    final custom = find.byKey(
+      const ValueKey('llm_connector_choice_openai-compatibility'),
+    );
+    expect(custom, findsOneWidget);
+    final firstChoice = find.byKey(
+      const ValueKey('llm_connector_choice_openai-compatibility'),
+    );
+    expect(
+      tester.getTopLeft(firstChoice).dy,
+      lessThan(tester.getTopLeft(find.text('1min.AI').first).dy),
+    );
+  });
+
+  testWidgets(
+    'connector browser groups same-company routes but search selects directly',
+    (tester) async {
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: LlmAccountManagementPage(gateway: _testGateway(service)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Add account'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+      await tester.pumpAndSettle();
+
+      final openAiCompany = find.byKey(
+        const ValueKey('llm_connector_company_openai'),
+      );
+      await tester.drag(
+        find
+            .descendant(
+              of: find.byType(Dialog),
+              matching: find.byType(ListView),
+            )
+            .first,
+        const Offset(0, -1800),
+      );
+      await tester.pumpAndSettle();
+      expect(openAiCompany, findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('llm_connector_choice_codex')),
+        findsNothing,
+      );
+      await tester.tap(openAiCompany);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('llm_connector_choice_codex')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('llm_connector_choice_codex-app-server')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
+        findsNothing,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('llm_connector_picker_search')),
+        'codex',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('llm_connector_choice_codex')),
+        findsOneWidget,
+      );
+      for (final unavailableRouteSearch in [
+        'OAuth',
+        'setup_token',
+        'claude code subscription',
+      ]) {
+        await tester.enterText(
+          find.byKey(const ValueKey('llm_connector_picker_search')),
+          unavailableRouteSearch,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('llm_connector_choice_claude')),
+          findsNothing,
+          reason: 'Disabled Claude auth must not match $unavailableRouteSearch',
+        );
+      }
+      expect(
+        find.byKey(const ValueKey('llm_connector_company_openai')),
+        findsNothing,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('llm_connector_picker_search')),
+        'chatgpt',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('llm_connector_choice_codex')),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('llm_connector_picker_search')),
+        'Cline WorkOS OAuth',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('llm_connector_choice_cline')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('connector browser applies searched provider presets directly', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    final newAccountModels = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.minLines == 3,
+    );
+    await tester.ensureVisible(newAccountModels);
+    await tester.enterText(
+      newAccountModels,
+      'user-model\nclaude-opus-4-8,reasoning',
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'AgentRouter',
+    );
+    await tester.pumpAndSettle();
+    final preset = find.byKey(const ValueKey('llm_service_preset_agentrouter'));
+    expect(preset, findsOneWidget);
+    await tester.tap(preset);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      findsNothing,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            widget.controller?.text == 'https://agentrouter.org/v1/messages',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            widget.controller?.text.contains('claude-opus-4-8') == true,
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is DropdownButtonFormField<String> &&
+            widget.initialValue == 'agentrouter',
+      ),
+      findsOneWidget,
+    );
+    final modelField = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.controller?.text.contains('claude-opus-4-8') == true,
+    );
+    final modelsController = tester.widget<TextField>(modelField).controller!;
+    expect(modelsController.text, contains('user-model'));
+    final editedFallbackLine =
+        'claude-opus-4-8,apiProtocolOverride=openai.chat_completions';
+    final editedModelLines = modelsController.text
+        .split('\n')
+        .map(
+          (line) =>
+              line.startsWith('claude-opus-4-8') ? editedFallbackLine : line,
+        )
+        .join('\n');
+    await tester.enterText(modelField, editedModelLines);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is DropdownButtonFormField<String> &&
+            widget.initialValue == '',
+      ),
+      findsOneWidget,
+    );
+    expect(modelsController.text, contains('user-model'));
+    expect(modelsController.text, contains(editedFallbackLine));
+    expect(modelsController.text, isNot(contains('claude-opus-5')));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'Agnes',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('llm_service_preset_agnes-cn')));
+    await tester.pumpAndSettle();
+    expect(modelsController.text, contains('user-model'));
+    expect(modelsController.text, contains('agnes-2.0-flash'));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'AgentRouter',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_service_preset_agentrouter')),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'custom endpoint',
+    );
+    await tester.pumpAndSettle();
+    tester
+        .widget<PopupMenuButton<String>>(
+          find.byKey(
+            const ValueKey('llm_connector_routes_openai-compatibility'),
+          ),
+        )
+        .onSelected!('none');
+    await tester.pumpAndSettle();
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is DropdownButtonFormField<String> &&
+            widget.initialValue == 'none',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is DropdownButtonFormField<String> &&
+            widget.initialValue == '',
+      ),
+      findsOneWidget,
+    );
+    expect(modelsController.text, contains('user-model'));
+    expect(modelsController.text, contains(editedFallbackLine));
+    expect(modelsController.text, isNot(contains('agnes-2.0-flash')));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'AgentRouter',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_service_preset_agentrouter')),
+    );
+    await tester.pumpAndSettle();
+    expect(modelsController.text, contains('user-model'));
+    expect(modelsController.text, contains('claude-opus-4-8'));
+    await tester.enterText(
+      modelField,
+      modelsController.text
+          .split('\n')
+          .map(
+            (line) => line.startsWith('claude-opus-4-8')
+                ? 'claude-opus-4-8,reasoning'
+                : line.startsWith('gpt-5.6-sol')
+                ? 'gpt-5.6-sol,apiProtocolOverride=openai.responses'
+                : line,
+          )
+          .join('\n'),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(
+      find.byWidgetPredicate(
+        (widget) => widget is TextField && widget.obscureText,
+      ),
+    );
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (widget) => widget is TextField && widget.obscureText,
+      ),
+      'test-api-key',
+    );
+    await tester.ensureVisible(find.text('保存').last);
+    await tester.tap(find.text('保存').last);
+    await tester.pumpAndSettle();
+    final savedPresetAccount = (await service.listAccounts()).single;
+    final savedPresetModel = savedPresetAccount.models.firstWhere(
+      (model) => model.upstreamModelId == 'gpt-5.6-sol',
+    );
+    expect(savedPresetModel.config['apiProtocolOverride'], 'openai.responses');
+    expect(savedPresetModel.config['apiProtocolOverrideSource'], isNull);
+    await _openFirstManagementDetail(tester);
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    final reopenedModels = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.minLines == 3,
+    );
+    final reopenedModelsController = tester
+        .widget<TextField>(reopenedModels)
+        .controller!;
+    expect(
+      reopenedModelsController.text,
+      contains('claude-opus-4-8,reasoning'),
+    );
+    expect(
+      reopenedModelsController.text,
+      contains('gpt-5.6-sol,apiProtocolOverride=openai.responses'),
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'custom endpoint',
+    );
+    await tester.pumpAndSettle();
+    tester
+        .widget<PopupMenuButton<String>>(
+          find.byKey(
+            const ValueKey('llm_connector_routes_openai-compatibility'),
+          ),
+        )
+        .onSelected!('none');
+    await tester.pumpAndSettle();
+    expect(
+      reopenedModelsController.text,
+      contains('claude-opus-4-8,reasoning'),
+    );
+    expect(
+      reopenedModelsController.text,
+      contains('gpt-5.6-sol,apiProtocolOverride=openai.responses'),
+    );
+  });
+
+  testWidgets('connector browser can choose GitLab Duo auth routes directly', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'GitLab Duo',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_connector_choice_gitlab-duo')),
+    );
+    await tester.pumpAndSettle();
+    final patField = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.obscureText,
+    );
+    expect(patField, findsOneWidget);
+    await tester.enterText(patField, 'stale-pat');
+
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'GitLab Duo',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_connector_routes_gitlab-duo')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('OAuth').last);
+    await tester.pumpAndSettle();
+    final authButton = find.descendant(
+      of: authenticationField(),
+      matching: find.byType(DropdownButton<String>),
+    );
+    expect(tester.widget<DropdownButton<String>>(authButton).value, 'oauth');
+    tester.widget<DropdownButton<String>>(authButton).onChanged!('pat');
+    await tester.pumpAndSettle();
+    final clearedPatField = tester.widget<TextField>(patField);
+    expect(clearedPatField.controller!.text, isEmpty);
+  });
+
+  testWidgets(
+    'connector browser preserves an explicitly selected Bedrock key',
+    (tester) async {
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: LlmAccountManagementPage(gateway: _testGateway(service)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Add account'));
+      await tester.pumpAndSettle();
+      await selectConnector(tester, 'vertex');
+      await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('llm_connector_picker_search')),
+        'Bedrock',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('llm_connector_routes_bedrock')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Amazon Bedrock API Key'));
+      await tester.pumpAndSettle();
+      final authButton = find.descendant(
+        of: authenticationField(),
+        matching: find.byType(DropdownButton<String>),
+      );
+      expect(
+        tester.widget<DropdownButton<String>>(authButton).value,
+        'api_key',
+      );
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is TextField && widget.controller?.text == 'us-east-1',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('connector auth routes refresh Kilo anonymous models', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'Kilo Code',
+    );
+    await tester.pumpAndSettle();
+    tester
+        .widget<PopupMenuButton<String>>(
+          find.byKey(const ValueKey('llm_connector_routes_kilocode')),
+        )
+        .onSelected!('none');
+    await tester.pumpAndSettle();
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField && widget.controller?.text == 'openrouter/free',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('create flow omits non-chat Claude and Codex auth methods', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add account'));
+    await tester.pumpAndSettle();
+    for (final connector in ['claude', 'codex']) {
+      await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('llm_connector_picker_search')),
+        connector,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('llm_connector_choice_$connector')));
+      await tester.pumpAndSettle();
+      final auth = find.descendant(
+        of: authenticationField(),
+        matching: find.byType(DropdownButton<String>),
+      );
+      final values = tester
+          .widget<DropdownButton<String>>(auth)
+          .items!
+          .map((item) => item.value)
+          .toList();
+      if (connector == 'claude') {
+        expect(values, isNot(contains('setup_token')));
+      } else {
+        expect(values, isNot(contains('api_key')));
+      }
+    }
+  });
+
+  testWidgets('picker keeps unavailable auth routes disabled while editing', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'legacy-claude-route',
+        connectorType: 'claude',
+        authType: 'setup_token',
+        displayName: 'Legacy Claude',
+      ),
+      secret: 'legacy-token',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Legacy Claude');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'Claude',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('llm_connector_routes_claude')));
+    await tester.pumpAndSettle();
+    final oauthRoute = tester.widget<PopupMenuItem<String>>(
+      find.byWidgetPredicate(
+        (widget) => widget is PopupMenuItem<String> && widget.value == 'oauth',
+      ),
+    );
+    expect(oauthRoute.enabled, isFalse);
+  });
+
+  testWidgets('custom endpoint keeps edited preset model overrides', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'edited-agentrouter-account',
+        connectorType: 'openai-compatibility',
+        authType: 'api_key',
+        displayName: 'AgentRouter account',
+        endpointConfig: const {
+          'providerPresetId': 'agentrouter',
+          'baseUrl': 'https://agentrouter.org/v1/messages',
+          'apiProtocol': 'anthropic.messages',
+        },
+        models: const [
+          LlmUpstreamModel(
+            id: 'edited-agentrouter-model',
+            upstreamModelId: 'gpt-5.6-sol',
+            displayName: 'GPT 5.6 Sol',
+            config: {
+              'catalogSource': 'pinned-provider-preset',
+              'apiProtocolOverride': 'openai.responses',
+              'apiProtocolOverrideSource': 'provider-preset-default',
+            },
+          ),
+        ],
+      ),
+      secret: 'existing-key',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'AgentRouter account');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    final modelField = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.minLines == 3,
+    );
+    await tester.ensureVisible(modelField);
+    await tester.enterText(
+      modelField,
+      'gpt-5.6-sol,apiProtocolOverride=openai.chat_completions',
+    );
+    final modelController = tester.widget<TextField>(modelField).controller!;
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      modelController.text,
+      'gpt-5.6-sol,apiProtocolOverride=openai.chat_completions',
+    );
+  });
+
+  testWidgets('saving a preset keeps its generated protocol provenance', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'generated-protocol-account',
+        connectorType: 'openai-compatibility',
+        authType: 'api_key',
+        displayName: 'Generated protocol account',
+        endpointConfig: const {
+          'providerPresetId': 'agentrouter',
+          'baseUrl': 'https://agentrouter.org/v1/messages',
+          'apiProtocol': 'anthropic.messages',
+        },
+        models: const [
+          LlmUpstreamModel(
+            id: 'generated-protocol-model',
+            upstreamModelId: 'gpt-5.6-sol',
+            displayName: 'GPT 5.6 Sol',
+            config: {
+              'catalogSource': 'pinned-provider-preset',
+              'apiProtocolOverride': 'openai.responses',
+              'apiProtocolOverrideSource': 'provider-preset-default',
+            },
+          ),
+        ],
+      ),
+      secret: 'existing-key',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Generated protocol account');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('保存').last);
+    await tester.tap(find.text('保存').last);
+    await tester.pumpAndSettle();
+
+    final persisted = await service.getAccount('generated-protocol-account');
+    expect(
+      persisted!.models
+          .firstWhere((model) => model.upstreamModelId == 'gpt-5.6-sol')
+          .config['apiProtocolOverrideSource'],
+      'provider-preset-default',
+    );
+    await tester.tap(find.byIcon(Icons.arrow_back).last);
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Generated protocol account');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
+    );
+    await tester.pumpAndSettle();
+    final modelField = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.minLines == 3,
+    );
+    expect(tester.widget<TextField>(modelField).controller!.text, isEmpty);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'AgentRouter',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_service_preset_agentrouter')),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('保存').last);
+    await tester.tap(find.text('保存').last);
+    await tester.pumpAndSettle();
+    expect(
+      (await service.getAccount('generated-protocol-account'))!.models
+          .firstWhere((model) => model.upstreamModelId == 'gpt-5.6-sol')
+          .config['apiProtocolOverrideSource'],
+      'provider-preset-default',
+    );
+    await tester.tap(find.byIcon(Icons.arrow_back).last);
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Generated protocol account');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    final modelSelection = find.byWidgetPredicate(
+      (widget) =>
+          widget is DropdownButtonFormField<String> &&
+          widget.decoration.labelText == '要配置的模型',
+    );
+    tester.widget<DropdownButtonFormField<String>>(modelSelection).onChanged!(
+      'gpt-5.6-sol',
+    );
+    await tester.pumpAndSettle();
+    final modelProtocol = find.byWidgetPredicate(
+      (widget) =>
+          widget is DropdownButtonFormField<String> &&
+          widget.decoration.labelText == '模型 API 协议',
+    );
+    tester.widget<DropdownButtonFormField<String>>(modelProtocol).onChanged!(
+      '',
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'AgentRouter',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_service_preset_agentrouter')),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('保存').last);
+    await tester.tap(find.text('保存').last);
+    await tester.pumpAndSettle();
+    expect(
+      (await service.getAccount('generated-protocol-account'))!.models
+          .firstWhere((model) => model.upstreamModelId == 'gpt-5.6-sol')
+          .config['apiProtocolOverrideSource'],
+      'provider-preset-inherit',
+    );
+  });
+
+  testWidgets('editing preset capabilities keeps default protocol provenance', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'edited-generated-protocol-account',
+        connectorType: 'openai-compatibility',
+        authType: 'api_key',
+        displayName: 'Edited generated protocol account',
+        endpointConfig: const {
+          'providerPresetId': 'agentrouter',
+          'baseUrl': 'https://agentrouter.org/v1/messages',
+          'apiProtocol': 'anthropic.messages',
+        },
+        models: const [
+          LlmUpstreamModel(
+            id: 'edited-generated-protocol-model',
+            upstreamModelId: 'gpt-5.6-sol',
+            displayName: 'GPT 5.6 Sol',
+            config: {
+              'catalogSource': 'pinned-provider-preset',
+              'apiProtocolOverride': 'openai.responses',
+              'apiProtocolOverrideSource': 'provider-preset-default',
+            },
+          ),
+        ],
+      ),
+      secret: 'existing-key',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Edited generated protocol account');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    final modelField = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.minLines == 3,
+    );
+    await tester.enterText(
+      modelField,
+      'gpt-5.6-sol,reasoning,apiProtocolOverride=openai.responses',
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'AgentRouter',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_service_preset_agentrouter')),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('保存').last);
+    await tester.tap(find.text('保存').last);
+    await tester.pumpAndSettle();
+    final persisted = await service.getAccount(
+      'edited-generated-protocol-account',
+    );
+    expect(
+      persisted!.models
+          .firstWhere((model) => model.upstreamModelId == 'gpt-5.6-sol')
+          .config['apiProtocolOverrideSource'],
+      'provider-preset-default',
+    );
+
+    await tester.tap(find.byIcon(Icons.arrow_back).last);
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Edited generated protocol account');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('保存').last);
+    await tester.tap(find.text('保存').last);
+    await tester.pumpAndSettle();
+    expect(
+      (await service.getAccount('edited-generated-protocol-account'))!.models
+          .firstWhere((model) => model.upstreamModelId == 'gpt-5.6-sol')
+          .config['apiProtocolOverrideSource'],
+      'provider-preset-default',
+    );
+    await tester.tap(find.byIcon(Icons.arrow_back).last);
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Edited generated protocol account');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
+    );
+    await tester.pumpAndSettle();
+    final reopenedModelText = tester
+        .widget<TextField>(modelField)
+        .controller!
+        .text;
+    expect(reopenedModelText, contains('gpt-5.6-sol,reasoning'));
+    expect(reopenedModelText, isNot(contains('apiProtocolOverride=')));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'AgentRouter',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_service_preset_agentrouter')),
+    );
+    await tester.pumpAndSettle();
+    final modelSelection = find.byWidgetPredicate(
+      (widget) =>
+          widget is DropdownButtonFormField<String> &&
+          widget.decoration.labelText == '要配置的模型',
+    );
+    tester.widget<DropdownButtonFormField<String>>(modelSelection).onChanged!(
+      'gpt-5.6-sol',
+    );
+    await tester.pumpAndSettle();
+    final modelProtocol = find.byWidgetPredicate(
+      (widget) =>
+          widget is DropdownButtonFormField<String> &&
+          widget.decoration.labelText == '模型 API 协议',
+    );
+    expect(
+      tester
+          .widget<DropdownButtonFormField<String>>(modelProtocol)
+          .initialValue,
+      '',
+    );
+    await tester.enterText(
+      modelField,
+      'gpt-5.6-sol,reasoning,apiProtocolOverride=openai.chat_completions',
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<DropdownButtonFormField<String>>(modelProtocol)
+          .initialValue,
+      'openai.chat_completions',
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'AgentRouter',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_service_preset_agentrouter')),
+    );
+    await tester.pumpAndSettle();
+    tester.widget<DropdownButtonFormField<String>>(modelSelection).onChanged!(
+      'gpt-5.6-sol',
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<DropdownButtonFormField<String>>(modelProtocol)
+          .initialValue,
+      'openai.chat_completions',
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      modelField,
+      'claude-opus-4-8,apiProtocolOverride=openai.chat_completions',
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'AgentRouter',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_service_preset_agentrouter')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<DropdownButtonFormField<String>>(modelProtocol)
+          .initialValue,
+      'openai.chat_completions',
+    );
+  });
+
+  testWidgets(
+    'editing generated fallback capabilities preserves manual edits',
+    (tester) async {
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
+      );
+      await service.saveAccount(
+        LlmAccount(
+          id: 'edited-fallback-account',
+          connectorType: 'openai-compatibility',
+          authType: 'api_key',
+          displayName: 'Edited fallback account',
+          endpointConfig: const {
+            'providerPresetId': 'agentrouter',
+            'baseUrl': 'https://agentrouter.org/v1/messages',
+            'apiProtocol': 'anthropic.messages',
+          },
+          models: const [
+            LlmUpstreamModel(
+              id: 'edited-fallback-model',
+              upstreamModelId: 'claude-opus-5',
+              displayName: 'Claude Opus 5',
+              capabilities: {'reasoning': true},
+              config: {'catalogSource': 'pinned-provider-preset'},
+            ),
+          ],
+        ),
+        secret: 'existing-key',
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: LlmAccountManagementPage(gateway: _testGateway(service)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _openManagementDetail(tester, 'Edited fallback account');
+      await tester.tap(find.text('编辑账号'));
+      await tester.pumpAndSettle();
+      final modelField = find.byWidgetPredicate(
+        (widget) => widget is TextField && widget.minLines == 3,
+      );
+      await tester.enterText(modelField, 'claude-opus-5');
+      await tester.ensureVisible(find.text('保存').last);
+      await tester.tap(find.text('保存').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.arrow_back).last);
+      await tester.pumpAndSettle();
+      await _openManagementDetail(tester, 'Edited fallback account');
+      await tester.tap(find.text('编辑账号'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('llm_connector_picker_open')),
+      );
+      await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(modelField).controller!.text,
+        'claude-opus-5',
+      );
+    },
+  );
+
+  testWidgets('custom endpoint keeps explicit saved model overrides', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'explicit-agentrouter-account',
+        connectorType: 'openai-compatibility',
+        authType: 'api_key',
+        displayName: 'Explicit AgentRouter account',
+        endpointConfig: const {
+          'providerPresetId': 'agentrouter',
+          'baseUrl': 'https://agentrouter.org/v1/messages',
+          'apiProtocol': 'openai.responses',
+        },
+        models: const [
+          LlmUpstreamModel(
+            id: 'explicit-agentrouter-model',
+            upstreamModelId: 'gpt-5.6-sol',
+            displayName: 'GPT 5.6 Sol',
+            config: {'apiProtocolOverride': 'openai.responses'},
+          ),
+        ],
+      ),
+      secret: 'existing-key',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Explicit AgentRouter account');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    final modelField = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.minLines == 3,
+    );
+    final modelController = tester.widget<TextField>(modelField).controller!;
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      modelController.text,
+      'gpt-5.6-sol,apiProtocolOverride=openai.responses',
+    );
+    await tester.enterText(modelField, '');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'AgentRouter',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_service_preset_agentrouter')),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('保存').last);
+    await tester.tap(find.text('保存').last);
+    await tester.pumpAndSettle();
+    final regenerated = await service.getAccount(
+      'explicit-agentrouter-account',
+    );
+    final regeneratedModel = regenerated!.models.firstWhere(
+      (model) => model.upstreamModelId == 'gpt-5.6-sol',
+    );
+    expect(regeneratedModel.config['apiProtocolOverride'], 'openai.responses');
+    expect(
+      regeneratedModel.config['apiProtocolOverrideSource'],
+      'provider-preset-default',
+    );
+  });
+
+  testWidgets(
+    'custom endpoint keeps saved manual preset model without provenance',
+    (tester) async {
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
+      );
+      await service.saveAccount(
+        LlmAccount(
+          id: 'manual-agentrouter-account',
+          connectorType: 'openai-compatibility',
+          authType: 'api_key',
+          displayName: 'Manual AgentRouter account',
+          endpointConfig: const {
+            'providerPresetId': 'agentrouter',
+            'baseUrl': 'https://agentrouter.org/v1/messages',
+            'apiProtocol': 'anthropic.messages',
+          },
+          models: const [
+            LlmUpstreamModel(
+              id: 'manual-agentrouter-model',
+              upstreamModelId: 'claude-opus-4-8',
+              displayName: 'Claude Opus 4.8',
+              capabilities: {'reasoning': true},
+            ),
+          ],
+        ),
+        secret: 'existing-key',
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: LlmAccountManagementPage(gateway: _testGateway(service)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _openManagementDetail(tester, 'Manual AgentRouter account');
+      await tester.tap(find.text('编辑账号'));
+      await tester.pumpAndSettle();
+      final modelField = find.byWidgetPredicate(
+        (widget) => widget is TextField && widget.minLines == 3,
+      );
+      final modelController = tester.widget<TextField>(modelField).controller!;
+      expect(modelController.text, 'claude-opus-4-8,reasoning');
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('llm_connector_picker_open')),
+      );
+      await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
+      );
+      await tester.pumpAndSettle();
+      expect(modelController.text, 'claude-opus-4-8,reasoning');
+    },
+  );
+
+  testWidgets('explicit matching preset protocol stays explicit after reset', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'retyped-preset-protocol-account',
+        connectorType: 'openai-compatibility',
+        authType: 'api_key',
+        displayName: 'Retyped preset protocol account',
+        endpointConfig: const {
+          'providerPresetId': 'agentrouter',
+          'baseUrl': 'https://agentrouter.org/v1/messages',
+          'apiProtocol': 'anthropic.messages',
+        },
+        models: const [
+          LlmUpstreamModel(
+            id: 'retyped-preset-protocol-model',
+            upstreamModelId: 'gpt-5.6-sol',
+            displayName: 'GPT 5.6 Sol',
+            config: {
+              'catalogSource': 'pinned-provider-preset',
+              'apiProtocolOverride': 'openai.responses',
+              'apiProtocolOverrideSource': 'provider-preset-default',
+            },
+          ),
+        ],
+      ),
+      secret: 'existing-key',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Retyped preset protocol account');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'custom endpoint',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
+    );
+    await tester.pumpAndSettle();
+    final modelField = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.minLines == 3,
+    );
+    await tester.enterText(
+      modelField,
+      'gpt-5.6-sol,apiProtocolOverride=openai.responses',
+    );
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'Agnes',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('llm_service_preset_agnes-cn')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(modelField).controller!.text,
+      contains('gpt-5.6-sol,apiProtocolOverride=openai.responses'),
+    );
+  });
+
+  testWidgets('retyped generated protocol is kept through custom reset', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'retyped-generated-protocol-account',
+        connectorType: 'openai-compatibility',
+        authType: 'api_key',
+        displayName: 'Retyped generated protocol account',
+        endpointConfig: const {
+          'providerPresetId': 'agentrouter',
+          'baseUrl': 'https://agentrouter.org/v1/messages',
+          'apiProtocol': 'anthropic.messages',
+        },
+        models: const [
+          LlmUpstreamModel(
+            id: 'retyped-generated-protocol-model',
+            upstreamModelId: 'gpt-5.6-sol',
+            displayName: 'GPT 5.6 Sol',
+            config: {
+              'catalogSource': 'pinned-provider-preset',
+              'apiProtocolOverride': 'openai.responses',
+              'apiProtocolOverrideSource': 'provider-preset-default',
+            },
+          ),
+        ],
+      ),
+      secret: 'existing-key',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Retyped generated protocol account');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    final modelField = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.minLines == 3,
+    );
+    await tester.enterText(modelField, 'gpt-5.6-sol');
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      modelField,
+      'gpt-5.6-sol,apiProtocolOverride=openai.responses',
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'custom endpoint',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(modelField).controller!.text,
+      'gpt-5.6-sol,apiProtocolOverride=openai.responses',
+    );
+  });
+
+  testWidgets('deleted generated fallback stays manual when reentered', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'deleted-generated-fallback-account',
+        connectorType: 'openai-compatibility',
+        authType: 'api_key',
+        displayName: 'Deleted generated fallback account',
+        endpointConfig: const {
+          'providerPresetId': 'agentrouter',
+          'baseUrl': 'https://agentrouter.org/v1/messages',
+          'apiProtocol': 'anthropic.messages',
+        },
+        models: const [
+          LlmUpstreamModel(
+            id: 'deleted-generated-fallback-model',
+            upstreamModelId: 'gpt-5.6-sol',
+            displayName: 'GPT 5.6 Sol',
+            config: {
+              'catalogSource': 'pinned-provider-preset',
+              'apiProtocolOverride': 'openai.responses',
+              'apiProtocolOverrideSource': 'provider-preset-default',
+            },
+          ),
+        ],
+      ),
+      secret: 'existing-key',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Deleted generated fallback account');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    final modelField = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.minLines == 3,
+    );
+    await tester.enterText(modelField, '');
+    await tester.pumpAndSettle();
+    await tester.enterText(modelField, 'gpt-5.6-sol');
+    await tester.ensureVisible(find.text('保存').last);
+    await tester.tap(find.text('保存').last);
+    await tester.pumpAndSettle();
+    final reentered = await service.getAccount(
+      'deleted-generated-fallback-account',
+    );
+    expect(reentered!.models.single.upstreamModelId, 'gpt-5.6-sol');
+    expect(reentered.models.single.config['apiProtocolOverride'], isNull);
+    expect(reentered.models.single.config['catalogSource'], isNull);
+    await tester.tap(find.byIcon(Icons.arrow_back).last);
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Deleted generated fallback account');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(modelField).controller!.text,
+      'gpt-5.6-sol',
+    );
+  });
+
+  testWidgets('regenerated fallback restores its preset protocol default', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'regenerated-fallback-account',
+        connectorType: 'openai-compatibility',
+        authType: 'api_key',
+        displayName: 'Regenerated fallback account',
+        endpointConfig: const {
+          'providerPresetId': 'agentrouter',
+          'baseUrl': 'https://agentrouter.org/v1/messages',
+          'apiProtocol': 'anthropic.messages',
+        },
+        models: const [
+          LlmUpstreamModel(
+            id: 'regenerated-fallback-model',
+            upstreamModelId: 'gpt-5.6-sol',
+            displayName: 'GPT 5.6 Sol',
+            config: {
+              'catalogSource': 'pinned-provider-preset',
+              'apiProtocolOverride': 'openai.responses',
+              'apiProtocolOverrideSource': 'provider-preset-default',
+            },
+          ),
+        ],
+      ),
+      secret: 'existing-key',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Regenerated fallback account');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    final modelField = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.minLines == 3,
+    );
+    await tester.enterText(modelField, '');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'AgentRouter',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_service_preset_agentrouter')),
+    );
+    await tester.pumpAndSettle();
+    final regeneratedModelLines = tester
+        .widget<TextField>(modelField)
+        .controller!
+        .text;
+    await tester.enterText(modelField, '$regeneratedModelLines\nmanual-model');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('保存').last);
+    await tester.tap(find.text('保存').last);
+    await tester.pumpAndSettle();
+    final regenerated = await service.getAccount(
+      'regenerated-fallback-account',
+    );
+    expect(
+      regenerated!.models
+          .firstWhere((model) => model.upstreamModelId == 'gpt-5.6-sol')
+          .config['apiProtocolOverride'],
+      'openai.responses',
+    );
+    expect(
+      regenerated.models
+          .firstWhere((model) => model.upstreamModelId == 'gpt-5.6-sol')
+          .config['apiProtocolOverrideSource'],
+      'provider-preset-default',
+    );
+  });
+
+  testWidgets('removing generated protocol override does not restore it', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'removed-generated-override-account',
+        connectorType: 'openai-compatibility',
+        authType: 'api_key',
+        displayName: 'Removed generated override account',
+        endpointConfig: const {
+          'providerPresetId': 'agentrouter',
+          'baseUrl': 'https://agentrouter.org/v1/messages',
+          'apiProtocol': 'anthropic.messages',
+        },
+        models: const [
+          LlmUpstreamModel(
+            id: 'removed-generated-override-model',
+            upstreamModelId: 'gpt-5.6-sol',
+            displayName: 'GPT 5.6 Sol',
+            config: {
+              'catalogSource': 'pinned-provider-preset',
+              'apiProtocolOverride': 'openai.responses',
+              'apiProtocolOverrideSource': 'provider-preset-default',
+            },
+          ),
+        ],
+      ),
+      secret: 'existing-key',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Removed generated override account');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    final modelField = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.minLines == 3,
+    );
+    await tester.enterText(modelField, 'gpt-5.6-sol');
+    await tester.ensureVisible(find.text('保存').last);
+    await tester.tap(find.text('保存').last);
+    await tester.pumpAndSettle();
+    final persisted = await service.getAccount(
+      'removed-generated-override-account',
+    );
+    expect(persisted!.models.single.config['apiProtocolOverride'], isNull);
+    expect(
+      persisted.models.single.config['apiProtocolOverrideSource'],
+      'provider-preset-inherit',
+    );
+    await tester.tap(find.byIcon(Icons.arrow_back).last);
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Removed generated override account');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(modelField).controller!.text,
+      'gpt-5.6-sol',
+    );
+    await tester.enterText(modelField, '');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'AgentRouter',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_service_preset_agentrouter')),
+    );
+    await tester.pumpAndSettle();
+    final generatedLines = tester
+        .widget<TextField>(modelField)
+        .controller!
+        .text;
+    final explicitLines = generatedLines.replaceFirst(
+      'gpt-5.6-sol',
+      'gpt-5.6-sol,apiProtocolOverride=anthropic.messages',
+    );
+    await tester.enterText(modelField, explicitLines);
+    await tester.pumpAndSettle();
+    await tester.enterText(modelField, generatedLines);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('保存').last);
+    await tester.tap(find.text('保存').last);
+    await tester.pumpAndSettle();
+    final afterDraftOverride = await service.getAccount(
+      'removed-generated-override-account',
+    );
+    expect(
+      afterDraftOverride!.models
+          .firstWhere((model) => model.upstreamModelId == 'gpt-5.6-sol')
+          .config['apiProtocolOverride'],
+      isNull,
+    );
+    expect(
+      afterDraftOverride.models
+          .firstWhere((model) => model.upstreamModelId == 'gpt-5.6-sol')
+          .config['apiProtocolOverrideSource'],
+      'provider-preset-inherit',
+    );
+  });
+
+  testWidgets('custom endpoint clears initialized preset fallback models', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'empty-agentrouter-account',
+        connectorType: 'openai-compatibility',
+        authType: 'api_key',
+        displayName: 'Empty AgentRouter account',
+        endpointConfig: const {
+          'providerPresetId': 'agentrouter',
+          'baseUrl': 'https://agentrouter.org/v1/messages',
+          'apiProtocol': 'anthropic.messages',
+        },
+      ),
+      secret: 'existing-key',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Empty AgentRouter account');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    final modelField = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.minLines == 3,
+    );
+    final modelController = tester.widget<TextField>(modelField).controller!;
+    expect(modelController.text, contains('claude-opus-4-8'));
+    tester
+        .widget<TextButton>(
+          find
+              .ancestor(
+                of: find.text('刷新模型目录').first,
+                matching: find.byType(TextButton),
+              )
+              .first,
+        )
+        .onPressed!();
+    await tester.pumpAndSettle();
+    expect(modelController.text, contains('gpt-5.6-sol'));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
+    );
+    await tester.pumpAndSettle();
+    expect(modelController.text, isEmpty);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'AgentRouter',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_service_preset_agentrouter')),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('保存').last);
+    await tester.tap(find.text('保存').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.arrow_back).last);
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Empty AgentRouter account');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(modelField).controller!.text, isEmpty);
+  });
+
+  testWidgets('custom auth routes preserve the selected API protocol', (
+    tester,
+  ) async {
+    const endpoint = 'https://custom.example/v1/responses';
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'custom-responses-auth-route',
+        connectorType: 'openai-compatibility',
+        authType: 'api_key',
+        displayName: 'Custom Responses account',
+        endpointConfig: const {
+          'baseUrl': endpoint,
+          'apiProtocol': 'openai.responses',
+        },
+        models: const [
+          LlmUpstreamModel(
+            id: 'custom-responses-model',
+            upstreamModelId: 'custom-model',
+            displayName: 'Custom model',
+          ),
+        ],
+      ),
+      secret: 'existing-key',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Custom Responses account');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'custom endpoint',
+    );
+    await tester.pumpAndSettle();
+    tester
+        .widget<PopupMenuButton<String>>(
+          find.byKey(
+            const ValueKey('llm_connector_routes_openai-compatibility'),
+          ),
+        )
+        .onSelected!('none');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('保存').last);
+    await tester.tap(find.text('保存').last);
+    await tester.pumpAndSettle();
+    final saved = (await service.listAccounts()).single;
+    expect(saved.authType, 'none');
+    expect(saved.endpointConfig['baseUrl'], endpoint);
+    expect(saved.endpointConfig['apiProtocol'], 'openai.responses');
+  });
+
   testWidgets('connector browser uses vendor marks for cloud providers', (
     tester,
   ) async {
@@ -223,7 +2158,6 @@ void main() {
     await tester.pumpAndSettle();
 
     const providerIds = [
-      'antigravity',
       'gemini',
       'gemini-interactions',
       'aistudio',
@@ -299,7 +2233,7 @@ void main() {
     expect(find.textContaining('API 密钥'), findsWidgets);
   });
 
-  testWidgets('account connector dropdown sorts by display name', (
+  testWidgets('account connector selection uses the searchable picker', (
     tester,
   ) async {
     final service = LlmAccountConnectorService(
@@ -314,23 +2248,45 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
 
-    final dropdown = tester.widget<DropdownButton<String>>(
-      find.byType(DropdownButton<String>).first,
+    final servicePresetField = find.byWidgetPredicate(
+      (widget) =>
+          widget is DropdownButtonFormField<String> &&
+          widget.decoration.labelText == '服务商预设',
     );
-    final actualIds = dropdown.items!.map((item) => item.value!).toList();
-    final expectedIds = gateway.providerCatalog.providers.toList()
+    final servicePresetDropdown = tester.widget<DropdownButton<String>>(
+      find.descendant(
+        of: servicePresetField,
+        matching: find.byType(DropdownButton<String>),
+      ),
+    );
+    final presetIds = servicePresetDropdown.items!
+        .map((item) => item.value!)
+        .toList();
+    final expectedPresetIds = llmOpenAiProviderPresets.toList()
       ..sort((a, b) {
         final nameOrder = a.displayName.toLowerCase().compareTo(
           b.displayName.toLowerCase(),
         );
-        if (nameOrder != 0) return nameOrder;
-        final caseOrder = a.displayName.compareTo(b.displayName);
-        return caseOrder != 0 ? caseOrder : a.id.compareTo(b.id);
+        return nameOrder != 0 ? nameOrder : a.id.compareTo(b.id);
       });
-
+    expect(presetIds.first, '');
     expect(
-      actualIds,
-      orderedEquals(expectedIds.map((provider) => provider.id)),
+      presetIds.skip(1),
+      orderedEquals(expectedPresetIds.map((preset) => preset.id)),
+    );
+    expect(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
+      findsOneWidget,
     );
   });
 
@@ -646,12 +2602,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'Workers AI');
 
-      final connectorField = find.byType(DropdownButtonFormField<String>).first;
-      await tester.ensureVisible(connectorField);
-      tester.widget<DropdownButtonFormField<String>>(connectorField).onChanged!(
-        'cloudflare-ai',
-      );
-      await tester.pumpAndSettle();
+      await selectConnector(tester, 'cloudflare-ai');
 
       Future<void> enterField(String label, String value) async {
         final field = find.byWidgetPredicate(
@@ -719,12 +2670,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Azure production');
 
-    final connectorField = find.byType(DropdownButtonFormField<String>).first;
-    await tester.ensureVisible(connectorField);
-    tester.widget<DropdownButtonFormField<String>>(connectorField).onChanged!(
-      'azure-ai',
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'azure-ai');
 
     Future<void> enterField(String label, String value) async {
       final field = find.byWidgetPredicate(
@@ -792,13 +2738,7 @@ void main() {
     await tester.ensureVisible(credential);
     await tester.enterText(credential, 'old-connector-secret');
 
-    final connector = find.byType(DropdownButtonFormField<String>).first;
-    final connectorButton = find.descendant(
-      of: connector,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(connectorButton).onChanged!('claude');
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'claude');
 
     expect(tester.widget<TextField>(credential).controller!.text, isEmpty);
     await tester.enterText(credential, 'anthropic-secret');
@@ -852,11 +2792,7 @@ void main() {
       'provider-specific-model',
     );
 
-    final connector = find.byType(DropdownButtonFormField<String>).first;
-    tester.widget<DropdownButtonFormField<String>>(connector).onChanged!(
-      'gemini',
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'gemini');
 
     expect(tester.widget<TextField>(models).controller!.text, isEmpty);
     expect(
@@ -911,11 +2847,7 @@ void main() {
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
 
-      final connector = find.byType(DropdownButtonFormField<String>).first;
-      tester.widget<DropdownButtonFormField<String>>(connector).onChanged!(
-        'trae',
-      );
-      await tester.pumpAndSettle();
+      await selectConnector(tester, 'trae');
       final models = find.byWidgetPredicate(
         (widget) =>
             widget is TextField && widget.decoration?.labelText == '上游模型与能力',
@@ -925,19 +2857,13 @@ void main() {
         'provider-specific-model',
       );
 
-      tester.widget<DropdownButtonFormField<String>>(connector).onChanged!(
-        'cline',
-      );
-      await tester.pumpAndSettle();
+      await selectConnector(tester, 'cline');
 
       final pinnedModels = tester.widget<TextField>(models).controller!.text;
       expect(pinnedModels, kPinnedClineModels.join('\n'));
       expect(pinnedModels, isNot(contains('provider-specific-model')));
 
-      tester.widget<DropdownButtonFormField<String>>(connector).onChanged!(
-        'cline',
-      );
-      await tester.pumpAndSettle();
+      await selectConnector(tester, 'cline');
       expect(tester.widget<TextField>(models).controller!.text, pinnedModels);
     },
   );
@@ -964,7 +2890,7 @@ void main() {
     );
     await tester.ensureVisible(credential);
     await tester.enterText(credential, 'old-preset-secret');
-    final preset = find.byType(DropdownButtonFormField<String>).at(1);
+    final preset = find.byType(DropdownButtonFormField<String>).first;
     final presetButton = find.descendant(
       of: preset,
       matching: find.byType(DropdownButton<String>),
@@ -1000,14 +2926,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Qoder auth switch');
 
-    final connector = find.byType(DropdownButtonFormField<String>).at(0);
-    final connectorButton = find.descendant(
-      of: connector,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(connectorButton).onChanged!('qoder');
-    await tester.pumpAndSettle();
-    final auth = find.byType(DropdownButtonFormField<String>).at(1);
+    await selectConnector(tester, 'qoder');
+    final auth = authenticationField();
     var authButton = find.descendant(
       of: auth,
       matching: find.byType(DropdownButton<String>),
@@ -1055,7 +2975,7 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
 
-    final presetField = find.byType(DropdownButtonFormField<String>).at(1);
+    final presetField = find.byType(DropdownButtonFormField<String>).first;
     final presetButton = find.descendant(
       of: presetField,
       matching: find.byType(DropdownButton<String>),
@@ -1740,6 +3660,7 @@ void main() {
             upstreamModelId: 'ernie-5.1',
             displayName: 'ERNIE 5.1',
             capabilities: {'contextLength': 131072},
+            config: {'catalogSource': 'pinned-provider-preset'},
           ),
           LlmUpstreamModel(
             id: 'm37-preset-switch:custom-model',
@@ -2109,13 +4030,7 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
 
-    final connector = find.byType(DropdownButtonFormField<String>).at(0);
-    final connectorButton = find.descendant(
-      of: connector,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(connectorButton).onChanged!('trae');
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'trae');
 
     expect(find.text('在 Stroom 内登录 Trae SOLO'), findsOneWidget);
     expect(find.text('Trae Cloud-IDE-JWT'), findsOneWidget);
@@ -2301,17 +4216,9 @@ void main() {
       ('cline', ['Cline WorkOS OAuth', 'Cline API Key']),
       ('clinepass', ['ClinePass via Cline OAuth', 'ClinePass API Key']),
     ]) {
-      final connector = find.byType(DropdownButtonFormField<String>).at(0);
-      final connectorButton = find.descendant(
-        of: connector,
-        matching: find.byType(DropdownButton<String>),
-      );
-      tester.widget<DropdownButton<String>>(connectorButton).onChanged!(
-        connectorId,
-      );
-      await tester.pumpAndSettle();
+      await selectConnector(tester, connectorId);
 
-      final auth = find.byType(DropdownButtonFormField<String>).at(1);
+      final auth = authenticationField();
       final authButton = find.descendant(
         of: auth,
         matching: find.byType(DropdownButton<String>),
@@ -2344,18 +4251,14 @@ void main() {
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
 
-      final connector = tester.widget<DropdownButtonFormField<String>>(
-        find.byType(DropdownButtonFormField<String>).at(0),
-      );
-      connector.onChanged!('uncloseai');
-      await tester.pumpAndSettle();
+      await selectConnector(tester, 'uncloseai');
 
       final auth = tester.widget<DropdownButtonFormField<String>>(
-        find.byType(DropdownButtonFormField<String>).at(1),
+        authenticationField(),
       );
       expect(auth.initialValue, 'none');
       final authButton = find.descendant(
-        of: find.byType(DropdownButtonFormField<String>).at(1),
+        of: authenticationField(),
         matching: find.byType(DropdownButton<String>),
       );
       expect(
@@ -2375,6 +4278,26 @@ void main() {
       expect(endpoint.enabled, isFalse);
       expect(endpoint.controller?.text, 'https://hermes.ai.unturf.com/v1');
       expect(find.text('无需 API key；可选 key 仅用于身份标识。'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('llm_connector_picker_search')),
+        'uncloseai',
+      );
+      await tester.pumpAndSettle();
+      tester
+          .widget<PopupMenuButton<String>>(
+            find.byKey(const ValueKey('llm_connector_routes_uncloseai')),
+          )
+          .onSelected!('api_key');
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<DropdownButtonFormField<String>>(authenticationField())
+            .initialValue,
+        'api_key',
+      );
     },
   );
 
@@ -2406,28 +4329,17 @@ void main() {
       expect(oauthProvider.supportsChatAdapter, isTrue);
       expect(apiProvider.supportsChatAdapter, isTrue);
 
-      final connectorDropdown = find
-          .byType(DropdownButtonFormField<String>)
-          .at(0);
-      final connectorButton = find.descendant(
-        of: connectorDropdown,
-        matching: find.byType(DropdownButton<String>),
-      );
-      final connectorMenu = tester.widget<DropdownButton<String>>(
-        connectorButton,
-      );
-      expect(
-        connectorMenu.items!.map((item) => item.value),
-        containsAll(['openference', 'openference-api']),
-      );
-      connectorMenu.onChanged!('openference');
-      await tester.pumpAndSettle();
+      await selectConnector(tester, 'openference');
       expect(
         find.text('可用模型取决于 Openference 账号计划；离线模型目录不代表已获授权。'),
         findsOneWidget,
       );
       expect(find.text('ChatAdapter 暂不支持此连接器。'), findsNothing);
-      final oauthAuth = find.byType(DropdownButtonFormField<String>).at(1);
+      final oauthAuth = find.byWidgetPredicate(
+        (widget) =>
+            widget is DropdownButtonFormField<String> &&
+            widget.decoration.labelText == '认证方式',
+      );
       final oauthButton = find.descendant(
         of: oauthAuth,
         matching: find.byType(DropdownButton<String>),
@@ -2440,19 +4352,12 @@ void main() {
         ['oauth'],
       );
 
-      final updatedConnectorDropdown = find
-          .byType(DropdownButtonFormField<String>)
-          .at(0);
-      tester
-          .widget<DropdownButton<String>>(
-            find.descendant(
-              of: updatedConnectorDropdown,
-              matching: find.byType(DropdownButton<String>),
-            ),
-          )
-          .onChanged!('openference-api');
-      await tester.pumpAndSettle();
-      final apiAuth = find.byType(DropdownButtonFormField<String>).at(1);
+      await selectConnector(tester, 'openference-api');
+      final apiAuth = find.byWidgetPredicate(
+        (widget) =>
+            widget is DropdownButtonFormField<String> &&
+            widget.decoration.labelText == '认证方式',
+      );
       final apiButton = find.descendant(
         of: apiAuth,
         matching: find.byType(DropdownButton<String>),
@@ -2485,13 +4390,9 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField).first, 'Workstation Auggie');
-    final connectorField = find.byType(DropdownButtonFormField<String>).first;
-    tester.widget<DropdownButtonFormField<String>>(connectorField).onChanged!(
-      'auggie',
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'auggie');
 
-    final authField = find.byType(DropdownButtonFormField<String>).at(1);
+    final authField = authenticationField();
     final authDropdown = tester.widget<DropdownButton<String>>(
       find.descendant(
         of: authField,
@@ -2540,13 +4441,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Local Codex');
 
-    final connectorField = find.byType(DropdownButtonFormField<String>).first;
-    tester.widget<DropdownButtonFormField<String>>(connectorField).onChanged!(
-      'codex-app-server',
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'codex-app-server');
 
-    final authField = find.byType(DropdownButtonFormField<String>).at(1);
+    final authField = authenticationField();
     final authDropdown = tester.widget<DropdownButton<String>>(
       find.descendant(
         of: authField,
@@ -2607,13 +4504,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Local ZCode');
 
-    final connectorField = find.byType(DropdownButtonFormField<String>).first;
-    tester.widget<DropdownButtonFormField<String>>(connectorField).onChanged!(
-      'zcode-cli',
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'zcode-cli');
 
-    final authField = find.byType(DropdownButtonFormField<String>).at(1);
+    final authField = authenticationField();
     final authDropdown = tester.widget<DropdownButton<String>>(
       find.descendant(
         of: authField,
@@ -2750,11 +4643,7 @@ void main() {
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
 
-    final connector = find.byType(DropdownButtonFormField<String>).first;
-    tester.widget<DropdownButtonFormField<String>>(connector).onChanged!(
-      'auggie',
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'auggie');
     await tester.ensureVisible(find.text('保存').last);
     await tester.tap(find.text('保存').last);
     await tester.pumpAndSettle();
@@ -2782,17 +4671,9 @@ void main() {
     final provider = gateway.providerCatalog.findProvider('gitlab-duo')!;
     expect(provider.supportedAuthTypes, {'pat', 'oauth'});
     expect(provider.supportsChatAdapter, isTrue);
-    final connector = find.byType(DropdownButtonFormField<String>).at(0);
-    final connectorButton = find.descendant(
-      of: connector,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(connectorButton).onChanged!(
-      'gitlab-duo',
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'gitlab-duo');
 
-    final auth = find.byType(DropdownButtonFormField<String>).at(1);
+    final auth = authenticationField();
     final authButton = find.descendant(
       of: auth,
       matching: find.byType(DropdownButton<String>),
@@ -2817,7 +4698,7 @@ void main() {
       ),
     );
     expect(clientSecret.obscureText, isTrue);
-    final updatedAuth = find.byType(DropdownButtonFormField<String>).at(1);
+    final updatedAuth = authenticationField();
     final updatedAuthButton = find.descendant(
       of: updatedAuth,
       matching: find.byType(DropdownButton<String>),
@@ -2910,16 +4791,8 @@ void main() {
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
 
-      final connector = find.byType(DropdownButtonFormField<String>).at(0);
-      final connectorButton = find.descendant(
-        of: connector,
-        matching: find.byType(DropdownButton<String>),
-      );
-      tester.widget<DropdownButton<String>>(connectorButton).onChanged!(
-        'qoder',
-      );
-      await tester.pumpAndSettle();
-      final authDropdown = find.byType(DropdownButtonFormField<String>).at(1);
+      await selectConnector(tester, 'qoder');
+      final authDropdown = authenticationField();
       final authButton = find.descendant(
         of: authDropdown,
         matching: find.byType(DropdownButton<String>),
@@ -3076,6 +4949,375 @@ void main() {
       );
     },
   );
+
+  testWidgets('inherited model protocol selection persists through save', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'inherited-model-protocol',
+        connectorType: 'command-code',
+        authType: 'api_key',
+        displayName: 'Inherited model protocol',
+        endpointConfig: const {'apiProtocol': 'openai.responses'},
+        models: const [
+          LlmUpstreamModel(
+            id: 'inherited-model-protocol-model',
+            upstreamModelId: 'claude-sonnet-4-6',
+            displayName: 'Claude model',
+            capabilities: {
+              'chat': true,
+              'streaming': true,
+              'supportedApiProtocols': [
+                'anthropic.messages',
+                'openai.responses',
+              ],
+            },
+            config: {
+              'apiProtocolOverride': 'anthropic.messages',
+              'apiProtocolOverrideSource': 'provider-preset-default',
+            },
+          ),
+        ],
+      ),
+      secret: 'existing-key',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    final modelProtocol = find.byWidgetPredicate(
+      (widget) =>
+          widget is DropdownButtonFormField<String> &&
+          widget.decoration.labelText == '模型 API 协议',
+    );
+    tester.widget<DropdownButtonFormField<String>>(modelProtocol).onChanged!(
+      '',
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('保存').last);
+    await tester.tap(find.text('保存').last);
+    await tester.pumpAndSettle();
+    final saved = await service.getAccount('inherited-model-protocol');
+    expect(saved!.models.single.config['apiProtocolOverride'], isNull);
+    expect(saved.models.single.config['apiProtocolOverrideSource'], isNull);
+  });
+
+  testWidgets('preset model inherit choice is not replaced by its default', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'agentrouter-inherit-choice',
+        connectorType: 'openai-compatibility',
+        authType: 'api_key',
+        displayName: 'AgentRouter inherit choice',
+        endpointConfig: const {
+          'providerPresetId': 'agentrouter',
+          'baseUrl': 'https://agentrouter.org/v1/messages',
+          'apiProtocol': 'anthropic.messages',
+        },
+        models: const [
+          LlmUpstreamModel(
+            id: 'agentrouter-inherit-model',
+            upstreamModelId: 'gpt-5.6-sol',
+            displayName: 'GPT-5.6 Sol',
+            capabilities: {
+              'supportedApiProtocols': [
+                'openai.chat_completions',
+                'openai.responses',
+                'anthropic.messages',
+              ],
+            },
+            config: {
+              'catalogSource': 'pinned-provider-preset',
+              'apiProtocolOverride': 'openai.responses',
+              'apiProtocolOverrideSource': 'provider-preset-default',
+            },
+          ),
+        ],
+      ),
+      secret: 'existing-key',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'AgentRouter inherit choice');
+    await tester.tap(find.text('GPT-5.6 Sol'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Edit model').first);
+    await tester.tap(find.text('Edit model'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Inherit account default').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save').last);
+    await tester.pumpAndSettle();
+    final saved = await service.getAccount('agentrouter-inherit-choice');
+    expect(saved!.models.single.config['apiProtocolOverride'], isNull);
+    expect(
+      saved.models.single.config['apiProtocolOverrideSource'],
+      'provider-preset-inherit',
+    );
+  });
+
+  testWidgets('explicit preset override inherit survives account save', (
+    tester,
+  ) async {
+    final dio = Dio()
+      ..httpClientAdapter = _FunctionalAdapter((_) async {
+        return ResponseBody.fromString(
+          jsonEncode({
+            'data': [
+              {'id': 'gpt-5.4', 'type': 'text'},
+            ],
+          }),
+          200,
+          headers: const {
+            'content-type': ['application/json'],
+          },
+        );
+      });
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+      dio: dio,
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'explicit-cheaperinherit-account',
+        connectorType: 'openai-compatibility',
+        authType: 'api_key',
+        displayName: 'Explicit CheaperInference account',
+        endpointConfig: const {
+          'providerPresetId': 'cheaperinference',
+          'baseUrl': 'https://api.cheaperinference.com/v1/chat/completions',
+          'modelsUrl': 'https://api.cheaperinference.com/v1/models',
+          'apiProtocol': 'openai.chat_completions',
+        },
+        models: const [
+          LlmUpstreamModel(
+            id: 'explicit-cheaperinherit-model',
+            upstreamModelId: 'gpt-5.4',
+            displayName: 'GPT-5.4',
+            config: {'apiProtocolOverride': 'openai.responses'},
+          ),
+        ],
+      ),
+      secret: 'existing-key',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Explicit CheaperInference account');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    final modelField = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.minLines == 3,
+    );
+    await tester.enterText(modelField, 'gpt-5.4');
+    await tester.ensureVisible(find.text('保存').last);
+    await tester.tap(find.text('保存').last);
+    await tester.pumpAndSettle();
+    final saved = await service.getAccount('explicit-cheaperinherit-account');
+    expect(
+      saved!.models.single.config['apiProtocolOverrideSource'],
+      'provider-preset-inherit',
+    );
+  });
+
+  testWidgets('discovered preset defaults stay inherited after account save', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final dio = Dio()
+      ..httpClientAdapter = _FunctionalAdapter((_) async {
+        return ResponseBody.fromString(
+          jsonEncode({
+            'data': [
+              {'id': 'gpt-5.4', 'type': 'text'},
+            ],
+          }),
+          200,
+          headers: const {
+            'content-type': ['application/json'],
+          },
+        );
+      });
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+      dio: dio,
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'discovered-preset-default-account',
+        connectorType: 'openai-compatibility',
+        authType: 'api_key',
+        displayName: 'Discovered preset default',
+        endpointConfig: const {
+          'providerPresetId': 'cheaperinference',
+          'baseUrl': 'https://api.cheaperinference.com/v1/chat/completions',
+          'modelsUrl': 'https://api.cheaperinference.com/v1/models',
+          'apiProtocol': 'openai.chat_completions',
+        },
+      ),
+      secret: 'existing-key',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Discovered preset default');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    tester
+        .widget<TextButton>(
+          find
+              .ancestor(
+                of: find.text('刷新模型目录').first,
+                matching: find.byType(TextButton),
+              )
+              .first,
+        )
+        .onPressed!();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('保存').last);
+    await tester.tap(find.text('保存').last);
+    await tester.pumpAndSettle();
+    final saved = await service.getAccount('discovered-preset-default-account');
+    expect(
+      saved!.models
+          .firstWhere((model) => model.upstreamModelId == 'gpt-5.4')
+          .config['apiProtocolOverride'],
+      'openai.responses',
+    );
+    expect(
+      saved.models
+          .firstWhere((model) => model.upstreamModelId == 'gpt-5.4')
+          .config['apiProtocolOverrideSource'],
+      'provider-preset-default',
+    );
+    await tester.tap(find.byIcon(Icons.arrow_back).last);
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Discovered preset default');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    final modelField = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.minLines == 3,
+    );
+    final modelText = tester.widget<TextField>(modelField).controller!.text;
+    expect(modelText, contains('gpt-5.4'));
+    expect(modelText, contains('apiProtocolOverride=openai.responses'));
+    await tester.ensureVisible(find.text('保存').last);
+    await tester.tap(find.text('保存').last);
+    await tester.pumpAndSettle();
+    expect(
+      (await service.getAccount('discovered-preset-default-account'))!.models
+          .firstWhere((model) => model.upstreamModelId == 'gpt-5.4')
+          .config['apiProtocolOverrideSource'],
+      'provider-preset-default',
+    );
+  });
+
+  testWidgets('late model discovery does not overwrite newer draft edits', (
+    tester,
+  ) async {
+    final service = _DelayedModelDiscoveryService();
+    await service.saveAccount(
+      LlmAccount(
+        id: 'late-discovery-account',
+        connectorType: 'openai-compatibility',
+        authType: 'api_key',
+        displayName: 'Late discovery account',
+        endpointConfig: const {
+          'providerPresetId': 'cheaperinference',
+          'baseUrl': 'https://api.cheaperinference.com/v1/chat/completions',
+          'modelsUrl': 'https://api.cheaperinference.com/v1/models',
+          'apiProtocol': 'openai.chat_completions',
+        },
+      ),
+      secret: 'existing-key',
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('zh'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Late discovery account');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    final refreshButton = tester.widget<TextButton>(
+      find
+          .ancestor(
+            of: find.text('刷新模型目录').first,
+            matching: find.byType(TextButton),
+          )
+          .first,
+    );
+    refreshButton.onPressed!();
+    await service.discoveryStarted.future;
+    final modelField = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.minLines == 3,
+    );
+    await tester.enterText(modelField, 'manual-draft-model');
+    await tester.pumpAndSettle();
+    service.discoveredModels.complete([
+      const LlmUpstreamModel(
+        id: 'late-discovery-model',
+        upstreamModelId: 'gpt-5.4',
+        displayName: 'GPT-5.4',
+        config: {
+          'apiProtocolOverride': 'openai.responses',
+          'apiProtocolOverrideSource': 'provider-preset-default',
+        },
+      ),
+    ]);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(modelField).controller!.text,
+      'manual-draft-model',
+    );
+  });
 
   testWidgets('editing a Devin CLI account does not restart CLI login', (
     tester,
@@ -3296,14 +5538,10 @@ void main() {
     await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
-    final fields = find.byType(DropdownButtonFormField<String>);
-    tester.widget<DropdownButtonFormField<String>>(fields.at(0)).onChanged!(
-      'ollama',
-    );
-    await tester.pumpAndSettle();
-    tester.widget<DropdownButtonFormField<String>>(fields.at(1)).onChanged!(
-      'none',
-    );
+    await selectConnector(tester, 'ollama');
+    tester
+        .widget<DropdownButtonFormField<String>>(authenticationField())
+        .onChanged!('none');
     await tester.pumpAndSettle();
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
@@ -3362,16 +5600,9 @@ void main() {
       await _openFirstManagementDetail(tester);
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
+      await selectConnector(tester, 'ollama');
       tester
-          .widget<DropdownButtonFormField<String>>(
-            find.byType(DropdownButtonFormField<String>).at(0),
-          )
-          .onChanged!('ollama');
-      await tester.pumpAndSettle();
-      tester
-          .widget<DropdownButtonFormField<String>>(
-            find.byType(DropdownButtonFormField<String>).at(1),
-          )
+          .widget<DropdownButtonFormField<String>>(authenticationField())
           .onChanged!('none');
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -3429,15 +5660,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
-    final connector = find.byType(DropdownButtonFormField<String>).at(0);
-    final connectorButton = find.descendant(
-      of: connector,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(connectorButton).onChanged!(
-      'devin-cli-agentic',
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'devin-cli-agentic');
     await tester.enterText(find.byType(TextField).at(0), 'Approved Devin CLI');
     await tester.enterText(
       find.byWidgetPredicate(
@@ -3447,6 +5670,7 @@ void main() {
       ),
       executable.path,
     );
+    await tester.ensureVisible(find.text('我已从 Devin 官方渠道安装并信任此可执行文件'));
     await tester.tap(find.text('我已从 Devin 官方渠道安装并信任此可执行文件'));
     await tester.pumpAndSettle();
     tester
@@ -3510,11 +5734,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
-    final connector = find.byType(DropdownButtonFormField<String>).at(0);
-    tester.widget<DropdownButtonFormField<String>>(connector).onChanged!(
-      'devin-cli-agentic',
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'devin-cli-agentic');
     await tester.enterText(find.byType(TextField).at(0), 'Unpersisted Devin');
     await tester.enterText(
       find.byWidgetPredicate(
@@ -3524,6 +5744,7 @@ void main() {
       ),
       executable.path,
     );
+    await tester.ensureVisible(find.text('我已从 Devin 官方渠道安装并信任此可执行文件'));
     await tester.tap(find.text('我已从 Devin 官方渠道安装并信任此可执行文件'));
     await tester.pumpAndSettle();
 
@@ -3584,11 +5805,7 @@ void main() {
     await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
-    final connector = find.byType(DropdownButtonFormField<String>).first;
-    tester.widget<DropdownButtonFormField<String>>(connector).onChanged!(
-      'devin-cli-agentic',
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'devin-cli-agentic');
     await tester.enterText(
       find.byWidgetPredicate(
         (widget) =>
@@ -3717,17 +5934,7 @@ void main() {
         provider.supportedAuthTypes,
         containsAll({'oauth', 'session_token'}),
       );
-      final connectorDropdown = find
-          .byType(DropdownButtonFormField<String>)
-          .at(0);
-      final connectorButton = find.descendant(
-        of: connectorDropdown,
-        matching: find.byType(DropdownButton<String>),
-      );
-      tester.widget<DropdownButton<String>>(connectorButton).onChanged!(
-        provider.id,
-      );
-      await tester.pumpAndSettle();
+      await selectConnector(tester, provider.id);
       await tester.enterText(
         find.byType(TextField).at(0),
         'Devin OAuth account',
@@ -3746,7 +5953,7 @@ void main() {
     },
   );
 
-  testWidgets('Kimi Code OAuth cannot start a new authorization', (
+  testWidgets('Kimi Code OAuth is hidden when adding a new account', (
     tester,
   ) async {
     final service = LlmAccountConnectorService(
@@ -3764,19 +5971,21 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
-    final dropdown = find.byType(DropdownButtonFormField<String>).at(0);
-    final button = find.descendant(
-      of: dropdown,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(button).onChanged!('kimi-coding');
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).at(0), 'Kimi Code account');
-    await tester.tap(find.text('保存'));
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'kimi-coding',
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('llm_connector_choice_kimi-coding')),
+      findsNothing,
+    );
+    await tester.tap(find.byIcon(Icons.close).last);
     await tester.pumpAndSettle();
     expect(oauthAuthorization.deviceAuthorizationAccounts, isEmpty);
     expect(await service.listAccounts(), isEmpty);
-    expect(find.textContaining('personal interactive use'), findsWidgets);
   });
 
   test(
@@ -3853,17 +6062,7 @@ void main() {
 
     final provider = gateway.providerCatalog.findProvider('kilocode')!;
     expect(provider.supportedAuthTypes, {'oauth', 'api_key', 'none'});
-    final connectorDropdown = find
-        .byType(DropdownButtonFormField<String>)
-        .at(0);
-    final connectorButton = find.descendant(
-      of: connectorDropdown,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(connectorButton).onChanged!(
-      provider.id,
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, provider.id);
     final authDropdown = find.byWidgetPredicate(
       (widget) =>
           widget is DropdownButtonFormField<String> &&
@@ -3916,13 +6115,7 @@ void main() {
 
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
-    final secondConnector = find.byType(DropdownButtonFormField<String>).at(0);
-    final secondButton = find.descendant(
-      of: secondConnector,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(secondButton).onChanged!(provider.id);
-    await tester.pumpAndSettle();
+    await selectConnector(tester, provider.id);
     await tester.enterText(
       find.byWidgetPredicate(
         (widget) =>
@@ -3967,21 +6160,9 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
     final provider = gateway.providerCatalog.findProvider('kilocode')!;
-    final connectorDropdown = find
-        .byType(DropdownButtonFormField<String>)
-        .at(0);
-    final connectorButton = find.descendant(
-      of: connectorDropdown,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(connectorButton).onChanged!(
-      provider.id,
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, provider.id);
     tester
-        .widget<DropdownButtonFormField<String>>(
-          find.byType(DropdownButtonFormField<String>).at(1),
-        )
+        .widget<DropdownButtonFormField<String>>(authenticationField())
         .onChanged!('oauth');
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -4029,13 +6210,7 @@ void main() {
     expect(gateway.providerCatalog.findProvider('meta')!.supportedAuthTypes, {
       'api_key',
     });
-    final dropdown = find.byType(DropdownButtonFormField<String>).at(0);
-    final button = find.descendant(
-      of: dropdown,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(button).onChanged!('muse-code');
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'muse-code');
     expect(find.text('ChatAdapter 暂不支持此连接器。'), findsNothing);
     await tester.enterText(find.byType(TextField).at(0), 'Muse account');
     await tester.tap(find.text('保存'));
@@ -4140,13 +6315,7 @@ void main() {
       final connector = gateway.providerCatalog.findProvider(connectorId)!;
       expect(connector.displayName, displayName);
       expect(connector.supportedAuthTypes, {'oauth'});
-      final dropdown = find.byType(DropdownButtonFormField<String>).at(0);
-      final button = find.descendant(
-        of: dropdown,
-        matching: find.byType(DropdownButton<String>),
-      );
-      tester.widget<DropdownButton<String>>(button).onChanged!(connectorId);
-      await tester.pumpAndSettle();
+      await selectConnector(tester, connectorId);
       expect(find.text('ChatAdapter 暂不支持此连接器。'), findsNothing);
       await tester.enterText(
         find.byType(TextField).at(0),
@@ -4259,49 +6428,15 @@ void main() {
     final claudeProvider = _testGateway(service).providerCatalog
         .findProvider('claude')!;
     expect(claudeProvider.supportedAuthTypes, contains('setup_token'));
-    final connectorDropdown = find
-        .byType(DropdownButtonFormField<String>)
-        .at(0);
-    await tester.ensureVisible(connectorDropdown);
-    final connectorButton = find.descendant(
-      of: connectorDropdown,
-      matching: find.byType(DropdownButton<String>),
-    );
-    final connectorWidget = tester.widget<DropdownButton<String>>(
-      connectorButton,
-    );
-    expect(
-      connectorWidget.items!.any((item) => item.value == claudeProvider.id),
-      isTrue,
-    );
-    final onConnectorSelected = connectorWidget.onChanged;
-    expect(onConnectorSelected, isNotNull);
-    // The Claude option exists in the interactive menu data, but Flutter's
-    // popup overlay does not expose its offscreen item text to the test finder.
-    // Invoke the same callback that selecting the item dispatches.
-    onConnectorSelected!(claudeProvider.id);
-    await tester.pumpAndSettle();
-    final authDropdown = find.byType(DropdownButtonFormField<String>).at(1);
+    await selectConnector(tester, claudeProvider.id);
+    final authDropdown = authenticationField();
     await tester.ensureVisible(authDropdown);
     final authButton = find.descendant(
       of: authDropdown,
       matching: find.byType(DropdownButton<String>),
     );
     final authWidget = tester.widget<DropdownButton<String>>(authButton);
-    expect(
-      authWidget.items!.singleWhere((item) => item.value == 'oauth').enabled,
-      isFalse,
-    );
-    expect(
-      authWidget.items!
-          .singleWhere((item) => item.value == 'setup_token')
-          .enabled,
-      isFalse,
-    );
-    expect(
-      authWidget.items!.singleWhere((item) => item.value == 'api_key').enabled,
-      isTrue,
-    );
+    expect(authWidget.items!.map((item) => item.value), ['api_key']);
     expect(await service.listAccounts(), isEmpty);
   });
 
@@ -4339,7 +6474,7 @@ void main() {
       find.text('旧版 AI Studio 网页会话连接已停用。请选择 API Key 或受支持的 OAuth 并重新授权。'),
       findsOneWidget,
     );
-    await tester.tap(find.byType(DropdownButtonFormField<String>).at(1));
+    await tester.tap(authenticationField());
     await tester.pumpAndSettle();
     expect(find.text('API Key').last, findsOneWidget);
     expect(find.text('订阅 OAuth').last, findsOneWidget);
@@ -4814,7 +6949,7 @@ void main() {
       await _openFirstManagementDetail(tester);
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(DropdownButtonFormField<String>).at(1));
+      await tester.tap(authenticationField());
       await tester.pumpAndSettle();
       await tester.tap(find.text('订阅 OAuth').last);
       await tester.pumpAndSettle();
@@ -5096,7 +7231,7 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
     await selectConnector(tester, 'bedrock');
-    final authDropdown = find.byType(DropdownButtonFormField<String>).at(1);
+    final authDropdown = authenticationField();
     await tester.ensureVisible(authDropdown);
     await tester.tap(authDropdown);
     await tester.pumpAndSettle();
@@ -5169,7 +7304,7 @@ void main() {
         'Production Bedrock',
       );
       await selectConnector(tester, 'bedrock');
-      final authDropdown = find.byType(DropdownButtonFormField<String>).at(1);
+      final authDropdown = authenticationField();
       await tester.ensureVisible(authDropdown);
       await tester.tap(authDropdown);
       await tester.pumpAndSettle();
@@ -5289,7 +7424,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), 'Vertex OAuth policy');
     await selectConnector(tester, 'vertex');
-    final authDropdown = find.byType(DropdownButtonFormField<String>).at(1);
+    final authDropdown = authenticationField();
     await tester.ensureVisible(authDropdown);
     await tester.tap(authDropdown);
     await tester.pumpAndSettle();
@@ -5360,7 +7495,7 @@ void main() {
       'legacy-vertex-oauth-token',
     );
 
-    final authDropdown = find.byType(DropdownButtonFormField<String>).at(1);
+    final authDropdown = authenticationField();
     await tester.ensureVisible(authDropdown);
     await tester.tap(authDropdown);
     await tester.pumpAndSettle();
@@ -7134,6 +9269,26 @@ class _FunctionalAdapter implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+}
+
+class _DelayedModelDiscoveryService extends LlmAccountConnectorService {
+  final discoveryStarted = Completer<void>();
+  final discoveredModels = Completer<List<LlmUpstreamModel>>();
+
+  _DelayedModelDiscoveryService()
+    : super(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
+      );
+
+  @override
+  Future<List<LlmUpstreamModel>> discoverModels(
+    LlmAccount account, {
+    bool refreshRemote = false,
+  }) {
+    if (!discoveryStarted.isCompleted) discoveryStarted.complete();
+    return discoveredModels.future;
+  }
 }
 
 class _MemoryPreferences implements LlmAccountPreferences {

@@ -48,6 +48,19 @@ Widget _boundedAuthorizationDialogContent(BuildContext context, Widget child) =>
       ),
     );
 
+String _accountModelEditorLine(
+  AiGatewayUpstreamModel model, {
+  bool includeApiProtocolOverride = false,
+}) => [
+  model.upstreamModelId,
+  ...model.capabilities.entries
+      .where((entry) => entry.value is bool)
+      .map((entry) => entry.value == true ? entry.key : '${entry.key}=false'),
+  if (includeApiProtocolOverride &&
+      model.config['apiProtocolOverride'] is String)
+    'apiProtocolOverride=${model.config['apiProtocolOverride']}',
+].join(',');
+
 List<AiGatewayUpstreamModel> _pinnedAuggieModels(String accountId) => [
   for (var index = 0; index < AuggieCliService.pinnedModels.length; index++)
     AiGatewayUpstreamModel(
@@ -1170,6 +1183,19 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
     final name = TextEditingController(text: model.displayName);
     final l10n = AppLocalizations.of(context);
     final declaredProtocols = model.capabilities['supportedApiProtocols'];
+    final accountPresetId = account.endpointConfig['providerPresetId'];
+    final accountPreset =
+        account.connectorType == 'openai-compatibility' &&
+            accountPresetId is String
+        ? findLlmOpenAiProviderPreset(accountPresetId)
+        : null;
+    final isProviderPresetFallback =
+        accountPreset?.fallbackModels.any(
+          (fallback) =>
+              '${accountPreset.modelIdPrefix}${fallback.id}' ==
+              model.upstreamModelId,
+        ) ==
+        true;
     final supportedProtocols = declaredProtocols is Iterable
         ? declaredProtocols.whereType<String>().toList()
         : const <String>[];
@@ -1255,9 +1281,13 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
                       if (protocolChanged) {
                         final override = selectedProtocol.trim();
                         if (override.isEmpty) {
-                          config
-                            ..remove('apiProtocolOverride')
-                            ..remove('apiProtocolOverrideSource');
+                          config..remove('apiProtocolOverride');
+                          if (isProviderPresetFallback) {
+                            config['apiProtocolOverrideSource'] =
+                                'provider-preset-inherit';
+                          } else {
+                            config.remove('apiProtocolOverrideSource');
+                          }
                         } else {
                           config
                             ..['apiProtocolOverride'] = override
@@ -4280,6 +4310,11 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   late String _authType;
   late String _apiProtocol;
   String? _providerPresetId;
+  final Set<String> _generatedPresetFallbackLines = {};
+  final Set<String> _generatedPresetFallbackModelIds = {};
+  final Map<String, String> _inheritedPresetProtocolOverrides = {};
+  final Map<String, String> _savedPresetExplicitProtocolOverrides = {};
+  final Set<String> _removedInheritedPresetProtocolOverrides = {};
   String? _selectedCommandCodeModelId;
   String _commandCodeModelProtocol = '';
   late AiGatewayAccountStatus _status;
@@ -4417,26 +4452,68 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           ? kPinnedKimiCodeModels.join('\n')
           : account?.models
                     .map(
-                      (model) => [
-                        model.upstreamModelId,
-                        ...model.capabilities.entries
-                            .where((entry) => entry.value is bool)
-                            .map(
-                              (entry) => entry.value == true
-                                  ? entry.key
-                                  : '${entry.key}=false',
-                            ),
-                        if ({
-                              'command-code',
-                              'openai-compatibility',
-                            }.contains(_connectorType) &&
-                            model.config['apiProtocolOverride'] is String)
-                          'apiProtocolOverride=${model.config['apiProtocolOverride']}',
-                      ].join(','),
+                      (model) => _accountModelEditorLine(
+                        model,
+                        includeApiProtocolOverride: {
+                          'command-code',
+                          'openai-compatibility',
+                        }.contains(_connectorType),
+                      ),
                     )
                     .join('\n') ??
                 '',
     );
+    final savedPreset = findLlmOpenAiProviderPreset(_providerPresetId);
+    for (final model in account?.models ?? const <AiGatewayUpstreamModel>[]) {
+      final savedOverride = model.config['apiProtocolOverride'];
+      final fallback = savedPreset?.fallbackModels
+          .where(
+            (item) =>
+                '${savedPreset.modelIdPrefix}${item.id}' ==
+                model.upstreamModelId,
+          )
+          .firstOrNull;
+      if (savedOverride is String &&
+          _models.text.split('\n').any((line) {
+            final parts = line.split(',').map((part) => part.trim());
+            return parts.firstOrNull == model.upstreamModelId &&
+                parts.contains('apiProtocolOverride=$savedOverride');
+          })) {
+        if (model.config['apiProtocolOverrideSource'] ==
+            'provider-preset-default') {
+          _inheritedPresetProtocolOverrides[model.upstreamModelId] =
+              savedOverride;
+        } else if (fallback != null) {
+          _savedPresetExplicitProtocolOverrides[model.upstreamModelId] =
+              savedOverride;
+        }
+      }
+      final overrideSource = model.config['apiProtocolOverrideSource'];
+      final configuredOverride = model.config['apiProtocolOverride'];
+      if (fallback == null ||
+          model.config['catalogSource'] != 'pinned-provider-preset') {
+        continue;
+      }
+      if (model.config['catalogSource'] == 'pinned-provider-preset' &&
+          configuredOverride == fallback.apiProtocolOverride &&
+          configuredOverride is String &&
+          overrideSource == 'provider-preset-default') {
+        _generatedPresetFallbackModelIds.add(model.upstreamModelId);
+      }
+      if (_accountModelEditorLine(model) !=
+              fallback.accountEditorLine(
+                modelIdPrefix: savedPreset!.modelIdPrefix,
+              ) ||
+          configuredOverride != fallback.apiProtocolOverride ||
+          (configuredOverride is String &&
+              overrideSource != 'provider-preset-default')) {
+        continue;
+      }
+      _generatedPresetFallbackLines.add(
+        _accountModelEditorLine(model, includeApiProtocolOverride: true),
+      );
+      _generatedPresetFallbackModelIds.add(model.upstreamModelId);
+    }
     if (_connectorType == 'cloudflare-ai') {
       _models.text = kCloudflareWorkersAiModelIds.join('\n');
       _discoveredModels = [
@@ -4487,12 +4564,17 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final preset = findLlmOpenAiProviderPreset(_providerPresetId);
     if (_models.text.trim().isEmpty &&
         preset?.fallbackModels.isNotEmpty == true) {
-      _models.text = preset!.fallbackModels
+      final fallbackLines = preset!.fallbackModels
           .map(
             (model) =>
                 model.accountEditorLine(modelIdPrefix: preset.modelIdPrefix),
           )
-          .join('\n');
+          .toList();
+      _models.text = fallbackLines.join('\n');
+      _generatedPresetFallbackLines.addAll(fallbackLines);
+      _generatedPresetFallbackModelIds.addAll(
+        fallbackLines.map((line) => line.split(',').first.trim()),
+      );
       _discoveredModels = [
         for (final model in preset.fallbackModels)
           AiGatewayUpstreamModel(
@@ -4519,6 +4601,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   void _selectProviderPreset(String value) {
     final preset = findLlmOpenAiProviderPreset(value.isEmpty ? null : value);
     final previousPreset = findLlmOpenAiProviderPreset(_providerPresetId);
+    final previousFallbackModelLines = Set<String>.of(
+      _generatedPresetFallbackLines,
+    );
+    final previousFallbackModelIds = Set<String>.of(
+      _generatedPresetFallbackModelIds,
+    );
     final authTypeChanged = preset != null && _authType != preset.authType;
     setState(() {
       if (_providerPresetId != preset?.id || authTypeChanged) {
@@ -4526,29 +4614,40 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }
       _providerPresetId = preset?.id;
       _draftChanged = true;
-      final inheritedOverrideModelIds = {
-        for (final model
-            in widget.account?.models ?? const <AiGatewayUpstreamModel>[])
-          if (model.config['apiProtocolOverrideSource'] ==
-              'provider-preset-default')
-            model.upstreamModelId,
-      };
+      final inheritedDefaultOverrides = Map<String, String>.of(
+        _inheritedPresetProtocolOverrides,
+      );
       final normalizedLines = _models.text
           .split('\n')
           .map((line) => line.trim())
           .where((line) => line.isNotEmpty)
           .map((line) {
+            final originalLine = line.trim();
             final parts = line.split(',');
-            if (inheritedOverrideModelIds.contains(parts.first.trim())) {
-              parts.removeWhere(
-                (part) => part.trim().startsWith('apiProtocolOverride='),
-              );
+            final inheritedDefaultOverride =
+                inheritedDefaultOverrides[parts.first.trim()];
+            if (inheritedDefaultOverride != null &&
+                preset?.id != previousPreset?.id) {
+              parts.removeWhere((part) {
+                final trimmed = part.trim();
+                return trimmed ==
+                    'apiProtocolOverride=$inheritedDefaultOverride';
+              });
             }
-            return parts.join(',');
+            final normalizedLine = parts.join(',');
+            if (previousFallbackModelLines.contains(originalLine)) {
+              previousFallbackModelLines.add(normalizedLine);
+            }
+            return normalizedLine;
           })
           .toList();
       if (preset == null) {
-        _models.text = normalizedLines.join('\n');
+        _models.text = normalizedLines
+            .where((line) => !previousFallbackModelLines.contains(line))
+            .join('\n');
+        _refreshInheritedPresetProtocolOverridesFromDraft();
+        _generatedPresetFallbackLines.clear();
+        _generatedPresetFallbackModelIds.clear();
         _discoveredModels = const [];
         return;
       }
@@ -4560,16 +4659,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         _selectedCommandCodeModelId =
             '${preset.modelIdPrefix}${preset.fallbackModels.first.id}';
       }
-      final previousFallbackModelIds = {
-        for (final model in previousPreset?.fallbackModels ?? const [])
-          '${previousPreset!.modelIdPrefix}${model.id}',
-      };
       final currentLines = normalizedLines
-          .where(
-            (line) => !previousFallbackModelIds.contains(
-              line.split(',').first.trim(),
-            ),
-          )
+          .where((line) => !previousFallbackModelLines.contains(line))
           .toList();
       final currentModelIds = {
         for (final line in currentLines) line.split(',').first.trim(),
@@ -4584,9 +4675,31 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 model.accountEditorLine(modelIdPrefix: preset.modelIdPrefix),
           )
           .toList();
-      if (_models.text.trim().isEmpty || previousPreset != null) {
-        _models.text = [...currentLines, ...newFallbackLines].join('\n');
+      for (final line in newFallbackLines) {
+        _savedPresetExplicitProtocolOverrides.remove(
+          line.split(',').first.trim(),
+        );
       }
+      _removedInheritedPresetProtocolOverrides.removeAll(
+        newFallbackLines.map((line) => line.split(',').first.trim()),
+      );
+      _models.text = [...currentLines, ...newFallbackLines].join('\n');
+      _refreshInheritedPresetProtocolOverridesFromDraft();
+      _generatedPresetFallbackLines
+        ..clear()
+        ..addAll(newFallbackLines);
+      _generatedPresetFallbackModelIds
+        ..clear()
+        ..addAll(newFallbackLines.map((line) => line.split(',').first.trim()))
+        ..addAll(
+          preset.id == previousPreset?.id
+              ? previousFallbackModelIds.where(
+                  (modelId) => currentLines.any(
+                    (line) => line.split(',').first.trim() == modelId,
+                  ),
+                )
+              : const <String>{},
+        );
       _discoveredModels = [
         for (final model in preset.fallbackModels)
           AiGatewayUpstreamModel(
@@ -4607,7 +4720,78 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
             },
           ),
       ];
+      _commandCodeModelProtocol = _selectedCommandCodeModelId == null
+          ? ''
+          : _commandCodeModelProtocolFor(_selectedCommandCodeModelId!);
     });
+  }
+
+  void _refreshInheritedPresetProtocolOverridesFromDraft({
+    bool recordUserEdits = false,
+  }) {
+    final currentLines = _models.text
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toSet();
+    _generatedPresetFallbackLines.removeWhere(
+      (line) => !currentLines.contains(line),
+    );
+    final linesByModelId = <String, List<String>>{};
+    for (final line in _models.text.split('\n')) {
+      final parts = line.split(',').map((part) => part.trim()).toList();
+      if (parts.isNotEmpty && parts.first.isNotEmpty) {
+        linesByModelId[parts.first] = parts;
+      }
+    }
+    _generatedPresetFallbackModelIds.removeWhere(
+      (modelId) => !linesByModelId.containsKey(modelId),
+    );
+    _inheritedPresetProtocolOverrides.removeWhere((modelId, protocol) {
+      final parts = linesByModelId[modelId];
+      final wasRemoved =
+          parts == null || !parts.contains('apiProtocolOverride=$protocol');
+      if (recordUserEdits && wasRemoved) {
+        _removedInheritedPresetProtocolOverrides.add(modelId);
+      }
+      return wasRemoved;
+    });
+    if (recordUserEdits) {
+      for (final modelId in _generatedPresetFallbackModelIds) {
+        final override = linesByModelId[modelId]
+            ?.where((part) => part.startsWith('apiProtocolOverride='))
+            .map((part) => part.substring('apiProtocolOverride='.length))
+            .firstOrNull;
+        if (override != null) {
+          _savedPresetExplicitProtocolOverrides.putIfAbsent(
+            modelId,
+            () => override,
+          );
+        }
+      }
+      for (final entry in _savedPresetExplicitProtocolOverrides.entries) {
+        final parts = linesByModelId[entry.key];
+        if (parts == null ||
+            !parts.contains('apiProtocolOverride=${entry.value}')) {
+          _removedInheritedPresetProtocolOverrides.add(entry.key);
+        }
+      }
+    }
+  }
+
+  void _applyAuthTypeSelection(String value) {
+    if (value != _authType) _credential.clear();
+    _authType = value;
+    if (value == 'none' ||
+        value == 'relay' ||
+        value == 'aws_credential_chain') {
+      _credential.clear();
+    }
+    if (_connectorType == 'kilocode') {
+      _models.text = value == 'none'
+          ? kKiloCodeAnonymousFreeModelIds.join('\n')
+          : kPinnedKiloCodeModels.join('\n');
+    }
   }
 
   @override
@@ -4686,19 +4870,51 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   }
 
   void _selectCommandCodeModel(String modelId) {
+    final override = _commandCodeModelProtocolFor(modelId);
+    setState(() {
+      _selectedCommandCodeModelId = modelId;
+      _commandCodeModelProtocol = override;
+    });
+  }
+
+  String _commandCodeModelProtocolFor(String modelId) {
     final model = _commandCodeModels
         .where((item) => item.upstreamModelId == modelId)
         .firstOrNull;
-    final override = model?.config['apiProtocolOverride'];
-    setState(() {
-      _selectedCommandCodeModelId = modelId;
-      _commandCodeModelProtocol = override is String ? override : '';
-    });
+    final line = _models.text
+        .split('\n')
+        .map((item) => item.split(',').map((part) => part.trim()).toList())
+        .where((parts) => parts.firstOrNull == modelId)
+        .firstOrNull;
+    final draftOverride = line
+        ?.where((part) => part.startsWith('apiProtocolOverride='))
+        .map((part) => part.substring('apiProtocolOverride='.length))
+        .firstOrNull;
+    final inheritsPresetProtocol =
+        _removedInheritedPresetProtocolOverrides.contains(modelId) ||
+        model?.config['apiProtocolOverrideSource'] == 'provider-preset-inherit';
+    final hasTrackedPresetDefault =
+        _generatedPresetFallbackModelIds.contains(modelId) ||
+        _inheritedPresetProtocolOverrides.containsKey(modelId);
+    final override =
+        draftOverride ??
+        (inheritsPresetProtocol || !hasTrackedPresetDefault
+            ? null
+            : model?.config['apiProtocolOverride']);
+    return override is String ? override : '';
   }
 
   void _setCommandCodeModelProtocol(String protocol) {
     final modelId = _selectedCommandCodeModelId;
     if (modelId == null) return;
+    if (protocol.isEmpty &&
+        _generatedPresetFallbackModelIds.contains(modelId)) {
+      _removedInheritedPresetProtocolOverrides.add(modelId);
+      _generatedPresetFallbackModelIds.remove(modelId);
+      _generatedPresetFallbackLines.removeWhere(
+        (line) => line.split(',').first.trim() == modelId,
+      );
+    }
     final lines = _models.text.split('\n');
     for (var index = 0; index < lines.length; index++) {
       final parts = lines[index].split(',').map((part) => part.trim()).toList();
@@ -4711,6 +4927,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       break;
     }
     _models.text = lines.join('\n');
+    _refreshInheritedPresetProtocolOverridesFromDraft(recordUserEdits: true);
     setState(() {
       _commandCodeModelProtocol = protocol;
       _draftChanged = true;
@@ -4719,41 +4936,78 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
 
   void _handleConnectorSelection(String? value) {
     if (value == null) return;
+    var connectorId = value;
+    if (connectorId.startsWith('custom-openai-endpoint')) {
+      final route = connectorId.split('|');
+      final authType = route.length > 1 ? route[1] : null;
+      _handleConnectorSelection(
+        authType == null
+            ? 'openai-compatibility'
+            : 'openai-compatibility|$authType',
+      );
+      _selectProviderPreset('');
+      return;
+    }
+    const presetPrefix = 'provider-preset:';
+    if (connectorId.startsWith(presetPrefix)) {
+      final presetId = connectorId.substring(presetPrefix.length);
+      if (findLlmOpenAiProviderPreset(presetId) == null) return;
+      _handleConnectorSelection('openai-compatibility');
+      _selectProviderPreset(presetId);
+      return;
+    }
+    String? selectedAuthType;
+    if (connectorId.contains('|')) {
+      final route = connectorId.split('|');
+      connectorId = route.first;
+      selectedAuthType = route.length > 1 ? route[1] : null;
+    }
+    final previousApiProtocol = _apiProtocol;
     setState(() {
       _draftChanged = true;
       final previousConnectorType = _connectorType;
-      final connectorChanged = previousConnectorType != value;
-      _connectorType = value;
+      final connectorChanged = previousConnectorType != connectorId;
+      _connectorType = connectorId;
+      if (selectedAuthType != null) {
+        _applyAuthTypeSelection(selectedAuthType);
+      }
       if (connectorChanged) {
         _credential.clear();
         _models.clear();
+        _generatedPresetFallbackLines.clear();
+        _generatedPresetFallbackModelIds.clear();
+        _inheritedPresetProtocolOverrides.clear();
+        _savedPresetExplicitProtocolOverrides.clear();
+        _removedInheritedPresetProtocolOverrides.clear();
       }
-      if (value != 'openai-compatibility') {
+      if (connectorId != 'openai-compatibility') {
         _providerPresetId = null;
       }
-      if ((value == 'azure-ai' || value == 'azure-openai') &&
-          previousConnectorType != value) {
+      if ((connectorId == 'azure-ai' || connectorId == 'azure-openai') &&
+          previousConnectorType != connectorId) {
         _azureDeployment.clear();
         _azureApiVersion.text = AzureOpenAiEndpoint.defaultApiVersion;
         _models.clear();
       }
-      _apiProtocol = builtinDefaultApiProtocolForConnector(value);
-      if (value == 'uncloseai') {
-        _authType = 'none';
+      _apiProtocol = selectedAuthType != null && !connectorChanged
+          ? previousApiProtocol
+          : builtinDefaultApiProtocolForConnector(connectorId);
+      if (connectorId == 'uncloseai') {
+        if (selectedAuthType == null) _authType = 'none';
         _endpoint.text = 'https://hermes.ai.unturf.com/v1';
       }
-      if (value == 'trae') {
+      if (connectorId == 'trae') {
         if (connectorChanged) _models.clear();
         _endpoint.clear();
         _discoveredModels = const [];
       }
-      if (value == 'command-code' && connectorChanged) {
+      if (connectorId == 'command-code' && connectorChanged) {
         _models.clear();
         _selectedCommandCodeModelId = null;
         _commandCodeModelProtocol = '';
         _discoveredModels = const [];
       }
-      if (value == 'auggie') {
+      if (connectorId == 'auggie') {
         _authType = 'none';
         _endpoint.clear();
         if (connectorChanged) {
@@ -4762,7 +5016,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
               .join('\n');
         }
         _discoveredModels = _pinnedAuggieModels(widget.account?.id ?? 'new');
-      } else if (value == 'codex-app-server') {
+      } else if (connectorId == 'codex-app-server') {
         _authType = 'none';
         _endpoint.clear();
         _apiProtocol = 'openai.responses';
@@ -4770,15 +5024,15 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         _discoveredModels = _pinnedCodexAppServerModels(
           widget.account?.id ?? 'new',
         );
-      } else if (value == 'zcode-cli') {
+      } else if (connectorId == 'zcode-cli') {
         _authType = 'none';
         _endpoint.clear();
         _apiProtocol = 'openai.chat_completions';
         if (connectorChanged) _models.text = zcodePinnedModelIds.join('\n');
         _discoveredModels = _pinnedZcodeModels(widget.account?.id ?? 'new');
-      } else if (value == 'devin-cli-agentic' && connectorChanged) {
+      } else if (connectorId == 'devin-cli-agentic' && connectorChanged) {
         _models.text = kPinnedDevinCliModels.join('\n');
-      } else if (value == 'cloudflare-ai' && connectorChanged) {
+      } else if (connectorId == 'cloudflare-ai' && connectorChanged) {
         _models.text = kCloudflareWorkersAiModelIds.join('\n');
         _discoveredModels = [
           for (final model in cloudflareWorkersAiModelCatalog(
@@ -4792,17 +5046,17 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
               config: model.config,
             ),
         ];
-      } else if (value == 'qoder' && connectorChanged) {
+      } else if (connectorId == 'qoder' && connectorChanged) {
         _models.text = kPinnedQoderModels.join('\n');
-      } else if (value == 'kimi-coding' && connectorChanged) {
+      } else if (connectorId == 'kimi-coding' && connectorChanged) {
         _models.text = kPinnedKimiCodeModels.join('\n');
-      } else if (value == 'kilocode' && connectorChanged) {
+      } else if (connectorId == 'kilocode' && connectorChanged) {
         _models.text = _authType == 'none'
             ? kKiloCodeAnonymousFreeModelIds.join('\n')
             : kPinnedKiloCodeModels.join('\n');
-      } else if (value == 'cline' && connectorChanged) {
+      } else if (connectorId == 'cline' && connectorChanged) {
         _models.text = kPinnedClineModels.join('\n');
-      } else if (value == 'clinepass' && connectorChanged) {
+      } else if (connectorId == 'clinepass' && connectorChanged) {
         _models.text = kPinnedClinePassModels.join('\n');
       } else if (connectorChanged &&
           (previousConnectorType == 'kimi-coding' ||
@@ -4812,25 +5066,27 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       } else if (connectorChanged && previousConnectorType == 'kilocode') {
         _models.clear();
       }
-      if (value == 'bedrock' && previousConnectorType != 'bedrock') {
+      if (connectorId == 'bedrock' && previousConnectorType != 'bedrock') {
         _region.text = 'us-east-1';
-        _authType = 'aws_credentials';
-      } else if (value == 'vertex' && previousConnectorType != 'vertex') {
+        if (selectedAuthType == null) _authType = 'aws_credentials';
+      } else if (connectorId == 'vertex' && previousConnectorType != 'vertex') {
         _region.text = 'us-central1';
-      } else if (value == 'qwen-cloud' &&
+      } else if (connectorId == 'qwen-cloud' &&
           previousConnectorType != 'qwen-cloud') {
         _region.text = 'ap-southeast-1';
-      } else if (value != 'qwen-cloud' &&
+      } else if (connectorId != 'qwen-cloud' &&
           previousConnectorType == 'qwen-cloud') {
         _region.clear();
       }
       final available =
           widget.providerCatalog
-              .findProvider(value)!
+              .findProvider(connectorId)!
               .supportedAuthTypes
               .toList()
             ..sort();
-      if (value == 'gitlab-duo' && previousConnectorType != value) {
+      if (selectedAuthType == null &&
+          connectorId == 'gitlab-duo' &&
+          previousConnectorType != connectorId) {
         _authType = 'pat';
       } else if (!available.contains(_authType)) {
         _authType = available.first;
@@ -4866,8 +5122,21 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         final nameOrder = _comparePickerText(a.displayName, b.displayName);
         return nameOrder != 0 ? nameOrder : a.id.compareTo(b.id);
       });
+    final providerPresets = llmOpenAiProviderPresets.toList()
+      ..sort((a, b) {
+        final nameOrder = _comparePickerText(a.displayName, b.displayName);
+        return nameOrder != 0 ? nameOrder : a.id.compareTo(b.id);
+      });
     final connector = widget.providerCatalog.findProvider(_connectorType)!;
     final authTypes = connector.supportedAuthTypes.toList();
+    if (widget.account == null) {
+      authTypes.removeWhere(
+        (type) =>
+            connector.authTypeLimitations.containsKey(type) ||
+            (_connectorType == 'claude' && type == 'setup_token') ||
+            (_connectorType == 'codex' && type == 'api_key'),
+      );
+    }
     if (widget.account?.connectorType == _connectorType &&
         widget.account?.authType == 'oauth' &&
         !authTypes.contains('oauth')) {
@@ -4924,55 +5193,49 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
-                    child: DropdownButtonFormField<String>(
-                      isExpanded: true,
-                      menuMaxHeight: 420,
-                      initialValue: _connectorType,
-                      decoration: InputDecoration(
-                        labelText:
-                            AppLocalizations.of(context)?.llmConnectorLabel ??
-                            '连接器',
-                      ),
-                      items: [
-                        for (final item in connectors)
-                          DropdownMenuItem(
-                            value: item.id,
-                            child: Row(
-                              children: [
-                                _ConnectorBrandIcon(
-                                  providerId: item.id,
-                                  size: 22,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: ConstrainedText(
-                                    item.displayName,
-                                    maxLines: 1,
-                                  ),
-                                ),
-                              ],
-                            ),
+                    child: Semantics(
+                      button: true,
+                      child: InkWell(
+                        key: const ValueKey('llm_connector_picker_open'),
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => showDialog<void>(
+                          context: context,
+                          builder: (_) => _ConnectorPickerDialog(
+                            providers: connectors,
+                            selectedId: _connectorType,
+                            allowUnavailableAuth: widget.account != null,
+                            onChanged: _handleConnectorSelection,
                           ),
-                      ],
-                      onChanged: _handleConnectorSelection,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    key: const ValueKey('llm_connector_picker_open'),
-                    tooltip:
-                        AppLocalizations.of(context)
-                            ?.providerSetupSearchProviders ??
-                        'Search providers',
-                    onPressed: () => showDialog<void>(
-                      context: context,
-                      builder: (_) => _ConnectorPickerDialog(
-                        providers: connectors,
-                        selectedId: _connectorType,
-                        onChanged: _handleConnectorSelection,
+                        ),
+                        child: InputDecorator(
+                          decoration: InputDecoration(
+                            labelText:
+                                AppLocalizations.of(context)
+                                    ?.llmConnectorLabel ??
+                                '连接器',
+                          ),
+                          child: Row(
+                            children: [
+                              _ConnectorBrandIcon(
+                                providerId: _connectorType,
+                                size: 22,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: ConstrainedText(
+                                  widget.providerCatalog
+                                          .findProvider(_connectorType)
+                                          ?.displayName ??
+                                      _connectorType,
+                                  maxLines: 1,
+                                ),
+                              ),
+                              const Icon(Icons.search, size: 20),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                    icon: const Icon(Icons.search),
                   ),
                 ],
               ),
@@ -4996,7 +5259,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                             '自定义 OpenAI 兼容端点',
                       ),
                     ),
-                    for (final preset in llmOpenAiProviderPresets)
+                    for (final preset in providerPresets)
                       DropdownMenuItem(
                         value: preset.id,
                         child: ConstrainedText(preset.displayName, maxLines: 1),
@@ -5077,18 +5340,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   if (value == null) return;
                   setState(() {
                     _draftChanged = true;
-                    if (value != _authType) _credential.clear();
-                    _authType = value;
-                    if (value == 'none' ||
-                        value == 'relay' ||
-                        value == 'aws_credential_chain') {
-                      _credential.clear();
-                    }
-                    if (_connectorType == 'kilocode') {
-                      _models.text = value == 'none'
-                          ? kKiloCodeAnonymousFreeModelIds.join('\n')
-                          : kPinnedKiloCodeModels.join('\n');
-                    }
+                    _applyAuthTypeSelection(value);
                   });
                 },
               ),
@@ -5833,7 +6085,20 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                           _connectorType == 'clinepass' ||
                           _connectorType == 'trae'
                       ? null
-                      : (_) => setState(() => _draftChanged = true),
+                      : (_) {
+                          _refreshInheritedPresetProtocolOverridesFromDraft(
+                            recordUserEdits: true,
+                          );
+                          setState(() {
+                            _commandCodeModelProtocol =
+                                _selectedCommandCodeModelId == null
+                                ? ''
+                                : _commandCodeModelProtocolFor(
+                                    _selectedCommandCodeModelId!,
+                                  );
+                            _draftChanged = true;
+                          });
+                        },
                 ),
               Align(
                 alignment: Alignment.centerRight,
@@ -5929,7 +6194,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         widget.account!,
         refreshRemote: true,
       );
-      if (!mounted) return;
+      if (!mounted || _draftChanged) return;
       setState(() {
         _discoveredModels = models;
         if (!models.any(
@@ -5960,6 +6225,59 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
               ].join(','),
             )
             .join('\n');
+        _refreshInheritedPresetProtocolOverridesFromDraft();
+        for (final model in models) {
+          final override = model.config['apiProtocolOverride'];
+          if (model.config['apiProtocolOverrideSource'] ==
+                  'provider-preset-default' &&
+              override is String) {
+            _inheritedPresetProtocolOverrides[model.upstreamModelId] = override;
+          }
+        }
+        final preset = findLlmOpenAiProviderPreset(_providerPresetId);
+        _generatedPresetFallbackLines.clear();
+        _generatedPresetFallbackModelIds.clear();
+        if (preset != null) {
+          for (final model in models) {
+            if (model.config['catalogSource'] != 'pinned-provider-preset') {
+              continue;
+            }
+            final fallback = preset.fallbackModels
+                .where(
+                  (item) =>
+                      '${preset.modelIdPrefix}${item.id}' ==
+                      model.upstreamModelId,
+                )
+                .firstOrNull;
+            if (fallback == null) continue;
+            final override = model.config['apiProtocolOverride'];
+            if (override != fallback.apiProtocolOverride ||
+                (override is String &&
+                    model.config['apiProtocolOverrideSource'] !=
+                        'provider-preset-default')) {
+              continue;
+            }
+            final line = _accountModelEditorLine(
+              model,
+              includeApiProtocolOverride: true,
+            );
+            final lineWithoutOverride = line
+                .split(',')
+                .where((part) => !part.startsWith('apiProtocolOverride='))
+                .join(',');
+            if (lineWithoutOverride !=
+                fallback.accountEditorLine(
+                  modelIdPrefix: preset.modelIdPrefix,
+                )) {
+              continue;
+            }
+            _generatedPresetFallbackModelIds.add(model.upstreamModelId);
+            _generatedPresetFallbackLines.add(line);
+          }
+        }
+        _commandCodeModelProtocol = _selectedCommandCodeModelId == null
+            ? ''
+            : _commandCodeModelProtocolFor(_selectedCommandCodeModelId!);
         _draftChanged = true;
         _error = null;
       });
@@ -6253,6 +6571,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       _models.text = azureDeploymentId;
     }
     final selectedModelPreset = findLlmOpenAiProviderPreset(_providerPresetId);
+    final previousPresetId = widget.account?.endpointConfig['providerPresetId'];
+    final previousPreset = findLlmOpenAiProviderPreset(
+      previousPresetId is String ? previousPresetId : null,
+    );
     final existingModelsByUpstream = <String, List<AiGatewayUpstreamModel>>{};
     for (final model in previousModels) {
       existingModelsByUpstream
@@ -6315,9 +6637,14 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       final parts = modelLines[index];
       final upstreamId = parts.first;
       var existing = existingByLine[index];
+      final generatedPresetFallbackLine = _generatedPresetFallbackLines
+          .contains(parts.join(','));
+      final generatedPresetFallback =
+          generatedPresetFallbackLine ||
+          _generatedPresetFallbackModelIds.contains(upstreamId);
       final refreshPresetModel =
           selectedModelPreset != null &&
-          providerPresetIdentityChanged &&
+          generatedPresetFallbackLine &&
           selectedModelPreset.fallbackModels.any(
             (model) =>
                 '${selectedModelPreset.modelIdPrefix}${model.id}' == upstreamId,
@@ -6438,6 +6765,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       final modelConfig = Map<String, dynamic>.from(
         existing?.config ?? const {},
       );
+      if (!generatedPresetFallback &&
+          modelConfig['catalogSource'] == 'pinned-provider-preset') {
+        modelConfig.remove('catalogSource');
+      }
       if (refreshedPresetModel != null) {
         final retainedApiProtocolOverride = modelConfig['apiProtocolOverride'];
         final retainedOverrideSource = modelConfig['apiProtocolOverrideSource'];
@@ -6446,7 +6777,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           ..remove('apiProtocolOverride')
           ..remove('apiProtocolOverrideSource');
         modelConfig.addAll(refreshedPresetModel.config);
-        if (retainedApiProtocolOverride != null &&
+        if (apiProtocolOverride != null &&
+            retainedApiProtocolOverride != null &&
             retainedOverrideSource != 'provider-preset-default') {
           modelConfig
             ..['apiProtocolOverride'] = retainedApiProtocolOverride
@@ -6470,14 +6802,34 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }
       if ({'command-code', 'openai-compatibility'}.contains(_connectorType)) {
         modelConfig.remove('apiProtocolOverride');
-        final selectedPresetDefaultOverride =
-            refreshedPresetModel?.config['apiProtocolOverride'];
+        final inheritedOverrideWasRemoved =
+            _removedInheritedPresetProtocolOverrides.contains(upstreamId);
+        final selectedPresetDefaultOverride = inheritedOverrideWasRemoved
+            ? null
+            : refreshedPresetModel?.config['apiProtocolOverride'] ??
+                  (generatedPresetFallback
+                      ? selectedModelPreset?.fallbackModels
+                            .where(
+                              (model) =>
+                                  '${selectedModelPreset.modelIdPrefix}${model.id}' ==
+                                  upstreamId,
+                            )
+                            .firstOrNull
+                            ?.apiProtocolOverride
+                      : null) ??
+                  _inheritedPresetProtocolOverrides[upstreamId];
         final existingOverride = existing?.config['apiProtocolOverride'];
         final existingOverrideSource =
             existing?.config['apiProtocolOverrideSource'];
         final retainedExplicitOverride =
             existingOverride is String &&
+            apiProtocolOverride == existingOverride &&
             existingOverrideSource != 'provider-preset-default';
+        final retainedGeneratedDefaultOverride =
+            _inheritedPresetProtocolOverrides[upstreamId] ==
+                apiProtocolOverride &&
+            apiProtocolOverride != null &&
+            !inheritedOverrideWasRemoved;
         final effectiveOverride =
             apiProtocolOverride ??
             (retainedExplicitOverride
@@ -6492,6 +6844,22 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
               selectedPresetDefaultOverride is String) {
             modelConfig['apiProtocolOverrideSource'] =
                 'provider-preset-default';
+          } else if (retainedGeneratedDefaultOverride) {
+            modelConfig['apiProtocolOverrideSource'] =
+                'provider-preset-default';
+          } else {
+            modelConfig.remove('apiProtocolOverrideSource');
+          }
+        }
+        if (inheritedOverrideWasRemoved) {
+          modelConfig..remove('catalogSource');
+          if (apiProtocolOverride == null) {
+            if (selectedModelPreset != null) {
+              modelConfig['apiProtocolOverrideSource'] =
+                  'provider-preset-inherit';
+            } else {
+              modelConfig.remove('apiProtocolOverrideSource');
+            }
           } else {
             modelConfig.remove('apiProtocolOverrideSource');
           }
@@ -6707,10 +7075,6 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final selectedPreset = _connectorType == 'openai-compatibility'
         ? findLlmOpenAiProviderPreset(_providerPresetId)
         : null;
-    final previousPresetId = widget.account?.endpointConfig['providerPresetId'];
-    final previousPreset = findLlmOpenAiProviderPreset(
-      previousPresetId is String ? previousPresetId : null,
-    );
     if (selectedPreset != null) {
       final appliedPresetConfig = selectedPreset.applyToEndpointConfig(
         endpointConfig,
@@ -7822,11 +8186,13 @@ List<String> _policyWindowLimitRows(
 class _ConnectorPickerDialog extends StatefulWidget {
   final List<AiGatewayProviderDefinition> providers;
   final String selectedId;
+  final bool allowUnavailableAuth;
   final ValueChanged<String?> onChanged;
 
   const _ConnectorPickerDialog({
     required this.providers,
     required this.selectedId,
+    this.allowUnavailableAuth = false,
     required this.onChanged,
   });
 
@@ -7836,6 +8202,22 @@ class _ConnectorPickerDialog extends StatefulWidget {
 
 class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
   final TextEditingController _search = TextEditingController();
+  String? _selectedVendor;
+
+  static const _searchAliases = <String, String>{
+    'codex': 'chatgpt subscription plan',
+    'codex-app-server': 'chatgpt subscription plan local app server',
+    'openai-api': 'gpt api platform developer api key',
+    'openai-compatibility': 'custom endpoint openai compatible api',
+    'claude': 'claude code',
+    'kimi-coding': 'kimi code subscription cli',
+    'moonshot': 'kimi api',
+    'deepseek': 'deep seek',
+    'qwen-cloud-token-plan': 'qwen subscription token plan',
+    'grok-cli': 'grok subscription',
+    'gemini': 'google ai studio api',
+    'ollama': 'local model self hosted',
+  };
 
   @override
   void dispose() {
@@ -7847,16 +8229,37 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final query = _search.text.trim().toLowerCase();
+    final servicePresets = llmOpenAiProviderPresets.where((preset) {
+      final searchText =
+          '${preset.displayName} ${preset.id} ${preset.baseUrl} ${preset.modelsUrl ?? ''}'
+              .toLowerCase();
+      return query.isNotEmpty && searchText.contains(query);
+    }).toList()..sort((a, b) => _comparePickerText(a.displayName, b.displayName));
     final matches =
         widget.providers.where((provider) {
           final vendor = _connectorVendor(provider.id, provider.displayName);
-          final authLabels = provider.supportedAuthTypes
-              .map((type) => _connectorAuthLabel(type, l10n: l10n))
+          final visibleAuthTypes = provider.supportedAuthTypes
+              .where(
+                (type) =>
+                    widget.allowUnavailableAuth ||
+                    (!provider.authTypeLimitations.containsKey(type) &&
+                        !(provider.id == 'claude' && type == 'setup_token') &&
+                        !(provider.id == 'codex' && type == 'api_key')),
+              )
+              .toList();
+          final authLabels = visibleAuthTypes
+              .map(
+                (type) => [
+                  _connectorAuthLabel(type, l10n: l10n),
+                  _authLabel(type, connectorType: provider.id, l10n: l10n),
+                ].join(' '),
+              )
               .join(' ');
           final haystack =
-              '${provider.displayName} ${provider.id} $vendor ${provider.supportedAuthTypes.join(' ')} $authLabels'
+              '${provider.displayName} ${provider.id} $vendor ${_searchAliases[provider.id] ?? ''} ${visibleAuthTypes.join(' ')} $authLabels'
                   .toLowerCase();
-          return query.isEmpty || haystack.contains(query);
+          return visibleAuthTypes.isNotEmpty &&
+              (query.isEmpty || haystack.contains(query));
         }).toList()..sort((a, b) {
           final nameOrder = _comparePickerText(a.displayName, b.displayName);
           return nameOrder != 0 ? nameOrder : a.id.compareTo(b.id);
@@ -7872,6 +8275,29 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
     }
     final vendorGroups = grouped.entries.toList()
       ..sort((a, b) => _comparePickerText(a.key, b.key));
+    final custom = query.isEmpty
+        ? matches.where((provider) => provider.id == 'openai-compatibility')
+        : const <AiGatewayProviderDefinition>[];
+    final visibleGroups = query.isNotEmpty
+        ? const <MapEntry<String, List<AiGatewayProviderDefinition>>>[]
+        : vendorGroups
+              .map(
+                (entry) => MapEntry(
+                  entry.key,
+                  entry.value
+                      .where(
+                        (provider) => provider.id != 'openai-compatibility',
+                      )
+                      .toList(growable: false),
+                ),
+              )
+              .where((entry) => entry.value.isNotEmpty)
+              .toList(growable: false);
+    final selectedGroup = _selectedVendor == null
+        ? null
+        : visibleGroups
+              .where((entry) => entry.key == _selectedVendor)
+              .firstOrNull;
     final width = math.min(680.0, MediaQuery.sizeOf(context).width - 32);
     final height = math.min(680.0, MediaQuery.sizeOf(context).height - 32);
     return Dialog(
@@ -7898,8 +8324,8 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
                         const SizedBox(height: 3),
                         Text(
                           l10n?.localeName.startsWith('en') == true
-                              ? '${widget.providers.length} connectors'
-                              : '${widget.providers.length} ${l10n?.llmConnectorLabel ?? 'connectors'}',
+                              ? '${matches.length + servicePresets.length} options'
+                              : '${matches.length + servicePresets.length} ${l10n?.llmConnectorLabel ?? 'connectors'}',
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
                                 color: Theme.of(context)
@@ -7925,7 +8351,7 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
                 key: const ValueKey('llm_connector_picker_search'),
                 controller: _search,
                 autofocus: true,
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) => setState(() => _selectedVendor = null),
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search),
                   hintText:
@@ -7938,7 +8364,7 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
                               .clearButtonTooltip,
                           onPressed: () {
                             _search.clear();
-                            setState(() {});
+                            setState(() => _selectedVendor = null);
                           },
                           icon: const Icon(Icons.clear),
                         ),
@@ -7946,7 +8372,7 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
               ),
             ),
             Expanded(
-              child: matches.isEmpty
+              child: matches.isEmpty && servicePresets.isEmpty
                   ? Center(
                       child: Text(
                         l10n?.providerSetupNoProviders ??
@@ -7956,10 +8382,59 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                       children: [
-                        for (final entry in vendorGroups) ...[
-                          _ConnectorPickerSectionTitle(title: entry.key),
-                          _connectorGrid(context, entry.value),
+                        if (custom.isNotEmpty && selectedGroup == null) ...[
+                          _ConnectorPickerSectionTitle(
+                            title:
+                                l10n?.llmAccountUiCustomOpenAI ??
+                                'Custom endpoint',
+                          ),
+                          _connectorGrid(context, custom.toList()),
                         ],
+                        if (query.isEmpty && selectedGroup == null) ...[
+                          _ConnectorPickerSectionTitle(
+                            title:
+                                'API service presets · ${llmOpenAiProviderPresets.length}',
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                            child: Text(
+                              'Search by vendor or preset name to select a service directly.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                        ] else if (servicePresets.isNotEmpty &&
+                            selectedGroup == null) ...[
+                          const _ConnectorPickerSectionTitle(
+                            title: 'API service presets',
+                          ),
+                          _servicePresetGrid(context, servicePresets),
+                        ],
+                        if (query.isNotEmpty)
+                          _connectorGrid(context, matches)
+                        else if (selectedGroup != null) ...[
+                          TextButton.icon(
+                            key: const ValueKey('llm_connector_picker_back'),
+                            onPressed: () =>
+                                setState(() => _selectedVendor = null),
+                            icon: const Icon(Icons.arrow_back),
+                            label: Text(selectedGroup.key),
+                          ),
+                          _connectorGrid(context, selectedGroup.value),
+                        ] else
+                          for (final entry in visibleGroups) ...[
+                            if (entry.value.length > 1)
+                              _ConnectorCompanyCard(
+                                title: entry.key,
+                                count: entry.value.length,
+                                provider: entry.value.first,
+                                onTap: () =>
+                                    setState(() => _selectedVendor = entry.key),
+                              )
+                            else ...[
+                              _ConnectorPickerSectionTitle(title: entry.key),
+                              _connectorGrid(context, entry.value),
+                            ],
+                          ],
                       ],
                     ),
             ),
@@ -7987,8 +8462,21 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
                 child: _ConnectorChoiceCard(
                   provider: provider,
                   selected: provider.id == widget.selectedId,
+                  allowUnavailableAuth: widget.allowUnavailableAuth,
                   onTap: () {
-                    widget.onChanged(provider.id);
+                    widget.onChanged(
+                      provider.id == 'openai-compatibility'
+                          ? 'custom-openai-endpoint'
+                          : provider.id,
+                    );
+                    Navigator.of(context).pop();
+                  },
+                  onAuthSelected: (authType) {
+                    widget.onChanged(
+                      provider.id == 'openai-compatibility'
+                          ? 'custom-openai-endpoint|$authType'
+                          : '${provider.id}|$authType',
+                    );
                     Navigator.of(context).pop();
                   },
                 ),
@@ -7998,6 +8486,74 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
       },
     );
   }
+
+  Widget _servicePresetGrid(
+    BuildContext context,
+    List<LlmProviderPreset> presets,
+  ) => LayoutBuilder(
+    builder: (context, constraints) {
+      final columns = constraints.maxWidth >= 520 ? 2 : 1;
+      final width = (constraints.maxWidth - (columns - 1) * 8) / columns;
+      return Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final preset in presets)
+            SizedBox(
+              width: width,
+              child: _ServicePresetChoiceCard(
+                preset: preset,
+                onTap: () {
+                  widget.onChanged('provider-preset:${preset.id}');
+                  Navigator.of(context).pop();
+                },
+              ),
+            ),
+        ],
+      );
+    },
+  );
+}
+
+String _connectorGroupKey(String value) =>
+    value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+
+class _ConnectorCompanyCard extends StatelessWidget {
+  final String title;
+  final int count;
+  final AiGatewayProviderDefinition provider;
+  final VoidCallback onTap;
+
+  const _ConnectorCompanyCard({
+    super.key,
+    required this.title,
+    required this.count,
+    required this.provider,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: OutlinedButton(
+      key: ValueKey('llm_connector_company_${_connectorGroupKey(title)}'),
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      ),
+      child: Row(
+        children: [
+          _ConnectorBrandIcon(providerId: provider.id, size: 30),
+          const SizedBox(width: 10),
+          Expanded(child: Text(title)),
+          Text('$count'),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right),
+        ],
+      ),
+    ),
+  );
 }
 
 class _ConnectorPickerSectionTitle extends StatelessWidget {
@@ -8019,19 +8575,34 @@ class _ConnectorPickerSectionTitle extends StatelessWidget {
 class _ConnectorChoiceCard extends StatelessWidget {
   final AiGatewayProviderDefinition provider;
   final bool selected;
+  final bool allowUnavailableAuth;
   final VoidCallback onTap;
+  final ValueChanged<String>? onAuthSelected;
 
   const _ConnectorChoiceCard({
     required this.provider,
     required this.selected,
+    required this.allowUnavailableAuth,
     required this.onTap,
+    this.onAuthSelected,
   });
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
-    final authLabel = provider.supportedAuthTypes
+    final visibleAuthTypes =
+        provider.supportedAuthTypes
+            .where(
+              (type) =>
+                  allowUnavailableAuth ||
+                  (!provider.authTypeLimitations.containsKey(type) &&
+                      !(provider.id == 'claude' && type == 'setup_token') &&
+                      !(provider.id == 'codex' && type == 'api_key')),
+            )
+            .toList()
+          ..sort();
+    final authLabel = visibleAuthTypes
         .map((type) {
           final label = _connectorAuthLabel(type, l10n: l10n);
           return provider.authTypeLimitations.containsKey(type)
@@ -8076,10 +8647,68 @@ class _ConnectorChoiceCard extends StatelessWidget {
             const SizedBox(width: 6),
             Icon(Icons.check, size: 18, color: colors.primary),
           ],
+          if (visibleAuthTypes.length > 1 && onAuthSelected != null) ...[
+            const SizedBox(width: 6),
+            PopupMenuButton<String>(
+              key: ValueKey('llm_connector_routes_${provider.id}'),
+              tooltip: 'Choose authentication route',
+              onSelected: onAuthSelected,
+              itemBuilder: (context) => [
+                for (final type in visibleAuthTypes)
+                  PopupMenuItem(
+                    value: type,
+                    enabled:
+                        type != 'relay' &&
+                        provider.authTypeLimitations[type] == null,
+                    child: Text(
+                      _authLabel(type, connectorType: provider.id, l10n: l10n),
+                    ),
+                  ),
+              ],
+              icon: const Icon(Icons.more_horiz),
+            ),
+          ],
         ],
       ),
     );
   }
+}
+
+class _ServicePresetChoiceCard extends StatelessWidget {
+  final LlmProviderPreset preset;
+  final VoidCallback onTap;
+
+  const _ServicePresetChoiceCard({required this.preset, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton(
+    key: ValueKey('llm_service_preset_${preset.id}'),
+    onPressed: onTap,
+    style: OutlinedButton.styleFrom(
+      alignment: Alignment.centerLeft,
+      padding: const EdgeInsets.all(10),
+    ),
+    child: Row(
+      children: [
+        const _ConnectorBrandIcon(providerId: 'openai-compatibility', size: 30),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ConstrainedText(preset.displayName, maxLines: 1),
+              Text(
+                Uri.tryParse(preset.baseUrl)?.host ?? preset.id,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _ConnectorBrandIcon extends StatelessWidget {
@@ -8239,6 +8868,14 @@ String _connectorVendor(String id, String displayName) {
     'workbuddy': 'Tencent',
     'trae': 'ByteDance',
     'doubao': 'ByteDance',
+    'meta': 'Meta',
+    'muse-code': 'Meta',
+    'command-code': 'Command Code',
+    'kilocode': 'Kilo Code',
+    'qoder': 'Qoder',
+    'aihorde': 'AI Horde',
+    'uncloseai': 'UncloseAI',
+    'deepseek': 'DeepSeek',
     'glm': 'Zhipu AI',
     'glm-cn': 'Zhipu AI',
     'bedrock': 'Amazon Web Services',
@@ -8253,16 +8890,11 @@ String _connectorVendor(String id, String displayName) {
     'cursor': 'Cursor',
     'devin': 'Devin',
     'devin-cli-agentic': 'Devin',
-    'muse-code': 'Meta',
-    'meta': 'Meta',
     'zcode-cli': 'ZCode',
     'auggie': 'Auggie',
     'zed-hosted': 'Zed',
     'openference': 'Openference',
     'openference-api': 'Openference',
-    'command-code': 'Command Code',
-    'kilocode': 'Kilo Code',
-    'qoder': 'Qoder',
     'clova-studio': 'Naver',
     'oneminai': '1min.AI',
   };
