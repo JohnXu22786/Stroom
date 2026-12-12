@@ -4,6 +4,7 @@
 // No naming conflicts between sources for this file.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,11 +12,13 @@ import 'package:stroom/models/ai_stream_event.dart';
 import 'package:stroom/models/assistant.dart';
 import 'package:stroom/models/chat_event.dart';
 import 'package:stroom/models/chat_message.dart';
+import 'package:stroom/models/mcp.dart';
 import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/providers/chat_api_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/chat_adapter.dart';
 import 'package:stroom/services/chat_service.dart';
+import 'package:stroom/services/mcp_client.dart';
 part 'chat_service_tools_test_p1.dart';
 part 'chat_service_tools_test_p2.dart';
 part 'chat_service_tools_test_p3.dart';

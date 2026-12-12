@@ -2,6 +2,153 @@ part of 'chat_service_tools_test.dart';
 
 void chatServiceToolsGroup1() {
   group('ChatService - MCP master switch', () {
+    test('routes a built-in HTTP tool and colliding MCP tool independently',
+        () async {
+      final adapter = ChatAdapter();
+      addTearDown(adapter.dispose);
+      final state = ProviderEntriesState(
+        entries: [
+          ProviderEntry(
+            id: 'collision_mcp',
+            type: 'mcp',
+            name: 'MCP',
+            configs: [
+              ProviderConfigItem(
+                id: 'collision_config',
+                providerName: 'Collision MCP',
+                models: [
+                  ModelConfig(
+                    name: 'Collision MCP',
+                    modelId: 'unused',
+                    typeConfig: {
+                      'transport': 'sse',
+                      'url': 'https://example.invalid/sse',
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+      adapter.initializeBuiltinTools(state);
+      await adapter.initializeMcpServers(state);
+
+      final manager = ChatService.mcpClientManager!;
+      expect(
+        adapter.getAllToolDefinitions().map((tool) => tool.name),
+        contains('brave_web_search'),
+      );
+      final mcpCalls = <String>[];
+      final client = McpClient(
+        config: McpServerConfig.sse(
+          name: 'Collision MCP',
+          url: 'https://example.invalid/sse',
+        ),
+        postLines: (url, headers, body,
+            {cancelToken, onResponseHeaders}) async* {
+          final request = jsonDecode(body) as Map<String, dynamic>;
+          final method = request['method'];
+          final result = switch (method) {
+            'initialize' => {
+                'protocolVersion': '2024-11-05',
+                'serverInfo': {'name': 'Collision MCP'},
+              },
+            'tools/list' => {
+                'tools': [
+                  {
+                    'name': 'brave_web_search',
+                    'inputSchema': {'type': 'object'},
+                  },
+                ],
+              },
+            'tools/call' => () {
+                mcpCalls.add(
+                  (request['params'] as Map<String, dynamic>)['name'] as String,
+                );
+                return {
+                  'content': [
+                    {'type': 'text', 'text': 'external MCP result'},
+                  ],
+                };
+              }(),
+            _ => <String, dynamic>{},
+          };
+          if (request['id'] != null) {
+            yield jsonEncode({
+              'jsonrpc': '2.0',
+              'id': request['id'],
+              'result': result,
+            });
+          }
+        },
+      );
+      manager.addClient('Collision MCP', client);
+      expect(await client.connect(), isTrue);
+      final tools = await client.listTools();
+      manager.routeToolsToClient(
+        'Collision MCP',
+        tools.map((tool) => tool.name),
+      );
+      final published =
+          manager.getPublishedToolName('Collision MCP', 'brave_web_search');
+      expect(published, isNot('brave_web_search'));
+      expect(manager.getActualToolName(published), 'brave_web_search');
+      expect(manager.getToolClientName(published), 'Collision MCP');
+
+      final provider = _MockToolCallProvider([
+        [
+          {
+            'id': 'call_local_http',
+            'type': 'function',
+            'function': {
+              'name': 'brave_web_search',
+              'arguments': '{"query":"fixture"}',
+            },
+          },
+          {
+            'id': 'call_external_mcp',
+            'type': 'function',
+            'function': {
+              'name': published,
+              'arguments': '{"query":"fixture"}',
+            },
+          },
+        ],
+      ]);
+      final service = ChatService(
+        provider: provider,
+        modelConfig: _createMockModelConfig(),
+      );
+      addTearDown(service.dispose);
+      final events = <ChatEvent>[];
+      await service
+          .sendStreamWithTools(
+            'Run both search tools',
+            history: [
+              ChatMessage(role: 'user', content: 'Run both search tools')
+            ],
+            tools: [
+              ...adapter.getAllToolDefinitions(),
+              ToolDefinition(
+                name: published,
+                description: 'Fake MCP search tool',
+                parameters: const {'type': 'object'},
+              ),
+            ],
+          )
+          .listen(events.add)
+          .asFuture();
+
+      final results = {
+        for (final event in events.whereType<ToolCallCompleteEvent>())
+          event.toolCallId: event.result,
+      };
+      expect(results['call_local_http'], contains('API Key 未配置'));
+      expect(results['call_external_mcp'], contains('external MCP result'));
+      expect(mcpCalls, ['brave_web_search']);
+    });
+
     test('blocks a stale search tool call after the switch is turned off',
         () async {
       final adapter = ChatAdapter();
