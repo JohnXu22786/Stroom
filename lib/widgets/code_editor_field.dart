@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/app_localizations.dart';
@@ -112,7 +113,8 @@ class CodeSmartInputFormatter extends TextInputFormatter {
         if (closing != null) {
           // `ab` + 选中 `b` + `{` → `a{b}`，保持选区包裹内容。
           final inner = oldText.substring(oldSel.start, oldSel.end);
-          final text = newText.substring(0, oldSel.start + 1) +
+          final text =
+              newText.substring(0, oldSel.start + 1) +
               inner +
               closing +
               newText.substring(oldSel.start + 1);
@@ -148,8 +150,9 @@ class CodeSmartInputFormatter extends TextInputFormatter {
 
       final closing = _openers[inserted];
       if (closing != null) {
-        final next =
-            insertPos + 1 < newText.length ? newText[insertPos + 1] : null;
+        final next = insertPos + 1 < newText.length
+            ? newText[insertPos + 1]
+            : null;
         final isQuote = inserted == '"' || inserted == "'";
         if (isQuote) {
           // 下一个字符已是引号：视为输入闭合引号 → 跳过（不重复插入）。
@@ -168,7 +171,8 @@ class CodeSmartInputFormatter extends TextInputFormatter {
           // 下一个字符已是本开括号的闭合符：只插入开括号，不再补一个。
           return newValue;
         }
-        final text = newText.substring(0, insertPos + 1) +
+        final text =
+            newText.substring(0, insertPos + 1) +
             closing +
             newText.substring(insertPos + 1);
         return TextEditingValue(
@@ -214,12 +218,14 @@ class CodeSmartInputFormatter extends TextInputFormatter {
         return newValue;
       }
       final deleted = oldText[deletePos];
-      final next =
-          deletePos + 1 < oldText.length ? oldText[deletePos + 1] : null;
+      final next = deletePos + 1 < oldText.length
+          ? oldText[deletePos + 1]
+          : null;
       if (next != null && _openers[deleted] == next) {
         // 光标在成对括号中间退格 → 成对删除。
         return TextEditingValue(
-          text: oldText.substring(0, deletePos) +
+          text:
+              oldText.substring(0, deletePos) +
               oldText.substring(deletePos + 2),
           selection: TextSelection.collapsed(offset: deletePos),
         );
@@ -296,7 +302,8 @@ class CodeSmartInputFormatter extends TextInputFormatter {
         0,
         lineBefore.length - _indentUnit.length,
       );
-      final text = oldText.substring(0, lineStart) +
+      final text =
+          oldText.substring(0, lineStart) +
           newIndent +
           closer +
           oldText.substring(diff);
@@ -332,7 +339,10 @@ class CodeEditorField extends StatefulWidget {
 
 class _CodeEditorFieldState extends State<CodeEditorField> {
   final ScrollController _scrollController = ScrollController();
+  final GlobalKey _textFieldKey = GlobalKey();
   double _scrollOffset = 0;
+  bool _actualLineMeasurementPending = false;
+  String? _actualLineMeasurementText;
   String? _lineHeightText;
   double? _lineHeightWidth;
   double? _lineHeightFontScale;
@@ -370,10 +380,77 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
     if (mounted) setState(() {});
   }
 
+  void _scheduleActualLineMeasurement(List<String> lines, String text) {
+    if (_actualLineMeasurementPending || _actualLineMeasurementText == text) {
+      return;
+    }
+    _actualLineMeasurementPending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _actualLineMeasurementPending = false;
+      if (!mounted || widget.controller.text != text) return;
+      final context = _textFieldKey.currentContext;
+      if (context == null) return;
+      RenderEditable? editable;
+      void visit(RenderObject object) {
+        if (object is RenderEditable) {
+          editable = object;
+          return;
+        }
+        object.visitChildren((child) {
+          if (editable == null && child is RenderObject) visit(child);
+        });
+      }
+
+      final renderObject = context.findRenderObject();
+      if (renderObject is RenderObject) visit(renderObject);
+      final renderEditable = editable;
+      if (renderEditable == null || !renderEditable.hasSize) return;
+
+      final measured = <double>[];
+      var textOffset = 0;
+      for (final line in lines) {
+        if (line.isEmpty) {
+          measured.add(renderEditable.preferredLineHeight);
+        } else {
+          final lineEnd = textOffset + line.length;
+          var visualOffset = textOffset;
+          var visualLines = 0;
+          while (visualOffset <= lineEnd) {
+            final boundary = renderEditable.getLineAtOffset(
+              TextPosition(offset: visualOffset),
+            );
+            visualLines++;
+            if (boundary.extentOffset >= lineEnd ||
+                boundary.extentOffset <= visualOffset) {
+              break;
+            }
+            visualOffset = boundary.extentOffset;
+          }
+          measured.add(visualLines * renderEditable.preferredLineHeight);
+        }
+        textOffset += line.length + 1;
+      }
+      _actualLineMeasurementText = text;
+      if (measured.length != _lineHeights.length ||
+          measured.asMap().entries.any(
+            (entry) => (entry.value - _lineHeights[entry.key]).abs() > 0.5,
+          )) {
+        setState(() {
+          _lineHeights = measured;
+          _totalLineHeight = measured.fold<double>(
+            0,
+            (sum, height) => sum + height,
+          );
+        });
+      }
+    });
+  }
+
   void _onScrolled() {
     if (!mounted) return;
-    final offset =
-        _scrollController.hasClients ? _scrollController.offset : 0.0;
+    final offset = _scrollController.hasClients
+        ? _scrollController.offset
+        : 0.0;
     if (offset != _scrollOffset) {
       setState(() => _scrollOffset = offset);
     }
@@ -419,8 +496,10 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
       painter.dispose();
       return height;
     }).toList();
-    _totalLineHeight =
-        _lineHeights.fold<double>(0, (sum, height) => sum + height);
+    _totalLineHeight = _lineHeights.fold<double>(
+      0,
+      (sum, height) => sum + height,
+    );
     return _lineHeights;
   }
 
@@ -430,7 +509,6 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
     final lines = widget.controller.text.split('\n');
     final lineCount = lines.length;
     final digitCount = lineCount.toString().length;
-    final lineNumWidth = (digitCount * 8.0 + 20.0).clamp(36.0, 80.0);
     const textTopPadding = 11.0; // 与 contentPadding 顶部一致
     const editorStyle = TextStyle(
       fontFamily: 'monospace',
@@ -443,14 +521,30 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
         // Match TextField's available text width, including its horizontal
         // padding and the caret's reserved margin, so soft wraps consume the
         // same number of visual rows in the gutter and editor.
-        const textFieldChromeWidth = 16.0 + 3.0;
-        final textWidth = (constraints.maxWidth -
-                lineNumWidth -
-                1.0 -
-                textFieldChromeWidth)
-            .clamp(1.0, double.infinity);
         final textScaler = MediaQuery.textScalerOf(context);
         final textDirection = Directionality.of(context);
+        final lineNumberPainter = TextPainter(
+          text: TextSpan(
+            text: List<String>.filled(digitCount, '8').join(),
+            style: const TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 12,
+              height: 1.3,
+            ),
+          ),
+          textDirection: textDirection,
+          textScaler: textScaler,
+        )..layout();
+        final lineNumWidth = (lineNumberPainter.width + 12)
+            .clamp(52.0, 220.0)
+            .toDouble();
+        lineNumberPainter.dispose();
+        final textWidth =
+            (constraints.maxWidth - lineNumWidth - 1.0 - 16.0 - 3.0).clamp(
+              1.0,
+              double.infinity,
+            );
+        _scheduleActualLineMeasurement(lines, widget.controller.text);
         final lineHeights = _measureLineHeights(
           lines,
           text: widget.controller.text,
@@ -468,6 +562,7 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
           children: [
             // 行号列
             SizedBox(
+              key: const ValueKey('code-editor-line-number-gutter'),
               width: lineNumWidth,
               height: height,
               child: ClipRect(
@@ -517,6 +612,7 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
             // 可编辑文本区
             Expanded(
               child: TextField(
+                key: _textFieldKey,
                 controller: widget.controller,
                 scrollController: _scrollController,
                 maxLines: null,
@@ -589,8 +685,8 @@ Future<void> showJsonValueEditorDialog(
     final text = editingController.text.trim();
     if (text.isEmpty) return;
     try {
-      final pretty =
-          const JsonEncoder.withIndent('  ').convert(jsonDecode(text));
+      final pretty = const JsonEncoder.withIndent('  ')
+          .convert(jsonDecode(text));
       editingController.text = pretty;
       editingController.selection = TextSelection.collapsed(
         offset: pretty.length,
@@ -615,8 +711,10 @@ Future<void> showJsonValueEditorDialog(
                 // 标题栏
                 LayoutBuilder(
                   builder: (ctx, constraints) {
-                    final headerScale = MediaQuery.textScalerOf(ctx).scale(18) / 18;
-                    final compactHeader = constraints.maxWidth < 260 * headerScale;
+                    final headerScale =
+                        MediaQuery.textScalerOf(ctx).scale(18) / 18;
+                    final compactHeader =
+                        constraints.maxWidth < 260 * headerScale;
                     return Row(
                       children: [
                         Icon(
@@ -666,10 +764,9 @@ Future<void> showJsonValueEditorDialog(
                               tooltip: AppLocalizations.of(ctx)!
                                   .codeEditorFormat,
                               visualDensity: VisualDensity.compact,
-                              onPressed: (liveError == null &&
-                                      editingController.text
-                                          .trim()
-                                          .isNotEmpty)
+                              onPressed:
+                                  (liveError == null &&
+                                      editingController.text.trim().isNotEmpty)
                                   ? () => setDlgState(formatPretty)
                                   : null,
                             )
@@ -691,7 +788,8 @@ Future<void> showJsonValueEditorDialog(
                                     horizontal: 8,
                                   ),
                                 ),
-                                onPressed: (liveError == null &&
+                                onPressed:
+                                    (liveError == null &&
                                         editingController.text
                                             .trim()
                                             .isNotEmpty)
@@ -752,9 +850,7 @@ Future<void> showJsonValueEditorDialog(
                                 color: Theme.of(ctx).colorScheme.errorContainer,
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: Theme.of(ctx)
-                                      .colorScheme
-                                      .error
+                                  color: Theme.of(ctx).colorScheme.error
                                       .withValues(alpha: 0.35),
                                 ),
                               ),

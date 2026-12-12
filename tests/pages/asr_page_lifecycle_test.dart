@@ -67,8 +67,8 @@ final class _AudioSelectionFile extends PlatformFile {
     this.reportedSize,
     this.readStream,
     this.readBytes,
-  })  : name = 'mislabelled.wav',
-        uri = Uri.dataFromBytes(bytes);
+  }) : name = 'mislabelled.wav',
+       uri = Uri.dataFromBytes(bytes);
 
   final Uint8List bytes;
   final int? reportedSize;
@@ -115,9 +115,9 @@ class _ControlledAsrService extends AsrService {
     AsrConfig config, {
     required Future<void> responseGate,
     required void Function(CancelToken?) onStarted,
-  })  : _responseGate = responseGate,
-        _onStarted = onStarted,
-        super(config: config);
+  }) : _responseGate = responseGate,
+       _onStarted = onStarted,
+       super(config: config);
 
   @override
   Future<AsrResult> transcribe({
@@ -301,23 +301,23 @@ void main() {
   });
 
   Map<String, dynamic> retryData() => {
-        'audios': [
-          {
-            'bytes': base64Encode([1, 2, 3]),
-            'name': 'captured.wav',
-            'format': 'wav',
-          },
-        ],
-        'modelReference': {'configId': 'provider', 'modelId': 'model'},
-        'configSnapshot': AsrRetryConfigSnapshot.fromConfig(
-          const AsrConfig(
-            apiKey: 'test-key',
-            host: 'https://api.test.com/audio/transcriptions',
-            model: 'whisper-test',
-          ),
-        ).toMap(),
-        'saveFolder': 'captured-folder',
-      };
+    'audios': [
+      {
+        'bytes': base64Encode([1, 2, 3]),
+        'name': 'captured.wav',
+        'format': 'wav',
+      },
+    ],
+    'modelReference': {'configId': 'provider', 'modelId': 'model'},
+    'configSnapshot': AsrRetryConfigSnapshot.fromConfig(
+      const AsrConfig(
+        apiKey: 'test-key',
+        host: 'https://api.test.com/audio/transcriptions',
+        model: 'whisper-test',
+      ),
+    ).toMap(),
+    'saveFolder': 'captured-folder',
+  };
 
   Widget app({
     bool keepPageOpen = false,
@@ -325,49 +325,48 @@ void main() {
     AsrRetryAudioStore? retryStoreOverride,
     String? retryTaskId,
     ProviderEntriesNotifier? providerEntriesOverride,
-  }) =>
-      ProviderScope(
-        overrides: [
-          providerEntriesProvider.overrideWith(
-            (ref) => providerEntriesOverride ?? providerEntries,
-          ),
-          backgroundTasksProvider.overrideWith((ref) => background),
-          audioRecordsProvider.overrideWith((ref) => AudioRecordsNotifier()),
-        ],
-        child: MaterialApp(
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: Builder(
-            builder: (context) => Scaffold(
-              body: TextButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => AsrPage(
-                      retryData: initialRetryData ?? retryData(),
-                      retryAudioStore: retryStoreOverride ?? defaultRetryStore,
-                      retryTaskId: retryTaskId,
-                      asrServiceFactory: (config) {
-                        serviceCalls++;
-                        return _ControlledAsrService(
-                          config,
-                          responseGate: releaseResponse.future,
-                          onStarted: (token) {
-                            activeToken = token;
-                            serviceMethodEntered = true;
-                          },
-                        );
+  }) => ProviderScope(
+    overrides: [
+      providerEntriesProvider.overrideWith(
+        (ref) => providerEntriesOverride ?? providerEntries,
+      ),
+      backgroundTasksProvider.overrideWith((ref) => background),
+      audioRecordsProvider.overrideWith((ref) => AudioRecordsNotifier()),
+    ],
+    child: MaterialApp(
+      locale: const Locale('zh', 'CN'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => AsrPage(
+                  retryData: initialRetryData ?? retryData(),
+                  retryAudioStore: retryStoreOverride ?? defaultRetryStore,
+                  retryTaskId: retryTaskId,
+                  asrServiceFactory: (config) {
+                    serviceCalls++;
+                    return _ControlledAsrService(
+                      config,
+                      responseGate: releaseResponse.future,
+                      onStarted: (token) {
+                        activeToken = token;
+                        serviceMethodEntered = true;
                       },
-                      onNavigateBack: keepPageOpen ? () {} : null,
-                    ),
-                  ),
+                    );
+                  },
+                  onNavigateBack: keepPageOpen ? () {} : null,
                 ),
-                child: const Text('打开 ASR'),
               ),
             ),
+            child: const Text('打开 ASR'),
           ),
         ),
-      );
+      ),
+    ),
+  );
 
   Future<void> waitForServiceCall(WidgetTester tester) async {
     for (var attempt = 0; attempt < 50 && serviceCalls == 0; attempt++) {
@@ -380,9 +379,11 @@ void main() {
 
   Future<void> waitForAudioCount(WidgetTester tester, int count) async {
     final audioCount = find.text('已选择 $count 个音频文件');
-    for (var attempt = 0;
-        attempt < 20 && audioCount.evaluate().isEmpty;
-        attempt++) {
+    for (
+      var attempt = 0;
+      attempt < 20 && audioCount.evaluate().isEmpty;
+      attempt++
+    ) {
       await tester.pump(const Duration(milliseconds: 10));
     }
     expect(audioCount, findsOneWidget);
@@ -1170,9 +1171,8 @@ void main() {
         'audioReference': reference.toMap(),
         'chunks': [uncertainChunk.toMap()],
         'modelReference': {'configId': 'provider', 'modelId': 'model'},
-        'configSnapshot': AsrRetryConfigSnapshot.fromConfig(
-          retryConfig,
-        ).toMap(),
+        'configSnapshot': AsrRetryConfigSnapshot.fromConfig(retryConfig)
+            .toMap(),
         'saveFolder': 'captured-folder',
       };
       final sourceTaskId = background.addTask(
@@ -1234,10 +1234,12 @@ void main() {
       await tester.tap(find.text('开始识别'));
       await tester.pump();
       final retryTaskId = background.tasks.last.id;
-      for (var attempt = 0;
-          attempt < 50 &&
-              background.taskById(retryTaskId)?.status != TaskStatus.failed;
-          attempt++) {
+      for (
+        var attempt = 0;
+        attempt < 50 &&
+            background.taskById(retryTaskId)?.status != TaskStatus.failed;
+        attempt++
+      ) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 20)),
         );
@@ -1340,8 +1342,8 @@ void main() {
                   color: states.contains(WidgetState.error)
                       ? Colors.orange
                       : states.contains(WidgetState.focused)
-                          ? Colors.red
-                          : Colors.blue,
+                      ? Colors.red
+                      : Colors.blue,
                 );
               }),
             ),
@@ -1358,7 +1360,13 @@ void main() {
     await tester.pumpAndSettle();
 
     const hint = 'https://example.com/audio.mp3';
-    final field = find.byType(TextField).last;
+    final hintWidget = find.byWidgetPredicate(
+      (widget) => widget is ConstrainedInputHint && widget.data == hint,
+    );
+    final field = find.ancestor(
+      of: hintWidget,
+      matching: find.byType(TextField),
+    );
     final editable = find.descendant(
       of: field,
       matching: find.byType(EditableText),
@@ -1378,7 +1386,9 @@ void main() {
     await tester.tap(find.text('Hinzufügen'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(
-        tester.widget<ConstrainedText>(visualHint).style!.color, Colors.orange);
+      tester.widget<ConstrainedText>(visualHint).style!.color,
+      Colors.orange,
+    );
     final erroredHint = tester.getSemantics(editable).getSemanticsData().hint;
     expect(erroredHint, contains(hint));
     expect(hint.allMatches(erroredHint).length, 1);
@@ -1449,8 +1459,7 @@ void main() {
       expect(
         tester.widget<ElevatedButton>(filePicker).onPressed,
         isNull,
-        reason:
-            'a pending URL-mode retry must not expose the fallback multipart source controls',
+        reason: 'a pending URL-mode retry must not expose the fallback multipart source controls',
       );
 
       delayedProviderEntries.finishLoad(
@@ -1594,9 +1603,8 @@ void main() {
           {'audioReference': missingReference.toMap(), 'chunks': []},
         ],
         'modelReference': {'configId': 'provider', 'modelId': 'model'},
-        'configSnapshot': AsrRetryConfigSnapshot.fromConfig(
-          retryConfig,
-        ).toMap(),
+        'configSnapshot': AsrRetryConfigSnapshot.fromConfig(retryConfig)
+            .toMap(),
         'saveFolder': 'captured-folder',
       };
       final sourceTaskId = background.addTask(
@@ -1658,8 +1666,7 @@ void main() {
       expect(
         tester.widget<FilledButton>(startButton).onPressed,
         isNull,
-        reason:
-            'a replacement cannot be submitted while the saved multi-audio source set is incomplete',
+        reason: 'a replacement cannot be submitted while the saved multi-audio source set is incomplete',
       );
       expect(background.taskById(sourceTaskId)!.retryData, data);
       expect(serviceCalls, 0);

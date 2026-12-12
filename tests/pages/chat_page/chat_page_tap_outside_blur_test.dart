@@ -14,8 +14,6 @@
 //  2. Tapping a non-editing top-bar control (outside the group) blurs the
 //     composer — the app-wide blur still applies outside the chat message area.
 //  3. Tapping the conversation title opens the rename dialog and saves edits.
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride, TargetPlatform;
 import 'package:flutter/material.dart';
@@ -26,6 +24,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_chat_ui/flutter_chat_ui.dart' hide ChatMessage;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:visibility_detector/visibility_detector.dart';
+
 import '../../qa/round14_qa_font_loader.dart';
 
 import 'package:stroom/models/chat_message.dart';
@@ -33,6 +32,9 @@ import 'package:stroom/pages/chat/composer/chat_composer_widget.dart';
 import 'package:stroom/pages/chat_page.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
+import 'package:stroom/services/conversation_record_adapter.dart';
+import 'package:stroom/services/conversation_repository.dart';
+import 'package:stroom/services/conversation_repository_memory.dart';
 import 'package:stroom/widgets/tap_outside_unfocus.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
@@ -73,31 +75,40 @@ Future<void> pumpChat(
   double textScale = 1,
   Key? captureKey,
 }) async {
-  final messages = _testMessages(6);
   SharedPreferences.setMockInitialValues({
-    'conversations': jsonEncode([
-      {
-        'id': 'test-conv-id',
-        'title': 'Test Conversation',
-        'createdAt': DateTime(2025, 1, 1).toIso8601String(),
-        'updatedAt': DateTime(2025, 1, 1).toIso8601String(),
-        'messages': messages.map((m) => m.toMap()).toList(),
-        'isPinned': false,
-        'sortOrder': 0,
-      }
-    ]),
+    'active_conversation_id': 'test-conv-id',
   });
-
+  final messages = _testMessages(6);
+  final repository = MemoryConversationRepository();
+  await repository.initialize();
+  await repository.importConversation(
+    ConversationRecordAdapter.fromLegacyMap({
+      'id': 'test-conv-id',
+      'title': 'Test Conversation',
+      'createdAt': DateTime(2025, 1, 1).toIso8601String(),
+      'updatedAt': DateTime(2025, 1, 1).toIso8601String(),
+      'messages': messages.map((m) => m.toMap()).toList(),
+      'isPinned': false,
+      'sortOrder': 0,
+    }),
+  );
+  addTearDown(repository.close);
+  final container = ProviderContainer(
+    overrides: [
+      conversationRepositoryProvider.overrideWithValue(repository),
+      activeConversationIdProvider.overrideWith((ref) => 'test-conv-id'),
+      providerEntriesProvider.overrideWith((ref) {
+        return ProviderEntriesNotifier();
+      }),
+    ],
+  );
+  addTearDown(container.dispose);
+  await container.read(conversationsProvider.notifier).ready;
   await tester.pumpWidget(
     RepaintBoundary(
       key: captureKey,
-      child: ProviderScope(
-        overrides: [
-          activeConversationIdProvider.overrideWith((ref) => 'test-conv-id'),
-          providerEntriesProvider.overrideWith((ref) {
-            return ProviderEntriesNotifier();
-          }),
-        ],
+      child: UncontrolledProviderScope(
+        container: container,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           locale: locale,
@@ -111,9 +122,7 @@ Future<void> pumpChat(
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context)
                 .copyWith(textScaler: TextScaler.linear(textScale)),
-            child: TapOutsideUnfocus(
-              child: child ?? const SizedBox.shrink(),
-            ),
+            child: TapOutsideUnfocus(child: child ?? const SizedBox.shrink()),
           ),
           home: Scaffold(body: const ChatPage()),
         ),
@@ -150,6 +159,15 @@ bool composerFocused(WidgetTester tester) {
 void main() {
   setUpAll(loadRound14QaFonts);
   group('ChatPage tap-outside blur', () {
+    var previousDeterministicCursor = false;
+    setUp(() {
+      previousDeterministicCursor = EditableText.debugDeterministicCursor;
+      EditableText.debugDeterministicCursor = true;
+    });
+    tearDown(() {
+      EditableText.debugDeterministicCursor = previousDeterministicCursor;
+    });
+
     testWidgets('rename hint remains native with large localized text', (
       tester,
     ) async {
@@ -164,8 +182,7 @@ void main() {
         );
         final titleTooltip = AppLocalizations.of(
           tester.element(find.byType(ChatPage)),
-        )!
-            .chatEditConversationTitle;
+        )!.chatEditConversationTitle;
         await tester.tap(find.byTooltip(titleTooltip));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
@@ -194,8 +211,7 @@ void main() {
       });
     });
 
-    testWidgets(
-        'tapping the message list while composing keeps the composer '
+    testWidgets('tapping the message list while composing keeps the composer '
         'focused (the list is grouped with the composer)', (tester) async {
       await withPlatform(tester, TargetPlatform.android, () async {
         await pumpChat(tester);
@@ -203,8 +219,11 @@ void main() {
         // Focus the composer input.
         await tester.tap(find.byType(TextField));
         await tester.pump();
-        expect(composerFocused(tester), isTrue,
-            reason: 'precondition: the composer input is focused');
+        expect(
+          composerFocused(tester),
+          isTrue,
+          reason: 'precondition: the composer input is focused',
+        );
 
         // Tap a message in the list — inside the composer's tap-region
         // group, so the app-wide tap-outside blur must NOT fire. The list
@@ -212,15 +231,18 @@ void main() {
         // so find.text cannot address a bubble).
         await tester.tap(find.byType(ChatAnimatedList));
         await tester.pump();
-        expect(composerFocused(tester), isTrue,
-            reason: 'tapping the message list while composing must not blur '
-                'the composer (the keyboard stays while the user '
-                'reads/scrolls the list)');
+        expect(
+          composerFocused(tester),
+          isTrue,
+          reason:
+              'tapping the message list while composing must not blur '
+              'the composer (the keyboard stays while the user '
+              'reads/scrolls the list)',
+        );
       });
     });
 
-    testWidgets(
-        'tapping the top bar (outside the group) blurs the composer '
+    testWidgets('tapping the top bar (outside the group) blurs the composer '
         '(the app-wide override still applies)', (tester) async {
       await withPlatform(tester, TargetPlatform.android, () async {
         await pumpChat(tester);
@@ -231,16 +253,25 @@ void main() {
 
         // Tap a top-bar control that does not open another text field. It is
         // outside the composer's tap-region group, so the app-wide blur fires.
-        await tester.tap(find.byTooltip('临时对话'));
+        await tester.tap(find.byIcon(Icons.timer_outlined));
         await tester.pump();
-        expect(composerFocused(tester), isFalse,
-            reason: 'tapping the top bar must blur the composer like any '
-                'other outside-tap in the app');
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(
+          composerFocused(tester),
+          isFalse,
+          reason:
+              'tapping the top bar must blur the composer like any '
+              'other outside-tap in the app',
+        );
+        // The temporary toggle owns a periodic countdown timer. Return the
+        // seeded conversation to its normal state so the test leaves no timer.
+        await tester.tap(find.byIcon(Icons.timer));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
       });
     });
 
-    testWidgets(
-        'tapping the conversation title opens the rename dialog and '
+    testWidgets('tapping the conversation title opens the rename dialog and '
         'saves edits', (tester) async {
       await withPlatform(tester, TargetPlatform.android, () async {
         await pumpChat(tester);
@@ -260,52 +291,64 @@ void main() {
         await tester.enterText(renameField, 'Renamed Conversation');
         await tester.tap(find.widgetWithText(TextButton, '确定'));
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
 
         expect(find.text('Renamed Conversation'), findsOneWidget);
       });
     });
 
     testWidgets(
-        'in search mode, tapping the results list keeps the search field '
-        'focused (the search field is in the same tap-region group)',
-        (tester) async {
-      await withPlatform(tester, TargetPlatform.android, () async {
-        await pumpChat(tester);
+      'in search mode, tapping the results list keeps the search field '
+      'focused (the search field is in the same tap-region group)',
+      (tester) async {
+        await withPlatform(tester, TargetPlatform.android, () async {
+          await pumpChat(tester);
 
-        // Enter search mode via the top-bar toggle.
-        await tester.tap(find.byTooltip('搜索消息'));
-        await tester.pump();
-        // Precondition: search mode is actually active (the search field's
-        // hint is visible). Without this, a missed tooltip tap would
-        // silently fall through to the composer and pass for the wrong
-        // reason.
-        expect(find.text('搜索当前对话...'), findsOneWidget,
-            reason: 'precondition: search mode is active');
-        // The search bar renders above the composer, so its TextField is
-        // the FIRST in the tree once search mode is active.
-        final searchField = find.byType(TextField).first;
-        final searchEditable = find.descendant(
-          of: searchField,
-          matching: find.byType(EditableText),
-        );
-        bool searchFocused() => tester
-            .state<EditableTextState>(searchEditable)
-            .widget
-            .focusNode
-            .hasFocus;
-        await tester.tap(searchField);
-        await tester.pump();
-        expect(searchFocused(), isTrue,
-            reason: 'precondition: the search field is focused');
+          // Enter search mode via the top-bar toggle.
+          await tester.tap(find.byTooltip('搜索消息'));
+          await tester.pump();
+          // Precondition: search mode is actually active (the search field's
+          // hint is visible). Without this, a missed tooltip tap would
+          // silently fall through to the composer and pass for the wrong
+          // reason.
+          expect(
+            find.text('搜索当前对话...'),
+            findsOneWidget,
+            reason: 'precondition: search mode is active',
+          );
+          // The search bar renders above the composer, so its TextField is
+          // the FIRST in the tree once search mode is active.
+          final searchField = find.byType(TextField).first;
+          final searchEditable = find.descendant(
+            of: searchField,
+            matching: find.byType(EditableText),
+          );
+          bool searchFocused() => tester
+              .state<EditableTextState>(searchEditable)
+              .widget
+              .focusNode
+              .hasFocus;
+          await tester.tap(searchField);
+          await tester.pump();
+          expect(
+            searchFocused(),
+            isTrue,
+            reason: 'precondition: the search field is focused',
+          );
 
-        // Tap the results list — the search field is grouped with the
-        // message list, so the app-wide blur must NOT fire.
-        await tester.tap(find.byType(ChatAnimatedList));
-        await tester.pump();
-        expect(searchFocused(), isTrue,
-            reason: 'tapping the search results list must not blur the '
-                'search field (the keyboard stays while browsing results)');
-      });
-    });
+          // Tap the results list — the search field is grouped with the
+          // message list, so the app-wide blur must NOT fire.
+          await tester.tap(find.byType(ChatAnimatedList));
+          await tester.pump();
+          expect(
+            searchFocused(),
+            isTrue,
+            reason:
+                'tapping the search results list must not blur the '
+                'search field (the keyboard stays while browsing results)',
+          );
+        });
+      },
+    );
   });
 }

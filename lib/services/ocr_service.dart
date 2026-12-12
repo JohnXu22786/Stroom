@@ -531,7 +531,7 @@ class OcrService {
       final response = await _sendRequest(
         body: body,
         cancelToken: cancelToken,
-        onSendProgress: _uploadProgress(onSendProgress, onStage),
+        onSendProgress: onSendProgress,
         onStage: onStage,
       );
 
@@ -680,7 +680,7 @@ class OcrService {
       final response = await _sendRequest(
         body: body,
         cancelToken: cancelToken,
-        onSendProgress: _uploadProgress(onSendProgress, onStage),
+        onSendProgress: onSendProgress,
         onStage: onStage,
       );
 

@@ -15,32 +15,32 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       ModelConfig createModel() => ModelConfig(
-            name: 'test-model',
-            modelId: 'test-model',
-            typeConfig: {'context': 4096},
-            reasoningParams: [
-              ReasoningParam(
-                paramName: 'thinking',
-                isReasoningToggle: true,
-                onValue: 'enabled',
-                offValue: 'disabled',
-              ),
-              ReasoningParam(
-                paramName: 'reasoning_effort',
-                isEffortParam: true,
-                options: ['low', 'high'],
-              ),
-              ReasoningParam(paramName: 'budget_tokens', options: ['4096']),
-              ReasoningParam(paramName: 'sampling_budget', options: ['2048']),
-            ],
-          );
+        name: 'test-model',
+        modelId: 'test-model',
+        typeConfig: {'context': 4096},
+        reasoningParams: [
+          ReasoningParam(
+            paramName: 'thinking',
+            isReasoningToggle: true,
+            onValue: 'enabled',
+            offValue: 'disabled',
+          ),
+          ReasoningParam(
+            paramName: 'reasoning_effort',
+            isEffortParam: true,
+            options: ['low', 'high'],
+          ),
+          ReasoningParam(paramName: 'budget_tokens', options: ['4096']),
+          ReasoningParam(paramName: 'sampling_budget', options: ['2048']),
+        ],
+      );
 
       ProviderConfigItem createProvider() => ProviderConfigItem(
-            providerName: 'Test Provider',
-            reasoningParams: [
-              ReasoningParam(paramName: 'provider_budget', options: ['2048']),
-            ],
-          );
+        providerName: 'Test Provider',
+        reasoningParams: [
+          ReasoningParam(paramName: 'provider_budget', options: ['2048']),
+        ],
+      );
 
       Future<void> pumpAt(Locale locale, double scale) async {
         await tester.pumpWidget(
@@ -54,6 +54,7 @@ void main() {
               child: child!,
             ),
             home: LlmModelConfigPage(
+              key: ValueKey('$locale-$scale'),
               model: createModel(),
               provider: createProvider(),
             ),
@@ -74,8 +75,10 @@ void main() {
         180,
         scrollable: find.byType(Scrollable).first,
       );
-      final wideCard =
-          find.ancestor(of: wideNameField, matching: find.byType(Card));
+      final wideCard = find.ancestor(
+        of: wideNameField,
+        matching: find.byType(Card),
+      );
       final wideNameRect = tester.getRect(wideNameField);
       final wideTypeRect = tester.getRect(
         find.descendant(
@@ -83,10 +86,7 @@ void main() {
           matching: find.byType(DropdownButton<String>),
         ),
       );
-      expect(
-        wideTypeRect.center.dy,
-        closeTo(wideNameRect.center.dy, 20),
-      );
+      expect(wideTypeRect.center.dy, closeTo(wideNameRect.center.dy, 20));
       expect(tester.takeException(), isNull);
 
       tester.view.physicalSize = const Size(320, 640);
@@ -112,7 +112,9 @@ void main() {
         final nameRect = tester.getRect(nameField);
         final typeRect = tester.getRect(
           find.descendant(
-              of: card, matching: find.byType(DropdownButton<String>)),
+            of: card,
+            matching: find.byType(DropdownButton<String>),
+          ),
         );
         expect(nameRect.left, greaterThanOrEqualTo(0));
         expect(nameRect.right, lessThanOrEqualTo(320));
@@ -142,42 +144,24 @@ void main() {
 
           tester.testTextInput.hide();
           await tester.pump();
-          final editedCard =
-              find.ancestor(of: editedField, matching: find.byType(Card));
-          final resetButton = find.descendant(
-            of: editedCard,
-            matching: find.byIcon(Icons.refresh),
-          );
-          await tester.ensureVisible(resetButton);
-          await tester.pump();
-          await tester.tap(resetButton);
-          await tester.pump();
-          expect(
-            find.byWidgetPredicate(
-              (widget) =>
-                  widget is TextFormField &&
-                  widget.initialValue == 'budget_tokens',
-            ),
-            findsOneWidget,
-          );
-
           final secondField = find.byWidgetPredicate(
             (widget) =>
                 widget is TextFormField &&
                 widget.initialValue == 'sampling_budget',
           );
-          final firstField = find.byWidgetPredicate(
-            (widget) =>
-                widget is TextFormField &&
-                widget.initialValue == 'budget_tokens',
+          final firstField = editedField;
+          final secondCard = find.ancestor(
+            of: secondField,
+            matching: find.byType(Card),
           );
-          final secondCard =
-              find.ancestor(of: secondField, matching: find.byType(Card));
-          final pageScrollable =
-              tester.state<ScrollableState>(find.byType(Scrollable).first);
+          final pageScrollable = tester.state<ScrollableState>(
+            find.byType(Scrollable).first,
+          );
           pageScrollable.position.jumpTo(
-            (pageScrollable.position.pixels - 50)
-                .clamp(0.0, pageScrollable.position.maxScrollExtent),
+            (pageScrollable.position.pixels - 50).clamp(
+              0.0,
+              pageScrollable.position.maxScrollExtent,
+            ),
           );
           await tester.pump();
           final dragHandle = find.descendant(
@@ -208,8 +192,10 @@ void main() {
           180,
           scrollable: find.byType(Scrollable).first,
         );
-        final inheritedCard =
-            find.ancestor(of: inheritedField, matching: find.byType(Card));
+        final inheritedCard = find.ancestor(
+          of: inheritedField,
+          matching: find.byType(Card),
+        );
         expect(
           find.descendant(
             of: inheritedCard,

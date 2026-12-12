@@ -236,7 +236,12 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
 
   /// Deletes a conversation by [id]. If it was the active conversation, clears
   /// the active selection.
-  Future<bool> deleteConversation(String id) async {
+  Future<bool> deleteConversation(String id, {bool cleanupFiles = true}) async {
+    // Deletion is a destructive persistence operation. Do not let a caller
+    // race the notifier's initial load and then have the checked save refuse
+    // to persist because `_loadHasRun` is still false.
+    await ready;
+    if (!mounted) return false;
     final original = List<Conversation>.from(state);
     final deleted = state.where((c) => c.id == id).toList();
     if (deleted.isEmpty) return false;
@@ -290,13 +295,46 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       _ref.read(activeConversationIdProvider.notifier).state = null;
       await _persistActiveId();
     }
-    for (final conversation in deleted) {
-      await _cleanupConversationFiles(
-        conversation,
-        repositoryMessages: messagesByConversationId[conversation.id],
-      );
+    if (cleanupFiles) {
+      for (final conversation in deleted) {
+        await _cleanupConversationFiles(
+          conversation,
+          repositoryMessages: messagesByConversationId[conversation.id],
+        );
+      }
     }
     return true;
+  }
+
+  /// Returns every attachment path represented by the conversations before a
+  /// UI delete. Repository-backed messages are included even when they are
+  /// outside the currently loaded page.
+  Future<List<String>> attachmentPathsForDeletion(
+    List<String> conversationIds,
+  ) async {
+    await ready;
+    if (!mounted) return const [];
+    final conversations = state
+        .where((conversation) => conversationIds.contains(conversation.id))
+        .toList();
+    final messagesByConversationId = await _messagesBeforeConversationDeletion(
+      conversations,
+    );
+    return {
+      for (final conversation in conversations) ...[
+        ...conversation.draftAttachments.map(
+          (attachment) => attachment.storagePath,
+        ),
+        ...conversation.messages.expand(
+          (message) =>
+              message.attachments.map((attachment) => attachment.storagePath),
+        ),
+        ...?messagesByConversationId[conversation.id]?.expand(
+          (message) =>
+              message.attachments.map((attachment) => attachment.storagePath),
+        ),
+      ],
+    }.toList();
   }
 
   /// Restores conversations removed by a delete flow whose file cleanup failed.
@@ -693,7 +731,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
   }
 
   /// Deletes multiple conversations by [ids]. Also clears active if included.
-  Future<bool> batchDelete(List<String> ids) async {
+  Future<bool> batchDelete(List<String> ids, {bool cleanupFiles = true}) async {
+    await ready;
+    if (!mounted) return false;
     final original = List<Conversation>.from(state);
     final idSet = ids.toSet();
     final deleted = state.where((c) => idSet.contains(c.id)).toList();
@@ -754,11 +794,13 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       _ref.read(activeConversationIdProvider.notifier).state = null;
       await _persistActiveId();
     }
-    for (final conversation in deleted) {
-      await _cleanupConversationFiles(
-        conversation,
-        repositoryMessages: messagesByConversationId[conversation.id],
-      );
+    if (cleanupFiles) {
+      for (final conversation in deleted) {
+        await _cleanupConversationFiles(
+          conversation,
+          repositoryMessages: messagesByConversationId[conversation.id],
+        );
+      }
     }
     return true;
   }

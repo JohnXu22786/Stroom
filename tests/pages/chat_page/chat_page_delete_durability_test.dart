@@ -19,6 +19,12 @@ import 'package:stroom/services/conversation_repository.dart';
 import 'package:stroom/services/conversation_repository_memory.dart';
 import 'package:stroom/services/attachment_storage.dart';
 
+Future<void> _pumpChatFrames(WidgetTester tester) async {
+  for (var i = 0; i < 12; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -57,11 +63,17 @@ void main() {
       ],
     );
     SharedPreferences.setMockInitialValues({
-      'conversations': jsonEncode([conversation.toMap()]),
       'active_conversation_id': conversation.id,
     });
+    final repository = MemoryConversationRepository();
+    await repository.initialize();
+    await repository.importConversation(
+      ConversationRecordAdapter.fromLegacyMap(conversation.toMap()),
+    );
+    addTearDown(repository.close);
     final container = ProviderContainer(
       overrides: [
+        conversationRepositoryProvider.overrideWithValue(repository),
         activeConversationIdProvider.overrideWith((ref) => conversation.id),
         providerEntriesProvider.overrideWith(
           (ref) => ProviderEntriesNotifier(),
@@ -85,28 +97,24 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await _pumpChatFrames(tester);
 
-    Map<String, dynamic>? persistedAtDelete;
-    AttachmentStorage.readFileOverrideForTesting =
-        (path) async => Uint8List.fromList([1, 2, 3, 4]);
+    int? persistedMessageCountAtDelete;
+    AttachmentStorage.readFileOverrideForTesting = (path) async =>
+        Uint8List.fromList([1, 2, 3, 4]);
     AttachmentStorage.deleteFileOverrideForTesting = (path) async {
-      final prefs = await SharedPreferences.getInstance();
-      final json = prefs.getString('conversations');
-      if (json != null) {
-        final conversations = jsonDecode(json) as List<dynamic>;
-        persistedAtDelete = (conversations.single as Map<String, dynamic>);
-      }
+      persistedMessageCountAtDelete = await repository.countMessages(
+        conversationId: conversation.id,
+      );
       return true;
     };
 
     await tester.tap(find.byIcon(Icons.delete_outline).first);
-    await tester.pumpAndSettle();
+    await _pumpChatFrames(tester);
     await tester.tap(find.text('删除').last);
-    await tester.pumpAndSettle();
+    await _pumpChatFrames(tester);
 
-    expect(persistedAtDelete, isNotNull);
-    expect(persistedAtDelete!['messages'], isEmpty);
+    expect(persistedMessageCountAtDelete, 0);
   });
 
   testWidgets(
@@ -185,7 +193,7 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await _pumpChatFrames(tester);
       expect(
         container
             .read(conversationsProvider)
@@ -215,9 +223,9 @@ void main() {
           matching: find.byIcon(Icons.delete_outline),
         ),
       );
-      await tester.pumpAndSettle();
+      await _pumpChatFrames(tester);
       await tester.tap(find.text('删除').last);
-      await tester.pumpAndSettle();
+      await _pumpChatFrames(tester);
 
       expect(deleteCalls, 0);
       await tester.pumpWidget(const SizedBox.shrink());

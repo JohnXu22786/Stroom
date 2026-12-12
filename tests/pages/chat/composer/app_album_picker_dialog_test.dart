@@ -75,24 +75,27 @@ Future<void> _pumpUntil(
       fail('Timed out waiting for condition');
     }
     await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)));
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
     await tester.pump(const Duration(milliseconds: 50));
   }
 }
 
 void main() {
   testWidgets('gallery source choice uses localized labels', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      locale: const Locale('en', 'US'),
-      home: Builder(
-        builder: (context) => TextButton(
-          onPressed: () => showGalleryChoiceDialog(context),
-          child: const Text('Choose source'),
+    await tester.pumpWidget(
+      MaterialApp(
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        locale: const Locale('en', 'US'),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showGalleryChoiceDialog(context),
+            child: const Text('Choose source'),
+          ),
         ),
       ),
-    ));
+    );
     await tester.tap(find.text('Choose source'));
     await tester.pumpAndSettle();
     expect(find.text('Choose an image source'), findsOneWidget);
@@ -111,10 +114,8 @@ void main() {
     beforeAppAlbumPickerReadForTesting = null;
   });
 
-  Future<
-      ({
-        List<MapEntry<String, Uint8List>>? Function() result,
-      })> openPickerWithLoadFailure(
+  Future<({List<MapEntry<String, Uint8List>>? Function() result})>
+  openPickerWithLoadFailure(
     WidgetTester tester, {
     required bool failRecords,
   }) async {
@@ -198,13 +199,15 @@ void main() {
   });
 
   Future<
-      ({
-        Completer<void> readStarted,
-        Completer<void> releaseRead,
-        Completer<void> replacementReadStarted,
-        Completer<void> releaseReplacementRead,
-        List<MapEntry<String, Uint8List>>? Function() result,
-      })> openPickerWithBlockedRead(
+    ({
+      Completer<void> readStarted,
+      Completer<void> releaseRead,
+      Completer<void> replacementReadStarted,
+      Completer<void> releaseReplacementRead,
+      List<MapEntry<String, Uint8List>>? Function() result,
+    })
+  >
+  openPickerWithBlockedRead(
     WidgetTester tester, {
     bool failRead = false,
     bool includeReplacement = false,
@@ -395,10 +398,10 @@ void main() {
 
         await tester.tap(find.byKey(const Key('album_picker_confirm_btn')));
         await _pumpUntil(tester, () => pickerResult != null);
-        expect(
-          pickerResult!.map((entry) => entry.key),
-          ['tap-first.png', 'tap-second.png'],
-        );
+        expect(pickerResult!.map((entry) => entry.key), [
+          'tap-first.png',
+          'tap-second.png',
+        ]);
       },
     );
 
@@ -474,8 +477,7 @@ void main() {
         expect(
           find.text('应用内相册'),
           findsOneWidget,
-          reason:
-              'a failed pending read must cancel confirmation, not return an empty list',
+          reason: 'a failed pending read must cancel confirmation, not return an empty list',
         );
         expect(picker.result(), isNull);
 
@@ -516,6 +518,9 @@ void main() {
         expect(picker.result(), isNull);
 
         await tester.tap(find.byKey(const Key('album_picker_clear_btn')));
+        await tester.pump();
+        expect(picker.result(), isNull);
+        await tester.tap(find.byKey(const Key('album_picker_confirm_btn')));
         await _pumpUntil(tester, () => picker.result() != null);
         expect(picker.result(), isEmpty);
 
@@ -609,18 +614,8 @@ void main() {
 
   group('AppAlbumPickerDialog localization', () {
     for (final (locale, title, confirm, unreadable) in [
-      (
-        const Locale('en', 'US'),
-        'App album',
-        'Done',
-        'Could not read file',
-      ),
-      (
-        const Locale('zh', 'CN'),
-        '应用内相册',
-        '确定',
-        '无法读取文件',
-      ),
+      (const Locale('en', 'US'), 'App album', 'Done', 'Could not read file'),
+      (const Locale('zh', 'CN'), '应用内相册', '确定', '无法读取文件'),
     ]) {
       testWidgets('$locale localizes picker chrome and read errors', (
         tester,
@@ -639,8 +634,11 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
 
         expect(find.text(unreadable), findsOneWidget);
-        expect(find.text('pending-read.png'), findsOneWidget,
-            reason: 'the picker must keep the original filename visible');
+        expect(
+          find.text('pending-read.png'),
+          findsOneWidget,
+          reason: 'the picker must keep the original filename visible',
+        );
       });
     }
   });
@@ -651,8 +649,7 @@ void main() {
   // edited bytes once it pops.
   // ====================================================================
   group('AppAlbumPickerDialog quick-edit flow', () {
-    testWidgets(
-        'the quick editor processes in place, then the selection holds '
+    testWidgets('the quick editor processes in place, then the selection holds '
         'the edited bytes', (tester) async {
       final png = await tester.runAsync(_createEnginePng);
       // Seed the test-mode image library with one real image.
@@ -709,8 +706,9 @@ void main() {
         tester,
         () => find.byType(AlbumPreviewChip).evaluate().isNotEmpty,
       );
-      final originalChipBytes =
-          tester.widget<AlbumPreviewChip>(find.byType(AlbumPreviewChip)).bytes;
+      final originalChipBytes = tester
+          .widget<AlbumPreviewChip>(find.byType(AlbumPreviewChip))
+          .bytes;
 
       // Preview chip → preview dialog → quick editor.
       await tester.tap(find.byType(AlbumPreviewChip));
@@ -732,8 +730,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
-      expect(find.byType(ExtendedImageEditorPage), findsOneWidget,
-          reason: 'the editor must stay on screen while processing');
+      expect(
+        find.byType(ExtendedImageEditorPage),
+        findsOneWidget,
+        reason: 'the editor must stay on screen while processing',
+      );
       expect(
         find.descendant(
           of: find.byType(ExtendedImageEditorPage),
@@ -765,76 +766,80 @@ void main() {
       await tester.tap(find.byKey(const Key('album_picker_confirm_btn')));
       await tester.pump();
       expect(pickerResult, isNotNull);
-      expect(pickerResult!.single.value, isNot(same(originalChipBytes)),
-          reason: 'the confirmed selection must hold the edited bytes');
+      expect(
+        pickerResult!.single.value,
+        isNot(same(originalChipBytes)),
+        reason: 'the confirmed selection must hold the edited bytes',
+      );
     });
   });
   testWidgets(
-      'long album folder back row fits narrow RTL picker and navigates up',
-      (tester) async {
-    const parent = 'an-extremely-long-parent-folder-name-for-the-album';
-    const child = 'another-extremely-long-current-album-folder-name';
-    await tester.binding.setSurfaceSize(const Size(320, 640));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final png = await tester.runAsync(_createEnginePng);
-    await tester.runAsync(() async {
-      await ImageManifest.writeFile('nested-album.png', png!);
-      await ImageManifest.addRecord(
-        ImageRecord(
-          name: 'nested-album',
-          hash: 'nested-album',
-          format: 'png',
-          createdAt: DateTime.now(),
-          size: png.length,
-          folder: '$parent/$child',
-        ),
-      );
-    });
+    'long album folder back row fits narrow RTL picker and navigates up',
+    (tester) async {
+      const parent = 'an-extremely-long-parent-folder-name-for-the-album';
+      const child = 'another-extremely-long-current-album-folder-name';
+      await tester.binding.setSurfaceSize(const Size(320, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final png = await tester.runAsync(_createEnginePng);
+      await tester.runAsync(() async {
+        await ImageManifest.writeFile('nested-album.png', png!);
+        await ImageManifest.addRecord(
+          ImageRecord(
+            name: 'nested-album',
+            hash: 'nested-album',
+            format: 'png',
+            createdAt: DateTime.now(),
+            size: png.length,
+            folder: '$parent/$child',
+          ),
+        );
+      });
 
-    await tester.pumpWidget(
-      ProviderScope(
-        child: MaterialApp(
-          locale: const Locale('ar'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: Builder(
-            builder: (context) => ElevatedButton(
-              onPressed: () => showAppAlbumPickerDialog(context),
-              child: const Text('Open Album'),
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            locale: const Locale('ar'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => showAppAlbumPickerDialog(context),
+                child: const Text('Open Album'),
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await tester.tap(find.text('Open Album'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.tap(
-      find.ancestor(of: find.text(parent), matching: find.byType(Card)),
-    );
-    await tester.pump();
-    await tester.tap(
-      find.ancestor(of: find.text(child), matching: find.byType(Card)),
-    );
-    await tester.pump();
+      );
+      await tester.tap(find.text('Open Album'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(
+        find.ancestor(of: find.text(parent), matching: find.byType(Card)),
+      );
+      await tester.pump();
+      await tester.tap(
+        find.ancestor(of: find.text(child), matching: find.byType(Card)),
+      );
+      await tester.pump();
 
-    final backRow = find.byKey(const Key('album_picker_back_item'));
-    expect(backRow, findsOneWidget);
-    expect(tester.takeException(), isNull);
-    final rowRect = tester.getRect(backRow);
-    final currentLabelRect = tester.getRect(
-      find.ancestor(
-        of: find.text(child),
-        matching: find.byType(ConstrainedText),
-      ),
-    );
-    expect(currentLabelRect.left, closeTo(rowRect.left + 24, 2));
+      final backRow = find.byKey(const Key('album_picker_back_item'));
+      expect(backRow, findsOneWidget);
+      expect(tester.takeException(), isNull);
+      final rowRect = tester.getRect(backRow);
+      final currentLabelRect = tester.getRect(
+        find.ancestor(
+          of: find.text(child),
+          matching: find.byType(ConstrainedText),
+        ),
+      );
+      expect(currentLabelRect.left, closeTo(rowRect.left + 24, 2));
 
-    await tester.tap(
-      find.descendant(of: backRow, matching: find.byIcon(Icons.arrow_back)),
-    );
-    await tester.pump();
-    expect(find.text(child), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      await tester.tap(
+        find.descendant(of: backRow, matching: find.byIcon(Icons.arrow_back)),
+      );
+      await tester.pump();
+      expect(find.text(child), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

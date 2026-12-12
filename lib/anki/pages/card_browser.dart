@@ -21,6 +21,7 @@ class AnkiCardBrowser extends ConsumerStatefulWidget {
 
 class _AnkiCardBrowserState extends ConsumerState<AnkiCardBrowser> {
   final _searchCtl = TextEditingController();
+  final _searchHintStates = MaterialStatesController();
   List<Card> _allCards = [];
   List<Card> _filtered = [];
   Map<int, Note>? _searchableNotes;
@@ -80,8 +81,9 @@ class _AnkiCardBrowserState extends ConsumerState<AnkiCardBrowser> {
   }
 
   Future<void> _applySearch(String query, int generation) async {
-    final cardIdMatches =
-        _allCards.where((card) => card.id.toString().contains(query)).toList();
+    final cardIdMatches = _allCards
+        .where((card) => card.id.toString().contains(query))
+        .toList();
     if (cardIdMatches.isNotEmpty &&
         mounted &&
         generation == _searchGeneration) {
@@ -106,8 +108,8 @@ class _AnkiCardBrowserState extends ConsumerState<AnkiCardBrowser> {
       _filtered = _allCards.where((c) {
         if (c.id.toString().contains(query)) return true;
         return notes?[c.note_id]?.fields.any(
-                  (field) => field.toLowerCase().contains(query),
-                ) ??
+              (field) => field.toLowerCase().contains(query),
+            ) ??
             false;
       }).toList();
     });
@@ -164,8 +166,12 @@ class _AnkiCardBrowserState extends ConsumerState<AnkiCardBrowser> {
             padding: const EdgeInsets.all(12),
             child: TextField(
               controller: _searchCtl,
+              statesController: _searchHintStates,
               decoration: InputDecoration(
-                hintText: l10n.ankiBrowserSearchHint,
+                hint: ConstrainedInputHint(
+                  l10n.ankiBrowserSearchHint,
+                  statesController: _searchHintStates,
+                ),
                 prefixIcon: const Icon(Icons.search),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
@@ -187,94 +193,92 @@ class _AnkiCardBrowserState extends ConsumerState<AnkiCardBrowser> {
             child: !_loaded
                 ? const Center(child: CircularProgressIndicator())
                 : _loadError != null
-                    ? Center(
-                        child: Text(
-                          l10n.ankiCardBrowserLoadError(_loadError!),
-                          style: TextStyle(color: cs.error),
+                ? Center(
+                    child: Text(
+                      l10n.ankiCardBrowserLoadError(_loadError!),
+                      style: TextStyle(color: cs.error),
+                    ),
+                  )
+                : Column(
+                    children: [
+                      if (_searchError != null)
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Text(
+                            l10n.ankiCardBrowserLoadError(_searchError!),
+                            style: TextStyle(color: cs.error),
+                          ),
                         ),
-                      )
-                    : Column(
-                        children: [
-                          if (_searchError != null)
-                            Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Text(
-                                l10n.ankiCardBrowserLoadError(_searchError!),
-                                style: TextStyle(color: cs.error),
-                              ),
-                            ),
-                          Expanded(
-                            child: _filtered.isEmpty
-                                ? _searchError != null
-                                    ? const SizedBox.shrink()
-                                    : Center(
-                                        child: Text(
-                                          l10n.ankiBrowserEmpty,
+                      Expanded(
+                        child: _filtered.isEmpty
+                            ? _searchError != null
+                                  ? const SizedBox.shrink()
+                                  : Center(
+                                      child: Text(
+                                        l10n.ankiBrowserEmpty,
+                                        style: TextStyle(
+                                          color: cs.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    )
+                            : ListView.builder(
+                                itemCount: _filtered.length,
+                                itemBuilder: (ctx, i) {
+                                  final card = _filtered[i];
+                                  return FutureBuilder<Note?>(
+                                    future: _loadNote(card.note_id),
+                                    builder: (ctx, snap) {
+                                      final note = snap.data;
+                                      final front =
+                                          note?.fields.isNotEmpty == true
+                                          ? note!.fields[0]
+                                          : l10n.ankiNoCardContent;
+                                      return ListTile(
+                                        titleAlignment: snap.hasError
+                                            ? ListTileTitleAlignment.top
+                                            : ListTileTitleAlignment.center,
+                                        leading: _queueIcon(card.queue.value),
+                                        title: snap.hasError
+                                            ? Text(
+                                                l10n.ankiCardBrowserLoadError(
+                                                  snap.error.toString(),
+                                                ),
+                                                style: TextStyle(
+                                                  color: cs.error,
+                                                ),
+                                              )
+                                            : ConstrainedText(
+                                                front,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                        subtitle: Text(
+                                          'ivl=${card.interval}d  factor=${(card.ease_factor / 10).round()}%  reps=${card.reps}',
                                           style: TextStyle(
+                                            fontSize: 12,
                                             color: cs.onSurfaceVariant,
                                           ),
                                         ),
-                                      )
-                                : ListView.builder(
-                                    itemCount: _filtered.length,
-                                    itemBuilder: (ctx, i) {
-                                      final card = _filtered[i];
-                                      return FutureBuilder<Note?>(
-                                        future: _loadNote(card.note_id),
-                                        builder: (ctx, snap) {
-                                          final note = snap.data;
-                                          final front =
-                                              note?.fields.isNotEmpty == true
-                                                  ? note!.fields[0]
-                                                  : l10n.ankiNoCardContent;
-                                          return ListTile(
-                                            titleAlignment: snap.hasError
-                                                ? ListTileTitleAlignment.top
-                                                : ListTileTitleAlignment.center,
-                                            leading:
-                                                _queueIcon(card.queue.value),
-                                            title: snap.hasError
-                                                ? Text(
-                                                    l10n.ankiCardBrowserLoadError(
-                                                      snap.error.toString(),
-                                                    ),
-                                                    style: TextStyle(
-                                                      color: cs.error,
-                                                    ),
-                                                  )
-                                                : ConstrainedText(
-                                                    front,
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                  ),
-                                            subtitle: Text(
-                                              'ivl=${card.interval}d  factor=${(card.ease_factor / 10).round()}%  reps=${card.reps}',
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                color: cs.onSurfaceVariant,
-                                              ),
-                                            ),
-                                            trailing: IconButton(
-                                              icon: Icon(
-                                                Icons.delete_outline,
-                                                color: cs.error,
-                                              ),
-                                              onPressed: () async {
-                                                await ref
-                                                    .read(ankiActionsProvider)
-                                                    .removeNote(card.note_id);
-                                                if (mounted) await _load();
-                                              },
-                                            ),
-                                          );
-                                        },
+                                        trailing: IconButton(
+                                          icon: Icon(
+                                            Icons.delete_outline,
+                                            color: cs.error,
+                                          ),
+                                          onPressed: () async {
+                                            await ref
+                                                .read(ankiActionsProvider)
+                                                .removeNote(card.note_id);
+                                            if (mounted) await _load();
+                                          },
+                                        ),
                                       );
                                     },
-                                  ),
-                          ),
-                        ],
+                                  );
+                                },
+                              ),
                       ),
+                    ],
+                  ),
           ),
         ],
       ),
@@ -298,6 +302,7 @@ class _AnkiCardBrowserState extends ConsumerState<AnkiCardBrowser> {
   @override
   void dispose() {
     _searchCtl.dispose();
+    _searchHintStates.dispose();
     super.dispose();
   }
 }

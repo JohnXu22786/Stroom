@@ -65,10 +65,10 @@ class BlockChainEditor extends StatelessWidget {
     final bool? allTemporary = temporaryOutputIndices.isEmpty
         ? false
         : temporaryOutputCount == temporaryOutputIndices.length
-            ? true
-            : temporaryOutputCount == 0
-                ? false
-                : null;
+        ? true
+        : temporaryOutputCount == 0
+        ? false
+        : null;
     return Column(
       children: [
         Expanded(
@@ -92,9 +92,9 @@ class BlockChainEditor extends StatelessWidget {
                       isLast: isLast,
                       onTemporaryOutputChanged:
                           isFlowTemporaryOutputEligible(blocks, index)
-                              ? (enabled) =>
-                                  onTemporaryOutputChanged?.call(index, enabled)
-                              : null,
+                          ? (enabled) =>
+                                onTemporaryOutputChanged?.call(index, enabled)
+                          : null,
                       selected: selectedBlockId == block.id,
                       validationMessage: (() {
                         final issue = issues
@@ -125,13 +125,13 @@ class BlockChainEditor extends StatelessWidget {
                       onInsertBefore: onInsertBlock == null
                           ? null
                           : () =>
-                              _showAddBlockSheet(context, insertIndex: index),
+                                _showAddBlockSheet(context, insertIndex: index),
                       onInsertAfter: onInsertBlock == null
                           ? null
                           : () => _showAddBlockSheet(
-                                context,
-                                insertIndex: index + 1,
-                              ),
+                              context,
+                              insertIndex: index + 1,
+                            ),
                     ),
                   ],
                 );
@@ -166,7 +166,7 @@ class BlockChainEditor extends StatelessWidget {
             onChanged: onTemporaryOutputsChanged == null
                 ? null
                 : (_) =>
-                    onTemporaryOutputsChanged!(value == true ? false : true),
+                      onTemporaryOutputsChanged!(value == true ? false : true),
           ),
           if (constrainLabel)
             Expanded(
@@ -206,35 +206,27 @@ class BlockChainEditor extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: cs.tertiary.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final titleStyle = TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: cs.onSurface,
+                    );
+                    final titlePainter = TextPainter(
+                      text: TextSpan(
+                        text: strings.taskFlowUiInitialInput,
+                        style: titleStyle,
                       ),
-                      child: const Icon(
-                        Icons.input,
-                        size: 18,
-                        color: Colors.blueGrey,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        AppLocalizations.of(context)!.taskFlowUiInitialInput,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: cs.onSurface,
-                        ),
-                      ),
-                    ),
-                    Container(
+                      textDirection: Directionality.of(context),
+                      textScaler: MediaQuery.textScalerOf(context),
+                    )..layout();
+                    final useExpandedText =
+                        MediaQuery.textScalerOf(context).scale(1) >= 2 &&
+                        titlePainter.width + 120 > constraints.maxWidth;
+                    final inputTypeDropdown = Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
+                        horizontal: 4,
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
@@ -243,42 +235,111 @@ class BlockChainEditor extends StatelessWidget {
                         border: Border.all(color: cs.outlineVariant),
                       ),
                       child: DropdownButtonHideUnderline(
-                        child: DropdownButton<IOType>(
-                          dropdownColor: StroomMenuStyle.surface(context),
-                          borderRadius: StroomMenuStyle.borderRadius,
-                          // Stored url/any display as text; file remains
-                          // selectable. The value must exist in items.
-                          value: inputType.userFacing,
-                          isDense: true,
-                          icon: Icon(
-                            Icons.arrow_drop_down,
-                            size: 18,
-                            color: cs.primary,
-                          ),
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: cs.primary,
-                          ),
-                          onChanged: (type) {
-                            if (type != null) {
-                              onInputTypeChanged(type);
-                            }
-                          },
-                          items: _inputTypeOptions.map((type) {
-                            return DropdownMenuItem(
-                              value: type,
-                              child: ConstrainedText(
-                                localizedIoTypeLabel(type, strings),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                        child: Stack(
+                          fit: StackFit.passthrough,
+                          children: [
+                            Positioned.fill(
+                              child: DropdownButton<IOType>(
+                                dropdownColor: StroomMenuStyle.surface(context),
+                                borderRadius: StroomMenuStyle.borderRadius,
+                                value: inputType.userFacing,
+                                isDense: true,
+                                isExpanded: true,
+                                padding: EdgeInsets.zero,
+                                icon: const SizedBox.shrink(),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: cs.primary,
+                                ),
+                                onChanged: (type) {
+                                  if (type != null) {
+                                    onInputTypeChanged(type);
+                                  }
+                                },
+                                items: _inputTypeOptions.map((type) {
+                                  return DropdownMenuItem(
+                                    value: type,
+                                    child: Text(
+                                      localizedIoTypeLabel(type, strings),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  );
+                                }).toList(),
+                                selectedItemBuilder: (context) =>
+                                    _inputTypeOptions
+                                        .map((_) => const SizedBox.shrink())
+                                        .toList(),
                               ),
-                            );
-                          }).toList(),
+                            ),
+                            IgnorePointer(
+                              child: ColoredBox(
+                                color: cs.surfaceContainerLow,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      localizedIoTypeLabel(
+                                        inputType.userFacing,
+                                        strings,
+                                      ),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                        color: cs.primary,
+                                      ),
+                                    ),
+                                    Icon(
+                                      Icons.arrow_drop_down,
+                                      size: 18,
+                                      color: cs.primary,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                  ],
+                    );
+                    final title = Text(
+                      strings.taskFlowUiInitialInput,
+                      style: titleStyle,
+                    );
+                    final titleRow = Row(
+                      children: [
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: cs.tertiary.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(
+                            Icons.input,
+                            size: 18,
+                            color: Colors.blueGrey,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(child: title),
+                        if (!useExpandedText) inputTypeDropdown,
+                      ],
+                    );
+                    if (!useExpandedText) return titleRow;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        titleRow,
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: inputTypeDropdown,
+                        ),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -334,20 +395,27 @@ class BlockChainEditor extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final textScale = MediaQuery.textScalerOf(context).scale(1);
-            final shouldStack = showTemporaryOutputControl &&
+            final shouldStack =
+                showTemporaryOutputControl &&
                 constraints.maxWidth < 420 * textScale;
-            final addBlockButton = SizedBox(
-              height: 44,
+            final addBlockButton = ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
               child: OutlinedButton.icon(
                 onPressed: () => _showAddBlockSheet(context),
                 icon: const Icon(Icons.add, size: 18),
                 label: ConstrainedText(
                   AppLocalizations.of(context)!.taskFlowUiAddBlock,
                   style: TextStyle(fontSize: 14),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
                 style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
@@ -409,7 +477,8 @@ class BlockChainEditor extends StatelessWidget {
 
   List<BlockTypeDefinition> _insertionCandidates(int index) {
     final previousBlock = index == 0 ? null : blocks[index - 1];
-    final previousTypes = previousBlock?.possibleOutputTypes ??
+    final previousTypes =
+        previousBlock?.possibleOutputTypes ??
         (index == 0 ? [inputType] : const <IOType>[]);
     final next = index == blocks.length
         ? null
@@ -429,8 +498,9 @@ class BlockChainEditor extends StatelessWidget {
 
     final insertionIndex = insertIndex ?? blocks.length;
     final availableTypes = _insertionCandidates(insertionIndex);
-    final previousBlock =
-        insertionIndex == 0 ? null : blocks[insertionIndex - 1];
+    final previousBlock = insertionIndex == 0
+        ? null
+        : blocks[insertionIndex - 1];
     final previousLabel = insertionIndex == 0
         ? localizedIoTypeLabel(inputType, strings)
         : localizedIoTypeDisplayLabel(
@@ -474,9 +544,7 @@ class BlockChainEditor extends StatelessWidget {
                 insertIndex == null
                     ? AppLocalizations.of(context)!.taskFlowUiChooseBlock
                     : AppLocalizations.of(context)!.taskFlowUiInsertBlock,
-                style: Theme.of(scrollCtx)
-                    .textTheme
-                    .titleMedium
+                style: Theme.of(scrollCtx).textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 4),
@@ -533,7 +601,8 @@ class BlockChainEditor extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final block = blocks[index];
     final previousBlock = index == 0 ? null : blocks[index - 1];
-    final previousTypes = previousBlock?.possibleOutputTypes ??
+    final previousTypes =
+        previousBlock?.possibleOutputTypes ??
         (index == 0 ? [inputType] : const [IOType.any]);
     final nextInput = index == blocks.length - 1
         ? null
@@ -575,9 +644,7 @@ class BlockChainEditor extends StatelessWidget {
               const SizedBox(height: 20),
               Text(
                 AppLocalizations.of(context)!.taskFlowUiReplaceBlock,
-                style: Theme.of(scrollCtx)
-                    .textTheme
-                    .titleMedium
+                style: Theme.of(scrollCtx).textTheme.titleMedium
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 4),

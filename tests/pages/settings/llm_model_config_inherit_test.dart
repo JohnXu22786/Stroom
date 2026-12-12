@@ -111,8 +111,10 @@ Future<void> _addAdditionalParamOption(
       .ancestor(of: find.text(paramName), matching: find.byType(Card))
       .first;
   final l10n = AppLocalizations.of(tester.element(card))!;
-  final addButton =
-      find.descendant(of: card, matching: find.text(l10n.reasoningAddValue));
+  final addButton = find.descendant(
+    of: card,
+    matching: find.text(l10n.reasoningAddValue),
+  );
   await tester.ensureVisible(addButton);
   await tester.pumpAndSettle();
   await tester.tap(addButton);
@@ -124,8 +126,8 @@ Future<void> _addAdditionalParamOption(
     matching: find.byType(EditableText),
   );
   final semantics = tester.ensureSemantics();
-  final hint =
-      AppLocalizations.of(tester.element(editable))!.reasoningOptionExample;
+  final hint = AppLocalizations.of(tester.element(editable))!
+      .reasoningOptionExample;
   final fieldData = tester.getSemantics(editable).getSemanticsData();
   final fieldHint = fieldData.hint;
   expect(fieldHint, hint);
@@ -243,18 +245,21 @@ void main() {
           widget.data == l10n.reasoningOnExample,
     );
     final onValueTextField = find
-        .ancestor(
-          of: onValueHint.first,
-          matching: find.byType(TextFormField),
-        )
+        .ancestor(of: onValueHint.first, matching: find.byType(TextFormField))
         .first;
     await tester.ensureVisible(onValueTextField);
     await tester.pumpAndSettle();
-    for (final hint in [
-      l10n.reasoningNameExample,
-      l10n.reasoningOnExample,
-      l10n.reasoningOffExample,
-    ]) {
+    final nameField = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextFormField && widget.initialValue == 'thinking.type',
+    );
+    final nameDecoration = tester
+        .widget<InputDecorator>(
+          find.descendant(of: nameField, matching: find.byType(InputDecorator)),
+        )
+        .decoration;
+    expect(nameDecoration.hintText, l10n.reasoningNameExample);
+    for (final hint in [l10n.reasoningOnExample, l10n.reasoningOffExample]) {
       expect(
         find.byWidgetPredicate(
           (widget) => widget is ConstrainedInputHint && widget.data == hint,
@@ -282,91 +287,88 @@ void main() {
     final jsonHint = l10n.reasoningJsonExample(
       '{"thinking": {"budget": 1024}}',
     );
-    final jsonField = find.byWidgetPredicate(
-      (widget) => widget is ConstrainedInputHint && widget.data == jsonHint,
+    final jsonHintDecoration = find.byWidgetPredicate(
+      (widget) =>
+          widget is InputDecorator && widget.decoration.hintText == jsonHint,
     );
-    await tester.ensureVisible(jsonField.first);
+    await tester.ensureVisible(jsonHintDecoration.first);
     await tester.pumpAndSettle();
-    expect(
-      find.byWidgetPredicate(
-        (widget) => widget is ConstrainedInputHint && widget.data == jsonHint,
-      ),
-      findsWidgets,
-    );
+    expect(jsonHintDecoration, findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('measures clipped reasoning option hint in the production dialog',
-      (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(360, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'measures clipped reasoning option hint in the production dialog',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    await _pumpAndSave(
-      tester,
-      locale: const Locale('fr', 'FR'),
-      textScaleFactor: 1.8,
-      disableAnimations: true,
-      saveButtonLabel: 'Enregistrer',
-      model: ModelConfig(
-        name: 'Test model',
-        modelId: 'test-model',
-        typeConfig: {'context': 4096},
-        reasoningParams: [
-          ReasoningParam(
-            paramName: 'thinking.type',
-            isReasoningToggle: true,
-            onValue: 'enabled',
-            offValue: 'disabled',
-          ),
-          ReasoningParam(
-            paramName: 'json_param',
-            type: 'string',
-            options: ['balanced'],
-            optionOrder: ['balanced'],
-          ),
-        ],
-      ),
-      beforeSave: (tester) async {
-        await _addAdditionalParamOption(
-          tester,
-          'json_param',
-          'quick',
-          onOpen: (tester, field) async {
-            final l10n = AppLocalizations.of(
-              tester.element(find.byType(AlertDialog)),
-            )!;
-            final hint = l10n.reasoningOptionExample;
-            final hintFinder = find.byWidgetPredicate(
-              (widget) => widget is ConstrainedInputHint && widget.data == hint,
-            );
-            expect(hintFinder, findsOneWidget);
-            final slot = tester.getSize(hintFinder);
-            final visualHint = tester.widget<ConstrainedText>(
-              find.byWidgetPredicate(
-                (widget) => widget is ConstrainedText && widget.data == hint,
-              ),
-            );
-            final hintContext = tester.element(hintFinder);
-            final natural = TextPainter(
-              text: TextSpan(text: hint, style: visualHint.style),
-              textDirection: Directionality.of(hintContext),
-              textScaler: MediaQuery.textScalerOf(hintContext),
-              locale: Localizations.localeOf(hintContext),
-            )..layout();
-            expect(natural.width, greaterThan(slot.width));
-            debugPrint(
-              'reasoning option hint=$hint slot=$slot '
-              'intrinsic=${natural.width}',
-            );
-          },
-        );
-      },
-    );
-  });
+      await _pumpAndSave(
+        tester,
+        locale: const Locale('fr', 'FR'),
+        textScaleFactor: 1.8,
+        disableAnimations: true,
+        saveButtonLabel: 'Enregistrer',
+        model: ModelConfig(
+          name: 'Test model',
+          modelId: 'test-model',
+          typeConfig: {'context': 4096},
+          reasoningParams: [
+            ReasoningParam(
+              paramName: 'thinking.type',
+              isReasoningToggle: true,
+              onValue: 'enabled',
+              offValue: 'disabled',
+            ),
+            ReasoningParam(
+              paramName: 'json_param',
+              type: 'string',
+              options: ['balanced'],
+              optionOrder: ['balanced'],
+            ),
+          ],
+        ),
+        beforeSave: (tester) async {
+          await _addAdditionalParamOption(
+            tester,
+            'json_param',
+            'quick',
+            onOpen: (tester, field) async {
+              final l10n = AppLocalizations.of(
+                tester.element(find.byType(AlertDialog)),
+              )!;
+              final hint = l10n.reasoningOptionExample;
+              final hintFinder = find.byWidgetPredicate(
+                (widget) =>
+                    widget is ConstrainedInputHint && widget.data == hint,
+              );
+              expect(hintFinder, findsOneWidget);
+              final slot = tester.getSize(hintFinder);
+              final visualHint = tester.widget<ConstrainedText>(
+                find.byWidgetPredicate(
+                  (widget) => widget is ConstrainedText && widget.data == hint,
+                ),
+              );
+              final hintContext = tester.element(hintFinder);
+              final natural = TextPainter(
+                text: TextSpan(text: hint, style: visualHint.style),
+                textDirection: Directionality.of(hintContext),
+                textScaler: MediaQuery.textScalerOf(hintContext),
+                locale: Localizations.localeOf(hintContext),
+              )..layout();
+              expect(natural.width, greaterThan(slot.width));
+              debugPrint(
+                'reasoning option hint=$hint slot=$slot '
+                'intrinsic=${natural.width}',
+              );
+            },
+          );
+        },
+      );
+    },
+  );
 
   group('LlmModelConfigPage reasoning option blocks', () {
     testWidgets('can add model extra params without a reasoning toggle', (
@@ -411,10 +413,7 @@ void main() {
       );
 
       expect(saved, isNotNull);
-      expect(
-        saved!.reasoningParams.single.paramName,
-        'reasoning_effort',
-      );
+      expect(saved!.reasoningParams.single.paramName, 'reasoning_effort');
     });
 
     testWidgets('inherits provider boolean effort without a reasoning toggle', (
@@ -440,15 +439,11 @@ void main() {
       );
 
       expect(saved, isNotNull);
-      expect(
-        saved!.reasoningParams.single.paramName,
-        'thinking.budget',
-      );
+      expect(saved!.reasoningParams.single.paramName, 'thinking.budget');
       expect(saved.reasoningParams.single.type, 'boolean');
     });
 
-    testWidgets(
-        'provider effort values show as blocks and are selected by '
+    testWidgets('provider effort values show as blocks and are selected by '
         'default', (tester) async {
       final saved = await _pumpAndSave(
         tester,
@@ -720,8 +715,7 @@ void main() {
       },
     );
 
-    testWidgets(
-        'model custom param colliding with a provider reasoning param '
+    testWidgets('model custom param colliding with a provider reasoning param '
         'is blocked at save', (tester) async {
       final provider = ProviderConfigItem(
         providerName: 'Test Provider',
@@ -1338,7 +1332,7 @@ void main() {
       );
     });
 
-    testWidgets('resetting to JSON discards converted option block state', (
+    testWidgets('switching through JSON preserves string option blocks', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(320, 640);
@@ -1371,19 +1365,11 @@ void main() {
         beforeSave: (tester) async {
           await _selectAdditionalParamType(tester, 'mode', '字符串');
           await _addAdditionalParamOption(tester, 'mode', 'pending');
-          final card = find
-              .ancestor(of: find.text('mode'), matching: find.byType(Card))
-              .first;
-          final resetButton = find.descendant(
-            of: card,
-            matching: find.byIcon(Icons.refresh),
-          );
-          await _scrollToReasoning(tester, resetButton);
-          await tester.tap(resetButton);
-          await tester.pumpAndSettle();
+          await _selectAdditionalParamType(tester, 'mode', 'JSON');
+          expect(find.text('pending'), findsNothing);
           await _selectAdditionalParamType(tester, 'mode', '字符串');
           expect(find.text('{"mode":"original"}'), findsOneWidget);
-          expect(find.text('pending'), findsNothing);
+          expect(find.text('pending'), findsOneWidget);
           expect(tester.takeException(), isNull);
         },
       );
@@ -1391,11 +1377,11 @@ void main() {
       expect(saved, isNotNull);
       expect(
         saved!.reasoningParams.firstWhere((p) => p.paramName == 'mode').options,
-        ['{"mode":"original"}'],
+        ['{"mode":"original"}', 'pending'],
       );
     });
 
-    testWidgets('resetting a newly added reasoning param clears its values', (
+    testWidgets('deleting a newly added reasoning param clears its values', (
       tester,
     ) async {
       final model = ModelConfig(
@@ -1431,11 +1417,12 @@ void main() {
           .ancestor(of: find.text('new_mode'), matching: find.byType(Card))
           .first;
       await tester.tap(
-        find.descendant(of: card, matching: find.byIcon(Icons.refresh)),
+        find.descendant(of: card, matching: find.byIcon(Icons.delete)),
       );
       await tester.pumpAndSettle();
 
       expect(find.text('pending'), findsNothing);
+      expect(find.text('new_mode'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -1624,9 +1611,7 @@ void main() {
             matching: find.byType(EditableText),
           );
           final semantics = tester.ensureSemantics();
-          final hint = AppLocalizations.of(
-            tester.element(editable),
-          )!
+          final hint = AppLocalizations.of(tester.element(editable))!
               .reasoningOptionExample;
           final fieldData = tester.getSemantics(editable).getSemanticsData();
           expect(fieldData.hint, hint);
@@ -1714,8 +1699,7 @@ void main() {
       expect(find.text('添加选项'), findsNothing);
     });
 
-    testWidgets(
-        'boolean custom param has no value area (like reasoning '
+    testWidgets('boolean custom param has no value area (like reasoning '
         'boolean params)', (tester) async {
       final model = ModelConfig(
         name: 'test-model',
@@ -1928,8 +1912,7 @@ void main() {
       expect(_savedEffortOptions(saved!), ['low', 'high']);
     });
 
-    testWidgets(
-        'opening the model page never mutates the provider config '
+    testWidgets('opening the model page never mutates the provider config '
         '(model edits stay model-only)', (tester) async {
       // 回归：_hasUnsavedChanges 的基线归一化曾直接修改合并结果中
       // 供应商的共享实例（清空力度选项），导致模型页的勾选/排序泄漏
@@ -1968,14 +1951,11 @@ void main() {
       final providerEffort = provider.reasoningParams.firstWhere(
         (p) => p.isEffortParam,
       );
-      expect(
-          providerEffort.options,
-          [
-            'low',
-            'medium',
-            'high',
-          ],
-          reason: '打开模型页不应修改供应商的力度选项');
+      expect(providerEffort.options, [
+        'low',
+        'medium',
+        'high',
+      ], reason: '打开模型页不应修改供应商的力度选项');
       expect(
         provider.reasoningParams.firstWhere((p) => p.isReasoningToggle).onValue,
         'enabled',
@@ -1991,8 +1971,7 @@ void main() {
       );
     });
 
-    testWidgets(
-        'saved selection reappears on reopen with provider values '
+    testWidgets('saved selection reappears on reopen with provider values '
         'and no delete badges', (tester) async {
       // 回归：模型页取消 medium 后重开，供应商值仍出现且来源不变，
       // 而不是全部变成「模型自定义 + 带叉号」。
@@ -2029,8 +2008,7 @@ void main() {
       expect(find.textContaining('当前：供应商'), findsWidgets);
     });
 
-    testWidgets(
-        'provider name-only effort param does not trigger the discard '
+    testWidgets('provider name-only effort param does not trigger the discard '
         'dialog on back', (tester) async {
       // 回归：供应商的名称式力度参数（仅参数名、无选项）被 initState
       // 从工作副本移除，基线比较必须镜像同一处理，否则打开未修改
@@ -2095,8 +2073,7 @@ void main() {
       expect(find.text('打开模型配置'), findsOneWidget);
     });
 
-    testWidgets(
-        'boolean reasoning toggle has no on/off inputs and saves '
+    testWidgets('boolean reasoning toggle has no on/off inputs and saves '
         'by name only', (tester) async {
       final saved = await _pumpAndSave(
         tester,
@@ -2432,9 +2409,7 @@ void main() {
               matching: find.byType(EditableText),
             );
             final semantics = tester.ensureSemantics();
-            final hint = AppLocalizations.of(
-              tester.element(editable),
-            )!
+            final hint = AppLocalizations.of(tester.element(editable))!
                 .reasoningOptionExample;
             final fieldData = tester.getSemantics(editable).getSemanticsData();
             expect(fieldData.hint, hint);
@@ -2552,20 +2527,19 @@ void main() {
     ModelConfig modelWithNumberParam({
       required String defaultValue,
       List<String> options = const [],
-    }) =>
-        ModelConfig(
-          name: 'test-model',
-          modelId: 'test-model',
-          typeConfig: {'context': 4096},
-          customParams: [
-            CustomParam(
-              paramName: 'top_p',
-              type: 'number',
-              defaultValue: defaultValue,
-              options: options,
-            ),
-          ],
-        );
+    }) => ModelConfig(
+      name: 'test-model',
+      modelId: 'test-model',
+      typeConfig: {'context': 4096},
+      customParams: [
+        CustomParam(
+          paramName: 'top_p',
+          type: 'number',
+          defaultValue: defaultValue,
+          options: options,
+        ),
+      ],
+    );
 
     for (final invalidValue in ['not-a-number', 'NaN', 'Infinity']) {
       testWidgets('rejects $invalidValue number options', (tester) async {
@@ -2666,8 +2640,7 @@ void main() {
       },
     );
 
-    testWidgets(
-        'provider custom param uncheck persists; the unselected '
+    testWidgets('provider custom param uncheck persists; the unselected '
         'value reappears unchecked on reopen', (tester) async {
       final provider = providerWithCustomParams();
       final saved = await _pumpAndSave(
@@ -2771,8 +2744,7 @@ void main() {
       },
     );
 
-    testWidgets(
-        'opening the page with provider custom params and going back '
+    testWidgets('opening the page with provider custom params and going back '
         'does not warn', (tester) async {
       // 新模型 + 供应商自定义参数：打开即显示供应商参数不算改动，
       // 返回不应弹「放弃修改」。
@@ -2812,8 +2784,7 @@ void main() {
       expect(find.text('打开模型配置'), findsOneWidget);
     });
 
-    testWidgets(
-        'editing a model: unchecking a custom param chip triggers the '
+    testWidgets('editing a model: unchecking a custom param chip triggers the '
         'discard dialog on back', (tester) async {
       // 回归：块操作只改内存中的块列表/勾选集合，不同步则未保存比较
       // 看不到任何变化 → 编辑模式下的勾选改动被静默丢弃。
@@ -2942,22 +2913,21 @@ void main() {
     () {
       /// 卡片（按标题文本定位）内的开关。
       Finder switchInCard(String headerText) => find.descendant(
-            of: find.ancestor(
-              of: find.text(headerText),
-              matching: find.byType(Card),
-            ),
-            matching: find.byType(Switch),
-          );
+        of: find.ancestor(
+          of: find.text(headerText),
+          matching: find.byType(Card),
+        ),
+        matching: find.byType(Switch),
+      );
 
       ReasoningParam toggleParam() => ReasoningParam(
-            paramName: 'thinking.type',
-            isReasoningToggle: true,
-            onValue: 'enabled',
-            offValue: 'disabled',
-          );
+        paramName: 'thinking.type',
+        isReasoningToggle: true,
+        onValue: 'enabled',
+        offValue: 'disabled',
+      );
 
-      testWidgets(
-          'effort card: switch replaces the delete button and saves '
+      testWidgets('effort card: switch replaces the delete button and saves '
           'enabled=false', (tester) async {
         final model = ModelConfig(
           name: 'test-model',
@@ -3005,8 +2975,7 @@ void main() {
         );
       });
 
-      testWidgets(
-          'toggle card: switch replaces the delete button and saves '
+      testWidgets('toggle card: switch replaces the delete button and saves '
           'enabled=false', (tester) async {
         final model = ModelConfig(
           name: 'test-model',
@@ -3108,8 +3077,7 @@ void main() {
         );
       });
 
-      testWidgets(
-          'provider-inherited additional param cannot be deleted; '
+      testWidgets('provider-inherited additional param cannot be deleted; '
           'model-added one can', (tester) async {
         final provider = ProviderConfigItem(
           providerName: 'Test Provider',
@@ -3184,8 +3152,7 @@ void main() {
         );
       });
 
-      testWidgets(
-          'provider-inherited custom param cannot be deleted; '
+      testWidgets('provider-inherited custom param cannot be deleted; '
           'model-added one can', (tester) async {
         final provider = ProviderConfigItem(
           providerName: 'Test Provider',
@@ -3260,8 +3227,7 @@ void main() {
         ]);
       });
 
-      testWidgets(
-          'session-added additional param renamed to a provider name '
+      testWidgets('session-added additional param renamed to a provider name '
           'stays deletable', (tester) async {
         // 本会话「添加推理参数」创建的参数即使改名为供应商同名参数，
         // 仍是模型自己的参数（可删除），不应被误锁。
@@ -3308,8 +3274,7 @@ void main() {
         );
       });
 
-      testWidgets(
-          'provider-inherited additional param becomes deletable after '
+      testWidgets('provider-inherited additional param becomes deletable after '
           'its type is changed', (tester) async {
         // 修改供应商参数的参数定义（类型）后，参数归模型所有 → 可删除。
         final provider = ProviderConfigItem(
@@ -3368,8 +3333,7 @@ void main() {
         );
       });
 
-      testWidgets(
-          'session-added custom param renamed to a provider name stays '
+      testWidgets('session-added custom param renamed to a provider name stays '
           'deletable', (tester) async {
         // 与附加参数同款：本会话新建的自定义参数改名成供应商同名后
         // 仍应可删除（不被误锁）。
@@ -3414,8 +3378,7 @@ void main() {
         );
       });
 
-      testWidgets(
-          'toggling the effort switch does not relabel the param as '
+      testWidgets('toggling the effort switch does not relabel the param as '
           'model-defined', (tester) async {
         // enabled 是模型偏好（默认启用标记），不是参数定义的一部分：
         // 关闭供应商参数的开关不应把来源标签从「当前：供应商」改成

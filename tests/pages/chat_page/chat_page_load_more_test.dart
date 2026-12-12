@@ -1461,9 +1461,10 @@ void main() {
         late final ProviderContainer container;
         final manager = _CompletingStreamManager(
           onSuccess: (conversationId, messages) async {
-            await container
-                .read(conversationsProvider.notifier)
-                .updateMessages(conversationId, messages);
+            // Keep the full prior transcript durable until the edit
+            // transaction commits. This test injects failures in that
+            // transaction, so an eager partial-success write here would
+            // invalidate the rollback premise before the code under test runs.
             repository.completeSnapshotFailuresRemaining = 2;
           },
         );

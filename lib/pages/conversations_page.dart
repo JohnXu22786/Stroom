@@ -141,20 +141,22 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
     List<Conversation> conversations, {
     required ConversationsNotifier notifier,
     required List<Conversation> fallbackCurrentConversations,
+    List<String>? attachmentPaths,
     Set<String> retainedPaths = const {},
   }) async {
-    final attachmentPaths = conversations
-        .expand(_conversationAttachmentPaths)
-        .toSet()
-        .where(
-          (path) => !AttachmentStorage.deletionIdentities(path)
-              .any(retainedPaths.contains),
-        )
-        .toList();
+    final pathsToClean =
+        (attachmentPaths ??
+                conversations.expand(_conversationAttachmentPaths).toSet())
+            .where(
+              (path) =>
+                  !AttachmentStorage.deletionIdentities(path)
+                      .any(retainedPaths.contains),
+            )
+            .toList();
     final failedPaths = <String>{};
     try {
       await AttachmentStorage.deleteFilesWithRollback(
-        attachmentPaths,
+        pathsToClean,
         onCleanupFailure: failedPaths.add,
         shouldDelete: (path) {
           final currentConversations = notifier.mounted
@@ -178,9 +180,10 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
             .expand(AttachmentStorage.deletionIdentities)
             .toSet();
         failedPaths.addAll(
-          attachmentPaths.where(
-            (path) => !AttachmentStorage.deletionIdentities(path)
-                .any(currentRetainedPaths.contains),
+          pathsToClean.where(
+            (path) =>
+                !AttachmentStorage.deletionIdentities(path)
+                    .any(currentRetainedPaths.contains),
           ),
         );
       }
@@ -240,14 +243,21 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
     final notifier = ref.read(conversationsProvider.notifier);
     final convs = notifier.currentConversations;
     final selectedIds = Set<String>.from(_selectedIds);
+    final attachmentPaths = await notifier.attachmentPathsForDeletion(
+      selectedIds.toList(),
+    );
     final fallbackCurrentConversations = convs
         .where((conversation) => !selectedIds.contains(conversation.id))
         .toList();
     final activeConversationId = ref.read(activeConversationIdProvider);
-    final deleted = await notifier.batchDelete(selectedIds.toList());
+    final deleted = await notifier.batchDelete(
+      selectedIds.toList(),
+      cleanupFiles: false,
+    );
     if (deleted) {
-      final deletedConversations =
-          convs.where((conv) => selectedIds.contains(conv.id)).toList();
+      final deletedConversations = convs
+          .where((conv) => selectedIds.contains(conv.id))
+          .toList();
       final currentConversations = notifier.mounted
           ? notifier.currentConversations
           : fallbackCurrentConversations;
@@ -259,6 +269,7 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
         deletedConversations,
         notifier: notifier,
         fallbackCurrentConversations: fallbackCurrentConversations,
+        attachmentPaths: attachmentPaths,
         retainedPaths: retainedPaths,
       );
       if (failedPaths.isNotEmpty) {
@@ -326,10 +337,12 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
     final conv = convs.where((c) => c.id == id).firstOrNull;
     if (conv == null) return;
     final notifier = ref.read(conversationsProvider.notifier);
-    final fallbackCurrentConversations =
-        convs.where((conversation) => conversation.id != id).toList();
+    final attachmentPaths = await notifier.attachmentPathsForDeletion([id]);
+    final fallbackCurrentConversations = convs
+        .where((conversation) => conversation.id != id)
+        .toList();
     final activeConversationId = ref.read(activeConversationIdProvider);
-    final deleted = await notifier.deleteConversation(id);
+    final deleted = await notifier.deleteConversation(id, cleanupFiles: false);
     if (deleted) {
       final currentConversations = notifier.mounted
           ? notifier.currentConversations
@@ -342,6 +355,7 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
         [conv],
         notifier: notifier,
         fallbackCurrentConversations: fallbackCurrentConversations,
+        attachmentPaths: attachmentPaths,
         retainedPaths: retainedPaths,
       );
       if (failedPaths.isNotEmpty) {
@@ -365,15 +379,14 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
   }
 
   Iterable<String> _conversationAttachmentPaths(Conversation conversation) => [
-        ...conversation.messages.expand(
-          (message) => message.attachments.map(
-            (attachment) => attachment.storagePath,
-          ),
-        ),
-        ...conversation.draftAttachments.map(
-          (attachment) => attachment.storagePath,
-        ),
-      ];
+    ...conversation.messages.expand(
+      (message) =>
+          message.attachments.map((attachment) => attachment.storagePath),
+    ),
+    ...conversation.draftAttachments.map(
+      (attachment) => attachment.storagePath,
+    ),
+  ];
 
   void _renameConversation(String id, String currentTitle) {
     final controller = TextEditingController(text: currentTitle);
@@ -485,8 +498,8 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
                 controller: _searchController,
                 autofocus: true,
                 decoration: InputDecoration(
-                  hintText:
-                      AppLocalizations.of(context)!.conversationSearchHint,
+                  hintText: AppLocalizations.of(context)!
+                      .conversationSearchHint,
                   border: InputBorder.none,
                   hintStyle: TextStyle(color: cs.onSurfaceVariant),
                 ),
@@ -497,7 +510,7 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
               title: ConstrainedText(
                 _selectionMode
                     ? AppLocalizations.of(context)!
-                        .conversationSelected(_selectedIds.length)
+                          .conversationSelected(_selectedIds.length)
                     : AppLocalizations.of(context)!.conversationsTitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -536,94 +549,101 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
                 ),
               ],
             ),
-      body: filtered.isEmpty &&
+      body:
+          filtered.isEmpty &&
               _searchController.text.trim().isNotEmpty &&
               _searchConversations == null &&
               !_searchFailed
           ? const Center(child: CircularProgressIndicator())
           : filtered.isEmpty && _searchFailed
-              ? Center(
-                  child: Text('搜索失败，请稍后重试', style: TextStyle(color: cs.error)),
-                )
-              : filtered.isEmpty
-                  ? _buildEmptyState(cs)
-                  : _searchController.text.trim().isNotEmpty
-                      ? ListView.builder(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          itemCount: filtered.length + (_searchFailed ? 1 : 0),
-                          itemBuilder: (context, index) {
-                            if (_searchFailed && index == 0) {
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 8,
-                                ),
-                                child: Text(
-                                  '搜索失败，部分消息结果可能未显示',
-                                  style: TextStyle(color: cs.error),
-                                ),
-                              );
-                            }
-                            final conv =
-                                filtered[index - (_searchFailed ? 1 : 0)];
-                            final isActive = conv.id == activeId;
-                            return _buildConversationItem(
-                              conv,
-                              isActive,
-                              cs,
-                              index,
-                              activeId,
-                            );
-                          },
-                        )
-                      : ReorderableListView.builder(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          itemCount: filtered.length,
-                          buildDefaultDragHandles: false,
-                          onReorderItem: (oldIndex, newIndex) {
-                            // onReorderItem 的 newIndex 已是移除 oldIndex 项之后
-                            // 调整过的索引（框架保证），直接按显示位置映射回存储
-                            // 位置即可（存储与显示同为"置顶在前"的稳定顺序）。
-                            final convs = ref.read(conversationsProvider);
-                            final item = filtered[oldIndex];
-                            final realOld =
-                                convs.indexWhere((c) => c.id == item.id);
-                            final target = filtered[newIndex];
-                            final realNew =
-                                convs.indexWhere((c) => c.id == target.id);
-                            if (realOld >= 0 && realNew >= 0) {
-                              ref
-                                  .read(conversationsProvider.notifier)
-                                  .reorderConversation(realOld, realNew);
-                            }
-                          },
-                          proxyDecorator: (child, index, animation) => Material(
-                            elevation: 2,
-                            color: cs.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(8),
-                            child: child,
-                          ),
-                          itemBuilder: (context, index) {
-                            final conv = filtered[index];
-                            final isActive = conv.id == activeId;
-                            return _buildConversationItem(
-                              conv,
-                              isActive,
-                              cs,
-                              index,
-                              activeId,
-                            );
-                          },
-                        ),
+          ? Center(
+              child: Text('搜索失败，请稍后重试', style: TextStyle(color: cs.error)),
+            )
+          : filtered.isEmpty
+          ? _buildEmptyState(cs)
+          : _searchController.text.trim().isNotEmpty
+          ? ListView.builder(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              itemCount: filtered.length + (_searchFailed ? 1 : 0),
+              itemBuilder: (context, index) {
+                if (_searchFailed && index == 0) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Text(
+                      '搜索失败，部分消息结果可能未显示',
+                      style: TextStyle(color: cs.error),
+                    ),
+                  );
+                }
+                final conv = filtered[index - (_searchFailed ? 1 : 0)];
+                final isActive = conv.id == activeId;
+                return _buildConversationItem(
+                  conv,
+                  isActive,
+                  cs,
+                  index,
+                  activeId,
+                );
+              },
+            )
+          : ReorderableListView.builder(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              itemCount: filtered.length,
+              buildDefaultDragHandles: false,
+              onReorderItem: (oldIndex, newIndex) {
+                // onReorderItem 的 newIndex 已是移除 oldIndex 项之后
+                // 调整过的索引（框架保证），直接按显示位置映射回存储
+                // 位置即可（存储与显示同为"置顶在前"的稳定顺序）。
+                final convs = ref.read(conversationsProvider);
+                final item = filtered[oldIndex];
+                final realOld = convs.indexWhere((c) => c.id == item.id);
+                final target = filtered[newIndex];
+                final realNew = convs.indexWhere((c) => c.id == target.id);
+                if (realOld >= 0 && realNew >= 0) {
+                  ref
+                      .read(conversationsProvider.notifier)
+                      .reorderConversation(realOld, realNew);
+                }
+              },
+              proxyDecorator: (child, index, animation) => Material(
+                elevation: 2,
+                color: cs.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(8),
+                child: child,
+              ),
+              itemBuilder: (context, index) {
+                final conv = filtered[index];
+                final isActive = conv.id == activeId;
+                return _buildConversationItem(
+                  conv,
+                  isActive,
+                  cs,
+                  index,
+                  activeId,
+                );
+              },
+            ),
       floatingActionButton: _selectionMode && _selectedIds.isNotEmpty
           ? FloatingActionButton.extended(
               onPressed: _batchDelete,
               backgroundColor: cs.error,
               foregroundColor: cs.onError,
               icon: const Icon(Icons.delete),
-              label: Text(
-                AppLocalizations.of(context)!
-                    .conversationDeleteCount(_selectedIds.length),
+              label: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: (MediaQuery.sizeOf(context).width - 120)
+                      .clamp(0.0, double.infinity)
+                      .toDouble(),
+                ),
+                child: ConstrainedText(
+                  AppLocalizations.of(context)!
+                      .conversationDeleteCount(_selectedIds.length),
+                  style: Theme.of(context).textTheme.labelLarge,
+                  maxLines: 1,
+                ),
               ),
             )
           : null,
@@ -647,13 +667,13 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
               onChanged: (_) => _toggleSelection(conv.id),
             )
           : conv.isTemporary
-              // 临时对话：左侧图标换成"虚线气泡 + 打勾"（纯指示，
-              // 不是按钮；拖拽把手让位于该图标）。
-              ? Icon(Icons.mark_chat_read_outlined, color: cs.primary)
-              : ReorderableDragStartListener(
-                  index: index,
-                  child: Icon(Icons.drag_handle, color: cs.onSurfaceVariant),
-                ),
+          // 临时对话：左侧图标换成"虚线气泡 + 打勾"（纯指示，
+          // 不是按钮；拖拽把手让位于该图标）。
+          ? Icon(Icons.mark_chat_read_outlined, color: cs.primary)
+          : ReorderableDragStartListener(
+              index: index,
+              child: Icon(Icons.drag_handle, color: cs.onSurfaceVariant),
+            ),
       title: LayoutBuilder(
         builder: (context, constraints) {
           final expiresAt = conv.temporaryExpiresAt;
@@ -667,16 +687,16 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
               : null;
           final countdownText =
               conv.temporaryPausedRemainingMilliseconds == null
-                  ? formatTemporaryCountdown(
-                      expiresAt?.difference(DateTime.now()) ?? Duration.zero,
-                    )
-                  : formatTemporaryCountdown(
-                      Duration(
-                        milliseconds:
-                            conv.temporaryPausedRemainingMilliseconds!,
-                      ),
-                    );
-          final stackCountdown = hasCountdown &&
+              ? formatTemporaryCountdown(
+                  expiresAt?.difference(DateTime.now()) ?? Duration.zero,
+                )
+              : formatTemporaryCountdown(
+                  Duration(
+                    milliseconds: conv.temporaryPausedRemainingMilliseconds!,
+                  ),
+                );
+          final stackCountdown =
+              hasCountdown &&
               TemporaryCountdownCapsule.measuredWidth(context, countdownText) +
                       48 >
                   constraints.maxWidth;
@@ -813,7 +833,7 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
                         conv.isTemporary
                             ? AppLocalizations.of(context)!.conversationKeep
                             : AppLocalizations.of(context)!
-                                .conversationSetTemporary,
+                                  .conversationSetTemporary,
                         style: TextStyle(color: cs.onSurface),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -860,7 +880,8 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
   }
 
   Widget _buildMatchBadge(Conversation conv, ColorScheme cs) {
-    final source = _searchConversations
+    final source =
+        _searchConversations
             ?.where((conversation) => conversation.id == conv.id)
             .firstOrNull ??
         conv;

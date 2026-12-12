@@ -68,90 +68,92 @@ class _StartupDataSafetyBlockPageState
     final l10n = AppLocalizations.of(context)!;
     final confirmedCandidate =
         await showModalBottomSheet<StartupRollbackCandidate>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (context) {
-        final media = MediaQuery.sizeOf(context);
-        final wide = media.width >= 600;
-        return SafeArea(
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: wide ? (media.width - 48).clamp(0, 640) : media.width,
-                maxHeight: (media.height * 0.8).clamp(0, 640),
-              ),
-              child: Material(
-                color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(28),
-                  side: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant,
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          builder: (context) {
+            final media = MediaQuery.sizeOf(context);
+            final wide = media.width >= 600;
+            return SafeArea(
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: wide
+                        ? (media.width - 48).clamp(0, 640)
+                        : media.width,
+                    maxHeight: (media.height * 0.8).clamp(0, 640),
                   ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
+                  child: Material(
+                    color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(28),
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(
-                            child: Text(
-                              l10n.startupSafetyRollbackButton,
-                              style: Theme.of(context).textTheme.titleLarge,
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  l10n.startupSafetyRollbackButton,
+                                  style: Theme.of(context).textTheme.titleLarge,
+                                ),
+                              ),
+                              IconButton(
+                                onPressed: () => Navigator.pop(context),
+                                tooltip: MaterialLocalizations.of(context)
+                                    .closeButtonTooltip,
+                                icon: const Icon(Icons.close),
+                              ),
+                            ],
+                          ),
+                          Card(
+                            color: Theme.of(context).colorScheme.surface,
+                            child: ListTile(
+                              leading: const Icon(Icons.recommend_outlined),
+                              title: Text(candidate.version),
+                              subtitle: Text(
+                                l10n.startupSafetyRollbackRecommended,
+                              ),
                             ),
                           ),
-                          IconButton(
-                            onPressed: () => Navigator.pop(context),
-                            tooltip: MaterialLocalizations.of(context)
-                                .closeButtonTooltip,
-                            icon: const Icon(Icons.close),
+                          const SizedBox(height: 8),
+                          Text(
+                            l10n.startupSafetyRollbackReleaseNotes,
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                          const SizedBox(height: 4),
+                          Flexible(
+                            child: SingleChildScrollView(
+                              child: SelectableText(
+                                candidate.releaseNotes.isEmpty
+                                    ? l10n.startupSafetyRollbackNoReleaseNotes
+                                    : candidate.releaseNotes,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          FilledButton(
+                            onPressed: () => Navigator.pop(context, candidate),
+                            child: Text(l10n.startupSafetyRollbackContinue),
                           ),
                         ],
                       ),
-                      Card(
-                        color: Theme.of(context).colorScheme.surface,
-                        child: ListTile(
-                          leading: const Icon(Icons.recommend_outlined),
-                          title: Text(candidate.version),
-                          subtitle: Text(
-                            l10n.startupSafetyRollbackRecommended,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        l10n.startupSafetyRollbackReleaseNotes,
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      const SizedBox(height: 4),
-                      Flexible(
-                        child: SingleChildScrollView(
-                          child: SelectableText(
-                            candidate.releaseNotes.isEmpty
-                                ? l10n.startupSafetyRollbackNoReleaseNotes
-                                : candidate.releaseNotes,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      FilledButton(
-                        onPressed: () => Navigator.pop(context, candidate),
-                        child: Text(l10n.startupSafetyRollbackContinue),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
+            );
+          },
         );
-      },
-    );
     if (!mounted || confirmedCandidate == null) return;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -174,7 +176,9 @@ class _StartupDataSafetyBlockPageState
     );
     if (confirmed != true || !mounted) return;
     setState(() => _loadingRollback = true);
-    await ref.read(updateProvider.notifier).downloadUpdate(
+    await ref
+        .read(updateProvider.notifier)
+        .downloadUpdate(
           downloadUrlOverride: confirmedCandidate.downloadUrl,
           targetVersion: confirmedCandidate.version,
           recordStartupAttempt: false,
@@ -203,7 +207,7 @@ class _StartupDataSafetyBlockPageState
               ),
             ),
             SizedBox(width: 12),
-            Text(l10n.startupSafetyCheckingUpdates),
+            Expanded(child: Text(l10n.startupSafetyCheckingUpdates)),
           ],
         ),
         duration: Duration(days: 1),
@@ -293,13 +297,13 @@ class _StartupDataSafetyBlockPageState
                         Text(
                           widget.block.message,
                           textAlign: TextAlign.center,
-                          style:
-                              Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                    height: 1.6,
-                                  ),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                                height: 1.6,
+                              ),
                         ),
                         const SizedBox(height: 28),
                         Wrap(
@@ -317,7 +321,8 @@ class _StartupDataSafetyBlockPageState
                                       width: 16,
                                       height: 16,
                                       child: CircularProgressIndicator(
-                                          strokeWidth: 2),
+                                        strokeWidth: 2,
+                                      ),
                                     )
                                   : const Icon(Icons.save_alt),
                               label: ConstrainedText(
@@ -358,8 +363,9 @@ class _StartupDataSafetyBlockPageState
       mainAxisSize: MainAxisSize.min,
       children: [
         FilledButton.icon(
-          onPressed:
-              candidate == null || loading ? null : _chooseRollbackCandidate,
+          onPressed: candidate == null || loading
+              ? null
+              : _chooseRollbackCandidate,
           icon: loading
               ? const SizedBox(
                   width: 16,
@@ -381,8 +387,8 @@ class _StartupDataSafetyBlockPageState
               l10n.startupSafetyRollbackNoCandidate,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         ],

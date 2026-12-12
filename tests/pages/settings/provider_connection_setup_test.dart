@@ -230,7 +230,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey('provider_preset_openai')));
+      final openAiPreset = find.byKey(const ValueKey('provider_preset_openai'));
+      await tester.ensureVisible(openAiPreset);
+      await tester.pump();
+      await tester.tap(openAiPreset);
       await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('provider_setup_api_key')),
@@ -264,7 +267,12 @@ void main() {
         find.byKey(const ValueKey('provider_setup_change_provider')),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('provider_preset_anthropic')));
+      final anthropicPreset = find.byKey(
+        const ValueKey('provider_preset_anthropic'),
+      );
+      await tester.ensureVisible(anthropicPreset);
+      await tester.pump();
+      await tester.tap(anthropicPreset);
       await tester.pumpAndSettle();
       expect(
         tester
@@ -279,7 +287,9 @@ void main() {
         find.byKey(const ValueKey('provider_setup_change_provider')),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('provider_preset_openai')));
+      await tester.ensureVisible(openAiPreset);
+      await tester.pump();
+      await tester.tap(openAiPreset);
       await tester.pumpAndSettle();
 
       await tester.binding.handlePopRoute();
@@ -292,7 +302,9 @@ void main() {
         find.byKey(const ValueKey('provider_setup_api_key')),
         findsNothing,
       );
-      await tester.tap(find.byKey(const ValueKey('provider_preset_openai')));
+      await tester.ensureVisible(openAiPreset);
+      await tester.pump();
+      await tester.tap(openAiPreset);
       await tester.pumpAndSettle();
 
       await tester.enterText(
@@ -368,7 +380,10 @@ void main() {
     await tester.ensureVisible(
       find.byKey(const ValueKey('provider_preset_ollama')),
     );
-    await tester.tap(find.byKey(const ValueKey('provider_preset_ollama')));
+    final ollamaPreset = find.byKey(const ValueKey('provider_preset_ollama'));
+    await tester.ensureVisible(ollamaPreset);
+    await tester.pump();
+    await tester.tap(ollamaPreset);
     await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('provider_setup_api_key')), findsNothing);
@@ -420,7 +435,10 @@ void main() {
       await tester.ensureVisible(
         find.byKey(const ValueKey('provider_preset_custom')),
       );
-      await tester.tap(find.byKey(const ValueKey('provider_preset_custom')));
+      final customPreset = find.byKey(const ValueKey('provider_preset_custom'));
+      await tester.ensureVisible(customPreset);
+      await tester.pump();
+      await tester.tap(customPreset);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'custom setup layout');
       await tester.enterText(

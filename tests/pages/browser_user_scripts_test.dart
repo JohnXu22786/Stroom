@@ -18,21 +18,23 @@ void main() {
       expect(script.id, isNotEmpty);
     });
 
-    test('new manual and imported scripts use the expected enable defaults',
-        () {
-      final manual = UserScript(name: 'manual', code: 'run();');
-      final imported = UserScript(
-        name: 'imported',
-        code: 'run();',
-        enabled: false,
-        origin: 'https://raw.githubusercontent.com/a/b/main/script.js',
-      );
+    test(
+      'new manual and imported scripts use the expected enable defaults',
+      () {
+        final manual = UserScript(name: 'manual', code: 'run();');
+        final imported = UserScript(
+          name: 'imported',
+          code: 'run();',
+          enabled: false,
+          origin: 'https://raw.githubusercontent.com/a/b/main/script.js',
+        );
 
-      expect(manual.enabled, isTrue);
-      expect(manual.origin, 'manual');
-      expect(imported.enabled, isFalse);
-      expect(imported.origin, startsWith('https://'));
-    });
+        expect(manual.enabled, isTrue);
+        expect(manual.origin, 'manual');
+        expect(imported.enabled, isFalse);
+        expect(imported.origin, startsWith('https://'));
+      },
+    );
 
     test('enable state, origin, and @version survive persistence', () {
       const source = '''
@@ -130,10 +132,7 @@ run();
         script.matchesUrl('https://attacker.com/x.example.com/y'),
         isFalse,
       );
-      expect(
-        script.matchesUrl('https://attacker.com/example.com'),
-        isFalse,
-      );
+      expect(script.matchesUrl('https://attacker.com/example.com'), isFalse);
     });
 
     test('leading *. host wildcard also matches the apex domain', () {
@@ -200,11 +199,7 @@ run();
     });
 
     test('file:///* matches file URLs (empty host)', () {
-      final script = UserScript(
-        name: 'x',
-        code: 'y',
-        matches: ['file:///*'],
-      );
+      final script = UserScript(name: 'x', code: 'y', matches: ['file:///*']);
       expect(script.matchesUrl('file:///C:/docs/video.mp4'), isTrue);
       expect(script.matchesUrl('https://example.com/'), isFalse);
     });
@@ -220,7 +215,9 @@ run();
         isTrue,
       );
       expect(
-          script.matchesUrl('https://other.com/redirect?to=http://x'), isFalse);
+        script.matchesUrl('https://other.com/redirect?to=http://x'),
+        isFalse,
+      );
     });
 
     test('userinfo in the pattern is ignored', () {
@@ -244,11 +241,7 @@ run();
     });
 
     test('path-only pattern matches the path on any host', () {
-      final script = UserScript(
-        name: 'x',
-        code: 'y',
-        matches: ['/foo/*'],
-      );
+      final script = UserScript(name: 'x', code: 'y', matches: ['/foo/*']);
       expect(script.matchesUrl('https://example.com/foo/a'), isTrue);
       expect(script.matchesUrl('https://other.org/foo/a'), isTrue);
       expect(script.matchesUrl('https://example.com/bar/a'), isFalse);
@@ -265,11 +258,7 @@ run();
     });
 
     test('any URL pattern matches everything', () {
-      final script = UserScript(
-        name: 'x',
-        code: 'y',
-        matches: ['*://*/*'],
-      );
+      final script = UserScript(name: 'x', code: 'y', matches: ['*://*/*']);
       expect(script.matchesUrl('https://a.b/c'), isTrue);
     });
 
@@ -304,8 +293,9 @@ run();
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
-              onPressed: () => confirmBrowserUserScriptDeletion(context)
-                  .then((value) => confirmed = value),
+              onPressed: () =>
+                  confirmBrowserUserScriptDeletion(context)
+                      .then((value) => confirmed = value),
               child: const Text('Open deletion prompt'),
             ),
           ),
@@ -327,8 +317,9 @@ run();
     expect(confirmed, isTrue);
   });
 
-  testWidgets('manual script labels fit without changing native text editing',
-      (tester) async {
+  testWidgets('manual script labels fit without changing native text editing', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -341,9 +332,8 @@ run();
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: const TextScaler.linear(1.5),
-          ),
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.5)),
           child: child!,
         ),
         home: Builder(
@@ -362,8 +352,9 @@ run();
 
     await tester.tap(find.text('Open editor'));
     await tester.pumpAndSettle();
-    final fields =
-        tester.widgetList<TextField>(find.byType(TextField)).toList();
+    final fields = tester
+        .widgetList<TextField>(find.byType(TextField))
+        .toList();
     expect(fields, hasLength(2));
     expect(fields[0].decoration!.label, isA<ConstrainedText>());
     expect(fields[1].decoration!.label, isA<ConstrainedText>());
@@ -396,8 +387,9 @@ run();
     expect(saved?.code, 'console.log("edited");');
   });
 
-  testWidgets('URL import validates locally without making a network request',
-      (tester) async {
+  testWidgets('URL import validates locally without making a network request', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -447,8 +439,9 @@ run();
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('import preview loads mocked content and saves it',
-      (tester) async {
+  testWidgets('import preview loads mocked content and saves it', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -489,7 +482,10 @@ run();
     fetchCompleter.complete(
       '// ==UserScript==\n// @name Preview test\n// ==/UserScript==\nconsole.log("preview");',
     );
-    await tester.pumpAndSettle();
+    // The code preview can contain animated constrained labels, so wait for
+    // the fetch result without waiting for every marquee ticker to stop.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     final preview = tester.widget<InputDecorator>(
       find.byType(InputDecorator).last,
     );
