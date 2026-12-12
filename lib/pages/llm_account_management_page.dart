@@ -613,24 +613,24 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
   Future<bool?> _chooseOAuthBrowser() async {
     final useInApp = Localizations.localeOf(context).languageCode == 'zh';
     return await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text(useInApp ? '选择登录浏览器' : 'Choose sign-in browser'),
-            content: Text(
-              useInApp ? '内置浏览器会在授权后自动返回。也可以使用系统浏览器完成登录。' : 'The built-in browser returns automatically after authorization. You can also sign in with your system browser.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(useInApp ? '系统浏览器' : 'System browser'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text(useInApp ? '内置浏览器' : 'Built-in browser'),
-              ),
-            ],
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(useInApp ? '选择登录浏览器' : 'Choose sign-in browser'),
+        content: Text(
+          useInApp ? '内置浏览器会在授权后自动返回。也可以使用系统浏览器完成登录。' : 'The built-in browser returns automatically after authorization. You can also sign in with your system browser.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(useInApp ? '系统浏览器' : 'System browser'),
           ),
-        );
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(useInApp ? '内置浏览器' : 'Built-in browser'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _deleteAccount(
@@ -6675,7 +6675,14 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           _generatedPresetFallbackModelIds.contains(upstreamId);
       final refreshPresetModel =
           selectedModelPreset != null &&
-          generatedPresetFallbackLine &&
+          (generatedPresetFallbackLine ||
+              (_connectorType == 'openai-compatibility' &&
+                  providerPresetIdentityChanged &&
+                  selectedModelPreset.fallbackModels.any(
+                    (model) =>
+                        '${selectedModelPreset.modelIdPrefix}${model.id}' ==
+                        upstreamId,
+                  ))) &&
           selectedModelPreset.fallbackModels.any(
             (model) =>
                 '${selectedModelPreset.modelIdPrefix}${model.id}' == upstreamId,
@@ -6705,6 +6712,15 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           for (final entry in existing.capabilities.entries)
             if (entry.value is! bool) entry.key: entry.value,
       };
+      if (refreshedPresetModel != null && !generatedPresetFallbackLine) {
+        for (final entry in refreshedPresetModel.capabilities.entries) {
+          if (entry.value is bool &&
+              !parts.skip(1).contains(entry.key) &&
+              !parts.skip(1).contains('${entry.key}=false')) {
+            capabilities.remove(entry.key);
+          }
+        }
+      }
       if (_connectorType == 'openai-compatibility' &&
           _providerPresetId == 'agentrouter') {
         capabilities['supportedApiProtocols'] = _accountApiProtocolOptions;
@@ -6808,6 +6824,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           ..remove('apiProtocolOverride')
           ..remove('apiProtocolOverrideSource');
         modelConfig.addAll(refreshedPresetModel.config);
+        if (!generatedPresetFallback) modelConfig.remove('catalogSource');
         if (apiProtocolOverride != null &&
             retainedApiProtocolOverride != null &&
             retainedOverrideSource != 'provider-preset-default') {

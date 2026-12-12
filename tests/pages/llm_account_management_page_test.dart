@@ -3535,7 +3535,8 @@ void main() {
             id: 'fireworks-model',
             upstreamModelId: 'accounts/fireworks/models/deepseek-v4-flash',
             displayName: 'DeepSeek V4 Flash',
-            capabilities: {'chat': true, 'streaming': true, 'reasoning': true},
+            capabilities: {'reasoning': true},
+            config: {'catalogSource': 'pinned-provider-preset'},
           ),
         ],
       ),
@@ -3663,6 +3664,12 @@ void main() {
             config: {'catalogSource': 'pinned-provider-preset'},
           ),
           LlmUpstreamModel(
+            id: 'm37-preset-switch:agnes-2.0-flash',
+            upstreamModelId: 'agnes-2.0-flash',
+            displayName: 'Agnes 2.0 Flash',
+            capabilities: {'reasoning': true, 'toolCalling': true},
+          ),
+          LlmUpstreamModel(
             id: 'm37-preset-switch:custom-model',
             upstreamModelId: 'custom-model',
             displayName: 'My custom model',
@@ -3757,7 +3764,7 @@ void main() {
       'high',
       'max',
     ]);
-    expect(agnes.capabilities['vision'], isTrue);
+    expect(agnes.capabilities.containsKey('vision'), isFalse);
     expect(agnes.capabilities['toolCalling'], isTrue);
   });
 
@@ -3786,6 +3793,7 @@ void main() {
             upstreamModelId: 'deepseek-ai/DeepSeek-V4-Flash',
             displayName: 'DeepSeek V4 Flash',
             capabilities: {'contextLength': 131072},
+            config: {'catalogSource': 'pinned-provider-preset'},
           ),
           LlmUpstreamModel(
             id: 'm39-preset-switch:custom-model',
@@ -3914,7 +3922,8 @@ void main() {
             id: 'm40-preset-switch:accounts/fireworks/models/deepseek-v4-flash',
             upstreamModelId: 'accounts/fireworks/models/deepseek-v4-flash',
             displayName: 'DeepSeek V4 Flash',
-            capabilities: {'contextLength': 131072},
+            capabilities: {'reasoning': true},
+            config: {'catalogSource': 'pinned-provider-preset'},
           ),
           LlmUpstreamModel(
             id: 'm40-preset-switch:custom-model',
@@ -4767,6 +4776,12 @@ void main() {
     );
     await tester.ensureVisible(find.text('保存').last);
     await tester.tap(find.text('保存').last);
+    await tester.pumpAndSettle();
+
+    // Account reauthorization now asks whether to use the embedded or system
+    // browser; this test only checks the OAuth configuration handoff.
+    expect(find.text('Choose sign-in browser'), findsOneWidget);
+    await tester.tap(find.text('System browser'));
     await tester.pumpAndSettle();
 
     expect(oauthAuthorization.configurations, hasLength(1));
