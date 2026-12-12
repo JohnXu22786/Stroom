@@ -43,6 +43,30 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           mkdir -p "$RUNNER_TEMP/mermaid-evidence"
+      - name: Prepare emulator test script
+        run: |
+          cat > "$RUNNER_TEMP/retest.sh" <<'SCRIPT'
+          set -euo pipefail
+          adb shell getprop ro.build.fingerprint > "$RUNNER_TEMP/mermaid-evidence/device.txt"
+          adb shell dumpsys webviewupdate >> "$RUNNER_TEMP/mermaid-evidence/device.txt"
+          adb install /tmp/mermaid_asset_control/build/app/outputs/flutter-apk/app-debug.apk
+          for condition in online offline; do
+            if [ "$condition" = offline ]; then adb shell svc wifi disable; adb shell svc data disable; else adb shell svc wifi enable; adb shell svc data enable; fi
+            sleep 5
+            adb shell dumpsys connectivity > "$RUNNER_TEMP/mermaid-evidence/$condition-connectivity.txt"
+            for run in 1 2 3; do
+              adb shell am force-stop com.example.mermaid_asset_control
+              adb shell pm clear com.example.mermaid_asset_control >/dev/null
+              adb logcat -c
+              adb shell monkey -p com.example.mermaid_asset_control 1 >/dev/null
+              sleep 15
+              adb logcat -d -v threadtime > "$RUNNER_TEMP/mermaid-evidence/$condition-$run.log"
+              adb exec-out screencap -p > "$RUNNER_TEMP/mermaid-evidence/$condition-$run.png"
+              grep -E 'CONTROL_815|CONTROL_966|CONTROLS_PASS' "$RUNNER_TEMP/mermaid-evidence/$condition-$run.log"
+              grep -q CONTROLS_PASS "$RUNNER_TEMP/mermaid-evidence/$condition-$run.log"
+            done
+          done
+          SCRIPT
       - name: Exercise production Mermaid widget
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -51,27 +75,7 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: |
-            set -eu
-            adb shell getprop ro.build.fingerprint > "$RUNNER_TEMP/mermaid-evidence/device.txt"
-            adb shell dumpsys webviewupdate >> "$RUNNER_TEMP/mermaid-evidence/device.txt"
-            adb install /tmp/mermaid_asset_control/build/app/outputs/flutter-apk/app-debug.apk
-            for condition in online offline; do
-              if [ "$condition" = offline ]; then adb shell svc wifi disable; adb shell svc data disable; else adb shell svc wifi enable; adb shell svc data enable; fi
-              sleep 5
-              adb shell dumpsys connectivity > "$RUNNER_TEMP/mermaid-evidence/$condition-connectivity.txt"
-              for run in 1 2 3; do
-                adb shell am force-stop com.example.mermaid_asset_control
-                adb shell pm clear com.example.mermaid_asset_control >/dev/null
-                adb logcat -c
-                adb shell monkey -p com.example.mermaid_asset_control 1 >/dev/null
-                sleep 15
-                adb logcat -d -v threadtime > "$RUNNER_TEMP/mermaid-evidence/$condition-$run.log"
-                adb exec-out screencap -p > "$RUNNER_TEMP/mermaid-evidence/$condition-$run.png"
-                grep -E 'CONTROL_815|CONTROL_966|CONTROLS_PASS' "$RUNNER_TEMP/mermaid-evidence/$condition-$run.log"
-                grep -q CONTROLS_PASS "$RUNNER_TEMP/mermaid-evidence/$condition-$run.log"
-              done
-            done
+          script: bash "$RUNNER_TEMP/retest.sh"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
