@@ -4866,8 +4866,16 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         final nameOrder = _comparePickerText(a.displayName, b.displayName);
         return nameOrder != 0 ? nameOrder : a.id.compareTo(b.id);
       });
+    final providerPresets = llmOpenAiProviderPresets.toList()
+      ..sort((a, b) {
+        final nameOrder = _comparePickerText(a.displayName, b.displayName);
+        return nameOrder != 0 ? nameOrder : a.id.compareTo(b.id);
+      });
     final connector = widget.providerCatalog.findProvider(_connectorType)!;
     final authTypes = connector.supportedAuthTypes.toList();
+    if (widget.account == null) {
+      authTypes.removeWhere(connector.authTypeLimitations.containsKey);
+    }
     if (widget.account?.connectorType == _connectorType &&
         widget.account?.authType == 'oauth' &&
         !authTypes.contains('oauth')) {
@@ -4924,55 +4932,49 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
-                    child: DropdownButtonFormField<String>(
-                      isExpanded: true,
-                      menuMaxHeight: 420,
-                      initialValue: _connectorType,
-                      decoration: InputDecoration(
-                        labelText:
-                            AppLocalizations.of(context)?.llmConnectorLabel ??
-                            '连接器',
-                      ),
-                      items: [
-                        for (final item in connectors)
-                          DropdownMenuItem(
-                            value: item.id,
-                            child: Row(
-                              children: [
-                                _ConnectorBrandIcon(
-                                  providerId: item.id,
-                                  size: 22,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: ConstrainedText(
-                                    item.displayName,
-                                    maxLines: 1,
-                                  ),
-                                ),
-                              ],
-                            ),
+                    child: Semantics(
+                      button: true,
+                      child: InkWell(
+                        key: const ValueKey('llm_connector_picker_open'),
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => showDialog<void>(
+                          context: context,
+                          builder: (_) => _ConnectorPickerDialog(
+                            providers: connectors,
+                            selectedId: _connectorType,
+                            allowUnavailableAuth: widget.account != null,
+                            onChanged: _handleConnectorSelection,
                           ),
-                      ],
-                      onChanged: _handleConnectorSelection,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    key: const ValueKey('llm_connector_picker_open'),
-                    tooltip:
-                        AppLocalizations.of(context)
-                            ?.providerSetupSearchProviders ??
-                        'Search providers',
-                    onPressed: () => showDialog<void>(
-                      context: context,
-                      builder: (_) => _ConnectorPickerDialog(
-                        providers: connectors,
-                        selectedId: _connectorType,
-                        onChanged: _handleConnectorSelection,
+                        ),
+                        child: InputDecorator(
+                          decoration: InputDecoration(
+                            labelText:
+                                AppLocalizations.of(context)
+                                    ?.llmConnectorLabel ??
+                                '连接器',
+                          ),
+                          child: Row(
+                            children: [
+                              _ConnectorBrandIcon(
+                                providerId: _connectorType,
+                                size: 22,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: ConstrainedText(
+                                  widget.providerCatalog
+                                          .findProvider(_connectorType)
+                                          ?.displayName ??
+                                      _connectorType,
+                                  maxLines: 1,
+                                ),
+                              ),
+                              const Icon(Icons.search, size: 20),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                    icon: const Icon(Icons.search),
                   ),
                 ],
               ),
@@ -4996,7 +4998,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                             '自定义 OpenAI 兼容端点',
                       ),
                     ),
-                    for (final preset in llmOpenAiProviderPresets)
+                    for (final preset in providerPresets)
                       DropdownMenuItem(
                         value: preset.id,
                         child: ConstrainedText(preset.displayName, maxLines: 1),
@@ -7822,11 +7824,13 @@ List<String> _policyWindowLimitRows(
 class _ConnectorPickerDialog extends StatefulWidget {
   final List<AiGatewayProviderDefinition> providers;
   final String selectedId;
+  final bool allowUnavailableAuth;
   final ValueChanged<String?> onChanged;
 
   const _ConnectorPickerDialog({
     required this.providers,
     required this.selectedId,
+    this.allowUnavailableAuth = false,
     required this.onChanged,
   });
 
@@ -7836,6 +7840,22 @@ class _ConnectorPickerDialog extends StatefulWidget {
 
 class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
   final TextEditingController _search = TextEditingController();
+  String? _selectedVendor;
+
+  static const _searchAliases = <String, String>{
+    'codex': 'chatgpt subscription plan',
+    'codex-app-server': 'chatgpt subscription plan local app server',
+    'openai-api': 'gpt api platform developer api key',
+    'openai-compatibility': 'custom endpoint openai compatible api',
+    'claude': 'claude code',
+    'kimi-coding': 'kimi code subscription cli',
+    'moonshot': 'kimi api',
+    'deepseek': 'deep seek',
+    'qwen-cloud-token-plan': 'qwen subscription token plan',
+    'grok-cli': 'grok subscription',
+    'gemini': 'google ai studio api',
+    'ollama': 'local model self hosted',
+  };
 
   @override
   void dispose() {
@@ -7850,13 +7870,26 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
     final matches =
         widget.providers.where((provider) {
           final vendor = _connectorVendor(provider.id, provider.displayName);
-          final authLabels = provider.supportedAuthTypes
-              .map((type) => _connectorAuthLabel(type, l10n: l10n))
+          final visibleAuthTypes = provider.supportedAuthTypes
+              .where(
+                (type) =>
+                    widget.allowUnavailableAuth ||
+                    !provider.authTypeLimitations.containsKey(type),
+              )
+              .toList();
+          final authLabels = visibleAuthTypes
+              .map(
+                (type) => [
+                  _connectorAuthLabel(type, l10n: l10n),
+                  _authLabel(type, connectorType: provider.id, l10n: l10n),
+                ].join(' '),
+              )
               .join(' ');
           final haystack =
-              '${provider.displayName} ${provider.id} $vendor ${provider.supportedAuthTypes.join(' ')} $authLabels'
+              '${provider.displayName} ${provider.id} $vendor ${_searchAliases[provider.id] ?? ''} ${visibleAuthTypes.join(' ')} $authLabels'
                   .toLowerCase();
-          return query.isEmpty || haystack.contains(query);
+          return visibleAuthTypes.isNotEmpty &&
+              (query.isEmpty || haystack.contains(query));
         }).toList()..sort((a, b) {
           final nameOrder = _comparePickerText(a.displayName, b.displayName);
           return nameOrder != 0 ? nameOrder : a.id.compareTo(b.id);
@@ -7872,6 +7905,29 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
     }
     final vendorGroups = grouped.entries.toList()
       ..sort((a, b) => _comparePickerText(a.key, b.key));
+    final custom = query.isEmpty
+        ? matches.where((provider) => provider.id == 'openai-compatibility')
+        : const <AiGatewayProviderDefinition>[];
+    final visibleGroups = query.isNotEmpty
+        ? const <MapEntry<String, List<AiGatewayProviderDefinition>>>[]
+        : vendorGroups
+              .map(
+                (entry) => MapEntry(
+                  entry.key,
+                  entry.value
+                      .where(
+                        (provider) => provider.id != 'openai-compatibility',
+                      )
+                      .toList(growable: false),
+                ),
+              )
+              .where((entry) => entry.value.isNotEmpty)
+              .toList(growable: false);
+    final selectedGroup = _selectedVendor == null
+        ? null
+        : visibleGroups
+              .where((entry) => entry.key == _selectedVendor)
+              .firstOrNull;
     final width = math.min(680.0, MediaQuery.sizeOf(context).width - 32);
     final height = math.min(680.0, MediaQuery.sizeOf(context).height - 32);
     return Dialog(
@@ -7898,8 +7954,8 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
                         const SizedBox(height: 3),
                         Text(
                           l10n?.localeName.startsWith('en') == true
-                              ? '${widget.providers.length} connectors'
-                              : '${widget.providers.length} ${l10n?.llmConnectorLabel ?? 'connectors'}',
+                              ? '${matches.length} connectors'
+                              : '${matches.length} ${l10n?.llmConnectorLabel ?? 'connectors'}',
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
                                 color: Theme.of(context)
@@ -7925,7 +7981,7 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
                 key: const ValueKey('llm_connector_picker_search'),
                 controller: _search,
                 autofocus: true,
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) => setState(() => _selectedVendor = null),
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search),
                   hintText:
@@ -7938,7 +7994,7 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
                               .clearButtonTooltip,
                           onPressed: () {
                             _search.clear();
-                            setState(() {});
+                            setState(() => _selectedVendor = null);
                           },
                           icon: const Icon(Icons.clear),
                         ),
@@ -7956,10 +8012,40 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                       children: [
-                        for (final entry in vendorGroups) ...[
-                          _ConnectorPickerSectionTitle(title: entry.key),
-                          _connectorGrid(context, entry.value),
+                        if (custom.isNotEmpty && selectedGroup == null) ...[
+                          _ConnectorPickerSectionTitle(
+                            title:
+                                l10n?.llmAccountUiCustomOpenAI ??
+                                'Custom endpoint',
+                          ),
+                          _connectorGrid(context, custom.toList()),
                         ],
+                        if (query.isNotEmpty)
+                          _connectorGrid(context, matches)
+                        else if (selectedGroup != null) ...[
+                          TextButton.icon(
+                            key: const ValueKey('llm_connector_picker_back'),
+                            onPressed: () =>
+                                setState(() => _selectedVendor = null),
+                            icon: const Icon(Icons.arrow_back),
+                            label: Text(selectedGroup.key),
+                          ),
+                          _connectorGrid(context, selectedGroup.value),
+                        ] else
+                          for (final entry in visibleGroups) ...[
+                            if (entry.value.length > 1)
+                              _ConnectorCompanyCard(
+                                title: entry.key,
+                                count: entry.value.length,
+                                provider: entry.value.first,
+                                onTap: () =>
+                                    setState(() => _selectedVendor = entry.key),
+                              )
+                            else ...[
+                              _ConnectorPickerSectionTitle(title: entry.key),
+                              _connectorGrid(context, entry.value),
+                            ],
+                          ],
                       ],
                     ),
             ),
@@ -7987,6 +8073,7 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
                 child: _ConnectorChoiceCard(
                   provider: provider,
                   selected: provider.id == widget.selectedId,
+                  allowUnavailableAuth: widget.allowUnavailableAuth,
                   onTap: () {
                     widget.onChanged(provider.id);
                     Navigator.of(context).pop();
@@ -7998,6 +8085,47 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
       },
     );
   }
+}
+
+String _connectorGroupKey(String value) =>
+    value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+
+class _ConnectorCompanyCard extends StatelessWidget {
+  final String title;
+  final int count;
+  final AiGatewayProviderDefinition provider;
+  final VoidCallback onTap;
+
+  const _ConnectorCompanyCard({
+    super.key,
+    required this.title,
+    required this.count,
+    required this.provider,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: OutlinedButton(
+      key: ValueKey('llm_connector_company_${_connectorGroupKey(title)}'),
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      ),
+      child: Row(
+        children: [
+          _ConnectorBrandIcon(providerId: provider.id, size: 30),
+          const SizedBox(width: 10),
+          Expanded(child: Text(title)),
+          Text('$count'),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right),
+        ],
+      ),
+    ),
+  );
 }
 
 class _ConnectorPickerSectionTitle extends StatelessWidget {
@@ -8019,11 +8147,13 @@ class _ConnectorPickerSectionTitle extends StatelessWidget {
 class _ConnectorChoiceCard extends StatelessWidget {
   final AiGatewayProviderDefinition provider;
   final bool selected;
+  final bool allowUnavailableAuth;
   final VoidCallback onTap;
 
   const _ConnectorChoiceCard({
     required this.provider,
     required this.selected,
+    required this.allowUnavailableAuth,
     required this.onTap,
   });
 
@@ -8031,7 +8161,16 @@ class _ConnectorChoiceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
-    final authLabel = provider.supportedAuthTypes
+    final visibleAuthTypes =
+        provider.supportedAuthTypes
+            .where(
+              (type) =>
+                  allowUnavailableAuth ||
+                  !provider.authTypeLimitations.containsKey(type),
+            )
+            .toList()
+          ..sort();
+    final authLabel = visibleAuthTypes
         .map((type) {
           final label = _connectorAuthLabel(type, l10n: l10n);
           return provider.authTypeLimitations.containsKey(type)
@@ -8239,6 +8378,14 @@ String _connectorVendor(String id, String displayName) {
     'workbuddy': 'Tencent',
     'trae': 'ByteDance',
     'doubao': 'ByteDance',
+    'meta': 'Meta',
+    'muse-code': 'Meta',
+    'command-code': 'Command Code',
+    'kilocode': 'Kilo Code',
+    'qoder': 'Qoder',
+    'aihorde': 'AI Horde',
+    'uncloseai': 'UncloseAI',
+    'deepseek': 'DeepSeek',
     'glm': 'Zhipu AI',
     'glm-cn': 'Zhipu AI',
     'bedrock': 'Amazon Web Services',
@@ -8253,16 +8400,11 @@ String _connectorVendor(String id, String displayName) {
     'cursor': 'Cursor',
     'devin': 'Devin',
     'devin-cli-agentic': 'Devin',
-    'muse-code': 'Meta',
-    'meta': 'Meta',
     'zcode-cli': 'ZCode',
     'auggie': 'Auggie',
     'zed-hosted': 'Zed',
     'openference': 'Openference',
     'openference-api': 'Openference',
-    'command-code': 'Command Code',
-    'kilocode': 'Kilo Code',
-    'qoder': 'Qoder',
     'clova-studio': 'Naver',
     'oneminai': '1min.AI',
   };

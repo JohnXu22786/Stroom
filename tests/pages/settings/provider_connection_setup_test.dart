@@ -36,6 +36,13 @@ class _ProviderEntriesNotifier extends ProviderEntriesNotifier {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  Future<void> tapProviderPreset(WidgetTester tester, String id) async {
+    final preset = find.byKey(ValueKey('provider_preset_$id'));
+    await tester.ensureVisible(preset);
+    await tester.tap(preset);
+    await tester.pumpAndSettle();
+  }
+
   test(
     'catalog search and protocol filters handle matching and no results',
     () {
@@ -45,9 +52,9 @@ void main() {
           ProviderEndpointFilter.all,
         ).map((preset) => preset.id),
         [
+          'custom',
           'qwen',
           'anthropic',
-          'custom',
           'deepseek',
           'fireworks',
           'groq',
@@ -70,10 +77,10 @@ void main() {
           customEndpointLabel: 'Endpoint personnalisé',
         ).map((preset) => preset.id),
         [
+          'custom',
           'qwen',
           'anthropic',
           'deepseek',
-          'custom',
           'fireworks',
           'groq',
           'minimax',
@@ -169,7 +176,7 @@ void main() {
   );
 
   testWidgets(
-    'French custom endpoint heading follows displayed alphabetical order',
+    'French custom endpoint heading stays first before alphabetical vendors',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(
@@ -193,16 +200,20 @@ void main() {
       await tester.pumpAndSettle();
 
       const visibleHeadings = [
+        'Endpoint personnalisé',
         'Alibaba Cloud',
         'Anthropic',
         'DeepSeek',
-        'Endpoint personnalisé',
         'Fireworks AI',
       ];
       final headingOffsets = visibleHeadings
           .map((heading) => tester.getTopLeft(find.text(heading).first).dy)
           .toList();
-      expect(headingOffsets, orderedEquals(headingOffsets.toList()..sort()));
+      expect(headingOffsets.first, lessThan(headingOffsets[1]));
+      expect(
+        headingOffsets.skip(1),
+        orderedEquals(headingOffsets.skip(1).toList()..sort()),
+      );
       expect(tester.takeException(), isNull);
     },
   );
@@ -230,8 +241,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey('provider_preset_openai')));
-      await tester.pumpAndSettle();
+      await tapProviderPreset(tester, 'openai');
       expect(
         find.byKey(const ValueKey('provider_setup_api_key')),
         findsOneWidget,
@@ -264,8 +274,7 @@ void main() {
         find.byKey(const ValueKey('provider_setup_change_provider')),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('provider_preset_anthropic')));
-      await tester.pumpAndSettle();
+      await tapProviderPreset(tester, 'anthropic');
       expect(
         tester
             .widget<TextField>(
@@ -279,8 +288,7 @@ void main() {
         find.byKey(const ValueKey('provider_setup_change_provider')),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('provider_preset_openai')));
-      await tester.pumpAndSettle();
+      await tapProviderPreset(tester, 'openai');
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -292,8 +300,7 @@ void main() {
         find.byKey(const ValueKey('provider_setup_api_key')),
         findsNothing,
       );
-      await tester.tap(find.byKey(const ValueKey('provider_preset_openai')));
-      await tester.pumpAndSettle();
+      await tapProviderPreset(tester, 'openai');
 
       await tester.enterText(
         find.byKey(const ValueKey('provider_setup_api_key')),
@@ -368,8 +375,7 @@ void main() {
     await tester.ensureVisible(
       find.byKey(const ValueKey('provider_preset_ollama')),
     );
-    await tester.tap(find.byKey(const ValueKey('provider_preset_ollama')));
-    await tester.pumpAndSettle();
+    await tapProviderPreset(tester, 'ollama');
 
     expect(find.byKey(const ValueKey('provider_setup_api_key')), findsNothing);
     final ollamaLogo = tester.widget<Container>(
@@ -420,8 +426,7 @@ void main() {
       await tester.ensureVisible(
         find.byKey(const ValueKey('provider_preset_custom')),
       );
-      await tester.tap(find.byKey(const ValueKey('provider_preset_custom')));
-      await tester.pumpAndSettle();
+      await tapProviderPreset(tester, 'custom');
       expect(tester.takeException(), isNull, reason: 'custom setup layout');
       await tester.enterText(
         find.byKey(const ValueKey('provider_setup_endpoint')),
