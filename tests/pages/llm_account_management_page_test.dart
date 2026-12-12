@@ -16,6 +16,7 @@ import 'package:stroom/ai_gateway/ai_gateway.dart';
 import 'package:stroom/src/ai_gateway/ai_gateway_facade.dart';
 import 'package:stroom/services/llm_connector_service.dart';
 import 'package:stroom/services/llm_connector_model_catalog.dart';
+import 'package:stroom/services/llm_provider_preset_catalog.dart';
 import 'package:stroom/services/cloudflare_workers_ai_connector.dart';
 import 'package:stroom/services/llm_credential_store.dart';
 import 'package:stroom/services/llm_model_group_provider.dart';
@@ -28,7 +29,19 @@ const _devinCliTestExecutableSha256 =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
 void main() {
+  Finder authenticationField() => find.byWidgetPredicate((widget) {
+    if (widget is! DropdownButtonFormField<String>) return false;
+    final label = (widget.decoration.labelText ?? '').toLowerCase();
+    return label.contains('认证') ||
+        label.contains('authentication') ||
+        label.contains('autent') ||
+        label.contains('認証');
+  });
+
   Future<void> selectConnector(WidgetTester tester, String connectorId) async {
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+    );
     await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -93,9 +106,13 @@ void main() {
       'a',
     );
     await tester.pumpAndSettle();
-    final firstVendors = ['1min.AI', 'AI', 'Alibaba Cloud'];
+    final firstVendors = ['oneminai', 'aihorde', 'aistudio'];
     final firstVendorOffsets = firstVendors
-        .map((vendor) => tester.getTopLeft(find.text(vendor).first).dy)
+        .map(
+          (id) => tester
+              .getTopLeft(find.byKey(ValueKey('llm_connector_choice_$id')))
+              .dy,
+        )
         .toList();
     expect(
       firstVendorOffsets,
@@ -156,12 +173,21 @@ void main() {
       findsNothing,
     );
 
-    await searchConnector('kimi', 'kimi-coding');
-    expect(find.text('Kimi Code CLI'), findsOneWidget);
-    expect(find.textContaining('OAuth'), findsWidgets);
+    await searchConnector('kimi', 'moonshot');
+    expect(find.text('Moonshot AI (Kimi API)'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'kimi-coding',
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('llm_connector_choice_kimi-coding')),
+      findsNothing,
+    );
+
     await tester.enterText(
       find.byKey(const ValueKey('llm_connector_picker_search')),
       'OpenAI API',
@@ -200,6 +226,139 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('connector browser puts custom endpoint first', (tester) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+
+    final custom = find.byKey(
+      const ValueKey('llm_connector_choice_openai-compatibility'),
+    );
+    expect(custom, findsOneWidget);
+    final firstChoice = find.byKey(
+      const ValueKey('llm_connector_choice_openai-compatibility'),
+    );
+    expect(
+      tester.getTopLeft(firstChoice).dy,
+      lessThan(tester.getTopLeft(find.text('1min.AI').first).dy),
+    );
+  });
+
+  testWidgets(
+    'connector browser groups same-company routes but search selects directly',
+    (tester) async {
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: LlmAccountManagementPage(gateway: _testGateway(service)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Add account'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+      await tester.pumpAndSettle();
+
+      final openAiCompany = find.byKey(
+        const ValueKey('llm_connector_company_openai'),
+      );
+      await tester.drag(
+        find
+            .descendant(
+              of: find.byType(Dialog),
+              matching: find.byType(ListView),
+            )
+            .first,
+        const Offset(0, -1800),
+      );
+      await tester.pumpAndSettle();
+      expect(openAiCompany, findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('llm_connector_choice_codex')),
+        findsNothing,
+      );
+      await tester.tap(openAiCompany);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('llm_connector_choice_codex')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('llm_connector_choice_codex-app-server')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
+        findsNothing,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('llm_connector_picker_search')),
+        'codex',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('llm_connector_choice_codex')),
+        findsOneWidget,
+      );
+      for (final unavailableRouteSearch in [
+        'OAuth',
+        'setup_token',
+        'claude code subscription',
+      ]) {
+        await tester.enterText(
+          find.byKey(const ValueKey('llm_connector_picker_search')),
+          unavailableRouteSearch,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('llm_connector_choice_claude')),
+          findsNothing,
+          reason: 'Disabled Claude auth must not match $unavailableRouteSearch',
+        );
+      }
+      expect(
+        find.byKey(const ValueKey('llm_connector_company_openai')),
+        findsNothing,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('llm_connector_picker_search')),
+        'chatgpt',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('llm_connector_choice_codex')),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('llm_connector_picker_search')),
+        'Cline WorkOS OAuth',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('llm_connector_choice_cline')),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('connector browser uses vendor marks for cloud providers', (
     tester,
   ) async {
@@ -223,7 +382,6 @@ void main() {
     await tester.pumpAndSettle();
 
     const providerIds = [
-      'antigravity',
       'gemini',
       'gemini-interactions',
       'aistudio',
@@ -299,7 +457,7 @@ void main() {
     expect(find.textContaining('API 密钥'), findsWidgets);
   });
 
-  testWidgets('account connector dropdown sorts by display name', (
+  testWidgets('account connector selection uses the searchable picker', (
     tester,
   ) async {
     final service = LlmAccountConnectorService(
@@ -314,23 +472,45 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
 
-    final dropdown = tester.widget<DropdownButton<String>>(
-      find.byType(DropdownButton<String>).first,
+    final servicePresetField = find.byWidgetPredicate(
+      (widget) =>
+          widget is DropdownButtonFormField<String> &&
+          widget.decoration.labelText == '服务商预设',
     );
-    final actualIds = dropdown.items!.map((item) => item.value!).toList();
-    final expectedIds = gateway.providerCatalog.providers.toList()
+    final servicePresetDropdown = tester.widget<DropdownButton<String>>(
+      find.descendant(
+        of: servicePresetField,
+        matching: find.byType(DropdownButton<String>),
+      ),
+    );
+    final presetIds = servicePresetDropdown.items!
+        .map((item) => item.value!)
+        .toList();
+    final expectedPresetIds = llmOpenAiProviderPresets.toList()
       ..sort((a, b) {
         final nameOrder = a.displayName.toLowerCase().compareTo(
           b.displayName.toLowerCase(),
         );
-        if (nameOrder != 0) return nameOrder;
-        final caseOrder = a.displayName.compareTo(b.displayName);
-        return caseOrder != 0 ? caseOrder : a.id.compareTo(b.id);
+        return nameOrder != 0 ? nameOrder : a.id.compareTo(b.id);
       });
-
+    expect(presetIds.first, '');
     expect(
-      actualIds,
-      orderedEquals(expectedIds.map((provider) => provider.id)),
+      presetIds.skip(1),
+      orderedEquals(expectedPresetIds.map((preset) => preset.id)),
+    );
+    expect(
+      find.byKey(const ValueKey('llm_connector_picker_open')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
+      findsOneWidget,
     );
   });
 
@@ -646,12 +826,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'Workers AI');
 
-      final connectorField = find.byType(DropdownButtonFormField<String>).first;
-      await tester.ensureVisible(connectorField);
-      tester.widget<DropdownButtonFormField<String>>(connectorField).onChanged!(
-        'cloudflare-ai',
-      );
-      await tester.pumpAndSettle();
+      await selectConnector(tester, 'cloudflare-ai');
 
       Future<void> enterField(String label, String value) async {
         final field = find.byWidgetPredicate(
@@ -719,12 +894,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Azure production');
 
-    final connectorField = find.byType(DropdownButtonFormField<String>).first;
-    await tester.ensureVisible(connectorField);
-    tester.widget<DropdownButtonFormField<String>>(connectorField).onChanged!(
-      'azure-ai',
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'azure-ai');
 
     Future<void> enterField(String label, String value) async {
       final field = find.byWidgetPredicate(
@@ -792,13 +962,7 @@ void main() {
     await tester.ensureVisible(credential);
     await tester.enterText(credential, 'old-connector-secret');
 
-    final connector = find.byType(DropdownButtonFormField<String>).first;
-    final connectorButton = find.descendant(
-      of: connector,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(connectorButton).onChanged!('claude');
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'claude');
 
     expect(tester.widget<TextField>(credential).controller!.text, isEmpty);
     await tester.enterText(credential, 'anthropic-secret');
@@ -852,11 +1016,7 @@ void main() {
       'provider-specific-model',
     );
 
-    final connector = find.byType(DropdownButtonFormField<String>).first;
-    tester.widget<DropdownButtonFormField<String>>(connector).onChanged!(
-      'gemini',
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'gemini');
 
     expect(tester.widget<TextField>(models).controller!.text, isEmpty);
     expect(
@@ -911,11 +1071,7 @@ void main() {
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
 
-      final connector = find.byType(DropdownButtonFormField<String>).first;
-      tester.widget<DropdownButtonFormField<String>>(connector).onChanged!(
-        'trae',
-      );
-      await tester.pumpAndSettle();
+      await selectConnector(tester, 'trae');
       final models = find.byWidgetPredicate(
         (widget) =>
             widget is TextField && widget.decoration?.labelText == '上游模型与能力',
@@ -925,19 +1081,13 @@ void main() {
         'provider-specific-model',
       );
 
-      tester.widget<DropdownButtonFormField<String>>(connector).onChanged!(
-        'cline',
-      );
-      await tester.pumpAndSettle();
+      await selectConnector(tester, 'cline');
 
       final pinnedModels = tester.widget<TextField>(models).controller!.text;
       expect(pinnedModels, kPinnedClineModels.join('\n'));
       expect(pinnedModels, isNot(contains('provider-specific-model')));
 
-      tester.widget<DropdownButtonFormField<String>>(connector).onChanged!(
-        'cline',
-      );
-      await tester.pumpAndSettle();
+      await selectConnector(tester, 'cline');
       expect(tester.widget<TextField>(models).controller!.text, pinnedModels);
     },
   );
@@ -964,7 +1114,7 @@ void main() {
     );
     await tester.ensureVisible(credential);
     await tester.enterText(credential, 'old-preset-secret');
-    final preset = find.byType(DropdownButtonFormField<String>).at(1);
+    final preset = find.byType(DropdownButtonFormField<String>).first;
     final presetButton = find.descendant(
       of: preset,
       matching: find.byType(DropdownButton<String>),
@@ -1000,14 +1150,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Qoder auth switch');
 
-    final connector = find.byType(DropdownButtonFormField<String>).at(0);
-    final connectorButton = find.descendant(
-      of: connector,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(connectorButton).onChanged!('qoder');
-    await tester.pumpAndSettle();
-    final auth = find.byType(DropdownButtonFormField<String>).at(1);
+    await selectConnector(tester, 'qoder');
+    final auth = authenticationField();
     var authButton = find.descendant(
       of: auth,
       matching: find.byType(DropdownButton<String>),
@@ -1055,7 +1199,7 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
 
-    final presetField = find.byType(DropdownButtonFormField<String>).at(1);
+    final presetField = find.byType(DropdownButtonFormField<String>).first;
     final presetButton = find.descendant(
       of: presetField,
       matching: find.byType(DropdownButton<String>),
@@ -2109,13 +2253,7 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
 
-    final connector = find.byType(DropdownButtonFormField<String>).at(0);
-    final connectorButton = find.descendant(
-      of: connector,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(connectorButton).onChanged!('trae');
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'trae');
 
     expect(find.text('在 Stroom 内登录 Trae SOLO'), findsOneWidget);
     expect(find.text('Trae Cloud-IDE-JWT'), findsOneWidget);
@@ -2301,17 +2439,9 @@ void main() {
       ('cline', ['Cline WorkOS OAuth', 'Cline API Key']),
       ('clinepass', ['ClinePass via Cline OAuth', 'ClinePass API Key']),
     ]) {
-      final connector = find.byType(DropdownButtonFormField<String>).at(0);
-      final connectorButton = find.descendant(
-        of: connector,
-        matching: find.byType(DropdownButton<String>),
-      );
-      tester.widget<DropdownButton<String>>(connectorButton).onChanged!(
-        connectorId,
-      );
-      await tester.pumpAndSettle();
+      await selectConnector(tester, connectorId);
 
-      final auth = find.byType(DropdownButtonFormField<String>).at(1);
+      final auth = authenticationField();
       final authButton = find.descendant(
         of: auth,
         matching: find.byType(DropdownButton<String>),
@@ -2344,18 +2474,14 @@ void main() {
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
 
-      final connector = tester.widget<DropdownButtonFormField<String>>(
-        find.byType(DropdownButtonFormField<String>).at(0),
-      );
-      connector.onChanged!('uncloseai');
-      await tester.pumpAndSettle();
+      await selectConnector(tester, 'uncloseai');
 
       final auth = tester.widget<DropdownButtonFormField<String>>(
-        find.byType(DropdownButtonFormField<String>).at(1),
+        authenticationField(),
       );
       expect(auth.initialValue, 'none');
       final authButton = find.descendant(
-        of: find.byType(DropdownButtonFormField<String>).at(1),
+        of: authenticationField(),
         matching: find.byType(DropdownButton<String>),
       );
       expect(
@@ -2406,28 +2532,17 @@ void main() {
       expect(oauthProvider.supportsChatAdapter, isTrue);
       expect(apiProvider.supportsChatAdapter, isTrue);
 
-      final connectorDropdown = find
-          .byType(DropdownButtonFormField<String>)
-          .at(0);
-      final connectorButton = find.descendant(
-        of: connectorDropdown,
-        matching: find.byType(DropdownButton<String>),
-      );
-      final connectorMenu = tester.widget<DropdownButton<String>>(
-        connectorButton,
-      );
-      expect(
-        connectorMenu.items!.map((item) => item.value),
-        containsAll(['openference', 'openference-api']),
-      );
-      connectorMenu.onChanged!('openference');
-      await tester.pumpAndSettle();
+      await selectConnector(tester, 'openference');
       expect(
         find.text('可用模型取决于 Openference 账号计划；离线模型目录不代表已获授权。'),
         findsOneWidget,
       );
       expect(find.text('ChatAdapter 暂不支持此连接器。'), findsNothing);
-      final oauthAuth = find.byType(DropdownButtonFormField<String>).at(1);
+      final oauthAuth = find.byWidgetPredicate(
+        (widget) =>
+            widget is DropdownButtonFormField<String> &&
+            widget.decoration.labelText == '认证方式',
+      );
       final oauthButton = find.descendant(
         of: oauthAuth,
         matching: find.byType(DropdownButton<String>),
@@ -2440,19 +2555,12 @@ void main() {
         ['oauth'],
       );
 
-      final updatedConnectorDropdown = find
-          .byType(DropdownButtonFormField<String>)
-          .at(0);
-      tester
-          .widget<DropdownButton<String>>(
-            find.descendant(
-              of: updatedConnectorDropdown,
-              matching: find.byType(DropdownButton<String>),
-            ),
-          )
-          .onChanged!('openference-api');
-      await tester.pumpAndSettle();
-      final apiAuth = find.byType(DropdownButtonFormField<String>).at(1);
+      await selectConnector(tester, 'openference-api');
+      final apiAuth = find.byWidgetPredicate(
+        (widget) =>
+            widget is DropdownButtonFormField<String> &&
+            widget.decoration.labelText == '认证方式',
+      );
       final apiButton = find.descendant(
         of: apiAuth,
         matching: find.byType(DropdownButton<String>),
@@ -2485,13 +2593,9 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField).first, 'Workstation Auggie');
-    final connectorField = find.byType(DropdownButtonFormField<String>).first;
-    tester.widget<DropdownButtonFormField<String>>(connectorField).onChanged!(
-      'auggie',
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'auggie');
 
-    final authField = find.byType(DropdownButtonFormField<String>).at(1);
+    final authField = authenticationField();
     final authDropdown = tester.widget<DropdownButton<String>>(
       find.descendant(
         of: authField,
@@ -2540,13 +2644,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Local Codex');
 
-    final connectorField = find.byType(DropdownButtonFormField<String>).first;
-    tester.widget<DropdownButtonFormField<String>>(connectorField).onChanged!(
-      'codex-app-server',
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'codex-app-server');
 
-    final authField = find.byType(DropdownButtonFormField<String>).at(1);
+    final authField = authenticationField();
     final authDropdown = tester.widget<DropdownButton<String>>(
       find.descendant(
         of: authField,
@@ -2607,13 +2707,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Local ZCode');
 
-    final connectorField = find.byType(DropdownButtonFormField<String>).first;
-    tester.widget<DropdownButtonFormField<String>>(connectorField).onChanged!(
-      'zcode-cli',
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'zcode-cli');
 
-    final authField = find.byType(DropdownButtonFormField<String>).at(1);
+    final authField = authenticationField();
     final authDropdown = tester.widget<DropdownButton<String>>(
       find.descendant(
         of: authField,
@@ -2750,11 +2846,7 @@ void main() {
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
 
-    final connector = find.byType(DropdownButtonFormField<String>).first;
-    tester.widget<DropdownButtonFormField<String>>(connector).onChanged!(
-      'auggie',
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'auggie');
     await tester.ensureVisible(find.text('保存').last);
     await tester.tap(find.text('保存').last);
     await tester.pumpAndSettle();
@@ -2782,17 +2874,9 @@ void main() {
     final provider = gateway.providerCatalog.findProvider('gitlab-duo')!;
     expect(provider.supportedAuthTypes, {'pat', 'oauth'});
     expect(provider.supportsChatAdapter, isTrue);
-    final connector = find.byType(DropdownButtonFormField<String>).at(0);
-    final connectorButton = find.descendant(
-      of: connector,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(connectorButton).onChanged!(
-      'gitlab-duo',
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'gitlab-duo');
 
-    final auth = find.byType(DropdownButtonFormField<String>).at(1);
+    final auth = authenticationField();
     final authButton = find.descendant(
       of: auth,
       matching: find.byType(DropdownButton<String>),
@@ -2817,7 +2901,7 @@ void main() {
       ),
     );
     expect(clientSecret.obscureText, isTrue);
-    final updatedAuth = find.byType(DropdownButtonFormField<String>).at(1);
+    final updatedAuth = authenticationField();
     final updatedAuthButton = find.descendant(
       of: updatedAuth,
       matching: find.byType(DropdownButton<String>),
@@ -2910,16 +2994,8 @@ void main() {
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
 
-      final connector = find.byType(DropdownButtonFormField<String>).at(0);
-      final connectorButton = find.descendant(
-        of: connector,
-        matching: find.byType(DropdownButton<String>),
-      );
-      tester.widget<DropdownButton<String>>(connectorButton).onChanged!(
-        'qoder',
-      );
-      await tester.pumpAndSettle();
-      final authDropdown = find.byType(DropdownButtonFormField<String>).at(1);
+      await selectConnector(tester, 'qoder');
+      final authDropdown = authenticationField();
       final authButton = find.descendant(
         of: authDropdown,
         matching: find.byType(DropdownButton<String>),
@@ -3296,14 +3372,10 @@ void main() {
     await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
-    final fields = find.byType(DropdownButtonFormField<String>);
-    tester.widget<DropdownButtonFormField<String>>(fields.at(0)).onChanged!(
-      'ollama',
-    );
-    await tester.pumpAndSettle();
-    tester.widget<DropdownButtonFormField<String>>(fields.at(1)).onChanged!(
-      'none',
-    );
+    await selectConnector(tester, 'ollama');
+    tester
+        .widget<DropdownButtonFormField<String>>(authenticationField())
+        .onChanged!('none');
     await tester.pumpAndSettle();
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
@@ -3362,16 +3434,9 @@ void main() {
       await _openFirstManagementDetail(tester);
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
+      await selectConnector(tester, 'ollama');
       tester
-          .widget<DropdownButtonFormField<String>>(
-            find.byType(DropdownButtonFormField<String>).at(0),
-          )
-          .onChanged!('ollama');
-      await tester.pumpAndSettle();
-      tester
-          .widget<DropdownButtonFormField<String>>(
-            find.byType(DropdownButtonFormField<String>).at(1),
-          )
+          .widget<DropdownButtonFormField<String>>(authenticationField())
           .onChanged!('none');
       await tester.pumpAndSettle();
       await tester.enterText(
@@ -3429,15 +3494,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
-    final connector = find.byType(DropdownButtonFormField<String>).at(0);
-    final connectorButton = find.descendant(
-      of: connector,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(connectorButton).onChanged!(
-      'devin-cli-agentic',
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'devin-cli-agentic');
     await tester.enterText(find.byType(TextField).at(0), 'Approved Devin CLI');
     await tester.enterText(
       find.byWidgetPredicate(
@@ -3447,6 +3504,7 @@ void main() {
       ),
       executable.path,
     );
+    await tester.ensureVisible(find.text('我已从 Devin 官方渠道安装并信任此可执行文件'));
     await tester.tap(find.text('我已从 Devin 官方渠道安装并信任此可执行文件'));
     await tester.pumpAndSettle();
     tester
@@ -3510,11 +3568,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
-    final connector = find.byType(DropdownButtonFormField<String>).at(0);
-    tester.widget<DropdownButtonFormField<String>>(connector).onChanged!(
-      'devin-cli-agentic',
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'devin-cli-agentic');
     await tester.enterText(find.byType(TextField).at(0), 'Unpersisted Devin');
     await tester.enterText(
       find.byWidgetPredicate(
@@ -3524,6 +3578,7 @@ void main() {
       ),
       executable.path,
     );
+    await tester.ensureVisible(find.text('我已从 Devin 官方渠道安装并信任此可执行文件'));
     await tester.tap(find.text('我已从 Devin 官方渠道安装并信任此可执行文件'));
     await tester.pumpAndSettle();
 
@@ -3584,11 +3639,7 @@ void main() {
     await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
-    final connector = find.byType(DropdownButtonFormField<String>).first;
-    tester.widget<DropdownButtonFormField<String>>(connector).onChanged!(
-      'devin-cli-agentic',
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'devin-cli-agentic');
     await tester.enterText(
       find.byWidgetPredicate(
         (widget) =>
@@ -3717,17 +3768,7 @@ void main() {
         provider.supportedAuthTypes,
         containsAll({'oauth', 'session_token'}),
       );
-      final connectorDropdown = find
-          .byType(DropdownButtonFormField<String>)
-          .at(0);
-      final connectorButton = find.descendant(
-        of: connectorDropdown,
-        matching: find.byType(DropdownButton<String>),
-      );
-      tester.widget<DropdownButton<String>>(connectorButton).onChanged!(
-        provider.id,
-      );
-      await tester.pumpAndSettle();
+      await selectConnector(tester, provider.id);
       await tester.enterText(
         find.byType(TextField).at(0),
         'Devin OAuth account',
@@ -3746,7 +3787,7 @@ void main() {
     },
   );
 
-  testWidgets('Kimi Code OAuth cannot start a new authorization', (
+  testWidgets('Kimi Code OAuth is hidden when adding a new account', (
     tester,
   ) async {
     final service = LlmAccountConnectorService(
@@ -3764,19 +3805,21 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
-    final dropdown = find.byType(DropdownButtonFormField<String>).at(0);
-    final button = find.descendant(
-      of: dropdown,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(button).onChanged!('kimi-coding');
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).at(0), 'Kimi Code account');
-    await tester.tap(find.text('保存'));
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'kimi-coding',
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('llm_connector_choice_kimi-coding')),
+      findsNothing,
+    );
+    await tester.tap(find.byIcon(Icons.close).last);
     await tester.pumpAndSettle();
     expect(oauthAuthorization.deviceAuthorizationAccounts, isEmpty);
     expect(await service.listAccounts(), isEmpty);
-    expect(find.textContaining('personal interactive use'), findsWidgets);
   });
 
   test(
@@ -3853,17 +3896,7 @@ void main() {
 
     final provider = gateway.providerCatalog.findProvider('kilocode')!;
     expect(provider.supportedAuthTypes, {'oauth', 'api_key', 'none'});
-    final connectorDropdown = find
-        .byType(DropdownButtonFormField<String>)
-        .at(0);
-    final connectorButton = find.descendant(
-      of: connectorDropdown,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(connectorButton).onChanged!(
-      provider.id,
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, provider.id);
     final authDropdown = find.byWidgetPredicate(
       (widget) =>
           widget is DropdownButtonFormField<String> &&
@@ -3916,13 +3949,7 @@ void main() {
 
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
-    final secondConnector = find.byType(DropdownButtonFormField<String>).at(0);
-    final secondButton = find.descendant(
-      of: secondConnector,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(secondButton).onChanged!(provider.id);
-    await tester.pumpAndSettle();
+    await selectConnector(tester, provider.id);
     await tester.enterText(
       find.byWidgetPredicate(
         (widget) =>
@@ -3967,21 +3994,9 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
     final provider = gateway.providerCatalog.findProvider('kilocode')!;
-    final connectorDropdown = find
-        .byType(DropdownButtonFormField<String>)
-        .at(0);
-    final connectorButton = find.descendant(
-      of: connectorDropdown,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(connectorButton).onChanged!(
-      provider.id,
-    );
-    await tester.pumpAndSettle();
+    await selectConnector(tester, provider.id);
     tester
-        .widget<DropdownButtonFormField<String>>(
-          find.byType(DropdownButtonFormField<String>).at(1),
-        )
+        .widget<DropdownButtonFormField<String>>(authenticationField())
         .onChanged!('oauth');
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -4029,13 +4044,7 @@ void main() {
     expect(gateway.providerCatalog.findProvider('meta')!.supportedAuthTypes, {
       'api_key',
     });
-    final dropdown = find.byType(DropdownButtonFormField<String>).at(0);
-    final button = find.descendant(
-      of: dropdown,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(button).onChanged!('muse-code');
-    await tester.pumpAndSettle();
+    await selectConnector(tester, 'muse-code');
     expect(find.text('ChatAdapter 暂不支持此连接器。'), findsNothing);
     await tester.enterText(find.byType(TextField).at(0), 'Muse account');
     await tester.tap(find.text('保存'));
@@ -4140,13 +4149,7 @@ void main() {
       final connector = gateway.providerCatalog.findProvider(connectorId)!;
       expect(connector.displayName, displayName);
       expect(connector.supportedAuthTypes, {'oauth'});
-      final dropdown = find.byType(DropdownButtonFormField<String>).at(0);
-      final button = find.descendant(
-        of: dropdown,
-        matching: find.byType(DropdownButton<String>),
-      );
-      tester.widget<DropdownButton<String>>(button).onChanged!(connectorId);
-      await tester.pumpAndSettle();
+      await selectConnector(tester, connectorId);
       expect(find.text('ChatAdapter 暂不支持此连接器。'), findsNothing);
       await tester.enterText(
         find.byType(TextField).at(0),
@@ -4259,49 +4262,15 @@ void main() {
     final claudeProvider = _testGateway(service).providerCatalog
         .findProvider('claude')!;
     expect(claudeProvider.supportedAuthTypes, contains('setup_token'));
-    final connectorDropdown = find
-        .byType(DropdownButtonFormField<String>)
-        .at(0);
-    await tester.ensureVisible(connectorDropdown);
-    final connectorButton = find.descendant(
-      of: connectorDropdown,
-      matching: find.byType(DropdownButton<String>),
-    );
-    final connectorWidget = tester.widget<DropdownButton<String>>(
-      connectorButton,
-    );
-    expect(
-      connectorWidget.items!.any((item) => item.value == claudeProvider.id),
-      isTrue,
-    );
-    final onConnectorSelected = connectorWidget.onChanged;
-    expect(onConnectorSelected, isNotNull);
-    // The Claude option exists in the interactive menu data, but Flutter's
-    // popup overlay does not expose its offscreen item text to the test finder.
-    // Invoke the same callback that selecting the item dispatches.
-    onConnectorSelected!(claudeProvider.id);
-    await tester.pumpAndSettle();
-    final authDropdown = find.byType(DropdownButtonFormField<String>).at(1);
+    await selectConnector(tester, claudeProvider.id);
+    final authDropdown = authenticationField();
     await tester.ensureVisible(authDropdown);
     final authButton = find.descendant(
       of: authDropdown,
       matching: find.byType(DropdownButton<String>),
     );
     final authWidget = tester.widget<DropdownButton<String>>(authButton);
-    expect(
-      authWidget.items!.singleWhere((item) => item.value == 'oauth').enabled,
-      isFalse,
-    );
-    expect(
-      authWidget.items!
-          .singleWhere((item) => item.value == 'setup_token')
-          .enabled,
-      isFalse,
-    );
-    expect(
-      authWidget.items!.singleWhere((item) => item.value == 'api_key').enabled,
-      isTrue,
-    );
+    expect(authWidget.items!.map((item) => item.value), ['api_key']);
     expect(await service.listAccounts(), isEmpty);
   });
 
@@ -4339,7 +4308,7 @@ void main() {
       find.text('旧版 AI Studio 网页会话连接已停用。请选择 API Key 或受支持的 OAuth 并重新授权。'),
       findsOneWidget,
     );
-    await tester.tap(find.byType(DropdownButtonFormField<String>).at(1));
+    await tester.tap(authenticationField());
     await tester.pumpAndSettle();
     expect(find.text('API Key').last, findsOneWidget);
     expect(find.text('订阅 OAuth').last, findsOneWidget);
@@ -4814,7 +4783,7 @@ void main() {
       await _openFirstManagementDetail(tester);
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(DropdownButtonFormField<String>).at(1));
+      await tester.tap(authenticationField());
       await tester.pumpAndSettle();
       await tester.tap(find.text('订阅 OAuth').last);
       await tester.pumpAndSettle();
@@ -5096,7 +5065,7 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
     await selectConnector(tester, 'bedrock');
-    final authDropdown = find.byType(DropdownButtonFormField<String>).at(1);
+    final authDropdown = authenticationField();
     await tester.ensureVisible(authDropdown);
     await tester.tap(authDropdown);
     await tester.pumpAndSettle();
@@ -5169,7 +5138,7 @@ void main() {
         'Production Bedrock',
       );
       await selectConnector(tester, 'bedrock');
-      final authDropdown = find.byType(DropdownButtonFormField<String>).at(1);
+      final authDropdown = authenticationField();
       await tester.ensureVisible(authDropdown);
       await tester.tap(authDropdown);
       await tester.pumpAndSettle();
@@ -5289,7 +5258,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), 'Vertex OAuth policy');
     await selectConnector(tester, 'vertex');
-    final authDropdown = find.byType(DropdownButtonFormField<String>).at(1);
+    final authDropdown = authenticationField();
     await tester.ensureVisible(authDropdown);
     await tester.tap(authDropdown);
     await tester.pumpAndSettle();
@@ -5360,7 +5329,7 @@ void main() {
       'legacy-vertex-oauth-token',
     );
 
-    final authDropdown = find.byType(DropdownButtonFormField<String>).at(1);
+    final authDropdown = authenticationField();
     await tester.ensureVisible(authDropdown);
     await tester.tap(authDropdown);
     await tester.pumpAndSettle();
