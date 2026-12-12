@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 import pathlib,subprocess
-for variant, rev in [('before','aaa7f256'),('after','6144539c')]:
+for variant, rev in [('before','1f8438c2'),('after','6144539c')]:
  s=subprocess.check_output(['git','show',rev+':lib/pages/mermaid_chart_page.dart'],text=True)
  marker='    super.initState();\n'
  assert s.count(marker)==1
