@@ -33,9 +33,8 @@ void main() {
         await protocol.firstBuildStarted.future;
 
         service.cancel();
-        final replacementDone = service
-            .sendStream('replacement', history: [])
-            .drain<void>();
+        final replacementDone =
+            service.sendStream('replacement', history: []).drain<void>();
         await provider.firstCall.future;
 
         protocol.firstBuild.complete(_request);
@@ -100,7 +99,9 @@ void main() {
       },
     );
 
-    test('sendStreamWithTools does not start a cancelled build after a replacement starts', () async {
+    test(
+        'sendStreamWithTools does not start a cancelled build after a replacement starts',
+        () async {
       final protocol = _DelayedFirstBuildProtocol();
       final provider = _CountingProvider();
       final service = ChatService(
@@ -117,9 +118,8 @@ void main() {
       await protocol.firstBuildStarted.future;
 
       service.cancel();
-      final replacementDone = service
-          .sendStreamWithTools('replacement', history: [])
-          .drain<void>();
+      final replacementDone =
+          service.sendStreamWithTools('replacement', history: []).drain<void>();
       await provider.firstCall.future;
 
       protocol.firstBuild.complete(_request);
@@ -198,13 +198,15 @@ class _DelayedFirstBuildProtocol implements ChatProtocol {
     required List<NeutralToolCall> toolCalls,
     String? roundReasoning,
     String? thinkingSignature,
-  }) => [];
+  }) =>
+      [];
 
   @override
   List<Map<String, dynamic>> buildToolResultMessages(
     List<ToolCallResult> results, {
     int? toolOutputMaxChars,
-  }) => [];
+  }) =>
+      [];
 }
 
 class _TestPathProvider extends PathProviderPlatform {
@@ -239,7 +241,8 @@ class _CountingProvider extends BaseChatProvider {
     CancelToken? cancelToken,
     Map<String, dynamic>? extraParams,
     String? system,
-  }) => throw UnimplementedError();
+  }) =>
+      throw UnimplementedError();
 
   @override
   Stream<AIStreamEvent> chatStream(

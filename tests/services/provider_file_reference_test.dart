@@ -43,7 +43,8 @@ class _TestProvider extends BaseChatProvider {
     CancelToken? cancelToken,
     Map<String, dynamic>? extraParams,
     String? system,
-  }) async => '';
+  }) async =>
+      '';
   @override
   Stream<AIStreamEvent> chatStream(
     List<Map<String, dynamic>> messages, {
@@ -56,13 +57,15 @@ class _TestProvider extends BaseChatProvider {
     Map<String, dynamic>? extraParams,
     CancelToken? cancelToken,
     String? system,
-  }) => const Stream.empty();
+  }) =>
+      const Stream.empty();
   @override
   Future<String?> uploadPdfFile(
     String path,
     String fileName, {
     CancelToken? cancelToken,
-  }) async => 'file-${++uploads}';
+  }) async =>
+      'file-${++uploads}';
 }
 
 void main() {
@@ -114,9 +117,9 @@ void main() {
       var sourceReads = 0;
       AttachmentStorage.readFileBoundedOverrideForTesting =
           (path, {required maxBytes}) async {
-            sourceReads++;
-            return null;
-          };
+        sourceReads++;
+        return null;
+      };
       final attachment = Attachment(
         id: 'local-attachment-id',
         fileName: 'large.pdf',

@@ -171,7 +171,8 @@ abstract class BaseChatProvider {
     String path,
     String fileName, {
     CancelToken? cancelToken,
-  }) async => null;
+  }) async =>
+      null;
 
   String get fileUploadCacheNamespace => name;
 }
