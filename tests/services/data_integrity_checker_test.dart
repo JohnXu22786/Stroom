@@ -1,5 +1,5 @@
-import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -184,32 +184,20 @@ void main() {
         'data_format_versions': largeJson,
       });
 
-      final stopwatch = Stopwatch()..start();
-      var previousPulse = Duration.zero;
-      var maximumPulseGap = Duration.zero;
-      final heartbeat = Timer.periodic(
-        const Duration(milliseconds: 25),
-        (_) {
-          final currentPulse = stopwatch.elapsed;
-          final pulseGap = currentPulse - previousPulse;
-          if (pulseGap > maximumPulseGap) maximumPulseGap = pulseGap;
-          previousPulse = currentPulse;
-        },
-      );
+      // Observe where decoding happens, independent of host scheduling delays.
+      final probe = ReceivePort();
+      final previousProbe = debugJsonBatchProbeForTesting;
+      debugJsonBatchProbeForTesting = probe.sendPort;
+      addTearDown(() {
+        debugJsonBatchProbeForTesting = previousProbe;
+        probe.close();
+      });
 
       final report = await DataIntegrityChecker.checkCurrentData();
-      final elapsed = stopwatch.elapsed;
-      heartbeat.cancel();
-      final finalPulseGap = elapsed - previousPulse;
-      if (finalPulseGap > maximumPulseGap) maximumPulseGap = finalPulseGap;
-
-      expect(report.hasCorruption, isFalse);
-      expect(
-        maximumPulseGap,
-        lessThan(const Duration(milliseconds: 250)),
-        reason:
-            'large JSON parsing delayed the UI event loop by $maximumPulseGap',
-      );
+      expect(report.hasCorruption, isFalse, reason: '${report.issues}');
+      final (parser, lengths) = await probe.first as (SendPort, List<int>);
+      expect(lengths, contains(largeJson.length));
+      expect(parser, isNot(Isolate.current.controlPort));
     });
 
     test('missing files are not corruption (fresh install)', () async {
