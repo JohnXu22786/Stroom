@@ -431,6 +431,7 @@ Future<String> _fetchUserscript(String sourceUrl) async {
 class BrowserPage extends StatefulWidget {
   final String initialUrl;
   final Uri? oauthCallbackUri;
+  final bool oauthCallbackWaitForResponse;
   final bool recoveryMode;
 
   /// Builds a test body with the real capture callback, without a native WebView.
@@ -441,6 +442,7 @@ class BrowserPage extends StatefulWidget {
     super.key,
     this.initialUrl = 'https://www.google.com',
     this.oauthCallbackUri,
+    this.oauthCallbackWaitForResponse = false,
     this.recoveryMode = false,
     this.testBodyBuilder,
   });
@@ -1251,7 +1253,9 @@ class _BrowserPageState extends State<BrowserPage> {
                               parsedUrl.host == callbackUrl.host &&
                               parsedUrl.port == callbackUrl.port &&
                               parsedUrl.path == callbackUrl.path) {
-                            Navigator.of(context).pop(true);
+                            if (!widget.oauthCallbackWaitForResponse) {
+                              Navigator.of(context).pop(true);
+                            }
                             return;
                           }
                           final urlString = url.toString();
@@ -1283,6 +1287,21 @@ class _BrowserPageState extends State<BrowserPage> {
                           _injectCatCatchHook(urlString);
                         },
                         onLoadStop: (controller, url) {
+                          final parsedUrl = Uri.tryParse(url.toString());
+                          final callbackUrl = widget.oauthCallbackUri;
+                          if (widget.oauthCallbackWaitForResponse &&
+                              callbackUrl != null &&
+                              parsedUrl != null &&
+                              parsedUrl.scheme == callbackUrl.scheme &&
+                              parsedUrl.host == callbackUrl.host &&
+                              parsedUrl.port == callbackUrl.port &&
+                              parsedUrl.path == callbackUrl.path) {
+                            if (mounted &&
+                                ModalRoute.of(context)?.isCurrent == true) {
+                              Navigator.of(context).pop(true);
+                            }
+                            return;
+                          }
                           _cancelPendingMainFrameError();
                           setState(() {
                             _isLoading = false;

@@ -563,10 +563,16 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
               _MetaMuseDeviceAuthorizationDialog(authorization: authorization),
         );
       }
+      var useInAppBrowser = result.account.connectorType == 'zed-hosted';
+      if (canUseInAppOAuthBrowser(result.account.connectorType)) {
+        final choice = await _chooseOAuthBrowser();
+        if (choice == null) return null;
+        useInAppBrowser = choice;
+      }
       return gateway.oauthAuthorization.authorize(
         result.account,
         configuration: result.oauthConfiguration,
-        openInAppAuthorization: result.account.connectorType == 'zed-hosted'
+        openInAppAuthorization: useInAppBrowser
             ? (authorizationUri, callbackUri, cancelSignal) async {
                 if (!mounted) return false;
                 final navigator = Navigator.of(context);
@@ -574,6 +580,8 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
                   builder: (_) => BrowserPage(
                     initialUrl: authorizationUri.toString(),
                     oauthCallbackUri: callbackUri,
+                    oauthCallbackWaitForResponse:
+                        result.account.connectorType != 'zed-hosted',
                   ),
                 );
                 final browserResult = navigator.push<bool>(route);
@@ -600,6 +608,29 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       builder: (_) =>
           _KimiCodeDeviceAuthorizationDialog(authorization: authorization),
     );
+  }
+
+  Future<bool?> _chooseOAuthBrowser() async {
+    final useInApp = Localizations.localeOf(context).languageCode == 'zh';
+    return await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(useInApp ? '选择登录浏览器' : 'Choose sign-in browser'),
+            content: Text(
+              useInApp ? '内置浏览器会在授权后自动返回。也可以使用系统浏览器完成登录。' : 'The built-in browser returns automatically after authorization. You can also sign in with your system browser.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(useInApp ? '系统浏览器' : 'System browser'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(useInApp ? '内置浏览器' : 'Built-in browser'),
+              ),
+            ],
+          ),
+        );
   }
 
   Future<void> _deleteAccount(

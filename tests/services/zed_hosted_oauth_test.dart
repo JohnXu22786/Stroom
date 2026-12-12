@@ -15,6 +15,110 @@ import 'package:stroom/src/ai_gateway/ai_gateway_facade.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('callback OAuth can use the embedded browser and auto return', () async {
+    final (runtime, accountService, preferences) = _runtime(
+      oauthAdapter: _FunctionalAdapter((request) async {
+        final response = request.uri.path == '/token'
+            ? {'access_token': 'qoder-access'}
+            : {
+                'success': true,
+                'data': {'apiKey': 'qoder-api-key'},
+              };
+        return ResponseBody.fromString(
+          jsonEncode(response),
+          200,
+          headers: const {'content-type': ['application/json']},
+        );
+      }),
+    );
+    Future<int>? callbackRequest;
+    try {
+      final saved = await runtime.oauthAuthorization.authorize(
+        AiGatewayAccount(
+          id: 'qoder-oauth-test',
+          connectorType: 'qoder',
+          authType: 'oauth',
+          displayName: 'Qoder',
+          endpointConfig: const {
+            'qoderLoginUrl': 'https://login.example.test/authorize',
+            'qoderExchangeUrl': 'https://login.example.test/token',
+            'qoderUserInfoUrl': 'https://login.example.test/user',
+            'qoderClientId': 'qoder-client',
+          },
+        ),
+        configuration: const {
+          'authorizeUrl': 'https://login.example.test/authorize',
+          'tokenUrl': 'https://login.example.test/token',
+          'userInfoUrl': 'https://login.example.test/user',
+          'clientId': 'qoder-client',
+          'clientSecret': 'qoder-secret',
+        },
+        openInAppAuthorization: (authorizationUri, callbackUri, _) async {
+          expect(authorizationUri.host, 'login.example.test');
+          callbackRequest = _sendLoopbackCallback(callbackUri.replace(
+            queryParameters: {
+              'code': 'qoder-code',
+              'state': authorizationUri.queryParameters['state']!,
+              'client_id': 'qoder-client',
+            },
+          ));
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          return true;
+        },
+      );
+      expect(await callbackRequest, HttpStatus.ok);
+      expect(saved.hasCredential, isTrue);
+      final stored = (await accountService.listAccounts()).single;
+      final credential = jsonDecode(
+        (await accountService.readCredential(stored.id))!,
+      ) as Map<String, dynamic>;
+      expect(credential['api_key'], 'qoder-api-key');
+    } finally {
+      await preferences.remove(LlmAccountMigrationService.accountsPreferenceKey);
+    }
+  });
+  test('synchronous embedded-browser failure closes the OAuth listener', () async {
+    final (runtime, _, preferences) = _runtime();
+    var callbackPort = 0;
+    try {
+      await expectLater(
+        runtime.oauthAuthorization.authorize(
+          AiGatewayAccount(
+            id: 'qoder-oauth-test',
+            connectorType: 'qoder',
+            authType: 'oauth',
+            displayName: 'Qoder',
+            endpointConfig: const {
+              'qoderLoginUrl': 'https://login.example.test/authorize',
+              'qoderExchangeUrl': 'https://login.example.test/token',
+              'qoderUserInfoUrl': 'https://login.example.test/user',
+              'qoderClientId': 'qoder-client',
+            },
+          ),
+          configuration: const {
+            'authorizeUrl': 'https://login.example.test/authorize',
+            'tokenUrl': 'https://login.example.test/token',
+            'userInfoUrl': 'https://login.example.test/user',
+            'clientId': 'qoder-client',
+            'clientSecret': 'qoder-secret',
+          },
+          openInAppAuthorization: (_, callbackUri, _) {
+            callbackPort = callbackUri.port;
+            throw StateError('browser launch failed');
+          },
+        ),
+        throwsA(isA<AiGatewayOAuthException>()),
+      );
+      final listener = await ServerSocket.bind(
+        InternetAddress.loopbackIPv4,
+        callbackPort,
+      );
+      await listener.close();
+    } finally {
+      await preferences.remove(LlmAccountMigrationService.accountsPreferenceKey);
+    }
+  });
+
   test('Zed Hosted saves only account credentials after the loopback callback',
       () async {
     final (runtime, accountService, preferences) = _runtime();
@@ -99,7 +203,7 @@ void main() {
 }
 
 (LlmChatRoutingRuntime, LlmAccountConnectorService, _MemoryPreferences)
-    _runtime() {
+    _runtime({HttpClientAdapter? oauthAdapter}) {
   final preferences = _MemoryPreferences();
   final accounts = LlmAccountConnectorService(
     preferences: preferences,
@@ -127,7 +231,7 @@ void main() {
       accountService: accounts,
       routingService: LlmRoutingService(accountService: accounts),
       oauthDio: Dio()
-        ..httpClientAdapter = _FunctionalAdapter((request) async {
+        ..httpClientAdapter = oauthAdapter ?? _FunctionalAdapter((request) async {
           if (request.uri.path == '/client/users/me') {
             return ResponseBody.fromString(
               jsonEncode({

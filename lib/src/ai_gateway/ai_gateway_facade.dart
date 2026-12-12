@@ -819,15 +819,37 @@ class _LlmGatewayOAuthAuthorization implements AiGatewayOAuthAuthorization {
           redirectUri: redirectUri,
         );
       }
-      if (!await launchUrl(
-        attempt.authorizationUri,
-        mode: LaunchMode.externalApplication,
-      )) {
-        throw const AiGatewayOAuthException();
+      late final Uri callbackUri;
+      if (openInAppAuthorization != null &&
+          canUseInAppOAuthBrowser(account.connectorType)) {
+        final callbackFuture = listener.nextCallback().timeout(
+          const Duration(minutes: 5),
+        );
+        cancelBrowser = Completer<void>();
+        final browserResult = Future<bool>.sync(() =>
+            openInAppAuthorization(
+              attempt.authorizationUri,
+              listener!.redirectUri,
+              cancelBrowser!.future,
+            ));
+        callbackUri = await Future.any<Uri>([
+          callbackFuture,
+          browserResult.then((opened) {
+            if (!opened) throw const AiGatewayOAuthException();
+            return callbackFuture;
+          }),
+        ]);
+      } else {
+        if (!await launchUrl(
+          attempt.authorizationUri,
+          mode: LaunchMode.externalApplication,
+        )) {
+          throw const AiGatewayOAuthException();
+        }
+        callbackUri = await listener.nextCallback().timeout(
+          const Duration(minutes: 5),
+        );
       }
-      final callbackUri = await listener.nextCallback().timeout(
-            const Duration(minutes: 5),
-          );
       final callback = attempt.consumeCallback(callbackUri);
       late final Map<String, dynamic> tokenBundle;
       if (isOpenAi) {

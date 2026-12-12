@@ -4,6 +4,18 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:uuid/uuid.dart';
 
+/// Whether this OAuth flow can use the app's embedded browser. OpenAI SIWC and
+/// Google Desktop OAuth require the system browser; device grants and native
+/// provider integrations have their own dedicated UX.
+bool canUseInAppOAuthBrowser(String connectorType) => const {
+      'devin',
+      'qoder',
+      'gitlab-duo',
+      'openference',
+      'cline',
+      'clinepass',
+    }.contains(connectorType);
+
 /// Provider OAuth admission is based on a public third-party inference flow,
 /// not on an official CLI's private session format.
 class LlmOAuthProviderPolicy {
