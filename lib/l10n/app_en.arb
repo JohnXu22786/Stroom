@@ -8844,5 +8844,10 @@
   "llmAccountUiPersonalAccessToken": "Personal access token",
   "@llmAccountUiPersonalAccessToken": {"description": "Account authentication label."},
   "llmAccountUiAuthUnavailable": "Unavailable",
-  "@llmAccountUiAuthUnavailable": {"description": "Account authentication label."}
+  "@llmAccountUiAuthUnavailable": {"description": "Account authentication label."},
+  "siwcWelcomeTitle": "You’re using your ChatGPT plan",
+  "siwcWelcomeMessage": "Eligible AI requests in Stroom use the ChatGPT plan for this account. Manage plan usage and limits in ChatGPT settings.",
+  "siwcWelcomeDismiss": "Got it",
+  "siwcManageUsage": "Manage usage",
+  "siwcManageUsageFailed": "Could not open ChatGPT usage settings. Please try again."
 }

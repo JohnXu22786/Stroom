@@ -13173,6 +13173,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get llmAccountUiAuthUnavailable => '不可用';
+
+  @override
+  String get siwcWelcomeTitle => '正在使用你的 ChatGPT 套餐';
+
+  @override
+  String get siwcWelcomeMessage =>
+      'Stroom 中符合条件的 AI 请求将使用此账号的 ChatGPT 套餐。你可以在 ChatGPT 设置中管理套餐用量和限额。';
+
+  @override
+  String get siwcWelcomeDismiss => '知道了';
+
+  @override
+  String get siwcManageUsage => '管理用量';
+
+  @override
+  String get siwcManageUsageFailed => '无法打开 ChatGPT 用量设置，请重试。';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -26343,4 +26359,20 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get llmAccountUiAuthUnavailable => '不可用';
+
+  @override
+  String get siwcWelcomeTitle => '正在使用你的 ChatGPT 套餐';
+
+  @override
+  String get siwcWelcomeMessage =>
+      'Stroom 中符合条件的 AI 请求将使用此账号的 ChatGPT 套餐。你可以在 ChatGPT 设置中管理套餐用量和限额。';
+
+  @override
+  String get siwcWelcomeDismiss => '知道了';
+
+  @override
+  String get siwcManageUsage => '管理用量';
+
+  @override
+  String get siwcManageUsageFailed => '无法打开 ChatGPT 用量设置，请重试。';
 }
