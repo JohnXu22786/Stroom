@@ -42,6 +42,16 @@ jobs:
           sed -i 's/abiFilters.add("arm64-v8a")/abiFilters.add("x86_64")/' android/app/build.gradle.kts
           keytool -genkeypair -keystore "$RUNNER_TEMP/diagnostic.jks" -storepass android -keypass android -alias diagnostic -dname 'CN=Diagnostic' -keyalg RSA -validity 2 >/dev/null 2>&1
           printf 'KEYSTORE_PATH=%s\nKEYSTORE_PASSWORD=android\nKEY_ALIAS=diagnostic\nKEY_PASSWORD=android\n' "$RUNNER_TEMP/diagnostic.jks" >> "$GITHUB_ENV"
+      - name: Remove unused integration test dependency for diagnostic build
+        run: |
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          path = Path('pubspec.yaml')
+          source = path.read_text()
+          needle = '  integration_test:\n    sdk: flutter\n'
+          assert source.count(needle) == 1
+          path.write_text(source.replace(needle, ''))
+          PYCODE
       - run: flutter pub get
       - run: flutter build apk --release --target=tool/qa/mermaid_${{ matrix.fix }}_control.dart --target-platform android-x64
       - name: Enable emulator acceleration
