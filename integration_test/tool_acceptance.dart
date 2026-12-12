@@ -27,10 +27,8 @@ Future<void> verifyTools() async {
   debugPrint('Tool acceptance: checking built-in discovery and enablement');
   final adapter = ChatAdapter();
   adapter.initializeBuiltinTools(const ProviderEntriesState());
-  final discovered = adapter
-      .getAllToolDefinitions()
-      .map((tool) => tool.name)
-      .toSet();
+  final discovered =
+      adapter.getAllToolDefinitions().map((tool) => tool.name).toSet();
   for (final name in [
     'todowrite',
     'stroom_space_list',
@@ -54,10 +52,8 @@ Future<void> verifyTools() async {
       entries: [ProviderEntry(type: 'mcp', name: 'MCP', enabled: false)],
     ),
   );
-  final disabled = adapter
-      .getAllToolDefinitions()
-      .map((tool) => tool.name)
-      .toSet();
+  final disabled =
+      adapter.getAllToolDefinitions().map((tool) => tool.name).toSet();
   _check(
     !disabled.contains('web_search'),
     'disabled MCP search remained enabled',
@@ -94,8 +90,8 @@ Future<void> verifyTools() async {
   final manager = ChatService.mcpClientManager!;
   _check(
     adapter.getAllToolDefinitions().any(
-      (tool) => tool.name == 'brave_web_search',
-    ),
+          (tool) => tool.name == 'brave_web_search',
+        ),
     'HTTP search definition disappeared after MCP discovery',
   );
   manager.routeToolsToClient('Acceptance MCP', const ['brave_web_search']);
@@ -139,75 +135,63 @@ Future<void> verifyTools() async {
       _check(unsafe.startsWith('错误:'), 'unsafe folder path was accepted');
 
       String? recordId;
-      final created =
-          jsonDecode(
-                await TextStorageToolService.handleTool('stroom_space_write', {
-                  'name': 'Acceptance $marker',
-                  'content': 'Disposable searchable tool fixture $marker',
-                  'format': 'md',
-                  'folder': folder,
-                }),
-              )
-              as Map<String, dynamic>;
+      final created = jsonDecode(
+        await TextStorageToolService.handleTool('stroom_space_write', {
+          'name': 'Acceptance $marker',
+          'content': 'Disposable searchable tool fixture $marker',
+          'format': 'md',
+          'folder': folder,
+        }),
+      ) as Map<String, dynamic>;
       _check(
         created['status'] == 'created',
         'text document was not created: $created',
       );
       recordId = created['id'] as String;
 
-      final listed =
-          jsonDecode(
-                await TextStorageToolService.handleTool('stroom_space_list', {
-                  'folder': folder,
-                }),
-              )
-              as Map<String, dynamic>;
+      final listed = jsonDecode(
+        await TextStorageToolService.handleTool('stroom_space_list', {
+          'folder': folder,
+        }),
+      ) as Map<String, dynamic>;
       _check(listed['count'] == 1, 'isolated document was not listed');
 
-      final searched =
-          jsonDecode(
-                await TextStorageToolService.handleTool('stroom_space_search', {
-                  'query': 'searchable tool fixture',
-                  'folder': folder,
-                }),
-              )
-              as Map<String, dynamic>;
+      final searched = jsonDecode(
+        await TextStorageToolService.handleTool('stroom_space_search', {
+          'query': 'searchable tool fixture',
+          'folder': folder,
+        }),
+      ) as Map<String, dynamic>;
       _check(searched['count'] == 1, 'document body was not searchable');
 
-      final read =
-          jsonDecode(
-                await TextStorageToolService.handleTool('stroom_space_read', {
-                  'record_id': recordId,
-                }),
-              )
-              as Map<String, dynamic>;
+      final read = jsonDecode(
+        await TextStorageToolService.handleTool('stroom_space_read', {
+          'record_id': recordId,
+        }),
+      ) as Map<String, dynamic>;
       _check(
         read['content'].toString().contains(marker),
         'created content did not round-trip',
       );
 
-      final replaced =
-          jsonDecode(
-                await TextStorageToolService.handleTool('stroom_space_write', {
-                  'record_id': recordId,
-                  'expected_hash': read['hash'],
-                  'expected_metadata_hash': read['metadata_hash'],
-                  'name': 'Acceptance $marker',
-                  'content': 'Replaced fixture $marker',
-                }),
-              )
-              as Map<String, dynamic>;
+      final replaced = jsonDecode(
+        await TextStorageToolService.handleTool('stroom_space_write', {
+          'record_id': recordId,
+          'expected_hash': read['hash'],
+          'expected_metadata_hash': read['metadata_hash'],
+          'name': 'Acceptance $marker',
+          'content': 'Replaced fixture $marker',
+        }),
+      ) as Map<String, dynamic>;
       _check(
         replaced['status'] == 'updated',
         'explicit replacement failed: $replaced',
       );
-      final replacementRead =
-          jsonDecode(
-                await TextStorageToolService.handleTool('stroom_space_read', {
-                  'record_id': recordId,
-                }),
-              )
-              as Map<String, dynamic>;
+      final replacementRead = jsonDecode(
+        await TextStorageToolService.handleTool('stroom_space_read', {
+          'record_id': recordId,
+        }),
+      ) as Map<String, dynamic>;
       _check(
         replacementRead['id'] == recordId &&
             replacementRead['content'] == 'Replaced fixture $marker',
@@ -323,11 +307,9 @@ Future<void> verifyTools() async {
         ),
       )
       .toList();
-  final listedFlows =
-      jsonDecode(
-            await ChatTaskFlowToolService.handleList({}, loadFlows: loadFlows),
-          )
-          as List<dynamic>;
+  final listedFlows = jsonDecode(
+    await ChatTaskFlowToolService.handleList({}, loadFlows: loadFlows),
+  ) as List<dynamic>;
   _check(
     listedFlows.single['id'] == flow.id,
     'saved flow was not discoverable',
@@ -350,14 +332,12 @@ Future<void> verifyTools() async {
     flowId: flow.id,
     flowName: flow.name,
   );
-  final status =
-      jsonDecode(
-            await ChatTaskFlowToolService.handleStatus(
-              {'execution_id': execution.id},
-              executions: [execution],
-            ),
-          )
-          as List<dynamic>;
+  final status = jsonDecode(
+    await ChatTaskFlowToolService.handleStatus(
+      {'execution_id': execution.id},
+      executions: [execution],
+    ),
+  ) as List<dynamic>;
   _check(
     status.single['status'] == 'running',
     'execution status was not reported',

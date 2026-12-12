@@ -64,8 +64,7 @@ void chatServiceToolsGroup1() {
               },
             'tools/call' => () {
                 mcpCalls.add(
-                  (request['params'] as Map<String, dynamic>)['name']
-                      as String,
+                  (request['params'] as Map<String, dynamic>)['name'] as String,
                 );
                 return {
                   'content': [
@@ -126,7 +125,9 @@ void chatServiceToolsGroup1() {
       await service
           .sendStreamWithTools(
             'Run both search tools',
-            history: [ChatMessage(role: 'user', content: 'Run both search tools')],
+            history: [
+              ChatMessage(role: 'user', content: 'Run both search tools')
+            ],
             tools: [
               ...adapter.getAllToolDefinitions(),
               ToolDefinition(

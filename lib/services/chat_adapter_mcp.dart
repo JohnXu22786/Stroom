@@ -201,8 +201,8 @@ extension ChatAdapterMcpExt on ChatAdapter {
       configIdsByClientName: selectedConfigIdsByName,
       reservedPlaceholderClientNames: reservedPlaceholderClientNames,
       validConfigIds: validConfigIds,
-      reservedLocalToolNames: ChatService.getRegisteredToolDefinitions()
-          .map((tool) => tool.name),
+      reservedLocalToolNames:
+          ChatService.getRegisteredToolDefinitions().map((tool) => tool.name),
     );
     _mcpToolDefinitions = [
       for (final placeholder in placeholderEntriesByToolName.entries)
