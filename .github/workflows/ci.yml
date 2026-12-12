@@ -275,6 +275,18 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
+      - name: Install pinned Info-ZIP for Flutter setup
+        shell: pwsh
+        run: |
+          choco install unzip --version=6.0.0.20250209 --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $chocolateyBin = Join-Path $env:ChocolateyInstall 'bin'
+          if (-not (Test-Path $chocolateyBin)) { throw "Chocolatey bin directory was not found: $chocolateyBin" }
+          $env:PATH = "$chocolateyBin;$env:PATH"
+          Add-Content -Path $env:GITHUB_PATH -Value $chocolateyBin
+          $unzip = Get-Command unzip -CommandType Application -ErrorAction Stop
+          Write-Output "Using unzip at $($unzip.Source)"
+          unzip -v
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: 3.44.9
