@@ -59,6 +59,9 @@ class StartupJsonBatchResult {
 Future<List<StartupIssue>> Function(List<StartupIssue> Function() computation)?
     debugStartupIsolateRunnerForTesting;
 
+@visibleForTesting
+SendPort? debugJsonBatchProbeForTesting;
+
 Future<List<StartupIssue>> _runStartupIsolate(
   List<StartupIssue> Function() computation,
 ) {
@@ -260,12 +263,16 @@ class StartupCheckService {
       return _startupJsonBatchResultFromMap(result);
     }
 
-    if (_inTestMode()) {
+    // Let native async tests observe the real isolate while FakeAsync tests
+    // retain their synchronous fallback.
+    final probe = debugJsonBatchProbeForTesting;
+    if (_inTestMode() && probe == null) {
       return _startupJsonBatchResultFromMap(
         _validateJsonBatchAndDataFormatsSync(
           contents,
           providerEntriesIndex,
           conversationsIndex,
+          probe,
         ),
       );
     }
@@ -276,6 +283,7 @@ class StartupCheckService {
           contents,
           providerEntriesIndex,
           conversationsIndex,
+          probe,
         ),
       );
       return _startupJsonBatchResultFromMap(result);
@@ -308,6 +316,7 @@ class StartupCheckService {
     List<String> contents,
     int? providerEntriesIndex,
     int? conversationsIndex,
+    SendPort? probe,
   ) {
     final parseErrors = <String?>[];
     Object? providerEntries;
@@ -328,6 +337,11 @@ class StartupCheckService {
         if (index == conversationsIndex) conversationsParseFailed = true;
       }
     }
+
+    probe?.send((
+      Isolate.current.controlPort,
+      [for (final json in contents) json.length]
+    ));
 
     final issues = <StartupIssue>[];
     if (providerEntriesIndex != null) {
