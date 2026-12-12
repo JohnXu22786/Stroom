@@ -25,7 +25,7 @@ class _ControlState extends State<Control> {
    onConsoleMessage: (_, message) => debugPrint('TEMPLATE_CONSOLE ${message.message}'),
    onLoadStop: (controller, _) { final selected = variant; Future.delayed(const Duration(seconds: 22), () async {
     if (!mounted || variant != selected) return;
-    final result = await controller.evaluateJavascript(source: "JSON.stringify({hint:getComputedStyle(document.querySelector('#loading-hint')).display,error:(document.querySelector('.error-message')||{}).textContent||'',svg:!!document.querySelector('#mermaid-code svg')})");
+    final result = await controller.evaluateJavascript(source: "JSON.stringify({hint:document.querySelector('#loading-hint') ? getComputedStyle(document.querySelector('#loading-hint')).display : 'removed',error:(document.querySelector('.error-message')||{}).textContent||'',svg:!!document.querySelector('#mermaid-code svg')})");
     debugPrint('TEMPLATE_RESULT_${selected}_$result');
    }); },
   )),
