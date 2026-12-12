@@ -92,7 +92,7 @@ jobs:
       - name: Install Linux WebView dependencies
         run: |
           apt-get update -y
-          apt-get install -y ca-certificates curl git jq unzip xz-utils zstd xvfb clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev libayatana-appindicator3-dev libwpewebkit-2.0-dev libwpebackend-fdo-1.0-dev libepoxy-dev libsecret-1-dev libc++1-19
+          apt-get install -y ca-certificates curl git jq python3 unzip xz-utils zstd xvfb clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev libayatana-appindicator3-dev libwpewebkit-2.0-dev libwpebackend-fdo-1.0-dev libepoxy-dev libsecret-1-dev libc++1-19
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
@@ -102,6 +102,49 @@ jobs:
       - name: Trust the restored Flutter SDK in the container
         run: git config --global --add safe.directory "$FLUTTER_ROOT"
       - run: flutter pub get
+      - name: Resolve pinned nlohmann/json cache key
+        id: nlohmann-json-pin
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import runpy
+          pin = runpy.run_path("tools/ci/prepare_nlohmann_json.py")
+          print(f"key=nlohmann-json-{pin['VERSION']}-{pin['ARCHIVE_SHA256']}")
+          PY
+      - name: Restore nlohmann/json archive cache
+        id: nlohmann-json-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ci-cache/nlohmann-json
+          key: ${{ steps.nlohmann-json-pin.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ steps.nlohmann-json-pin.outputs.key }}-
+      - name: Verify restored nlohmann/json archive cache
+        id: nlohmann-json-cache-validation
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          from pathlib import Path
+          import runpy
+
+          pin = runpy.run_path("tools/ci/prepare_nlohmann_json.py")
+          archive = Path(".ci-cache/nlohmann-json/json.tar.xz")
+          try:
+              valid = pin["sha256_file"](archive) == pin["ARCHIVE_SHA256"]
+          except OSError:
+              valid = False
+          print(f"valid={str(valid).lower()}")
+          PY
+      - name: Prepare pinned nlohmann/json source for both Linux builds
+        run: |
+          source_dir="$(python3 tools/ci/prepare_nlohmann_json.py \
+            --cache-dir "$GITHUB_WORKSPACE/.ci-cache/nlohmann-json" \
+            --source-dir "$RUNNER_TEMP/nlohmann-json-3.11.3" \
+            --plugin-cmake linux/flutter/ephemeral/.plugin_symlinks/flutter_inappwebview_linux/linux/CMakeLists.txt)"
+          echo "STROOM_NLOHMANN_JSON_SOURCE=$source_dir" >> "$GITHUB_ENV"
+      - name: Save repaired nlohmann/json archive cache
+        if: steps.nlohmann-json-cache-validation.outputs.valid != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .ci-cache/nlohmann-json
+          key: ${{ steps.nlohmann-json-pin.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
       - run: flutter build linux --release
       - run: xvfb-run flutter test -d linux integration_test/message_view_smoke_test.dart --reporter expanded
       - name: Diagnose Linux smoke app startup
