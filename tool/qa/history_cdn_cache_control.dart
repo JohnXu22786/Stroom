@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 const html = '''<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>body { font-family: sans-serif; } #status { padding: 8px; }</style>
-<script src="https://cdn.jsdelivr.net/npm/mermaid@11.16.1/dist/mermaid.min.js" onerror="console.log('CACHE_SCRIPT_ERROR')"></script>
+<script src="https://cdn.jsdelivr.net/gh/JohnXu22786/Stroom@6f0fdbb8b402b6800f6e7975b5a5ec768507fc41/assets/vendor/mermaid.min.js" onerror="console.log('CACHE_SCRIPT_ERROR')"></script>
 </head><body><div id="status">LOADING</div><pre class="mermaid" id="diagram">graph TD
 A[Start] --> B[Done]</pre><script>
 try { mermaid.initialize({startOnLoad:false}); mermaid.run({nodes:[document.getElementById('diagram')]}).then(function(){ document.getElementById('status').textContent='RENDERED'; console.log('CACHE_RENDERED'); }).catch(function(e){ document.getElementById('status').textContent='RENDER ERROR '+e; }); }

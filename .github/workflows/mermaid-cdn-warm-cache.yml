@@ -1,7 +1,7 @@
 name: Mermaid CDN warm cache controls
 on:
   push:
-    branches: ['test/mermaid-cdn-warm-cache']
+    branches: ['test/mermaid-remote-compatible--android']
 permissions:
   contents: read
 jobs:
@@ -10,6 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         fix: ['cache']
+        api: [30, 35]
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -26,9 +27,9 @@ jobs:
           cache: true
       - name: Prepare exact historical components and bundle
         run: |
-          curl --fail --location --retry 3 https://cdn.jsdelivr.net/npm/mermaid@11.16.1/dist/mermaid.min.js > "$RUNNER_TEMP/pinned.js"
+          curl --fail --location --retry 3 https://cdn.jsdelivr.net/gh/JohnXu22786/Stroom@6f0fdbb8b402b6800f6e7975b5a5ec768507fc41/assets/vendor/mermaid.min.js > "$RUNNER_TEMP/pinned.js"
           sha256sum "$RUNNER_TEMP/pinned.js"
-          curl --fail --location --head https://cdn.jsdelivr.net/npm/mermaid@11.16.1/dist/mermaid.min.js | grep -iE 'HTTP/|cache-control:|etag:|expires:' || true
+          curl --fail --location --head https://cdn.jsdelivr.net/gh/JohnXu22786/Stroom@6f0fdbb8b402b6800f6e7975b5a5ec768507fc41/assets/vendor/mermaid.min.js | grep -iE 'HTTP/|cache-control:|etag:|expires:' || true
           mkdir -p ~/.gradle
           cat > ~/.gradle/init.gradle <<'GRADLE'
           beforeSettings { settings ->
@@ -100,7 +101,7 @@ jobs:
       - name: Run network controls
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
           arch: x86_64
           target: google_apis
           disable-animations: true
