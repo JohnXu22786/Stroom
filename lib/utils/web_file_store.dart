@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
-import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show debugPrint, kIsWeb, visibleForTesting;
 import 'package:idb_shim/idb_shim.dart'
     show Database, idbModeReadOnly, idbModeReadWrite;
 import 'package:idb_shim/idb_browser.dart' show idbFactoryBrowser;
@@ -12,6 +13,7 @@ import 'package:idb_shim/idb_browser.dart' show idbFactoryBrowser;
 /// [Map]-based 存储，无需依赖 IndexedDB/浏览器环境。
 class WebFileStore {
   static Database? _db;
+  static String _databaseName = 'stroom_file_store';
   static int _openCount = 0;
   static final List<Completer<void>> _pendingOpens = [];
 
@@ -60,6 +62,26 @@ class WebFileStore {
   /// Whether test mode is currently active.
   static bool get isTestMode => _testMode;
 
+  @visibleForTesting
+  static void selectDatabaseForTesting(String name) {
+    if (!kIsWeb) throw StateError('IndexedDB is only available on web.');
+    if (_db != null || _openCount != 0) {
+      throw StateError('IndexedDB is already open; refusing to redirect it.');
+    }
+    _databaseName = name;
+  }
+
+  @visibleForTesting
+  static Future<void> deleteDatabaseForTesting(String name) async {
+    if (!kIsWeb) throw StateError('IndexedDB is only available on web.');
+    if (_db != null && _databaseName == name) {
+      _db!.close();
+      _db = null;
+    }
+    await idbFactoryBrowser.deleteDatabase(name);
+    if (_databaseName == name) _databaseName = 'stroom_file_store';
+  }
+
   /// Makes the next in-memory [transform] that writes fail before commit.
   @visibleForTesting
   static void failNextTransformForTesting(Object error) {
@@ -85,7 +107,7 @@ class WebFileStore {
     _openCount++;
     try {
       _db = await idbFactoryBrowser.open(
-        'stroom_file_store',
+        _databaseName,
         version: 1,
         onUpgradeNeeded: (event) {
           if (event.oldVersion < 1) {

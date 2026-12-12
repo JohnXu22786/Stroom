@@ -49,6 +49,24 @@ class ManifestDatabase {
   /// Whether to use JSON-based storage (web or test mode)
   static bool get _useJsonStore => kIsWeb || _useInMemoryStorage;
 
+  @visibleForTesting
+  static void assertUninitializedForTesting() {
+    if (_database != null || _webData != null) {
+      throw StateError(
+        'An isolated manifest fixture must be selected before storage opens.',
+      );
+    }
+  }
+
+  @visibleForTesting
+  static Future<void> closeForTesting() async {
+    final database = _database;
+    _database = null;
+    if (database != null) await database.close();
+    _webData = null;
+    _textRecordMutationQueue = Future<void>.value();
+  }
+
   /// Web 端数据缓存（全量 JSON）
   static Map<String, dynamic>? _webData;
 

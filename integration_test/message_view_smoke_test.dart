@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:stroom/pages/chat/message_view/dsh_message_view.dart';
 import 'package:stroom/pages/chat/message_view/message_web_host.dart';
+import 'tool_acceptance.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -248,6 +249,7 @@ const probeTimer = setInterval(() => {
       debugPrint('DSH native smoke: disposing document');
       await tester.pumpWidget(const SizedBox());
       debugPrint('DSH native smoke: document disposed');
+      await verifyTools();
     },
     timeout: const Timeout(Duration(minutes: 5)),
   );

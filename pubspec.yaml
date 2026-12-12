@@ -108,6 +108,7 @@ dev_dependencies:
   # Used by tests to disable visibility_detector's debounce timer
   # (transitive via flutter_chat_ui, but must be declared to import it).
   visibility_detector: ^0.4.0+2
+  sqflite_common_ffi: ^2.4.8
 
 flutter:
   config:

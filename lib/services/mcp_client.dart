@@ -1005,6 +1005,7 @@ class McpClientManager {
   final Map<String, Set<String>> _knownToolConfigIdsByName = {};
   final Map<String, Map<String, String>> _publishedToolNamesByClient = {};
   final Set<String> _aliasedToolNames = {};
+  final Set<String> _reservedLocalToolNames = {};
 
   /// 所有客户端
   Map<String, McpClient> get clients => Map.unmodifiable(_clients);
@@ -1018,6 +1019,7 @@ class McpClientManager {
     Map<String, String> configIdsByClientName = const {},
     Map<String, String> reservedPlaceholderClientNames = const {},
     Iterable<String> validConfigIds = const [],
+    Iterable<String> reservedLocalToolNames = const [],
   }) {
     _placeholderClientNames
       ..clear()
@@ -1029,6 +1031,9 @@ class McpClientManager {
       ..clear()
       ..addAll(reservedPlaceholderClientNames)
       ..addAll(clientNames);
+    _reservedLocalToolNames
+      ..clear()
+      ..addAll(reservedLocalToolNames);
     final currentConfigIds = validConfigIds.toSet();
     for (final toolName in _knownToolConfigIdsByName.keys.toList()) {
       final configIds = _knownToolConfigIdsByName[toolName]!
@@ -1129,6 +1134,7 @@ class McpClientManager {
     final reservedNames = <String>{
       ..._allPlaceholderClientNames.keys,
       ..._toolClientNamesByTool.keys,
+      ..._reservedLocalToolNames,
     };
 
     for (final entry in _toolClientNamesByTool.entries) {
@@ -1141,7 +1147,8 @@ class McpClientManager {
       final placeholderOwner = _allPlaceholderClientNames[actualToolName];
       if (clientNames.length > 1 ||
           (knownConfigIds?.length ?? 0) > 1 ||
-          placeholderOwner != null) {
+          placeholderOwner != null ||
+          _reservedLocalToolNames.contains(actualToolName)) {
         _aliasedToolNames.add(actualToolName);
       }
 
@@ -1205,6 +1212,7 @@ class McpClientManager {
     _placeholderClientNames.clear();
     _clientConfigIdsByName.clear();
     _allPlaceholderClientNames.clear();
+    _reservedLocalToolNames.clear();
     _toolClientNames.clear();
     _toolActualNamesByPublishedName.clear();
     _toolClientNamesByTool.clear();
