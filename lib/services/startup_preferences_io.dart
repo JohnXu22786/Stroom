@@ -50,10 +50,10 @@ Future<Map<String, Object?>> _readValuesFromFile(
 
 Future<Map<String, Object?>> _readAllValuesFromFile(String filePath) async {
   final file = File(filePath);
-  if (!await file.exists()) return const {};
+  if (!await file.exists()) return <String, Object?>{};
 
   final content = await file.readAsString();
-  if (content.isEmpty) return const {};
+  if (content.isEmpty) return <String, Object?>{};
 
   final decoded = jsonDecode(content);
   if (decoded is! Map) {
