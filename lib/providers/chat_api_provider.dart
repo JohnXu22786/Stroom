@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:dio/dio.dart';
+import 'package:crypto/crypto.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models/ai_stream_event.dart';
@@ -122,6 +124,38 @@ class OpenAICompatibleChatProvider extends BaseChatProvider {
 
   @override
   String get name => _name;
+
+  @override
+  String get fileUploadCacheNamespace =>
+      'openai:${Uri.tryParse(_baseUrl)?.host.toLowerCase()}:${md5.convert(utf8.encode(_apiKey))}';
+
+  @override
+  Future<String?> uploadPdfFile(String path, String fileName,
+      {CancelToken? cancelToken}) async {
+    if (Uri.tryParse(_baseUrl)?.host.toLowerCase() != 'api.openai.com') {
+      return null;
+    }
+    final file = File(path);
+    final form = FormData.fromMap({
+      'purpose': 'user_data',
+      'expires_after[anchor]': 'created_at',
+      'expires_after[seconds]': '604800',
+      'file': MultipartFile.fromStream(
+        () => file.openRead(),
+        await file.length(),
+        filename: fileName,
+        contentType: DioMediaType('application', 'pdf'),
+      ),
+    });
+    final response = await _dio.post<Map<String, dynamic>>(
+      'https://api.openai.com/v1/files',
+      data: form,
+      cancelToken: cancelToken,
+      options: Options(contentType: 'multipart/form-data'),
+    );
+    final id = response.data?['id'];
+    return id is String && id.startsWith('file-') ? id : null;
+  }
 
   @override
   Map<String, dynamic>? get lastRequestBody => _lastRequestBody;
