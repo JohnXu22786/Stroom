@@ -49,6 +49,7 @@ jobs:
             settings.pluginManagement.repositories.gradlePluginPortal()
             settings.dependencyResolutionManagement.repositories.maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') }
           }
+          gradle.beforeProject { project -> project.buildscript.repositories.maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2') } }
           GRADLE
           keytool -genkeypair -keystore "$RUNNER_TEMP/diagnostic.jks" -storepass android -keypass android -alias diagnostic -dname 'CN=Diagnostic' -keyalg RSA -validity 2 >/dev/null 2>&1
           printf 'KEYSTORE_PATH=%s\nKEYSTORE_PASSWORD=android\nKEY_ALIAS=diagnostic\nKEY_PASSWORD=android\n' "$RUNNER_TEMP/diagnostic.jks" >> "$GITHUB_ENV"
