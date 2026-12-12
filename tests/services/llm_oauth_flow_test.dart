@@ -9,6 +9,16 @@ import 'package:stroom/services/llm_oauth_flow.dart';
 import 'package:stroom/services/llm_oauth_token_client.dart';
 
 void main() {
+  test('only compatible callback OAuth offers in-app browser', () {
+    expect(canUseInAppOAuthBrowser('qoder'), isTrue);
+    expect(canUseInAppOAuthBrowser('gitlab-duo'), isTrue);
+    expect(canUseInAppOAuthBrowser('cline'), isTrue);
+    expect(canUseInAppOAuthBrowser('codex'), isFalse);
+    expect(canUseInAppOAuthBrowser('gemini'), isFalse);
+    expect(canUseInAppOAuthBrowser('aistudio'), isFalse);
+    expect(canUseInAppOAuthBrowser('zed-hosted'), isFalse);
+    expect(canUseInAppOAuthBrowser('github'), isFalse);
+  });
   test('GitLab Duo OAuth uses the configured PKCE application contract', () {
     final attempt = LlmOAuthAuthorizationAttempt.gitlabDuo(
       redirectUri: Uri.parse('http://localhost:20128/callback'),

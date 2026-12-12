@@ -46,6 +46,50 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('OAuth browser waits for callback response before closing', (tester) async {
+    final previousPlatform = InAppWebViewPlatform.instance;
+    final platform = _installBrowserPagePlatform();
+    addTearDown(() => InAppWebViewPlatform.instance =
+        previousPlatform ?? _BrowserPagePlatform());
+    const callback = 'http://127.0.0.1:43123/auth/callback';
+    final callbackUri = Uri.parse(callback);
+    final result = Completer<bool?>();
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en', 'US'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Builder(builder: (context) => Scaffold(
+        body: TextButton(
+          onPressed: () => Navigator.of(context).push<bool>(MaterialPageRoute(
+            builder: (_) => BrowserPage(
+              initialUrl: 'https://login.example.test',
+              oauthCallbackUri: callbackUri,
+              oauthCallbackWaitForResponse: true,
+            ),
+          )).then(result.complete),
+          child: const Text('Sign in'),
+        ),
+      )),
+    ));
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    final webView = platform.webView!;
+    final controller = webView
+        .controllerFromPlatform<InAppWebViewController>(webView.controller);
+    webView.params.onLoadStart!(controller, WebUri(callback));
+    await tester.pump();
+    expect(find.byType(BrowserPage), findsOneWidget);
+
+    webView.params.onLoadStop!(controller, WebUri(callback));
+    // A duplicate completion during the exit animation must not pop the page
+    // underneath the browser route.
+    webView.params.onLoadStop!(controller, WebUri(callback));
+    await tester.pumpAndSettle();
+    expect(find.byType(BrowserPage), findsNothing);
+    expect(find.text('Sign in'), findsOneWidget);
+    expect(await result.future, isTrue);
+  });
+
   testWidgets('recovery guidance wraps and remains scrollable at large text',
       (tester) async {
     final previousPlatform = InAppWebViewPlatform.instance;

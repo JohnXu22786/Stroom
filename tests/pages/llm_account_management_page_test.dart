@@ -5941,6 +5941,9 @@ void main() {
       );
       await tester.tap(find.text('保存'));
       await tester.pumpAndSettle();
+      expect(find.text('Choose sign-in browser'), findsOneWidget);
+      await tester.tap(find.text('System browser'));
+      await tester.pumpAndSettle();
 
       expect(authorization.authorizedAccounts, hasLength(1));
       expect(authorization.authorizedAccounts.single.connectorType, 'devin');
