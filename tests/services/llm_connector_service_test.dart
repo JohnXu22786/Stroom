@@ -21,6 +21,7 @@ import 'package:stroom/services/llm_oauth_flow.dart';
 import 'package:stroom/services/aws_sigv4.dart';
 import 'package:stroom/ai_gateway/ai_gateway_contracts.dart';
 import 'package:stroom/src/ai_gateway/ai_gateway_facade.dart';
+
 import '../fixtures/vertex_service_account.dart';
 
 void main() {
@@ -37,31 +38,49 @@ void main() {
             jsonEncode({
               'models': [
                 {'slug': 'gpt-z', 'display_name': 'Zulu', 'visibility': 'list'},
-                {'slug': 'gpt-hidden', 'display_name': 'Hidden', 'visibility': 'hidden'},
-                {'slug': 'gpt-a', 'display_name': 'Alpha', 'visibility': 'list'},
+                {
+                  'slug': 'gpt-hidden',
+                  'display_name': 'Hidden',
+                  'visibility': 'hidden',
+                },
+                {
+                  'slug': 'gpt-a',
+                  'display_name': 'Alpha',
+                  'visibility': 'list',
+                },
               ],
             }),
             200,
-            headers: const {'content-type': ['application/json']},
+            headers: const {
+              'content-type': ['application/json'],
+            },
           );
         }),
     );
     final account = await service.saveAccount(
-      _account('siwc-first', 'codex', authType: 'oauth', models: [
-        const LlmUpstreamModel(
-          id: 'saved-model-z',
-          upstreamModelId: 'gpt-z',
-          displayName: 'Saved title',
-          capabilities: {'tools': true},
-        ),
-        const LlmUpstreamModel(
-          id: 'saved-model-old',
-          upstreamModelId: 'gpt-legacy',
-          displayName: 'Legacy selected',
-          capabilities: {'vision': true},
-        ),
-      ]),
-      secret: jsonEncode({'access_token': 'token-first', 'account_id': 'acct-first'}),
+      _account(
+        'siwc-first',
+        'codex',
+        authType: 'oauth',
+        models: [
+          const LlmUpstreamModel(
+            id: 'saved-model-z',
+            upstreamModelId: 'gpt-z',
+            displayName: 'Saved title',
+            capabilities: {'tools': true},
+          ),
+          const LlmUpstreamModel(
+            id: 'saved-model-old',
+            upstreamModelId: 'gpt-legacy',
+            displayName: 'Legacy selected',
+            capabilities: {'vision': true},
+          ),
+        ],
+      ),
+      secret: jsonEncode({
+        'access_token': 'token-first',
+        'account_id': 'acct-first',
+      }),
     );
     final models = await service.discoverModels(account, refreshRemote: true);
     expect(LlmConnectorRegistry.find('codex')!.modelCatalog, isNotEmpty);
@@ -89,7 +108,10 @@ void main() {
     );
     final staticModels = await service.discoverModels(apiKeyAccount);
     expect(staticModels, isNotEmpty);
-    expect(staticModels.first.config['catalogSource'], 'pinned_non_authoritative');
+    expect(
+      staticModels.first.config['catalogSource'],
+      'pinned_non_authoritative',
+    );
     expect(staticModels.first.config['availability'], 'unknown');
     final savedApiModel = const LlmUpstreamModel(
       id: 'saved-api-model',
@@ -99,9 +121,12 @@ void main() {
       config: {'route': 'preserve'},
     );
     final savedApiKeyAccount = await service.saveAccount(
-      _account('codex-api-key-saved', 'codex', authType: 'api_key', models: [
-        savedApiModel,
-      ]),
+      _account(
+        'codex-api-key-saved',
+        'codex',
+        authType: 'api_key',
+        models: [savedApiModel],
+      ),
       secret: 'api-key-value',
     );
     final savedApiModels = await service.discoverModels(savedApiKeyAccount);
@@ -116,8 +141,9 @@ void main() {
       preferences: _MemoryPreferences(),
       credentialStore: credentials,
       dio: Dio()
-        ..httpClientAdapter = _FunctionalAdapter((options) async =>
-            ResponseBody.fromString('{}', 503)),
+        ..httpClientAdapter = _FunctionalAdapter(
+          (options) async => ResponseBody.fromString('{}', 503),
+        ),
     );
     final cached = LlmUpstreamModel(
       id: 'account-one:gpt-old',
@@ -131,13 +157,18 @@ void main() {
       secret: jsonEncode({'access_token': 'token-one'}),
     );
     await service.saveAccount(
-      _account('siwc-two', 'codex', authType: 'oauth', models: [
-        const LlmUpstreamModel(
-          id: 'account-two:gpt-other',
-          upstreamModelId: 'gpt-other',
-          displayName: 'Other account',
-        ),
-      ]),
+      _account(
+        'siwc-two',
+        'codex',
+        authType: 'oauth',
+        models: [
+          const LlmUpstreamModel(
+            id: 'account-two:gpt-other',
+            upstreamModelId: 'gpt-other',
+            displayName: 'Other account',
+          ),
+        ],
+      ),
       secret: jsonEncode({'access_token': 'token-two'}),
     );
     final models = await service.discoverModels(first, refreshRemote: true);
@@ -209,81 +240,77 @@ void main() {
       );
     },
   );
-  test(
-    'Amazon Q refresh uses the IdC region and re-registers invalid clients once',
-    () async {
-      final requests = <RequestOptions>[];
-      final dio = Dio()
-        ..httpClientAdapter = _FunctionalAdapter((options) async {
-          requests.add(options);
-          final payload = switch (options.uri.path) {
-            '/token'
-                when requests.where((r) => r.uri.path == '/token').length ==
-                    1 =>
-              {'__type': 'ExpiredClientException'},
-            '/client/register' => {
-                'clientId': 'replacement-client',
-                'clientSecret': 'replacement-secret',
-              },
-            '/token' => {
-                'accessToken': 'recovered-access',
-                'refreshToken': 'recovered-refresh',
-              },
-            _ => throw StateError('Unexpected Amazon Q refresh path.'),
-          };
-          final status = payload.containsKey('__type') ? 400 : 200;
-          return ResponseBody.fromString(
-            jsonEncode(payload),
-            status,
-            headers: const {
-              'content-type': ['application/json'],
-            },
-          );
-        });
-      final service = LlmAccountConnectorService(
-        preferences: _MemoryPreferences(),
-        credentialStore: _MemoryCredentials(),
-        dio: dio,
-      );
-      final account = await service.saveAccount(
-        _account(
-          'amazon-q-idc-region',
-          'amazon-q',
-          authType: 'oauth',
-          endpointConfig: const {'region': 'us-east-1'},
-        ),
-        secret: jsonEncode({
-          'refresh_token': 'imported-refresh',
-          'region': 'eu-north-1',
-          'clientId': 'expired-client',
-          'clientSecret': 'expired-secret',
-        }),
-      );
-
-      expect(await service.refreshCredential(account), isTrue);
-      expect(requests.map((request) => request.uri.toString()), [
-        'https://oidc.eu-north-1.amazonaws.com/token',
-        'https://oidc.eu-north-1.amazonaws.com/client/register',
-        'https://oidc.eu-north-1.amazonaws.com/token',
-      ]);
-      expect(requests.first.data, {
+  test('Amazon Q refresh uses the IdC region and re-registers invalid clients once', () async {
+    final requests = <RequestOptions>[];
+    final dio = Dio()
+      ..httpClientAdapter = _FunctionalAdapter((options) async {
+        requests.add(options);
+        final payload = switch (options.uri.path) {
+          '/token'
+              when requests.where((r) => r.uri.path == '/token').length == 1 =>
+            {'__type': 'ExpiredClientException'},
+          '/client/register' => {
+            'clientId': 'replacement-client',
+            'clientSecret': 'replacement-secret',
+          },
+          '/token' => {
+            'accessToken': 'recovered-access',
+            'refreshToken': 'recovered-refresh',
+          },
+          _ => throw StateError('Unexpected Amazon Q refresh path.'),
+        };
+        final status = payload.containsKey('__type') ? 400 : 200;
+        return ResponseBody.fromString(
+          jsonEncode(payload),
+          status,
+          headers: const {
+            'content-type': ['application/json'],
+          },
+        );
+      });
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentials(),
+      dio: dio,
+    );
+    final account = await service.saveAccount(
+      _account(
+        'amazon-q-idc-region',
+        'amazon-q',
+        authType: 'oauth',
+        endpointConfig: const {'region': 'us-east-1'},
+      ),
+      secret: jsonEncode({
+        'refresh_token': 'imported-refresh',
+        'region': 'eu-north-1',
         'clientId': 'expired-client',
         'clientSecret': 'expired-secret',
-        'refreshToken': 'imported-refresh',
-        'grantType': 'refresh_token',
-      });
-      expect(requests.last.data, {
-        'clientId': 'replacement-client',
-        'clientSecret': 'replacement-secret',
-        'refreshToken': 'imported-refresh',
-        'grantType': 'refresh_token',
-      });
-      expect(
-        jsonDecode((await service.readCredential(account.id))!),
-        containsPair('access_token', 'recovered-access'),
-      );
-    },
-  );
+      }),
+    );
+
+    expect(await service.refreshCredential(account), isTrue);
+    expect(requests.map((request) => request.uri.toString()), [
+      'https://oidc.eu-north-1.amazonaws.com/token',
+      'https://oidc.eu-north-1.amazonaws.com/client/register',
+      'https://oidc.eu-north-1.amazonaws.com/token',
+    ]);
+    expect(requests.first.data, {
+      'clientId': 'expired-client',
+      'clientSecret': 'expired-secret',
+      'refreshToken': 'imported-refresh',
+      'grantType': 'refresh_token',
+    });
+    expect(requests.last.data, {
+      'clientId': 'replacement-client',
+      'clientSecret': 'replacement-secret',
+      'refreshToken': 'imported-refresh',
+      'grantType': 'refresh_token',
+    });
+    expect(
+      jsonDecode((await service.readCredential(account.id))!),
+      containsPair('access_token', 'recovered-access'),
+    );
+  });
   test(
     'Amazon Q invalid refresh tokens do not trigger client re-registration',
     () async {
@@ -646,7 +673,8 @@ void main() {
       },
     );
 
-    const expectedPrompt = 'System instruction: Follow the user carefully. \n'
+    const expectedPrompt =
+        'System instruction: Follow the user carefully. \n'
         'User:  What does this function do? \n'
         'Developer instruction: Keep the answer concise.\n'
         'Assistant: It sorts a list.\n'
@@ -880,20 +908,21 @@ void main() {
             },
           );
         });
-      final response = await LlmConnectorHttpClient(
-        accountService: accounts,
-        dio: dio,
-      ).request(
-        account: account,
-        modelId: 'claude-sonnet-4-6',
-        body: const {
-          'model': 'claude-sonnet-4-6',
-          'messages': [
-            {'role': 'user', 'content': 'Hello'},
-          ],
-        },
-        stream: true,
-      );
+      final response =
+          await LlmConnectorHttpClient(
+            accountService: accounts,
+            dio: dio,
+          ).request(
+            account: account,
+            modelId: 'claude-sonnet-4-6',
+            body: const {
+              'model': 'claude-sonnet-4-6',
+              'messages': [
+                {'role': 'user', 'content': 'Hello'},
+              ],
+            },
+            stream: true,
+          );
 
       expect(
         request!.uri.toString(),
@@ -1287,15 +1316,16 @@ void main() {
           );
         });
 
-      final response = await LlmConnectorHttpClient(
-        accountService: accounts,
-        dio: dio,
-      ).request(
-        account: account,
-        modelId: 'gpt-6-astra',
-        body: const {'messages': [], 'stream': false},
-        stream: false,
-      );
+      final response =
+          await LlmConnectorHttpClient(
+            accountService: accounts,
+            dio: dio,
+          ).request(
+            account: account,
+            modelId: 'gpt-6-astra',
+            body: const {'messages': [], 'stream': false},
+            stream: false,
+          );
 
       expect(request?.headers['Accept'], 'text/event-stream');
       expect(
@@ -1305,82 +1335,77 @@ void main() {
     },
   );
 
-  test(
-    'Enterprise Responses SSE returns the completed Responses object',
-    () async {
-      final accounts = LlmAccountConnectorService(
-        preferences: _MemoryPreferences(),
-        credentialStore: _MemoryCredentials(),
-      );
-      final account = await accounts.saveAccount(
-        _account(
-          'ghe-responses-sse',
-          'ghe-copilot',
-          authType: 'oauth',
-          endpointConfig: const {'gheUrl': 'https://ghe.example.com'},
-          models: [
-            LlmUpstreamModel(
-              id: 'ghe-responses-model',
-              upstreamModelId: 'gpt-6-astra',
-              displayName: 'gpt-6-astra',
-              capabilities: const {
-                'supportedApiProtocols': ['openai.responses'],
-              },
-            ),
-          ],
-        ),
-        secret: jsonEncode({
-          'access_token': 'enterprise-oauth-token',
-          'copilot_token': 'enterprise-copilot-token',
-          'copilot_api_url': 'https://ghe-api.example.com',
-          'expires_at': DateTime.now()
-              .toUtc()
-              .add(const Duration(hours: 1))
-              .toIso8601String(),
-        }),
-      );
-      final completedResponse = {
-        'id': 'resp_123',
-        'object': 'response',
-        'status': 'completed',
-        'output': [
-          {
-            'type': 'message',
-            'content': [
-              {'type': 'output_text', 'text': 'hello'},
-            ],
-          },
-        ],
-      };
-      final dio = Dio()
-        ..httpClientAdapter = _FunctionalAdapter((_) async {
-          return ResponseBody.fromString(
-            'event: response.completed\n'
-            'data: ${jsonEncode({
-                  'type': 'response.completed',
-                  'response': completedResponse
-                })}\n\n'
-            'data: [DONE]\n\n',
-            200,
-            headers: const {
-              'content-type': ['text/event-stream'],
+  test('Enterprise Responses SSE returns the completed Responses object', () async {
+    final accounts = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentials(),
+    );
+    final account = await accounts.saveAccount(
+      _account(
+        'ghe-responses-sse',
+        'ghe-copilot',
+        authType: 'oauth',
+        endpointConfig: const {'gheUrl': 'https://ghe.example.com'},
+        models: [
+          LlmUpstreamModel(
+            id: 'ghe-responses-model',
+            upstreamModelId: 'gpt-6-astra',
+            displayName: 'gpt-6-astra',
+            capabilities: const {
+              'supportedApiProtocols': ['openai.responses'],
             },
-          );
-        });
+          ),
+        ],
+      ),
+      secret: jsonEncode({
+        'access_token': 'enterprise-oauth-token',
+        'copilot_token': 'enterprise-copilot-token',
+        'copilot_api_url': 'https://ghe-api.example.com',
+        'expires_at': DateTime.now()
+            .toUtc()
+            .add(const Duration(hours: 1))
+            .toIso8601String(),
+      }),
+    );
+    final completedResponse = {
+      'id': 'resp_123',
+      'object': 'response',
+      'status': 'completed',
+      'output': [
+        {
+          'type': 'message',
+          'content': [
+            {'type': 'output_text', 'text': 'hello'},
+          ],
+        },
+      ],
+    };
+    final dio = Dio()
+      ..httpClientAdapter = _FunctionalAdapter((_) async {
+        return ResponseBody.fromString(
+          'event: response.completed\n'
+          'data: ${jsonEncode({'type': 'response.completed', 'response': completedResponse})}\n\n'
+          'data: [DONE]\n\n',
+          200,
+          headers: const {
+            'content-type': ['text/event-stream'],
+          },
+        );
+      });
 
-      final response = await LlmConnectorHttpClient(
-        accountService: accounts,
-        dio: dio,
-      ).request(
-        account: account,
-        modelId: 'gpt-6-astra',
-        body: const {'input': []},
-        nativeFormat: 'responses',
-      );
+    final response =
+        await LlmConnectorHttpClient(
+          accountService: accounts,
+          dio: dio,
+        ).request(
+          account: account,
+          modelId: 'gpt-6-astra',
+          body: const {'input': []},
+          nativeFormat: 'responses',
+        );
 
-      expect(response.body, completedResponse);
-    },
-  );
+    expect(response.body, completedResponse);
+  });
 
   test('Cursor unsupported image forms get an inline-only user message', () {
     final error = AiGatewayExecutionException(
@@ -1777,61 +1802,56 @@ void main() {
     );
   });
 
-  test(
-    'Cline OAuth refresh uses the WorkOS grant and stores rotated refresh token',
-    () async {
-      RequestOptions? captured;
-      final dio = Dio()
-        ..httpClientAdapter = _FunctionalAdapter((options) async {
-          captured = options;
-          return ResponseBody.fromString(
-            jsonEncode({
-              'data': {
-                'accessToken': 'fresh-cline-access',
-                'refreshToken': 'fresh-cline-refresh',
-                'expiresAt': '2026-11-04T12:00:00Z',
-              },
-            }),
-            200,
-            headers: const {
-              'content-type': ['application/json'],
+  test('Cline OAuth refresh uses the WorkOS grant and stores rotated refresh token', () async {
+    RequestOptions? captured;
+    final dio = Dio()
+      ..httpClientAdapter = _FunctionalAdapter((options) async {
+        captured = options;
+        return ResponseBody.fromString(
+          jsonEncode({
+            'data': {
+              'accessToken': 'fresh-cline-access',
+              'refreshToken': 'fresh-cline-refresh',
+              'expiresAt': '2026-11-04T12:00:00Z',
             },
-          );
-        });
-      final credentials = _MemoryCredentials();
-      final service = LlmAccountConnectorService(
-        preferences: _MemoryPreferences(),
-        credentialStore: credentials,
-        dio: dio,
-      );
-      final account = await service.saveAccount(
-        _account('cline-refresh', 'cline', authType: 'oauth'),
-        secret: jsonEncode({
-          'access_token': 'old-cline-access',
-          'refresh_token': 'old-cline-refresh',
-        }),
-      );
-
-      expect(await service.refreshCredential(account), isTrue);
-
-      expect(
-        captured?.uri.toString(),
-        'https://api.cline.bot/api/v1/auth/refresh',
-      );
-      expect(captured?.method, 'POST');
-      expect(captured?.contentType, Headers.jsonContentType);
-      expect(captured?.data, {
-        'refreshToken': 'old-cline-refresh',
-        'grantType': 'refresh_token',
-        'clientType': 'extension',
+          }),
+          200,
+          headers: const {
+            'content-type': ['application/json'],
+          },
+        );
       });
-      final stored = jsonDecode(
-        await service.readCredential(account.id) ?? '{}',
-      );
-      expect(stored['access_token'], 'fresh-cline-access');
-      expect(stored['refresh_token'], 'fresh-cline-refresh');
-    },
-  );
+    final credentials = _MemoryCredentials();
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: credentials,
+      dio: dio,
+    );
+    final account = await service.saveAccount(
+      _account('cline-refresh', 'cline', authType: 'oauth'),
+      secret: jsonEncode({
+        'access_token': 'old-cline-access',
+        'refresh_token': 'old-cline-refresh',
+      }),
+    );
+
+    expect(await service.refreshCredential(account), isTrue);
+
+    expect(
+      captured?.uri.toString(),
+      'https://api.cline.bot/api/v1/auth/refresh',
+    );
+    expect(captured?.method, 'POST');
+    expect(captured?.contentType, Headers.jsonContentType);
+    expect(captured?.data, {
+      'refreshToken': 'old-cline-refresh',
+      'grantType': 'refresh_token',
+      'clientType': 'extension',
+    });
+    final stored = jsonDecode(await service.readCredential(account.id) ?? '{}');
+    expect(stored['access_token'], 'fresh-cline-access');
+    expect(stored['refresh_token'], 'fresh-cline-refresh');
+  });
 
   test(
     'Qoder PAT model discovery uses qodercli with the account token',
@@ -3387,21 +3407,23 @@ void main() {
               RegExp(r'cch=[0-9a-f]{5};'),
               'cch=00000;',
             );
-            final expected = (xxHash64(
-                      utf8.encode(placeholder),
-                      seed: BigInt.parse('6e52736ac806831e', radix: 16),
-                    ) &
-                    BigInt.from(0xfffff))
-                .toRadixString(16)
-                .padLeft(5, '0');
+            final expected =
+                (xxHash64(
+                          utf8.encode(placeholder),
+                          seed: BigInt.parse('6e52736ac806831e', radix: 16),
+                        ) &
+                        BigInt.from(0xfffff))
+                    .toRadixString(16)
+                    .padLeft(5, '0');
             expect(signature.single.group(1), expected);
             final decoded = jsonDecode(signed) as Map<String, dynamic>;
             expect(
               (decoded['system'] as List).first['text'],
               contains('cc_version=2.1.281.1e2;'),
             );
-            final userId = jsonDecode(decoded['metadata']['user_id'] as String)
-                as Map<String, dynamic>;
+            final userId = jsonDecode(
+              decoded['metadata']['user_id'] as String,
+            ) as Map<String, dynamic>;
             expect(
               userId['session_id'],
               '00000000-0000-4000-8000-000000000001',
@@ -3417,9 +3439,9 @@ void main() {
             );
             final repeatBody =
                 jsonDecode(repeat.body as String) as Map<String, dynamic>;
-            final repeatUserId =
-                jsonDecode(repeatBody['metadata']['user_id'] as String)
-                    as Map<String, dynamic>;
+            final repeatUserId = jsonDecode(
+              repeatBody['metadata']['user_id'] as String,
+            ) as Map<String, dynamic>;
             expect(repeatUserId, userId);
             expect(
               repeat.headers['x-client-request-id'],
@@ -3591,7 +3613,8 @@ void main() {
       final dio = Dio()
         ..httpClientAdapter = _FunctionalAdapter((options) async {
           observed.add(options);
-          final accountId = options.headers['Authorization'] ==
+          final accountId =
+              options.headers['Authorization'] ==
                   'Bearer private-first-command-key'
               ? 'command-code-first'
               : 'command-code-second';
@@ -3908,6 +3931,40 @@ void main() {
     });
 
     test(
+      'AgentRouter preset discovery marks protocol defaults as inherited',
+      () async {
+        final account = await service.saveAccount(
+          LlmAccount(
+            id: 'agentrouter-partial-catalog',
+            connectorType: 'openai-compatibility',
+            authType: 'api_key',
+            displayName: 'AgentRouter partial catalog',
+            endpointConfig: findLlmOpenAiProviderPreset('agentrouter')!
+                .applyToEndpointConfig(const {}),
+            models: const [
+              LlmUpstreamModel(
+                id: 'agentrouter-existing-model',
+                upstreamModelId: 'claude-opus-4-8',
+                displayName: 'Claude Opus 4.8',
+              ),
+            ],
+          ),
+          secret: 'agentrouter-key',
+        );
+
+        final discovered = await service.discoverModels(account);
+        final fallback = discovered.firstWhere(
+          (model) => model.upstreamModelId == 'gpt-5.6-sol',
+        );
+        expect(fallback.config['apiProtocolOverride'], 'openai.responses');
+        expect(
+          fallback.config['apiProtocolOverrideSource'],
+          'provider-preset-default',
+        );
+      },
+    );
+
+    test(
       'persists ZCode as auth:none without a credential reference',
       () async {
         expect(LlmConnectorRegistry.find('zcode-cli')?.authTypes, {'none'});
@@ -3931,9 +3988,12 @@ void main() {
         expect(saved.authType, 'none');
         expect(saved.credentialRef, isNull);
         expect(credentials.values, isEmpty);
-        final stored = (jsonDecode(
-          preferences.values[LlmAccountMigrationService.accountsPreferenceKey]!,
-        ) as Map)['items'] as List;
+        final stored =
+            (jsonDecode(
+                  preferences.values[LlmAccountMigrationService
+                      .accountsPreferenceKey]!,
+                ) as Map)['items']
+                as List;
         expect(stored.single['connectorType'], 'zcode-cli');
         expect(stored.single['authType'], 'none');
         expect(stored.single, isNot(contains('credentialRef')));
@@ -4106,7 +4166,9 @@ void main() {
           throwsA(isA<LlmAccountConnectorException>()),
         );
         expect(
-            await service.readCredential(account.id), 'sk-ant-oat01-rotated');
+          await service.readCredential(account.id),
+          'sk-ant-oat01-rotated',
+        );
       },
     );
 
@@ -4127,9 +4189,12 @@ void main() {
         );
 
         expect(await service.readCredential(account.id), 'old-secret');
-        final saved = (jsonDecode(
-          preferences.values[LlmAccountMigrationService.accountsPreferenceKey]!,
-        ) as Map)['items'] as List;
+        final saved =
+            (jsonDecode(
+                  preferences.values[LlmAccountMigrationService
+                      .accountsPreferenceKey]!,
+                ) as Map)['items']
+                as List;
         expect(saved.single['credentialRef'], savedAccount.credentialRef);
       },
     );
@@ -4319,26 +4384,26 @@ void main() {
         const sharedRef = 'legacy-shared-credential';
         preferences.values[LlmAccountMigrationService.accountsPreferenceKey] =
             jsonEncode({
-          'version': 1,
-          'items': [
-            {
-              'id': 'legacy-anthropic',
-              'connectorType': 'anthropic',
-              'authType': 'api_key',
-              'displayName': 'Legacy Anthropic',
-              'credentialRef': sharedRef,
-              'endpointConfig': {'host': 'https://claude.example.test'},
-            },
-            {
-              'id': 'legacy-openai',
-              'connectorType': 'openai',
-              'authType': 'api_key',
-              'displayName': 'Legacy OpenAI',
-              'credentialRef': 'legacy-openai-credential',
-              'endpointConfig': {'host': 'https://openai.example.test/v1'},
-            },
-          ],
-        });
+              'version': 1,
+              'items': [
+                {
+                  'id': 'legacy-anthropic',
+                  'connectorType': 'anthropic',
+                  'authType': 'api_key',
+                  'displayName': 'Legacy Anthropic',
+                  'credentialRef': sharedRef,
+                  'endpointConfig': {'host': 'https://claude.example.test'},
+                },
+                {
+                  'id': 'legacy-openai',
+                  'connectorType': 'openai',
+                  'authType': 'api_key',
+                  'displayName': 'Legacy OpenAI',
+                  'credentialRef': 'legacy-openai-credential',
+                  'endpointConfig': {'host': 'https://openai.example.test/v1'},
+                },
+              ],
+            });
         credentials.values[sharedRef] = 'legacy-claude-key';
         credentials.values['legacy-openai-credential'] = 'legacy-openai-key';
 
@@ -4395,19 +4460,19 @@ void main() {
         const sharedRef = 'legacy-shared-credential';
         preferences.values[LlmAccountMigrationService.accountsPreferenceKey] =
             jsonEncode({
-          'version': 1,
-          'items': [
-            for (final id in ['legacy-owner-one', 'legacy-owner-two'])
-              {
-                'id': id,
-                'connectorType': 'codex',
-                'authType': 'oauth',
-                'displayName': id,
-                'credentialRef': sharedRef,
-                'endpointConfig': {},
-              },
-          ],
-        });
+              'version': 1,
+              'items': [
+                for (final id in ['legacy-owner-one', 'legacy-owner-two'])
+                  {
+                    'id': id,
+                    'connectorType': 'codex',
+                    'authType': 'oauth',
+                    'displayName': id,
+                    'credentialRef': sharedRef,
+                    'endpointConfig': {},
+                  },
+              ],
+            });
         const oldSecret = '{"access_token":"shared-old-token"}';
         credentials.values[sharedRef] = oldSecret;
         final accounts = await service.listAccounts();
@@ -4448,19 +4513,19 @@ void main() {
         const sharedRef = 'legacy-shared-credential';
         preferences.values[LlmAccountMigrationService.accountsPreferenceKey] =
             jsonEncode({
-          'version': 1,
-          'items': [
-            for (final id in ['legacy-owner-one', 'legacy-owner-two'])
-              {
-                'id': id,
-                'connectorType': 'codex',
-                'authType': 'oauth',
-                'displayName': id,
-                'credentialRef': sharedRef,
-                'endpointConfig': {},
-              },
-          ],
-        });
+              'version': 1,
+              'items': [
+                for (final id in ['legacy-owner-one', 'legacy-owner-two'])
+                  {
+                    'id': id,
+                    'connectorType': 'codex',
+                    'authType': 'oauth',
+                    'displayName': id,
+                    'credentialRef': sharedRef,
+                    'endpointConfig': {},
+                  },
+              ],
+            });
         credentials.values[sharedRef] = '{"access_token":"shared-token"}';
 
         await service.deleteAccount('legacy-owner-one');
@@ -4814,42 +4879,36 @@ void main() {
       expect(models.single.config['catalogSource'], 'devin_cli_acp_default');
     });
 
-    test(
-      'Cursor fallback catalog exposes chat, streaming, and inline vision capabilities',
-      () async {
-        final catalogService = LlmAccountConnectorService(
-          preferences: _MemoryPreferences(),
-          credentialStore: _MemoryCredentials(),
-        );
+    test('Cursor fallback catalog exposes chat, streaming, and inline vision capabilities', () async {
+      final catalogService = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentials(),
+      );
 
-        final models = await catalogService.discoverModels(
-          _account('cursor-catalog', 'cursor', authType: 'oauth'),
-        );
+      final models = await catalogService.discoverModels(
+        _account('cursor-catalog', 'cursor', authType: 'oauth'),
+      );
 
-        expect(models, isNotEmpty);
-        expect(models.map((model) => model.upstreamModelId), contains('auto'));
-        expect(
-          models.every((model) => model.capabilities['chat'] == true),
-          isTrue,
-        );
-        expect(
-          models.every((model) => model.capabilities['streaming'] == true),
-          isTrue,
-        );
-        expect(
-          models.every((model) => model.capabilities['vision'] == true),
-          isTrue,
-        );
-        expect(
-          models.first.config['catalogSource'],
-          'cursor_provider_registry',
-        );
-        expect(
-          models.first.config['imageInputSupport'],
-          contains('Inline PNG, JPEG, GIF, or WebP data only'),
-        );
-      },
-    );
+      expect(models, isNotEmpty);
+      expect(models.map((model) => model.upstreamModelId), contains('auto'));
+      expect(
+        models.every((model) => model.capabilities['chat'] == true),
+        isTrue,
+      );
+      expect(
+        models.every((model) => model.capabilities['streaming'] == true),
+        isTrue,
+      );
+      expect(
+        models.every((model) => model.capabilities['vision'] == true),
+        isTrue,
+      );
+      expect(models.first.config['catalogSource'], 'cursor_provider_registry');
+      expect(
+        models.first.config['imageInputSupport'],
+        contains('Inline PNG, JPEG, GIF, or WebP data only'),
+      );
+    });
 
     test(
       'discovers entitled Grok and xAI OAuth models from their own hosts',
@@ -4863,8 +4922,9 @@ void main() {
                 jsonEncode({
                   'data': [
                     {
-                      'id':
-                          connectorType == 'grok-cli' ? 'grok-4.7' : 'grok-4.6',
+                      'id': connectorType == 'grok-cli'
+                          ? 'grok-4.7'
+                          : 'grok-4.6',
                     },
                     {'id': 'grok-4-image'},
                   ],
@@ -5128,107 +5188,37 @@ void main() {
       },
     );
 
-    test(
-      'refreshes missing and expired Vertex service-account tokens before discovery',
-      () async {
-        for (final bundle in [
-          Map<String, dynamic>.from(kVertexTestServiceAccount),
-          {
-            ...kVertexTestServiceAccount,
-            'access_token': 'expired-vertex-token',
-            'expires_at': '2000-01-01T00:00:00Z',
-          },
-        ]) {
-          final requests = <RequestOptions>[];
-          final dio = Dio()
-            ..httpClientAdapter = _FunctionalAdapter((options) async {
-              requests.add(options);
-              if (options.uri.host == 'oauth2.googleapis.com') {
-                return ResponseBody.fromString(
-                  jsonEncode({
-                    'access_token': 'refreshed-vertex-token',
-                    'expires_in': 3600,
-                  }),
-                  200,
-                  headers: const {
-                    'content-type': ['application/json'],
-                  },
-                );
-              }
+    test('refreshes missing and expired Vertex service-account tokens before discovery', () async {
+      for (final bundle in [
+        Map<String, dynamic>.from(kVertexTestServiceAccount),
+        {
+          ...kVertexTestServiceAccount,
+          'access_token': 'expired-vertex-token',
+          'expires_at': '2000-01-01T00:00:00Z',
+        },
+      ]) {
+        final requests = <RequestOptions>[];
+        final dio = Dio()
+          ..httpClientAdapter = _FunctionalAdapter((options) async {
+            requests.add(options);
+            if (options.uri.host == 'oauth2.googleapis.com') {
               return ResponseBody.fromString(
                 jsonEncode({
-                  'publisherModels': [
-                    {
-                      'name': 'publishers/google/models/gemini-2.5-flash',
-                      'supportedActions': ['generateContent'],
-                    },
-                  ],
+                  'access_token': 'refreshed-vertex-token',
+                  'expires_in': 3600,
                 }),
                 200,
                 headers: const {
                   'content-type': ['application/json'],
                 },
               );
-            });
-          final discoveryService = LlmAccountConnectorService(
-            preferences: _MemoryPreferences(),
-            credentialStore: _MemoryCredentials(),
-            dio: dio,
-          );
-          final account = await discoveryService.saveAccount(
-            LlmAccount(
-              id: 'vertex-token-refresh-${bundle.containsKey('access_token')}',
-              connectorType: 'vertex',
-              authType: 'service_account',
-              displayName: 'Vertex account',
-              endpointConfig: const {'projectId': 'vertex-project'},
-            ),
-            secret: jsonEncode(bundle),
-          );
-
-          final models = await discoveryService.discoverModels(
-            account,
-            refreshRemote: true,
-          );
-
-          expect(models.map((model) => model.upstreamModelId), [
-            'gemini-2.5-flash',
-          ]);
-          expect(requests.first.uri.host, 'oauth2.googleapis.com');
-          expect(
-            requests.last.headers['Authorization'],
-            'Bearer refreshed-vertex-token',
-          );
-        }
-      },
-    );
-
-    test(
-      'discovers Vertex chat models using service-account project and default location',
-      () async {
-        RequestOptions? captured;
-        final dio = Dio()
-          ..httpClientAdapter = _FunctionalAdapter((options) async {
-            captured = options;
+            }
             return ResponseBody.fromString(
               jsonEncode({
                 'publisherModels': [
                   {
                     'name': 'publishers/google/models/gemini-2.5-flash',
-                    'displayName': 'Gemini 2.5 Flash',
-                    'supportedActions': [
-                      'generateContent',
-                      'streamGenerateContent',
-                    ],
-                  },
-                  {
-                    'name': 'publishers/google/models/gemini-stream-only',
-                    'displayName': 'Streaming-only Gemini',
-                    'supportedActions': ['streamGenerateContent'],
-                  },
-                  {
-                    'name': 'publishers/google/models/text-embedding-005',
-                    'supportedActions': ['embedContent'],
+                    'supportedActions': ['generateContent'],
                   },
                 ],
               }),
@@ -5239,28 +5229,19 @@ void main() {
             );
           });
         final discoveryService = LlmAccountConnectorService(
-          preferences: preferences,
-          credentialStore: credentials,
+          preferences: _MemoryPreferences(),
+          credentialStore: _MemoryCredentials(),
           dio: dio,
         );
         final account = await discoveryService.saveAccount(
           LlmAccount(
-            id: 'vertex-discovery',
+            id: 'vertex-token-refresh-${bundle.containsKey('access_token')}',
             connectorType: 'vertex',
             authType: 'service_account',
             displayName: 'Vertex account',
+            endpointConfig: const {'projectId': 'vertex-project'},
           ),
-          secret: jsonEncode({
-            'access_token': 'vertex-short-lived-token',
-            'expires_at': DateTime.now()
-                .toUtc()
-                .add(const Duration(hours: 1))
-                .toIso8601String(),
-            'service_account': {
-              ...kVertexTestServiceAccount,
-              'project_id': 'credential-project',
-            },
-          }),
+          secret: jsonEncode(bundle),
         );
 
         final models = await discoveryService.discoverModels(
@@ -5268,23 +5249,96 @@ void main() {
           refreshRemote: true,
         );
 
-        expect(
-          captured?.uri.toString(),
-          contains(
-            '/projects/credential-project/locations/us-central1/publishers/google/models',
-          ),
-        );
-        expect(
-          captured?.headers['Authorization'],
-          'Bearer vertex-short-lived-token',
-        );
         expect(models.map((model) => model.upstreamModelId), [
           'gemini-2.5-flash',
         ]);
-        expect(models.single.displayName, 'Gemini 2.5 Flash');
-        expect(models.single.capabilities, {'chat': true, 'streaming': true});
-      },
-    );
+        expect(requests.first.uri.host, 'oauth2.googleapis.com');
+        expect(
+          requests.last.headers['Authorization'],
+          'Bearer refreshed-vertex-token',
+        );
+      }
+    });
+
+    test('discovers Vertex chat models using service-account project and default location', () async {
+      RequestOptions? captured;
+      final dio = Dio()
+        ..httpClientAdapter = _FunctionalAdapter((options) async {
+          captured = options;
+          return ResponseBody.fromString(
+            jsonEncode({
+              'publisherModels': [
+                {
+                  'name': 'publishers/google/models/gemini-2.5-flash',
+                  'displayName': 'Gemini 2.5 Flash',
+                  'supportedActions': [
+                    'generateContent',
+                    'streamGenerateContent',
+                  ],
+                },
+                {
+                  'name': 'publishers/google/models/gemini-stream-only',
+                  'displayName': 'Streaming-only Gemini',
+                  'supportedActions': ['streamGenerateContent'],
+                },
+                {
+                  'name': 'publishers/google/models/text-embedding-005',
+                  'supportedActions': ['embedContent'],
+                },
+              ],
+            }),
+            200,
+            headers: const {
+              'content-type': ['application/json'],
+            },
+          );
+        });
+      final discoveryService = LlmAccountConnectorService(
+        preferences: preferences,
+        credentialStore: credentials,
+        dio: dio,
+      );
+      final account = await discoveryService.saveAccount(
+        LlmAccount(
+          id: 'vertex-discovery',
+          connectorType: 'vertex',
+          authType: 'service_account',
+          displayName: 'Vertex account',
+        ),
+        secret: jsonEncode({
+          'access_token': 'vertex-short-lived-token',
+          'expires_at': DateTime.now()
+              .toUtc()
+              .add(const Duration(hours: 1))
+              .toIso8601String(),
+          'service_account': {
+            ...kVertexTestServiceAccount,
+            'project_id': 'credential-project',
+          },
+        }),
+      );
+
+      final models = await discoveryService.discoverModels(
+        account,
+        refreshRemote: true,
+      );
+
+      expect(
+        captured?.uri.toString(),
+        contains(
+          '/projects/credential-project/locations/us-central1/publishers/google/models',
+        ),
+      );
+      expect(
+        captured?.headers['Authorization'],
+        'Bearer vertex-short-lived-token',
+      );
+      expect(models.map((model) => model.upstreamModelId), [
+        'gemini-2.5-flash',
+      ]);
+      expect(models.single.displayName, 'Gemini 2.5 Flash');
+      expect(models.single.capabilities, {'chat': true, 'streaming': true});
+    });
 
     test('discovers Vertex partner publishers with target formats', () async {
       final dio = Dio()
@@ -5292,27 +5346,27 @@ void main() {
           final publisher = Uri.parse(options.uri.toString()).pathSegments[2];
           final models = switch (publisher) {
             'anthropic' => [
-                {
-                  'name': 'publishers/anthropic/models/claude-sonnet-4-5',
-                  'displayName': 'Claude Sonnet 4.5',
-                  'supportedActions': ['viewRestApi'],
-                },
-                {
-                  'name': 'publishers/anthropic/models/claude-ocr-helper',
-                  'supportedActions': ['viewRestApi'],
-                },
-              ],
+              {
+                'name': 'publishers/anthropic/models/claude-sonnet-4-5',
+                'displayName': 'Claude Sonnet 4.5',
+                'supportedActions': ['viewRestApi'],
+              },
+              {
+                'name': 'publishers/anthropic/models/claude-ocr-helper',
+                'supportedActions': ['viewRestApi'],
+              },
+            ],
             'deepseek-ai' => [
-                {
-                  'name': 'publishers/deepseek-ai/models/deepseek-v3.2-maas',
-                  'displayName': 'DeepSeek V3.2',
-                  'supportedActions': ['viewRestApi'],
-                },
-                {
-                  'name': 'publishers/deepseek-ai/models/deepseek-embed-1',
-                  'supportedActions': ['embedContent'],
-                },
-              ],
+              {
+                'name': 'publishers/deepseek-ai/models/deepseek-v3.2-maas',
+                'displayName': 'DeepSeek V3.2',
+                'supportedActions': ['viewRestApi'],
+              },
+              {
+                'name': 'publishers/deepseek-ai/models/deepseek-embed-1',
+                'supportedActions': ['embedContent'],
+              },
+            ],
             _ => <Map<String, Object>>[],
           };
           return ResponseBody.fromString(
@@ -5539,78 +5593,72 @@ void main() {
         expect(requests, hasLength(2), reason: connector);
         expect(requests.first.uri.path, '/v1/models', reason: connector);
         expect(
-          requests[1].uri.queryParameters[
-              connector == 'openai-api' ? 'after' : 'after_id'],
+          requests[1].uri.queryParameters[connector == 'openai-api'
+              ? 'after'
+              : 'after_id'],
           'model-first',
           reason: connector,
         );
-        expect(
-            models.map((model) => model.upstreamModelId),
-            [
-              'model-first',
-              'model-second',
-            ],
-            reason: connector);
+        expect(models.map((model) => model.upstreamModelId), [
+          'model-first',
+          'model-second',
+        ], reason: connector);
       }
     });
 
-    test(
-      'discovers tool capability for official OpenAI and Anthropic model catalogs',
-      () async {
-        for (final (connectorType, modelId) in [
-          ('openai-api', 'gpt-4o'),
-          ('openai-api', 'gpt-4.5-preview'),
-          ('claude', 'claude-sonnet-4-6'),
-        ]) {
-          final dio = Dio()
-            ..httpClientAdapter = _FunctionalAdapter((options) async {
-              return ResponseBody.fromString(
-                jsonEncode({
-                  'data': [
-                    {'id': modelId},
-                    if (connectorType == 'openai-api')
-                      {'id': 'gpt-realtime-2.1'},
-                    if (connectorType == 'openai-api')
-                      {
-                        'id': 'catalog-no-tools',
-                        'capabilities': {'tools': false},
-                      },
-                  ],
-                }),
-                200,
-                headers: const {
-                  'content-type': ['application/json'],
-                },
-              );
-            });
-          final discoveryService = LlmAccountConnectorService(
-            preferences: preferences,
-            credentialStore: credentials,
-            dio: dio,
-          );
-          final account = await discoveryService.saveAccount(
-            _account('tool-discovery-$connectorType', connectorType),
-            secret: 'tool-discovery-key',
-          );
-
-          final models = await discoveryService.discoverModels(
-            account,
-            refreshRemote: true,
-          );
-
-          expect(models.first.capabilities['tools'], isTrue, reason: modelId);
-          if (connectorType == 'openai-api') {
-            final realtimeModel = models.singleWhere(
-              (model) => model.upstreamModelId == 'gpt-realtime-2.1',
+    test('discovers tool capability for official OpenAI and Anthropic model catalogs', () async {
+      for (final (connectorType, modelId) in [
+        ('openai-api', 'gpt-4o'),
+        ('openai-api', 'gpt-4.5-preview'),
+        ('claude', 'claude-sonnet-4-6'),
+      ]) {
+        final dio = Dio()
+          ..httpClientAdapter = _FunctionalAdapter((options) async {
+            return ResponseBody.fromString(
+              jsonEncode({
+                'data': [
+                  {'id': modelId},
+                  if (connectorType == 'openai-api') {'id': 'gpt-realtime-2.1'},
+                  if (connectorType == 'openai-api')
+                    {
+                      'id': 'catalog-no-tools',
+                      'capabilities': {'tools': false},
+                    },
+                ],
+              }),
+              200,
+              headers: const {
+                'content-type': ['application/json'],
+              },
             );
-            expect(realtimeModel.capabilities['audio'], isTrue);
-            expect(realtimeModel.capabilities['tools'], isTrue);
-            expect(models.first.capabilities.containsKey('audio'), isFalse);
-            expect(models.last.capabilities['tools'], isFalse);
-          }
+          });
+        final discoveryService = LlmAccountConnectorService(
+          preferences: preferences,
+          credentialStore: credentials,
+          dio: dio,
+        );
+        final account = await discoveryService.saveAccount(
+          _account('tool-discovery-$connectorType', connectorType),
+          secret: 'tool-discovery-key',
+        );
+
+        final models = await discoveryService.discoverModels(
+          account,
+          refreshRemote: true,
+        );
+
+        expect(models.first.capabilities['tools'], isTrue, reason: modelId);
+        if (connectorType == 'openai-api') {
+          final realtimeModel = models.singleWhere(
+            (model) => model.upstreamModelId == 'gpt-realtime-2.1',
+          );
+          expect(realtimeModel.capabilities['audio'], isTrue);
+          expect(realtimeModel.capabilities['tools'], isTrue);
+          expect(models.first.capabilities.containsKey('audio'), isFalse);
+          expect(models.last.capabilities['tools'], isFalse);
         }
-      },
-    );
+      }
+    });
 
     test(
       'discovers provider API-key models and filters non-chat models',
@@ -5783,62 +5831,60 @@ void main() {
         );
 
         expect(requestedUris.last.toString(), expectedUrl);
-        expect(
-            models.map((model) => model.upstreamModelId),
-            [
-              'qwen3.7-plus',
-            ],
-            reason: connectorType);
+        expect(models.map((model) => model.upstreamModelId), [
+          'qwen3.7-plus',
+        ], reason: connectorType);
         expect(
           models.single.capabilities,
           {'chat': true, 'streaming': true},
-          reason:
-              'the service supports text chat streams, not unreported media/tools',
+          reason: 'the service supports text chat streams, not unreported media/tools',
         );
       }
     });
 
-    test('rejects nested Qwen Cloud hosts before sending the API key',
-        () async {
-      var requestSent = false;
-      final dio = Dio()
-        ..httpClientAdapter = _FunctionalAdapter((options) async {
-          requestSent = true;
-          return ResponseBody.fromString('{}', 200);
-        });
-      final discoveryService = LlmAccountConnectorService(
-        preferences: preferences,
-        credentialStore: credentials,
-        dio: dio,
-      );
-      final account = await discoveryService.saveAccount(
-        LlmAccount(
-          id: 'qwen-cloud-untrusted-host',
-          connectorType: 'qwen-cloud',
-          authType: 'api_key',
-          displayName: 'Qwen Cloud untrusted host',
-          endpointConfig: const {
-            'baseUrl':
-                'https://cn-beijing.attacker.maas.qwencloudapi.com/compatible-mode/v1',
-          },
-        ),
-        secret: 'qwen-cloud-private-key',
-      );
+    test(
+      'rejects nested Qwen Cloud hosts before sending the API key',
+      () async {
+        var requestSent = false;
+        final dio = Dio()
+          ..httpClientAdapter = _FunctionalAdapter((options) async {
+            requestSent = true;
+            return ResponseBody.fromString('{}', 200);
+          });
+        final discoveryService = LlmAccountConnectorService(
+          preferences: preferences,
+          credentialStore: credentials,
+          dio: dio,
+        );
+        final account = await discoveryService.saveAccount(
+          LlmAccount(
+            id: 'qwen-cloud-untrusted-host',
+            connectorType: 'qwen-cloud',
+            authType: 'api_key',
+            displayName: 'Qwen Cloud untrusted host',
+            endpointConfig: const {
+              'baseUrl': 'https://cn-beijing.attacker.maas.qwencloudapi.com/compatible-mode/v1',
+            },
+          ),
+          secret: 'qwen-cloud-private-key',
+        );
 
-      await expectLater(
-        discoveryService.discoverModels(account, refreshRemote: true),
-        throwsA(isA<LlmAccountConnectorException>()),
-      );
-      expect(requestSent, isFalse);
-    });
+        await expectLater(
+          discoveryService.discoverModels(account, refreshRemote: true),
+          throwsA(isA<LlmAccountConnectorException>()),
+        );
+        expect(requestSent, isFalse);
+      },
+    );
 
     test('discovers regional GLM and MiniMax chat models', () async {
       final requestedUris = <Uri>[];
       final dio = Dio()
         ..httpClientAdapter = _FunctionalAdapter((options) async {
           requestedUris.add(options.uri);
-          final modelId =
-              options.uri.host == 'api.minimaxi.com' ? 'minimax-m2' : 'glm-5';
+          final modelId = options.uri.host == 'api.minimaxi.com'
+              ? 'minimax-m2'
+              : 'glm-5';
           return ResponseBody.fromString(
             jsonEncode({
               'data': [
@@ -6046,8 +6092,7 @@ void main() {
                     'type': 'SYSTEM_DEFINED',
                     'models': [
                       {
-                        'modelArn':
-                            'arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-3-5-sonnet',
+                        'modelArn': 'arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-3-5-sonnet',
                       },
                     ],
                   },
@@ -6058,8 +6103,7 @@ void main() {
                     'type': 'SYSTEM_DEFINED',
                     'models': [
                       {
-                        'modelArn':
-                            'arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-image-generator-v1',
+                        'modelArn': 'arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-image-generator-v1',
                       },
                     ],
                   },
@@ -6070,8 +6114,7 @@ void main() {
                     'type': 'SYSTEM_DEFINED',
                     'models': [
                       {
-                        'modelArn':
-                            'arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-text-legacy-v1',
+                        'modelArn': 'arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-text-legacy-v1',
                       },
                     ],
                   },
@@ -6353,18 +6396,19 @@ void main() {
         expect(models.single.capabilities['chat'], isTrue);
         expect(models.single.capabilities['streaming'], isTrue);
 
-        final response = await LlmConnectorHttpClient(
-          accountService: service,
-          dio: dio,
-        ).request(
-          account: account,
-          modelId: models.single.upstreamModelId,
-          body: const {
-            'messages': [
-              {'role': 'user', 'content': 'hello'},
-            ],
-          },
-        );
+        final response =
+            await LlmConnectorHttpClient(
+              accountService: service,
+              dio: dio,
+            ).request(
+              account: account,
+              modelId: models.single.upstreamModelId,
+              body: const {
+                'messages': [
+                  {'role': 'user', 'content': 'hello'},
+                ],
+              },
+            );
 
         expect(requests, hasLength(2));
         expect(
@@ -6950,8 +6994,7 @@ void main() {
             authType: 'api_key',
             displayName: 'Custom endpoint',
             endpointConfig: const {
-              'baseUrl':
-                  'https://llm.example.test/v1/chat/completions?api-version=2024-01-01&tenant=alpha',
+              'baseUrl': 'https://llm.example.test/v1/chat/completions?api-version=2024-01-01&tenant=alpha',
             },
           ),
           secret: 'custom-discovery-key',
@@ -7169,9 +7212,9 @@ void main() {
           throwsA(isA<DioException>()),
         );
         final secondRefreshResult = await secondRefresh;
-        final refreshed =
-            jsonDecode((await refreshService.readCredential(account.id))!)
-                as Map;
+        final refreshed = jsonDecode(
+          (await refreshService.readCredential(account.id))!,
+        ) as Map;
         final storedAccounts = jsonEncode(
           preferences.values[LlmAccountMigrationService.accountsPreferenceKey],
         );
@@ -7195,8 +7238,10 @@ void main() {
           ),
           throwsA(isA<DioException>()),
         );
-        expect(captured?.uri.toString(),
-            'https://auth.openai.com/api/accounts/oauth/token');
+        expect(
+          captured?.uri.toString(),
+          'https://auth.openai.com/api/accounts/oauth/token',
+        );
       },
     );
 
@@ -7245,9 +7290,9 @@ void main() {
 
         expect(await refreshService.refreshCredential(account), isTrue);
         expect(attempt, 3);
-        final refreshed =
-            jsonDecode((await refreshService.readCredential(account.id))!)
-                as Map;
+        final refreshed = jsonDecode(
+          (await refreshService.readCredential(account.id))!,
+        ) as Map;
         expect(refreshed['access_token'], 'cursor-retried-access');
         expect(refreshed['refresh_token'], 'cursor-refresh-token');
       },
@@ -7290,9 +7335,9 @@ void main() {
         );
 
         expect(await refreshService.refreshCredential(account), isTrue);
-        final refreshed =
-            jsonDecode((await refreshService.readCredential(account.id))!)
-                as Map;
+        final refreshed = jsonDecode(
+          (await refreshService.readCredential(account.id))!,
+        ) as Map;
         expect(captured?.uri.toString(), 'https://oauth2.googleapis.com/token');
         expect(captured?.data.toString(), contains('old-gemini-refresh'));
         expect(captured?.data.toString(), contains('secure-client-secret'));
@@ -7306,57 +7351,53 @@ void main() {
       },
     );
 
-    test(
-      'retains Claude OAuth credentials without refreshing them',
-      () async {
-        RequestOptions? captured;
-        final dio = Dio()
-          ..httpClientAdapter = _FunctionalAdapter((options) async {
-            captured = options;
-            return ResponseBody.fromString(
-              jsonEncode({
-                'access_token': 'fresh-claude-access',
-                'refresh_token': 'rotated-claude-refresh',
-                'expires_in': 3600,
-                'account': {
-                  'uuid': 'refreshed-account-id',
-                  'email_address': 'user@example.test',
-                },
-                'organization': {
-                  'uuid': 'refreshed-org-id',
-                  'name': 'Claude Org',
-                },
-              }),
-              200,
-            );
-          });
-        final refreshService = LlmAccountConnectorService(
-          preferences: _MemoryPreferences(),
-          credentialStore: _MemoryCredentials(),
-          dio: dio,
-        );
-        final account = await refreshService.saveAccount(
-          _account('claude-refresh-oauth', 'claude', authType: 'oauth'),
-          secret: jsonEncode({
-            'access_token': 'expired-claude-access',
-            'refresh_token': 'old-claude-refresh',
-            'account_uuid': 'claude-account-id',
-            'organization_uuid': 'claude-org-id',
-          }),
-        );
+    test('retains Claude OAuth credentials without refreshing them', () async {
+      RequestOptions? captured;
+      final dio = Dio()
+        ..httpClientAdapter = _FunctionalAdapter((options) async {
+          captured = options;
+          return ResponseBody.fromString(
+            jsonEncode({
+              'access_token': 'fresh-claude-access',
+              'refresh_token': 'rotated-claude-refresh',
+              'expires_in': 3600,
+              'account': {
+                'uuid': 'refreshed-account-id',
+                'email_address': 'user@example.test',
+              },
+              'organization': {
+                'uuid': 'refreshed-org-id',
+                'name': 'Claude Org',
+              },
+            }),
+            200,
+          );
+        });
+      final refreshService = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentials(),
+        dio: dio,
+      );
+      final account = await refreshService.saveAccount(
+        _account('claude-refresh-oauth', 'claude', authType: 'oauth'),
+        secret: jsonEncode({
+          'access_token': 'expired-claude-access',
+          'refresh_token': 'old-claude-refresh',
+          'account_uuid': 'claude-account-id',
+          'organization_uuid': 'claude-org-id',
+        }),
+      );
 
-        expect(await refreshService.refreshCredential(account), isFalse);
+      expect(await refreshService.refreshCredential(account), isFalse);
 
-        final refreshed =
-            jsonDecode((await refreshService.readCredential(account.id))!)
-                as Map;
-        expect(captured, isNull);
-        expect(refreshed['access_token'], 'expired-claude-access');
-        expect(refreshed['refresh_token'], 'old-claude-refresh');
-        expect(refreshed['account_uuid'], 'claude-account-id');
-        expect(refreshed['organization_uuid'], 'claude-org-id');
-      },
-    );
+      final refreshed =
+          jsonDecode((await refreshService.readCredential(account.id))!) as Map;
+      expect(captured, isNull);
+      expect(refreshed['access_token'], 'expired-claude-access');
+      expect(refreshed['refresh_token'], 'old-claude-refresh');
+      expect(refreshed['account_uuid'], 'claude-account-id');
+      expect(refreshed['organization_uuid'], 'claude-org-id');
+    });
 
     test(
       'refreshes each xAI OAuth mode without crossing API-key identity',
@@ -7387,8 +7428,9 @@ void main() {
         );
 
         for (final connectorType in ['grok-cli', 'xai-oauth']) {
-          final expectedModeScope =
-              connectorType == 'grok-cli' ? 'grok-cli:access' : 'api:access';
+          final expectedModeScope = connectorType == 'grok-cli'
+              ? 'grok-cli:access'
+              : 'api:access';
           responseScope =
               'openid profile email offline_access $expectedModeScope';
           final account = await accountService.saveAccount(
@@ -7408,9 +7450,9 @@ void main() {
           );
 
           expect(await accountService.refreshCredential(account), isTrue);
-          final refreshed =
-              jsonDecode((await accountService.readCredential(account.id))!)
-                  as Map;
+          final refreshed = jsonDecode(
+            (await accountService.readCredential(account.id))!,
+          ) as Map;
           expect(captured['auth.x.ai']?.uri.path, '/oauth/token');
           expect(
             captured['auth.x.ai']?.data['client_id'],
@@ -7424,10 +7466,12 @@ void main() {
         }
 
         for (final connectorType in ['grok-cli', 'xai-oauth']) {
-          final expectedModeScope =
-              connectorType == 'grok-cli' ? 'grok-cli:access' : 'api:access';
-          final oppositeModeScope =
-              connectorType == 'grok-cli' ? 'api:access' : 'grok-cli:access';
+          final expectedModeScope = connectorType == 'grok-cli'
+              ? 'grok-cli:access'
+              : 'api:access';
+          final oppositeModeScope = connectorType == 'grok-cli'
+              ? 'api:access'
+              : 'grok-cli:access';
           responseScope =
               'openid profile email offline_access $oppositeModeScope';
           final account = await accountService.saveAccount(
@@ -7450,9 +7494,9 @@ void main() {
             accountService.refreshCredential(account),
             throwsA(isA<LlmAccountConnectorException>()),
           );
-          final unchanged =
-              jsonDecode((await accountService.readCredential(account.id))!)
-                  as Map;
+          final unchanged = jsonDecode(
+            (await accountService.readCredential(account.id))!,
+          ) as Map;
           expect(unchanged['access_token'], 'old-access');
           expect(
             unchanged['scope'],
@@ -7557,9 +7601,9 @@ void main() {
 
         expect(await refreshService.refreshCredential(account), isFalse);
 
-        final refreshed =
-            jsonDecode((await refreshService.readCredential(account.id))!)
-                as Map;
+        final refreshed = jsonDecode(
+          (await refreshService.readCredential(account.id))!,
+        ) as Map;
         expect(captured, isNull);
         expect(refreshed['access_token'], 'old-kimi-code-access');
         expect(refreshed['refresh_token'], 'old-kimi-code-refresh');
@@ -7648,9 +7692,9 @@ void main() {
           mintRequest?.headers['Authorization'],
           'Bearer dca:fixture-device-token',
         );
-        final refreshed =
-            jsonDecode((await refreshService.readCredential(account.id))!)
-                as Map;
+        final refreshed = jsonDecode(
+          (await refreshService.readCredential(account.id))!,
+        ) as Map;
         final preferencesJson = preferences.values.values.join();
         expect(refreshed['api_key'], 'meta-private-api-key');
         expect(refreshed['access_token'], 'meta-private-api-key');
@@ -7733,6 +7777,7 @@ void main() {
                 'data': [
                   {'id': 'gpt-5.4', 'type': 'text'},
                   {'id': 'gpt-5.4-mini', 'type': 'text'},
+                  {'id': 'gpt-5.5', 'type': 'text'},
                   {'id': 'deepseek-v4-pro', 'type': 'text'},
                   {'id': 'image-generator', 'type': 'image'},
                 ],
@@ -7765,12 +7810,20 @@ void main() {
                 id: 'gpt-5.4-local',
                 upstreamModelId: 'gpt-5.4',
                 displayName: 'GPT-5.4',
+                config: {
+                  'apiProtocolOverrideSource': 'provider-preset-inherit',
+                },
               ),
               LlmUpstreamModel(
                 id: 'gpt-5.4-mini-local',
                 upstreamModelId: 'gpt-5.4-mini',
                 displayName: 'GPT-5.4 mini',
                 config: {'apiProtocolOverride': 'openai.chat_completions'},
+              ),
+              LlmUpstreamModel(
+                id: 'gpt-5.5-local',
+                upstreamModelId: 'gpt-5.5',
+                displayName: 'GPT-5.5',
               ),
             ],
           ),
@@ -7794,12 +7847,22 @@ void main() {
         expect(discovered.map((model) => model.upstreamModelId), [
           'gpt-5.4',
           'gpt-5.4-mini',
+          'gpt-5.5',
           'deepseek-v4-pro',
         ]);
-        expect(discovered[0].config['apiProtocolOverride'], 'openai.responses');
+        expect(discovered[0].config['apiProtocolOverride'], isNull);
+        expect(
+          discovered[0].config['apiProtocolOverrideSource'],
+          'provider-preset-inherit',
+        );
         expect(
           discovered[1].config['apiProtocolOverride'],
           'openai.chat_completions',
+        );
+        expect(discovered[2].config['apiProtocolOverride'], 'openai.responses');
+        expect(
+          discovered[2].config['apiProtocolOverrideSource'],
+          'provider-preset-default',
         );
         expect(discovered.last.config['apiProtocolOverride'], isNull);
       },
@@ -8531,8 +8594,8 @@ void main() {
                 ),
               ]
             : connector == 'grok-cli'
-                ? [_upstreamModel('model-1')]
-                : const <LlmUpstreamModel>[];
+            ? [_upstreamModel('model-1')]
+            : const <LlmUpstreamModel>[];
         final credential = connector == 'muse-code'
             ? jsonEncode({
                 'access_token': 'muse-minted-key',
@@ -8596,8 +8659,12 @@ void main() {
       ]) {
         expect(
           () => builder.build(
-            account: _account('bad-plan-endpoint', 'codex',
-                authType: 'oauth', endpointConfig: {'baseUrl': base}),
+            account: _account(
+              'bad-plan-endpoint',
+              'codex',
+              authType: 'oauth',
+              endpointConfig: {'baseUrl': base},
+            ),
             credential: jsonEncode({'access_token': 'test-token'}),
             modelId: 'model-1',
             body: const {'input': []},
@@ -8940,32 +9007,34 @@ void main() {
       expect(request.uri.path, contains('/locations/europe-west4/'));
     });
 
-    test('routes Vertex MaaS partners globally with project scoped key auth',
-        () {
-      final request = builder.build(
-        account: LlmAccount(
-          id: 'vertex-partner-openai',
-          connectorType: 'vertex-partner',
-          authType: 'api_key',
-          displayName: 'Vertex AI Partners',
-          endpointConfig: const {
-            'projectId': 'my-project',
-            'location': 'us-central1',
-          },
-        ),
-        credential: 'project-bound-key',
-        modelId: 'deepseek-ai/deepseek-v3.2-maas',
-        body: const {'messages': []},
-      );
+    test(
+      'routes Vertex MaaS partners globally with project scoped key auth',
+      () {
+        final request = builder.build(
+          account: LlmAccount(
+            id: 'vertex-partner-openai',
+            connectorType: 'vertex-partner',
+            authType: 'api_key',
+            displayName: 'Vertex AI Partners',
+            endpointConfig: const {
+              'projectId': 'my-project',
+              'location': 'us-central1',
+            },
+          ),
+          credential: 'project-bound-key',
+          modelId: 'deepseek-ai/deepseek-v3.2-maas',
+          body: const {'messages': []},
+        );
 
-      expect(request.uri.host, 'aiplatform.googleapis.com');
-      expect(
-        request.uri.path,
-        '/v1/projects/my-project/locations/global/endpoints/openapi/chat/completions',
-      );
-      expect(request.uri.queryParameters['key'], 'project-bound-key');
-      expect(request.headers['x-goog-api-key'], isNull);
-    });
+        expect(request.uri.host, 'aiplatform.googleapis.com');
+        expect(
+          request.uri.path,
+          '/v1/projects/my-project/locations/global/endpoints/openapi/chat/completions',
+        );
+        expect(request.uri.queryParameters['key'], 'project-bound-key');
+        expect(request.headers['x-goog-api-key'], isNull);
+      },
+    );
 
     test(
       'routes streaming Vertex Claude partners through regional rawPredict',
@@ -9212,20 +9281,20 @@ void main() {
                 },
               ],
             },
-          }
+          },
         ),
         (
           'gemini-image-generation',
           {
             'request': {'contents': []},
-          }
+          },
         ),
         (
           'gemini-3.1-pro',
           {
             'requestType': 'web_search',
             'request': {'contents': []},
-          }
+          },
         ),
       ];
 
@@ -9242,36 +9311,38 @@ void main() {
       }
     });
 
-    test('prepares API-key AI Studio requests for Generative Language HTTP',
-        () {
-      const content = {
-        'contents': [
-          {
-            'role': 'user',
-            'parts': [
-              {'text': 'summarize this image'},
-              {
-                'inlineData': {'mimeType': 'image/png', 'data': 'aW1hZ2U='},
-              },
-            ],
-          },
-        ],
-      };
-      final request = builder.build(
-        account: _account('aistudio-api-key', 'aistudio'),
-        credential: 'aistudio-private-key',
-        modelId: 'gemini-3.1-pro',
-        body: content,
-      );
+    test(
+      'prepares API-key AI Studio requests for Generative Language HTTP',
+      () {
+        const content = {
+          'contents': [
+            {
+              'role': 'user',
+              'parts': [
+                {'text': 'summarize this image'},
+                {
+                  'inlineData': {'mimeType': 'image/png', 'data': 'aW1hZ2U='},
+                },
+              ],
+            },
+          ],
+        };
+        final request = builder.build(
+          account: _account('aistudio-api-key', 'aistudio'),
+          credential: 'aistudio-private-key',
+          modelId: 'gemini-3.1-pro',
+          body: content,
+        );
 
-      expect(
-        request.uri.toString(),
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-pro:generateContent',
-      );
-      expect(request.headers['x-goog-api-key'], 'aistudio-private-key');
-      expect(request.body, content);
-      expect(request.toString(), isNot(contains('aistudio-private-key')));
-    });
+        expect(
+          request.uri.toString(),
+          'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-pro:generateContent',
+        );
+        expect(request.headers['x-goog-api-key'], 'aistudio-private-key');
+        expect(request.body, content);
+        expect(request.toString(), isNot(contains('aistudio-private-key')));
+      },
+    );
 
     test('prepares AI Studio OAuth requests with project attribution', () {
       final request = builder.build(
@@ -9549,8 +9620,7 @@ void main() {
             authType: 'api_key',
             displayName: 'Private endpoint',
             endpointConfig: const {
-              'baseUrl':
-                  'https://llm.example.test/api/v1?api-version=2024-01-01&tenant=alpha',
+              'baseUrl': 'https://llm.example.test/api/v1?api-version=2024-01-01&tenant=alpha',
               'headers': {'X-Workspace': 'personal'},
             },
           ),
@@ -9696,19 +9766,20 @@ void main() {
         secret: 'test-key',
       );
 
-      final response = await LlmConnectorHttpClient(
-        accountService: accounts,
-        dio: dio,
-      ).request(
-        account: account,
-        modelId: 'gpt-4o-mini',
-        body: const {
-          'type': 'UNIFY_CHAT_WITH_AI',
-          'model': 'gpt-4o-mini',
-          'promptObject': {'prompt': 'User: hello'},
-        },
-        nativeFormat: 'oneminai.chat',
-      );
+      final response =
+          await LlmConnectorHttpClient(
+            accountService: accounts,
+            dio: dio,
+          ).request(
+            account: account,
+            modelId: 'gpt-4o-mini',
+            body: const {
+              'type': 'UNIFY_CHAT_WITH_AI',
+              'model': 'gpt-4o-mini',
+              'promptObject': {'prompt': 'User: hello'},
+            },
+            nativeFormat: 'oneminai.chat',
+          );
 
       expect(captured!.uri.toString(), 'https://api.1min.ai/api/chat-with-ai');
       expect(captured!.headers['API-KEY'], 'test-key');
@@ -9744,20 +9815,21 @@ void main() {
           _account('oneminai-http-sse', 'oneminai', authType: 'api_key'),
           secret: 'test-key',
         );
-        final response = await LlmConnectorHttpClient(
-          accountService: accounts,
-          dio: dio,
-        ).request(
-          account: account,
-          modelId: 'gpt-4o-mini',
-          body: const {
-            'type': 'UNIFY_CHAT_WITH_AI',
-            'model': 'gpt-4o-mini',
-            'promptObject': {'prompt': 'User: hello'},
-          },
-          stream: true,
-          nativeFormat: 'oneminai.chat',
-        );
+        final response =
+            await LlmConnectorHttpClient(
+              accountService: accounts,
+              dio: dio,
+            ).request(
+              account: account,
+              modelId: 'gpt-4o-mini',
+              body: const {
+                'type': 'UNIFY_CHAT_WITH_AI',
+                'model': 'gpt-4o-mini',
+                'promptObject': {'prompt': 'User: hello'},
+              },
+              stream: true,
+              nativeFormat: 'oneminai.chat',
+            );
         expect(captured!.uri.queryParameters, {'isStreaming': 'true'});
         final output = <int>[];
         final subscription = (response.body as Stream<List<int>>).listen(
@@ -9799,20 +9871,21 @@ void main() {
         _account('oneminai-http-error', 'oneminai', authType: 'api_key'),
         secret: 'test-key',
       );
-      final response = await LlmConnectorHttpClient(
-        accountService: accounts,
-        dio: dio,
-      ).request(
-        account: account,
-        modelId: 'gpt-4o-mini',
-        body: const {
-          'type': 'UNIFY_CHAT_WITH_AI',
-          'model': 'gpt-4o-mini',
-          'promptObject': {'prompt': 'User: hello'},
-        },
-        stream: true,
-        nativeFormat: 'oneminai.chat',
-      );
+      final response =
+          await LlmConnectorHttpClient(
+            accountService: accounts,
+            dio: dio,
+          ).request(
+            account: account,
+            modelId: 'gpt-4o-mini',
+            body: const {
+              'type': 'UNIFY_CHAT_WITH_AI',
+              'model': 'gpt-4o-mini',
+              'promptObject': {'prompt': 'User: hello'},
+            },
+            stream: true,
+            nativeFormat: 'oneminai.chat',
+          );
 
       await expectLater(
         (response.body as Stream<List<int>>).drain<void>(),
@@ -9836,7 +9909,7 @@ void main() {
             'data: {"type":"response.completed","response":{"id":"resp-1","status":"completed","output":[]}}\n\n',
             200,
             headers: const {
-              'content-type': ['text/event-stream']
+              'content-type': ['text/event-stream'],
             },
           );
         });
@@ -9848,34 +9921,79 @@ void main() {
         _account('chatgpt-plan-buffer', 'codex', authType: 'oauth'),
         secret: jsonEncode({'access_token': 'test-token'}),
       );
-      final response = await LlmConnectorHttpClient(
-        accountService: accounts,
-        dio: dio,
-      ).request(
-        account: account,
-        modelId: 'model-1',
-        body: const {'input': []},
-      );
+      final response =
+          await LlmConnectorHttpClient(
+            accountService: accounts,
+            dio: dio,
+          ).request(
+            account: account,
+            modelId: 'model-1',
+            body: const {'input': []},
+          );
       expect(captured?.data['stream'], isTrue);
       expect(captured?.data['store'], isFalse);
       expect((response.body as Map)['id'], 'resp-1');
     });
 
-    test('ChatGPT plan stream rejects incomplete and failed terminal events',
-        () async {
-      for (final terminal in [
-        '{"type":"response.incomplete"}',
-        '{"type":"response.completed","response":{"status":"failed"}}',
-        '{"type":"response.output_text.done"}',
-      ]) {
+    test(
+      'ChatGPT plan stream rejects incomplete and failed terminal events',
+      () async {
+        for (final terminal in [
+          '{"type":"response.incomplete"}',
+          '{"type":"response.completed","response":{"status":"failed"}}',
+          '{"type":"response.output_text.done"}',
+        ]) {
+          final dio = Dio()
+            ..httpClientAdapter = _FunctionalAdapter((_) async {
+              return ResponseBody.fromString(
+                'data: {"type":"response.output_text.delta","delta":"partial"}\n\n'
+                'data: $terminal\n\n',
+                200,
+                headers: const {
+                  'content-type': ['text/event-stream'],
+                },
+              );
+            });
+          final accounts = LlmAccountConnectorService(
+            preferences: _MemoryPreferences(),
+            credentialStore: _MemoryCredentials(),
+          );
+          final account = await accounts.saveAccount(
+            _account('chatgpt-plan-incomplete', 'codex', authType: 'oauth'),
+            secret: jsonEncode({'access_token': 'test-token'}),
+          );
+          final response =
+              await LlmConnectorHttpClient(
+                accountService: accounts,
+                dio: dio,
+              ).request(
+                account: account,
+                modelId: 'model-1',
+                body: const {'input': []},
+                stream: true,
+              );
+          await expectLater(
+            (response.body as Stream<List<int>>).drain<void>(),
+            throwsA(isA<LlmConnectorHttpException>()),
+          );
+        }
+      },
+    );
+
+    test(
+      'buffers Cline streaming output for completed-response callers',
+      () async {
+        RequestOptions? captured;
         final dio = Dio()
-          ..httpClientAdapter = _FunctionalAdapter((_) async {
+          ..httpClientAdapter = _FunctionalAdapter((options) async {
+            captured = options;
             return ResponseBody.fromString(
-              'data: {"type":"response.output_text.delta","delta":"partial"}\n\n'
-              'data: $terminal\n\n',
+              'data: {"id":"cline-completion","model":"provider/model","choices":[{"index":0,"delta":{"content":"answer"},"finish_reason":null}]}\n\n'
+              'data: {"id":"cline-completion","model":"provider/model","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n'
+              'data: [DONE]\n\n',
               200,
               headers: const {
-                'content-type': ['text/event-stream']
+                'content-type': ['text/event-stream'],
               },
             );
           });
@@ -9884,81 +10002,43 @@ void main() {
           credentialStore: _MemoryCredentials(),
         );
         final account = await accounts.saveAccount(
-          _account('chatgpt-plan-incomplete', 'codex', authType: 'oauth'),
-          secret: jsonEncode({'access_token': 'test-token'}),
+          _account('cline-buffer', 'cline', authType: 'oauth'),
+          secret: jsonEncode({'access_token': 'cline-private-token'}),
         );
-        final response = await LlmConnectorHttpClient(
-          accountService: accounts,
-          dio: dio,
-        ).request(
-          account: account,
-          modelId: 'model-1',
-          body: const {'input': []},
-          stream: true,
+
+        final response =
+            await LlmConnectorHttpClient(
+              accountService: accounts,
+              dio: dio,
+            ).request(
+              account: account,
+              modelId: 'provider/model',
+              body: const {
+                'messages': [
+                  {'role': 'user', 'content': 'hello'},
+                ],
+                'stream': false,
+              },
+            );
+
+        expect(
+          captured?.uri.toString(),
+          'https://api.cline.bot/api/v1/chat/completions',
         );
-        await expectLater(
-          (response.body as Stream<List<int>>).drain<void>(),
-          throwsA(isA<LlmConnectorHttpException>()),
+        expect(
+          captured?.headers['Authorization'],
+          'Bearer workos:cline-private-token',
         );
-      }
-    });
-
-    test('buffers Cline streaming output for completed-response callers',
-        () async {
-      RequestOptions? captured;
-      final dio = Dio()
-        ..httpClientAdapter = _FunctionalAdapter((options) async {
-          captured = options;
-          return ResponseBody.fromString(
-            'data: {"id":"cline-completion","model":"provider/model","choices":[{"index":0,"delta":{"content":"answer"},"finish_reason":null}]}\n\n'
-            'data: {"id":"cline-completion","model":"provider/model","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n'
-            'data: [DONE]\n\n',
-            200,
-            headers: const {
-              'content-type': ['text/event-stream'],
-            },
-          );
-        });
-      final accounts = LlmAccountConnectorService(
-        preferences: _MemoryPreferences(),
-        credentialStore: _MemoryCredentials(),
-      );
-      final account = await accounts.saveAccount(
-        _account('cline-buffer', 'cline', authType: 'oauth'),
-        secret: jsonEncode({'access_token': 'cline-private-token'}),
-      );
-
-      final response = await LlmConnectorHttpClient(
-        accountService: accounts,
-        dio: dio,
-      ).request(
-        account: account,
-        modelId: 'provider/model',
-        body: const {
-          'messages': [
-            {'role': 'user', 'content': 'hello'},
-          ],
-          'stream': false,
-        },
-      );
-
-      expect(
-        captured?.uri.toString(),
-        'https://api.cline.bot/api/v1/chat/completions',
-      );
-      expect(
-        captured?.headers['Authorization'],
-        'Bearer workos:cline-private-token',
-      );
-      expect(captured?.headers['Accept'], 'text/event-stream');
-      expect(captured?.data['stream'], isTrue);
-      expect(response.body, isA<Map>());
-      expect(
-        (response.body as Map)['choices'].first['message']['content'],
-        'answer',
-      );
-      expect(response.toString(), isNot(contains('cline-private-token')));
-    });
+        expect(captured?.headers['Accept'], 'text/event-stream');
+        expect(captured?.data['stream'], isTrue);
+        expect(response.body, isA<Map>());
+        expect(
+          (response.body as Map)['choices'].first['message']['content'],
+          'answer',
+        );
+        expect(response.toString(), isNot(contains('cline-private-token')));
+      },
+    );
 
     test(
       'buffers CodeBuddy SSE when the caller requests a completed response',
@@ -9987,19 +10067,20 @@ void main() {
           secret: 'codebuddy-api-key',
         );
 
-        final response = await LlmConnectorHttpClient(
-          accountService: accounts,
-          dio: dio,
-        ).request(
-          account: account,
-          modelId: 'glm-5.2',
-          body: const {
-            'messages': [
-              {'role': 'user', 'content': 'hello'},
-            ],
-            'stream': false,
-          },
-        );
+        final response =
+            await LlmConnectorHttpClient(
+              accountService: accounts,
+              dio: dio,
+            ).request(
+              account: account,
+              modelId: 'glm-5.2',
+              body: const {
+                'messages': [
+                  {'role': 'user', 'content': 'hello'},
+                ],
+                'stream': false,
+              },
+            );
 
         expect(captured?.data['stream'], isTrue);
         expect(response.body, isA<Map>());
@@ -10137,9 +10218,8 @@ void main() {
           expect(updated['expires_in'], 1800);
           expect(updated.containsKey('expiresIn'), isFalse);
           expect(
-            DateTime.parse(
-              updated['expires_at'] as String,
-            ).isAfter(DateTime.now().toUtc()),
+            DateTime.parse(updated['expires_at'] as String)
+                .isAfter(DateTime.now().toUtc()),
             isTrue,
           );
           await LlmConnectorHttpClient(
@@ -10205,19 +10285,20 @@ void main() {
           }),
         );
 
-        final response = await LlmConnectorHttpClient(
-          accountService: accounts,
-          dio: dio,
-        ).request(
-          account: account,
-          modelId: 'devin/swe-2',
-          body: const {
-            'messages': [
-              {'role': 'user', 'content': 'hello'},
-            ],
-          },
-          stream: true,
-        );
+        final response =
+            await LlmConnectorHttpClient(
+              accountService: accounts,
+              dio: dio,
+            ).request(
+              account: account,
+              modelId: 'devin/swe-2',
+              body: const {
+                'messages': [
+                  {'role': 'user', 'content': 'hello'},
+                ],
+              },
+              stream: true,
+            );
         final sse = utf8.decode(
           (await (response.body as Stream<List<int>>).toList())
               .expand((part) => part)
@@ -10462,20 +10543,21 @@ void main() {
           }),
         );
 
-        final response = await LlmConnectorHttpClient(
-          accountService: accounts,
-          dio: dio,
-        ).request(
-          account: account,
-          modelId: 'anthropic.claude-3-5-sonnet-20241022-v2:0',
-          stream: true,
-          body: const {
-            'messages': [
-              {'role': 'user', 'content': 'Say hello.'},
-            ],
-            'max_tokens': 100,
-          },
-        );
+        final response =
+            await LlmConnectorHttpClient(
+              accountService: accounts,
+              dio: dio,
+            ).request(
+              account: account,
+              modelId: 'anthropic.claude-3-5-sonnet-20241022-v2:0',
+              stream: true,
+              body: const {
+                'messages': [
+                  {'role': 'user', 'content': 'Say hello.'},
+                ],
+                'max_tokens': 100,
+              },
+            );
 
         final preferencesJson = preferences.values.values.join();
         expect(captured?.uri.host, 'bedrock-runtime.us-east-1.amazonaws.com');
@@ -10545,18 +10627,19 @@ void main() {
           secret: 'bedrock-api-key-secret',
         );
 
-        final response = await LlmConnectorHttpClient(
-          accountService: accounts,
-          dio: dio,
-        ).request(
-          account: account,
-          modelId: 'amazon.titan-text-express-v1',
-          body: const {
-            'messages': [
-              {'role': 'user', 'content': 'Say hello.'},
-            ],
-          },
-        );
+        final response =
+            await LlmConnectorHttpClient(
+              accountService: accounts,
+              dio: dio,
+            ).request(
+              account: account,
+              modelId: 'amazon.titan-text-express-v1',
+              body: const {
+                'messages': [
+                  {'role': 'user', 'content': 'Say hello.'},
+                ],
+              },
+            );
 
         expect(captured?.uri.host, 'bedrock-runtime.us-east-1.amazonaws.com');
         expect(captured?.uri.path, endsWith('/converse'));
@@ -10624,19 +10707,20 @@ void main() {
           secret: 'bedrock-api-key-secret',
         );
 
-        final response = await LlmConnectorHttpClient(
-          accountService: accounts,
-          dio: dio,
-        ).request(
-          account: account,
-          modelId: 'amazon.titan-text-express-v1',
-          stream: true,
-          body: const {
-            'messages': [
-              {'role': 'user', 'content': 'Say hello.'},
-            ],
-          },
-        );
+        final response =
+            await LlmConnectorHttpClient(
+              accountService: accounts,
+              dio: dio,
+            ).request(
+              account: account,
+              modelId: 'amazon.titan-text-express-v1',
+              stream: true,
+              body: const {
+                'messages': [
+                  {'role': 'user', 'content': 'Say hello.'},
+                ],
+              },
+            );
         final chunks = await (response.body as Stream<List<int>>).toList();
         final text = utf8.decode(chunks.expand((chunk) => chunk).toList());
 
@@ -10861,8 +10945,7 @@ void main() {
       expect(requestsSent, 0);
     });
 
-    test('executes each pinned HTTP connector through its native route',
-        () async {
+    test('executes each pinned HTTP connector through its native route', () async {
       final requests = <RequestOptions>[];
       final dio = Dio()
         ..httpClientAdapter = _FunctionalAdapter((options) async {
@@ -10872,7 +10955,7 @@ void main() {
               'data: {"type":"response.completed","response":{"status":"completed"}}\n\n',
               200,
               headers: const {
-                'content-type': ['text/event-stream']
+                'content-type': ['text/event-stream'],
               },
             );
           }
@@ -11359,9 +11442,7 @@ void main() {
         final assertion = form['assertion']!;
         final assertionParts = assertion.split('.');
         final claims = jsonDecode(
-          utf8.decode(
-            base64Url.decode(base64Url.normalize(assertionParts[1])),
-          ),
+          utf8.decode(base64Url.decode(base64Url.normalize(assertionParts[1]))),
         ) as Map;
         expect(
           tokenRequest?.uri.toString(),
@@ -11627,14 +11708,15 @@ void main() {
         _account('aistudio-http', 'aistudio'),
         secret: 'aistudio-test-api-key',
       );
-      final response = await LlmConnectorHttpClient(
-        accountService: accounts,
-        dio: dio,
-      ).request(
-        account: account,
-        modelId: 'gemini-3.1-pro',
-        body: const {'contents': []},
-      );
+      final response =
+          await LlmConnectorHttpClient(
+            accountService: accounts,
+            dio: dio,
+          ).request(
+            account: account,
+            modelId: 'gemini-3.1-pro',
+            body: const {'contents': []},
+          );
 
       expect(
         captured?.uri.toString(),
@@ -11645,60 +11727,63 @@ void main() {
       expect(response.body, {'candidates': []});
     });
 
-    test('executes AI Studio OAuth requests with project attribution',
-        () async {
-      RequestOptions? captured;
-      final dio = Dio()
-        ..httpClientAdapter = _FunctionalAdapter((options) async {
-          captured = options;
-          return ResponseBody.fromString(
-            jsonEncode({'candidates': []}),
-            200,
-            headers: const {
-              'content-type': ['application/json'],
-            },
-          );
-        });
-      final accounts = LlmAccountConnectorService(
-        preferences: _MemoryPreferences(),
-        credentialStore: _MemoryCredentials(),
-      );
-      final account = await accounts.saveAccount(
-        LlmAccount(
-          id: 'aistudio-http-oauth',
-          connectorType: 'aistudio',
-          authType: 'oauth',
-          displayName: 'Google AI Studio',
-          endpointConfig: const {'googleCloudProjectId': 'stroom-project'},
-        ),
-        secret: jsonEncode({
-          'access_token': 'aistudio-test-oauth-token',
-          'refresh_token': 'aistudio-test-refresh-token',
-          'client_id': 'configured-client.apps.googleusercontent.com',
-          'client_secret': 'aistudio-test-client-secret',
-        }),
-      );
-      final response = await LlmConnectorHttpClient(
-        accountService: accounts,
-        dio: dio,
-      ).request(
-        account: account,
-        modelId: 'gemini-3.1-pro',
-        body: const {'contents': []},
-      );
+    test(
+      'executes AI Studio OAuth requests with project attribution',
+      () async {
+        RequestOptions? captured;
+        final dio = Dio()
+          ..httpClientAdapter = _FunctionalAdapter((options) async {
+            captured = options;
+            return ResponseBody.fromString(
+              jsonEncode({'candidates': []}),
+              200,
+              headers: const {
+                'content-type': ['application/json'],
+              },
+            );
+          });
+        final accounts = LlmAccountConnectorService(
+          preferences: _MemoryPreferences(),
+          credentialStore: _MemoryCredentials(),
+        );
+        final account = await accounts.saveAccount(
+          LlmAccount(
+            id: 'aistudio-http-oauth',
+            connectorType: 'aistudio',
+            authType: 'oauth',
+            displayName: 'Google AI Studio',
+            endpointConfig: const {'googleCloudProjectId': 'stroom-project'},
+          ),
+          secret: jsonEncode({
+            'access_token': 'aistudio-test-oauth-token',
+            'refresh_token': 'aistudio-test-refresh-token',
+            'client_id': 'configured-client.apps.googleusercontent.com',
+            'client_secret': 'aistudio-test-client-secret',
+          }),
+        );
+        final response =
+            await LlmConnectorHttpClient(
+              accountService: accounts,
+              dio: dio,
+            ).request(
+              account: account,
+              modelId: 'gemini-3.1-pro',
+              body: const {'contents': []},
+            );
 
-      expect(
-        captured?.uri.toString(),
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-pro:generateContent',
-      );
-      expect(
-        captured?.headers['Authorization'],
-        'Bearer aistudio-test-oauth-token',
-      );
-      expect(captured?.headers['x-goog-user-project'], 'stroom-project');
-      expect(captured?.uri.queryParameters, isEmpty);
-      expect(response.body, {'candidates': []});
-    });
+        expect(
+          captured?.uri.toString(),
+          'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-pro:generateContent',
+        );
+        expect(
+          captured?.headers['Authorization'],
+          'Bearer aistudio-test-oauth-token',
+        );
+        expect(captured?.headers['x-goog-user-project'], 'stroom-project');
+        expect(captured?.uri.queryParameters, isEmpty);
+        expect(response.body, {'candidates': []});
+      },
+    );
 
     test(
       'blocks stored legacy AI Studio relay accounts before network use',
@@ -11707,16 +11792,16 @@ void main() {
         final preferences = _MemoryPreferences()
           ..values[LlmAccountMigrationService.accountsPreferenceKey] =
               jsonEncode({
-            'version': 1,
-            'items': [
-              {
-                'id': 'legacy-aistudio-relay',
-                'connectorType': 'aistudio',
-                'authType': 'relay',
-                'displayName': 'Legacy AI Studio session',
-              },
-            ],
-          });
+                'version': 1,
+                'items': [
+                  {
+                    'id': 'legacy-aistudio-relay',
+                    'connectorType': 'aistudio',
+                    'authType': 'relay',
+                    'displayName': 'Legacy AI Studio session',
+                  },
+                ],
+              });
         final accounts = LlmAccountConnectorService(
           preferences: preferences,
           credentialStore: _MemoryCredentials(),
@@ -11759,15 +11844,16 @@ void main() {
         _account('aistudio-stream', 'aistudio'),
         secret: 'aistudio-test-key',
       );
-      final response = await LlmConnectorHttpClient(
-        accountService: accounts,
-        dio: dio,
-      ).request(
-        account: account,
-        modelId: 'gemini-3.1-pro',
-        body: const {'contents': []},
-        stream: true,
-      );
+      final response =
+          await LlmConnectorHttpClient(
+            accountService: accounts,
+            dio: dio,
+          ).request(
+            account: account,
+            modelId: 'gemini-3.1-pro',
+            body: const {'contents': []},
+            stream: true,
+          );
       final event = utf8.encode('data: {"candidates":[]}\n\n');
       source.add(Uint8List.fromList(event));
       await source.close();
@@ -11821,17 +11907,13 @@ void main() {
           captured = options;
           return ResponseBody.fromString(
             'data: ${jsonEncode({
-                  'type': 'response.completed',
-                  'response': {
-                    'id': 'resp-1',
-                    'status': 'completed',
-                    'usage': {
-                      'input_tokens': 7,
-                      'output_tokens': 5,
-                      'total_tokens': 12,
-                    },
-                  },
-                })}\n\n',
+              'type': 'response.completed',
+              'response': {
+                'id': 'resp-1',
+                'status': 'completed',
+                'usage': {'input_tokens': 7, 'output_tokens': 5, 'total_tokens': 12},
+              },
+            })}\n\n',
             200,
             headers: const {
               'content-type': ['text/event-stream'],
@@ -11893,15 +11975,16 @@ void main() {
           _account('codex-stream', 'codex', authType: 'oauth'),
           secret: jsonEncode({'access_token': 'codex-stream-token'}),
         );
-        final response = await LlmConnectorHttpClient(
-          accountService: accounts,
-          dio: dio,
-        ).request(
-          account: account,
-          modelId: 'gpt-5.5',
-          body: const {'model': 'gpt-5.5', 'input': []},
-          stream: true,
-        );
+        final response =
+            await LlmConnectorHttpClient(
+              accountService: accounts,
+              dio: dio,
+            ).request(
+              account: account,
+              modelId: 'gpt-5.5',
+              body: const {'model': 'gpt-5.5', 'input': []},
+              stream: true,
+            );
 
         expect(response.body, isA<Stream<List<int>>>());
         final event = utf8.encode(
@@ -11919,34 +12002,36 @@ void main() {
       },
     );
 
-    test('rejects Claude Code OAuth before contacting the Messages API',
-        () async {
-      RequestOptions? captured;
-      final dio = Dio()
-        ..httpClientAdapter = _FunctionalAdapter((options) async {
-          captured = options;
-          return ResponseBody.fromString('{}', 200);
-        });
-      final accounts = LlmAccountConnectorService(
-        preferences: _MemoryPreferences(),
-        credentialStore: _MemoryCredentials(),
-      );
-      final account = await accounts.saveAccount(
-        _account('claude-stream-usage', 'claude', authType: 'oauth'),
-        secret: jsonEncode({'access_token': 'claude-stream-token'}),
-      );
+    test(
+      'rejects Claude Code OAuth before contacting the Messages API',
+      () async {
+        RequestOptions? captured;
+        final dio = Dio()
+          ..httpClientAdapter = _FunctionalAdapter((options) async {
+            captured = options;
+            return ResponseBody.fromString('{}', 200);
+          });
+        final accounts = LlmAccountConnectorService(
+          preferences: _MemoryPreferences(),
+          credentialStore: _MemoryCredentials(),
+        );
+        final account = await accounts.saveAccount(
+          _account('claude-stream-usage', 'claude', authType: 'oauth'),
+          secret: jsonEncode({'access_token': 'claude-stream-token'}),
+        );
 
-      await expectLater(
-        LlmConnectorHttpClient(accountService: accounts, dio: dio).request(
-          account: account,
-          modelId: 'claude-sonnet-4-6',
-          body: const {'model': 'claude-sonnet-4-6', 'messages': []},
-          stream: true,
-        ),
-        throwsA(isA<LlmConnectorAuthenticationRequired>()),
-      );
-      expect(captured, isNull);
-    });
+        await expectLater(
+          LlmConnectorHttpClient(accountService: accounts, dio: dio).request(
+            account: account,
+            modelId: 'claude-sonnet-4-6',
+            body: const {'model': 'claude-sonnet-4-6', 'messages': []},
+            stream: true,
+          ),
+          throwsA(isA<LlmConnectorAuthenticationRequired>()),
+        );
+        expect(captured, isNull);
+      },
+    );
 
     test('does not discover models using a Claude setup token', () async {
       var requests = 0;
@@ -11993,15 +12078,16 @@ void main() {
           _account('gemini-large-sse-frame', 'gemini'),
           secret: 'gemini-api-key',
         );
-        final response = await LlmConnectorHttpClient(
-          accountService: accounts,
-          dio: dio,
-        ).request(
-          account: account,
-          modelId: 'gemini-3.1-pro',
-          body: const {'contents': []},
-          stream: true,
-        );
+        final response =
+            await LlmConnectorHttpClient(
+              accountService: accounts,
+              dio: dio,
+            ).request(
+              account: account,
+              modelId: 'gemini-3.1-pro',
+              body: const {'contents': []},
+              stream: true,
+            );
 
         final repeatedFields = List<String>.filled(1000, '"padding":0,').join();
         final oversizedEvent =
@@ -12011,8 +12097,9 @@ void main() {
         expect(utf8.encode(oversizedEvent).length, greaterThan(1048576));
         final bytes = Uint8List.fromList(utf8.encode(oversizedEvent));
         for (var offset = 0; offset < bytes.length; offset += 32768) {
-          final end =
-              offset + 32768 < bytes.length ? offset + 32768 : bytes.length;
+          final end = offset + 32768 < bytes.length
+              ? offset + 32768
+              : bytes.length;
           source.add(Uint8List.sublistView(bytes, offset, end));
         }
         await source.close();
@@ -12051,15 +12138,16 @@ void main() {
           _account('gemini-multiple-sse-events', 'gemini'),
           secret: 'gemini-api-key',
         );
-        final response = await LlmConnectorHttpClient(
-          accountService: accounts,
-          dio: dio,
-        ).request(
-          account: account,
-          modelId: 'gemini-3.1-pro',
-          body: const {'contents': []},
-          stream: true,
-        );
+        final response =
+            await LlmConnectorHttpClient(
+              accountService: accounts,
+              dio: dio,
+            ).request(
+              account: account,
+              modelId: 'gemini-3.1-pro',
+              body: const {'contents': []},
+              stream: true,
+            );
 
         final padding = 'x' * 600000;
         String event(int tokens) =>
@@ -12101,15 +12189,16 @@ void main() {
           _account('gemini-native-stream-cancel', 'gemini'),
           secret: 'gemini-api-key',
         );
-        final response = await LlmConnectorHttpClient(
-          accountService: accounts,
-          dio: dio,
-        ).request(
-          account: account,
-          modelId: 'gemini-3.1-pro',
-          body: const {'contents': []},
-          stream: true,
-        );
+        final response =
+            await LlmConnectorHttpClient(
+              accountService: accounts,
+              dio: dio,
+            ).request(
+              account: account,
+              modelId: 'gemini-3.1-pro',
+              body: const {'contents': []},
+              stream: true,
+            );
         final receivedError = Completer<Object>();
         (response.body as Stream<List<int>>).listen(
           (_) {},
@@ -12153,15 +12242,16 @@ void main() {
           _account('codex-stream-cancel', 'codex', authType: 'oauth'),
           secret: jsonEncode({'access_token': 'codex-stream-token'}),
         );
-        final response = await LlmConnectorHttpClient(
-          accountService: accounts,
-          dio: dio,
-        ).request(
-          account: account,
-          modelId: 'gpt-5.5',
-          body: const {'model': 'gpt-5.5', 'input': []},
-          stream: true,
-        );
+        final response =
+            await LlmConnectorHttpClient(
+              accountService: accounts,
+              dio: dio,
+            ).request(
+              account: account,
+              modelId: 'gpt-5.5',
+              body: const {'model': 'gpt-5.5', 'input': []},
+              stream: true,
+            );
         final delivered = Completer<void>();
         final subscription = (response.body as Stream<List<int>>).listen((_) {
           delivered.complete();
@@ -12207,7 +12297,7 @@ void main() {
               'data: {"type":"response.completed","response":{"status":"completed"}}\n\n',
               200,
               headers: const {
-                'content-type': ['text/event-stream']
+                'content-type': ['text/event-stream'],
               },
             );
           });
@@ -12408,11 +12498,11 @@ void main() {
         final cancelToken = CancelToken();
         final request =
             LlmConnectorHttpClient(accountService: accounts, dio: dio).request(
-          account: account,
-          modelId: 'gpt-5.5',
-          body: const {'model': 'gpt-5.5', 'input': []},
-          cancelToken: cancelToken,
-        );
+              account: account,
+              modelId: 'gpt-5.5',
+              body: const {'model': 'gpt-5.5', 'input': []},
+              cancelToken: cancelToken,
+            );
 
         await refreshStarted.future;
         cancelToken.cancel('caller cancelled');
@@ -12503,11 +12593,11 @@ void main() {
         );
         final request =
             LlmConnectorHttpClient(accountService: accounts, dio: dio).request(
-          account: account,
-          modelId: 'private-model',
-          body: const {'model': 'private-model', 'messages': []},
-          stream: true,
-        );
+              account: account,
+              modelId: 'private-model',
+              body: const {'model': 'private-model', 'messages': []},
+              stream: true,
+            );
 
         try {
           await expectLater(
@@ -12532,22 +12622,22 @@ void main() {
       );
       preferences.values[LlmAccountMigrationService.accountsPreferenceKey] =
           jsonEncode({
-        'version': 1,
-        'items': [
-          {
-            'id': 'legacy-anthropic-quota',
-            'connectorType': 'anthropic',
-            'authType': 'api_key',
-            'displayName': 'Legacy Anthropic',
-          },
-          {
-            'id': 'legacy-openai-quota',
-            'connectorType': 'openai',
-            'authType': 'api_key',
-            'displayName': 'Legacy OpenAI',
-          },
-        ],
-      });
+            'version': 1,
+            'items': [
+              {
+                'id': 'legacy-anthropic-quota',
+                'connectorType': 'anthropic',
+                'authType': 'api_key',
+                'displayName': 'Legacy Anthropic',
+              },
+              {
+                'id': 'legacy-openai-quota',
+                'connectorType': 'openai',
+                'authType': 'api_key',
+                'displayName': 'Legacy OpenAI',
+              },
+            ],
+          });
       final quota = LlmConnectorQuotaService(accountService: accounts);
 
       for (final record in const [
@@ -12614,52 +12704,55 @@ void main() {
       expect(observation.remainingQuota.isKnown, isFalse);
     });
 
-    test('does not query Antigravity quota for legacy session credentials',
-        () async {
-      var requestCount = 0;
-      final dio = Dio()
-        ..httpClientAdapter = _FunctionalAdapter((options) async {
-          requestCount++;
-          return ResponseBody.fromString('{}', 200);
-        });
-      final preferences = _MemoryPreferences();
-      final credentials = _MemoryCredentials();
-      final accounts = LlmAccountConnectorService(
-        preferences: preferences,
-        credentialStore: credentials,
-      );
-      // Current account validation only admits OAuth, but old or imported
-      // records may contain a session token and bypass that validation.
-      preferences.values[LlmAccountMigrationService.accountsPreferenceKey] =
-          jsonEncode({
-        'version': 1,
-        'items': [
-          {
-            'id': 'legacy-antigravity-session',
-            'connectorType': 'antigravity',
-            'authType': 'session_token',
-            'displayName': 'Legacy Antigravity',
-            'credentialRef': 'legacy-antigravity-secret',
-          },
-        ],
-      });
-      credentials.values['legacy-antigravity-secret'] = 'legacy-access-token';
-      final account =
-          (await accounts.getAccount('legacy-antigravity-session'))!;
+    test(
+      'does not query Antigravity quota for legacy session credentials',
+      () async {
+        var requestCount = 0;
+        final dio = Dio()
+          ..httpClientAdapter = _FunctionalAdapter((options) async {
+            requestCount++;
+            return ResponseBody.fromString('{}', 200);
+          });
+        final preferences = _MemoryPreferences();
+        final credentials = _MemoryCredentials();
+        final accounts = LlmAccountConnectorService(
+          preferences: preferences,
+          credentialStore: credentials,
+        );
+        // Current account validation only admits OAuth, but old or imported
+        // records may contain a session token and bypass that validation.
+        preferences.values[LlmAccountMigrationService.accountsPreferenceKey] =
+            jsonEncode({
+              'version': 1,
+              'items': [
+                {
+                  'id': 'legacy-antigravity-session',
+                  'connectorType': 'antigravity',
+                  'authType': 'session_token',
+                  'displayName': 'Legacy Antigravity',
+                  'credentialRef': 'legacy-antigravity-secret',
+                },
+              ],
+            });
+        credentials.values['legacy-antigravity-secret'] = 'legacy-access-token';
+        final account = (await accounts.getAccount(
+          'legacy-antigravity-session',
+        ))!;
 
-      final observation = await LlmConnectorQuotaService(
-        accountService: accounts,
-        dio: dio,
-      ).observeAccountQuota(account);
+        final observation = await LlmConnectorQuotaService(
+          accountService: accounts,
+          dio: dio,
+        ).observeAccountQuota(account);
 
-      expect(requestCount, 0);
-      expect(observation.remainingQuota.isKnown, isFalse);
-      expect(observation.quotaSignals, isEmpty);
-      expect(
-        LlmConnectorRegistry.find('antigravity')?.quotaAvailability,
-        LlmQuotaAvailability.unknown,
-      );
-    });
+        expect(requestCount, 0);
+        expect(observation.remainingQuota.isKnown, isFalse);
+        expect(observation.quotaSignals, isEmpty);
+        expect(
+          LlmConnectorRegistry.find('antigravity')?.quotaAvailability,
+          LlmQuotaAvailability.unknown,
+        );
+      },
+    );
 
     test(
       'does not send refresh-only OAuth bundles to quota endpoints',
@@ -12946,15 +13039,9 @@ void main() {
   test(
     'parses response usage but leaves unsupported account quota unknown',
     () {
-      final observation = parseLlmConnectorObservation(
-          'gemini',
-          {
-            'usageMetadata': {
-              'promptTokenCount': 12,
-              'candidatesTokenCount': 8
-            },
-          },
-          observedAt: DateTime.utc(2026, 10, 17));
+      final observation = parseLlmConnectorObservation('gemini', {
+        'usageMetadata': {'promptTokenCount': 12, 'candidatesTokenCount': 8},
+      }, observedAt: DateTime.utc(2026, 10, 17));
 
       expect(observation.requestUsage.isKnown, isTrue);
       expect(observation.requestUsage.value, 20);
@@ -13040,22 +13127,22 @@ void main() {
 }
 
 Uint8List _bedrockTestStream() => Uint8List.fromList([
-      ..._bedrockEvent('messageStart', {
-        'messageStart': {'role': 'assistant'},
-      }),
-      ..._bedrockEvent('contentBlockDelta', {
-        'contentBlockIndex': 0,
-        'delta': {'text': 'Bedrock answer'},
-      }),
-      ..._bedrockEvent('messageStop', {
-        'messageStop': {'stopReason': 'end_turn'},
-      }),
-      ..._bedrockEvent('metadata', {
-        'metadata': {
-          'usage': {'inputTokens': 7, 'outputTokens': 3},
-        },
-      }),
-    ]);
+  ..._bedrockEvent('messageStart', {
+    'messageStart': {'role': 'assistant'},
+  }),
+  ..._bedrockEvent('contentBlockDelta', {
+    'contentBlockIndex': 0,
+    'delta': {'text': 'Bedrock answer'},
+  }),
+  ..._bedrockEvent('messageStop', {
+    'messageStop': {'stopReason': 'end_turn'},
+  }),
+  ..._bedrockEvent('metadata', {
+    'metadata': {
+      'usage': {'inputTokens': 7, 'outputTokens': 3},
+    },
+  }),
+]);
 
 Uint8List _bedrockEvent(String name, Map<String, dynamic> payload) {
   final encodedName = utf8.encode(':event-type');
@@ -13217,16 +13304,17 @@ void _registerZedHostedHttpRetryTest() {
         }),
       );
 
-      final response = await LlmConnectorHttpClient(
-        accountService: accounts,
-        dio: dio,
-      ).request(
-        account: account,
-        modelId: 'claude-model',
-        body: const {'messages': [], 'stream': true},
-        nativeFormat: 'anthropic.messages',
-        stream: true,
-      );
+      final response =
+          await LlmConnectorHttpClient(
+            accountService: accounts,
+            dio: dio,
+          ).request(
+            account: account,
+            modelId: 'claude-model',
+            body: const {'messages': [], 'stream': true},
+            nativeFormat: 'anthropic.messages',
+            stream: true,
+          );
       final chunks = (response.body as Stream<List<int>>).toList();
       expect(await chunks, isNotEmpty);
       expect(tokenRequests, 2);
@@ -13311,21 +13399,20 @@ LlmAccount _account(
   String authType = 'api_key',
   Map<String, dynamic> endpointConfig = const {},
   List<LlmUpstreamModel> models = const [],
-}) =>
-    LlmAccount(
-      id: id,
-      connectorType: connector,
-      authType: authType,
-      displayName: connector,
-      endpointConfig: endpointConfig,
-      models: models,
-    );
+}) => LlmAccount(
+  id: id,
+  connectorType: connector,
+  authType: authType,
+  displayName: connector,
+  endpointConfig: endpointConfig,
+  models: models,
+);
 
 LlmUpstreamModel _upstreamModel(String modelId) => LlmUpstreamModel(
-      id: 'model-$modelId',
-      upstreamModelId: modelId,
-      displayName: modelId,
-    );
+  id: 'model-$modelId',
+  upstreamModelId: modelId,
+  displayName: modelId,
+);
 
 Map<String, String> _requestForm(Object? body) {
   if (body is Map) return body.map((key, value) => MapEntry('$key', '$value'));
@@ -13389,8 +13476,7 @@ class _FunctionalAdapter implements HttpClientAdapter {
     RequestOptions options,
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
-  ) =>
-      onFetch(options);
+  ) => onFetch(options);
 
   @override
   void close({bool force = false}) {}
