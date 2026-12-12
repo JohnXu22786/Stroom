@@ -1,13 +1,27 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/pages/chat/composer/chat_composer_widget.dart';
 import 'package:stroom/pages/chat/chat_types.dart';
+import 'package:stroom/models/chat_message.dart' show Attachment;
 import 'package:stroom/providers/chat_stream_provider.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/pages/chat_page.dart';
 import 'package:stroom/providers/provider_config.dart';
+
+class _ComposerTestPathProviderPlatform extends PathProviderPlatform {
+  _ComposerTestPathProviderPlatform(this.documentsPath);
+
+  final String documentsPath;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => documentsPath;
+}
 
 /// Helper that creates a MaterialApp wrapped in ProviderScope with
 /// all providers needed to render ChatPage.
@@ -271,5 +285,118 @@ void main() {
         expect(find.byIcon(Icons.stop_circle_outlined), findsNothing);
       },
     );
+  });
+
+  group('System file picker handoff', () {
+    testWidgets(
+        'selected bytes reach send and a cancelled pick leaves no attachment',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final temp = Directory.systemTemp.createTempSync('composer_picker_');
+      final previousPathProvider = PathProviderPlatform.instance;
+      PathProviderPlatform.instance =
+          _ComposerTestPathProviderPlatform(temp.path);
+      addTearDown(() {
+        PathProviderPlatform.instance = previousPathProvider;
+        temp.deleteSync(recursive: true);
+      });
+
+      const filePickerChannel =
+          MethodChannel('miguelruivo.flutter.plugins.filepicker');
+      final bytes = Uint8List.fromList('picked content'.codeUnits);
+      var pickCount = 0;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(filePickerChannel, (call) async {
+        expect(call.method, 'any');
+        pickCount++;
+        if (pickCount == 1) return null;
+        return [
+          {
+            'name': 'selected.txt',
+            'size': bytes.length,
+            'path': '/fake/selected.txt',
+            'bytes': bytes,
+          },
+        ];
+      });
+      addTearDown(
+          () => messenger.setMockMethodCallHandler(filePickerChannel, null));
+
+      final container = ProviderContainer(
+        overrides: [
+          conversationsProvider.overrideWith(
+            (ref) => ConversationsNotifier(ref),
+          ),
+          activeConversationIdProvider.overrideWith((ref) => 'picker-test'),
+          providerEntriesProvider.overrideWith(
+            (ref) => ProviderEntriesNotifier(),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final sent = <(String, List<Attachment>)>[];
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: Scaffold(
+              body: ChatComposerWidget(
+                conversationId: 'picker-test',
+                onSend: (text, attachments) => sent.add((text, attachments)),
+                onStop: () {},
+                onEnabledToolsChanged: (_) {},
+                onModelSelected: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(find.byTooltip('附件'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('设备文件'));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(pickCount, 1);
+      expect(find.text('selected.txt'), findsNothing);
+      await tester.tap(find.byTooltip('发送'));
+      await tester.pump();
+      expect(sent, isEmpty, reason: 'cancel must not queue a file');
+
+      await tester.enterText(find.byType(TextField), 'message after cancel');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('发送'));
+      await tester.pump();
+      expect(sent, hasLength(1));
+      expect(sent.last.$1, 'message after cancel');
+      expect(sent.last.$2, isEmpty);
+
+      await tester.tap(find.byTooltip('附件'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('设备文件'));
+      for (var i = 0;
+          i < 100 && find.text("selected.txt").evaluate().isEmpty;
+          i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(find.text('selected.txt'), findsOneWidget);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'send selected file');
+      await tester.pump();
+      await tester.tap(find.byTooltip('发送'));
+      await tester.pump();
+      expect(pickCount, 2);
+      expect(sent, hasLength(2));
+      expect(sent.last.$2, hasLength(1));
+      expect(sent.last.$2.single.fileName, 'selected.txt');
+      expect(sent.last.$2.single.fileSize, bytes.length);
+      await tester.pump(const Duration(milliseconds: 600));
+    });
   });
 }

@@ -580,14 +580,14 @@ test("stream following resumes at bottom and pauses when reading earlier text", 
   try {
     const e = v.dom.window.document.getElementById("transcript");
     let top = 0,
-      extent = 40;
+      extent = 40, viewport = 100;
     Object.defineProperties(e, {
-      clientHeight: { get: () => 100 },
+      clientHeight: { get: () => viewport },
       scrollHeight: { get: () => extent },
       scrollTop: {
         get: () => top,
         set: (value) => {
-          top = Math.max(0, Math.min(value, Math.max(0, extent - 100)));
+          top = Math.max(0, Math.min(value, Math.max(0, extent - viewport)));
         },
       },
     });
@@ -597,7 +597,7 @@ test("stream following resumes at bottom and pauses when reading earlier text", 
     v.receive({
       type: "patch",
       session: "a",
-      messages: [message("m", [{ type: "text", text: "long" }])],
+      messages: [message("m", [{ type: "text", text: "long ".repeat(300) }], { streaming: true })],
     });
     await wait();
     assert.equal(top, 140, "initial short conversation follows growth");
@@ -611,10 +611,16 @@ test("stream following resumes at bottom and pauses when reading earlier text", 
     v.receive({
       type: "patch",
       session: "a",
-      messages: [message("m", [{ type: "text", text: "longer" }])],
+      messages: [message("m", [{ type: "text", text: "long ".repeat(500) }], { streaming: true })],
     });
     await wait();
     assert.equal(top, 40, "upward reading retains position");
+    for (const height of [55, 100]) {
+      viewport = height;
+      v.dom.window.dispatchEvent(new v.dom.window.Event("resize"));
+      await wait();
+      assert.equal(e.scrollTop, 40, "keyboard resize preserves reading position");
+    }
     e.scrollTop = 240;
     e.dispatchEvent(new v.dom.window.Event("scroll"));
     await wait();
@@ -626,6 +632,12 @@ test("stream following resumes at bottom and pauses when reading earlier text", 
     });
     await wait();
     assert.equal(top, 340, "manual return to bottom resumes following");
+    for (const height of [55, 100]) {
+      viewport = height;
+      v.dom.window.dispatchEvent(new v.dom.window.Event("resize"));
+      await wait();
+      assert.equal(e.scrollTop, extent - height, "keyboard resize keeps the latest reply visible");
+    }
     v.receive({
       type: "search",
       session: "a",

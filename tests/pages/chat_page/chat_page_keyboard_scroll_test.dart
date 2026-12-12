@@ -283,6 +283,46 @@ void main() {
     });
 
     testWidgets(
+        'keyboard inset show and hide preserves focused composer draft and '
+        'chat viewport', (tester) async {
+      await pumpChat(tester);
+      await scrollToBottom(tester);
+
+      final composer = find.byType(TextField);
+      await tester.tap(composer);
+      await tester.enterText(composer, 'draft survives keyboard');
+      await tester.pump();
+      final field = tester.widget<TextField>(composer);
+      expect(field.focusNode!.hasFocus, isTrue);
+      final beforeInsets = _scrollPosition(tester).pixels;
+
+      await setKeyboardInset(tester, 300);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.widget<TextField>(composer).controller!.text,
+          'draft survives keyboard');
+      expect(tester.widget<TextField>(composer).focusNode!.hasFocus, isTrue);
+      expect(
+        _scrollPosition(tester).pixels,
+        closeTo(beforeInsets, 1),
+        reason: 'showing the keyboard must preserve the chat viewport',
+      );
+
+      await closeKeyboard(tester);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.widget<TextField>(composer).controller!.text,
+          'draft survives keyboard');
+      expect(tester.widget<TextField>(composer).focusNode!.hasFocus, isTrue);
+      expect(
+        _scrollPosition(tester).pixels,
+        closeTo(beforeInsets, 1),
+        reason: 'hiding the keyboard must preserve the chat viewport',
+      );
+
+      tester.widget<TextField>(composer).focusNode!.unfocus();
+      await settle(tester);
+    });
+
+    testWidgets(
         'scrolling to the bottom while the keyboard is open (user action) '
         'is clamped when the keyboard closes', (tester) async {
       await pumpChat(tester);
