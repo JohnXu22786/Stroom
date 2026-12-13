@@ -6735,6 +6735,21 @@ void main() {
   testWidgets('Kilo Code OAuth launches its device-code authorization', (
     tester,
   ) async {
+    var rejectClipboardWrite = false;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') {
+            expect((call.arguments as Map)['text'], 'KILO-1234');
+            if (rejectClipboardWrite) {
+              throw PlatformException(code: 'clipboard-unavailable');
+            }
+          }
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
     final service = LlmAccountConnectorService(
       preferences: _MemoryPreferences(),
       credentialStore: _MemoryCredentialStore(),
@@ -6764,16 +6779,421 @@ void main() {
       ),
       'Kilo OAuth account',
     );
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.tap(find.text('保存').last);
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump();
 
     expect(oauthAuthorization.kiloDeviceAuthorizationAccounts, hasLength(1));
     expect(find.text('KILO-1234'), findsOneWidget);
-    expect(find.text('https://app.kilo.ai/device-auth'), findsOneWidget);
+    expect(find.text('https://app.kilo.ai/device-auth'), findsNothing);
+    expect(find.text('Open Kilo Code in Stroom'), findsOneWidget);
+    expect(find.text('Open Kilo Code in system browser'), findsOneWidget);
+    expect(
+      find.textContaining('does not publish a code expiry'),
+      findsOneWidget,
+    );
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byTooltip('Copy code'), findsOneWidget);
+    await tester.tap(find.byTooltip('Copy code'));
+    await tester.pump();
+    expect(find.text('Verification code copied.'), findsOneWidget);
+    rejectClipboardWrite = true;
+    await tester.tap(find.byTooltip('Copy code'));
+    await tester.pump();
+    expect(find.text('Verification code copied.'), findsNothing);
+    expect(
+      find.text(
+        'Could not copy the code. Select it above and copy it manually.',
+      ),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 5));
     expect(await service.listAccounts(), isEmpty);
-    await tester.tap(find.text('取消'));
+    expect(find.text('Get a new code'), findsOneWidget);
+    final firstAuthorization = oauthAuthorization.deviceAuthorization!;
+    await tester.tap(find.text('Get a new code'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(
+      find.byKey(const ValueKey('device_authorization_copied')),
+      findsNothing,
+    );
+    expect(oauthAuthorization.kiloDeviceAuthorizationAccounts, hasLength(2));
+    expect(firstAuthorization.cancelled, isTrue);
+    expect(
+      oauthAuthorization.kiloDeviceAuthorizationAccounts.last.displayName,
+      'Kilo OAuth account',
+    );
+    expect(find.text('KILO-1235'), findsOneWidget);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(oauthAuthorization.deviceAuthorization!.cancelled, isTrue);
+  });
+
+  testWidgets('dismissing verification browser is not a load failure', (
+    tester,
+  ) async {
+    final navigatorKey = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(navigatorKey: navigatorKey, home: const SizedBox.shrink()),
+    );
+    final navigator = navigatorKey.currentState!;
+    final route = MaterialPageRoute<bool>(
+      builder: (_) => const Scaffold(body: Text('Verification page')),
+    );
+    final result = navigator.push<bool>(route);
+    await tester.pumpAndSettle();
+
+    dismissAuthorizationBrowserRoute(navigator, route);
+    await tester.pumpAndSettle();
+
+    expect(await result, isNull);
+  });
+
+  testWidgets('late system-browser failure does not affect a renewed code', (
+    tester,
+  ) async {
+    final launcherResult = Completer<bool>();
+    const launcherChannel = MethodChannel('plugins.flutter.io/url_launcher');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      launcherChannel,
+      (call) async => call.method == 'launch' ? launcherResult.future : true,
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        launcherChannel,
+        null,
+      ),
+    );
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    final oauthAuthorization = _RecordingOAuthAuthorization();
+    final gateway = _testGateway(
+      service,
+      oauthAuthorization: oauthAuthorization,
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: LlmAccountManagementPage(gateway: gateway)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await selectConnector(tester, 'kilocode');
+    tester
+        .widget<DropdownButtonFormField<String>>(authenticationField())
+        .onChanged!('oauth');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'Kilo account');
+    await tester.tap(find.text('保存').last);
+    await tester.pump();
+    await tester.pump();
+
+    await tester.tap(find.text('Open Kilo Code in system browser'));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.text('Get a new code'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('KILO-1235'), findsOneWidget);
+
+    launcherResult.complete(false);
+    await tester.pump();
+    expect(find.textContaining('Could not open'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('device_authorization_cancel')));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('expired device authorization renews and completes by polling', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    final oauthAuthorization = _RecordingOAuthAuthorization();
+    final gateway = _testGateway(
+      service,
+      oauthAuthorization: oauthAuthorization,
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: LlmAccountManagementPage(gateway: gateway)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await selectConnector(tester, 'xai-oauth');
+    await tester.enterText(find.byType(TextField).at(0), 'xAI account');
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('XAI-1231'), findsOneWidget);
+    expect(find.textContaining('user_code=XAI-1231'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('device_authorization_countdown')),
+      findsOneWidget,
+    );
+    final firstAuthorization = oauthAuthorization.deviceAuthorization!;
+    firstAuthorization.expireNow();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('This code has expired'), findsOneWidget);
+    expect(find.text('Get a new code'), findsOneWidget);
+
+    await tester.tap(find.text('Get a new code'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final nextAuthorization = oauthAuthorization.deviceAuthorization!;
+    expect(identical(firstAuthorization, nextAuthorization), isFalse);
+    expect(firstAuthorization.cancelled, isTrue);
+    expect(find.text('XAI-1232'), findsOneWidget);
+
+    nextAuthorization.complete(
+      AiGatewayAccount(
+        id: 'authorized-xai',
+        connectorType: 'xai-oauth',
+        authType: 'oauth',
+        displayName: 'xAI account',
+        status: AiGatewayAccountStatus.ready,
+      ),
+    );
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text('Connect xAI API'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('approved device code stops expiring during account setup', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    final oauthAuthorization = _RecordingOAuthAuthorization();
+    final gateway = _testGateway(
+      service,
+      oauthAuthorization: oauthAuthorization,
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: LlmAccountManagementPage(gateway: gateway)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await selectConnector(tester, 'xai-oauth');
+    await tester.enterText(find.byType(TextField).at(0), 'xAI account');
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('XAI-1231'), findsOneWidget);
+    final authorization = oauthAuthorization.deviceAuthorization!;
+    authorization.markApprovalReceived();
+    await tester.pump(const Duration(seconds: 3));
+
+    expect(find.textContaining('expired'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('device_authorization_countdown')),
+      findsNothing,
+    );
+    expect(find.textContaining('Approval received'), findsOneWidget);
+    expect(authorization.cancelled, isFalse);
+    authorization.fail();
+    await tester.pump();
+    expect(find.textContaining('authorization failed'), findsOneWidget);
+    expect(find.text('Get a new code'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(authorization.cancelled, isTrue);
+  });
+
+  testWidgets('approval preserves a dialog above the authorization flow', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    final oauthAuthorization = _RecordingOAuthAuthorization();
+    final gateway = _testGateway(
+      service,
+      oauthAuthorization: oauthAuthorization,
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: LlmAccountManagementPage(gateway: gateway)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await selectConnector(tester, 'muse-code');
+    await tester.enterText(find.byType(TextField).at(0), 'Muse account');
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('META-1234'), findsOneWidget);
+    final authorization = oauthAuthorization.deviceAuthorization!;
+    final navigator = Navigator.of(
+      tester.element(find.text('Connect Meta Muse Code')),
+    );
+    showDialog<void>(
+      context: navigator.context,
+      builder: (context) => const AlertDialog(title: Text('Unrelated dialog')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    authorization.complete(
+      AiGatewayAccount(
+        id: 'authorized-muse',
+        connectorType: 'muse-code',
+        authType: 'oauth',
+        displayName: 'Muse account',
+        status: AiGatewayAccountStatus.ready,
+      ),
+    );
+    await authorization.completed;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Unrelated dialog'), findsOneWidget);
+
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('META-1234'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Linux makes the system browser the primary device action', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    final oauthAuthorization = _RecordingOAuthAuthorization();
+    final gateway = _testGateway(
+      service,
+      oauthAuthorization: oauthAuthorization,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.linux),
+        home: LlmAccountManagementPage(gateway: gateway),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await selectConnector(tester, 'kilocode');
+    tester
+        .widget<DropdownButtonFormField<String>>(authenticationField())
+        .onChanged!('oauth');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'Linux Kilo');
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    await tester.pump();
+
+    final systemBrowser = find.byKey(
+      const ValueKey('device_authorization_open_system'),
+    );
+    expect(systemBrowser, findsOneWidget);
+    expect(tester.widget(systemBrowser), isA<FilledButton>());
+    expect(
+      find.byKey(const ValueKey('device_authorization_open_in_app')),
+      findsNothing,
+    );
+    await tester.tap(find.byKey(const ValueKey('device_authorization_cancel')));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('GitHub Enterprise uses its named device authorization guide', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    final oauthAuthorization = _RecordingOAuthAuthorization();
+    final gateway = _testGateway(
+      service,
+      oauthAuthorization: oauthAuthorization,
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: LlmAccountManagementPage(gateway: gateway)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await selectConnector(tester, 'ghe-copilot');
+    final endpointField = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.decoration?.labelText ==
+              'GitHub Enterprise instance HTTPS URL',
+    );
+    expect(endpointField, findsOneWidget);
+    await tester.enterText(endpointField, 'https://github.example.com');
+    await tester.enterText(find.byType(TextField).at(0), 'GHE account');
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    await tester.pump();
+    expect(oauthAuthorization.githubDeviceAuthorizationAccounts, hasLength(1));
+    expect(
+      oauthAuthorization.githubDeviceAuthorizationAccounts.single.connectorType,
+      'ghe-copilot',
+    );
+    expect(find.text('Connect GitHub Enterprise Copilot'), findsOneWidget);
+    expect(find.text('GITHUB-1234'), findsOneWidget);
+    expect(
+      find.textContaining('Open the GitHub Enterprise Copilot link'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const ValueKey('device_authorization_cancel')));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('closing while a device grant is delayed cancels its poll', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    final oauthAuthorization = _RecordingOAuthAuthorization();
+    final lateGrant = Completer<AiGatewayOAuthDeviceAuthorization>();
+    oauthAuthorization.delayedNextXaiAuthorization = lateGrant;
+    final gateway = _testGateway(
+      service,
+      oauthAuthorization: oauthAuthorization,
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: LlmAccountManagementPage(gateway: gateway)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await selectConnector(tester, 'xai-oauth');
+    await tester.enterText(find.byType(TextField).at(0), 'xAI draft');
+    await tester.tap(find.text('保存'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Connect xAI API'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsWidgets);
+    await tester.tap(find.byKey(const ValueKey('device_authorization_cancel')));
+    await tester.pumpAndSettle();
+
+    final authorization = oauthAuthorization.deviceAuthorization!;
+    lateGrant.complete(authorization);
+    await tester.pump();
+    expect(authorization.cancelled, isTrue);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('Meta Muse OAuth is separately addable from its API key', (
@@ -6806,7 +7226,8 @@ void main() {
     expect(find.text('ChatAdapter 暂不支持此连接器。'), findsNothing);
     await tester.enterText(find.byType(TextField).at(0), 'Muse account');
     await tester.tap(find.text('保存'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump();
 
     expect(
       oauthAuthorization.metaMuseDeviceAuthorizationAccounts,
@@ -6820,10 +7241,10 @@ void main() {
       'muse-code',
     );
     expect(find.text('META-1234'), findsOneWidget);
-    expect(find.text('https://www.meta.ai/device'), findsOneWidget);
+    expect(find.text('https://www.meta.ai/device'), findsNothing);
     expect(await service.listAccounts(), isEmpty);
 
-    await tester.tap(find.text('取消'));
+    await tester.tap(find.byKey(const ValueKey('device_authorization_cancel')));
     await tester.pumpAndSettle();
     expect(oauthAuthorization.deviceAuthorization!.cancelled, isTrue);
     expect(await service.listAccounts(), isEmpty);
@@ -6897,24 +7318,44 @@ void main() {
       MaterialApp(home: LlmAccountManagementPage(gateway: gateway)),
     );
     await tester.pumpAndSettle();
-    for (final (connectorId, displayName) in [
-      ('grok-cli', 'xAI Grok Build'),
-      ('xai-oauth', 'xAI API OAuth'),
-      ('github', 'GitHub Copilot'),
+    for (final connectorId in [
+      'grok-cli',
+      'xai-oauth',
+      'github',
+      'codebuddy-cn',
+      'codebuddy-intl',
+      'workbuddy',
     ]) {
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
       final connector = gateway.providerCatalog.findProvider(connectorId)!;
-      expect(connector.displayName, displayName);
-      expect(connector.supportedAuthTypes, {'oauth'});
+      if ({'grok-cli', 'xai-oauth', 'github'}.contains(connectorId)) {
+        final expected = switch (connectorId) {
+          'grok-cli' => 'xAI Grok Build',
+          'xai-oauth' => 'xAI API OAuth',
+          _ => 'GitHub Copilot',
+        };
+        expect(connector.displayName, expected);
+        expect(connector.supportedAuthTypes, {'oauth'});
+      } else {
+        expect(connector.displayName, isNotEmpty);
+        expect(connector.supportedAuthTypes, contains('oauth'));
+      }
       await selectConnector(tester, connectorId);
+      if (authenticationField().evaluate().isNotEmpty) {
+        tester
+            .widget<DropdownButtonFormField<String>>(authenticationField())
+            .onChanged!('oauth');
+        await tester.pumpAndSettle();
+      }
       expect(find.text('ChatAdapter 暂不支持此连接器。'), findsNothing);
       await tester.enterText(
         find.byType(TextField).at(0),
         '$connectorId account',
       );
       await tester.tap(find.text('保存'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump();
       if (connectorId == 'github') {
         expect(
           oauthAuthorization
@@ -6924,15 +7365,36 @@ void main() {
           connectorId,
         );
         expect(find.text('GITHUB-1234'), findsOneWidget);
-        expect(find.text('打开 GitHub Copilot'), findsOneWidget);
+        expect(find.textContaining('GitHub Copilot in Stroom'), findsOneWidget);
+      } else if ({
+        'codebuddy-cn',
+        'codebuddy-intl',
+        'workbuddy',
+      }.contains(connectorId)) {
+        expect(
+          oauthAuthorization
+              .tencentDeviceAuthorizationAccounts
+              .last
+              .connectorType,
+          connectorId,
+        );
+        expect(find.text('TENCENT-1234'), findsOneWidget);
+        expect(find.textContaining(' in Stroom'), findsOneWidget);
       } else {
         expect(
           oauthAuthorization.xaiDeviceAuthorizationAccounts.last.connectorType,
           connectorId,
         );
-        expect(find.text('XAI-1234'), findsOneWidget);
+        expect(
+          find.text(
+            'XAI-123${oauthAuthorization.xaiDeviceAuthorizationAccounts.length}',
+          ),
+          findsOneWidget,
+        );
       }
-      await tester.tap(find.text('取消'));
+      await tester.tap(
+        find.byKey(const ValueKey('device_authorization_cancel')),
+      );
       await tester.pumpAndSettle();
       expect(await service.listAccounts(), isEmpty);
     }
@@ -9723,6 +10185,7 @@ class _RecordingOAuthAuthorization implements AiGatewayOAuthAuthorization {
   Completer<Uri>? externalAuthorizationCallback;
   Completer<void>? externalAuthorizationCancellation;
   _PendingOAuthDeviceAuthorization? deviceAuthorization;
+  Completer<AiGatewayOAuthDeviceAuthorization>? delayedNextXaiAuthorization;
 
   @override
   Future<AiGatewayAccount> authorize(
@@ -9776,9 +10239,11 @@ class _RecordingOAuthAuthorization implements AiGatewayOAuthAuthorization {
     AiGatewayAccount account,
   ) async {
     kiloDeviceAuthorizationAccounts.add(account);
+    final attempt = kiloDeviceAuthorizationAccounts.length;
     return deviceAuthorization = _PendingOAuthDeviceAuthorization(
       verificationUri: Uri.parse('https://app.kilo.ai/device-auth'),
-      userCode: 'KILO-1234',
+      userCode: 'KILO-123${attempt + 3}',
+      expiresIn: null,
     );
   }
 
@@ -9787,10 +10252,19 @@ class _RecordingOAuthAuthorization implements AiGatewayOAuthAuthorization {
     AiGatewayAccount account,
   ) async {
     xaiDeviceAuthorizationAccounts.add(account);
-    return deviceAuthorization = _PendingOAuthDeviceAuthorization(
+    final attempt = xaiDeviceAuthorizationAccounts.length;
+    final next = _PendingOAuthDeviceAuthorization(
       verificationUri: Uri.parse('https://x.ai/activate'),
-      userCode: 'XAI-1234',
+      verificationUriComplete: Uri.parse(
+        'https://x.ai/activate?user_code=XAI-123$attempt',
+      ),
+      userCode: 'XAI-123$attempt',
+      expiresIn: const Duration(seconds: 2),
     );
+    deviceAuthorization = next;
+    final delayed = delayedNextXaiAuthorization;
+    delayedNextXaiAuthorization = null;
+    return delayed?.future ?? Future.value(next);
   }
 
   @override
@@ -9822,6 +10296,8 @@ class _RecordingOAuthAuthorization implements AiGatewayOAuthAuthorization {
     githubDeviceAuthorizationAccounts.add(account);
     return deviceAuthorization = _PendingOAuthDeviceAuthorization(
       verificationUri: Uri.parse('https://github.com/login/device'),
+      verificationUriComplete: Uri.parse('https://github.com/login/device'),
+      hasCompleteVerificationUri: true,
       userCode: 'GITHUB-1234',
     );
   }
@@ -9840,26 +10316,78 @@ class _RecordingOAuthAuthorization implements AiGatewayOAuthAuthorization {
 class _PendingOAuthDeviceAuthorization
     implements AiGatewayOAuthDeviceAuthorization {
   final Uri _verificationUri;
+  final Uri _verificationUriComplete;
+  final bool? _hasCompleteVerificationUri;
   final String _userCode;
+  DateTime? _expiresAt;
   final _completion = Completer<AiGatewayAccount>();
+  final _approvalSignalCompleter = Completer<void>();
   var cancelled = false;
+  var _approvalReceived = false;
 
-  _PendingOAuthDeviceAuthorization({Uri? verificationUri, String? userCode})
-    : _verificationUri =
-          verificationUri ?? Uri.parse('https://www.kimi.com/code/verify'),
-      _userCode = userCode ?? 'ABCD-EFGH';
+  _PendingOAuthDeviceAuthorization({
+    Uri? verificationUri,
+    Uri? verificationUriComplete,
+    bool? hasCompleteVerificationUri,
+    String? userCode,
+    Duration? expiresIn = const Duration(minutes: 5),
+  }) : _verificationUri =
+           verificationUri ?? Uri.parse('https://www.kimi.com/code/verify'),
+       _verificationUriComplete =
+           verificationUriComplete ??
+           verificationUri ??
+           Uri.parse('https://www.kimi.com/code/verify'),
+       _hasCompleteVerificationUri = hasCompleteVerificationUri,
+       _userCode = userCode ?? 'ABCD-EFGH',
+       _expiresAt = expiresIn == null ? null : DateTime.now().add(expiresIn);
 
   @override
   Uri get verificationUri => _verificationUri;
 
   @override
-  Uri get verificationUriComplete => verificationUri;
+  Uri get verificationUriComplete => _verificationUriComplete;
+
+  @override
+  bool get hasCompleteVerificationUri =>
+      _hasCompleteVerificationUri ??
+      _verificationUriComplete != _verificationUri;
 
   @override
   String get userCode => _userCode;
 
   @override
+  DateTime? get expiresAt => _expiresAt;
+
+  @override
+  bool get approvalReceived => _approvalReceived;
+
+  @override
+  Future<void> get approvalSignal => _approvalSignalCompleter.future;
+
+  @override
   Future<AiGatewayAccount> get completed => _completion.future;
+
+  void complete(AiGatewayAccount account) {
+    markApprovalReceived();
+    if (!_completion.isCompleted) _completion.complete(account);
+  }
+
+  void fail() {
+    if (!_completion.isCompleted) {
+      _completion.completeError(const AiGatewayOAuthException());
+    }
+  }
+
+  void expireNow() {
+    _expiresAt = DateTime.now().subtract(const Duration(seconds: 1));
+  }
+
+  void markApprovalReceived() {
+    _approvalReceived = true;
+    if (!_approvalSignalCompleter.isCompleted) {
+      _approvalSignalCompleter.complete();
+    }
+  }
 
   @override
   void cancel() {

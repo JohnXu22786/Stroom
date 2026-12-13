@@ -13356,6 +13356,76 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get llmAccountUiQoderPatDetails =>
       '请求通过本机 qodercli 发送，仅支持文本聊天，单次请求最多可能需要 45 秒。';
+
+  @override
+  String llmDeviceAuthorizationTitle(String provider) {
+    return 'Connect $provider';
+  }
+
+  @override
+  String llmDeviceAuthorizationCompleteLink(String provider) {
+    return 'Open the $provider link; it may fill in the code automatically.';
+  }
+
+  @override
+  String llmDeviceAuthorizationPasteCode(String provider) {
+    return 'Open $provider verification and enter this code.';
+  }
+
+  @override
+  String get llmDeviceAuthorizationCopyCode => 'Copy code';
+
+  @override
+  String get llmDeviceAuthorizationCodeCopied => 'Verification code copied.';
+
+  @override
+  String get llmDeviceAuthorizationCopyFailed =>
+      'Could not copy the code. Select it above and copy it manually.';
+
+  @override
+  String llmDeviceAuthorizationExpiresIn(String time) {
+    return 'Code expires in $time';
+  }
+
+  @override
+  String get llmDeviceAuthorizationExpiryUnavailable =>
+      'The provider does not publish a code expiry. Keep this dialog open; cancel and start again if approval stops responding.';
+
+  @override
+  String llmDeviceAuthorizationWaiting(String provider) {
+    return 'Waiting for $provider approval… Stroom checks automatically.';
+  }
+
+  @override
+  String get llmDeviceAuthorizationExpired =>
+      'This code has expired. Start a new authorization to get another code.';
+
+  @override
+  String get llmDeviceAuthorizationRetry => 'Get a new code';
+
+  @override
+  String get llmDeviceAuthorizationOpenFailed =>
+      'Could not open the verification page. Try the other browser option or copy the code.';
+
+  @override
+  String llmDeviceAuthorizationOpenInApp(String provider) {
+    return 'Open $provider in Stroom';
+  }
+
+  @override
+  String llmDeviceAuthorizationOpenSystem(String provider) {
+    return 'Open $provider in system browser';
+  }
+
+  @override
+  String llmDeviceAuthorizationFinishing(String provider) {
+    return 'Approval received. Finishing $provider setup…';
+  }
+
+  @override
+  String llmDeviceAuthorizationLinuxBrowserFailed(String provider) {
+    return 'Could not open $provider. Set a default system browser, then retry or copy the code.';
+  }
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -26681,4 +26751,72 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   @override
   String get llmAccountUiLocalCliDevinRecovery =>
       '检查下方可执行文件路径和信任状态，然后重新保存；已有账号需先勾选重新登录。';
+
+  @override
+  String llmDeviceAuthorizationTitle(String provider) {
+    return '连接 $provider';
+  }
+
+  @override
+  String llmDeviceAuthorizationCompleteLink(String provider) {
+    return '打开 $provider 验证链接；如果支持，页面会自动填入代码。';
+  }
+
+  @override
+  String llmDeviceAuthorizationPasteCode(String provider) {
+    return '打开 $provider 验证页面并输入此代码。';
+  }
+
+  @override
+  String get llmDeviceAuthorizationCopyCode => '复制代码';
+
+  @override
+  String get llmDeviceAuthorizationCodeCopied => '验证码已复制。';
+
+  @override
+  String get llmDeviceAuthorizationCopyFailed => '无法复制验证码。请选中上方代码并手动复制。';
+
+  @override
+  String llmDeviceAuthorizationExpiresIn(String time) {
+    return '代码将在 $time 后过期';
+  }
+
+  @override
+  String get llmDeviceAuthorizationExpiryUnavailable =>
+      '供应商未提供代码有效期。请保持此窗口打开；如果授权一直没有响应，可取消后重新开始。';
+
+  @override
+  String llmDeviceAuthorizationWaiting(String provider) {
+    return '正在等待 $provider 确认… Stroom 会自动检查。';
+  }
+
+  @override
+  String get llmDeviceAuthorizationExpired => '此代码已过期。请重新授权以获取新代码。';
+
+  @override
+  String get llmDeviceAuthorizationRetry => '获取新代码';
+
+  @override
+  String get llmDeviceAuthorizationOpenFailed =>
+      '无法打开验证页面。请尝试另一种浏览器，或复制代码后手动输入。';
+
+  @override
+  String llmDeviceAuthorizationOpenInApp(String provider) {
+    return '在 Stroom 中打开 $provider';
+  }
+
+  @override
+  String llmDeviceAuthorizationOpenSystem(String provider) {
+    return '在系统浏览器中打开 $provider';
+  }
+
+  @override
+  String llmDeviceAuthorizationFinishing(String provider) {
+    return '已收到授权，正在完成 $provider 账号设置…';
+  }
+
+  @override
+  String llmDeviceAuthorizationLinuxBrowserFailed(String provider) {
+    return '无法打开 $provider。请先设置默认系统浏览器，然后重试或复制验证码。';
+  }
 }

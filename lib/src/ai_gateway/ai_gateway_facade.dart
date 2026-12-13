@@ -1417,6 +1417,8 @@ class _LlmKimiCodeDeviceAuthorization
   final LlmOAuthTokenClient _tokenClient;
   final _LlmGatewayAccountManagement _accountManagement;
   final CancelToken _cancelToken = CancelToken();
+  bool _approvalReceived = false;
+  final Completer<void> _approvalCompleter = Completer<void>();
   late final Future<AiGatewayAccount> _completed;
 
   _LlmKimiCodeDeviceAuthorization({
@@ -1440,7 +1442,25 @@ class _LlmKimiCodeDeviceAuthorization
   Uri get verificationUriComplete => _deviceCode.verificationUriComplete;
 
   @override
+  bool get hasCompleteVerificationUri =>
+      _deviceCode.verificationUriComplete != _deviceCode.verificationUri;
+
+  @override
   String get userCode => _deviceCode.userCode;
+
+  @override
+  DateTime? get expiresAt => null;
+
+  @override
+  bool get approvalReceived => _approvalReceived;
+
+  @override
+  Future<void> get approvalSignal => _approvalCompleter.future;
+
+  void _markApprovalReceived() {
+    _approvalReceived = true;
+    if (!_approvalCompleter.isCompleted) _approvalCompleter.complete();
+  }
 
   @override
   Future<AiGatewayAccount> get completed => _completed;
@@ -1458,6 +1478,7 @@ class _LlmKimiCodeDeviceAuthorization
         cancelToken: _cancelToken,
       );
       if (_cancelToken.isCancelled) throw const AiGatewayOAuthException();
+      _markApprovalReceived();
       final models = _account.models.isNotEmpty
           ? _account.models
           : [
@@ -1595,6 +1616,8 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization {
   final LlmOAuthTokenClient _tokenClient;
   final _LlmGatewayAccountManagement _accountManagement;
   final CancelToken _cancelToken = CancelToken();
+  bool _approvalReceived = false;
+  final Completer<void> _approvalCompleter = Completer<void>();
   late final Future<AiGatewayAccount> _completed;
 
   _LlmKiloDeviceAuthorization({
@@ -1616,7 +1639,25 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization {
   Uri get verificationUriComplete => _deviceCode.verificationUriComplete;
 
   @override
+  bool get hasCompleteVerificationUri =>
+      _deviceCode.verificationUriComplete != _deviceCode.verificationUri;
+
+  @override
   String get userCode => _deviceCode.userCode;
+
+  @override
+  DateTime? get expiresAt => null;
+
+  @override
+  bool get approvalReceived => _approvalReceived;
+
+  @override
+  Future<void> get approvalSignal => _approvalCompleter.future;
+
+  void _markApprovalReceived() {
+    _approvalReceived = true;
+    if (!_approvalCompleter.isCompleted) _approvalCompleter.complete();
+  }
 
   @override
   Future<AiGatewayAccount> get completed => _completed;
@@ -1633,6 +1674,7 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization {
         cancelToken: _cancelToken,
       );
       if (_cancelToken.isCancelled) throw const AiGatewayOAuthException();
+      _markApprovalReceived();
       final models = _account.models.isNotEmpty
           ? _account.models
           : [
@@ -1678,6 +1720,9 @@ class _LlmMetaMuseDeviceAuthorization
   final LlmAccountConnectorService _accounts;
   final _LlmGatewayAccountManagement _accountManagement;
   final CancelToken _cancelToken = CancelToken();
+  bool _approvalReceived = false;
+  final Completer<void> _approvalCompleter = Completer<void>();
+  final DateTime _startedAt = DateTime.now();
   late final Future<AiGatewayAccount> _completed;
 
   _LlmMetaMuseDeviceAuthorization({
@@ -1703,7 +1748,25 @@ class _LlmMetaMuseDeviceAuthorization
   Uri get verificationUriComplete => _deviceCode.verificationUriComplete;
 
   @override
+  bool get hasCompleteVerificationUri =>
+      _deviceCode.verificationUriComplete != _deviceCode.verificationUri;
+
+  @override
   String get userCode => _deviceCode.userCode;
+
+  @override
+  DateTime get expiresAt => _startedAt.add(_deviceCode.expiresIn);
+
+  @override
+  bool get approvalReceived => _approvalReceived;
+
+  @override
+  Future<void> get approvalSignal => _approvalCompleter.future;
+
+  void _markApprovalReceived() {
+    _approvalReceived = true;
+    if (!_approvalCompleter.isCompleted) _approvalCompleter.complete();
+  }
 
   @override
   Future<AiGatewayAccount> get completed => _completed;
@@ -1717,10 +1780,12 @@ class _LlmMetaMuseDeviceAuthorization
     try {
       final tokenBundle = await _tokenClient.pollMetaMuseDeviceAuthorization(
         deviceCode: _deviceCode,
+        onApproval: _markApprovalReceived,
         expectedEmail: _expectedEmail,
         cancelToken: _cancelToken,
       );
       if (_cancelToken.isCancelled) throw const AiGatewayOAuthException();
+      _markApprovalReceived();
       final saved = await _accountManagement.saveAuthorizedOAuthAccount(
         AiGatewayAccount(
           id: _account.id,
@@ -1783,6 +1848,9 @@ class _LlmGithubDeviceAuthorization
   final LlmAccountConnectorService _accounts;
   final _LlmGatewayAccountManagement _accountManagement;
   final CancelToken _cancelToken = CancelToken();
+  bool _approvalReceived = false;
+  final Completer<void> _approvalCompleter = Completer<void>();
+  final DateTime _startedAt = DateTime.now();
   late final Future<AiGatewayAccount> _completed;
 
   _LlmGithubDeviceAuthorization({
@@ -1804,11 +1872,29 @@ class _LlmGithubDeviceAuthorization
   }
 
   @override
-  Uri get verificationUri => _deviceCode.authorizationUri;
+  Uri get verificationUri => _deviceCode.verificationUri;
   @override
-  Uri get verificationUriComplete => _deviceCode.authorizationUri;
+  Uri get verificationUriComplete => _deviceCode.verificationUriComplete;
+
+  @override
+  bool get hasCompleteVerificationUri => _deviceCode.hasCompleteVerificationUri;
   @override
   String get userCode => _deviceCode.userCode;
+
+  @override
+  DateTime get expiresAt => _startedAt.add(_deviceCode.expiresIn);
+
+  @override
+  bool get approvalReceived => _approvalReceived;
+
+  @override
+  Future<void> get approvalSignal => _approvalCompleter.future;
+
+  void _markApprovalReceived() {
+    _approvalReceived = true;
+    if (!_approvalCompleter.isCompleted) _approvalCompleter.complete();
+  }
+
   @override
   Future<AiGatewayAccount> get completed => _completed;
   @override
@@ -1821,6 +1907,7 @@ class _LlmGithubDeviceAuthorization
       final bundle = await _tokenClient.pollGithubDeviceAuthorization(
         connectorType: _account.connectorType,
         deviceCode: _deviceCode,
+        onApproval: _markApprovalReceived,
         enterpriseUrl: _account.endpointConfig['gheUrl'] as String?,
         clientId: _account.endpointConfig['copilotClientId'] as String?,
         cancelToken: _cancelToken,
@@ -1830,6 +1917,7 @@ class _LlmGithubDeviceAuthorization
               _expectedUserId != bundle['github_user_id']?.toString()) {
         throw const AiGatewayOAuthException();
       }
+      _markApprovalReceived();
       bundle['copilot_machine_id'] = _machineId ?? const Uuid().v4();
       var models = <AiGatewayUpstreamModel>[];
       final temporaryId = '${_account.id}:discovery:${const Uuid().v4()}';
@@ -1855,7 +1943,8 @@ class _LlmGithubDeviceAuthorization
       } finally {
         await _accountManagement.deleteAccount(temporaryId);
       }
-      return _accountManagement.saveAuthorizedOAuthAccount(
+      if (_cancelToken.isCancelled) throw const AiGatewayOAuthException();
+      return await _accountManagement.saveAuthorizedOAuthAccount(
         AiGatewayAccount(
           id: _account.id,
           connectorType: _account.connectorType,
@@ -1887,6 +1976,8 @@ class _LlmTencentDeviceAuthorization
   final LlmAccountConnectorService _accounts;
   final _LlmGatewayAccountManagement _accountManagement;
   final CancelToken _cancelToken = CancelToken();
+  bool _approvalReceived = false;
+  final Completer<void> _approvalCompleter = Completer<void>();
   late final Future<AiGatewayAccount> _completed;
 
   _LlmTencentDeviceAuthorization({
@@ -1907,8 +1998,27 @@ class _LlmTencentDeviceAuthorization
   Uri get verificationUri => _deviceCode.verificationUri;
   @override
   Uri get verificationUriComplete => _deviceCode.verificationUriComplete;
+
+  @override
+  bool get hasCompleteVerificationUri =>
+      _deviceCode.verificationUriComplete != _deviceCode.verificationUri;
   @override
   String get userCode => _deviceCode.userCode;
+
+  @override
+  DateTime? get expiresAt => null;
+
+  @override
+  bool get approvalReceived => _approvalReceived;
+
+  @override
+  Future<void> get approvalSignal => _approvalCompleter.future;
+
+  void _markApprovalReceived() {
+    _approvalReceived = true;
+    if (!_approvalCompleter.isCompleted) _approvalCompleter.complete();
+  }
+
   @override
   Future<AiGatewayAccount> get completed => _completed;
   @override
@@ -1924,6 +2034,7 @@ class _LlmTencentDeviceAuthorization
         cancelToken: _cancelToken,
       );
       if (_cancelToken.isCancelled) throw const AiGatewayOAuthException();
+      _markApprovalReceived();
       var models = _account.models;
       if (_account.connectorType == 'workbuddy') {
         final temporaryId = '${_account.id}:discovery:${const Uuid().v4()}';
@@ -1980,6 +2091,7 @@ class _LlmTencentDeviceAuthorization
             ),
         ];
       }
+      if (_cancelToken.isCancelled) throw const AiGatewayOAuthException();
       final saved = await _accountManagement.saveAuthorizedOAuthAccount(
         AiGatewayAccount(
           id: _account.id,
@@ -2049,6 +2161,9 @@ class _LlmXaiDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization {
   final LlmAccountConnectorService _accounts;
   final _LlmGatewayAccountManagement _accountManagement;
   final CancelToken _cancelToken = CancelToken();
+  bool _approvalReceived = false;
+  final Completer<void> _approvalCompleter = Completer<void>();
+  final DateTime _startedAt = DateTime.now();
   late final Future<AiGatewayAccount> _completed;
 
   _LlmXaiDeviceAuthorization({
@@ -2074,7 +2189,25 @@ class _LlmXaiDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization {
   Uri get verificationUriComplete => _deviceCode.verificationUriComplete;
 
   @override
+  bool get hasCompleteVerificationUri =>
+      _deviceCode.verificationUriComplete != _deviceCode.verificationUri;
+
+  @override
   String get userCode => _deviceCode.userCode;
+
+  @override
+  DateTime get expiresAt => _startedAt.add(_deviceCode.expiresIn);
+
+  @override
+  bool get approvalReceived => _approvalReceived;
+
+  @override
+  Future<void> get approvalSignal => _approvalCompleter.future;
+
+  void _markApprovalReceived() {
+    _approvalReceived = true;
+    if (!_approvalCompleter.isCompleted) _approvalCompleter.complete();
+  }
 
   @override
   Future<AiGatewayAccount> get completed => _completed;
@@ -2088,10 +2221,12 @@ class _LlmXaiDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization {
     try {
       final tokenBundle = await _tokenClient.pollXaiDeviceAuthorization(
         deviceCode: _deviceCode,
+        onApproval: _markApprovalReceived,
         expectedSubject: _expectedSubject,
         cancelToken: _cancelToken,
       );
       if (_cancelToken.isCancelled) throw const AiGatewayOAuthException();
+      _markApprovalReceived();
       var saved = await _accountManagement.saveAuthorizedOAuthAccount(
         AiGatewayAccount(
           id: _account.id,

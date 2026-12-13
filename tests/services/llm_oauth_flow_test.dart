@@ -113,6 +113,7 @@ void main() {
     'GitHub Copilot uses the source-backed public device OAuth flow',
     () async {
       final requests = <RequestOptions>[];
+      var approvalNotified = false;
       final dio = Dio()
         ..httpClientAdapter = _OAuthAdapter((request) async {
           requests.add(request);
@@ -143,6 +144,7 @@ void main() {
             );
           }
           if (request.uri.path == '/copilot_internal/v2/token') {
+            expect(approvalNotified, isTrue);
             return ResponseBody.fromString(
               jsonEncode({
                 'token': 'copilot-session',
@@ -163,12 +165,21 @@ void main() {
       );
       expect(code.userCode, 'ABCD-EFGH');
       expect(code.deviceCode, 'private-device-code');
+      expect(
+        code.verificationUri.toString(),
+        'https://github.com/login/device',
+      );
+      expect(
+        code.verificationUriComplete.toString(),
+        'https://github.com/login/device?user_code=ABCD-EFGH',
+      );
       expect(code.expiresIn, const Duration(minutes: 10));
       expect(code.interval, const Duration(seconds: 5));
 
       final credentials = await client.pollGithubDeviceAuthorization(
         connectorType: 'github',
         deviceCode: code,
+        onApproval: () => approvalNotified = true,
       );
       expect(credentials['access_token'], 'github-access');
       expect(credentials['refresh_token'], 'github-refresh');
@@ -193,6 +204,28 @@ void main() {
       expect(code.toString(), isNot(contains('private-device-code')));
     },
   );
+
+  test('GitHub preserves complete-only verification URI metadata', () async {
+    final completeUri = 'https://github.com/login/device?user_code=ABCD-EFGH';
+    final dio = Dio()
+      ..httpClientAdapter = _OAuthAdapter(
+        (_) async => ResponseBody.fromString(
+          jsonEncode({
+            'device_code': 'private-device-code',
+            'user_code': 'ABCD-EFGH',
+            'verification_uri_complete': completeUri,
+            'expires_in': 600,
+          }),
+          200,
+        ),
+      );
+
+    final code = await LlmOAuthTokenClient(dio: dio)
+        .startGithubDeviceAuthorization(connectorType: 'github');
+
+    expect(code.hasCompleteVerificationUri, isTrue);
+    expect(code.verificationUriComplete.toString(), completeUri);
+  });
 
   test(
     'GitHub Enterprise device OAuth stays on the configured HTTPS host',
@@ -1135,6 +1168,7 @@ void main() {
           'is_subs_active': 'true',
         },
       ]) {
+        var approvalNotified = false;
         final dio = Dio()
           ..httpClientAdapter = _OAuthAdapter((request) async {
             final response = switch (request.uri.path) {
@@ -1160,9 +1194,13 @@ void main() {
         final deviceCode = await client.startMetaMuseDeviceAuthorization();
 
         await expectLater(
-          client.pollMetaMuseDeviceAuthorization(deviceCode: deviceCode),
+          client.pollMetaMuseDeviceAuthorization(
+            deviceCode: deviceCode,
+            onApproval: () => approvalNotified = true,
+          ),
           throwsA(isA<LlmOAuthFlowException>()),
         );
+        expect(approvalNotified, isTrue);
       }
     },
   );
@@ -1171,6 +1209,7 @@ void main() {
     'xAI device authorization stays separate across its two API modes',
     () async {
       final requests = <RequestOptions>[];
+      var approvalNotified = false;
       final generatedKey = JsonWebKey.generate('ES256');
       final privateKey = JsonWebKey.fromCryptoKeys(
         publicKey: generatedKey.cryptoKeyPair.publicKey,
@@ -1224,6 +1263,7 @@ void main() {
             );
           }
           if (request.uri.path == '/.well-known/jwks.json') {
+            expect(approvalNotified, isTrue);
             return ResponseBody.fromString(
               jsonEncode({
                 'keys': [publicKey.toJson()],
@@ -1274,7 +1314,11 @@ void main() {
       final apiCode = await client.startXaiDeviceAuthorization(
         connectorType: 'xai-oauth',
       );
-      final token = await client.pollXaiDeviceAuthorization(deviceCode: code);
+      final token = await client.pollXaiDeviceAuthorization(
+        deviceCode: code,
+        onApproval: () => approvalNotified = true,
+      );
+      expect(approvalNotified, isTrue);
 
       expect(
         requests.map((request) => request.uri.host),

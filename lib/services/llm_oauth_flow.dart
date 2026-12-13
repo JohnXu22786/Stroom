@@ -275,17 +275,23 @@ class LlmKimiDeviceCode {
 class LlmGithubDeviceCode {
   final String _deviceCode;
   final String connectorType;
-  final Uri authorizationUri;
+  final Uri verificationUri;
+  final Uri verificationUriComplete;
+  final bool hasCompleteVerificationUri;
   final String userCode;
   final Duration expiresIn;
   final Duration interval;
+
+  Uri get authorizationUri => verificationUriComplete;
 
   String get deviceCode => _deviceCode;
 
   const LlmGithubDeviceCode._({
     required String deviceCode,
     required this.connectorType,
-    required this.authorizationUri,
+    required this.verificationUri,
+    required this.verificationUriComplete,
+    required this.hasCompleteVerificationUri,
     required this.userCode,
     required this.expiresIn,
     required this.interval,
@@ -294,15 +300,21 @@ class LlmGithubDeviceCode {
   factory LlmGithubDeviceCode.fromOAuthResponse({
     required String deviceCode,
     required String connectorType,
-    required Uri authorizationUri,
+    required Uri verificationUri,
+    Uri? verificationUriComplete,
+    bool? hasCompleteVerificationUri,
     required String userCode,
     required Duration expiresIn,
     required Duration interval,
   }) {
+    final complete = verificationUriComplete ?? verificationUri;
     if (deviceCode.trim().isEmpty ||
         userCode.trim().isEmpty ||
         !{'github', 'ghe-copilot'}.contains(connectorType) ||
-        authorizationUri.scheme != 'https' ||
+        verificationUri.scheme != 'https' ||
+        verificationUri.userInfo.isNotEmpty ||
+        complete.scheme != 'https' ||
+        complete.userInfo.isNotEmpty ||
         expiresIn <= Duration.zero ||
         interval.isNegative) {
       throw const LlmOAuthFlowException();
@@ -310,7 +322,10 @@ class LlmGithubDeviceCode {
     return LlmGithubDeviceCode._(
       deviceCode: deviceCode,
       connectorType: connectorType,
-      authorizationUri: authorizationUri,
+      verificationUri: verificationUri,
+      verificationUriComplete: complete,
+      hasCompleteVerificationUri:
+          hasCompleteVerificationUri ?? verificationUriComplete != null,
       userCode: userCode,
       expiresIn: expiresIn,
       interval: interval,

@@ -592,7 +592,19 @@ abstract interface class AiGatewayOAuthAuthorization {
 abstract interface class AiGatewayOAuthDeviceAuthorization {
   Uri get verificationUri;
   Uri get verificationUriComplete;
+  bool get hasCompleteVerificationUri;
   String get userCode;
+
+  /// The provider's advertised device-code expiry, if it publishes one.
+  DateTime? get expiresAt;
+
+  /// True after the provider accepted the code and token polling succeeded.
+  /// The code expiry no longer applies while Stroom finishes account setup.
+  bool get approvalReceived;
+
+  /// Completes as soon as provider approval is observed, including before
+  /// gateway-side follow-up requests finish.
+  Future<void> get approvalSignal;
   Future<AiGatewayAccount> get completed;
   void cancel();
 }
