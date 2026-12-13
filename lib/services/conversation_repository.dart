@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+
 import '../models/stroom_conversation.dart';
 import 'conversation_repository_factory_stub.dart'
     if (dart.library.io) 'conversation_repository_factory_io.dart'
@@ -61,15 +62,14 @@ class ConversationSummary {
   factory ConversationSummary.fromConversation(
     StroomConversation conversation, {
     required int messageCount,
-  }) =>
-      ConversationSummary(
-        id: conversation.id,
-        title: conversation.title,
-        createdAt: conversation.createdAt,
-        updatedAt: conversation.updatedAt,
-        messageCount: messageCount,
-        extraFields: conversation.extraFields,
-      );
+  }) => ConversationSummary(
+    id: conversation.id,
+    title: conversation.title,
+    createdAt: conversation.createdAt,
+    updatedAt: conversation.updatedAt,
+    messageCount: messageCount,
+    extraFields: conversation.extraFields,
+  );
 }
 
 /// One conversation's changed rows in a repository-wide atomic snapshot.
@@ -209,10 +209,28 @@ Map<String, dynamic>? conversationMediaReferenceForPart(
   final attachment = part.data['attachment'];
   if (attachment is Map) {
     final reference = Map<String, dynamic>.from(attachment);
-    for (final field in const ['reference', 'storagePath', 'thumbnailPath']) {
-      final siblingPath = part.data[field];
-      if (siblingPath is String && siblingPath.isNotEmpty) {
-        reference.putIfAbsent(field, () => siblingPath);
+    for (final field in const [
+      'reference',
+      'storagePath',
+      'thumbnailPath',
+      'hash',
+      'sha256',
+      'size',
+      'fileSize',
+      'thumbnailHash',
+      'thumbnailSha256',
+      'thumbnailSize',
+      'mimeType',
+      'fileName',
+    ]) {
+      final siblingValue = part.data[field];
+      if (siblingValue != null &&
+          (field == 'reference' ||
+                  field == 'storagePath' ||
+                  field == 'thumbnailPath'
+              ? siblingValue is String && siblingValue.isNotEmpty
+              : true)) {
+        if (reference[field] == null) reference[field] = siblingValue;
       }
     }
     return reference;
@@ -265,6 +283,68 @@ Iterable<Map<String, dynamic>> conversationMessageMediaReferences(
               attachment['reference'] is String ||
               attachment['thumbnailPath'] is String)) {
         yield* unique([Map<String, dynamic>.from(attachment)]);
+      }
+    }
+  }
+  if (record is Map) {
+    for (final field in const ['blocks', 'contentParts', 'orderedParts']) {
+      final rawParts = record[field];
+      if (rawParts is! List) continue;
+      for (final rawPart in rawParts) {
+        if (rawPart is! Map) continue;
+        final data = rawPart['data'];
+        final isMedia = const {
+          'image',
+          'audio',
+          'video',
+          'file',
+        }.contains(rawPart['type']);
+        final hasAttachmentWrapper =
+            rawPart['attachment'] is Map ||
+            (data is Map && data['attachment'] is Map);
+        if (!isMedia && !hasAttachmentWrapper) continue;
+        final effective = <String, dynamic>{
+          if (data is Map) ...Map<String, dynamic>.from(data),
+        };
+        final wrapper = Map<String, dynamic>.from(rawPart)..remove('data');
+        for (final field in wrapper.entries) {
+          if (field.value != null || effective[field.key] == null) {
+            effective[field.key] = field.value;
+          }
+        }
+        if (effective['attachment'] is Map) {
+          final reference = Map<String, dynamic>.from(
+            effective['attachment'] as Map,
+          );
+          for (final key in const [
+            'reference',
+            'storagePath',
+            'thumbnailPath',
+            'hash',
+            'sha256',
+            'size',
+            'fileSize',
+            'thumbnailHash',
+            'thumbnailSha256',
+            'thumbnailSize',
+            'mimeType',
+            'fileName',
+          ]) {
+            if (effective.containsKey(key)) {
+              if (reference[key] == null && effective[key] != null) {
+                reference[key] = effective[key];
+              }
+            }
+          }
+          yield* unique([reference]);
+        } else if (isMedia &&
+            [
+              'reference',
+              'storagePath',
+              'thumbnailPath',
+            ].any((key) => effective[key] is String)) {
+          yield* unique([effective]);
+        }
       }
     }
   }
