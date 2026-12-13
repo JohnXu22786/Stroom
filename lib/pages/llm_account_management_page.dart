@@ -8,6 +8,9 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:googleapis_auth/googleapis_auth.dart'
+    show ServiceAccountCredentials;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,6 +22,7 @@ import '../services/llm_connector_model_catalog.dart';
 import '../services/cloudflare_workers_ai_connector.dart';
 import '../services/llm_provider_preset_catalog.dart';
 import '../services/amazon_q_connector.dart';
+import '../services/aws_sigv4.dart';
 import '../services/azure_openai_endpoint.dart';
 import '../services/devin_cli_acp.dart';
 import '../services/api_protocol_config.dart';
@@ -66,6 +70,13 @@ bool _localCliRouteUnavailable(
     (_localCliConnectorIds.contains(connectorId) ||
         (connectorId == 'qoder' && authType == 'pat')) &&
     !localCliRouteAvailable(isWeb: isWeb, platform: platform);
+
+Uri? _officialApiKeyUri(String connectorId) => switch (connectorId) {
+  'openai-api' => Uri.parse('https://platform.openai.com/api-keys'),
+  'claude' => Uri.parse('https://console.anthropic.com/settings/keys'),
+  'deepseek' => Uri.parse('https://platform.deepseek.com/api_keys'),
+  _ => null,
+};
 
 String? _localCliAlternative(String connectorId) => switch (connectorId) {
   'codex-app-server' => 'codex|oauth',
@@ -4771,10 +4782,15 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   String _commandCodeModelProtocol = '';
   late AiGatewayAccountStatus _status;
   var _draftChanged = false;
+  var _credentialInputGeneration = 0;
   String? _validatedTraeCallbackCredential;
   var _reconnectCli = false;
   var _trustDevinCliExecutable = false;
   String? _error;
+  String? _credentialInputError;
+  String? _amazonQRegionError;
+  String? _autoImportedProjectId;
+  String? _persistedAutoImportedProjectId;
   List<AiGatewayUpstreamModel> _discoveredModels = const [];
 
   bool get _isAzureConnector =>
@@ -4857,9 +4873,15 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
               : ''),
     );
     final projectId = account?.endpointConfig['projectId'];
+    final projectIdWasImported =
+        account?.endpointConfig['projectIdAutoImported'] == true;
     _projectId = TextEditingController(
       text: projectId is String ? projectId : '',
     );
+    if (projectIdWasImported && projectId is String) {
+      _autoImportedProjectId = projectId;
+      _persistedAutoImportedProjectId = projectId;
+    }
     final cloudflareAccountId = account?.endpointConfig['cloudflareAccountId'];
     _cloudflareAccountId = TextEditingController(
       text: cloudflareAccountId is String ? cloudflareAccountId : '',
@@ -5060,9 +5082,13 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       _generatedPresetFallbackModelIds,
     );
     final authTypeChanged = preset != null && _authType != preset.authType;
+    if (_providerPresetId != preset?.id || authTypeChanged) {
+      _credentialInputGeneration++;
+    }
     setState(() {
       if (_providerPresetId != preset?.id || authTypeChanged) {
         _credential.clear();
+        _credentialInputError = null;
       }
       _providerPresetId = preset?.id;
       _draftChanged = true;
@@ -5242,7 +5268,13 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
             widget.account?.authType != value)) {
       return;
     }
-    if (value != _authType) _credential.clear();
+    if (value != _authType) {
+      _credentialInputGeneration++;
+      _credentialInputError = null;
+      _clearAutoImportedProjectId();
+      _credential.clear();
+      _error = null;
+    }
     _authType = value;
     if (value == 'none' ||
         value == 'relay' ||
@@ -5255,6 +5287,185 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           : kPinnedKiloCodeModels.join('\n');
     }
   }
+
+  bool get _usesJsonCredential =>
+      (_connectorType == 'bedrock' && _authType == 'aws_credentials') ||
+      (_connectorType == 'amazon-q' && _authType == 'oauth') ||
+      ({'vertex', 'vertex-partner'}.contains(_connectorType) &&
+          _authType == 'service_account');
+
+  void _validateJsonCredential(String contents) {
+    final decoded = jsonDecode(contents);
+    if (decoded is! Map) throw const FormatException();
+    try {
+      if (_connectorType == 'bedrock' && _authType == 'aws_credentials') {
+        AwsSigV4Credentials.fromJson(Map<String, dynamic>.from(decoded));
+      } else if (_connectorType == 'amazon-q' && _authType == 'oauth') {
+        AmazonQConnector.parseCredentialImport(contents);
+      } else if ({'vertex', 'vertex-partner'}.contains(_connectorType) &&
+          _authType == 'service_account') {
+        final serviceAccount = decoded['service_account'] is Map
+            ? decoded['service_account']
+            : decoded;
+        ServiceAccountCredentials.fromJson(serviceAccount);
+      } else {
+        throw const FormatException();
+      }
+    } catch (_) {
+      throw const FormatException();
+    }
+  }
+
+  void _updateImportedVertexProjectId(String contents) {
+    if (!{'vertex', 'vertex-partner'}.contains(_connectorType) ||
+        _authType != 'service_account') {
+      return;
+    }
+    final decoded = jsonDecode(contents) as Map;
+    final serviceAccount = decoded['service_account'] is Map
+        ? decoded['service_account'] as Map
+        : decoded;
+    final rawProjectId = serviceAccount['project_id'] ?? decoded['project_id'];
+    final importedProjectId = rawProjectId is String &&
+            rawProjectId.trim().isNotEmpty
+        ? rawProjectId.trim()
+        : null;
+    final currentProjectId = _projectId.text.trim();
+    if (currentProjectId.isEmpty ||
+        (_autoImportedProjectId != null &&
+            currentProjectId == _autoImportedProjectId)) {
+      _projectId.text = importedProjectId ?? '';
+      _autoImportedProjectId = importedProjectId;
+    }
+  }
+
+  void _syncImportedVertexProjectId(String contents) {
+    if (!{'vertex', 'vertex-partner'}.contains(_connectorType) ||
+        _authType != 'service_account') {
+      return;
+    }
+    try {
+      _validateJsonCredential(contents);
+      _updateImportedVertexProjectId(contents);
+    } on FormatException {
+      // Wait until the edited JSON is complete before updating its project ID.
+    }
+  }
+
+  void _clearImportedVertexCredential() {
+    if (_autoImportedProjectId == null ||
+        _projectId.text.trim() != _autoImportedProjectId) {
+      return;
+    }
+    _projectId.text = _persistedAutoImportedProjectId ?? '';
+    _autoImportedProjectId = _persistedAutoImportedProjectId;
+  }
+
+  void _clearAutoImportedProjectId() {
+    if (_autoImportedProjectId != null &&
+        _projectId.text.trim() == _autoImportedProjectId) {
+      _projectId.clear();
+    }
+    _autoImportedProjectId = null;
+  }
+
+  Future<void> _pasteCredential() async {
+    final generation = ++_credentialInputGeneration;
+    ClipboardData? value;
+    try {
+      value = await Clipboard.getData(Clipboard.kTextPlain);
+    } catch (_) {
+      if (!mounted || generation != _credentialInputGeneration) return;
+      setState(
+        () => _credentialInputError =
+            AppLocalizations.of(context)?.llmAccountGuideClipboardFailed ??
+            'Could not read the clipboard. Copy the credential again and try Paste.',
+      );
+      return;
+    }
+    final text = value?.text;
+    if (!mounted ||
+        generation != _credentialInputGeneration ||
+        text == null ||
+        text.isEmpty) {
+      return;
+    }
+    if (_usesJsonCredential) {
+      try {
+        _validateJsonCredential(text);
+      } on FormatException {
+        setState(() => _credentialInputError = AppLocalizations.of(context)?.llmAccountGuideInvalidJson ??
+            'The selected content is not valid credential JSON for this authentication method.');
+        return;
+      }
+    }
+    setState(() {
+      if (_usesJsonCredential) _updateImportedVertexProjectId(text);
+      _credential.text = text;
+      _error = null;
+      _credentialInputError = null;
+      _draftChanged = true;
+    });
+  }
+
+  Future<void> _pickCredentialJson() async {
+    if (!_usesJsonCredential) return;
+    final generation = ++_credentialInputGeneration;
+    try {
+      final file = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: const ['json'],
+      );
+      if (!mounted ||
+          generation != _credentialInputGeneration ||
+          !_usesJsonCredential ||
+          file == null) {
+        return;
+      }
+      final contents = utf8.decode(await file.readAsBytes());
+      if (!mounted ||
+          generation != _credentialInputGeneration ||
+          !_usesJsonCredential) {
+        return;
+      }
+      _validateJsonCredential(contents);
+      setState(() {
+        _updateImportedVertexProjectId(contents);
+        _credential.text = contents;
+        _error = null;
+        _credentialInputError = null;
+        _draftChanged = true;
+      });
+    } on FormatException {
+      if (!mounted || generation != _credentialInputGeneration) return;
+      setState(() => _credentialInputError = AppLocalizations.of(context)?.llmAccountGuideInvalidJson ??
+          'The selected file is not valid credential JSON for this authentication method.');
+    } catch (_) {
+      if (!mounted || generation != _credentialInputGeneration) return;
+      setState(() => _credentialInputError = AppLocalizations.of(context)?.llmAccountGuideJsonImportFailed ??
+          'Could not read that JSON file. Choose another file or paste the JSON.');
+    }
+  }
+
+  Future<void> _openOfficialApiKeyPage() async {
+    final uri = _officialApiKeyUri(_connectorType);
+    if (uri == null) return;
+    var opened = false;
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      // The provider's browser may be unavailable on this device.
+    }
+    if (!opened && mounted) {
+      setState(() => _error = AppLocalizations.of(context)?.llmAccountGuideOpenLinkFailed ??
+          'Could not open the provider console. Try opening its official address in a browser.');
+    }
+  }
+
+  String _amazonQRegionErrorMessage() =>
+      Localizations.localeOf(context).languageCode == 'zh'
+      ? 'Amazon Q 仅支持 us-east-1 或 eu-central-1。'
+      : 'Amazon Q supports only us-east-1 or eu-central-1.';
 
   @override
   void dispose() {
@@ -5449,12 +5660,16 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       _draftChanged = true;
       final previousConnectorType = _connectorType;
       final connectorChanged = previousConnectorType != connectorId;
+      if (connectorChanged) _credentialInputGeneration++;
       _connectorType = connectorId;
       if (selectedAuthType != null) {
         _applyAuthTypeSelection(selectedAuthType);
       }
       if (connectorChanged) {
         _credential.clear();
+        _credentialInputError = null;
+        _amazonQRegionError = null;
+        _clearAutoImportedProjectId();
         _models.clear();
         _generatedPresetFallbackLines.clear();
         _generatedPresetFallbackModelIds.clear();
@@ -5657,6 +5872,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           : authTypes.first;
     }
     final authLimitation = connector.authTypeLimitations[_authType];
+    final legacyAistudioRelay =
+        _connectorType == 'aistudio' && _authType == 'relay';
     final currentRouteUnavailable = _localCliRouteUnavailable(
       _connectorType,
       _authType,
@@ -5695,6 +5912,21 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
               'Confirm the official CLI is installed and signed in, then retry the check or save the account.';
     final commandCodeModels = _commandCodeModels;
     final commandCodeProtocols = _commandCodeProtocolsForSelectedModel();
+    final modelsReadOnly =
+        const {
+          'cloudflare-ai',
+          'codex-app-server',
+          'devin-cli-agentic',
+          'kimi-coding',
+          'kilocode',
+          'grok-cli',
+          'xai-oauth',
+          'muse-code',
+          'command-code',
+          'cline',
+          'clinepass',
+          'trae',
+        }.contains(_connectorType);
     final selectedCommandCodeProtocol =
         commandCodeProtocols.contains(_commandCodeModelProtocol)
         ? _commandCodeModelProtocol
@@ -5961,6 +6193,71 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     ),
                   ),
                 ),
+              if (authLimitation == null &&
+                  !legacyAistudioRelay &&
+                  !currentRouteUnavailable &&
+                  !_localCliConnectorIds.contains(_connectorType) &&
+                  !(_connectorType == 'qoder' && _authType == 'pat')) ...[
+                const SizedBox(height: 8),
+                _AccountGuideStep(
+                  number: 1,
+                  title: l10n?.llmAccountGuidePrepare ?? '1. Prepare',
+                  body: _connectorType == 'ollama' && _authType == 'none'
+                      ? l10n?.llmAccountGuideOllamaLocal ??
+                            'For same-device Ollama use http://localhost:11434. On a phone, localhost means the phone; use the reachable host address and allow LAN access.'
+                      : _usesJsonCredential
+                      ? _connectorType == 'bedrock'
+                            ? l10n?.llmAccountGuideBedrockJson ??
+                                  'Create JSON with AccessKeyId and SecretAccessKey from AWS IAM security credentials; include SessionToken for temporary keys.'
+                            : _connectorType == 'amazon-q'
+                            ? l10n?.llmAccountGuideAmazonQJson ??
+                                  'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.'
+                            : l10n?.llmAccountGuideJson ??
+                                  'Download the matching service-account JSON from your provider’s cloud console.'
+                      : _connectorType == 'openai-compatibility' &&
+                            _authType == 'none'
+                      ? l10n?.llmAccountGuideCustomNoAuth ??
+                            'Enter the service base URL in the Endpoint field below. Leave authentication empty only when that endpoint allows unauthenticated requests.'
+                      : _connectorType == 'kilocode' && _authType == 'none'
+                      ? l10n?.llmAccountGuideAnonymous ??
+                            'This mode needs no credential; only confirmed free models are available.'
+                      : _authType == 'none'
+                      ? l10n?.llmAccountGuideNoCredential ??
+                            'This authentication mode needs no credential. Confirm that the provider allows access without one.'
+                      : _authType == 'oauth'
+                      ? l10n?.llmAccountGuideOAuth ??
+                            'For a new account, save to start provider authorization and follow the sign-in prompt. Existing authorization is reused; repeat it only if it expires or its configuration changes.'
+                      : _authType == 'aws_credential_chain'
+                      ? l10n?.llmAccountGuideAwsChain ??
+                            'Configure the host AWS profile or instance role with Bedrock invoke permission; Stroom reads the default credential chain.'
+                      : _connectorType == 'openai-compatibility' &&
+                            _providerPresetId == null
+                      ? l10n?.llmAccountGuideCustomCredential ??
+                            'Get the API key from the operator of the service at the configured endpoint.'
+                      : l10n?.llmAccountGuideGetCredential(
+                              _connectorType == 'openai-compatibility'
+                                  ? findLlmOpenAiProviderPreset(
+                                          _providerPresetId,
+                                        )?.displayName ??
+                                        connector.displayName
+                                  : connector.displayName,
+                              _connectorAuthLabel(_authType, l10n: l10n),
+                            ) ??
+                            'Get the required credential for ${connector.displayName} from its official account console.',
+                  action: _authType == 'api_key' &&
+                          _officialApiKeyUri(_connectorType) != null
+                      ? OutlinedButton.icon(
+                          onPressed: _openOfficialApiKeyPage,
+                          icon: const Icon(Icons.open_in_new),
+                          label: Text(
+                            l10n?.llmAccountGuideOpenConsole ??
+                                'Open official key console',
+                          ),
+                        )
+                      : null,
+                ),
+                const SizedBox(height: 8),
+              ],
               if (_connectorType == 'cloudflare-ai') ...[
                 const SizedBox(height: 8),
                 TextField(
@@ -5974,7 +6271,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         AppLocalizations.of(context)?.llmAccountUiFindThe ??
                         '在 Cloudflare Dashboard 右侧找到 Account ID。',
                   ),
-                  onChanged: (_) => setState(() => _draftChanged = true),
+                  onChanged: (_) => setState(() {
+                    if (_projectId.text.trim() != _autoImportedProjectId) {
+                      _autoImportedProjectId = null;
+                    }
+                    _draftChanged = true;
+                  }),
                 ),
               ],
               if (_connectorType == 'kilocode')
@@ -6354,6 +6656,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     hintText: _isAzureConnector
                         ? 'https://resource.openai.azure.com'
                         : switch (_connectorType) {
+                            'ollama' => 'http://localhost:11434',
                             'aihorde' => 'https://oai.aihorde.net/v1',
                             'uncloseai' => 'https://hermes.ai.unturf.com/v1',
                             'opencode-go' => 'https://opencode.ai/zen/go/v1',
@@ -6398,6 +6701,25 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                           },
                   ),
                   onChanged: (_) => setState(() => _draftChanged = true),
+                ),
+              if (_connectorType == 'openai-compatibility' &&
+                  _providerPresetId == null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    l10n?.llmAccountGuideBaseUrl ??
+                        'Enter the API base URL, for example https://api.example.com/v1. Do not add a chat/completions path; Stroom adds the selected protocol path.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              if (_connectorType == 'ollama' && _authType == 'api_key')
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    l10n?.llmAccountGuideOllamaLocal ??
+                        'For same-device Ollama use http://localhost:11434. On a phone, localhost means the phone; use the reachable host address and allow LAN access.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ),
               if (_isAzureConnector) ...[
                 const SizedBox(height: 8),
@@ -6444,8 +6766,25 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         AppLocalizations.of(context)?.llmAccountUiAmazonQ ??
                         'Amazon Q Developer 区域',
                     hintText: 'us-east-1',
+                    error: _amazonQRegionError == null
+                        ? null
+                        : Text(
+                            _amazonQRegionError!,
+                            softWrap: true,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
                   ),
-                  onChanged: (_) => setState(() => _draftChanged = true),
+                  onChanged: (value) => setState(() {
+                    _draftChanged = true;
+                    _amazonQRegionError = const {
+                      'us-east-1',
+                      'eu-central-1',
+                    }.contains(value.trim().toLowerCase())
+                        ? null
+                        : _amazonQRegionErrorMessage();
+                  }),
                 ),
               ],
               if (_connectorType == 'bedrock' ||
@@ -6491,7 +6830,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         ? '伙伴模型需要项目 ID；服务账号可从 JSON 的 project_id 自动读取。'
                         : '可留空以使用服务账号 JSON 中的 project_id。',
                   ),
-                  onChanged: (_) => setState(() => _draftChanged = true),
+                  onChanged: (_) => setState(() {
+                    if (_projectId.text.trim() != _autoImportedProjectId) {
+                      _autoImportedProjectId = null;
+                    }
+                    _draftChanged = true;
+                  }),
                 ),
               ],
               if (!(_authType == 'oauth' &&
@@ -6581,7 +6925,72 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                                   ?.llmAccountUiLeaveBlankTo ??
                               '留空以保留当前安全凭据',
                   ),
-                  onChanged: (_) => setState(() => _draftChanged = true),
+                  onChanged: (value) => setState(() {
+                    _credentialInputGeneration++;
+                    _credentialInputError = null;
+                    if (value.trim().isEmpty) {
+                      _clearImportedVertexCredential();
+                    }
+                    _syncImportedVertexProjectId(value);
+                    _draftChanged = true;
+                  }),
+                ),
+                if (_authType != 'none' &&
+                    _authType != 'relay' &&
+                    _authType != 'cli_session' &&
+                    _authType != 'aws_credential_chain')
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Wrap(
+                      spacing: 8,
+                      children: [
+                        if (_authType != 'oauth' || _usesJsonCredential)
+                          TextButton.icon(
+                            key: const ValueKey(
+                              'llm_account_paste_credential',
+                            ),
+                            onPressed: _pasteCredential,
+                            icon: const Icon(Icons.content_paste),
+                            label: Text(
+                              l10n?.llmAccountGuidePaste ?? 'Paste',
+                            ),
+                          ),
+                        if (_usesJsonCredential)
+                          TextButton.icon(
+                            onPressed: _pickCredentialJson,
+                            icon: const Icon(Icons.file_open_outlined),
+                            label: Text(
+                              l10n?.llmAccountGuideChooseJson ??
+                                  'Choose JSON file',
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                if (_credentialInputError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        _credentialInputError!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+              if (authLimitation == null &&
+                  !legacyAistudioRelay &&
+                  !_localCliConnectorIds.contains(_connectorType) &&
+                  !(_connectorType == 'qoder' && _authType == 'pat')) ...[
+                const SizedBox(height: 4),
+                _AccountGuideStep(
+                  number: 2,
+                  title: l10n?.llmAccountGuideConnect ?? '2. Enter and save',
+                  body: l10n?.llmAccountGuideFillAndSave ??
+                      'Fill the required fields above and save. Secrets are kept in platform secure storage. Changing authentication method clears the unsaved credential draft.',
                 ),
               ],
               if (_hasApiProtocolSelection) ...[
@@ -6694,19 +7103,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   controller: _models,
                   minLines: 3,
                   maxLines: 7,
-                  readOnly:
-                      _connectorType == 'cloudflare-ai' ||
-                      _connectorType == 'codex-app-server' ||
-                      _connectorType == 'devin-cli-agentic' ||
-                      _connectorType == 'kimi-coding' ||
-                      _connectorType == 'kilocode' ||
-                      _connectorType == 'grok-cli' ||
-                      _connectorType == 'xai-oauth' ||
-                      _connectorType == 'muse-code' ||
-                      _connectorType == 'command-code' ||
-                      _connectorType == 'cline' ||
-                      _connectorType == 'clinepass' ||
-                      _connectorType == 'trae',
+                  readOnly: modelsReadOnly,
                   decoration: InputDecoration(
                     labelText:
                         AppLocalizations.of(context)
@@ -6783,6 +7180,22 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                           });
                         },
                 ),
+              const SizedBox(height: 8),
+              if (authLimitation == null &&
+                  !legacyAistudioRelay &&
+                  !currentRouteUnavailable)
+                _AccountGuideStep(
+                number: 3,
+                title: l10n?.llmAccountGuideVerify ?? '3. Verify models',
+                body: modelsReadOnly
+                    ? l10n?.llmAccountGuideCatalogManaged ??
+                          'Save first and refresh the model catalog when enabled. If refresh is disabled, this connector supplies the models shown and they cannot be edited manually.'
+                    : {'azure-openai', 'azure-ai'}.contains(_connectorType)
+                    ? l10n?.llmAccountGuideAzureModelRecovery ??
+                          'Save first, then check that the Azure host and API version match your resource and that the key can use the deployment. This connector uses the deployment ID as its model. If verification fails, correct the host, deployment ID, API version, or permissions and retry.'
+                    : l10n?.llmAccountGuideModelRecovery ??
+                          'Save first, then refresh the model catalog. If discovery fails, check the base URL, protocol, region, key permissions and model access; correct the fields and retry, or enter model IDs manually.',
+              ),
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
@@ -6814,9 +7227,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 ),
               if (_error != null) ...[
                 const SizedBox(height: 8),
-                Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _error!,
+                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
                 ),
               ],
             ],
@@ -7036,10 +7452,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       await loopback.respond(accepted: true);
       if (!mounted) return;
       final storedCredential = credential.toStoredValue();
+      _credentialInputGeneration++;
       setState(() {
         _authType = 'session_token';
         _validatedTraeCallbackCredential = storedCredential;
         _credential.text = storedCredential;
+        _credentialInputError = null;
         _draftChanged = true;
         _error = null;
       });
@@ -7783,8 +8201,14 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     if ({'vertex', 'vertex-partner'}.contains(_connectorType) &&
         _projectId.text.trim().isNotEmpty) {
       endpointConfig['projectId'] = _projectId.text.trim();
+      if (_autoImportedProjectId == _projectId.text.trim()) {
+        endpointConfig['projectIdAutoImported'] = true;
+      } else {
+        endpointConfig.remove('projectIdAutoImported');
+      }
     } else {
       endpointConfig.remove('projectId');
+      endpointConfig.remove('projectIdAutoImported');
     }
     final account = AiGatewayAccount(
       id: id,
@@ -7821,7 +8245,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           secret = jsonEncode(AmazonQConnector.parseCredentialImport(secret));
         } catch (_) {
           setState(
-            () => _error =
+            () => _credentialInputError =
                 AppLocalizations.of(context)
                     ?.llmAccountUiPleaseEnterTheAmazon ??
                 '请输入包含 AWS Builder ID refresh token 的 Amazon Q 凭据 JSON。',
@@ -7829,10 +8253,16 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           return;
         }
       }
-      if (!const {'us-east-1', 'eu-central-1'}.contains(region) ||
-          (!retainingExistingCredential && secret.isEmpty)) {
+      if (!const {'us-east-1', 'eu-central-1'}.contains(region)) {
         setState(
-          () => _error =
+          () => _amazonQRegionError = _amazonQRegionErrorMessage(),
+        );
+        return;
+      }
+      setState(() => _amazonQRegionError = null);
+      if (!retainingExistingCredential && secret.isEmpty) {
+        setState(
+          () => _credentialInputError =
               AppLocalizations.of(context)
                   ?.llmAccountUiPleaseEnterAValidAmazon ??
               '请输入有效的 Amazon Q OAuth 凭据 JSON 和受支持区域。',
@@ -7901,6 +8331,17 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
             '请输入凭据。',
       );
       return;
+    }
+    if (_usesJsonCredential && secret.isNotEmpty) {
+      try {
+        _validateJsonCredential(secret);
+      } on FormatException {
+        setState(
+          () => _credentialInputError = AppLocalizations.of(context)?.llmAccountGuideInvalidJson ??
+              'Enter valid credential JSON for this authentication method.',
+        );
+        return;
+      }
     }
     if (!mounted) return;
     Navigator.pop(
@@ -9366,6 +9807,51 @@ class _ConnectorChoiceCard extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _AccountGuideStep extends StatelessWidget {
+  final int number;
+  final String title;
+  final String body;
+  final Widget? action;
+
+  const _AccountGuideStep({
+    required this.number,
+    required this.title,
+    required this.body,
+    this.action,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CircleAvatar(
+          radius: 12,
+          backgroundColor: theme.colorScheme.primaryContainer,
+          foregroundColor: theme.colorScheme.onPrimaryContainer,
+          child: Text('$number', style: theme.textTheme.labelMedium),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: theme.textTheme.titleSmall),
+              const SizedBox(height: 2),
+              Text(body),
+              if (action != null) ...[
+                const SizedBox(height: 4),
+                action!,
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

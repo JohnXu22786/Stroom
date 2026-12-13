@@ -23447,6 +23447,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not open {provider}. Set a default system browser, then retry or copy the code.'**
   String llmDeviceAuthorizationLinuxBrowserFailed(String provider);
+
+  /// First step in the LLM account setup guide.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Prepare'**
+  String get llmAccountGuidePrepare;
+
+  /// Second step in the LLM account setup guide.
+  ///
+  /// In en, this message translates to:
+  /// **'2. Enter and save'**
+  String get llmAccountGuideConnect;
+
+  /// Third step in the LLM account setup guide.
+  ///
+  /// In en, this message translates to:
+  /// **'3. Verify models'**
+  String get llmAccountGuideVerify;
+
+  /// Guidance for anonymous provider access.
+  ///
+  /// In en, this message translates to:
+  /// **'This mode needs no credential; only confirmed free models are available.'**
+  String get llmAccountGuideAnonymous;
+
+  /// Where to obtain cloud credential JSON.
+  ///
+  /// In en, this message translates to:
+  /// **'Download the matching service-account or cloud credential JSON from your provider’s cloud console.'**
+  String get llmAccountGuideJson;
+
+  /// Where to obtain credentials for a provider.
+  ///
+  /// In en, this message translates to:
+  /// **'Get the required {authentication} for {provider} from its official account console. Confirm the API is enabled and the credential has model access.'**
+  String llmAccountGuideGetCredential(String provider, String authentication);
+
+  /// How to save account credentials safely.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill the required fields above and save. Secrets are kept in platform secure storage. Changing authentication method clears the unsaved credential draft.'**
+  String get llmAccountGuideFillAndSave;
+
+  /// How to verify model discovery and recover from errors.
+  ///
+  /// In en, this message translates to:
+  /// **'Save first, then refresh the model catalog. If discovery fails, check the base URL, protocol, region, key permissions and model access; correct the fields and retry, or enter model IDs manually.'**
+  String get llmAccountGuideModelRecovery;
+
+  /// Azure model verification and recovery guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Save first, then check that the Azure host and API version match your resource and that the key can use the deployment. This connector uses the deployment ID as its model. If verification fails, correct the host, deployment ID, API version, or permissions and retry.'**
+  String get llmAccountGuideAzureModelRecovery;
+
+  /// Button to open a verified official API key console.
+  ///
+  /// In en, this message translates to:
+  /// **'Open official key console'**
+  String get llmAccountGuideOpenConsole;
+
+  /// Paste a credential from the clipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get llmAccountGuidePaste;
+
+  /// Choose a JSON credential file.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose JSON file'**
+  String get llmAccountGuideChooseJson;
+
+  /// Invalid JSON credential file feedback.
+  ///
+  /// In en, this message translates to:
+  /// **'Credential content is not valid JSON for this authentication method.'**
+  String get llmAccountGuideInvalidJson;
+
+  /// Clipboard read failure shown below credential input.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the clipboard. Copy the credential again and try Paste.'**
+  String get llmAccountGuideClipboardFailed;
+
+  /// JSON credential file read failure feedback.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read that JSON file. Choose another file or paste the JSON.'**
+  String get llmAccountGuideJsonImportFailed;
+
+  /// Unable to open the official provider console.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the provider console. Try opening its official address in a browser.'**
+  String get llmAccountGuideOpenLinkFailed;
+
+  /// Custom compatible endpoint base URL format.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the API base URL, for example https://api.example.com/v1. Do not add a chat/completions path; Stroom adds the selected protocol path.'**
+  String get llmAccountGuideBaseUrl;
+
+  /// OAuth setup guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'For a new account, save to start provider authorization and follow the sign-in prompt. Existing authorization is reused; repeat it only if it expires or its configuration changes.'**
+  String get llmAccountGuideOAuth;
+
+  /// AWS credential chain setup guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure the host AWS profile or instance role with Bedrock invoke permission; Stroom reads the default credential chain.'**
+  String get llmAccountGuideAwsChain;
+
+  /// Ollama localhost guidance for mobile and desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'For same-device Ollama use http://localhost:11434. On a phone, localhost means the phone; use the reachable host address and allow LAN access.'**
+  String get llmAccountGuideOllamaLocal;
+
+  /// Guidance for routes that do not use a credential.
+  ///
+  /// In en, this message translates to:
+  /// **'This authentication mode needs no credential. Confirm that the provider allows access without one.'**
+  String get llmAccountGuideNoCredential;
+
+  /// Guidance for custom endpoints that do not require authentication.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the service base URL in the Endpoint field below. Leave authentication empty only when that endpoint allows unauthenticated requests.'**
+  String get llmAccountGuideCustomNoAuth;
+
+  /// API key source for custom endpoints.
+  ///
+  /// In en, this message translates to:
+  /// **'Get the API key from the operator of the service at the configured endpoint.'**
+  String get llmAccountGuideCustomCredential;
+
+  /// Guidance for providers with managed or fixed model catalogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Save first and refresh the model catalog when enabled. If refresh is disabled, this connector supplies the models shown and they cannot be edited manually.'**
+  String get llmAccountGuideCatalogManaged;
+
+  /// Bedrock static AWS credential JSON fields and source.
+  ///
+  /// In en, this message translates to:
+  /// **'Create JSON with AccessKeyId and SecretAccessKey from AWS IAM security credentials; include SessionToken for temporary keys.'**
+  String get llmAccountGuideBedrockJson;
+
+  /// Amazon Q Builder ID OAuth JSON setup.
+  ///
+  /// In en, this message translates to:
+  /// **'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.'**
+  String get llmAccountGuideAmazonQJson;
 }
 
 class _AppLocalizationsDelegate

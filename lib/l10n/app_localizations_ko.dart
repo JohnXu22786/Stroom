@@ -13825,6 +13825,105 @@ class AppLocalizationsKo extends AppLocalizations {
   String llmDeviceAuthorizationLinuxBrowserFailed(String provider) {
     return 'Could not open $provider. Set a default system browser, then retry or copy the code.';
   }
+
+  @override
+  String get llmAccountGuidePrepare => '1. Prepare';
+
+  @override
+  String get llmAccountGuideConnect => '2. Enter and save';
+
+  @override
+  String get llmAccountGuideVerify => '3. Verify models';
+
+  @override
+  String get llmAccountGuideAnonymous =>
+      'This mode needs no credential; only confirmed free models are available.';
+
+  @override
+  String get llmAccountGuideJson =>
+      'Download the matching service-account or cloud credential JSON from your provider’s cloud console.';
+
+  @override
+  String llmAccountGuideGetCredential(String provider, String authentication) {
+    return 'Get the required $authentication for $provider from its official account console. Confirm the API is enabled and the credential has model access.';
+  }
+
+  @override
+  String get llmAccountGuideFillAndSave =>
+      'Fill the required fields above and save. Secrets are kept in platform secure storage. Changing authentication method clears the unsaved credential draft.';
+
+  @override
+  String get llmAccountGuideModelRecovery =>
+      'Save first, then refresh the model catalog. If discovery fails, check the base URL, protocol, region, key permissions and model access; correct the fields and retry, or enter model IDs manually.';
+
+  @override
+  String get llmAccountGuideAzureModelRecovery =>
+      'Save first, then check that the Azure host and API version match your resource and that the key can use the deployment. This connector uses the deployment ID as its model. If verification fails, correct the host, deployment ID, API version, or permissions and retry.';
+
+  @override
+  String get llmAccountGuideOpenConsole => 'Open official key console';
+
+  @override
+  String get llmAccountGuidePaste => 'Paste';
+
+  @override
+  String get llmAccountGuideChooseJson => 'Choose JSON file';
+
+  @override
+  String get llmAccountGuideInvalidJson =>
+      'Credential content is not valid JSON for this authentication method.';
+
+  @override
+  String get llmAccountGuideClipboardFailed =>
+      'Could not read the clipboard. Copy the credential again and try Paste.';
+
+  @override
+  String get llmAccountGuideJsonImportFailed =>
+      'Could not read that JSON file. Choose another file or paste the JSON.';
+
+  @override
+  String get llmAccountGuideOpenLinkFailed =>
+      'Could not open the provider console. Try opening its official address in a browser.';
+
+  @override
+  String get llmAccountGuideBaseUrl =>
+      'Enter the API base URL, for example https://api.example.com/v1. Do not add a chat/completions path; Stroom adds the selected protocol path.';
+
+  @override
+  String get llmAccountGuideOAuth =>
+      'For a new account, save to start provider authorization and follow the sign-in prompt. Existing authorization is reused; repeat it only if it expires or its configuration changes.';
+
+  @override
+  String get llmAccountGuideAwsChain =>
+      'Configure the host AWS profile or instance role with Bedrock invoke permission; Stroom reads the default credential chain.';
+
+  @override
+  String get llmAccountGuideOllamaLocal =>
+      'For same-device Ollama use http://localhost:11434. On a phone, localhost means the phone; use the reachable host address and allow LAN access.';
+
+  @override
+  String get llmAccountGuideNoCredential =>
+      'This authentication mode needs no credential. Confirm that the provider allows access without one.';
+
+  @override
+  String get llmAccountGuideCustomNoAuth =>
+      'Enter the service base URL in the Endpoint field below. Leave authentication empty only when that endpoint allows unauthenticated requests.';
+
+  @override
+  String get llmAccountGuideCustomCredential =>
+      'Get the API key from the operator of the service at the configured endpoint.';
+
+  @override
+  String get llmAccountGuideCatalogManaged =>
+      'Save first and refresh the model catalog when enabled. If refresh is disabled, this connector supplies the models shown and they cannot be edited manually.';
+
+  @override
+  String get llmAccountGuideBedrockJson =>
+      'Create JSON with AccessKeyId and SecretAccessKey from AWS IAM security credentials; include SessionToken for temporary keys.';
+
+  @override
+  String get llmAccountGuideAmazonQJson =>
+      'Import AWS Builder ID OAuth JSON containing refresh_token. Do not paste browser cookies or an AWS account password.';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).

@@ -23,6 +23,7 @@ import 'package:stroom/services/llm_provider_preset_catalog.dart';
 import 'package:stroom/services/cloudflare_workers_ai_connector.dart';
 import 'package:stroom/services/llm_credential_store.dart';
 import 'package:stroom/services/llm_model_group_provider.dart';
+import '../fixtures/vertex_service_account.dart';
 import 'package:stroom/services/llm_oauth_token_client.dart';
 import 'package:stroom/services/llm_routing_service.dart';
 import 'package:stroom/services/devin_cli_acp.dart';
@@ -3299,12 +3300,23 @@ void main() {
   testWidgets('switching Qoder auth type clears the credential draft', (
     tester,
   ) async {
+    var clipboardRead = Completer<Object?>();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.getData') return clipboardRead.future;
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
     final service = LlmAccountConnectorService(
       preferences: _MemoryPreferences(),
       credentialStore: _MemoryCredentialStore(),
     );
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.linux),
         home: LlmAccountManagementPage(gateway: _testGateway(service)),
       ),
     );
@@ -3327,6 +3339,11 @@ void main() {
     );
     await tester.ensureVisible(credential);
     await tester.enterText(credential, 'old-qoder-api-key');
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_account_paste_credential')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_account_paste_credential')));
+    await tester.pump();
     authButton = find.descendant(
       of: auth,
       matching: find.byType(DropdownButton<String>),
@@ -3335,7 +3352,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.widget<TextField>(credential).controller!.text, isEmpty);
+    clipboardRead.complete({'text': 'late-qoder-api-key'});
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(credential).controller!.text, isEmpty);
+    clipboardRead = Completer<Object?>();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_account_paste_credential')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_account_paste_credential')));
+    await tester.pump();
     await tester.enterText(credential, 'pt-new-qoder-pat');
+    clipboardRead.complete({'text': 'stale-qoder-paste'});
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(credential).controller!.text, 'pt-new-qoder-pat');
     await tester.ensureVisible(find.text('保存').last);
     await tester.tap(find.text('保存').last);
     await tester.pumpAndSettle();
@@ -3344,6 +3373,136 @@ void main() {
     expect(saved.connectorType, 'qoder');
     expect(saved.authType, 'pat');
     expect(await service.readCredential(saved.id), 'pt-new-qoder-pat');
+  });
+
+  testWidgets('invalid pasted Vertex JSON is rejected before saving', (
+    tester,
+  ) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.getData') {
+            return {'text': '{"client_email":"","private_key":"bad"}'};
+          }
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Invalid Vertex key');
+    await selectConnector(tester, 'vertex');
+    final authButton = find.descendant(
+      of: authenticationField(),
+      matching: find.byType(DropdownButton<String>),
+    );
+    tester.widget<DropdownButton<String>>(authButton).onChanged!('service_account');
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pump();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('llm_account_paste_credential')),
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_account_paste_credential')));
+    await tester.pumpAndSettle();
+
+    final validationMessage = find.textContaining('not valid credential JSON');
+    expect(validationMessage, findsOneWidget);
+    expect(tester.getRect(validationMessage).bottom, lessThanOrEqualTo(640));
+    expect((await service.listAccounts()), isEmpty);
+  });
+
+  testWidgets('pasting another Vertex JSON updates only auto-filled project IDs', (
+    tester,
+  ) async {
+    var pastedJson = '';
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.getData') return {'text': pastedJson};
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: LlmAccountManagementPage(gateway: _testGateway(service))),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Vertex key import');
+    await selectConnector(tester, 'vertex');
+    final authButton = find.descendant(
+      of: authenticationField(),
+      matching: find.byType(DropdownButton<String>),
+    );
+    tester.widget<DropdownButton<String>>(authButton).onChanged!('service_account');
+    await tester.pumpAndSettle();
+    final projectId = find.byType(TextField).at(3);
+    final paste = find.byKey(const ValueKey('llm_account_paste_credential'));
+
+    pastedJson = jsonEncode({...kVertexTestServiceAccount, 'project_id': 'project-a'});
+    await tester.ensureVisible(paste);
+    await tester.tap(paste);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(projectId).controller!.text, 'project-a');
+
+    pastedJson = jsonEncode({...kVertexTestServiceAccount, 'project_id': 'project-b'});
+    await tester.tap(paste);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(projectId).controller!.text, 'project-b');
+
+    final credential = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.obscureText,
+    );
+    await tester.enterText(
+      credential,
+      jsonEncode({...kVertexTestServiceAccount, 'project_id': 'project-d'}),
+    );
+    expect(tester.widget<TextField>(projectId).controller!.text, 'project-d');
+    await tester.enterText(credential, '   ');
+    expect(tester.widget<TextField>(projectId).controller!.text, isEmpty);
+    await tester.enterText(
+      credential,
+      jsonEncode({...kVertexTestServiceAccount, 'project_id': 'project-d'}),
+    );
+    expect(tester.widget<TextField>(projectId).controller!.text, 'project-d');
+
+    tester.widget<DropdownButton<String>>(authButton).onChanged!('api_key');
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(projectId).controller!.text, isEmpty);
+    tester.widget<DropdownButton<String>>(authButton).onChanged!('service_account');
+    await tester.pumpAndSettle();
+    pastedJson = jsonEncode({...kVertexTestServiceAccount, 'project_id': 'project-c'});
+    await tester.ensureVisible(paste);
+    await tester.tap(paste);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(projectId).controller!.text, 'project-c');
+
+    await tester.enterText(projectId, 'manual-project');
+    pastedJson = jsonEncode({...kVertexTestServiceAccount, 'project_id': 'project-e'});
+    await tester.tap(paste);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(projectId).controller!.text, 'manual-project');
   });
 
   testWidgets('OpenAI-compatible account offers named API presets', (
@@ -4624,10 +4783,13 @@ void main() {
         items.map((item) => item.value),
         containsAll(['api_key', 'oauth']),
       );
-      expect(
-        items.map((item) => (item.child as Text).data),
-        containsAll(expectedLabels),
-      );
+      await tester.tap(authButton);
+      await tester.pumpAndSettle();
+      for (final label in expectedLabels) {
+        expect(find.text(label), findsWidgets);
+      }
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
     }
   });
 
@@ -5257,6 +5419,9 @@ void main() {
           .onChanged!('oauth');
       await tester.pumpAndSettle();
       expect(find.text('准备本机 CLI'), findsNothing);
+      expect(find.text('1. 准备凭据'), findsOneWidget);
+      expect(find.text('2. 填写并保存'), findsOneWidget);
+      expect(find.text('3. 验证模型'), findsOneWidget);
       expect(find.text('QODER_OAUTH_AUTHORIZE_URL'), findsOneWidget);
       expect(find.text('QODER_OAUTH_TOKEN_URL'), findsOneWidget);
       expect(find.text('QODER_OAUTH_USER_INFO_URL'), findsOneWidget);
@@ -5281,6 +5446,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('准备本机 CLI'), findsOneWidget);
       expect(find.text('在 Stroom 中连接'), findsOneWidget);
+      expect(find.text('2. 填写并保存'), findsNothing);
       expect(find.text('Qoder Personal Access Token'), findsOneWidget);
       expect(find.textContaining('45 秒'), findsOneWidget);
     },
@@ -7130,6 +7296,7 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
     await selectConnector(tester, 'ghe-copilot');
+    expect(find.byKey(const ValueKey('llm_account_paste_credential')), findsNothing);
     final endpointField = find.byWidgetPredicate(
       (widget) =>
           widget is TextField &&
@@ -7528,11 +7695,19 @@ void main() {
       find.text('旧版 AI Studio 网页会话连接已停用。请选择 API Key 或受支持的 OAuth 并重新授权。'),
       findsOneWidget,
     );
+    expect(find.text('1. Prepare'), findsNothing);
+    expect(find.text('2. Enter and save'), findsNothing);
+    expect(find.text('3. Verify models'), findsNothing);
     await tester.tap(authenticationField());
     await tester.pumpAndSettle();
     expect(find.text('API Key').last, findsOneWidget);
     expect(find.text('订阅 OAuth').last, findsOneWidget);
     expect(find.text('旧版 AI Studio relay（已停用）').last, findsOneWidget);
+    await tester.tap(find.text('API Key').last);
+    await tester.pumpAndSettle();
+    expect(find.text('1. Prepare'), findsOneWidget);
+    expect(find.text('2. Enter and save'), findsOneWidget);
+    expect(find.text('3. Verify models'), findsOneWidget);
   });
 
   testWidgets('failed account deletion does not run legacy config cleanup', (
