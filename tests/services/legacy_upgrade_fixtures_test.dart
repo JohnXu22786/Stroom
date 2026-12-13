@@ -37,8 +37,9 @@ class _FixtureCredentialStore implements LlmCredentialStore {
 
 Future<void> _expectLegacyContent(
   String releaseTag,
-  _FixtureCredentialStore credentials,
-) async {
+  _FixtureCredentialStore credentials, {
+  bool exerciseReconnect = false,
+}) async {
   // Exercise the same provider loader used after startup, including model ID
   // repair and conversion from legacy provider settings to account records.
   final providerNotifier = ProviderEntriesNotifier(
@@ -56,6 +57,12 @@ Future<void> _expectLegacyContent(
     'fixture-provider',
     reason: '$releaseTag loaded provider',
   );
+  expect(
+    loadedConfig.key,
+    anyOf(isNull, isEmpty),
+    reason: '$releaseTag missing credential remains blank for reconnect',
+  );
+  expect(credentials.values, isEmpty, reason: '$releaseTag stores no secret');
   expect(
     loadedConfig.models.single.id,
     'fixture-model',
@@ -235,6 +242,42 @@ Future<void> _expectLegacyContent(
     LegacyUpgradeFixtures.attachmentBytes,
     reason: '$releaseTag attachment bytes',
   );
+
+  if (exerciseReconnect) {
+    const replacementSecret = 'sk_fixture_reconnected_provider';
+    loadedConfig.key = replacementSecret;
+    await providerNotifier.update(
+      loadedEntry.id,
+      loadedEntry,
+      requirePersistence: true,
+    );
+
+    final reloadedProviderNotifier = ProviderEntriesNotifier(
+      credentialStore: credentials,
+    );
+    await reloadedProviderNotifier.load();
+    final reloadedEntry = reloadedProviderNotifier.state.entries.singleWhere(
+      (entry) => entry.id == 'fixture-provider-entry',
+    );
+    final reloadedConfig = reloadedEntry.configs.singleWhere(
+      (config) => config.id == 'fixture-provider',
+    );
+    expect(
+      reloadedConfig.key,
+      replacementSecret,
+      reason: '$releaseTag reconnect',
+    );
+    expect(
+      reloadedConfig.models.single.id,
+      'fixture-model',
+      reason: releaseTag,
+    );
+    expect(
+      credentials.values[reloadedConfig.credentialRef],
+      replacementSecret,
+      reason: '$releaseTag reconnect uses secure storage',
+    );
+  }
 }
 
 void main() {
@@ -323,7 +366,11 @@ void main() {
           ),
         );
 
-        await _expectLegacyContent(releaseTag, credentials);
+        await _expectLegacyContent(
+          releaseTag,
+          credentials,
+          exerciseReconnect: true,
+        );
         final partVersions = await DataMigrationService.getStoredPartVersions();
         expect(
           partVersions[DataMigrationService.partChat],
@@ -340,7 +387,183 @@ void main() {
           2,
           reason: '$releaseTag restored task format version',
         );
+        final secondStartup =
+            await DataMigrationService.migrateDataFormatIfNeeded(
+              onlyParts: {
+                DataMigrationService.partChat,
+                DataMigrationService.partSettings,
+                DataMigrationService.partTasks,
+              },
+            );
+        expect(secondStartup.needsMigration, isFalse, reason: releaseTag);
+        final reloadedProviderNotifier = ProviderEntriesNotifier(
+          credentialStore: credentials,
+        );
+        await reloadedProviderNotifier.load();
+        final reloadedEntry = reloadedProviderNotifier.state.entries
+            .singleWhere((entry) => entry.id == 'fixture-provider-entry');
+        final reloadedConfig = reloadedEntry.configs.singleWhere(
+          (config) => config.id == 'fixture-provider',
+        );
+        expect(reloadedConfig.models.single.id, 'fixture-model');
+        expect(reloadedConfig.key, 'sk_fixture_reconnected_provider');
+        expect(
+          await DataMigrationService.getStoredPartVersions(),
+          partVersions,
+          reason: '$releaseTag second startup markers',
+        );
       }
+    },
+  );
+
+  test(
+    'selective legacy ZIP restore preserves unselected data and stays migrated',
+    () async {
+      for (final releaseTag in LegacyUpgradeFixtures.releaseTags) {
+        SharedPreferences.setMockInitialValues({
+          'app_locale_override': 'fr_FR',
+        });
+        await WebFileStore.write(
+          'task_flows/flows.json',
+          utf8.encode('[{"id":"keep-flow"}]'),
+        );
+        await WebFileStore.write('pictures/keep.jpg', Uint8List.fromList([7]));
+        final credentials = _FixtureCredentialStore();
+
+        await BackupService.restoreFromBytesForTest(
+          LegacyUpgradeFixtures.zip(releaseTag),
+          credentialStore: credentials,
+          selection: const BackupSelection(
+            chatRecordsAndAttachments: true,
+            settings: false,
+            pictures: false,
+            audio: false,
+            videos: false,
+            texts: false,
+            tasks: false,
+            ankiData: false,
+            browserCookies: false,
+          ),
+        );
+
+        final prefs = await SharedPreferences.getInstance();
+        expect(
+          prefs.getString('app_locale_override'),
+          'fr_FR',
+          reason: releaseTag,
+        );
+        expect(
+          await WebFileStore.read('task_flows/flows.json'),
+          utf8.encode('[{"id":"keep-flow"}]'),
+          reason: '$releaseTag unselected tasks',
+        );
+        expect(await WebFileStore.read('pictures/keep.jpg'), [7]);
+        final conversations =
+            jsonDecode(prefs.getString('conversations')!) as List;
+        expect(conversations.single['id'], 'fixture-conversation');
+        expect(
+          credentials.values,
+          isEmpty,
+          reason: '$releaseTag has no credential to restore',
+        );
+
+        final firstVersions =
+            await DataMigrationService.getStoredPartVersions();
+        expect(
+          firstVersions[DataMigrationService.partChat],
+          1,
+          reason: releaseTag,
+        );
+        expect(
+          firstVersions[DataMigrationService.partSettings],
+          0,
+          reason: releaseTag,
+        );
+        expect(
+          firstVersions[DataMigrationService.partTasks],
+          0,
+          reason: releaseTag,
+        );
+        final repeat = await DataMigrationService.migrateDataFormatIfNeeded(
+          onlyParts: {DataMigrationService.partChat},
+        );
+        expect(
+          repeat.needsMigration,
+          isFalse,
+          reason: '$releaseTag second startup',
+        );
+        expect(
+          await DataMigrationService.getStoredPartVersions(),
+          firstVersions,
+          reason: '$releaseTag second startup version markers',
+        );
+      }
+    },
+  );
+
+  test(
+    'failed legacy ZIP restore rolls back data and version markers',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'conversations': '[{"id":"before","messages":[]}]',
+        'app_locale_override': 'fr_FR',
+        'data_format_versions': jsonEncode({
+          'chat': 0,
+          'settings': 1,
+          'tasks': 0,
+        }),
+      });
+      await WebFileStore.write('attachments/keep.txt', Uint8List.fromList([9]));
+      await WebFileStore.write('task_flows/flows.json', utf8.encode('[]'));
+      final injectedFailure = StateError('injected restore failure');
+      var published = false;
+      BackupService.beforeRestoreBinaryPublishForTesting = (index) {
+        if (index == 1) {
+          published = true;
+          throw injectedFailure;
+        }
+      };
+
+      await expectLater(
+        BackupService.restoreFromBytesForTest(
+          LegacyUpgradeFixtures.zip('v0.5.6'),
+          credentialStore: _FixtureCredentialStore(),
+          selection: const BackupSelection(
+            pictures: false,
+            audio: false,
+            videos: false,
+            texts: false,
+            ankiData: false,
+            browserCookies: false,
+          ),
+        ),
+        throwsA(same(injectedFailure)),
+      );
+      BackupService.beforeRestoreBinaryPublishForTesting = null;
+      expect(published, isTrue);
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getString('conversations'),
+        '[{"id":"before","messages":[]}]',
+      );
+      expect(prefs.getString('app_locale_override'), 'fr_FR');
+      expect(await DataMigrationService.getStoredPartVersions(), {
+        'chat': 0,
+        'settings': 1,
+        'pictures': 0,
+        'audio': 0,
+        'videos': 0,
+        'texts': 0,
+        'tasks': 0,
+        'anki': 0,
+        'browserCookies': 0,
+      });
+      expect(await WebFileStore.read('attachments/keep.txt'), [9]);
+      expect(
+        await WebFileStore.read('task_flows/flows.json'),
+        utf8.encode('[]'),
+      );
     },
   );
 
