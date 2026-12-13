@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:crypto/crypto.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
@@ -18,6 +19,8 @@ import 'package:stroom/services/conversation_repository.dart';
 import 'package:stroom/services/conversation_repository_indexed_db.dart';
 import 'package:stroom/services/conversation_repository_memory.dart';
 import 'package:stroom/utils/web_file_store.dart';
+
+import '../fixtures/legacy_upgrade_fixtures.dart';
 
 class _TestPathProvider extends PathProviderPlatform {
   _TestPathProvider(this.root);
@@ -41,6 +44,38 @@ class _RejectVerifiedMigrationCheckpointStore
         value is String &&
         (jsonDecode(value) as Map<String, dynamic>)['verified'] == true) {
       throw StateError('simulate a final migration checkpoint failure');
+    }
+    return super.setValue(valueType, key, value);
+  }
+}
+
+class _RejectConversationQuarantineStore
+    extends InMemorySharedPreferencesStore {
+  _RejectConversationQuarantineStore() : super.withData({});
+
+  bool rejectQuarantineWrites = true;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) {
+    if (rejectQuarantineWrites &&
+        key.startsWith('flutter.conversations_corrupt_')) {
+      throw StateError('simulate a quarantine write failure');
+    }
+    return super.setValue(valueType, key, value);
+  }
+}
+
+class _FailOnceMigrationPreferenceStore extends InMemorySharedPreferencesStore {
+  _FailOnceMigrationPreferenceStore(Set<String> keysToFail)
+    : failingKeys = Set<String>.from(keysToFail),
+      super.withData({});
+
+  final Set<String> failingKeys;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) {
+    if (failingKeys.remove(key)) {
+      throw StateError('simulated preference write failure: $key');
     }
     return super.setValue(valueType, key, value);
   }
@@ -236,6 +271,20 @@ class _MarkerCheckingMemoryRepository extends MemoryConversationRepository {
   }
 }
 
+class _FailingConversationImportRepository
+    extends MemoryConversationRepository {
+  String? failConversationId;
+
+  @override
+  Future<void> importConversation(StroomConversation conversation) async {
+    if (conversation.id == failConversationId) {
+      failConversationId = null;
+      throw StateError('simulated conversation write failure');
+    }
+    await super.importConversation(conversation);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -374,34 +423,36 @@ void main() {
       expect(issues.single.reference, 'attachments/missing.png');
     });
 
-    test('integrity validates duplicate media paths with distinct metadata',
-        () async {
-      await repository.upsertConversation(
-        StroomConversation(id: 'conversation-media-metadata', title: 'Media'),
-      );
-      await repository.upsertMessage(
-        'conversation-media-metadata',
-        StroomMessage(
-          id: 'media-metadata-message',
-          role: 'user',
-          sequence: 0,
-          createdAt: DateTime.utc(2025),
-          content: [
-            for (final size in const [3, 4])
-              StroomContentPart(
-                type: 'image',
-                data: {'storagePath': 'attachments/shared.png', 'size': size},
-              ),
-          ],
-        ),
-      );
+    test(
+      'integrity validates duplicate media paths with distinct metadata',
+      () async {
+        await repository.upsertConversation(
+          StroomConversation(id: 'conversation-media-metadata', title: 'Media'),
+        );
+        await repository.upsertMessage(
+          'conversation-media-metadata',
+          StroomMessage(
+            id: 'media-metadata-message',
+            role: 'user',
+            sequence: 0,
+            createdAt: DateTime.utc(2025),
+            content: [
+              for (final size in const [3, 4])
+                StroomContentPart(
+                  type: 'image',
+                  data: {'storagePath': 'attachments/shared.png', 'size': size},
+                ),
+            ],
+          ),
+        );
 
-      final issues = await repository.checkIntegrity(
-        readMedia: (_) async => Uint8List.fromList([1, 2, 3]),
-      );
+        final issues = await repository.checkIntegrity(
+          readMedia: (_) async => Uint8List.fromList([1, 2, 3]),
+        );
 
-      expect(issues.map((issue) => issue.reason), ['size_mismatch']);
-    });
+        expect(issues.map((issue) => issue.reason), ['size_mismatch']);
+      },
+    );
 
     test('integrity check ignores external media URIs', () async {
       await repository.upsertConversation(
@@ -733,30 +784,34 @@ void main() {
       },
     );
 
-    test('memory restore normalizes a malformed migration source hash',
-        () async {
-      await repository.upsertConversation(
-        StroomConversation(id: 'restore-before', title: 'Before restore'),
-      );
-      await repository.setMigrationSourceHash('previous-source');
+    test(
+      'memory restore normalizes a malformed migration source hash',
+      () async {
+        await repository.upsertConversation(
+          StroomConversation(id: 'restore-before', title: 'Before restore'),
+        );
+        await repository.setMigrationSourceHash('previous-source');
 
-      await repository.restoreData({
-        'schemaVersion': 1,
-        'migrationSourceHash': 42,
-        'conversationOrder': ['restore-after'],
-        'conversations': [
-          StroomConversation(id: 'restore-after', title: 'After restore')
-              .toMap(),
-        ],
-        'messages': const [],
-      });
+        await repository.restoreData({
+          'schemaVersion': 1,
+          'migrationSourceHash': 42,
+          'conversationOrder': ['restore-after'],
+          'conversations': [
+            StroomConversation(
+              id: 'restore-after',
+              title: 'After restore',
+            ).toMap(),
+          ],
+          'messages': const [],
+        });
 
-      expect(
-        (await repository.listSummaries()).map((summary) => summary.id),
-        ['restore-after'],
-      );
-      expect(await repository.migrationSourceHash(), isNull);
-    });
+        expect(
+          (await repository.listSummaries()).map((summary) => summary.id),
+          ['restore-after'],
+        );
+        expect(await repository.migrationSourceHash(), isNull);
+      },
+    );
   });
 
   test('IndexedDB backup restore preserves empty migration marker', () async {
@@ -796,10 +851,10 @@ void main() {
     await reader.initialize();
     await writer.setConversationOrder(['shared-order-b', 'shared-order-a']);
 
-    expect(
-      (await reader.listSummaries()).map((summary) => summary.id),
-      ['shared-order-b', 'shared-order-a'],
-    );
+    expect((await reader.listSummaries()).map((summary) => summary.id), [
+      'shared-order-b',
+      'shared-order-a',
+    ]);
 
     await writer.close();
     await reader.close();
@@ -836,9 +891,7 @@ void main() {
       await restored.restoreData(backup);
 
       expect(
-        (await restored.getMessages(
-          'opaque-owner',
-        ))
+        (await restored.getMessages('opaque-owner'))
             .single
             .extraFields['conversationId'],
         'opaque-vendor-value',
@@ -1059,6 +1112,1626 @@ void main() {
   group('ConversationMigrationService', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
 
+    test('imports a v0.5.6 upgrade fixture with stable paging and readable media', () async {
+      final previousPathProvider = PathProviderPlatform.instance;
+      final directory = Directory.systemTemp.createTempSync(
+        'legacy_conversation_upgrade_',
+      );
+      PathProviderPlatform.instance = _TestPathProvider(directory.path);
+      addTearDown(() {
+        PathProviderPlatform.instance = previousPathProvider;
+        directory.deleteSync(recursive: true);
+      });
+
+      final fixture = LegacyUpgradeFixtures.preferences('v0.5.6');
+      final conversations =
+          jsonDecode(fixture['conversations']! as String) as List;
+      final conversation = Map<String, dynamic>.from(
+        conversations.single as Map,
+      );
+      final fixtureMessage = Map<String, dynamic>.from(
+        (conversation['messages'] as List).single as Map,
+      );
+      conversation['messages'] = [
+        for (var index = 0; index < 45; index++)
+          {
+            ...fixtureMessage,
+            'id': 'fixture-message-$index',
+            if (index > 0) 'attachments': <Object>[],
+          },
+      ];
+      conversation['isTemporary'] = true;
+      conversation['temporaryExpiresAt'] = DateTime.now()
+          .add(const Duration(hours: 24))
+          .toIso8601String();
+      conversation.remove('temporaryExpiryVersion');
+      fixture['conversations'] = jsonEncode([conversation]);
+      SharedPreferences.setMockInitialValues(fixture);
+
+      final mediaFile = File(
+        '${directory.path}/attachments/${LegacyUpgradeFixtures.attachmentPath.split('/').last}',
+      );
+      await mediaFile.parent.create(recursive: true);
+      await mediaFile.writeAsBytes(LegacyUpgradeFixtures.attachmentBytes);
+
+      final preferences = await SharedPreferences.getInstance();
+      final repository = MemoryConversationRepository();
+      final migration = ConversationMigrationService(
+        repository,
+        batchSize: 1,
+        beforeBatchCommit: (batchIndex) async {
+          if (batchIndex == 0) throw StateError('simulated interruption');
+        },
+      );
+
+      await expectLater(migration.migrate(preferences), throwsStateError);
+      expect(await repository.countConversations(), 0);
+      migration.beforeBatchCommit = null;
+      final result = await migration.migrate(preferences);
+
+      expect(result.verified, isTrue);
+      expect(result.conversationCount, 1);
+      expect(result.messageCount, 45);
+      final summaries = await repository.listSummaries();
+      expect(summaries.map((summary) => summary.id), ['fixture-conversation']);
+      final migrated = await repository.getConversation('fixture-conversation');
+      final restoredConversation = ConversationRecordAdapter.toLegacyMap(
+        migrated!,
+        const [],
+      );
+      expect(restoredConversation['isTemporary'], isTrue);
+      expect(
+        restoredConversation['temporaryExpiresAt'],
+        conversation['temporaryExpiresAt'],
+      );
+      final firstPage = await repository.getMessages(
+        'fixture-conversation',
+        limit: 20,
+      );
+      final secondPage = await repository.getMessages(
+        'fixture-conversation',
+        offset: 20,
+        limit: 20,
+      );
+      final lastPage = await repository.getMessages(
+        'fixture-conversation',
+        offset: 40,
+        limit: 20,
+      );
+      expect(firstPage.map((message) => message.id), [
+        for (var index = 0; index < 20; index++) 'fixture-message-$index',
+      ]);
+      expect(secondPage.map((message) => message.id), [
+        for (var index = 20; index < 40; index++) 'fixture-message-$index',
+      ]);
+      expect(lastPage.map((message) => message.id), [
+        for (var index = 40; index < 45; index++) 'fixture-message-$index',
+      ]);
+      final firstLegacyMessage = ConversationRecordAdapter.messageToLegacyMap(
+        firstPage.first,
+      );
+      final firstAttachment =
+          (firstLegacyMessage['attachments'] as List).single as Map;
+      expect(firstAttachment['id'], 'fixture-attachment');
+      expect(
+        firstAttachment['storagePath'],
+        LegacyUpgradeFixtures.attachmentPath,
+      );
+      expect(
+        await AttachmentStorage.readFile(
+          firstAttachment['storagePath'] as String,
+        ),
+        LegacyUpgradeFixtures.attachmentBytes,
+      );
+      final attachmentManifest = jsonDecode(
+        preferences.getString(
+          ConversationMigrationService.attachmentManifestBackupKey,
+        )!,
+      ) as List;
+      final manifestAttachment = attachmentManifest.single as Map;
+      expect(manifestAttachment['id'], 'fixture-attachment');
+      expect(
+        manifestAttachment['storagePath'],
+        LegacyUpgradeFixtures.attachmentPath,
+      );
+
+      final retry = await migration.migrate(preferences);
+      expect(retry.verified, isTrue);
+      expect(await repository.countMessages(), 45);
+      await repository.close();
+    });
+
+    test(
+      'retries a failed repository write after the completed batch',
+      () async {
+        final preferences = await SharedPreferences.getInstance();
+        final raw =
+            '[${_legacyConversation('write-first', ['m1'])},'
+            '${_legacyConversation('write-second', ['m2'])}]';
+        await preferences.setString('conversations', raw);
+        final repository = _FailingConversationImportRepository()
+          ..failConversationId = 'write-second';
+        final migration = ConversationMigrationService(
+          repository,
+          batchSize: 1,
+        );
+
+        await expectLater(migration.migrate(preferences), throwsStateError);
+        expect(await repository.countConversations(), 1);
+        expect(await repository.migrationSourceHash(), isNull);
+        expect(preferences.getString('conversations'), raw);
+
+        final result = await migration.migrate(preferences);
+        expect(result.verified, isTrue);
+        expect(await repository.countConversations(), 2);
+        expect(await repository.countMessages(), 2);
+        expect(
+          (await repository.listSummaries()).map((summary) => summary.id),
+          ['write-first', 'write-second'],
+        );
+        expect(preferences.getString('conversations'), raw);
+        await repository.close();
+      },
+    );
+
+    test(
+      'isolates a malformed legacy row and migrates valid siblings',
+      () async {
+        final originalStore = SharedPreferencesStorePlatform.instance;
+        final store = _RejectConversationQuarantineStore();
+        SharedPreferencesStorePlatform.instance = store;
+        final preferences = await SharedPreferences.getInstance();
+        final raw =
+            '[${_legacyConversation('valid-before-corruption', ['m1'])},'
+            '{"title":"missing stable ID","messages":[],'
+            '"draftAttachments":[{"storagePath":42,'
+            '"thumbnailPath":"attachments/should-not-backup.png"}]},'
+            '{"id":"bad-checksum","title":"bad checksum",'
+            '"messages":[],"draftAttachments":[{"hash":42}]},'
+            '{"id":"bad-digest","title":"bad digest",'
+            '"messages":[],"draftAttachments":[{"storagePath":"attachments/invalid-digest.png",'
+            '"sha256":"invalid"}]},'
+            '{"id":"bad-filename","title":"bad filename",'
+            '"messages":[],"draftAttachments":[{"fileName":42, '
+            '"base64Data":"AQID"}]},'
+            '{"id":"bad-empty-ref","title":"empty reference",'
+            '"messages":[],"draftAttachments":[{"storagePath":""}]},'
+            '{"id":"bad-flat-block","title":"bad flat block",'
+            '"messages":[{"id":"m","role":"user","content":"",'
+            '"blocks":[{"type":"image","reference":""}]}]},'
+            '{"id":"bad-nested-media","title":"bad nested media",'
+            '"messages":[{"id":"m","role":"user","content":"",'
+            '"blocks":[{"type":"image","attachment":{"storagePath":42,'
+            '"base64Data":"AQID"}}]}]}]';
+        await preferences.setString('conversations', raw);
+        final repository = MemoryConversationRepository();
+        final migration = ConversationMigrationService(repository);
+
+        try {
+          await expectLater(migration.migrate(preferences), throwsStateError);
+          expect(await repository.countConversations(), 0);
+          expect(await repository.migrationSourceHash(), isNull);
+
+          store.rejectQuarantineWrites = false;
+          final result = await migration.migrate(preferences);
+          expect(result.verified, isTrue);
+          expect(await repository.countConversations(), 1);
+          expect(await repository.migrationSourceHash(), isNotNull);
+          await preferences.reload();
+          expect(
+            preferences.getKeys().where(
+              (key) => key.startsWith('conversations_corrupt_'),
+            ),
+            hasLength(7),
+          );
+          expect(preferences.getString('conversations'), raw);
+          expect(
+            preferences.getString(
+              ConversationMigrationService.attachmentManifestBackupKey,
+            ),
+            isNot(contains('should-not-backup.png')),
+          );
+          expect(
+            preferences.getString(
+              ConversationMigrationService.attachmentManifestBackupKey,
+            ),
+            isNot(contains('invalid-digest.png')),
+          );
+          expect(
+            preferences.getString(ConversationMigrationService.backupKey),
+            raw,
+          );
+          final quarantineKeys = preferences
+              .getKeys()
+              .where((key) => key.startsWith('conversations_corrupt_'))
+              .toList();
+          expect(quarantineKeys, hasLength(7));
+          final quarantined = jsonDecode(
+            preferences.getString(
+              quarantineKeys.firstWhere((key) => key.endsWith('_1')),
+            )!,
+          ) as Map;
+          expect(quarantined['sourceIndex'], 1);
+          expect((quarantined['record'] as Map)['title'], 'missing stable ID');
+          final malformedMediaQuarantine = jsonDecode(
+            preferences.getString(
+              quarantineKeys.firstWhere((key) => key.endsWith('_7')),
+            )!,
+          ) as Map;
+          expect(malformedMediaQuarantine['sourceIndex'], 7);
+          expect(
+            jsonEncode(malformedMediaQuarantine['record']),
+            contains('"base64Data":"AQID"'),
+          );
+
+          final duplicateRun = await migration.migrate(preferences);
+          expect(duplicateRun.verified, isTrue);
+          expect(await repository.countConversations(), 1);
+          expect(
+            preferences.getKeys().where(
+              (key) => key.startsWith('conversations_corrupt_'),
+            ),
+            hasLength(7),
+          );
+
+          final corrected =
+              '[${_legacyConversation('valid-before-corruption', ['m1'])}]';
+          await preferences.setString('conversations', corrected);
+          final correctedResult = await migration.migrate(preferences);
+          expect(correctedResult.verified, isTrue);
+          expect(await repository.countConversations(), 1);
+          expect(
+            (await repository.getMessages('valid-before-corruption')).single.id,
+            'm1',
+          );
+        } finally {
+          await repository.close();
+          SharedPreferencesStorePlatform.instance = originalStore;
+        }
+      },
+    );
+
+    test('does not quarantine a source row for a malformed media manifest', () async {
+      final previousPathProvider = PathProviderPlatform.instance;
+      final directory = Directory.systemTemp.createTempSync(
+        'conversation_manifest_migration_',
+      );
+      PathProviderPlatform.instance = _TestPathProvider(directory.path);
+      addTearDown(() {
+        PathProviderPlatform.instance = previousPathProvider;
+        directory.deleteSync(recursive: true);
+      });
+      for (final malformedManifest in const ['{}', '[']) {
+        final fixture = LegacyUpgradeFixtures.preferences('v0.5.6');
+        final raw = fixture['conversations']! as String;
+        final decoded = jsonDecode(raw) as List;
+        final message = Map<String, dynamic>.from(
+          ((decoded.single as Map)['messages'] as List).single as Map,
+        );
+        final attachment = Map<String, dynamic>.from(
+          (message['attachments'] as List).single as Map,
+        );
+        final validManifest = jsonEncode([attachment]);
+        SharedPreferences.setMockInitialValues(fixture);
+        final preferences = await SharedPreferences.getInstance();
+        final mediaFile = File(
+          '${directory.path}/attachments/${LegacyUpgradeFixtures.attachmentPath.split('/').last}',
+        );
+        await mediaFile.parent.create(recursive: true);
+        await mediaFile.writeAsBytes(LegacyUpgradeFixtures.attachmentBytes);
+        await preferences.setString('conversations', raw);
+        await preferences.setString(
+          ConversationMigrationService.attachmentManifestBackupKey,
+          malformedManifest,
+        );
+        final repository = MemoryConversationRepository();
+        final migration = ConversationMigrationService(repository);
+
+        try {
+          await expectLater(migration.migrate(preferences), throwsStateError);
+          expect(await repository.countConversations(), 0);
+          expect(await repository.migrationSourceHash(), isNull);
+          expect(preferences.getString('conversations'), raw);
+          expect(
+            preferences.getKeys().where(
+              (key) => key.startsWith('conversations_corrupt_'),
+            ),
+            isEmpty,
+          );
+
+          await preferences.setString(
+            ConversationMigrationService.attachmentManifestBackupKey,
+            validManifest,
+          );
+          final result = await migration.migrate(preferences);
+          expect(result.verified, isTrue);
+          expect(await repository.countConversations(), 1);
+        } finally {
+          await repository.close();
+        }
+      }
+    });
+
+    test(
+      'retains remote-only and inline drafts sharing a URL in either order',
+      () async {
+        final originalStore = SharedPreferencesStorePlatform.instance;
+        final originalPathProvider = PathProviderPlatform.instance;
+        final directory = Directory.systemTemp.createTempSync(
+          'remote_inline_media_',
+        );
+        PathProviderPlatform.instance = _TestPathProvider(directory.path);
+        addTearDown(() {
+          PathProviderPlatform.instance = originalPathProvider;
+          directory.deleteSync(recursive: true);
+        });
+        final remote = {
+          'id': 'remote-only',
+          'fileName': 'remote.png',
+          'reference': 'https://cdn.example/shared-remote.png',
+          'thumbnailPath': 'attachments/shared-thumbnail.png',
+        };
+        final remoteSecond = {
+          'id': 'remote-only-second',
+          'fileName': 'remote-second.png',
+          'reference': 'https://cdn.example/shared-remote.png',
+          'thumbnailPath': 'attachments/shared-thumbnail.png',
+        };
+        final inline = {
+          'id': 'inline-with-same-url',
+          'fileName': 'inline.png',
+          'reference': 'https://cdn.example/shared-remote.png',
+          'thumbnailPath': 'attachments/shared-thumbnail.png',
+          'base64Data': 'AQID',
+        };
+        for (final orderedAttachments in [
+          [remote, remoteSecond, inline],
+          [inline, remoteSecond, remote],
+        ]) {
+          SharedPreferences.setMockInitialValues({});
+          final preferences = await SharedPreferences.getInstance();
+          await preferences.setString(
+            'conversations',
+            jsonEncode([
+              {
+                'id': 'remote-inline-shared',
+                'title': 'Remote and inline',
+                'draftAttachments': orderedAttachments,
+              },
+            ]),
+          );
+          AttachmentStorage.saveFileOverrideForTesting = (_, __) async =>
+              'attachments/inline-materialized.png';
+          AttachmentStorage.readFileOverrideForTesting = (_) async =>
+              Uint8List.fromList([1, 2, 3]);
+          final repository = MemoryConversationRepository();
+          final migration = ConversationMigrationService(repository);
+          try {
+            for (var attempt = 0; attempt < 2; attempt++) {
+              if (attempt == 1) {
+                await preferences.remove(
+                  ConversationMigrationService.attachmentManifestBackupKey,
+                );
+              }
+              expect((await migration.migrate(preferences)).verified, isTrue);
+              final manifest = jsonDecode(
+                preferences.getString(
+                  ConversationMigrationService.attachmentManifestBackupKey,
+                )!,
+              ) as List;
+              expect(manifest, hasLength(3));
+              expect(
+                manifest.map((entry) => (entry as Map)['id']),
+                containsAll([
+                  'remote-only',
+                  'remote-only-second',
+                  'inline-with-same-url',
+                ]),
+              );
+              expect(
+                manifest
+                    .map((entry) => (entry as Map)['storagePath'])
+                    .whereType<String>(),
+                contains('attachments/inline-materialized.png'),
+              );
+            }
+          } finally {
+            AttachmentStorage.resetOverridesForTesting();
+            await repository.close();
+            SharedPreferencesStorePlatform.instance = originalStore;
+          }
+        }
+      },
+    );
+
+    test('preserves local files for duplicate external URLs in either source order', () async {
+      final originalStore = SharedPreferencesStorePlatform.instance;
+      final originalPathProvider = PathProviderPlatform.instance;
+      final directory = Directory.systemTemp.createTempSync(
+        'shared_external_media_',
+      );
+      PathProviderPlatform.instance = _TestPathProvider(directory.path);
+      addTearDown(() {
+        PathProviderPlatform.instance = originalPathProvider;
+        directory.deleteSync(recursive: true);
+      });
+      final sharedReference = 'https://cdn.example/shared-draft.png';
+      final attachments = [
+        {
+          'id': 'local-a',
+          'fileName': 'a.png',
+          'reference': sharedReference,
+          'storagePath': 'attachments/local-a.png',
+        },
+        {
+          'id': 'inline-b',
+          'fileName': 'b.png',
+          'reference': sharedReference,
+          'base64Data': 'AQID',
+        },
+      ];
+      for (final orderedAttachments in [
+        attachments,
+        attachments.reversed.toList(),
+      ]) {
+        SharedPreferences.setMockInitialValues({});
+        final preferences = await SharedPreferences.getInstance();
+        await preferences.setString(
+          'conversations',
+          jsonEncode([
+            {
+              'id': 'shared-external-draft',
+              'title': 'Shared external draft',
+              'draftAttachments': orderedAttachments,
+            },
+          ]),
+        );
+        AttachmentStorage.saveFileOverrideForTesting = (fileName, _) async =>
+            'attachments/materialized-$fileName';
+        AttachmentStorage.readFileOverrideForTesting = (_) async =>
+            Uint8List.fromList([1, 2, 3]);
+        final repository = MemoryConversationRepository();
+        final migration = ConversationMigrationService(repository);
+        try {
+          expect((await migration.migrate(preferences)).verified, isTrue);
+          for (var attempt = 0; attempt < 2; attempt++) {
+            if (attempt == 1) {
+              await preferences.remove(
+                ConversationMigrationService.attachmentManifestBackupKey,
+              );
+            }
+            expect((await migration.migrate(preferences)).verified, isTrue);
+            final manifest = jsonDecode(
+              preferences.getString(
+                ConversationMigrationService.attachmentManifestBackupKey,
+              )!,
+            ) as List;
+            expect(
+              manifest.map((entry) => (entry as Map)['storagePath']),
+              containsAll([
+                'attachments/local-a.png',
+                'attachments/materialized-b.png',
+              ]),
+            );
+          }
+        } finally {
+          AttachmentStorage.resetOverridesForTesting();
+          await repository.close();
+          SharedPreferencesStorePlatform.instance = originalStore;
+        }
+      }
+    });
+
+    test(
+      'merges matching local references with storage paths in either order',
+      () async {
+        final blocks = [
+          {
+            'id': 'same-inline-media',
+            'type': 'image',
+            'reference': 'attachments/same-inline-media.png',
+            'storagePath': 'attachments/materialized-same-inline-media.png',
+            'fileName': 'persisted-inline.png',
+            'mimeType': 'image/png',
+            'thumbnailPath': 'attachments/persisted-thumbnail.png',
+          },
+          {
+            'id': 'same-inline-media',
+            'type': 'image',
+            'reference': 'attachments/same-inline-media.png',
+            'fileName': 'placeholder-inline.png',
+            'mimeType': null,
+            'thumbnailPath': null,
+          },
+        ];
+        for (final orderedBlocks in [blocks, blocks.reversed.toList()]) {
+          SharedPreferences.setMockInitialValues({});
+          final preferences = await SharedPreferences.getInstance();
+          final source = jsonDecode(
+            _legacyConversation('matching-local-reference', ['m1']),
+          ) as Map<String, dynamic>;
+          ((source['messages'] as List).single as Map)['blocks'] =
+              orderedBlocks;
+          await preferences.setString('conversations', jsonEncode([source]));
+          AttachmentStorage.readFileOverrideForTesting = (_) async =>
+              Uint8List.fromList([1]);
+          final repository = MemoryConversationRepository();
+          try {
+            expect(
+              (await ConversationMigrationService(repository)
+                      .migrate(preferences))
+                  .verified,
+              isTrue,
+            );
+            final manifest = jsonDecode(
+              preferences.getString(
+                ConversationMigrationService.attachmentManifestBackupKey,
+              )!,
+            ) as List;
+            expect(manifest, hasLength(1));
+            expect(
+              (manifest.single as Map)['storagePath'],
+              'attachments/materialized-same-inline-media.png',
+            );
+            expect(
+              (manifest.single as Map)['fileName'],
+              'persisted-inline.png',
+            );
+            expect((manifest.single as Map)['mimeType'], 'image/png');
+            expect(
+              (manifest.single as Map)['thumbnailPath'],
+              'attachments/persisted-thumbnail.png',
+            );
+          } finally {
+            AttachmentStorage.resetOverridesForTesting();
+            await repository.close();
+          }
+        }
+      },
+    );
+
+    test(
+      'keeps thumbnail-only message media distinct in either source order',
+      () async {
+        final blocks = [
+          {
+            'id': 'thumbnail-only-a',
+            'type': 'image',
+            'attachment': {
+              'thumbnailPath': 'attachments/shared-thumbnail-only.png',
+            },
+          },
+          {
+            'id': 'thumbnail-only-b',
+            'type': 'image',
+            'attachment': {
+              'thumbnailPath': 'attachments/shared-thumbnail-only.png',
+            },
+          },
+        ];
+        for (final orderedBlocks in [blocks, blocks.reversed.toList()]) {
+          SharedPreferences.setMockInitialValues({});
+          final preferences = await SharedPreferences.getInstance();
+          final source = jsonDecode(
+            _legacyConversation('thumbnail-only-shared', ['m1']),
+          ) as Map<String, dynamic>;
+          ((source['messages'] as List).single as Map)['blocks'] =
+              orderedBlocks;
+          await preferences.setString('conversations', jsonEncode([source]));
+          AttachmentStorage.readFileOverrideForTesting = (_) async =>
+              Uint8List.fromList([1]);
+          final repository = MemoryConversationRepository();
+          try {
+            expect(
+              (await ConversationMigrationService(repository)
+                      .migrate(preferences))
+                  .verified,
+              isTrue,
+            );
+            final manifest = jsonDecode(
+              preferences.getString(
+                ConversationMigrationService.attachmentManifestBackupKey,
+              )!,
+            ) as List;
+            expect(manifest, hasLength(2));
+            expect(
+              manifest.map((entry) => (entry as Map)['id']),
+              containsAll(['thumbnail-only-a', 'thumbnail-only-b']),
+            );
+          } finally {
+            AttachmentStorage.resetOverridesForTesting();
+            await repository.close();
+          }
+        }
+      },
+    );
+
+    test(
+      'preserves separate storage paths when shared local references reverse',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final preferences = await SharedPreferences.getInstance();
+        final source = jsonDecode(
+          _legacyConversation('shared-local-reference', ['m1']),
+        ) as Map<String, dynamic>;
+        final message = (source['messages'] as List).single as Map;
+        message['blocks'] = [
+          {
+            'type': 'image',
+            'reference': 'attachments/shared-reference.png',
+            'storagePath': 'attachments/reference-b.png',
+          },
+          {
+            'type': 'image',
+            'reference': 'attachments/shared-reference.png',
+            'storagePath': 'attachments/reference-a.png',
+          },
+        ];
+        await preferences.setString('conversations', jsonEncode([source]));
+        AttachmentStorage.readFileOverrideForTesting = (_) async =>
+            Uint8List.fromList([1]);
+        final repository = MemoryConversationRepository();
+        try {
+          expect(
+            (await ConversationMigrationService(repository)
+                    .migrate(preferences))
+                .verified,
+            isTrue,
+          );
+          final manifest = jsonDecode(
+            preferences.getString(
+              ConversationMigrationService.attachmentManifestBackupKey,
+            )!,
+          ) as List;
+          expect(
+            manifest.map((entry) => (entry as Map)['storagePath']),
+            containsAll([
+              'attachments/reference-a.png',
+              'attachments/reference-b.png',
+            ]),
+          );
+        } finally {
+          AttachmentStorage.resetOverridesForTesting();
+          await repository.close();
+        }
+      },
+    );
+
+    test(
+      'keeps distinct media references that share one thumbnail path',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final preferences = await SharedPreferences.getInstance();
+        final source = jsonDecode(
+          _legacyConversation('shared-thumbnail', ['m1']),
+        ) as Map<String, dynamic>;
+        final message = (source['messages'] as List).single as Map;
+        message['blocks'] = [
+          {
+            'type': 'image',
+            'reference': 'attachments/image-a.png',
+            'storagePath': 'attachments/shared-primary.png',
+            'thumbnailPath': 'attachments/shared-thumb.png',
+          },
+          {
+            'type': 'image',
+            'reference': 'attachments/image-b.png',
+            'storagePath': 'attachments/shared-primary.png',
+            'thumbnailPath': 'attachments/shared-thumb.png',
+          },
+          {
+            'type': 'image',
+            'reference': 'https://cdn.example/shared.png',
+            'storagePath': 'attachments/local-a.png',
+          },
+          {
+            'type': 'image',
+            'reference': 'https://cdn.example/shared.png',
+            'storagePath': 'attachments/local-b.png',
+          },
+          {
+            'type': 'image',
+            'reference': 'attachments/shared-reference.png',
+            'storagePath': 'attachments/reference-a.png',
+          },
+          {
+            'type': 'image',
+            'reference': 'attachments/shared-reference.png',
+            'storagePath': 'attachments/reference-b.png',
+          },
+          {
+            'id': 'same-path-a',
+            'type': 'image',
+            'reference': 'attachments/same-reference-and-storage.png',
+            'storagePath': 'attachments/same-reference-and-storage.png',
+            'fileName': 'same-a.png',
+          },
+          {
+            'id': 'same-path-b',
+            'type': 'image',
+            'reference': 'attachments/same-reference-and-storage.png',
+            'storagePath': 'attachments/same-reference-and-storage.png',
+            'fileName': 'same-b.png',
+          },
+        ];
+        await preferences.setString('conversations', jsonEncode([source]));
+        AttachmentStorage.readFileOverrideForTesting = (_) async =>
+            Uint8List.fromList([1]);
+        final repository = MemoryConversationRepository();
+        final migration = ConversationMigrationService(repository);
+        try {
+          expect((await migration.migrate(preferences)).verified, isTrue);
+          final manifest = jsonDecode(
+            preferences.getString(
+              ConversationMigrationService.attachmentManifestBackupKey,
+            )!,
+          ) as List;
+          expect(
+            manifest.map((entry) => (entry as Map)['reference']),
+            containsAll(['attachments/image-a.png', 'attachments/image-b.png']),
+          );
+          expect(
+            manifest.map((entry) => (entry as Map)['storagePath']),
+            containsAll([
+              'attachments/local-a.png',
+              'attachments/local-b.png',
+              'attachments/reference-a.png',
+              'attachments/reference-b.png',
+            ]),
+          );
+          expect(
+            manifest
+                .where(
+                  (entry) =>
+                      (entry as Map)['reference'] ==
+                      'attachments/same-reference-and-storage.png',
+                )
+                .map((entry) => (entry as Map)['id']),
+            containsAll(['same-path-a', 'same-path-b']),
+          );
+        } finally {
+          AttachmentStorage.resetOverridesForTesting();
+          await repository.close();
+        }
+      },
+    );
+
+    test(
+      'keeps sibling file metadata for wrapped message attachments',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final preferences = await SharedPreferences.getInstance();
+        final source = jsonDecode(
+          _legacyConversation('wrapped-sibling-metadata', ['m1']),
+        ) as Map<String, dynamic>;
+        final message = (source['messages'] as List).single as Map;
+        message['blocks'] = [
+          {
+            'type': 'file',
+            'storagePath': null,
+            'fileName': null,
+            'mimeType': null,
+            'data': {
+              'storagePath': 'attachments/wrapped-sibling.txt',
+              'fileName': 'notes.txt',
+              'mimeType': 'text/plain',
+              'attachment': {
+                'id': 'wrapped-sibling',
+                'storagePath': null,
+                'fileName': null,
+                'mimeType': null,
+                'base64Data': 'AQID',
+                'vendor': {'base64Data': 'opaque'},
+              },
+            },
+          },
+        ];
+        await preferences.setString('conversations', jsonEncode([source]));
+        AttachmentStorage.readFileOverrideForTesting = (_) async =>
+            Uint8List.fromList([1]);
+        final repository = MemoryConversationRepository();
+        try {
+          expect(
+            (await ConversationMigrationService(repository)
+                    .migrate(preferences))
+                .verified,
+            isTrue,
+          );
+          final manifest = jsonDecode(
+            preferences.getString(
+              ConversationMigrationService.attachmentManifestBackupKey,
+            )!,
+          ) as List;
+          final attachment = manifest.cast<Map>().singleWhere(
+            (entry) => entry['id'] == 'wrapped-sibling',
+          );
+          expect(attachment['storagePath'], 'attachments/wrapped-sibling.txt');
+          expect(attachment['fileName'], 'notes.txt');
+          expect(attachment['mimeType'], 'text/plain');
+          final storedMessage = (await repository.getMessages(
+            'wrapped-sibling-metadata',
+          )).single;
+          final storedPart = storedMessage.content.singleWhere(
+            (part) => part.type == 'file',
+          );
+          final storedAttachment = storedPart.data['attachment'] as Map;
+          expect(storedAttachment['base64Data'], isNull);
+          expect((storedAttachment['vendor'] as Map)['base64Data'], 'opaque');
+        } finally {
+          AttachmentStorage.resetOverridesForTesting();
+          await repository.close();
+        }
+      },
+    );
+
+    test(
+      'preserves flat media block references in the attachment manifest',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final preferences = await SharedPreferences.getInstance();
+        final source = jsonDecode(
+          _legacyConversation('flat-media-block', ['m1']),
+        ) as Map<String, dynamic>;
+        final message = (source['messages'] as List).single as Map;
+        message['blocks'] = [
+          {
+            'type': 'image',
+            'reference': 'attachments/flat.png',
+            'data': {
+              'mimeType': 'image/png',
+              'reference': 'attachments/should-not-win.png',
+            },
+          },
+          {
+            'type': 'image',
+            'data': {
+              'storagePath': 'attachments/inline-block.png',
+              'base64Data': 'AQID',
+            },
+          },
+          {
+            'type': 'image',
+            'attachment': {'storagePath': 'attachments/wrapped.png'},
+          },
+          {
+            'type': 'image',
+            'reference': 'attachments/sibling.png',
+            'sha256': List.filled(64, 'a').join(),
+            'data': {
+              'attachment': {'id': 'sibling-attachment'},
+            },
+          },
+          {
+            'type': 'custom_media',
+            'data': {
+              'attachment': {
+                'id': 'custom-attachment',
+                'storagePath': 'attachments/custom.png',
+                'fileSize': 3,
+                'base64Data': 'AQID',
+              },
+              'fileSize': 3,
+            },
+          },
+        ];
+        message['contentParts'] = [
+          {
+            'type': 'custom_media',
+            'data': {
+              'attachment': {
+                'id': 'content-part-media',
+                'storagePath': 'attachments/contentpart.png',
+                'sha256': sha256
+                    .convert(Uint8List.fromList([1, 2, 3]))
+                    .toString(),
+              },
+            },
+          },
+          {'type': 'citation', 'reference': 'citation-1'},
+        ];
+        message['attachments'] = [
+          {
+            'id': 'legacy-attachment',
+            'storagePath': 'attachments/legacy-message.txt',
+            'fileSize': 3,
+            'base64Data': 'AQID',
+          },
+        ];
+        await preferences.setString('conversations', jsonEncode([source]));
+        await preferences.setString(
+          ConversationMigrationService.attachmentManifestBackupKey,
+          '[{"storagePath":"attachments/old.png","base64Data":"AQID"}]',
+        );
+        AttachmentStorage.readFileOverrideForTesting = (_) async =>
+            Uint8List.fromList([1, 2, 3]);
+        final repository = MemoryConversationRepository();
+        final migration = ConversationMigrationService(repository);
+        try {
+          await expectLater(migration.migrate(preferences), throwsStateError);
+          final blocks = (message['blocks'] as List);
+          (blocks[3] as Map)['sha256'] = sha256
+              .convert(Uint8List.fromList([1, 2, 3]))
+              .toString();
+          await preferences.setString('conversations', jsonEncode([source]));
+          AttachmentStorage.readFileOverrideForTesting = (_) async => null;
+          await expectLater(migration.migrate(preferences), throwsStateError);
+          AttachmentStorage.readFileOverrideForTesting = (_) async =>
+              Uint8List.fromList([1, 2, 3]);
+          final result = await migration.migrate(preferences);
+          expect(result.verified, isTrue);
+          await preferences.setString(
+            ConversationMigrationService.attachmentManifestBackupKey,
+            '[{"storagePath":"attachments/old.png","base64Data":"AQID"}]',
+          );
+          await preferences.remove(
+            'conversations.migration.attachment_manifest_source_hash',
+          );
+          expect((await migration.migrate(preferences)).verified, isTrue);
+          final manifest = jsonDecode(
+            preferences.getString(
+              ConversationMigrationService.attachmentManifestBackupKey,
+            )!,
+          ) as List;
+          final refs = manifest
+              .map(
+                (entry) => (entry as Map)['reference'] ?? entry['storagePath'],
+              )
+              .toSet();
+          expect(refs, contains('attachments/flat.png'));
+          expect(refs, contains('attachments/inline-block.png'));
+          expect(refs, contains('attachments/legacy-message.txt'));
+          expect(refs, contains('attachments/wrapped.png'));
+          expect(refs, contains('attachments/sibling.png'));
+          expect(
+            (manifest.singleWhere(
+              (entry) =>
+                  (entry as Map)['reference'] == 'attachments/sibling.png',
+            ) as Map)['sha256'],
+            sha256.convert(Uint8List.fromList([1, 2, 3])).toString(),
+          );
+          expect(refs, contains('attachments/custom.png'));
+          expect(refs, contains('attachments/contentpart.png'));
+          expect(refs, isNot(contains('attachments/should-not-win.png')));
+          expect(refs, isNot(contains('citation-1')));
+          expect(
+            preferences.getString(
+              ConversationMigrationService.attachmentManifestBackupKey,
+            ),
+            isNot(contains('base64Data')),
+          );
+          expect(
+            jsonEncode(await repository.exportData()),
+            isNot(contains('base64Data')),
+          );
+          expect(
+            preferences.getString('conversations'),
+            contains('base64Data'),
+          );
+        } finally {
+          AttachmentStorage.resetOverridesForTesting();
+          await repository.close();
+        }
+      },
+    );
+
+    test(
+      'retries backup and attachment-manifest write failures durably',
+      () async {
+        final originalStore = SharedPreferencesStorePlatform.instance;
+        final store = _FailOnceMigrationPreferenceStore({
+          'flutter.${ConversationMigrationService.backupKey}',
+          'flutter.${ConversationMigrationService.attachmentManifestBackupKey}',
+          'flutter.conversations.migration.attachment_manifest_source_hash',
+        });
+        SharedPreferencesStorePlatform.instance = store;
+        final preferences = await SharedPreferences.getInstance();
+        final raw = '[${_legacyConversation('backup-write-retry', ['m1'])}]';
+        await preferences.setString('conversations', raw);
+        final repository = MemoryConversationRepository();
+        final migration = ConversationMigrationService(repository);
+
+        try {
+          await expectLater(migration.migrate(preferences), throwsStateError);
+          expect(await repository.migrationSourceHash(), isNull);
+          await expectLater(migration.migrate(preferences), throwsStateError);
+          expect(await repository.migrationSourceHash(), isNull);
+          await expectLater(migration.migrate(preferences), throwsStateError);
+          expect(await repository.migrationSourceHash(), isNull);
+
+          final result = await migration.migrate(preferences);
+          expect(result.verified, isTrue);
+          await preferences.reload();
+          expect(
+            preferences.getString(ConversationMigrationService.backupKey),
+            raw,
+          );
+          expect(
+            jsonDecode(
+              preferences.getString(
+                ConversationMigrationService.attachmentManifestBackupKey,
+              )!,
+            ),
+            isEmpty,
+          );
+        } finally {
+          await repository.close();
+          SharedPreferencesStorePlatform.instance = originalStore;
+        }
+      },
+    );
+
+    test('verified same-source retry does not rewrite migration preferences', () async {
+      final originalStore = SharedPreferencesStorePlatform.instance;
+      final store = _FailOnceMigrationPreferenceStore({});
+      SharedPreferencesStorePlatform.instance = store;
+      final preferences = await SharedPreferences.getInstance();
+      final raw = '[${_legacyConversation('verified-no-write', ['m1'])}]';
+      await preferences.setString('conversations', raw);
+      final repository = MemoryConversationRepository();
+      final migration = ConversationMigrationService(repository);
+      try {
+        expect((await migration.migrate(preferences)).verified, isTrue);
+        store.failingKeys.addAll({
+          'flutter.conversations.migration.backup_refresh_pending',
+          'flutter.${ConversationMigrationService.backupKey}',
+          'flutter.${ConversationMigrationService.attachmentManifestBackupKey}',
+          'flutter.conversations.migration.attachment_manifest_source_hash',
+        });
+        expect((await migration.migrate(preferences)).verified, isTrue);
+        expect(store.failingKeys, hasLength(4));
+      } finally {
+        await repository.close();
+        SharedPreferencesStorePlatform.instance = originalStore;
+      }
+    });
+
+    test('repairs malformed manifests without blocking verified conversations', () async {
+      final originalStore = SharedPreferencesStorePlatform.instance;
+      final store = _FailOnceMigrationPreferenceStore({});
+      SharedPreferencesStorePlatform.instance = store;
+      final preferences = await SharedPreferences.getInstance();
+      final raw =
+          '[${_legacyConversation('malformed-manifest-recovery', ['m1'])}]';
+      await preferences.setString('conversations', raw);
+      final repository = MemoryConversationRepository();
+      final migration = ConversationMigrationService(repository);
+      try {
+        expect((await migration.migrate(preferences)).verified, isTrue);
+        final sourceHash = sha256.convert(utf8.encode(raw)).toString();
+        await preferences.setString(
+          '${ConversationMigrationService.attachmentManifestBackupKey}.history.$sourceHash',
+          '[{"storagePath":"attachments/archived-draft.png"}]',
+        );
+        await preferences.setString(
+          ConversationMigrationService.attachmentManifestBackupKey,
+          '[{}]',
+        );
+        store.failingKeys.add(
+          'flutter.${ConversationMigrationService.attachmentManifestBackupKey}',
+        );
+        await expectLater(migration.migrate(preferences), throwsStateError);
+        expect((await migration.migrate(preferences)).verified, isTrue);
+        expect(
+          (jsonDecode(
+            preferences.getString(
+              ConversationMigrationService.attachmentManifestBackupKey,
+            )!,
+          ) as List).any(
+            (entry) =>
+                (entry as Map)['storagePath'] ==
+                'attachments/archived-draft.png',
+          ),
+          isTrue,
+        );
+        await preferences.setString(
+          ConversationMigrationService.attachmentManifestBackupKey,
+          '[{"storagePath":42}]',
+        );
+        expect((await migration.migrate(preferences)).verified, isTrue);
+        expect(
+          (jsonDecode(
+            preferences.getString(
+              ConversationMigrationService.attachmentManifestBackupKey,
+            )!,
+          ) as List).any(
+            (entry) =>
+                (entry as Map)['storagePath'] ==
+                'attachments/archived-draft.png',
+          ),
+          isTrue,
+        );
+        await preferences.setString(
+          ConversationMigrationService.attachmentManifestBackupKey,
+          '[',
+        );
+        expect((await migration.migrate(preferences)).verified, isTrue);
+        expect(
+          (jsonDecode(
+            preferences.getString(
+              ConversationMigrationService.attachmentManifestBackupKey,
+            )!,
+          ) as List).any(
+            (entry) =>
+                (entry as Map)['storagePath'] ==
+                'attachments/archived-draft.png',
+          ),
+          isTrue,
+        );
+        expect(await repository.countConversations(), 1);
+      } finally {
+        await repository.close();
+        SharedPreferencesStorePlatform.instance = originalStore;
+      }
+    });
+
+    test(
+      'retries inline attachment storage failures without quarantining',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final preferences = await SharedPreferences.getInstance();
+        final valid = jsonDecode(
+          _legacyConversation('inline-write-retry', ['m1']),
+        ) as Map<String, dynamic>;
+        valid['draftAttachments'] = [
+          {
+            'id': 'draft-1',
+            'fileName': 'draft.txt',
+            'base64Data': base64Encode([1, 2, 3]),
+          },
+        ];
+        final sibling = jsonDecode(
+          _legacyConversation('inline-write-sibling', ['m2']),
+        ) as Map<String, dynamic>;
+        final raw = jsonEncode([valid, sibling]);
+        await preferences.setString('conversations', raw);
+        final repository = MemoryConversationRepository();
+        final migration = ConversationMigrationService(repository);
+        AttachmentStorage.saveFileOverrideForTesting = (_, __) async =>
+            throw const FormatException('simulated attachment write failure');
+        AttachmentStorage.readFileOverrideForTesting = (_) async =>
+            Uint8List.fromList([1, 2, 3]);
+        try {
+          await expectLater(
+            migration.migrate(preferences),
+            throwsFormatException,
+          );
+          expect(await repository.countConversations(), 0);
+          expect(await repository.migrationSourceHash(), isNull);
+          expect(preferences.getString('conversations'), raw);
+          expect(
+            preferences.getKeys().where(
+              (key) => key.startsWith('conversations_corrupt_'),
+            ),
+            isEmpty,
+          );
+
+          AttachmentStorage.saveFileOverrideForTesting = (_, __) async =>
+              'attachments/draft.txt';
+          final result = await migration.migrate(preferences);
+          expect(result.verified, isTrue);
+          expect(await repository.countConversations(), 2);
+        } finally {
+          AttachmentStorage.resetOverridesForTesting();
+          await repository.close();
+        }
+      },
+    );
+
+    test('replaces stale backup and manifest when source changes before checkpoint', () async {
+      final originalStore = SharedPreferencesStorePlatform.instance;
+      final store = _FailOnceMigrationPreferenceStore({});
+      SharedPreferencesStorePlatform.instance = store;
+      final preferences = await SharedPreferences.getInstance();
+      final original = '[{"title":"bad old","messages":[]} ]';
+      await preferences.setString('conversations', original);
+      final repository = MemoryConversationRepository();
+      final migration = ConversationMigrationService(repository);
+      await expectLater(migration.migrate(preferences), throwsFormatException);
+      expect(
+        preferences.getString(ConversationMigrationService.backupKey),
+        original,
+      );
+
+      final fixture = LegacyUpgradeFixtures.preferences('v0.5.6');
+      final replacement = fixture['conversations']! as String;
+      final decoded = jsonDecode(replacement) as List;
+      final message =
+          ((decoded.single as Map)['messages'] as List).single as Map;
+      final attachment = (message['attachments'] as List).single as Map;
+      final path = attachment['storagePath'] as String;
+      await preferences.setString('conversations', replacement);
+      store.failingKeys.add(
+        'flutter.${ConversationMigrationService.attachmentManifestBackupKey}',
+      );
+      AttachmentStorage.readFileOverrideForTesting = (_) async =>
+          Uint8List.fromList(LegacyUpgradeFixtures.attachmentBytes);
+      try {
+        await expectLater(migration.migrate(preferences), throwsStateError);
+        expect(
+          preferences.getString(
+            'conversations.migration.backup_refresh_pending',
+          ),
+          'pending',
+        );
+        final sourceC =
+            '[${_legacyConversation('intermediate-source-c', ['m1'])}]';
+        await preferences.setString('conversations', sourceC);
+        expect((await migration.migrate(preferences)).verified, isTrue);
+        expect(
+          jsonDecode(
+            preferences.getString(
+              ConversationMigrationService.attachmentManifestBackupKey,
+            )!,
+          ) as List,
+          isEmpty,
+        );
+        await preferences.setString('conversations', replacement);
+        final result = await migration.migrate(preferences);
+        expect(result.verified, isTrue);
+        expect(
+          preferences.getString(ConversationMigrationService.backupKey),
+          replacement,
+        );
+        final manifest = jsonDecode(
+          preferences.getString(
+            ConversationMigrationService.attachmentManifestBackupKey,
+          )!,
+        ) as List;
+        expect(
+          manifest.any((entry) => (entry as Map)['storagePath'] == path),
+          isTrue,
+        );
+        expect(
+          preferences.getString(
+            '${ConversationMigrationService.backupKey}.history.${sha256.convert(utf8.encode(original))}',
+          ),
+          original,
+        );
+      } finally {
+        AttachmentStorage.resetOverridesForTesting();
+        await repository.close();
+        SharedPreferencesStorePlatform.instance = originalStore;
+      }
+    });
+
+    test('repairs a pending backup refresh before honoring a verified old source', () async {
+      final originalStore = SharedPreferencesStorePlatform.instance;
+      final store = _FailOnceMigrationPreferenceStore({});
+      SharedPreferencesStorePlatform.instance = store;
+      final preferences = await SharedPreferences.getInstance();
+      final sourceARecord = jsonDecode(
+        _legacyConversation('verified-source-a', ['m1']),
+      ) as Map<String, dynamic>;
+      sourceARecord['draftAttachments'] = [
+        {'id': 'inline-a', 'fileName': 'a.txt', 'base64Data': 'AQID'},
+      ];
+      final sourceA = jsonEncode([sourceARecord]);
+      await preferences.setString('conversations', sourceA);
+      final repository = MemoryConversationRepository();
+      final migration = ConversationMigrationService(repository);
+      AttachmentStorage.saveFileOverrideForTesting = (_, __) async =>
+          'attachments/source-a.txt';
+      AttachmentStorage.readFileOverrideForTesting = (_) async =>
+          Uint8List.fromList([1, 2, 3]);
+      try {
+        expect((await migration.migrate(preferences)).verified, isTrue);
+        await preferences.remove(
+          'conversations.migration.attachment_manifest_source_hash',
+        );
+        store.failingKeys.add(
+          'flutter.${ConversationMigrationService.attachmentManifestBackupKey}',
+        );
+        await expectLater(migration.migrate(preferences), throwsStateError);
+        expect((await migration.migrate(preferences)).verified, isTrue);
+        expect(
+          (jsonDecode(
+            preferences.getString(
+              ConversationMigrationService.attachmentManifestBackupKey,
+            )!,
+          ) as List).any(
+            (entry) =>
+                (entry as Map)['storagePath'] == 'attachments/source-a.txt',
+          ),
+          isTrue,
+        );
+        final sourceB =
+            LegacyUpgradeFixtures.preferences('v0.5.6')['conversations']!
+                as String;
+        await preferences.setString('conversations', sourceB);
+        store.failingKeys.add(
+          'flutter.${ConversationMigrationService.attachmentManifestBackupKey}',
+        );
+        await expectLater(migration.migrate(preferences), throwsStateError);
+        expect(
+          preferences.getString(ConversationMigrationService.backupKey),
+          sourceB,
+        );
+
+        await preferences.setString('conversations', sourceA);
+        final result = await migration.migrate(preferences);
+        expect(result.verified, isTrue);
+        expect(
+          preferences.getString(ConversationMigrationService.backupKey),
+          sourceA,
+        );
+        expect(
+          jsonDecode(
+            preferences.getString(
+              ConversationMigrationService.attachmentManifestBackupKey,
+            )!,
+          ) as List,
+          contains(
+            predicate(
+              (entry) =>
+                  (entry as Map)['storagePath'] == 'attachments/source-a.txt',
+            ),
+          ),
+        );
+        expect(
+          preferences.getString(
+            'conversations.migration.backup_refresh_pending',
+          ),
+          isNull,
+        );
+        expect(await repository.countConversations(), 1);
+        expect(
+          (await repository.listSummaries()).single.id,
+          'verified-source-a',
+        );
+        await preferences.remove(
+          'conversations.migration.attachment_manifest_source_hash',
+        );
+        await preferences.remove(
+          '${ConversationMigrationService.backupKey}.history.${sha256.convert(utf8.encode(sourceA))}',
+        );
+        store.failingKeys.add(
+          'flutter.${ConversationMigrationService.backupKey}.history.${sha256.convert(utf8.encode(sourceA))}',
+        );
+        final manifestHistoryKey =
+            '${ConversationMigrationService.attachmentManifestBackupKey}.history.${sha256.convert(utf8.encode(sourceA))}';
+        await preferences.remove(manifestHistoryKey);
+        await preferences.setString(
+          ConversationMigrationService.attachmentManifestBackupKey,
+          '[{"storagePath":"attachments/retained-legacy.png"}]',
+        );
+        await preferences.setString(
+          'conversations',
+          '[${_legacyConversation('failed-history-write', ['m2'])}]',
+        );
+        await expectLater(migration.migrate(preferences), throwsStateError);
+        expect(
+          preferences.getString(
+            'conversations.migration.backup_refresh_pending',
+          ),
+          isNull,
+        );
+        await preferences.setString('conversations', sourceA);
+        expect((await migration.migrate(preferences)).verified, isTrue);
+        expect(
+          (jsonDecode(
+            preferences.getString(
+              ConversationMigrationService.attachmentManifestBackupKey,
+            )!,
+          ) as List).any(
+            (entry) =>
+                (entry as Map)['storagePath'] == 'attachments/source-a.txt',
+          ),
+          isTrue,
+        );
+        expect(
+          (jsonDecode(
+            preferences.getString(
+              ConversationMigrationService.attachmentManifestBackupKey,
+            )!,
+          ) as List).any(
+            (entry) =>
+                (entry as Map)['storagePath'] ==
+                'attachments/retained-legacy.png',
+          ),
+          isTrue,
+        );
+        await preferences.remove(
+          'conversations.migration.attachment_manifest_source_hash',
+        );
+        final badSourceB = '[{"title":"invalid source B","messages":[]}]';
+        await preferences.setString('conversations', badSourceB);
+        await expectLater(
+          migration.migrate(preferences),
+          throwsFormatException,
+        );
+        expect(
+          preferences.getString(ConversationMigrationService.backupKey),
+          badSourceB,
+        );
+        await preferences.setString('conversations', sourceA);
+        expect((await migration.migrate(preferences)).verified, isTrue);
+        expect(
+          preferences.getString(ConversationMigrationService.backupKey),
+          sourceA,
+        );
+        expect(
+          (jsonDecode(
+            preferences.getString(
+              ConversationMigrationService.attachmentManifestBackupKey,
+            )!,
+          ) as List).any(
+            (entry) =>
+                (entry as Map)['storagePath'] == 'attachments/source-a.txt',
+          ),
+          isTrue,
+        );
+        expect(
+          (await repository.listSummaries()).single.id,
+          'verified-source-a',
+        );
+      } finally {
+        AttachmentStorage.resetOverridesForTesting();
+        await repository.close();
+        SharedPreferencesStorePlatform.instance = originalStore;
+      }
+    });
+
+    test('source marker mismatch cannot reuse an active manifest on recovery', () async {
+      final originalStore = SharedPreferencesStorePlatform.instance;
+      final store = _FailOnceMigrationPreferenceStore({});
+      SharedPreferencesStorePlatform.instance = store;
+      final preferences = await SharedPreferences.getInstance();
+      final sourceA = '[${_legacyConversation('archive-source-a', ['m1'])}]';
+      await preferences.setString('conversations', sourceA);
+      final repository = MemoryConversationRepository();
+      final migration = ConversationMigrationService(repository);
+      try {
+        expect((await migration.migrate(preferences)).verified, isTrue);
+        final sourceHashA = sha256.convert(utf8.encode(sourceA)).toString();
+        final archiveKey =
+            '${ConversationMigrationService.attachmentManifestBackupKey}.history.$sourceHashA';
+        await preferences.setString(
+          ConversationMigrationService.attachmentManifestBackupKey,
+          '[{"storagePath":"attachments/a-only.png"}]',
+        );
+        await preferences.setString(
+          archiveKey,
+          '[{"storagePath":"attachments/a-only.png"}]',
+        );
+
+        await preferences.setString(
+          'conversations',
+          '[{"title":"invalid B","messages":[]}]',
+        );
+        await expectLater(
+          migration.migrate(preferences),
+          throwsFormatException,
+        );
+        await preferences.setString(
+          ConversationMigrationService.attachmentManifestBackupKey,
+          '[{"storagePath":"attachments/b-only.png"}]',
+        );
+        await preferences.remove(
+          'conversations.migration.attachment_manifest_source_hash',
+        );
+        await preferences.setString('conversations', sourceA);
+        store.failingKeys.add(
+          'flutter.conversations.migration.pending_manifest_source_hash',
+        );
+        await expectLater(migration.migrate(preferences), throwsStateError);
+        final sourceC = '[${_legacyConversation('archive-source-c', ['m1'])}]';
+        await preferences.setString('conversations', sourceC);
+        expect((await migration.migrate(preferences)).verified, isTrue);
+        await preferences.setString('conversations', sourceA);
+        expect((await migration.migrate(preferences)).verified, isTrue);
+        final activeManifest = jsonDecode(
+          preferences.getString(
+            ConversationMigrationService.attachmentManifestBackupKey,
+          )!,
+        ) as List;
+        expect(
+          activeManifest.any(
+            (entry) =>
+                (entry as Map)['storagePath'] == 'attachments/a-only.png',
+          ),
+          isTrue,
+        );
+        expect(
+          activeManifest.any(
+            (entry) =>
+                (entry as Map)['storagePath'] == 'attachments/b-only.png',
+          ),
+          isFalse,
+        );
+      } finally {
+        await repository.close();
+        SharedPreferencesStorePlatform.instance = originalStore;
+      }
+    });
+
+    test('preserves an unmarked manifest when its history write fails', () async {
+      final originalStore = SharedPreferencesStorePlatform.instance;
+      final store = _FailOnceMigrationPreferenceStore({});
+      SharedPreferencesStorePlatform.instance = store;
+      final preferences = await SharedPreferences.getInstance();
+      final source =
+          '[${_legacyConversation('manifest-history-source', ['m1'])}]';
+      await preferences.setString('conversations', source);
+      final repository = MemoryConversationRepository();
+      final migration = ConversationMigrationService(repository);
+      try {
+        expect((await migration.migrate(preferences)).verified, isTrue);
+        final sourceHash = sha256.convert(utf8.encode(source)).toString();
+        final archiveKey =
+            '${ConversationMigrationService.attachmentManifestBackupKey}.history.$sourceHash';
+        await preferences.setString(
+          archiveKey,
+          '[{"storagePath":"attachments/stale-history.png"}]',
+        );
+        await preferences.remove(
+          'conversations.migration.attachment_manifest_source_hash',
+        );
+        await preferences.setString(
+          ConversationMigrationService.attachmentManifestBackupKey,
+          '[{"storagePath":"attachments/legacy-only.png"}]',
+        );
+        store.failingKeys.add('flutter.$archiveKey');
+        await expectLater(migration.migrate(preferences), throwsStateError);
+        expect(
+          preferences.getString(
+            'conversations.migration.backup_refresh_pending',
+          ),
+          isNull,
+        );
+        expect((await migration.migrate(preferences)).verified, isTrue);
+        expect(
+          (jsonDecode(
+            preferences.getString(
+              ConversationMigrationService.attachmentManifestBackupKey,
+            )!,
+          ) as List).any(
+            (entry) =>
+                (entry as Map)['storagePath'] == 'attachments/legacy-only.png',
+          ),
+          isTrue,
+        );
+      } finally {
+        await repository.close();
+        SharedPreferencesStorePlatform.instance = originalStore;
+      }
+    });
+
+    test(
+      'invalid changed source cannot replace the retained backup during retry',
+      () async {
+        final preferences = await SharedPreferences.getInstance();
+        final sourceA =
+            '[${_legacyConversation('valid-retained-source', ['m1'])}]';
+        await preferences.setString('conversations', sourceA);
+        final repository = MemoryConversationRepository();
+        final migration = ConversationMigrationService(repository);
+        try {
+          expect((await migration.migrate(preferences)).verified, isTrue);
+          await preferences.setString(
+            'conversations.migration.backup_refresh_pending',
+            'pending',
+          );
+          await preferences.setString('conversations', '[');
+          await expectLater(
+            migration.migrate(preferences),
+            throwsFormatException,
+          );
+          expect(
+            preferences.getString(ConversationMigrationService.backupKey),
+            sourceA,
+          );
+          await preferences.remove('conversations');
+          expect((await migration.migrate(preferences)).verified, isTrue);
+          expect(
+            (await repository.listSummaries()).single.id,
+            'valid-retained-source',
+          );
+        } finally {
+          await repository.close();
+        }
+      },
+    );
+
     test(
       'serializes concurrent migration before later source checks',
       () async {
@@ -1107,8 +2780,10 @@ void main() {
         final stored = await repository.getConversation('concurrent-migration');
         final messages = await repository.getMessages('concurrent-migration');
         expect(stored!.title, 'Edited after migration');
-        expect(messages.single.content.single.data['text'],
-            'edited after migration');
+        expect(
+          messages.single.content.single.data['text'],
+          'edited after migration',
+        );
         await repository.close();
       },
     );
@@ -1118,9 +2793,8 @@ void main() {
       final repository = MemoryConversationRepository();
       await repository.initialize();
 
-      final initial = await ConversationMigrationService(
-        repository,
-      ).migrate(preferences);
+      final initial = await ConversationMigrationService(repository)
+          .migrate(preferences);
       await repository.importConversation(
         StroomConversation(
           id: 'fresh-conversation',
@@ -1128,9 +2802,8 @@ void main() {
           messages: [_message('fresh-message', 0)],
         ),
       );
-      final retry = await ConversationMigrationService(
-        repository,
-      ).migrate(preferences);
+      final retry = await ConversationMigrationService(repository)
+          .migrate(preferences);
 
       expect(initial.verified, isTrue);
       expect(await repository.migrationSourceHash(), '');
@@ -1164,10 +2837,10 @@ void main() {
       final result = await migration.migrate(preferences);
 
       expect(result.verified, isTrue);
-      expect(
-        (await repository.listSummaries()).map((summary) => summary.id),
-        ['z-first', 'a-second'],
-      );
+      expect((await repository.listSummaries()).map((summary) => summary.id), [
+        'z-first',
+        'a-second',
+      ]);
       await repository.close();
     });
 
@@ -1209,9 +2882,9 @@ void main() {
           expect(initial.verified, isTrue);
           await preferences.reload();
           expect(
-            jsonDecode(preferences.getString(
-              ConversationMigrationService.stateKey,
-            )!)['verified'],
+            jsonDecode(
+              preferences.getString(ConversationMigrationService.stateKey)!,
+            )['verified'],
             isFalse,
           );
 
@@ -1241,7 +2914,8 @@ void main() {
       'backs up source, resumes an interrupted batch, then verifies import',
       () async {
         final preferences = await SharedPreferences.getInstance();
-        final raw = '[${_legacyConversation('c1', ['m1', 'm2'])},'
+        final raw =
+            '[${_legacyConversation('c1', ['m1', 'm2'])},'
             '${_legacyConversation('c2', ['m3'])}]';
         await preferences.setString('conversations', raw);
         final repository = MemoryConversationRepository();
@@ -1300,15 +2974,12 @@ void main() {
         );
 
         final resetRepository = MemoryConversationRepository();
-        final recovered = await ConversationMigrationService(
-          resetRepository,
-        ).migrate(preferences);
+        final recovered = await ConversationMigrationService(resetRepository)
+            .migrate(preferences);
         expect(recovered.verified, isTrue);
         expect(await resetRepository.countConversations(), 2);
         expect(
-          (await resetRepository.getMessages(
-            'c1',
-          ))
+          (await resetRepository.getMessages('c1'))
               .map((message) => message.id),
           ['m1', 'm2'],
         );
@@ -1321,7 +2992,8 @@ void main() {
       'recovers from the retained backup when the live source disappears',
       () async {
         final preferences = await SharedPreferences.getInstance();
-        final raw = '[${_legacyConversation('c1', ['m1'])},'
+        final raw =
+            '[${_legacyConversation('c1', ['m1'])},'
             '${_legacyConversation('c2', ['m2'])}]';
         await preferences.setString('conversations', raw);
         final repository = MemoryConversationRepository();
@@ -1352,7 +3024,8 @@ void main() {
       'restarts an incomplete migration when repository rows were reset',
       () async {
         final preferences = await SharedPreferences.getInstance();
-        final raw = '[${_legacyConversation('c1', ['m1'])},'
+        final raw =
+            '[${_legacyConversation('c1', ['m1'])},'
             '${_legacyConversation('c2', ['m2'])}]';
         await preferences.setString('conversations', raw);
         final interruptedRepository = MemoryConversationRepository();
@@ -1386,11 +3059,13 @@ void main() {
 
     test('reconciles stale rows when the legacy source changes', () async {
       final preferences = await SharedPreferences.getInstance();
-      final originalConversation = Map<String, dynamic>.from(
-        jsonDecode(_legacyConversation('stale', ['old'])) as Map,
-      )..['draftAttachments'] = [
-          {'storagePath': 'https://media.example/original.png'},
-        ];
+      final originalConversation =
+          Map<String, dynamic>.from(
+              jsonDecode(_legacyConversation('stale', ['old'])) as Map,
+            )
+            ..['draftAttachments'] = [
+              {'storagePath': 'https://media.example/original.png'},
+            ];
       final originalSource = jsonEncode([
         originalConversation,
         jsonDecode(_legacyConversation('interrupted', ['pending'])),
@@ -1411,16 +3086,17 @@ void main() {
       );
       expect(await repository.countConversations(), 1);
 
-      final replacementConversation = Map<String, dynamic>.from(
-        jsonDecode(_legacyConversation('replacement', ['new'])) as Map,
-      )..['draftAttachments'] = [
-          {'storagePath': 'https://media.example/replacement.png'},
-        ];
+      final replacementConversation =
+          Map<String, dynamic>.from(
+              jsonDecode(_legacyConversation('replacement', ['new'])) as Map,
+            )
+            ..['draftAttachments'] = [
+              {'storagePath': 'https://media.example/replacement.png'},
+            ];
       final replacementSource = jsonEncode([replacementConversation]);
       await preferences.setString('conversations', replacementSource);
-      final result = await ConversationMigrationService(
-        repository,
-      ).migrate(preferences);
+      final result = await ConversationMigrationService(repository)
+          .migrate(preferences);
 
       expect(result.verified, isTrue);
       expect(await repository.countConversations(), 1);
@@ -1444,6 +3120,125 @@ void main() {
       );
       await repository.close();
     });
+
+    test('reuses an external-reference manifest entry for an inline draft on retry', () async {
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      final source = jsonEncode([
+        {
+          'id': 'reference-inline-draft',
+          'title': 'Inline draft',
+          'draftAttachments': [
+            {
+              'id': 'reference-inline-attachment',
+              'fileName': 'draft.png',
+              'mimeType': 'image/png',
+              'fileType': 'image',
+              'reference': 'https://cdn.example/inline-original.png',
+              'base64Data': 'AQID',
+            },
+          ],
+        },
+      ]);
+      await preferences.setString('conversations', source);
+      AttachmentStorage.saveFileOverrideForTesting = (_, __) async =>
+          'attachments/inline-materialized.png';
+      AttachmentStorage.readFileOverrideForTesting = (_) async =>
+          Uint8List.fromList([1, 2, 3]);
+      final repository = MemoryConversationRepository();
+      final migration = ConversationMigrationService(repository);
+      try {
+        expect((await migration.migrate(preferences)).verified, isTrue);
+        var manifest = jsonDecode(
+          preferences.getString(
+            ConversationMigrationService.attachmentManifestBackupKey,
+          )!,
+        ) as List;
+        expect(manifest, hasLength(1));
+        expect(
+          (manifest.single as Map)['storagePath'],
+          'attachments/inline-materialized.png',
+        );
+        await preferences.remove(
+          ConversationMigrationService.attachmentManifestBackupKey,
+        );
+        expect((await migration.migrate(preferences)).verified, isTrue);
+        manifest = jsonDecode(
+          preferences.getString(
+            ConversationMigrationService.attachmentManifestBackupKey,
+          )!,
+        ) as List;
+        expect(manifest, hasLength(1));
+        expect(
+          (manifest.single as Map)['storagePath'],
+          'attachments/inline-materialized.png',
+        );
+      } finally {
+        AttachmentStorage.resetOverridesForTesting();
+        await repository.close();
+      }
+    });
+
+    test(
+      'replaces an ID-less external-reference draft manifest entry',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final preferences = await SharedPreferences.getInstance();
+        final source = jsonEncode([
+          {
+            'id': 'idless-reference-inline-draft',
+            'title': 'Inline draft without ID',
+            'draftAttachments': [
+              {
+                'fileName': 'draft.png',
+                'mimeType': 'image/png',
+                'fileType': 'image',
+                'reference': 'https://cdn.example/idless-original.png',
+                'base64Data': 'AQID',
+              },
+            ],
+          },
+        ]);
+        await preferences.setString('conversations', source);
+        AttachmentStorage.saveFileOverrideForTesting = (_, __) async =>
+            'attachments/idless-materialized.png';
+        AttachmentStorage.readFileOverrideForTesting = (_) async =>
+            Uint8List.fromList([1, 2, 3]);
+        final repository = MemoryConversationRepository();
+        final migration = ConversationMigrationService(repository);
+        try {
+          expect((await migration.migrate(preferences)).verified, isTrue);
+          var manifest = jsonDecode(
+            preferences.getString(
+              ConversationMigrationService.attachmentManifestBackupKey,
+            )!,
+          ) as List;
+          expect(manifest, hasLength(1));
+          expect(
+            (manifest.single as Map)['storagePath'],
+            'attachments/idless-materialized.png',
+          );
+
+          await preferences.remove(
+            ConversationMigrationService.attachmentManifestBackupKey,
+          );
+          expect((await migration.migrate(preferences)).verified, isTrue);
+          manifest = jsonDecode(
+            preferences.getString(
+              ConversationMigrationService.attachmentManifestBackupKey,
+            )!,
+          ) as List;
+          expect(manifest, hasLength(1));
+          expect(
+            (manifest.single as Map)['storagePath'],
+            'attachments/idless-materialized.png',
+          );
+        } finally {
+          AttachmentStorage.resetOverridesForTesting();
+          await repository.close();
+        }
+      },
+    );
 
     test(
       'externalizes inline draft payloads before repository storage',
@@ -1485,10 +3280,8 @@ void main() {
         await preferences.setString('conversations', raw);
         final repository = MemoryConversationRepository();
         await repository.initialize();
-
-        final result = await ConversationMigrationService(
-          repository,
-        ).migrate(preferences);
+        final migration = ConversationMigrationService(repository);
+        final result = await migration.migrate(preferences);
 
         expect(result.verified, isTrue);
         final stored = await repository.getConversation('draft-conversation');
@@ -1507,11 +3300,28 @@ void main() {
         ) as List;
         expect(
           manifest.cast<Map>().any(
-                (attachment) =>
-                    attachment['storagePath'] == '' &&
-                    attachment['thumbnailPath'] == thumbnailPath &&
-                    !attachment.containsKey('base64Data'),
-              ),
+            (attachment) =>
+                attachment['storagePath'] ==
+                    (legacy['draftAttachments'] as List)
+                        .single['storagePath'] &&
+                attachment['thumbnailPath'] == thumbnailPath &&
+                !attachment.containsKey('base64Data'),
+          ),
+          isTrue,
+        );
+        await preferences.remove(
+          ConversationMigrationService.attachmentManifestBackupKey,
+        );
+        expect((await migration.migrate(preferences)).verified, isTrue);
+        final recoveredManifest = jsonDecode(
+          preferences.getString(
+            ConversationMigrationService.attachmentManifestBackupKey,
+          )!,
+        ) as List;
+        expect(
+          recoveredManifest.cast<Map>().any(
+            (entry) => entry['storagePath'] == attachment['storagePath'],
+          ),
           isTrue,
         );
         await repository.close();
@@ -1533,14 +3343,14 @@ void main() {
         final preferences = await SharedPreferences.getInstance();
         final bytes = Uint8List.fromList([9, 8, 7, 6]);
         final attachment = (String id) => {
-              'id': id,
-              'fileName': 'draft.png',
-              'mimeType': 'image/png',
-              'fileType': 'image',
-              'storagePath': '',
-              'fileSize': bytes.length,
-              'base64Data': base64Encode(bytes),
-            };
+          'id': id,
+          'fileName': 'draft.png',
+          'mimeType': 'image/png',
+          'fileType': 'image',
+          'storagePath': '',
+          'fileSize': bytes.length,
+          'base64Data': base64Encode(bytes),
+        };
         await preferences.setString(
           'conversations',
           jsonEncode([
@@ -1560,9 +3370,8 @@ void main() {
         await repository.initialize();
 
         try {
-          final result = await ConversationMigrationService(
-            repository,
-          ).migrate(preferences);
+          final result = await ConversationMigrationService(repository)
+              .migrate(preferences);
           final first = await repository.getConversation('draft-owner-one');
           final second = await repository.getConversation('draft-owner-two');
           final firstLegacy =
@@ -1586,64 +3395,60 @@ void main() {
       },
     );
 
-    test(
-      'migrates a draft with only a valid local thumbnail path',
-      () async {
-        final previousPathProvider = PathProviderPlatform.instance;
-        final directory = Directory.systemTemp.createTempSync(
-          'draft_thumbnail_only_migration_',
-        );
-        PathProviderPlatform.instance = _TestPathProvider(directory.path);
-        addTearDown(() {
-          PathProviderPlatform.instance = previousPathProvider;
-          directory.deleteSync(recursive: true);
-        });
-        SharedPreferences.setMockInitialValues({});
-        final preferences = await SharedPreferences.getInstance();
-        final bytes = Uint8List.fromList([9, 8, 7, 6]);
-        final thumbnailPath = await AttachmentStorage.saveFile(
-          'draft-preview.png',
-          bytes,
-        );
-        await preferences.setString(
-          'conversations',
-          jsonEncode([
-            {
-              'id': 'thumbnail-only-conversation',
-              'title': 'Thumbnail only',
-              'draftAttachments': [
-                {
-                  'id': 'thumbnail-only-draft',
-                  'fileName': 'draft.png',
-                  'mimeType': 'image/png',
-                  'fileType': 'image',
-                  'storagePath': '',
-                  'thumbnailPath': thumbnailPath,
-                  'thumbnailSize': bytes.length,
-                },
-              ],
-            },
-          ]),
-        );
-        final repository = MemoryConversationRepository();
-        await repository.initialize();
+    test('migrates a draft with only a valid local thumbnail path', () async {
+      final previousPathProvider = PathProviderPlatform.instance;
+      final directory = Directory.systemTemp.createTempSync(
+        'draft_thumbnail_only_migration_',
+      );
+      PathProviderPlatform.instance = _TestPathProvider(directory.path);
+      addTearDown(() {
+        PathProviderPlatform.instance = previousPathProvider;
+        directory.deleteSync(recursive: true);
+      });
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      final bytes = Uint8List.fromList([9, 8, 7, 6]);
+      final thumbnailPath = await AttachmentStorage.saveFile(
+        'draft-preview.png',
+        bytes,
+      );
+      await preferences.setString(
+        'conversations',
+        jsonEncode([
+          {
+            'id': 'thumbnail-only-conversation',
+            'title': 'Thumbnail only',
+            'draftAttachments': [
+              {
+                'id': 'thumbnail-only-draft',
+                'fileName': 'draft.png',
+                'mimeType': 'image/png',
+                'fileType': 'image',
+                'storagePath': '',
+                'thumbnailPath': thumbnailPath,
+                'thumbnailSize': bytes.length,
+              },
+            ],
+          },
+        ]),
+      );
+      final repository = MemoryConversationRepository();
+      await repository.initialize();
 
-        final result = await ConversationMigrationService(
-          repository,
-        ).migrate(preferences);
+      final result = await ConversationMigrationService(repository)
+          .migrate(preferences);
 
-        expect(result.verified, isTrue);
-        final stored = await repository.getConversation(
-          'thumbnail-only-conversation',
-        );
-        final legacy = stored!.extensions['stroom.legacyConversation'] as Map;
-        final attachment = (legacy['draftAttachments'] as List).single as Map;
-        expect(attachment['storagePath'], '');
-        expect(attachment['thumbnailPath'], thumbnailPath);
-        expect(await AttachmentStorage.readFile(thumbnailPath), bytes);
-        await repository.close();
-      },
-    );
+      expect(result.verified, isTrue);
+      final stored = await repository.getConversation(
+        'thumbnail-only-conversation',
+      );
+      final legacy = stored!.extensions['stroom.legacyConversation'] as Map;
+      final attachment = (legacy['draftAttachments'] as List).single as Map;
+      expect(attachment['storagePath'], '');
+      expect(attachment['thumbnailPath'], thumbnailPath);
+      expect(await AttachmentStorage.readFile(thumbnailPath), bytes);
+      await repository.close();
+    });
 
     test(
       'reuses an externalized draft attachment after an interrupted migration',
@@ -1751,9 +3556,8 @@ void main() {
       final repository = MemoryConversationRepository();
       await repository.initialize();
 
-      final result = await ConversationMigrationService(
-        repository,
-      ).migrate(preferences);
+      final result = await ConversationMigrationService(repository)
+          .migrate(preferences);
 
       final stored = await repository.getConversation(
         'stale-draft-conversation',
@@ -1923,9 +3727,7 @@ void main() {
     });
     final repository = _RecordingMessageChangesMemoryRepository();
     final container = ProviderContainer(
-      overrides: [
-        conversationRepositoryProvider.overrideWithValue(repository),
-      ],
+      overrides: [conversationRepositoryProvider.overrideWithValue(repository)],
     );
     addTearDown(() async {
       container.dispose();
@@ -1935,10 +3737,9 @@ void main() {
     await notifier.ready;
     final current = notifier.state.single.messages.single;
 
-    await notifier.updateMessages(
-      'message-metadata-retention',
-      [current.copyWith(content: 'after')],
-    );
+    await notifier.updateMessages('message-metadata-retention', [
+      current.copyWith(content: 'after'),
+    ]);
 
     final upsert = repository.changesByWrite.last.single.upsertMessages.single;
     expect(upsert.finishReason, 'stop');
@@ -2060,56 +3861,51 @@ void main() {
     );
   });
 
-  test(
-    'new messages after an older page use the repository sequence high-water mark',
-    () async {
-      SharedPreferences.setMockInitialValues({
-        'active_conversation_id': 'older-page-sequence',
-      });
-      final repository = MemoryConversationRepository();
-      await repository.initialize();
-      await repository.importConversation(
-        StroomConversation(
-          id: 'older-page-sequence',
-          title: 'Older page sequence',
-          messages: [
-            for (var index = 0; index < 45; index++) _message('h$index', index),
-          ],
-        ),
-      );
-      final container = ProviderContainer(
-        overrides: [
-          conversationRepositoryProvider.overrideWithValue(repository),
+  test('new messages after an older page use the repository sequence high-water mark', () async {
+    SharedPreferences.setMockInitialValues({
+      'active_conversation_id': 'older-page-sequence',
+    });
+    final repository = MemoryConversationRepository();
+    await repository.initialize();
+    await repository.importConversation(
+      StroomConversation(
+        id: 'older-page-sequence',
+        title: 'Older page sequence',
+        messages: [
+          for (var index = 0; index < 45; index++) _message('h$index', index),
         ],
-      );
-      addTearDown(() async {
-        container.dispose();
-        await repository.close();
-      });
+      ),
+    );
+    final container = ProviderContainer(
+      overrides: [conversationRepositoryProvider.overrideWithValue(repository)],
+    );
+    addTearDown(() async {
+      container.dispose();
+      await repository.close();
+    });
 
-      final notifier = container.read(conversationsProvider.notifier);
-      await notifier.ready;
-      expect(
-        await notifier.loadMessagesAroundMessage('older-page-sequence', 'h0'),
-        isTrue,
-      );
-      final olderPage = List<ChatMessage>.from(
-        container.read(conversationsProvider).single.messages,
-      );
-      olderPage.add(
-        ChatMessage(
-          id: 'hzz-new',
-          role: 'user',
-          content: 'new message',
-          createdAt: DateTime(2026),
-        ),
-      );
-      await notifier.updateMessages('older-page-sequence', olderPage);
+    final notifier = container.read(conversationsProvider.notifier);
+    await notifier.ready;
+    expect(
+      await notifier.loadMessagesAroundMessage('older-page-sequence', 'h0'),
+      isTrue,
+    );
+    final olderPage = List<ChatMessage>.from(
+      container.read(conversationsProvider).single.messages,
+    );
+    olderPage.add(
+      ChatMessage(
+        id: 'hzz-new',
+        role: 'user',
+        content: 'new message',
+        createdAt: DateTime(2026),
+      ),
+    );
+    await notifier.updateMessages('older-page-sequence', olderPage);
 
-      final persisted = await repository.getMessages('older-page-sequence');
-      expect(persisted.last.id, 'hzz-new');
-    },
-  );
+    final persisted = await repository.getMessages('older-page-sequence');
+    expect(persisted.last.id, 'hzz-new');
+  });
 
   test(
     'full-history context reads do not erase unloaded repository rows',
@@ -2124,8 +3920,7 @@ void main() {
           id: 'complete-snapshot',
           title: 'Complete snapshot',
           messages: [
-            for (var index = 0; index < 45; index++)
-              _message('c$index', index),
+            for (var index = 0; index < 45; index++) _message('c$index', index),
           ],
         ),
       );
@@ -2156,112 +3951,98 @@ void main() {
     },
   );
 
-  test(
-    'paged edits persist after a full history context read',
-    () async {
-      SharedPreferences.setMockInitialValues({
-        'active_conversation_id': 'complete-snapshot-edits',
-      });
-      final repository = MemoryConversationRepository();
-      await repository.initialize();
-      await repository.importConversation(
-        StroomConversation(
-          id: 'complete-snapshot-edits',
-          title: 'Complete snapshot edits',
-          messages: [
-            for (var index = 0; index < 45; index++) _message('e$index', index),
-          ],
-        ),
-      );
-      final container = ProviderContainer(
-        overrides: [
-          conversationRepositoryProvider.overrideWithValue(repository),
+  test('paged edits persist after a full history context read', () async {
+    SharedPreferences.setMockInitialValues({
+      'active_conversation_id': 'complete-snapshot-edits',
+    });
+    final repository = MemoryConversationRepository();
+    await repository.initialize();
+    await repository.importConversation(
+      StroomConversation(
+        id: 'complete-snapshot-edits',
+        title: 'Complete snapshot edits',
+        messages: [
+          for (var index = 0; index < 45; index++) _message('e$index', index),
         ],
-      );
-      addTearDown(() async {
-        container.dispose();
-        await repository.close();
-      });
+      ),
+    );
+    final container = ProviderContainer(
+      overrides: [conversationRepositoryProvider.overrideWithValue(repository)],
+    );
+    addTearDown(() async {
+      container.dispose();
+      await repository.close();
+    });
 
-      final notifier = container.read(conversationsProvider.notifier);
-      await notifier.ready;
-      final loadedHistory = await notifier.loadFullMessagesForContext(
-        'complete-snapshot-edits',
-      );
-      expect(loadedHistory, hasLength(45));
-      final editedHistory = [
-        for (var index = 0; index < 45; index++)
-          ChatMessage(
-            id: 'e$index',
-            role: 'user',
-            content: index == 44 ? 'edited' : 'text',
-            createdAt: DateTime.utc(2025, 1, 1, 0, index),
-          ),
-      ];
-      await notifier.updateMessages(
-        'complete-snapshot-edits',
-        editedHistory,
-      );
-
-      final persisted = await repository.getMessages('complete-snapshot-edits');
-      expect(persisted.last.content.single.data['text'], 'edited');
-      expect(persisted.first.content.single.data['text'], 'text');
-    },
-  );
-
-  test(
-    'failed paged updates do not delete unloaded repository rows',
-    () async {
-      SharedPreferences.setMockInitialValues({
-        'active_conversation_id': 'failed-complete-snapshot',
-      });
-      final repository = _FailingOrderMemoryRepository();
-      await repository.initialize();
-      await repository.importConversation(
-        StroomConversation(
-          id: 'failed-complete-snapshot',
-          title: 'Failed complete snapshot',
-          messages: [
-            for (var index = 0; index < 45; index++) _message('f$index', index),
-          ],
+    final notifier = container.read(conversationsProvider.notifier);
+    await notifier.ready;
+    final loadedHistory = await notifier.loadFullMessagesForContext(
+      'complete-snapshot-edits',
+    );
+    expect(loadedHistory, hasLength(45));
+    final editedHistory = [
+      for (var index = 0; index < 45; index++)
+        ChatMessage(
+          id: 'e$index',
+          role: 'user',
+          content: index == 44 ? 'edited' : 'text',
+          createdAt: DateTime.utc(2025, 1, 1, 0, index),
         ),
-      );
-      final container = ProviderContainer(
-        overrides: [
-          conversationRepositoryProvider.overrideWithValue(repository),
+    ];
+    await notifier.updateMessages('complete-snapshot-edits', editedHistory);
+
+    final persisted = await repository.getMessages('complete-snapshot-edits');
+    expect(persisted.last.content.single.data['text'], 'edited');
+    expect(persisted.first.content.single.data['text'], 'text');
+  });
+
+  test('failed paged updates do not delete unloaded repository rows', () async {
+    SharedPreferences.setMockInitialValues({
+      'active_conversation_id': 'failed-complete-snapshot',
+    });
+    final repository = _FailingOrderMemoryRepository();
+    await repository.initialize();
+    await repository.importConversation(
+      StroomConversation(
+        id: 'failed-complete-snapshot',
+        title: 'Failed complete snapshot',
+        messages: [
+          for (var index = 0; index < 45; index++) _message('f$index', index),
         ],
-      );
-      addTearDown(() async {
-        container.dispose();
-        await repository.close();
-      });
+      ),
+    );
+    final container = ProviderContainer(
+      overrides: [conversationRepositoryProvider.overrideWithValue(repository)],
+    );
+    addTearDown(() async {
+      container.dispose();
+      await repository.close();
+    });
 
-      final notifier = container.read(conversationsProvider.notifier);
-      await notifier.ready;
-      final fullHistory = await notifier.loadFullMessagesForContext(
-        'failed-complete-snapshot',
-      );
-      repository.failOrderWrites = true;
-      await notifier.updateMessages(
-        'failed-complete-snapshot',
-        fullHistory.take(10).toList(),
-      );
-      repository.failOrderWrites = false;
+    final notifier = container.read(conversationsProvider.notifier);
+    await notifier.ready;
+    final fullHistory = await notifier.loadFullMessagesForContext(
+      'failed-complete-snapshot',
+    );
+    repository.failOrderWrites = true;
+    await notifier.updateMessages(
+      'failed-complete-snapshot',
+      fullHistory.take(10).toList(),
+    );
+    repository.failOrderWrites = false;
 
-      await notifier.reloadLatestMessagePage('failed-complete-snapshot');
-      await notifier.loadFullMessagesForContext('failed-complete-snapshot');
-      final pagedMessages =
-          container.read(conversationsProvider).single.messages;
-      await notifier.updateMessages('failed-complete-snapshot', pagedMessages);
+    await notifier.reloadLatestMessagePage('failed-complete-snapshot');
+    await notifier.loadFullMessagesForContext('failed-complete-snapshot');
+    final pagedMessages = container.read(conversationsProvider).single.messages;
+    await notifier.updateMessages('failed-complete-snapshot', pagedMessages);
 
-      expect(
-        await repository.countMessages(
-          conversationId: 'failed-complete-snapshot',
-        ),
-        45,
-      );
-    },
-  );
+    expect(
+      await repository.countMessages(
+        conversationId: 'failed-complete-snapshot',
+      ),
+      45,
+    );
+  });
 
   test(
     'retrying a failed paged update preserves unloaded repository rows',
@@ -2354,84 +4135,74 @@ void main() {
     await secondWrite;
 
     expect(
-      (await repository.getMessages(
-        'queued-complete-snapshot',
-      ))
+      (await repository.getMessages('queued-complete-snapshot'))
           .map((message) => message.id),
       [for (var index = 0; index < 25; index++) 'q$index'],
     );
   });
 
-  test(
-    'queued page truncation retains unloaded repository messages',
-    () async {
-      SharedPreferences.setMockInitialValues({
-        'active_conversation_id': 'queued-paged-snapshot',
-      });
-      final repository = _DelayedSnapshotMemoryRepository();
-      await repository.initialize();
-      await repository.importConversation(
-        StroomConversation(
-          id: 'queued-paged-snapshot',
-          title: 'Queued paged snapshot',
-          messages: [
-            for (var index = 0; index < 45; index++) _message('q$index', index),
-          ],
-        ),
-      );
-      final container = ProviderContainer(
-        overrides: [
-          conversationRepositoryProvider.overrideWithValue(repository),
+  test('queued page truncation retains unloaded repository messages', () async {
+    SharedPreferences.setMockInitialValues({
+      'active_conversation_id': 'queued-paged-snapshot',
+    });
+    final repository = _DelayedSnapshotMemoryRepository();
+    await repository.initialize();
+    await repository.importConversation(
+      StroomConversation(
+        id: 'queued-paged-snapshot',
+        title: 'Queued paged snapshot',
+        messages: [
+          for (var index = 0; index < 45; index++) _message('q$index', index),
         ],
-      );
-      addTearDown(() async {
-        container.dispose();
-        await repository.close();
-      });
+      ),
+    );
+    final container = ProviderContainer(
+      overrides: [conversationRepositoryProvider.overrideWithValue(repository)],
+    );
+    addTearDown(() async {
+      container.dispose();
+      await repository.close();
+    });
 
-      final notifier = container.read(conversationsProvider.notifier);
-      await notifier.ready;
-      final fullHistory = await notifier.loadFullMessagesForContext(
-        'queued-paged-snapshot',
-      );
-      final pagedMessages =
-          container.read(conversationsProvider).single.messages;
-      final changedPage = pagedMessages
-          .map(
-            (message) => message.id == pagedMessages.first.id
-                ? message.copyWith(content: 'queue blocker')
-                : message,
-          )
-          .toList();
+    final notifier = container.read(conversationsProvider.notifier);
+    await notifier.ready;
+    final fullHistory = await notifier.loadFullMessagesForContext(
+      'queued-paged-snapshot',
+    );
+    final pagedMessages = container.read(conversationsProvider).single.messages;
+    final changedPage = pagedMessages
+        .map(
+          (message) => message.id == pagedMessages.first.id
+              ? message.copyWith(content: 'queue blocker')
+              : message,
+        )
+        .toList();
 
-      repository.delayNextSnapshot = true;
-      final blockingWrite = notifier.updateMessages(
-        'queued-paged-snapshot',
-        changedPage,
-      );
-      await repository.snapshotStarted.future;
-      final queuedPagedWrite = notifier.updateMessages(
-        'queued-paged-snapshot',
-        changedPage,
-      );
-      final truncationWrite = notifier.updateMessages(
-        'queued-paged-snapshot',
-        fullHistory.take(10).toList(),
-      );
-      repository.releaseSnapshot.complete();
-      await blockingWrite;
-      await queuedPagedWrite;
-      await truncationWrite;
+    repository.delayNextSnapshot = true;
+    final blockingWrite = notifier.updateMessages(
+      'queued-paged-snapshot',
+      changedPage,
+    );
+    await repository.snapshotStarted.future;
+    final queuedPagedWrite = notifier.updateMessages(
+      'queued-paged-snapshot',
+      changedPage,
+    );
+    final truncationWrite = notifier.updateMessages(
+      'queued-paged-snapshot',
+      fullHistory.take(10).toList(),
+    );
+    repository.releaseSnapshot.complete();
+    await blockingWrite;
+    await queuedPagedWrite;
+    await truncationWrite;
 
-      expect(
-        (await repository.getMessages(
-          'queued-paged-snapshot',
-        ))
-            .map((message) => message.id),
-        [for (var index = 0; index < 25; index++) 'q$index'],
-      );
-    },
-  );
+    expect(
+      (await repository.getMessages('queued-paged-snapshot'))
+          .map((message) => message.id),
+      [for (var index = 0; index < 25; index++) 'q$index'],
+    );
+  });
 
   test(
     'attachment reference lookup includes unloaded repository pages',
@@ -2460,8 +4231,9 @@ void main() {
                 role: 'user',
                 content: 'Message $index',
                 createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
-                attachments:
-                    index == 0 || index == 44 ? [sharedAttachment] : const [],
+                attachments: index == 0 || index == 44
+                    ? [sharedAttachment]
+                    : const [],
               ).toMap(),
           ],
         }),
@@ -2747,52 +4519,56 @@ void main() {
     },
   );
 
-  test('failed flow deletion restores the original conversation order',
-      () async {
-    SharedPreferences.setMockInitialValues({});
-    final repository = _FailingOrderMemoryRepository();
-    await repository.initialize();
-    await repository.importConversation(
-      StroomConversation(id: 'flow-order-before', title: 'Before'),
-    );
-    await repository.importConversation(
-      StroomConversation(id: 'flow-order-delete', title: 'Flow conversation'),
-    );
-    await repository.importConversation(
-      StroomConversation(id: 'flow-order-after', title: 'After'),
-    );
-    await repository.setConversationOrder([
-      'flow-order-before',
-      'flow-order-delete',
-      'flow-order-after',
-    ]);
-    final container = ProviderContainer(
-      overrides: [conversationRepositoryProvider.overrideWithValue(repository)],
-    );
-    addTearDown(() async {
-      container.dispose();
-      await repository.close();
-    });
-    final notifier = container.read(conversationsProvider.notifier);
-    await notifier.ready;
-    final originalOrder = container
-        .read(conversationsProvider)
-        .map((conversation) => conversation.id)
-        .toList();
-    repository.failOrderWrites = true;
-
-    expect(
-      await notifier.deleteFlowConversationWithFiles('flow-order-delete'),
-      isFalse,
-    );
-    expect(
-      container
+  test(
+    'failed flow deletion restores the original conversation order',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final repository = _FailingOrderMemoryRepository();
+      await repository.initialize();
+      await repository.importConversation(
+        StroomConversation(id: 'flow-order-before', title: 'Before'),
+      );
+      await repository.importConversation(
+        StroomConversation(id: 'flow-order-delete', title: 'Flow conversation'),
+      );
+      await repository.importConversation(
+        StroomConversation(id: 'flow-order-after', title: 'After'),
+      );
+      await repository.setConversationOrder([
+        'flow-order-before',
+        'flow-order-delete',
+        'flow-order-after',
+      ]);
+      final container = ProviderContainer(
+        overrides: [
+          conversationRepositoryProvider.overrideWithValue(repository),
+        ],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await repository.close();
+      });
+      final notifier = container.read(conversationsProvider.notifier);
+      await notifier.ready;
+      final originalOrder = container
           .read(conversationsProvider)
-          .map((conversation) => conversation.id),
-      originalOrder,
-    );
-    expect(await repository.countConversations(), 3);
-  });
+          .map((conversation) => conversation.id)
+          .toList();
+      repository.failOrderWrites = true;
+
+      expect(
+        await notifier.deleteFlowConversationWithFiles('flow-order-delete'),
+        isFalse,
+      );
+      expect(
+        container
+            .read(conversationsProvider)
+            .map((conversation) => conversation.id),
+        originalOrder,
+      );
+      expect(await repository.countConversations(), 3);
+    },
+  );
 
   test(
     'batch deletion restores state when repository persistence fails',
@@ -2914,65 +4690,60 @@ void main() {
     },
   );
 
-  test(
-    'failed deletion rollback keeps pinned conversations first after interleaving',
-    () async {
-      SharedPreferences.setMockInitialValues({
-        'active_conversation_id': 'rollback-pinned-a',
-      });
-      final repository = _DelayedFailingOrderMemoryRepository();
-      await repository.initialize();
-      for (final id in const ['rollback-pinned-a', 'rollback-pinned-b']) {
-        await repository.importConversation(
-          StroomConversation(id: id, title: id),
-        );
-      }
-      final container = ProviderContainer(
-        overrides: [
-          conversationRepositoryProvider.overrideWithValue(repository),
-        ],
+  test('failed deletion rollback keeps pinned conversations first after interleaving', () async {
+    SharedPreferences.setMockInitialValues({
+      'active_conversation_id': 'rollback-pinned-a',
+    });
+    final repository = _DelayedFailingOrderMemoryRepository();
+    await repository.initialize();
+    for (final id in const ['rollback-pinned-a', 'rollback-pinned-b']) {
+      await repository.importConversation(
+        StroomConversation(id: id, title: id),
       );
-      addTearDown(() async {
-        container.dispose();
-        await repository.close();
-      });
-      final notifier = container.read(conversationsProvider.notifier);
-      await notifier.ready;
-      expect(
-        container
-            .read(conversationsProvider)
-            .map((conversation) => conversation.id),
-        ['rollback-pinned-b', 'rollback-pinned-a'],
-      );
-      notifier.reorderConversation(1, 0);
-      await Future<void>.delayed(const Duration(milliseconds: 350));
-      expect(
-        container
-            .read(conversationsProvider)
-            .map((conversation) => conversation.id),
-        ['rollback-pinned-a', 'rollback-pinned-b'],
-      );
-      repository.delayNextOrderWrite = true;
+    }
+    final container = ProviderContainer(
+      overrides: [conversationRepositoryProvider.overrideWithValue(repository)],
+    );
+    addTearDown(() async {
+      container.dispose();
+      await repository.close();
+    });
+    final notifier = container.read(conversationsProvider.notifier);
+    await notifier.ready;
+    expect(
+      container
+          .read(conversationsProvider)
+          .map((conversation) => conversation.id),
+      ['rollback-pinned-b', 'rollback-pinned-a'],
+    );
+    notifier.reorderConversation(1, 0);
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    expect(
+      container
+          .read(conversationsProvider)
+          .map((conversation) => conversation.id),
+      ['rollback-pinned-a', 'rollback-pinned-b'],
+    );
+    repository.delayNextOrderWrite = true;
 
-      final deleting = notifier.deleteConversation('rollback-pinned-a');
-      await repository.orderWriteStarted.future;
-      notifier.togglePin('rollback-pinned-b');
-      repository.releaseOrderWrite.complete();
-      await deleting;
+    final deleting = notifier.deleteConversation('rollback-pinned-a');
+    await repository.orderWriteStarted.future;
+    notifier.togglePin('rollback-pinned-b');
+    repository.releaseOrderWrite.complete();
+    await deleting;
 
-      expect(
-        container
-            .read(conversationsProvider)
-            .map((conversation) => conversation.id),
-        ['rollback-pinned-b', 'rollback-pinned-a'],
-      );
-      expect(container.read(conversationsProvider).first.isPinned, isTrue);
-      expect(
-        (await repository.listSummaries()).map((summary) => summary.id),
-        ['rollback-pinned-b', 'rollback-pinned-a'],
-      );
-    },
-  );
+    expect(
+      container
+          .read(conversationsProvider)
+          .map((conversation) => conversation.id),
+      ['rollback-pinned-b', 'rollback-pinned-a'],
+    );
+    expect(container.read(conversationsProvider).first.isPinned, isTrue);
+    expect((await repository.listSummaries()).map((summary) => summary.id), [
+      'rollback-pinned-b',
+      'rollback-pinned-a',
+    ]);
+  });
 
   test(
     'failed deletion restores selection made during delayed history read',
@@ -3098,59 +4869,50 @@ void main() {
     },
   );
 
-  test(
-    'failed batch deletion preserves a newer active selection',
-    () async {
-      SharedPreferences.setMockInitialValues({
-        'active_conversation_id': 'batch-race-active',
-      });
-      final repository = _DelayedFailingOrderMemoryRepository();
-      await repository.initialize();
-      await repository.importConversation(
-        StroomConversation(id: 'batch-race-active', title: 'Delete active'),
-      );
-      await repository.importConversation(
-        StroomConversation(id: 'batch-race-other', title: 'Delete other'),
-      );
-      await repository.importConversation(
-        StroomConversation(id: 'batch-race-next', title: 'Next'),
-      );
-      final container = ProviderContainer(
-        overrides: [
-          conversationRepositoryProvider.overrideWithValue(repository),
-        ],
-      );
-      addTearDown(() async {
-        container.dispose();
-        await repository.close();
-      });
-      final notifier = container.read(conversationsProvider.notifier);
-      await notifier.ready;
-      repository.delayNextOrderWrite = true;
+  test('failed batch deletion preserves a newer active selection', () async {
+    SharedPreferences.setMockInitialValues({
+      'active_conversation_id': 'batch-race-active',
+    });
+    final repository = _DelayedFailingOrderMemoryRepository();
+    await repository.initialize();
+    await repository.importConversation(
+      StroomConversation(id: 'batch-race-active', title: 'Delete active'),
+    );
+    await repository.importConversation(
+      StroomConversation(id: 'batch-race-other', title: 'Delete other'),
+    );
+    await repository.importConversation(
+      StroomConversation(id: 'batch-race-next', title: 'Next'),
+    );
+    final container = ProviderContainer(
+      overrides: [conversationRepositoryProvider.overrideWithValue(repository)],
+    );
+    addTearDown(() async {
+      container.dispose();
+      await repository.close();
+    });
+    final notifier = container.read(conversationsProvider.notifier);
+    await notifier.ready;
+    repository.delayNextOrderWrite = true;
 
-      final deleting = notifier.batchDelete([
-        'batch-race-active',
-        'batch-race-other',
-      ]);
-      await repository.orderWriteStarted.future;
-      container.read(activeConversationIdProvider.notifier).state =
-          'batch-race-next';
-      repository.releaseOrderWrite.complete();
-      await deleting;
+    final deleting = notifier.batchDelete([
+      'batch-race-active',
+      'batch-race-other',
+    ]);
+    await repository.orderWriteStarted.future;
+    container.read(activeConversationIdProvider.notifier).state =
+        'batch-race-next';
+    repository.releaseOrderWrite.complete();
+    await deleting;
 
-      expect(container.read(activeConversationIdProvider), 'batch-race-next');
-      expect(
-        container
-            .read(conversationsProvider)
-            .map((conversation) => conversation.id),
-        containsAll([
-          'batch-race-active',
-          'batch-race-other',
-          'batch-race-next',
-        ]),
-      );
-    },
-  );
+    expect(container.read(activeConversationIdProvider), 'batch-race-next');
+    expect(
+      container
+          .read(conversationsProvider)
+          .map((conversation) => conversation.id),
+      containsAll(['batch-race-active', 'batch-race-other', 'batch-race-next']),
+    );
+  });
 
   test('batch deletion cleans persisted conversation attachments', () async {
     final previousPathProvider = PathProviderPlatform.instance;
@@ -3195,9 +4957,7 @@ void main() {
       }),
     );
     final container = ProviderContainer(
-      overrides: [
-        conversationRepositoryProvider.overrideWithValue(repository),
-      ],
+      overrides: [conversationRepositoryProvider.overrideWithValue(repository)],
     );
     addTearDown(() async {
       container.dispose();
@@ -3679,50 +5439,42 @@ void main() {
     }
   });
 
-  test(
-    'legacy adapter preserves content that has no neutral text block',
-    () {
-      final conversation = ConversationRecordAdapter.fromLegacyMap({
-        'id': 'legacy-content-conversation',
-        'title': 'Legacy content',
-        'createdAt': '2025-01-01T00:00:00.000Z',
-        'updatedAt': '2025-01-01T00:00:00.000Z',
-        'messages': [
-          {
-            'id': 'legacy-content-message',
-            'role': 'assistant',
-            'createdAt': '2025-01-01T00:00:00.000Z',
-            'content': 'content beside a non-text block',
-            'blocks': [
-              {
-                'type': 'image',
-                'reference': 'attachments/legacy-content.png',
-              },
-            ],
-          },
-        ],
-      });
-      final message = conversation.messages.single;
+  test('legacy adapter preserves content that has no neutral text block', () {
+    final conversation = ConversationRecordAdapter.fromLegacyMap({
+      'id': 'legacy-content-conversation',
+      'title': 'Legacy content',
+      'createdAt': '2025-01-01T00:00:00.000Z',
+      'updatedAt': '2025-01-01T00:00:00.000Z',
+      'messages': [
+        {
+          'id': 'legacy-content-message',
+          'role': 'assistant',
+          'createdAt': '2025-01-01T00:00:00.000Z',
+          'content': 'content beside a non-text block',
+          'blocks': [
+            {'type': 'image', 'reference': 'attachments/legacy-content.png'},
+          ],
+        },
+      ],
+    });
+    final message = conversation.messages.single;
 
-      final roundTripped = ConversationRecordAdapter.messageToLegacyMap(
-        message,
-      );
-      expect(roundTripped['content'], 'content beside a non-text block');
+    final roundTripped = ConversationRecordAdapter.messageToLegacyMap(message);
+    expect(roundTripped['content'], 'content beside a non-text block');
 
-      final editedWithoutBlocks = StroomMessage(
-        id: message.id,
-        role: message.role,
-        sequence: message.sequence,
-        createdAt: message.createdAt,
-        content: const [],
-        extensions: message.extensions,
-      );
-      final editedLegacy = ConversationRecordAdapter.messageToLegacyMap(
-        editedWithoutBlocks,
-      );
-      expect(editedLegacy['content'], '');
-    },
-  );
+    final editedWithoutBlocks = StroomMessage(
+      id: message.id,
+      role: message.role,
+      sequence: message.sequence,
+      createdAt: message.createdAt,
+      content: const [],
+      extensions: message.extensions,
+    );
+    final editedLegacy = ConversationRecordAdapter.messageToLegacyMap(
+      editedWithoutBlocks,
+    );
+    expect(editedLegacy['content'], '');
+  });
 
   test('legacy adapter derives streaming state without a retained record', () {
     final legacy = ConversationRecordAdapter.messageToLegacyMap(
@@ -3796,34 +5548,36 @@ void main() {
     );
   });
 
-  test('raw legacy conversation extensions survive added neutral extensions',
-      () {
-    const rawExtensions = ['vendor-conversation', 1];
-    final migrated = ConversationRecordAdapter.fromLegacyMap({
-      'id': 'raw-extension-with-neutral-extension',
-      'title': 'Raw extension with a new extension',
-      'extensions': rawExtensions,
-    });
-    final updated = StroomConversation(
-      schemaVersion: migrated.schemaVersion,
-      id: migrated.id,
-      title: migrated.title,
-      createdAt: migrated.createdAt,
-      updatedAt: migrated.updatedAt,
-      messages: migrated.messages,
-      extensions: {
-        ...migrated.extensions,
+  test(
+    'raw legacy conversation extensions survive added neutral extensions',
+    () {
+      const rawExtensions = ['vendor-conversation', 1];
+      final migrated = ConversationRecordAdapter.fromLegacyMap({
+        'id': 'raw-extension-with-neutral-extension',
+        'title': 'Raw extension with a new extension',
+        'extensions': rawExtensions,
+      });
+      final updated = StroomConversation(
+        schemaVersion: migrated.schemaVersion,
+        id: migrated.id,
+        title: migrated.title,
+        createdAt: migrated.createdAt,
+        updatedAt: migrated.updatedAt,
+        messages: migrated.messages,
+        extensions: {
+          ...migrated.extensions,
+          'vendor.example.neutral': {'trace': 'new'},
+        },
+      );
+
+      final restored = ConversationRecordAdapter.toLegacyMap(updated, const []);
+
+      expect(restored['extensions'], {
+        ConversationRecordAdapter.rawLegacyExtensionsNamespace: rawExtensions,
         'vendor.example.neutral': {'trace': 'new'},
-      },
-    );
-
-    final restored = ConversationRecordAdapter.toLegacyMap(updated, const []);
-
-    expect(restored['extensions'], {
-      ConversationRecordAdapter.rawLegacyExtensionsNamespace: rawExtensions,
-      'vendor.example.neutral': {'trace': 'new'},
-    });
-  });
+      });
+    },
+  );
 
   test('raw legacy message extensions survive added neutral extensions', () {
     const rawExtensions = ['vendor-message', 2];
@@ -4021,9 +5775,9 @@ void main() {
 }
 
 List<StroomMessage> _repositoryMessages(List<ChatMessage> messages) => [
-      for (var index = 0; index < messages.length; index++)
-        StroomMessage.fromLegacy(messages[index], sequence: index),
-    ];
+  for (var index = 0; index < messages.length; index++)
+    StroomMessage.fromLegacy(messages[index], sequence: index),
+];
 
 StroomMessage _message(String id, int sequence, [String text = 'text']) =>
     StroomMessage(

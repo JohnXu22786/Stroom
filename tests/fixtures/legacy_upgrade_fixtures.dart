@@ -73,7 +73,7 @@ class LegacyUpgradeFixtures {
           'fileName': 'fixture.txt',
           'mimeType': 'text/plain',
           'fileType': 'text',
-          'hash': 'fixture-hash',
+          'hash': 'f4f1dfdd43699dd4a98da6b0ad1e43af',
           'storagePath': _attachmentPath,
           'fileSize': _attachmentBytes.length,
           'createdAt': '2026-01-01T00:00:00.000Z',
