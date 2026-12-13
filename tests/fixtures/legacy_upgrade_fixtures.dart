@@ -85,6 +85,12 @@ class LegacyUpgradeFixtures {
       'id': 'fixture-assistant',
       'name': 'Synthetic assistant',
       'prompt': 'Fixture only',
+      // v0.5 persisted assistant defaults by name and API model identity.
+      // Keep this alongside the conversation's own selection so upgrade
+      // integration tests exercise both restore paths against migrated IDs.
+      'defaultModelName': 'Synthetic model | Synthetic provider',
+      'defaultModelId': 'fixture-model-v1',
+      'defaultProviderName': 'Synthetic provider',
       'emoji': '🧪',
       'description': 'Credential-free migration fixture',
       'settings': {'temperature': 0.3, 'maxTokens': 128},
@@ -141,6 +147,9 @@ class LegacyUpgradeFixtures {
           'id': _conversationId,
           'title': 'Synthetic conversation',
           'messages': [message],
+          'lastUsedModelName': 'Synthetic model | Synthetic provider',
+          'lastUsedModelId': 'fixture-model-v1',
+          'lastUsedProviderName': 'Synthetic provider',
           'createdAt': '2026-01-01T00:00:00.000Z',
           'updatedAt': '2026-01-01T00:00:00.000Z',
         },
