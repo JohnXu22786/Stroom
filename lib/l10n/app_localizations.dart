@@ -70,7 +70,7 @@ import 'app_localizations_zh.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -93,11 +93,11 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-        delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ];
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
@@ -22122,6 +22122,132 @@ abstract class AppLocalizations {
   /// **'No routable account members'**
   String get llmNoRoutableMembers;
 
+  /// No description provided for @llmOAuthBrowserChoiceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose sign-in browser'**
+  String get llmOAuthBrowserChoiceTitle;
+
+  /// No description provided for @llmOAuthBrowserInApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in browser'**
+  String get llmOAuthBrowserInApp;
+
+  /// No description provided for @llmOAuthBrowserSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System browser'**
+  String get llmOAuthBrowserSystem;
+
+  /// No description provided for @llmOAuthBrowserRemember.
+  ///
+  /// In en, this message translates to:
+  /// **'Remember for this provider'**
+  String get llmOAuthBrowserRemember;
+
+  /// No description provided for @llmOAuthBrowserContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get llmOAuthBrowserContinue;
+
+  /// No description provided for @llmOAuthGuideTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect {provider}'**
+  String llmOAuthGuideTitle(Object provider);
+
+  /// No description provided for @llmOAuthGuideStepOne.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Open the authorization page.'**
+  String get llmOAuthGuideStepOne;
+
+  /// No description provided for @llmOAuthGuideStepTwo.
+  ///
+  /// In en, this message translates to:
+  /// **'2. Sign in and approve access on this same device. Keep Stroom open.'**
+  String get llmOAuthGuideStepTwo;
+
+  /// No description provided for @llmOAuthGuideStepThree.
+  ///
+  /// In en, this message translates to:
+  /// **'3. Stroom waits for and validates the callback, then saves the account automatically.'**
+  String get llmOAuthGuideStepThree;
+
+  /// No description provided for @llmOAuthGuideWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for authorization…'**
+  String get llmOAuthGuideWaiting;
+
+  /// No description provided for @llmOAuthGuideTroubleshootTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'If authorization does not return'**
+  String get llmOAuthGuideTroubleshootTitle;
+
+  /// No description provided for @llmOAuthGuideTroubleshoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the same device and leave Stroom open while you sign in. You can reopen the authorization page. If it fails, cancel and start authorization again from the account editor; the existing account is kept.'**
+  String get llmOAuthGuideTroubleshoot;
+
+  /// No description provided for @llmOAuthGuideOpenAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open authorization'**
+  String get llmOAuthGuideOpenAction;
+
+  /// No description provided for @llmOAuthGuideOpenAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Open again'**
+  String get llmOAuthGuideOpenAgain;
+
+  /// No description provided for @llmOAuthGuideOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the system browser. Try again or cancel.'**
+  String get llmOAuthGuideOpenFailed;
+
+  /// No description provided for @llmOAuthGuideInAppSteps.
+  ///
+  /// In en, this message translates to:
+  /// **'1. Open the authorization page in Stroom.\n2. Sign in and approve access on this device. Keep Stroom open.\n3. Stroom checks the callback and saves the account automatically.'**
+  String get llmOAuthGuideInAppSteps;
+
+  /// No description provided for @llmOAuthGuideOpenInApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Stroom'**
+  String get llmOAuthGuideOpenInApp;
+
+  /// No description provided for @llmOAuthGuideChatGpt.
+  ///
+  /// In en, this message translates to:
+  /// **'This connects with your ChatGPT plan. Model access and usage limits follow that plan.'**
+  String get llmOAuthGuideChatGpt;
+
+  /// No description provided for @llmOAuthGuideGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a Google Cloud project you manage, enable the Generative Language API, and provide a Desktop OAuth client. Requests are billed to that project.'**
+  String get llmOAuthGuideGoogle;
+
+  /// No description provided for @llmOAuthGuideGitLab.
+  ///
+  /// In en, this message translates to:
+  /// **'Register a GitLab OAuth application with callback http://localhost:20128/callback and scopes ai_features read_user. Enter its client ID and, when required, client secret.'**
+  String get llmOAuthGuideGitLab;
+
+  /// No description provided for @llmOAuthGuideQoder.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask your Qoder service administrator for the authorization, token, user-info URLs, client ID, and client secret required by setup.'**
+  String get llmOAuthGuideQoder;
+
   /// No description provided for @llmOAuthInstructions.
   ///
   /// In en, this message translates to:
@@ -23238,16 +23364,16 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) => <String>[
-    'ar',
-    'de',
-    'en',
-    'es',
-    'fr',
-    'ja',
-    'ko',
-    'pt',
-    'zh',
-  ].contains(locale.languageCode);
+        'ar',
+        'de',
+        'en',
+        'es',
+        'fr',
+        'ja',
+        'ko',
+        'pt',
+        'zh',
+      ].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;

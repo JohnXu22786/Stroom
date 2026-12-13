@@ -617,6 +617,11 @@ class _LlmGatewayOAuthAuthorization implements AiGatewayOAuthAuthorization {
       Uri callbackUri,
       Future<void> cancelSignal,
     )? openInAppAuthorization,
+    Future<Uri?> Function(
+      Uri authorizationUri,
+      Future<Uri> callback,
+      Future<void> cancelSignal,
+    )? openExternalAuthorization,
   }) async {
     if (account.authType != 'oauth' ||
         !LlmOAuthProviderPolicy.forProvider(account.connectorType).supported) {
@@ -840,15 +845,32 @@ class _LlmGatewayOAuthAuthorization implements AiGatewayOAuthAuthorization {
           }),
         ]);
       } else {
-        if (!await launchUrl(
-          attempt.authorizationUri,
-          mode: LaunchMode.externalApplication,
-        )) {
-          throw const AiGatewayOAuthException();
+        if (openExternalAuthorization != null) {
+          final callbackFuture = listener.nextCallback().timeout(
+                const Duration(minutes: 5),
+              );
+          // Observe timeout/listener errors even if the user cancels before
+          // the external-browser UI starts listening to this future.
+          unawaited(callbackFuture.then<void>((_) {}, onError: (Object _) {}));
+          cancelBrowser = Completer<void>();
+          final result = await openExternalAuthorization(
+            attempt.authorizationUri,
+            callbackFuture,
+            cancelBrowser.future,
+          );
+          if (result == null) throw const AiGatewayOAuthException();
+          callbackUri = result;
+        } else {
+          if (!await launchUrl(
+            attempt.authorizationUri,
+            mode: LaunchMode.externalApplication,
+          )) {
+            throw const AiGatewayOAuthException();
+          }
+          callbackUri = await listener.nextCallback().timeout(
+                const Duration(minutes: 5),
+              );
         }
-        callbackUri = await listener.nextCallback().timeout(
-          const Duration(minutes: 5),
-        );
       }
       final callback = attempt.consumeCallback(callbackUri);
       late final Map<String, dynamic> tokenBundle;

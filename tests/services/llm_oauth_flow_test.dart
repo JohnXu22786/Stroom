@@ -10,13 +10,17 @@ import 'package:stroom/services/llm_oauth_token_client.dart';
 
 void main() {
   test('only compatible callback OAuth offers in-app browser', () {
+    expect(canUseInAppOAuthBrowser('devin'), isTrue);
     expect(canUseInAppOAuthBrowser('qoder'), isTrue);
     expect(canUseInAppOAuthBrowser('gitlab-duo'), isTrue);
+    expect(canUseInAppOAuthBrowser('openference'), isTrue);
     expect(canUseInAppOAuthBrowser('cline'), isTrue);
+    expect(canUseInAppOAuthBrowser('clinepass'), isTrue);
     expect(canUseInAppOAuthBrowser('codex'), isFalse);
     expect(canUseInAppOAuthBrowser('gemini'), isFalse);
     expect(canUseInAppOAuthBrowser('aistudio'), isFalse);
     expect(canUseInAppOAuthBrowser('zed-hosted'), isFalse);
+    expect(canUseInAppOAuthBrowser('trae'), isFalse);
     expect(canUseInAppOAuthBrowser('github'), isFalse);
   });
   test('GitLab Duo OAuth uses the configured PKCE application contract', () {

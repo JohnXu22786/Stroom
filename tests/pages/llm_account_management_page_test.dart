@@ -5,12 +5,15 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/l10n/app_localizations_en.dart';
 import 'package:stroom/models/llm_account.dart';
 import 'package:stroom/pages/llm_account_management_page.dart';
+import 'package:stroom/pages/assistant_selection_page.dart' show rootRouteObserver;
 import 'package:stroom/services/llm_account_migration_service.dart';
 import 'package:stroom/ai_gateway/ai_gateway.dart';
 import 'package:stroom/src/ai_gateway/ai_gateway_facade.dart';
@@ -56,6 +59,39 @@ void main() {
     final choice = find.byKey(ValueKey('llm_connector_choice_$connectorId'));
     expect(choice, findsOneWidget);
     await tester.tap(choice);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> showDevinExternalGuide(
+    WidgetTester tester,
+    LlmAccountConnectorService service,
+    _RecordingOAuthAuthorization authorization,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final gateway = _testGateway(service, oauthAuthorization: authorization);
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorObservers: [rootRouteObserver],
+        home: LlmAccountManagementPage(gateway: gateway),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await selectConnector(tester, 'devin');
+    final authDropdown = find.descendant(
+      of: authenticationField(),
+      matching: find.byType(DropdownButton<String>),
+    );
+    tester.widget<DropdownButton<String>>(authDropdown).onChanged!('oauth');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Devin OAuth account');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('System browser'));
+    await tester.tap(find.text('Continue'));
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
     await tester.pumpAndSettle();
   }
 
@@ -5091,6 +5127,7 @@ void main() {
   testWidgets('reauthorizes Qoder OAuth when the admin client secret changes', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({});
     final service = LlmAccountConnectorService(
       preferences: _MemoryPreferences(),
       credentialStore: _MemoryCredentialStore(),
@@ -5141,20 +5178,34 @@ void main() {
       ),
       'new-qoder-secret',
     );
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.ensureVisible(find.text('保存').last);
     await tester.tap(find.text('保存').last);
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
 
     // Account reauthorization now asks whether to use the embedded or system
     // browser; this test only checks the OAuth configuration handoff.
     expect(find.text('Choose sign-in browser'), findsOneWidget);
     await tester.tap(find.text('System browser'));
+    await tester.ensureVisible(find.text('Remember for this provider'));
+    await tester.tap(find.text('Remember for this provider'));
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
     expect(oauthAuthorization.configurations, hasLength(1));
     expect(
       oauthAuthorization.configurations.single['clientSecret'],
       'new-qoder-secret',
+    );
+    expect(
+      (await SharedPreferences.getInstance()).getString(
+        'stroom.oauth.browser.qoder',
+      ),
+      'system',
     );
   });
 
@@ -6324,6 +6375,7 @@ void main() {
       );
       final authorization = _RecordingOAuthAuthorization();
       final gateway = _testGateway(service, oauthAuthorization: authorization);
+      SharedPreferences.setMockInitialValues({});
 
       await tester.pumpWidget(
         MaterialApp(home: LlmAccountManagementPage(gateway: gateway)),
@@ -6338,6 +6390,12 @@ void main() {
         containsAll({'oauth', 'session_token'}),
       );
       await selectConnector(tester, provider.id);
+      final authDropdown = find.descendant(
+        of: authenticationField(),
+        matching: find.byType(DropdownButton<String>),
+      );
+      tester.widget<DropdownButton<String>>(authDropdown).onChanged!('oauth');
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byType(TextField).at(0),
         'Devin OAuth account',
@@ -6346,6 +6404,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Choose sign-in browser'), findsOneWidget);
       await tester.tap(find.text('System browser'));
+      await tester.ensureVisible(find.text('Continue'));
+      await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
 
       expect(authorization.authorizedAccounts, hasLength(1));
@@ -6356,8 +6416,134 @@ void main() {
         isEmpty,
         reason: 'The account must not be persisted before OAuth completes.',
       );
+      expect(
+        (await SharedPreferences.getInstance()).getString(
+          'stroom.oauth.browser.devin',
+        ),
+        isNull,
+      );
     },
   );
+
+  testWidgets('external OAuth guide gives a cancellable callback flow', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    final authorization = _RecordingOAuthAuthorization()
+      ..showExternalAuthorizationGuide = true;
+    const launcherChannel = MethodChannel('plugins.flutter.io/url_launcher');
+    var launcherCalls = 0;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      launcherChannel,
+      (call) async {
+        if (call.method == 'launch') launcherCalls++;
+        return true;
+      },
+    );
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(launcherChannel, null));
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await showDevinExternalGuide(tester, service, authorization);
+    expect(find.text('Connect Devin'), findsOneWidget);
+    expect(find.text('1. Open the authorization page.'), findsOneWidget);
+    expect(find.textContaining('same device'), findsOneWidget);
+    expect(find.textContaining('validates the callback'), findsOneWidget);
+    expect(find.text('Open authorization'), findsOneWidget);
+    await tester.tap(find.text('Open authorization'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Waiting for authorization…'), findsOneWidget);
+    await tester.tap(find.text('Open again'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(launcherCalls, 2);
+    expect(find.text('Waiting for authorization…'), findsOneWidget);
+    await tester.ensureVisible(find.text('If authorization does not return'));
+    await tester.tap(find.text('If authorization does not return'));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.textContaining('leave Stroom open'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+    expect(await service.listAccounts(), isEmpty);
+    authorization.externalAuthorizationCallback!.complete(
+      Uri.parse('http://127.0.0.1/callback?code=late&state=ignored'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('LLM 账号与模型组'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  Future<void> verifyExternalResultUnderAnotherDialog(
+    WidgetTester tester, {
+    required bool timeout,
+  }) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
+      );
+      final authorization = _RecordingOAuthAuthorization()
+        ..showExternalAuthorizationGuide = true;
+      await showDevinExternalGuide(tester, service, authorization);
+      final guideContext = tester.element(find.text('Connect Devin'));
+      final coveredDialog = showDialog<void>(
+        context: guideContext,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Update notice'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Dismiss notice'),
+            ),
+          ],
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('Update notice'), findsOneWidget);
+
+      if (timeout) {
+        authorization.externalAuthorizationCallback!.completeError(
+          TimeoutException('authorization timed out'),
+        );
+      } else {
+        authorization.externalAuthorizationCallback!.complete(
+          Uri.parse('http://127.0.0.1/callback?code=ok&state=test'),
+        );
+      }
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('Connect Devin'), findsOneWidget);
+      await tester.tap(find.text('Dismiss notice'));
+      await tester.pumpAndSettle();
+      await coveredDialog;
+      expect(find.text('Connect Devin'), findsNothing);
+      expect(authorization.authorizedAccounts, hasLength(timeout ? 0 : 1));
+      expect(await service.listAccounts(), isEmpty);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 500));
+  }
+
+  testWidgets('external callback result is retained under another dialog', (
+    tester,
+  ) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await verifyExternalResultUnderAnotherDialog(tester, timeout: false);
+  });
+
+  testWidgets('external timeout is retained under another dialog', (
+    tester,
+  ) async {
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await verifyExternalResultUnderAnotherDialog(tester, timeout: true);
+  });
 
   testWidgets('Kimi Code OAuth is hidden when adding a new account', (
     tester,
@@ -9533,6 +9719,9 @@ class _RecordingOAuthAuthorization implements AiGatewayOAuthAuthorization {
   final tencentDeviceAuthorizationAccounts = <AiGatewayAccount>[];
   final githubDeviceAuthorizationAccounts = <AiGatewayAccount>[];
   final kiloDeviceAuthorizationAccounts = <AiGatewayAccount>[];
+  bool showExternalAuthorizationGuide = false;
+  Completer<Uri>? externalAuthorizationCallback;
+  Completer<void>? externalAuthorizationCancellation;
   _PendingOAuthDeviceAuthorization? deviceAuthorization;
 
   @override
@@ -9543,10 +9732,30 @@ class _RecordingOAuthAuthorization implements AiGatewayOAuthAuthorization {
       Uri authorizationUri,
       Uri callbackUri,
       Future<void> cancelSignal,
-    )?
-    openInAppAuthorization,
+    )? openInAppAuthorization,
+    Future<Uri?> Function(
+      Uri authorizationUri,
+      Future<Uri> callback,
+      Future<void> cancelSignal,
+    )? openExternalAuthorization,
   }) async {
     configurations.add(configuration);
+    if (showExternalAuthorizationGuide && openExternalAuthorization != null) {
+      externalAuthorizationCallback = Completer<Uri>();
+      externalAuthorizationCancellation = Completer<void>();
+      try {
+        final result = await openExternalAuthorization(
+          Uri.parse('https://login.example.test/authorize'),
+          externalAuthorizationCallback!.future,
+          externalAuthorizationCancellation!.future,
+        );
+        if (result == null) throw const AiGatewayOAuthException();
+      } finally {
+        if (!externalAuthorizationCancellation!.isCompleted) {
+          externalAuthorizationCancellation!.complete();
+        }
+      }
+    }
     authorizedAccounts.add(account);
     return account;
   }

@@ -545,6 +545,11 @@ abstract interface class AiGatewayOAuthAuthorization {
       Uri callbackUri,
       Future<void> cancelSignal,
     )? openInAppAuthorization,
+    Future<Uri?> Function(
+      Uri authorizationUri,
+      Future<Uri> callback,
+      Future<void> cancelSignal,
+    )? openExternalAuthorization,
   });
 
   Future<AiGatewayOAuthDeviceAuthorization> beginKimiCodeDeviceAuthorization(
