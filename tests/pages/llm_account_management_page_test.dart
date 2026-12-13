@@ -83,6 +83,284 @@ void main() {
     );
   });
 
+  test('local CLI routes are available only on desktop', () {
+    for (final platform in [
+      TargetPlatform.linux,
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+    ]) {
+      expect(localCliRouteAvailable(isWeb: false, platform: platform), isTrue);
+    }
+    for (final platform in [
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+      TargetPlatform.fuchsia,
+    ]) {
+      expect(localCliRouteAvailable(isWeb: false, platform: platform), isFalse);
+    }
+    expect(
+      localCliRouteAvailable(isWeb: true, platform: TargetPlatform.linux),
+      isFalse,
+    );
+  });
+
+  testWidgets('local CLI picker respects platform and gives route guidance', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 640);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.android),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byTooltip('Add account'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'mobile',
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final mobileCodexChoice = find.byKey(
+      const ValueKey('llm_connector_choice_codex-app-server'),
+    );
+    final mobileQoderChoice = find.byKey(
+      const ValueKey('llm_connector_choice_qoder'),
+    );
+    final mobileResults = find.descendant(
+      of: find.byKey(const ValueKey('mobile')),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      mobileCodexChoice,
+      120,
+      scrollable: mobileResults,
+    );
+    expect(mobileCodexChoice, findsOneWidget);
+    await tester.scrollUntilVisible(
+      mobileQoderChoice,
+      120,
+      scrollable: mobileResults,
+    );
+    expect(mobileQoderChoice, findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'codex app server',
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final codexChoice = find.byKey(
+      const ValueKey('llm_connector_choice_codex-app-server'),
+    );
+    expect(find.textContaining('not available on web or mobile'), findsWidgets);
+    await tester.tap(codexChoice);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('llm_connector_alternative_codex-app-server')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(authenticationField(), findsOneWidget);
+    expect(
+      tester
+          .widget<DropdownButton<String>>(
+            find.descendant(
+              of: authenticationField(),
+              matching: find.byType(DropdownButton<String>),
+            ),
+          )
+          .value,
+      'oauth',
+    );
+
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    for (final providerId in ['zcode-cli', 'devin-cli-agentic', 'auggie']) {
+      await tester.enterText(
+        find.byKey(const ValueKey('llm_connector_picker_search')),
+        providerId,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final choice = find.byKey(ValueKey('llm_connector_choice_$providerId'));
+      expect(tester.widget<ListTile>(choice).onTap, isNull);
+      expect(
+        find.byKey(ValueKey('llm_connector_alternative_$providerId')),
+        findsOneWidget,
+      );
+    }
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'Qoder',
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final qoderRouteFinder = find.byKey(
+      const ValueKey('llm_connector_routes_qoder'),
+    );
+    final qoderRouteButton = tester.widget<PopupMenuButton<String>>(
+      qoderRouteFinder,
+    );
+    final qoderItems = qoderRouteButton.itemBuilder(
+      tester.element(qoderRouteFinder),
+    );
+    final qoderPat = qoderItems.whereType<PopupMenuItem<String>>().firstWhere(
+      (item) => item.value == 'pat',
+    );
+    expect(qoderPat.enabled, isFalse);
+    expect(find.textContaining('not available on web or mobile'), findsWidgets);
+    await tester.tap(
+      find.byKey(const ValueKey('llm_connector_alternative_qoder')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      tester
+          .widget<DropdownButton<String>>(
+            find.descendant(
+              of: authenticationField(),
+              matching: find.byType(DropdownButton<String>),
+            ),
+          )
+          .value,
+      'oauth',
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'GitLab Duo',
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(
+      find.byKey(const ValueKey('llm_connector_choice_gitlab-duo')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      tester
+          .widget<DropdownButton<String>>(
+            find.descendant(
+              of: authenticationField(),
+              matching: find.byType(DropdownButton<String>),
+            ),
+          )
+          .value,
+      'pat',
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'Qoder',
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const ValueKey('llm_connector_choice_qoder')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final qoderAuthDropdown = tester.widget<DropdownButton<String>>(
+      find.descendant(
+        of: authenticationField(),
+        matching: find.byType(DropdownButton<String>),
+      ),
+    );
+    expect(qoderAuthDropdown.value, 'api_key');
+    expect(find.textContaining('not available on web or mobile'), findsNothing);
+    await tester.tap(find.text('Cancel').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.linux),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(
+          gateway: _testGateway(
+            LlmAccountConnectorService(
+              preferences: _MemoryPreferences(),
+              credentialStore: _MemoryCredentialStore(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byTooltip('Add account'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'codex app server',
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'not available on web or mobile',
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      find.byKey(const ValueKey('llm_connector_choice_codex-app-server')),
+      findsNothing,
+    );
+    expect(find.text('No providers match your search.'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_connector_picker_search')),
+      'codex app server',
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final desktopCodexChoice = find.byKey(
+      const ValueKey('llm_connector_choice_codex-app-server'),
+    );
+    expect(find.textContaining('not available on web or mobile'), findsNothing);
+    await tester.tap(desktopCodexChoice);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(
+      find.byKey(const ValueKey('local_cli_guide_step_1')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('local_cli_guide_step_2')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Expected:'), findsWidgets);
+    expect(find.textContaining('If it fails:'), findsWidgets);
+  });
+
   testWidgets('connector browser makes DeepSeek and Kimi easy to find', (
     tester,
   ) async {
@@ -4392,7 +4670,13 @@ void main() {
       );
       final gateway = _testGateway(service);
       await tester.pumpWidget(
-        MaterialApp(home: LlmAccountManagementPage(gateway: gateway)),
+        MaterialApp(
+          theme: ThemeData(platform: TargetPlatform.linux),
+          locale: const Locale('zh'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: LlmAccountManagementPage(gateway: gateway),
+        ),
       );
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('添加账号'));
@@ -4465,7 +4749,10 @@ void main() {
     );
     final gateway = _testGateway(service);
     await tester.pumpWidget(
-      MaterialApp(home: LlmAccountManagementPage(gateway: gateway)),
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.linux),
+        home: LlmAccountManagementPage(gateway: gateway),
+      ),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
@@ -4515,6 +4802,7 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.linux),
         home: LlmAccountManagementPage(gateway: _testGateway(service)),
       ),
     );
@@ -4534,8 +4822,12 @@ void main() {
     );
     expect(authDropdown.value, 'none');
     expect(authDropdown.items!.map((item) => item.value), ['none']);
-    expect(find.textContaining('codex login'), findsOneWidget);
-    expect(find.text('检查本地 Codex CLI 登录状态'), findsOneWidget);
+    expect(find.textContaining('codex login'), findsWidgets);
+    expect(find.textContaining('Codex CLI'), findsWidgets);
+    final checkCodexButton = tester.widget<OutlinedButton>(
+      find.byKey(const ValueKey('llm_local_cli_check_codex')),
+    );
+    expect(checkCodexButton.onPressed, isNull);
     expect(
       find.byWidgetPredicate(
         (widget) =>
@@ -4578,6 +4870,7 @@ void main() {
     );
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.linux),
         home: LlmAccountManagementPage(gateway: _testGateway(service)),
       ),
     );
@@ -4717,6 +5010,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.linux),
         home: LlmAccountManagementPage(gateway: _testGateway(service)),
       ),
     );
@@ -4873,7 +5167,13 @@ void main() {
       );
       final gateway = _testGateway(service);
       await tester.pumpWidget(
-        MaterialApp(home: LlmAccountManagementPage(gateway: gateway)),
+        MaterialApp(
+          theme: ThemeData(platform: TargetPlatform.linux),
+          locale: const Locale('zh'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: LlmAccountManagementPage(gateway: gateway),
+        ),
       );
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('添加账号'));
@@ -4895,6 +5195,7 @@ void main() {
       tester.widget<DropdownButton<String>>(authButton).onChanged!('api_key');
       await tester.pumpAndSettle();
       expect(find.text('DashScope API Key'), findsOneWidget);
+      expect(find.text('准备本机 CLI'), findsNothing);
       tester
           .widget<DropdownButton<String>>(
             find.descendant(
@@ -4904,6 +5205,7 @@ void main() {
           )
           .onChanged!('oauth');
       await tester.pumpAndSettle();
+      expect(find.text('准备本机 CLI'), findsNothing);
       expect(find.text('QODER_OAUTH_AUTHORIZE_URL'), findsOneWidget);
       expect(find.text('QODER_OAUTH_TOKEN_URL'), findsOneWidget);
       expect(find.text('QODER_OAUTH_USER_INFO_URL'), findsOneWidget);
@@ -4926,6 +5228,8 @@ void main() {
           )
           .onChanged!('pat');
       await tester.pumpAndSettle();
+      expect(find.text('准备本机 CLI'), findsOneWidget);
+      expect(find.text('在 Stroom 中连接'), findsOneWidget);
       expect(find.text('Qoder Personal Access Token'), findsOneWidget);
       expect(find.textContaining('45 秒'), findsOneWidget);
     },
@@ -5430,6 +5734,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.linux),
         home: LlmAccountManagementPage(
           gateway: _testGateway(service, devinCliAcpService: localCli),
         ),
@@ -5488,6 +5793,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.linux),
         home: LlmAccountManagementPage(
           gateway: _testGateway(service, devinCliAcpService: localCli),
         ),
@@ -5557,6 +5863,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.linux),
         home: LlmAccountManagementPage(
           gateway: _testGateway(
             service,
@@ -5571,6 +5878,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('重新信任当前 CLI 可执行文件并更新 SHA-256'), findsOneWidget);
+    await tester.ensureVisible(find.text('重新信任当前 CLI 可执行文件并更新 SHA-256'));
     await tester.tap(find.text('重新信任当前 CLI 可执行文件并更新 SHA-256'));
     await tester.pumpAndSettle();
     await tester.runAsync(() async {
@@ -5743,7 +6051,10 @@ void main() {
     final gateway = _testGateway(service, devinCliAcpService: localCli);
 
     await tester.pumpWidget(
-      MaterialApp(home: LlmAccountManagementPage(gateway: gateway)),
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.linux),
+        home: LlmAccountManagementPage(gateway: gateway),
+      ),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
@@ -5758,6 +6069,7 @@ void main() {
       ),
       executable.path,
     );
+    await tester.ensureVisible(find.text('我已从 Devin 官方渠道安装并信任此可执行文件'));
     await tester.ensureVisible(find.text('我已从 Devin 官方渠道安装并信任此可执行文件'));
     await tester.tap(find.text('我已从 Devin 官方渠道安装并信任此可执行文件'));
     await tester.pumpAndSettle();
@@ -5814,6 +6126,7 @@ void main() {
     final localCli = _RecordingDevinCliAcpService();
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.linux),
         home: LlmAccountManagementPage(
           gateway: _testGateway(service, devinCliAcpService: localCli),
         ),
@@ -5884,6 +6197,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.linux),
         home: LlmAccountManagementPage(
           gateway: _testGateway(service, devinCliAcpService: localCli),
         ),
@@ -5902,6 +6216,7 @@ void main() {
       ),
       executable.path,
     );
+    await tester.ensureVisible(find.text('我已从 Devin 官方渠道安装并信任此可执行文件'));
     await tester.tap(find.text('我已从 Devin 官方渠道安装并信任此可执行文件'));
     await tester.pumpAndSettle();
     await tester.runAsync(() async {

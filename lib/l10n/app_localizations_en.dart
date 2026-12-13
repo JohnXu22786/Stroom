@@ -13999,6 +13999,96 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get llmSearchProvidersAndPresets => 'Search providers and presets';
+
+  @override
+  String get llmAccountUiLocalCliUnavailable =>
+      'Requires a local CLI on desktop; not available on web or mobile.';
+
+  @override
+  String llmAccountUiLocalCliAlternative(String alternative) {
+    return 'Use $alternative instead';
+  }
+
+  @override
+  String llmAccountUiLocalCliCurrentAction(String action) {
+    return 'Current action: $action';
+  }
+
+  @override
+  String llmAccountUiLocalCliExpected(String result) {
+    return 'Expected: $result';
+  }
+
+  @override
+  String llmAccountUiLocalCliRecovery(String recovery) {
+    return 'If it fails: $recovery';
+  }
+
+  @override
+  String get llmAccountUiLocalCliStepPrepare => 'Prepare the local CLI';
+
+  @override
+  String get llmAccountUiLocalCliStepConnect => 'Connect in Stroom';
+
+  @override
+  String get llmAccountUiLocalCliExpectedReady =>
+      'The account is saved and Stroom can start the local CLI.';
+
+  @override
+  String get llmAccountUiLocalCliRecoverySteps =>
+      'Confirm the official CLI is installed and signed in, then retry the check or save the account.';
+
+  @override
+  String get llmAccountUiLocalCliStepActionPrepare =>
+      'Install and sign in from the official app or terminal.';
+
+  @override
+  String get llmAccountUiLocalCliStepActionConnect =>
+      'Save the account; run its check button first when available.';
+
+  @override
+  String get llmAccountUiLocalCliPrepared =>
+      'The local CLI is ready for Stroom to launch on this desktop.';
+
+  @override
+  String get llmAccountUiLocalCliAuggiePreparation =>
+      'Install Auggie CLI and sign in with `auggie login`; use Test below after saving the account.';
+
+  @override
+  String get llmAccountUiLocalCliDevinPreparation =>
+      'Install the official Devin CLI, enter its full path below, and confirm that you trust the executable.';
+
+  @override
+  String get llmAccountUiLocalCliDevinConnectAction =>
+      'New account: save to start its isolated login. Existing account: select Reconnect official Devin CLI, then save.';
+
+  @override
+  String get llmAccountUiLocalCliDevinRecovery =>
+      'Check the executable path and trust setting below, then save again; for an existing account, enable reconnect first.';
+
+  @override
+  String get llmAccountUiQoderPatPreparation =>
+      'Create a Qoder Personal Access Token in the official Qoder account settings and copy the token beginning with pt-. Keep it private.';
+
+  @override
+  String get llmAccountUiQoderPatPrepared =>
+      'You have a private Qoder token that starts with pt-.';
+
+  @override
+  String get llmAccountUiQoderPatConnectAction =>
+      'Enter the pt- token in the Qoder PAT field below, then save the account.';
+
+  @override
+  String get llmAccountUiQoderPatExpectedReady =>
+      'The saved token is ready for Qoder requests through the local qodercli.';
+
+  @override
+  String get llmAccountUiQoderPatRecovery =>
+      'If the token is rejected, create a new pt- token in Qoder and replace the saved token.';
+
+  @override
+  String get llmAccountUiQoderPatDetails =>
+      'Requests use the local qodercli, support text chat only, and can take up to 45 seconds.';
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -27978,4 +28068,70 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get llmSearchProvidersAndPresets => 'Search providers and presets';
+
+  @override
+  String get llmAccountUiLocalCliUnavailable =>
+      'Requires a local CLI on desktop; not available on web or mobile.';
+
+  @override
+  String llmAccountUiLocalCliAlternative(String alternative) {
+    return 'Use $alternative instead';
+  }
+
+  @override
+  String llmAccountUiLocalCliCurrentAction(String action) {
+    return 'Current action: $action';
+  }
+
+  @override
+  String llmAccountUiLocalCliExpected(String result) {
+    return 'Expected: $result';
+  }
+
+  @override
+  String llmAccountUiLocalCliRecovery(String recovery) {
+    return 'If it fails: $recovery';
+  }
+
+  @override
+  String get llmAccountUiLocalCliStepPrepare => 'Prepare the local CLI';
+
+  @override
+  String get llmAccountUiLocalCliStepConnect => 'Connect in Stroom';
+
+  @override
+  String get llmAccountUiLocalCliExpectedReady =>
+      'The account is saved and Stroom can start the local CLI.';
+
+  @override
+  String get llmAccountUiLocalCliRecoverySteps =>
+      'Confirm the official CLI is installed and signed in, then retry the check or save the account.';
+
+  @override
+  String get llmAccountUiLocalCliStepActionPrepare =>
+      'Install and sign in from the official app or terminal.';
+
+  @override
+  String get llmAccountUiLocalCliStepActionConnect =>
+      'Save the account; run its check button first when available.';
+
+  @override
+  String get llmAccountUiLocalCliPrepared =>
+      'The local CLI is ready for Stroom to launch on this desktop.';
+
+  @override
+  String get llmAccountUiLocalCliAuggiePreparation =>
+      'Install Auggie CLI and sign in with `auggie login`; use Test below after saving the account.';
+
+  @override
+  String get llmAccountUiLocalCliDevinPreparation =>
+      'Install the official Devin CLI, enter its full path below, and confirm that you trust the executable.';
+
+  @override
+  String get llmAccountUiLocalCliDevinConnectAction =>
+      'New account: save to start its isolated login. Existing account: select Reconnect official Devin CLI, then save.';
+
+  @override
+  String get llmAccountUiLocalCliDevinRecovery =>
+      'Check the executable path and trust setting below, then save again; for an existing account, enable reconnect first.';
 }

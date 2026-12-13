@@ -37,6 +37,47 @@ double _boundedDialogWidth(BuildContext context, double preferred) =>
 double _boundedDialogHeight(BuildContext context) =>
     MediaQuery.sizeOf(context).height * 0.7;
 
+const _localCliConnectorIds = {
+  'codex-app-server',
+  'zcode-cli',
+  'devin-cli-agentic',
+  'auggie',
+};
+
+bool localCliRouteAvailable({
+  required bool isWeb,
+  required TargetPlatform platform,
+}) =>
+    !isWeb &&
+    {
+      TargetPlatform.linux,
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+    }.contains(platform);
+
+bool _localCliRouteUnavailable(
+  String connectorId,
+  String authType, {
+  required bool isWeb,
+  required TargetPlatform platform,
+}) =>
+    (_localCliConnectorIds.contains(connectorId) ||
+        (connectorId == 'qoder' && authType == 'pat')) &&
+    !localCliRouteAvailable(isWeb: isWeb, platform: platform);
+
+String? _localCliAlternative(String connectorId) => switch (connectorId) {
+  'codex-app-server' => 'codex|oauth',
+  'zcode-cli' => 'qwen-cloud-token-plan',
+  'devin-cli-agentic' => 'devin|oauth',
+  'auggie' => 'custom-openai-endpoint',
+  'qoder' => 'qoder|oauth',
+  _ => null,
+};
+
+String _localCliUnavailableMessage(AppLocalizations? l10n) =>
+    l10n?.llmAccountUiLocalCliUnavailable ??
+    'Requires a local CLI on desktop; not available on web or mobile.';
+
 Widget _boundedAuthorizationDialogContent(BuildContext context, Widget child) =>
     SizedBox(
       width: _boundedDialogWidth(context, 460),
@@ -4811,6 +4852,16 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   }
 
   void _applyAuthTypeSelection(String value) {
+    if (_localCliRouteUnavailable(
+          _connectorType,
+          value,
+          isWeb: kIsWeb,
+          platform: Theme.of(context).platform,
+        ) &&
+        (widget.account?.connectorType != _connectorType ||
+            widget.account?.authType != value)) {
+      return;
+    }
     if (value != _authType) _credential.clear();
     _authType = value;
     if (value == 'none' ||
@@ -4993,6 +5044,26 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       connectorId = route.first;
       selectedAuthType = route.length > 1 ? route[1] : null;
     }
+    final canRunLocalCli = localCliRouteAvailable(
+      isWeb: kIsWeb,
+      platform: Theme.of(context).platform,
+    );
+    if (!canRunLocalCli &&
+        _localCliConnectorIds.contains(connectorId) &&
+        widget.account?.connectorType != connectorId) {
+      return;
+    }
+    if (selectedAuthType != null &&
+        _localCliRouteUnavailable(
+          connectorId,
+          selectedAuthType,
+          isWeb: kIsWeb,
+          platform: Theme.of(context).platform,
+        ) &&
+        (widget.account?.connectorType != connectorId ||
+            widget.account?.authType != selectedAuthType)) {
+      return;
+    }
     final previousApiProtocol = _apiProtocol;
     setState(() {
       _draftChanged = true;
@@ -5119,6 +5190,22 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           connectorId == 'gitlab-duo' &&
           previousConnectorType != connectorId) {
         _authType = 'pat';
+      } else if (connectorChanged &&
+          _localCliRouteUnavailable(
+            connectorId,
+            _authType,
+            isWeb: kIsWeb,
+            platform: Theme.of(context).platform,
+          )) {
+        _authType = available.firstWhere(
+          (type) => !_localCliRouteUnavailable(
+            connectorId,
+            type,
+            isWeb: kIsWeb,
+            platform: Theme.of(context).platform,
+          ),
+          orElse: () => available.first,
+        );
       } else if (!available.contains(_authType)) {
         _authType = available.first;
       }
@@ -5190,6 +5277,42 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           : authTypes.first;
     }
     final authLimitation = connector.authTypeLimitations[_authType];
+    final currentRouteUnavailable = _localCliRouteUnavailable(
+      _connectorType,
+      _authType,
+      isWeb: kIsWeb,
+      platform: Theme.of(context).platform,
+    );
+    final l10n = AppLocalizations.of(context);
+    final localCliPreparation = switch (_connectorType) {
+      'codex-app-server' =>
+        l10n?.llmAccountUiUseThe ??
+            'Use the native Codex CLI. Run codex login in the terminal first.',
+      'zcode-cli' => l10n?.llmAccountUiUseTheNative ?? 'Use the native ZCode app-server; sign in in the official app first.',
+      'auggie' =>
+        l10n?.llmAccountUiLocalCliAuggiePreparation ??
+            'Install Auggie CLI and sign in with auggie login.',
+      'devin-cli-agentic' => l10n?.llmAccountUiLocalCliDevinPreparation ?? 'Install the official Devin CLI, enter its full path below, and trust the executable.',
+      _ =>
+        l10n?.llmAccountUiLocalCliStepActionPrepare ??
+            'Install and sign in from the official app or terminal.',
+    };
+    final qoderPatPreparation =
+        l10n?.llmAccountUiQoderPatPreparation ??
+        'Create a Qoder Personal Access Token in the official Qoder account settings and copy the token beginning with pt-. Keep it private.';
+    final qoderPatConnectAction =
+        l10n?.llmAccountUiQoderPatConnectAction ??
+        'Enter the pt- token in the Qoder PAT field below, then save the account.';
+    final localCliConnectAction = _connectorType == 'devin-cli-agentic'
+        ? l10n?.llmAccountUiLocalCliDevinConnectAction ?? 'New account: save to start its isolated login. Existing account: select Reconnect official Devin CLI, then save.'
+        : l10n?.llmAccountUiLocalCliStepActionConnect ??
+              'Save the account; run its check button first when available.';
+    final qoderOauthLabel =
+        '${widget.providerCatalog.findProvider('qoder')?.displayName ?? 'Qoder'} ${_connectorAuthLabel('oauth', l10n: l10n)}';
+    final localCliRecovery = _connectorType == 'devin-cli-agentic'
+        ? l10n?.llmAccountUiLocalCliDevinRecovery ?? 'Check the executable path and trust setting below, then save again; for an existing account, enable reconnect first.'
+        : l10n?.llmAccountUiLocalCliRecoverySteps ??
+              'Confirm the official CLI is installed and signed in, then retry the check or save the account.';
     final commandCodeModels = _commandCodeModels;
     final commandCodeProtocols = _commandCodeProtocolsForSelectedModel();
     final selectedCommandCodeProtocol =
@@ -5366,13 +5489,58 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                       value: type,
                       enabled:
                           type != 'relay' &&
-                          connector.authTypeLimitations[type] == null,
-                      child: Text(
+                          connector.authTypeLimitations[type] == null &&
+                          !_localCliRouteUnavailable(
+                            _connectorType,
+                            type,
+                            isWeb: kIsWeb,
+                            platform: Theme.of(context).platform,
+                          ),
+                      child: Builder(
+                        builder: (context) {
+                          final unavailable = _localCliRouteUnavailable(
+                            _connectorType,
+                            type,
+                            isWeb: kIsWeb,
+                            platform: Theme.of(context).platform,
+                          );
+                          final label = _authLabel(
+                            type,
+                            connectorType: _connectorType,
+                            l10n: AppLocalizations.of(context),
+                          );
+                          return unavailable
+                              ? Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(label),
+                                    Text(
+                                      _localCliUnavailableMessage(
+                                        AppLocalizations.of(context),
+                                      ),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall,
+                                    ),
+                                  ],
+                                )
+                              : Text(label);
+                        },
+                      ),
+                    ),
+                ],
+                selectedItemBuilder: (context) => [
+                  for (final type in authTypes)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: ConstrainedText(
                         _authLabel(
                           type,
                           connectorType: _connectorType,
                           l10n: AppLocalizations.of(context),
                         ),
+                        maxLines: 1,
                       ),
                     ),
                 ],
@@ -5384,6 +5552,35 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   });
                 },
               ),
+              if (currentRouteUnavailable)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    _localCliUnavailableMessage(AppLocalizations.of(context)),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              if (_connectorType == 'qoder' &&
+                  currentRouteUnavailable &&
+                  authTypes.contains('oauth'))
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    key: const ValueKey('llm_qoder_use_oauth'),
+                    onPressed: () => setState(() {
+                      _draftChanged = true;
+                      _applyAuthTypeSelection('oauth');
+                    }),
+                    child: Text(
+                      AppLocalizations.of(
+                            context,
+                          )?.llmAccountUiLocalCliAlternative(qoderOauthLabel) ??
+                          'Use $qoderOauthLabel instead',
+                    ),
+                  ),
+                ),
               if (_connectorType == 'cloudflare-ai') ...[
                 const SizedBox(height: 8),
                 TextField(
@@ -5435,6 +5632,70 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     AppLocalizations.of(context)?.llmAccountUiUseTheNative ?? '使用本机 ZCode app-server 和 GLM Coding Plan。需要时请先在官方 ZCode 应用中登录；Stroom 不读取或保存 ZCode 登录数据。',
                   ),
                 ),
+              if ((_localCliConnectorIds.contains(_connectorType) ||
+                      (_connectorType == 'qoder' && _authType == 'pat')) &&
+                  !currentRouteUnavailable) ...[
+                const SizedBox(height: 12),
+                _NumberedAccountGuideStep(
+                  number: 1,
+                  title:
+                      AppLocalizations.of(context)
+                          ?.llmAccountUiLocalCliStepPrepare ??
+                      'Prepare the local CLI',
+                  currentAction: _connectorType == 'qoder'
+                      ? qoderPatPreparation
+                      : localCliPreparation,
+                  expectedResult: _connectorType == 'qoder'
+                      ? l10n?.llmAccountUiQoderPatPrepared ?? 'You have a private Qoder token that starts with pt-. '
+                      : l10n?.llmAccountUiLocalCliPrepared ?? 'The local CLI is ready for Stroom to launch on this desktop.',
+                  recovery: _connectorType == 'qoder'
+                      ? l10n?.llmAccountUiQoderPatRecovery ?? 'If the token is rejected, create a new pt- token in Qoder and replace the saved token.'
+                      : localCliRecovery,
+                ),
+                const SizedBox(height: 8),
+                _NumberedAccountGuideStep(
+                  number: 2,
+                  title:
+                      AppLocalizations.of(context)
+                          ?.llmAccountUiLocalCliStepConnect ??
+                      'Connect in Stroom',
+                  currentAction: _connectorType == 'qoder'
+                      ? qoderPatConnectAction
+                      : localCliConnectAction,
+                  expectedResult: _connectorType == 'qoder'
+                      ? l10n?.llmAccountUiQoderPatExpectedReady ??
+                            'The saved token is ready for Qoder requests.'
+                      : l10n?.llmAccountUiLocalCliExpectedReady ?? 'The account is saved and Stroom can start the local CLI.',
+                  recovery: _connectorType == 'qoder'
+                      ? l10n?.llmAccountUiQoderPatRecovery ?? 'If the token is rejected, create a new pt- token in Qoder and replace the saved token.'
+                      : localCliRecovery,
+                  action: _connectorType == 'auggie'
+                      ? OutlinedButton.icon(
+                          onPressed: widget.account != null && !_draftChanged
+                              ? _testAuggieCli
+                              : null,
+                          icon: const Icon(Icons.terminal),
+                          label: Text(
+                            AppLocalizations.of(context)?.llmAccountUiTestThe ??
+                                'Test the local Auggie CLI',
+                          ),
+                        )
+                      : _connectorType == 'codex-app-server'
+                      ? OutlinedButton.icon(
+                          key: const ValueKey('llm_local_cli_check_codex'),
+                          onPressed: widget.account != null && !_draftChanged
+                              ? _testCodexAppServer
+                              : null,
+                          icon: const Icon(Icons.terminal),
+                          label: Text(
+                            AppLocalizations.of(context)
+                                    ?.llmAccountUiCheckLocal ??
+                                'Check the local Codex CLI sign-in',
+                          ),
+                        )
+                      : null,
+                ),
+              ],
               if (_connectorType == 'devin-cli-agentic') ...[
                 TextField(
                   controller: _devinCliExecutable,
@@ -5489,10 +5750,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                             ?.llmAccountUiReauthenticateThe ??
                         '重新认证此账号的独立 CLI 登录配置。',
                   ),
-                  onChanged: (value) => setState(() {
-                    _reconnectCli = value ?? false;
-                    _draftChanged = true;
-                  }),
+                  onChanged: currentRouteUnavailable
+                      ? null
+                      : (value) => setState(() {
+                          _reconnectCli = value ?? false;
+                          _draftChanged = true;
+                        }),
                 ),
               if (authLimitation != null)
                 Padding(
@@ -5566,10 +5829,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 ),
               ],
               if (_connectorType == 'qoder' && _authType == 'pat')
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 8),
                   child: Text(
-                    '输入以 pt- 开头的 Qoder Personal Access Token。通过本机 qodercli 调用；仅支持文本聊天，不支持调用方 tools，响应会缓冲后返回，单次请求最多 45 秒。',
+                    l10n?.llmAccountUiQoderPatDetails ?? 'Enter a Qoder Personal Access Token beginning with pt-. Requests use the local qodercli, support text chat only, and can take up to 45 seconds.',
                   ),
                 ),
               if (_connectorType == 'gitlab-duo' && _authType == 'oauth') ...[
@@ -6146,6 +6409,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   onPressed:
                       widget.account != null &&
                           !_draftChanged &&
+                          !currentRouteUnavailable &&
                           !{
                             'kimi-coding',
                             'devin-cli-agentic',
@@ -6159,34 +6423,6 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   ),
                 ),
               ),
-              if (_connectorType == 'auggie')
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: OutlinedButton.icon(
-                    onPressed: widget.account != null && !_draftChanged
-                        ? _testAuggieCli
-                        : null,
-                    icon: const Icon(Icons.terminal),
-                    label: Text(
-                      AppLocalizations.of(context)?.llmAccountUiTestThe ??
-                          '测试本地 Auggie CLI',
-                    ),
-                  ),
-                ),
-              if (_connectorType == 'codex-app-server')
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: OutlinedButton.icon(
-                    onPressed: widget.account != null && !_draftChanged
-                        ? _testCodexAppServer
-                        : null,
-                    icon: const Icon(Icons.terminal),
-                    label: Text(
-                      AppLocalizations.of(context)?.llmAccountUiCheckLocal ??
-                          '检查本地 Codex CLI 登录状态',
-                    ),
-                  ),
-                ),
               if (widget.account == null || _draftChanged)
                 Align(
                   alignment: Alignment.centerRight,
@@ -8295,6 +8531,17 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
     }).toList();
     final matches = widget.providers.where((provider) {
       final vendor = _connectorVendor(provider.id, provider.displayName);
+      final isDesktopLocalCli = localCliRouteAvailable(
+        isWeb: kIsWeb,
+        platform: Theme.of(context).platform,
+      );
+      final unavailableRouteWarningVisible =
+          (!isDesktopLocalCli &&
+          ((_localCliConnectorIds.contains(provider.id) &&
+                  !(widget.allowUnavailableAuth &&
+                      widget.selectedId == provider.id)) ||
+              (provider.id == 'qoder' &&
+                  provider.supportedAuthTypes.contains('pat'))));
       final visibleAuthTypes = provider.supportedAuthTypes
           .where(
             (type) =>
@@ -8316,7 +8563,12 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
           '${provider.displayName} ${provider.id} $vendor ${_connectorTitle(provider.id, l10n) ?? ''} ${_searchAliases[provider.id] ?? ''} ${visibleAuthTypes.join(' ')} $authLabels'
               .toLowerCase();
       return visibleAuthTypes.isNotEmpty &&
-          (query.isEmpty || haystack.contains(query));
+          (query.isEmpty ||
+              haystack.contains(query) ||
+              (unavailableRouteWarningVisible &&
+                  _localCliUnavailableMessage(l10n)
+                      .toLowerCase()
+                      .contains(query)));
     }).toList();
     final groups = <String, List<({String name, String id, Widget row})>>{};
     void add(String vendor, String name, String id, Widget row) {
@@ -8343,6 +8595,7 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
           allowUnavailableAuth: widget.allowUnavailableAuth,
           onTap: () => select(value),
           onAuthSelected: (auth) => select('$value|$auth'),
+          onAlternative: select,
         ),
       );
     }
@@ -8529,6 +8782,7 @@ class _ConnectorChoiceCard extends StatelessWidget {
   final bool allowUnavailableAuth;
   final VoidCallback onTap;
   final ValueChanged<String>? onAuthSelected;
+  final ValueChanged<String>? onAlternative;
 
   const _ConnectorChoiceCard({
     required this.provider,
@@ -8536,6 +8790,7 @@ class _ConnectorChoiceCard extends StatelessWidget {
     required this.allowUnavailableAuth,
     required this.onTap,
     this.onAuthSelected,
+    this.onAlternative,
   });
 
   @override
@@ -8563,12 +8818,50 @@ class _ConnectorChoiceCard extends StatelessWidget {
               : label;
         })
         .join(' · ');
+    final isDesktopLocalCli = localCliRouteAvailable(
+      isWeb: kIsWeb,
+      platform: Theme.of(context).platform,
+    );
+    final unavailableLocalProvider =
+        _localCliConnectorIds.contains(provider.id) &&
+        !isDesktopLocalCli &&
+        !(allowUnavailableAuth && selected);
+    final unavailableReason = unavailableLocalProvider
+        ? _localCliUnavailableMessage(l10n)
+        : null;
+    final alternative = _localCliAlternative(provider.id);
+    final alternativeLabel = switch (provider.id) {
+      'codex-app-server' =>
+        l10n?.llmChatGptSubscription ?? 'ChatGPT subscription',
+      'zcode-cli' => 'Qwen Cloud Token Plan',
+      'devin-cli-agentic' => 'Devin',
+      'auggie' => l10n?.llmAccountUiCustomOpenAI ?? 'OpenAI-compatible API',
+      'qoder' =>
+        '${provider.displayName} ${_connectorAuthLabel('oauth', l10n: l10n)}',
+      _ => '',
+    };
+    final disabledRouteLabels = visibleAuthTypes
+        .where((type) {
+          final unavailable = _localCliRouteUnavailable(
+            provider.id,
+            type,
+            isWeb: kIsWeb,
+            platform: Theme.of(context).platform,
+          );
+          final retainedCurrentLocalProvider =
+              allowUnavailableAuth &&
+              selected &&
+              _localCliConnectorIds.contains(provider.id);
+          return unavailable && !retainedCurrentLocalProvider;
+        })
+        .map((type) => _authLabel(type, connectorType: provider.id, l10n: l10n))
+        .toList();
     final showAuth =
         provider.id != 'codex-app-server' &&
         (provider.id != 'codex' || allowUnavailableAuth);
     return ListTile(
       key: ValueKey('llm_connector_choice_${provider.id}'),
-      onTap: onTap,
+      onTap: unavailableReason == null ? onTap : null,
       selected: selected,
       selectedTileColor: colors.secondaryContainer,
       selectedColor: colors.onSecondaryContainer,
@@ -8582,7 +8875,56 @@ class _ConnectorChoiceCard extends StatelessWidget {
             provider.displayName,
         maxLines: 1,
       ),
-      subtitle: showAuth ? ConstrainedText(authLabel, maxLines: 2) : null,
+      isThreeLine: unavailableReason != null || disabledRouteLabels.isNotEmpty,
+      subtitle:
+          showAuth ||
+              unavailableReason != null ||
+              disabledRouteLabels.isNotEmpty
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (showAuth) Text(authLabel),
+                if (unavailableReason != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      unavailableReason,
+                      style: TextStyle(color: colors.onSurfaceVariant),
+                    ),
+                  ),
+                if (disabledRouteLabels.isNotEmpty && unavailableReason == null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      '${disabledRouteLabels.join(', ')} · ${_localCliUnavailableMessage(l10n)}',
+                      style: TextStyle(color: colors.onSurfaceVariant),
+                    ),
+                  ),
+                if (alternative != null &&
+                    alternativeLabel.isNotEmpty &&
+                    (unavailableReason != null ||
+                        disabledRouteLabels.isNotEmpty))
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      key: ValueKey('llm_connector_alternative_${provider.id}'),
+                      onPressed: () => onAlternative?.call(alternative),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                      ),
+                      child: Text(
+                        l10n?.llmAccountUiLocalCliAlternative(
+                              alternativeLabel,
+                            ) ??
+                            'Use $alternativeLabel instead',
+                        softWrap: true,
+                      ),
+                    ),
+                  ),
+              ],
+            )
+          : null,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -8599,17 +8941,114 @@ class _ConnectorChoiceCard extends StatelessWidget {
                   PopupMenuItem(
                     value: type,
                     enabled:
+                        !_localCliRouteUnavailable(
+                          provider.id,
+                          type,
+                          isWeb: kIsWeb,
+                          platform: Theme.of(context).platform,
+                        ) &&
                         type != 'relay' &&
                         provider.authTypeLimitations[type] == null,
-                    child: Text(
-                      _authLabel(type, connectorType: provider.id, l10n: l10n),
-                    ),
+                    child:
+                        _localCliRouteUnavailable(
+                          provider.id,
+                          type,
+                          isWeb: kIsWeb,
+                          platform: Theme.of(context).platform,
+                        )
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _authLabel(
+                                  type,
+                                  connectorType: provider.id,
+                                  l10n: l10n,
+                                ),
+                              ),
+                              Text(
+                                _localCliUnavailableMessage(l10n),
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          )
+                        : Text(
+                            _authLabel(
+                              type,
+                              connectorType: provider.id,
+                              l10n: l10n,
+                            ),
+                          ),
                   ),
               ],
               icon: const Icon(Icons.arrow_drop_down),
             ),
         ],
       ),
+    );
+  }
+}
+
+class _NumberedAccountGuideStep extends StatelessWidget {
+  final int number;
+  final String title;
+  final String currentAction;
+  final String expectedResult;
+  final String recovery;
+  final Widget? action;
+
+  const _NumberedAccountGuideStep({
+    required this.number,
+    required this.title,
+    required this.currentAction,
+    required this.expectedResult,
+    required this.recovery,
+    this.action,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    return Row(
+      key: ValueKey('local_cli_guide_step_$number'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CircleAvatar(
+          radius: 14,
+          backgroundColor: theme.colorScheme.primaryContainer,
+          foregroundColor: theme.colorScheme.onPrimaryContainer,
+          child: Text('$number', style: theme.textTheme.labelMedium),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: theme.textTheme.titleSmall),
+              const SizedBox(height: 4),
+              Text(
+                l10n?.llmAccountUiLocalCliCurrentAction(currentAction) ??
+                    'Current action: $currentAction',
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n?.llmAccountUiLocalCliExpected(expectedResult) ??
+                    'Expected: $expectedResult',
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n?.llmAccountUiLocalCliRecovery(recovery) ??
+                    'If it fails: $recovery',
+                style: theme.textTheme.bodySmall,
+              ),
+              if (action != null) ...[const SizedBox(height: 4), action!],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

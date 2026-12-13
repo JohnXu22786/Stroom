@@ -23093,6 +23093,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Search providers and presets'**
   String get llmSearchProvidersAndPresets;
+
+  /// Local CLI onboarding and platform availability guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Requires a local CLI on desktop; not available on web or mobile.'**
+  String get llmAccountUiLocalCliUnavailable;
+
+  /// Local CLI onboarding and platform availability guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {alternative} instead'**
+  String llmAccountUiLocalCliAlternative(String alternative);
+
+  /// Local CLI onboarding and platform availability guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Current action: {action}'**
+  String llmAccountUiLocalCliCurrentAction(String action);
+
+  /// Local CLI onboarding and platform availability guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Expected: {result}'**
+  String llmAccountUiLocalCliExpected(String result);
+
+  /// Local CLI onboarding and platform availability guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'If it fails: {recovery}'**
+  String llmAccountUiLocalCliRecovery(String recovery);
+
+  /// Local CLI onboarding and platform availability guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare the local CLI'**
+  String get llmAccountUiLocalCliStepPrepare;
+
+  /// Local CLI onboarding and platform availability guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect in Stroom'**
+  String get llmAccountUiLocalCliStepConnect;
+
+  /// Local CLI onboarding and platform availability guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'The account is saved and Stroom can start the local CLI.'**
+  String get llmAccountUiLocalCliExpectedReady;
+
+  /// Local CLI onboarding and platform availability guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm the official CLI is installed and signed in, then retry the check or save the account.'**
+  String get llmAccountUiLocalCliRecoverySteps;
+
+  /// Local CLI onboarding and platform availability guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Install and sign in from the official app or terminal.'**
+  String get llmAccountUiLocalCliStepActionPrepare;
+
+  /// Local CLI onboarding and platform availability guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the account; run its check button first when available.'**
+  String get llmAccountUiLocalCliStepActionConnect;
+
+  /// Local CLI onboarding guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'The local CLI is ready for Stroom to launch on this desktop.'**
+  String get llmAccountUiLocalCliPrepared;
+
+  /// Local CLI onboarding guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Install Auggie CLI and sign in with `auggie login`; use Test below after saving the account.'**
+  String get llmAccountUiLocalCliAuggiePreparation;
+
+  /// Local CLI onboarding guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Install the official Devin CLI, enter its full path below, and confirm that you trust the executable.'**
+  String get llmAccountUiLocalCliDevinPreparation;
+
+  /// Devin CLI reconnection guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'New account: save to start its isolated login. Existing account: select Reconnect official Devin CLI, then save.'**
+  String get llmAccountUiLocalCliDevinConnectAction;
+
+  /// Devin CLI reconnection guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the executable path and trust setting below, then save again; for an existing account, enable reconnect first.'**
+  String get llmAccountUiLocalCliDevinRecovery;
+
+  /// Qoder PAT setup steps.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a Qoder Personal Access Token in the official Qoder account settings and copy the token beginning with pt-. Keep it private.'**
+  String get llmAccountUiQoderPatPreparation;
+
+  /// Qoder PAT setup steps.
+  ///
+  /// In en, this message translates to:
+  /// **'You have a private Qoder token that starts with pt-.'**
+  String get llmAccountUiQoderPatPrepared;
+
+  /// Qoder PAT setup steps.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the pt- token in the Qoder PAT field below, then save the account.'**
+  String get llmAccountUiQoderPatConnectAction;
+
+  /// Qoder PAT setup steps.
+  ///
+  /// In en, this message translates to:
+  /// **'The saved token is ready for Qoder requests through the local qodercli.'**
+  String get llmAccountUiQoderPatExpectedReady;
+
+  /// Qoder PAT setup steps.
+  ///
+  /// In en, this message translates to:
+  /// **'If the token is rejected, create a new pt- token in Qoder and replace the saved token.'**
+  String get llmAccountUiQoderPatRecovery;
+
+  /// Qoder PAT capability details.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests use the local qodercli, support text chat only, and can take up to 45 seconds.'**
+  String get llmAccountUiQoderPatDetails;
 }
 
 class _AppLocalizationsDelegate
