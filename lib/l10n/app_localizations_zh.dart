@@ -13198,6 +13198,89 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get llmSearchProvidersAndPresets => '搜索供应商和预设';
+
+  @override
+  String get llmAccountUiLocalCliUnavailable => '需要在桌面系统安装本机 CLI；Web 和移动端不可用。';
+
+  @override
+  String llmAccountUiLocalCliAlternative(String alternative) {
+    return '改用 $alternative';
+  }
+
+  @override
+  String llmAccountUiLocalCliCurrentAction(String action) {
+    return '当前操作：$action';
+  }
+
+  @override
+  String llmAccountUiLocalCliExpected(String result) {
+    return '预期结果：$result';
+  }
+
+  @override
+  String llmAccountUiLocalCliRecovery(String recovery) {
+    return '如果失败：$recovery';
+  }
+
+  @override
+  String get llmAccountUiLocalCliStepPrepare => '准备本机 CLI';
+
+  @override
+  String get llmAccountUiLocalCliStepConnect => '在 Stroom 中连接';
+
+  @override
+  String get llmAccountUiLocalCliExpectedReady => '账号已保存，且 Stroom 能启动本机 CLI。';
+
+  @override
+  String get llmAccountUiLocalCliRecoverySteps => '确认官方 CLI 已安装并登录，再重试检查或保存账号。';
+
+  @override
+  String get llmAccountUiLocalCliStepActionPrepare => '在官方应用或终端安装并登录。';
+
+  @override
+  String get llmAccountUiLocalCliStepActionConnect => '保存账号；如有检查按钮，请先运行检查。';
+
+  @override
+  String get llmAccountUiLocalCliPrepared => '本机 CLI 已就绪，Stroom 可以在此桌面启动它。';
+
+  @override
+  String get llmAccountUiLocalCliAuggiePreparation =>
+      '安装 Auggie CLI 并运行 `auggie login` 登录；保存账号后使用下方的“测试”按钮。';
+
+  @override
+  String get llmAccountUiLocalCliDevinPreparation =>
+      '安装官方 Devin CLI，在下方填写完整路径，并确认信任该可执行文件。';
+
+  @override
+  String get llmAccountUiLocalCliDevinConnectAction =>
+      '新账号：保存以启动独立登录。已有账号：勾选“重新登录官方 Devin CLI”，再保存。';
+
+  @override
+  String get llmAccountUiLocalCliDevinRecovery =>
+      '检查下方可执行文件路径和信任状态，然后重新保存；已有账号需先勾选重新登录。';
+
+  @override
+  String get llmAccountUiQoderPatPreparation =>
+      '在 Qoder 官方账号设置中创建个人访问令牌，并复制以 pt- 开头的令牌。请妥善保管。';
+
+  @override
+  String get llmAccountUiQoderPatPrepared => '已准备好以 pt- 开头的 Qoder 私密令牌。';
+
+  @override
+  String get llmAccountUiQoderPatConnectAction =>
+      '在下方的 Qoder PAT 字段中输入 pt- 令牌，然后保存账号。';
+
+  @override
+  String get llmAccountUiQoderPatExpectedReady =>
+      '保存后，本机 qodercli 即可使用该令牌调用 Qoder。';
+
+  @override
+  String get llmAccountUiQoderPatRecovery =>
+      '如果令牌被拒绝，请在 Qoder 中创建新的 pt- 令牌并替换已保存的令牌。';
+
+  @override
+  String get llmAccountUiQoderPatDetails =>
+      '请求通过本机 qodercli 发送，仅支持文本聊天，单次请求最多可能需要 45 秒。';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -26393,4 +26476,64 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get llmSearchProvidersAndPresets => '搜索供应商和预设';
+
+  @override
+  String get llmAccountUiLocalCliUnavailable => '需要在桌面系统安装本机 CLI；Web 和移动端不可用。';
+
+  @override
+  String llmAccountUiLocalCliAlternative(String alternative) {
+    return '改用 $alternative';
+  }
+
+  @override
+  String llmAccountUiLocalCliCurrentAction(String action) {
+    return '当前操作：$action';
+  }
+
+  @override
+  String llmAccountUiLocalCliExpected(String result) {
+    return '预期结果：$result';
+  }
+
+  @override
+  String llmAccountUiLocalCliRecovery(String recovery) {
+    return '如果失败：$recovery';
+  }
+
+  @override
+  String get llmAccountUiLocalCliStepPrepare => '准备本机 CLI';
+
+  @override
+  String get llmAccountUiLocalCliStepConnect => '在 Stroom 中连接';
+
+  @override
+  String get llmAccountUiLocalCliExpectedReady => '账号已保存，且 Stroom 能启动本机 CLI。';
+
+  @override
+  String get llmAccountUiLocalCliRecoverySteps => '确认官方 CLI 已安装并登录，再重试检查或保存账号。';
+
+  @override
+  String get llmAccountUiLocalCliStepActionPrepare => '在官方应用或终端安装并登录。';
+
+  @override
+  String get llmAccountUiLocalCliStepActionConnect => '保存账号；如有检查按钮，请先运行检查。';
+
+  @override
+  String get llmAccountUiLocalCliPrepared => '本机 CLI 已就绪，Stroom 可以在此桌面启动它。';
+
+  @override
+  String get llmAccountUiLocalCliAuggiePreparation =>
+      '安装 Auggie CLI 并运行 `auggie login` 登录；保存账号后使用下方的“测试”按钮。';
+
+  @override
+  String get llmAccountUiLocalCliDevinPreparation =>
+      '安装官方 Devin CLI，在下方填写完整路径，并确认信任该可执行文件。';
+
+  @override
+  String get llmAccountUiLocalCliDevinConnectAction =>
+      '新账号：保存以启动独立登录。已有账号：勾选“重新登录官方 Devin CLI”，再保存。';
+
+  @override
+  String get llmAccountUiLocalCliDevinRecovery =>
+      '检查下方可执行文件路径和信任状态，然后重新保存；已有账号需先勾选重新登录。';
 }
