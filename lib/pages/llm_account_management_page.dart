@@ -619,9 +619,32 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
                           'Connect $provider'),
                       content: _boundedAuthorizationDialogContent(
                         dialogContext,
-                        Text(AppLocalizations.of(dialogContext)
-                                ?.llmOAuthGuideInAppSteps ??
-                            '1. Open the authorization page in Stroom.\n2. Sign in and approve access on this device. Keep Stroom open.\n3. Stroom checks the callback and saves the account automatically.'),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _AccountGuideStep(
+                              number: 1,
+                              title: AppLocalizations.of(dialogContext)
+                                      ?.llmOAuthGuideStepOne ??
+                                  'Open the authorization page in Stroom.',
+                              body: '',
+                            ),
+                            _AccountGuideStep(
+                              number: 2,
+                              title: AppLocalizations.of(dialogContext)
+                                      ?.llmOAuthGuideStepTwo ??
+                                  'Sign in and approve access on this device. Keep Stroom open.',
+                              body: '',
+                            ),
+                            _AccountGuideStep(
+                              number: 3,
+                              title: AppLocalizations.of(dialogContext)
+                                      ?.llmOAuthGuideStepThree ??
+                                  'Stroom checks the callback and saves the account automatically.',
+                              body: '',
+                            ),
+                          ],
+                        ),
                       ),
                       actions: [
                         TextButton(
@@ -2277,15 +2300,18 @@ class _ExternalOAuthGuideDialogState extends State<_ExternalOAuthGuideDialog>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(l10n?.llmOAuthGuideStepOne ??
-                '1. Open the authorization page.'),
-            const SizedBox(height: 8),
-            FilledButton.icon(
-              onPressed: _opening ? null : _openAuthorization,
-              icon: const Icon(Icons.open_in_browser),
-              label: Text(_waiting
-                  ? (l10n?.llmOAuthGuideOpenAgain ?? 'Open again')
-                  : (l10n?.llmOAuthGuideOpenAction ?? 'Open authorization')),
+            _AccountGuideStep(
+              number: 1,
+              title: l10n?.llmOAuthGuideStepOne ??
+                  'Open the authorization page.',
+              body: '',
+              action: FilledButton.icon(
+                onPressed: _opening ? null : _openAuthorization,
+                icon: const Icon(Icons.open_in_browser),
+                label: Text(_waiting
+                    ? (l10n?.llmOAuthGuideOpenAgain ?? 'Open again')
+                    : (l10n?.llmOAuthGuideOpenAction ?? 'Open authorization')),
+              ),
             ),
             if (_openFailed) ...[
               const SizedBox(height: 8),
@@ -2296,11 +2322,18 @@ class _ExternalOAuthGuideDialogState extends State<_ExternalOAuthGuideDialog>
               ),
             ],
             const SizedBox(height: 12),
-            Text(l10n?.llmOAuthGuideStepTwo ??
-                '2. Sign in and approve access on this same device. Keep Stroom open.'),
-            const SizedBox(height: 8),
-            Text(l10n?.llmOAuthGuideStepThree ??
-                '3. Stroom waits for and validates the callback, then saves the account automatically.'),
+            _AccountGuideStep(
+              number: 2,
+              title: l10n?.llmOAuthGuideStepTwo ??
+                  'Sign in and approve access on this same device. Keep Stroom open.',
+              body: '',
+            ),
+            _AccountGuideStep(
+              number: 3,
+              title: l10n?.llmOAuthGuideStepThree ??
+                  'Stroom waits for and validates the callback, then saves the account automatically.',
+              body: '',
+            ),
             if (_waiting) ...[
               const SizedBox(height: 12),
               Row(children: [
@@ -2447,6 +2480,70 @@ class _DeviceAuthorizationDialogState
   String? _openError;
   Route<dynamic>? _dialogRoute;
   Route<bool>? _verificationBrowserRoute;
+
+  Widget _browserButton({
+    required String actionLabel,
+    required String buttonLabel,
+    required Key key,
+    required VoidCallback? onPressed,
+    required IconData icon,
+    required bool filled,
+  }) {
+    final label = Text(buttonLabel, semanticsLabel: actionLabel);
+    final button = filled
+        ? FilledButton.icon(
+            key: key,
+            onPressed: onPressed,
+            icon: Icon(icon),
+            label: label,
+          )
+        : OutlinedButton.icon(
+            key: key,
+            onPressed: onPressed,
+            icon: Icon(icon),
+            label: label,
+          );
+    return Tooltip(message: actionLabel, child: button);
+  }
+
+  Widget _deviceAuthorizationBrowserButtons(
+    AppLocalizations? l10n, {
+    required bool approvalReceived,
+    required bool supportsInAppBrowser,
+  }) {
+    final enabled = !approvalReceived && !_failed && !_expired && !_retrying;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        if (supportsInAppBrowser)
+          _browserButton(
+            key: const ValueKey('device_authorization_open_in_app'),
+            onPressed: enabled ? _openInApp : null,
+            icon: Icons.web,
+            filled: true,
+            actionLabel: l10n?.llmDeviceAuthorizationOpenInApp(
+                  widget.providerName,
+                ) ??
+                'Open ${widget.providerName} in Stroom',
+            buttonLabel: l10n?.llmDeviceAuthorizationInAppShort ?? 'In Stroom',
+          ),
+        _browserButton(
+          key: const ValueKey('device_authorization_open_system'),
+          onPressed: enabled ? _openSystem : null,
+          icon: Icons.open_in_browser,
+          filled: !supportsInAppBrowser,
+          actionLabel: l10n?.llmDeviceAuthorizationOpenSystem(
+                widget.providerName,
+              ) ??
+              'Open ${widget.providerName} in system browser',
+          buttonLabel:
+              l10n?.llmDeviceAuthorizationSystemBrowserShort ??
+              'System browser',
+        ),
+      ],
+    );
+  }
 
   @override
   void initState() {
@@ -2697,7 +2794,7 @@ class _DeviceAuthorizationDialogState
         ? (l10n?.llmDeviceAuthorizationFinishing(widget.providerName) ??
               'Approval received. Finishing ${widget.providerName} setup…')
         : (l10n?.llmDeviceAuthorizationWaiting(widget.providerName) ??
-              'Waiting for ${widget.providerName} approval… Stroom checks automatically.');
+              'Waiting for ${widget.providerName}…');
     final supportsInAppBrowser =
         kIsWeb || Theme.of(context).platform != TargetPlatform.linux;
     final guidance = completeAvailable
@@ -2723,7 +2820,6 @@ class _DeviceAuthorizationDialogState
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(guidance),
               const SizedBox(height: 12),
               Container(
                 width: double.infinity,
@@ -2819,56 +2915,30 @@ class _DeviceAuthorizationDialogState
                   l10n?.llmDeviceAuthorizationExpiryUnavailable ?? 'The provider does not publish a code expiry. Keep this dialog open; cancel and start again if approval stops responding.',
                 ),
               const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (supportsInAppBrowser)
-                    FilledButton.icon(
-                      key: const ValueKey('device_authorization_open_in_app'),
-                      onPressed:
-                          approvalReceived || _failed || _expired || _retrying
-                          ? null
-                          : _openInApp,
-                      icon: const Icon(Icons.web),
-                      label: Text(
-                        l10n?.llmDeviceAuthorizationOpenInApp(
-                              widget.providerName,
-                            ) ??
-                            'Open ${widget.providerName} in Stroom',
-                      ),
-                    ),
-                  if (supportsInAppBrowser)
-                    OutlinedButton.icon(
-                      key: const ValueKey('device_authorization_open_system'),
-                      onPressed:
-                          approvalReceived || _failed || _expired || _retrying
-                          ? null
-                          : _openSystem,
-                      icon: const Icon(Icons.open_in_browser),
-                      label: Text(
-                        l10n?.llmDeviceAuthorizationOpenSystem(
-                              widget.providerName,
-                            ) ??
-                            'Open ${widget.providerName} in system browser',
-                      ),
-                    ),
-                  if (!supportsInAppBrowser)
-                    FilledButton.icon(
-                      key: const ValueKey('device_authorization_open_system'),
-                      onPressed:
-                          approvalReceived || _failed || _expired || _retrying
-                          ? null
-                          : _openSystem,
-                      icon: const Icon(Icons.open_in_browser),
-                      label: Text(
-                        l10n?.llmDeviceAuthorizationOpenSystem(
-                              widget.providerName,
-                            ) ??
-                            'Open ${widget.providerName} in system browser',
-                      ),
-                    ),
-                ],
+              _AccountGuideStep(
+                number: 1,
+                title: guidance,
+                body: '',
+                action: _deviceAuthorizationBrowserButtons(
+                  l10n,
+                  approvalReceived: approvalReceived,
+                  supportsInAppBrowser: supportsInAppBrowser,
+                ),
+              ),
+              const SizedBox(height: 8),
+              _AccountGuideStep(
+                number: 2,
+                title: l10n?.llmDeviceAuthorizationApproveStep(
+                      widget.providerName,
+                    ) ??
+                    'Sign in to ${widget.providerName} and approve access${completeAvailable ? '' : ', entering the code if asked'}.',
+                body: '',
+              ),
+              _AccountGuideStep(
+                number: 3,
+                title: l10n?.llmDeviceAuthorizationFinishStep ??
+                    'Stroom checks for approval and saves the account automatically.',
+                body: '',
               ),
               if (_openError != null) ...[
                 const SizedBox(height: 8),
@@ -6201,7 +6271,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 const SizedBox(height: 8),
                 _AccountGuideStep(
                   number: 1,
-                  title: l10n?.llmAccountGuidePrepare ?? '1. Prepare',
+                  title: l10n?.llmAccountGuidePrepare ?? 'Prepare',
                   body: _connectorType == 'ollama' && _authType == 'none'
                       ? l10n?.llmAccountGuideOllamaLocal ??
                             'For same-device Ollama use http://localhost:11434. On a phone, localhost means the phone; use the reachable host address and allow LAN access.'
@@ -6988,7 +7058,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 const SizedBox(height: 4),
                 _AccountGuideStep(
                   number: 2,
-                  title: l10n?.llmAccountGuideConnect ?? '2. Enter and save',
+                  title: l10n?.llmAccountGuideConnect ?? 'Enter and save',
                   body: l10n?.llmAccountGuideFillAndSave ??
                       'Fill the required fields above and save. Secrets are kept in platform secure storage. Changing authentication method clears the unsaved credential draft.',
                 ),
@@ -7186,7 +7256,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   !currentRouteUnavailable)
                 _AccountGuideStep(
                 number: 3,
-                title: l10n?.llmAccountGuideVerify ?? '3. Verify models',
+                title: l10n?.llmAccountGuideVerify ?? 'Verify models',
                 body: modelsReadOnly
                     ? l10n?.llmAccountGuideCatalogManaged ??
                           'Save first and refresh the model catalog when enabled. If refresh is disabled, this connector supplies the models shown and they cannot be edited manually.'
@@ -9843,7 +9913,7 @@ class _AccountGuideStep extends StatelessWidget {
             children: [
               Text(title, style: theme.textTheme.titleSmall),
               const SizedBox(height: 2),
-              Text(body),
+              if (body.isNotEmpty) Text(body),
               if (action != null) ...[
                 const SizedBox(height: 4),
                 action!,

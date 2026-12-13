@@ -13613,15 +13613,15 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get llmOAuthGuideStepOne => '1. Open the authorization page.';
+  String get llmOAuthGuideStepOne => 'Open the authorization page.';
 
   @override
   String get llmOAuthGuideStepTwo =>
-      '2. Sign in and approve access on this same device. Keep Stroom open.';
+      'Sign in and approve access on this same device. Keep Stroom open.';
 
   @override
   String get llmOAuthGuideStepThree =>
-      '3. Stroom waits for and validates the callback, then saves the account automatically.';
+      'Stroom waits for and validates the callback, then saves the account automatically.';
 
   @override
   String get llmOAuthGuideWaiting => 'Waiting for authorization…';
@@ -13646,7 +13646,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get llmOAuthGuideInAppSteps =>
-      '1. Open the authorization page in Stroom.\n2. Sign in and approve access on this device. Keep Stroom open.\n3. Stroom checks the callback and saves the account automatically.';
+      'Open the authorization page in Stroom.\nSign in and approve access on this device. Keep Stroom open.\nStroom checks the callback and saves the account automatically.';
 
   @override
   String get llmOAuthGuideOpenInApp => 'Open in Stroom';
@@ -14392,7 +14392,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String llmDeviceAuthorizationWaiting(String provider) {
-    return 'Waiting for $provider approval… Stroom checks automatically.';
+    return 'Waiting for $provider…';
   }
 
   @override
@@ -14417,6 +14417,21 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get llmDeviceAuthorizationInAppShort => 'In Stroom';
+
+  @override
+  String get llmDeviceAuthorizationSystemBrowserShort => 'System browser';
+
+  @override
+  String llmDeviceAuthorizationApproveStep(String provider) {
+    return 'Sign in to $provider and approve access; enter the code if asked.';
+  }
+
+  @override
+  String get llmDeviceAuthorizationFinishStep =>
+      'Stroom checks for approval and saves the account automatically.';
+
+  @override
   String llmDeviceAuthorizationFinishing(String provider) {
     return 'Approval received. Finishing $provider setup…';
   }
@@ -14427,13 +14442,13 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get llmAccountGuidePrepare => '1. Prepare';
+  String get llmAccountGuidePrepare => 'Prepare';
 
   @override
-  String get llmAccountGuideConnect => '2. Enter and save';
+  String get llmAccountGuideConnect => 'Enter and save';
 
   @override
-  String get llmAccountGuideVerify => '3. Verify models';
+  String get llmAccountGuideVerify => 'Verify models';
 
   @override
   String get llmAccountGuideAnonymous =>
