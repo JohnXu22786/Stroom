@@ -18,6 +18,7 @@ import 'package:stroom/services/conversation_repository.dart';
 import 'package:stroom/services/conversation_repository_indexed_db.dart';
 import 'package:stroom/services/conversation_repository_memory.dart';
 import 'package:stroom/utils/web_file_store.dart';
+import '../fixtures/legacy_upgrade_fixtures.dart';
 
 class _TestPathProvider extends PathProviderPlatform {
   _TestPathProvider(this.root);
@@ -232,6 +233,19 @@ class _MarkerCheckingMemoryRepository extends MemoryConversationRepository {
     final preferences = await SharedPreferences.getInstance();
     markerPresentBeforeImport =
         preferences.getString(ConversationMigrationService.stateKey) != null;
+    await super.importConversation(conversation);
+  }
+}
+
+class _FailingConversationImportRepository extends MemoryConversationRepository {
+  String? failConversationId;
+
+  @override
+  Future<void> importConversation(StroomConversation conversation) async {
+    if (conversation.id == failConversationId) {
+      failConversationId = null;
+      throw StateError('simulated conversation write failure');
+    }
     await super.importConversation(conversation);
   }
 }
@@ -1058,6 +1072,212 @@ void main() {
 
   group('ConversationMigrationService', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    test(
+      'imports a v0.5.6 upgrade fixture with stable paging and readable media',
+      () async {
+        final previousPathProvider = PathProviderPlatform.instance;
+        final directory = Directory.systemTemp.createTempSync(
+          'legacy_conversation_upgrade_',
+        );
+        PathProviderPlatform.instance = _TestPathProvider(directory.path);
+        addTearDown(() {
+          PathProviderPlatform.instance = previousPathProvider;
+          directory.deleteSync(recursive: true);
+        });
+
+        final fixture = LegacyUpgradeFixtures.preferences('v0.5.6');
+        final conversations =
+            jsonDecode(fixture['conversations']! as String) as List;
+        final conversation = Map<String, dynamic>.from(
+          conversations.single as Map,
+        );
+        final fixtureMessage = Map<String, dynamic>.from(
+          (conversation['messages'] as List).single as Map,
+        );
+        conversation['messages'] = [
+          for (var index = 0; index < 45; index++)
+            {
+              ...fixtureMessage,
+              'id': 'fixture-message-$index',
+              if (index > 0) 'attachments': <Object>[],
+            },
+        ];
+        conversation['isTemporary'] = true;
+        conversation['temporaryExpiresAt'] = DateTime.now()
+            .add(const Duration(hours: 24))
+            .toIso8601String();
+        conversation.remove('temporaryExpiryVersion');
+        fixture['conversations'] = jsonEncode([conversation]);
+        SharedPreferences.setMockInitialValues(fixture);
+
+        final mediaFile = File(
+          '${directory.path}/attachments/${LegacyUpgradeFixtures.attachmentPath.split('/').last}',
+        );
+        await mediaFile.parent.create(recursive: true);
+        await mediaFile.writeAsBytes(LegacyUpgradeFixtures.attachmentBytes);
+
+        final preferences = await SharedPreferences.getInstance();
+        final repository = MemoryConversationRepository();
+        final migration = ConversationMigrationService(
+          repository,
+          batchSize: 1,
+          beforeBatchCommit: (batchIndex) async {
+            if (batchIndex == 0) throw StateError('simulated interruption');
+          },
+        );
+
+        await expectLater(migration.migrate(preferences), throwsStateError);
+        expect(await repository.countConversations(), 0);
+        migration.beforeBatchCommit = null;
+        final result = await migration.migrate(preferences);
+
+        expect(result.verified, isTrue);
+        expect(result.conversationCount, 1);
+        expect(result.messageCount, 45);
+        final summaries = await repository.listSummaries();
+        expect(
+          summaries.map((summary) => summary.id),
+          ['fixture-conversation'],
+        );
+        final migrated =
+            await repository.getConversation('fixture-conversation');
+        final restoredConversation = ConversationRecordAdapter.toLegacyMap(
+          migrated!,
+          const [],
+        );
+        expect(restoredConversation['isTemporary'], isTrue);
+        expect(
+          restoredConversation['temporaryExpiresAt'],
+          conversation['temporaryExpiresAt'],
+        );
+        final firstPage = await repository.getMessages(
+          'fixture-conversation',
+          limit: 20,
+        );
+        final secondPage = await repository.getMessages(
+          'fixture-conversation',
+          offset: 20,
+          limit: 20,
+        );
+        final lastPage = await repository.getMessages(
+          'fixture-conversation',
+          offset: 40,
+          limit: 20,
+        );
+        expect(firstPage.map((message) => message.id), [
+          for (var index = 0; index < 20; index++) 'fixture-message-$index',
+        ]);
+        expect(secondPage.map((message) => message.id), [
+          for (var index = 20; index < 40; index++) 'fixture-message-$index',
+        ]);
+        expect(lastPage.map((message) => message.id), [
+          for (var index = 40; index < 45; index++) 'fixture-message-$index',
+        ]);
+        final firstLegacyMessage = ConversationRecordAdapter.messageToLegacyMap(
+          firstPage.first,
+        );
+        final firstAttachment =
+            (firstLegacyMessage['attachments'] as List).single as Map;
+        expect(firstAttachment['id'], 'fixture-attachment');
+        expect(
+          firstAttachment['storagePath'],
+          LegacyUpgradeFixtures.attachmentPath,
+        );
+        expect(
+          await AttachmentStorage.readFile(
+            firstAttachment['storagePath'] as String,
+          ),
+          LegacyUpgradeFixtures.attachmentBytes,
+        );
+        final attachmentManifest = jsonDecode(
+          preferences.getString(
+            ConversationMigrationService.attachmentManifestBackupKey,
+          )!,
+        ) as List;
+        final manifestAttachment = attachmentManifest.single as Map;
+        expect(manifestAttachment['id'], 'fixture-attachment');
+        expect(
+          manifestAttachment['storagePath'],
+          LegacyUpgradeFixtures.attachmentPath,
+        );
+
+        final retry = await migration.migrate(preferences);
+        expect(retry.verified, isTrue);
+        expect(await repository.countMessages(), 45);
+        await repository.close();
+      },
+    );
+
+    test(
+      'retries a failed repository write after the completed batch',
+      () async {
+        final preferences = await SharedPreferences.getInstance();
+        final raw =
+            '[${_legacyConversation('write-first', ['m1'])},'
+            '${_legacyConversation('write-second', ['m2'])}]';
+        await preferences.setString('conversations', raw);
+        final repository = _FailingConversationImportRepository()
+          ..failConversationId = 'write-second';
+        final migration = ConversationMigrationService(
+          repository,
+          batchSize: 1,
+        );
+
+        await expectLater(migration.migrate(preferences), throwsStateError);
+        expect(await repository.countConversations(), 1);
+        expect(await repository.migrationSourceHash(), isNull);
+        expect(preferences.getString('conversations'), raw);
+
+        final result = await migration.migrate(preferences);
+        expect(result.verified, isTrue);
+        expect(await repository.countConversations(), 2);
+        expect(await repository.countMessages(), 2);
+        expect(
+          (await repository.listSummaries()).map((summary) => summary.id),
+          ['write-first', 'write-second'],
+        );
+        expect(preferences.getString('conversations'), raw);
+        await repository.close();
+      },
+    );
+
+    test(
+      'retains a malformed legacy row for correction and retry',
+      () async {
+        final preferences = await SharedPreferences.getInstance();
+        final raw =
+            '[${_legacyConversation('valid-before-corruption', ['m1'])},'
+            '{"title":"missing stable ID","messages":[]}]';
+        await preferences.setString('conversations', raw);
+        final repository = MemoryConversationRepository();
+        final migration = ConversationMigrationService(repository);
+
+        await expectLater(
+          migration.migrate(preferences),
+          throwsFormatException,
+        );
+        expect(await repository.countConversations(), 0);
+        expect(await repository.migrationSourceHash(), isNull);
+        expect(preferences.getString('conversations'), raw);
+        expect(
+          preferences.getString(ConversationMigrationService.backupKey),
+          raw,
+        );
+
+        final corrected =
+            '[${_legacyConversation('valid-before-corruption', ['m1'])}]';
+        await preferences.setString('conversations', corrected);
+        final result = await migration.migrate(preferences);
+        expect(result.verified, isTrue);
+        expect(await repository.countConversations(), 1);
+        expect(
+          (await repository.getMessages('valid-before-corruption')).single.id,
+          'm1',
+        );
+        await repository.close();
+      },
+    );
 
     test(
       'serializes concurrent migration before later source checks',
