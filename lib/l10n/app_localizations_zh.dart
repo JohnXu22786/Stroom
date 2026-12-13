@@ -12694,15 +12694,15 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get llmOAuthGuideStepOne => '1. Open the authorization page.';
+  String get llmOAuthGuideStepOne => 'Open the authorization page.';
 
   @override
   String get llmOAuthGuideStepTwo =>
-      '2. Sign in and approve access on this same device. Keep Stroom open.';
+      'Sign in and approve access on this same device. Keep Stroom open.';
 
   @override
   String get llmOAuthGuideStepThree =>
-      '3. Stroom waits for and validates the callback, then saves the account automatically.';
+      'Stroom waits for and validates the callback, then saves the account automatically.';
 
   @override
   String get llmOAuthGuideWaiting => 'Waiting for authorization…';
@@ -12727,7 +12727,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get llmOAuthGuideInAppSteps =>
-      '1. Open the authorization page in Stroom.\n2. Sign in and approve access on this device. Keep Stroom open.\n3. Stroom checks the callback and saves the account automatically.';
+      'Open the authorization page in Stroom.\nSign in and approve access on this device. Keep Stroom open.\nStroom checks the callback and saves the account automatically.';
 
   @override
   String get llmOAuthGuideOpenInApp => 'Open in Stroom';
@@ -13393,7 +13393,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String llmDeviceAuthorizationWaiting(String provider) {
-    return 'Waiting for $provider approval… Stroom checks automatically.';
+    return 'Waiting for $provider…';
   }
 
   @override
@@ -13418,6 +13418,21 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get llmDeviceAuthorizationInAppShort => 'In Stroom';
+
+  @override
+  String get llmDeviceAuthorizationSystemBrowserShort => 'System browser';
+
+  @override
+  String llmDeviceAuthorizationApproveStep(String provider) {
+    return 'Sign in to $provider and approve access; enter the code if asked.';
+  }
+
+  @override
+  String get llmDeviceAuthorizationFinishStep =>
+      'Stroom checks for approval and saves the account automatically.';
+
+  @override
   String llmDeviceAuthorizationFinishing(String provider) {
     return 'Approval received. Finishing $provider setup…';
   }
@@ -13428,13 +13443,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get llmAccountGuidePrepare => '1. 准备凭据';
+  String get llmAccountGuidePrepare => '准备凭据';
 
   @override
-  String get llmAccountGuideConnect => '2. 填写并保存';
+  String get llmAccountGuideConnect => '填写并保存';
 
   @override
-  String get llmAccountGuideVerify => '3. 验证模型';
+  String get llmAccountGuideVerify => '验证模型';
 
   @override
   String get llmAccountGuideAnonymous => '此模式无需凭据；仅可使用已确认的免费模型。';
@@ -26209,13 +26224,13 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   }
 
   @override
-  String get llmOAuthGuideStepOne => '1. 打开授权页面。';
+  String get llmOAuthGuideStepOne => '打开授权页面。';
 
   @override
-  String get llmOAuthGuideStepTwo => '2. 在同一设备上登录并同意授权。请保持 Stroom 打开。';
+  String get llmOAuthGuideStepTwo => '在同一设备上登录并同意授权。请保持 Stroom 打开。';
 
   @override
-  String get llmOAuthGuideStepThree => '3. Stroom 会等待并验证回调，然后自动保存账号。';
+  String get llmOAuthGuideStepThree => 'Stroom 会等待并验证回调，然后自动保存账号。';
 
   @override
   String get llmOAuthGuideWaiting => '正在等待授权…';
@@ -26238,7 +26253,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get llmOAuthGuideInAppSteps =>
-      '1. 在 Stroom 内打开授权页面。\n2. 在此设备上登录并同意授权。请保持 Stroom 打开。\n3. Stroom 会检查回调并自动保存账号。';
+      '在 Stroom 内打开授权页面。\n在此设备上登录并同意授权。请保持 Stroom 打开。\nStroom 会检查回调并自动保存账号。';
 
   @override
   String get llmOAuthGuideOpenInApp => '在 Stroom 中打开';
@@ -26879,7 +26894,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String llmDeviceAuthorizationWaiting(String provider) {
-    return '正在等待 $provider 确认… Stroom 会自动检查。';
+    return '正在等待 $provider…';
   }
 
   @override
@@ -26901,6 +26916,20 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String llmDeviceAuthorizationOpenSystem(String provider) {
     return '在系统浏览器中打开 $provider';
   }
+
+  @override
+  String get llmDeviceAuthorizationInAppShort => '应用内';
+
+  @override
+  String get llmDeviceAuthorizationSystemBrowserShort => '系统浏览器';
+
+  @override
+  String llmDeviceAuthorizationApproveStep(String provider) {
+    return '登录 $provider 并同意授权；如有提示，请输入代码。';
+  }
+
+  @override
+  String get llmDeviceAuthorizationFinishStep => 'Stroom 会自动检查授权并保存账号。';
 
   @override
   String llmDeviceAuthorizationFinishing(String provider) {

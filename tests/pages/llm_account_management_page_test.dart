@@ -5419,9 +5419,9 @@ void main() {
           .onChanged!('oauth');
       await tester.pumpAndSettle();
       expect(find.text('准备本机 CLI'), findsNothing);
-      expect(find.text('1. 准备凭据'), findsOneWidget);
-      expect(find.text('2. 填写并保存'), findsOneWidget);
-      expect(find.text('3. 验证模型'), findsOneWidget);
+      expect(find.text('准备凭据'), findsOneWidget);
+      expect(find.text('填写并保存'), findsOneWidget);
+      expect(find.text('验证模型'), findsOneWidget);
       expect(find.text('QODER_OAUTH_AUTHORIZE_URL'), findsOneWidget);
       expect(find.text('QODER_OAUTH_TOKEN_URL'), findsOneWidget);
       expect(find.text('QODER_OAUTH_USER_INFO_URL'), findsOneWidget);
@@ -5446,7 +5446,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('准备本机 CLI'), findsOneWidget);
       expect(find.text('在 Stroom 中连接'), findsOneWidget);
-      expect(find.text('2. 填写并保存'), findsNothing);
+      expect(find.text('填写并保存'), findsNothing);
       expect(find.text('Qoder Personal Access Token'), findsOneWidget);
       expect(find.textContaining('45 秒'), findsOneWidget);
     },
@@ -6615,7 +6615,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await showDevinExternalGuide(tester, service, authorization);
     expect(find.text('Connect Devin'), findsOneWidget);
-    expect(find.text('1. Open the authorization page.'), findsOneWidget);
+    expect(find.text('Open the authorization page.'), findsOneWidget);
     expect(find.textContaining('same device'), findsOneWidget);
     expect(find.textContaining('validates the callback'), findsOneWidget);
     expect(find.text('Open authorization'), findsOneWidget);
@@ -6956,14 +6956,31 @@ void main() {
     expect(oauthAuthorization.kiloDeviceAuthorizationAccounts, hasLength(1));
     expect(find.text('KILO-1234'), findsOneWidget);
     expect(find.text('https://app.kilo.ai/device-auth'), findsNothing);
-    expect(find.text('Open Kilo Code in Stroom'), findsOneWidget);
-    expect(find.text('Open Kilo Code in system browser'), findsOneWidget);
+    expect(find.text('In Stroom'), findsOneWidget);
+    expect(find.text('System browser'), findsOneWidget);
+    final inAppFinder = find.byKey(
+      const ValueKey('device_authorization_open_in_app'),
+    );
+    final inAppButton = tester.widget<FilledButton>(inAppFinder);
+    expect(inAppButton.onPressed, isNotNull);
+    final inAppText = tester.widget<Text>(find.text('In Stroom'));
+    expect(inAppText.semanticsLabel, 'Open Kilo Code in Stroom');
+    expect(find.byTooltip('Open Kilo Code in Stroom'), findsOneWidget);
+    final systemText = tester.widget<Text>(find.text('System browser'));
+    expect(systemText.semanticsLabel, 'Open Kilo Code in system browser');
+    expect(find.byTooltip('Open Kilo Code in system browser'), findsOneWidget);
+    final systemButton = tester.widget<OutlinedButton>(
+      find.byKey(const ValueKey('device_authorization_open_system')),
+    );
+    expect(systemButton.onPressed, isNotNull);
     expect(
       find.textContaining('does not publish a code expiry'),
       findsOneWidget,
     );
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(find.byTooltip('Copy code'), findsOneWidget);
+    await tester.ensureVisible(find.byTooltip('Copy code'));
+    await tester.pump();
     await tester.tap(find.byTooltip('Copy code'));
     await tester.pump();
     expect(find.text('Verification code copied.'), findsOneWidget);
@@ -7060,7 +7077,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    await tester.tap(find.text('Open Kilo Code in system browser'));
+    await tester.tap(find.text('System browser'));
     await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.text('Get a new code'));
     await tester.pump();
@@ -7161,6 +7178,15 @@ void main() {
     final authorization = oauthAuthorization.deviceAuthorization!;
     authorization.markApprovalReceived();
     await tester.pump(const Duration(seconds: 3));
+
+    final disabledBrowserButton = tester.widget<OutlinedButton>(
+      find.byKey(const ValueKey('device_authorization_open_system')),
+    );
+    expect(disabledBrowserButton.onPressed, isNull);
+    expect(
+      find.byTooltip('Open xAI API in system browser'),
+      findsOneWidget,
+    );
 
     expect(find.textContaining('expired'), findsNothing);
     expect(
@@ -7532,7 +7558,7 @@ void main() {
           connectorId,
         );
         expect(find.text('GITHUB-1234'), findsOneWidget);
-        expect(find.textContaining('GitHub Copilot in Stroom'), findsOneWidget);
+        expect(find.text('In Stroom'), findsOneWidget);
       } else if ({
         'codebuddy-cn',
         'codebuddy-intl',
@@ -7546,7 +7572,7 @@ void main() {
           connectorId,
         );
         expect(find.text('TENCENT-1234'), findsOneWidget);
-        expect(find.textContaining(' in Stroom'), findsOneWidget);
+        expect(find.text('In Stroom'), findsOneWidget);
       } else {
         expect(
           oauthAuthorization.xaiDeviceAuthorizationAccounts.last.connectorType,
@@ -7695,9 +7721,9 @@ void main() {
       find.text('旧版 AI Studio 网页会话连接已停用。请选择 API Key 或受支持的 OAuth 并重新授权。'),
       findsOneWidget,
     );
-    expect(find.text('1. Prepare'), findsNothing);
-    expect(find.text('2. Enter and save'), findsNothing);
-    expect(find.text('3. Verify models'), findsNothing);
+    expect(find.text('Prepare'), findsNothing);
+    expect(find.text('Enter and save'), findsNothing);
+    expect(find.text('Verify models'), findsNothing);
     await tester.tap(authenticationField());
     await tester.pumpAndSettle();
     expect(find.text('API Key').last, findsOneWidget);
@@ -7705,9 +7731,9 @@ void main() {
     expect(find.text('旧版 AI Studio relay（已停用）').last, findsOneWidget);
     await tester.tap(find.text('API Key').last);
     await tester.pumpAndSettle();
-    expect(find.text('1. Prepare'), findsOneWidget);
-    expect(find.text('2. Enter and save'), findsOneWidget);
-    expect(find.text('3. Verify models'), findsOneWidget);
+    expect(find.text('Prepare'), findsOneWidget);
+    expect(find.text('Enter and save'), findsOneWidget);
+    expect(find.text('Verify models'), findsOneWidget);
   });
 
   testWidgets('failed account deletion does not run legacy config cleanup', (

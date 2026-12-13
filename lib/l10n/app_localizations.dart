@@ -22161,19 +22161,19 @@ abstract class AppLocalizations {
   /// No description provided for @llmOAuthGuideStepOne.
   ///
   /// In en, this message translates to:
-  /// **'1. Open the authorization page.'**
+  /// **'Open the authorization page.'**
   String get llmOAuthGuideStepOne;
 
   /// No description provided for @llmOAuthGuideStepTwo.
   ///
   /// In en, this message translates to:
-  /// **'2. Sign in and approve access on this same device. Keep Stroom open.'**
+  /// **'Sign in and approve access on this same device. Keep Stroom open.'**
   String get llmOAuthGuideStepTwo;
 
   /// No description provided for @llmOAuthGuideStepThree.
   ///
   /// In en, this message translates to:
-  /// **'3. Stroom waits for and validates the callback, then saves the account automatically.'**
+  /// **'Stroom waits for and validates the callback, then saves the account automatically.'**
   String get llmOAuthGuideStepThree;
 
   /// No description provided for @llmOAuthGuideWaiting.
@@ -22215,7 +22215,7 @@ abstract class AppLocalizations {
   /// No description provided for @llmOAuthGuideInAppSteps.
   ///
   /// In en, this message translates to:
-  /// **'1. Open the authorization page in Stroom.\n2. Sign in and approve access on this device. Keep Stroom open.\n3. Stroom checks the callback and saves the account automatically.'**
+  /// **'Open the authorization page in Stroom.\nSign in and approve access on this device. Keep Stroom open.\nStroom checks the callback and saves the account automatically.'**
   String get llmOAuthGuideInAppSteps;
 
   /// No description provided for @llmOAuthGuideOpenInApp.
@@ -23403,7 +23403,7 @@ abstract class AppLocalizations {
   /// Device authorization polling status.
   ///
   /// In en, this message translates to:
-  /// **'Waiting for {provider} approval… Stroom checks automatically.'**
+  /// **'Waiting for {provider}…'**
   String llmDeviceAuthorizationWaiting(String provider);
 
   /// Expired device code recovery guidance.
@@ -23436,6 +23436,30 @@ abstract class AppLocalizations {
   /// **'Open {provider} in system browser'**
   String llmDeviceAuthorizationOpenSystem(String provider);
 
+  /// Short label for opening provider verification inside Stroom.
+  ///
+  /// In en, this message translates to:
+  /// **'In Stroom'**
+  String get llmDeviceAuthorizationInAppShort;
+
+  /// Short label for opening provider verification in the system browser.
+  ///
+  /// In en, this message translates to:
+  /// **'System browser'**
+  String get llmDeviceAuthorizationSystemBrowserShort;
+
+  /// Second step in device authorization.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to {provider} and approve access; enter the code if asked.'**
+  String llmDeviceAuthorizationApproveStep(String provider);
+
+  /// Final step in device authorization.
+  ///
+  /// In en, this message translates to:
+  /// **'Stroom checks for approval and saves the account automatically.'**
+  String get llmDeviceAuthorizationFinishStep;
+
   /// Provider approval succeeded; Stroom is finishing account setup.
   ///
   /// In en, this message translates to:
@@ -23451,19 +23475,19 @@ abstract class AppLocalizations {
   /// First step in the LLM account setup guide.
   ///
   /// In en, this message translates to:
-  /// **'1. Prepare'**
+  /// **'Prepare'**
   String get llmAccountGuidePrepare;
 
   /// Second step in the LLM account setup guide.
   ///
   /// In en, this message translates to:
-  /// **'2. Enter and save'**
+  /// **'Enter and save'**
   String get llmAccountGuideConnect;
 
   /// Third step in the LLM account setup guide.
   ///
   /// In en, this message translates to:
-  /// **'3. Verify models'**
+  /// **'Verify models'**
   String get llmAccountGuideVerify;
 
   /// Guidance for anonymous provider access.
