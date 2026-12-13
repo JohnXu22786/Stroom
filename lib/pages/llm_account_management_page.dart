@@ -28,6 +28,7 @@ import '../services/llm_oauth_loopback.dart';
 import '../services/zed_keychain_import.dart';
 import '../services/trae_solo_connector.dart';
 import '../widgets/constrained_text.dart';
+import 'assistant_selection_page.dart' show rootRouteObserver;
 import 'browser_page.dart';
 import 'trae_solo_authorization_page.dart';
 
@@ -606,9 +607,9 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       }
       var useInAppBrowser = result.account.connectorType == 'zed-hosted';
       if (canUseInAppOAuthBrowser(result.account.connectorType)) {
-        final choice = await _chooseOAuthBrowser();
+        final choice = await _chooseOAuthBrowser(result.account.connectorType);
         if (choice == null) return null;
-        useInAppBrowser = choice;
+        useInAppBrowser = choice['inApp']!;
       }
       return gateway.oauthAuthorization.authorize(
         result.account,
@@ -616,6 +617,50 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         openInAppAuthorization: useInAppBrowser
             ? (authorizationUri, callbackUri, cancelSignal) async {
                 if (!mounted) return false;
+                final provider =
+                    _oauthProviderName(result.account.connectorType);
+                final guideResult = showDialog<bool>(
+                  context: context,
+                  builder: (dialogContext) {
+                    final guideRoute = ModalRoute.of(dialogContext);
+                    cancelSignal.then((_) {
+                      if (dialogContext.mounted &&
+                          guideRoute?.isCurrent == true) {
+                        Navigator.of(dialogContext).pop(false);
+                      }
+                    });
+                    return AlertDialog(
+                      title: Text(AppLocalizations.of(dialogContext)
+                              ?.llmOAuthGuideTitle(provider) ??
+                          'Connect $provider'),
+                      content: _boundedAuthorizationDialogContent(
+                        dialogContext,
+                        Text(AppLocalizations.of(dialogContext)
+                                ?.llmOAuthGuideInAppSteps ??
+                            '1. Open the authorization page in Stroom.\n2. Sign in and approve access on this device. Keep Stroom open.\n3. Stroom checks the callback and saves the account automatically.'),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext, false),
+                          child: Text(
+                              AppLocalizations.of(dialogContext)?.cancel ??
+                                  'Cancel'),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.pop(dialogContext, true),
+                          child: Text(AppLocalizations.of(dialogContext)
+                                  ?.llmOAuthGuideOpenInApp ??
+                              'Open in Stroom'),
+                        ),
+                      ],
+                    );
+                  },
+                );
+                final shouldOpen = await Future.any<bool?>([
+                  guideResult,
+                  cancelSignal.then((_) => false),
+                ]);
+                if (!mounted || shouldOpen != true) return false;
                 final navigator = Navigator.of(context);
                 final route = MaterialPageRoute<bool>(
                   builder: (_) => BrowserPage(
@@ -634,6 +679,13 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
                 return await browserResult == true;
               }
             : null,
+        openExternalAuthorization: (authorizationUri, callback, cancelSignal) =>
+            _showExternalOAuthGuide(
+          result.account.connectorType,
+          authorizationUri,
+          callback,
+          cancelSignal,
+        ),
       );
     }
 
@@ -651,25 +703,111 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
     );
   }
 
-  Future<bool?> _chooseOAuthBrowser() async {
-    final useInApp = Localizations.localeOf(context).languageCode == 'zh';
-    return await showDialog<bool>(
+  Future<Map<String, bool>?> _chooseOAuthBrowser(String connectorType) async {
+    final providerKey = 'stroom.oauth.browser.$connectorType';
+    const defaultInApp = true;
+    SharedPreferences? preferences;
+    String? remembered;
+    try {
+      preferences = await SharedPreferences.getInstance();
+      remembered = preferences.getString(providerKey);
+    } catch (_) {}
+    var selectedInApp =
+        remembered == 'in-app' || (remembered == null && defaultInApp);
+    var remember = remembered != null;
+    if (!mounted) return null;
+    final choice = await showDialog<Map<String, bool>>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(useInApp ? '选择登录浏览器' : 'Choose sign-in browser'),
-        content: Text(
-          useInApp ? '内置浏览器会在授权后自动返回。也可以使用系统浏览器完成登录。' : 'The built-in browser returns automatically after authorization. You can also sign in with your system browser.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(useInApp ? '系统浏览器' : 'System browser'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(useInApp ? '内置浏览器' : 'Built-in browser'),
-          ),
-        ],
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) {
+          final l10n = AppLocalizations.of(context);
+          return AlertDialog(
+            title: Text(
+                l10n?.llmOAuthBrowserChoiceTitle ?? 'Choose sign-in browser'),
+            content: _boundedAuthorizationDialogContent(
+              context,
+              RadioGroup<bool>(
+                groupValue: selectedInApp,
+                onChanged: (value) {
+                  if (value != null) setState(() => selectedInApp = value);
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    RadioListTile<bool>(
+                      contentPadding: EdgeInsets.zero,
+                      value: true,
+                      title: Text(
+                          l10n?.llmOAuthBrowserInApp ?? 'Built-in browser'),
+                    ),
+                    RadioListTile<bool>(
+                      contentPadding: EdgeInsets.zero,
+                      value: false,
+                      title:
+                          Text(l10n?.llmOAuthBrowserSystem ?? 'System browser'),
+                    ),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: remember,
+                      onChanged: (value) =>
+                          setState(() => remember = value ?? false),
+                      title: Text(l10n?.llmOAuthBrowserRemember ??
+                          'Remember for this provider'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(l10n?.cancel ?? 'Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, {
+                  'inApp': selectedInApp,
+                  'remember': remember,
+                }),
+                child: Text(l10n?.llmOAuthBrowserContinue ?? 'Continue'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (choice != null) {
+      try {
+        if (choice['remember'] == true) {
+          await preferences?.setString(
+            providerKey,
+            choice['inApp'] == true ? 'in-app' : 'system',
+          );
+        } else {
+          await preferences?.remove(providerKey);
+        }
+      } catch (_) {
+        // Browser preference failure must not block account authorization.
+      }
+    }
+    return choice;
+  }
+
+  Future<Uri?> _showExternalOAuthGuide(
+    String connectorType,
+    Uri authorizationUri,
+    Future<Uri> callback,
+    Future<void> cancelSignal,
+  ) async {
+    if (!mounted) return null;
+    return showDialog<Uri?>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => _ExternalOAuthGuideDialog(
+        connectorType: connectorType,
+        authorizationUri: authorizationUri,
+        callback: callback,
+        cancelSignal: cancelSignal,
       ),
     );
   }
@@ -2037,6 +2175,189 @@ class _OverviewHeader extends StatelessWidget {
       ],
     ),
   );
+}
+
+class _ExternalOAuthGuideDialog extends StatefulWidget {
+  final String connectorType;
+  final Uri authorizationUri;
+  final Future<Uri> callback;
+  final Future<void> cancelSignal;
+
+  const _ExternalOAuthGuideDialog({
+    required this.connectorType,
+    required this.authorizationUri,
+    required this.callback,
+    required this.cancelSignal,
+  });
+
+  @override
+  State<_ExternalOAuthGuideDialog> createState() =>
+      _ExternalOAuthGuideDialogState();
+}
+
+class _ExternalOAuthGuideDialogState extends State<_ExternalOAuthGuideDialog>
+    with RouteAware {
+  bool _opening = false;
+  bool _waiting = false;
+  bool _openFailed = false;
+  bool _finished = false;
+  bool _hasPendingResult = false;
+  Uri? _pendingCallbackUri;
+  ModalRoute<dynamic>? _route;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(
+        widget.callback.then(_finish, onError: (Object _) => _finish(null)));
+    unawaited(widget.cancelSignal.then((_) => _finish(null)));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (identical(route, _route)) return;
+    if (_route != null) rootRouteObserver.unsubscribe(this);
+    _route = route;
+    if (route != null) rootRouteObserver.subscribe(this, route);
+  }
+
+  @override
+  void didPopNext() {
+    if (!_hasPendingResult) return;
+    final callbackUri = _pendingCallbackUri;
+    _hasPendingResult = false;
+    _pendingCallbackUri = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _finish(callbackUri));
+  }
+
+  void _finish(Uri? callbackUri) {
+    if (_finished || !mounted) return;
+    if (_route?.isCurrent != true) {
+      _hasPendingResult = true;
+      _pendingCallbackUri = callbackUri;
+      return;
+    }
+    _finished = true;
+    _hasPendingResult = false;
+    _pendingCallbackUri = null;
+    Navigator.of(context).pop<Uri>(callbackUri);
+  }
+
+  Future<void> _openAuthorization() async {
+    if (_opening) return;
+    setState(() {
+      _opening = true;
+      _openFailed = false;
+    });
+    var opened = false;
+    try {
+      opened = await launchUrl(
+        widget.authorizationUri,
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _opening = false;
+      _waiting = opened;
+      _openFailed = !opened;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final provider = _oauthProviderName(widget.connectorType);
+    final details = switch (widget.connectorType) {
+      'codex' => l10n?.llmOAuthGuideChatGpt ??
+          'This connects with your ChatGPT plan. Model access and usage limits follow that plan.',
+      'gemini' || 'aistudio' => l10n?.llmOAuthGuideGoogle ??
+          'Use a Google Cloud project you manage, enable the Generative Language API, and provide a Desktop OAuth client. Requests are billed to that project.',
+      'gitlab-duo' => l10n?.llmOAuthGuideGitLab ??
+          'Register a GitLab OAuth application with the callback and scopes shown in setup. Enter its client ID and, when required, client secret.',
+      'qoder' => l10n?.llmOAuthGuideQoder ??
+          'Ask your Qoder service administrator for the authorization, token, user-info URLs, client ID, and client secret required by setup.',
+      _ => null,
+    };
+    return AlertDialog(
+      title: Text(l10n?.llmOAuthGuideTitle(provider) ?? 'Connect $provider'),
+      content: _boundedAuthorizationDialogContent(
+        context,
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n?.llmOAuthGuideStepOne ??
+                '1. Open the authorization page.'),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: _opening ? null : _openAuthorization,
+              icon: const Icon(Icons.open_in_browser),
+              label: Text(_waiting
+                  ? (l10n?.llmOAuthGuideOpenAgain ?? 'Open again')
+                  : (l10n?.llmOAuthGuideOpenAction ?? 'Open authorization')),
+            ),
+            if (_openFailed) ...[
+              const SizedBox(height: 8),
+              Text(
+                l10n?.llmOAuthGuideOpenFailed ??
+                    'Could not open the system browser. Try again or cancel.',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Text(l10n?.llmOAuthGuideStepTwo ??
+                '2. Sign in and approve access on this same device. Keep Stroom open.'),
+            const SizedBox(height: 8),
+            Text(l10n?.llmOAuthGuideStepThree ??
+                '3. Stroom waits for and validates the callback, then saves the account automatically.'),
+            if (_waiting) ...[
+              const SizedBox(height: 12),
+              Row(children: [
+                const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                    child: Text(l10n?.llmOAuthGuideWaiting ??
+                        'Waiting for authorization…')),
+              ]),
+            ],
+            if (details != null) ...[
+              const SizedBox(height: 12),
+              Text(details),
+            ],
+            const SizedBox(height: 8),
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: EdgeInsets.zero,
+              title: Text(l10n?.llmOAuthGuideTroubleshootTitle ??
+                  'If authorization does not return'),
+              children: [
+                Text(l10n?.llmOAuthGuideTroubleshoot ??
+                    'Use the same device and leave Stroom open while you sign in. You can reopen the authorization page. If it fails, cancel and start authorization again from the account editor; the existing account is kept.'),
+              ],
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => _finish(null),
+          child: Text(l10n?.cancel ?? 'Cancel'),
+        ),
+      ],
+    );
+  }
+
+  @override
+  void dispose() {
+    rootRouteObserver.unsubscribe(this);
+    super.dispose();
+  }
 }
 
 class _CursorOAuthAuthorizationDialog extends StatelessWidget {
@@ -9250,6 +9571,19 @@ int _comparePickerText(String a, String b) {
   final caseInsensitiveOrder = a.toLowerCase().compareTo(b.toLowerCase());
   return caseInsensitiveOrder != 0 ? caseInsensitiveOrder : a.compareTo(b);
 }
+
+String _oauthProviderName(String connectorType) => switch (connectorType) {
+      'codex' => 'ChatGPT',
+      'gemini' || 'aistudio' => 'Google',
+      'gitlab-duo' => 'GitLab Duo',
+      'openference' => 'Openference',
+      'cline' => 'Cline',
+      'clinepass' => 'Cline Pass',
+      'qoder' => 'Qoder',
+      'devin' => 'Devin',
+      'zed-hosted' => 'Zed',
+      final other => other,
+    };
 
 String _connectorAuthLabel(String type, {AppLocalizations? l10n}) =>
     switch (type) {

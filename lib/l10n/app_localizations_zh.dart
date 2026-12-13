@@ -12674,6 +12674,81 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llmNoRoutableMembers => '没有可路由的账号成员';
 
   @override
+  String get llmOAuthBrowserChoiceTitle => 'Choose sign-in browser';
+
+  @override
+  String get llmOAuthBrowserInApp => 'Built-in browser';
+
+  @override
+  String get llmOAuthBrowserSystem => 'System browser';
+
+  @override
+  String get llmOAuthBrowserRemember => 'Remember for this provider';
+
+  @override
+  String get llmOAuthBrowserContinue => 'Continue';
+
+  @override
+  String llmOAuthGuideTitle(Object provider) {
+    return 'Connect $provider';
+  }
+
+  @override
+  String get llmOAuthGuideStepOne => '1. Open the authorization page.';
+
+  @override
+  String get llmOAuthGuideStepTwo =>
+      '2. Sign in and approve access on this same device. Keep Stroom open.';
+
+  @override
+  String get llmOAuthGuideStepThree =>
+      '3. Stroom waits for and validates the callback, then saves the account automatically.';
+
+  @override
+  String get llmOAuthGuideWaiting => 'Waiting for authorization…';
+
+  @override
+  String get llmOAuthGuideTroubleshootTitle =>
+      'If authorization does not return';
+
+  @override
+  String get llmOAuthGuideTroubleshoot =>
+      'Use the same device and leave Stroom open while you sign in. You can reopen the authorization page. If it fails, cancel and start authorization again from the account editor; the existing account is kept.';
+
+  @override
+  String get llmOAuthGuideOpenAction => 'Open authorization';
+
+  @override
+  String get llmOAuthGuideOpenAgain => 'Open again';
+
+  @override
+  String get llmOAuthGuideOpenFailed =>
+      'Could not open the system browser. Try again or cancel.';
+
+  @override
+  String get llmOAuthGuideInAppSteps =>
+      '1. Open the authorization page in Stroom.\n2. Sign in and approve access on this device. Keep Stroom open.\n3. Stroom checks the callback and saves the account automatically.';
+
+  @override
+  String get llmOAuthGuideOpenInApp => 'Open in Stroom';
+
+  @override
+  String get llmOAuthGuideChatGpt =>
+      'This connects with your ChatGPT plan. Model access and usage limits follow that plan.';
+
+  @override
+  String get llmOAuthGuideGoogle =>
+      'Use a Google Cloud project you manage, enable the Generative Language API, and provide a Desktop OAuth client. Requests are billed to that project.';
+
+  @override
+  String get llmOAuthGuideGitLab =>
+      'Register a GitLab OAuth application with callback http://localhost:20128/callback and scopes ai_features read_user. Enter its client ID and, when required, client secret.';
+
+  @override
+  String get llmOAuthGuideQoder =>
+      'Ask your Qoder service administrator for the authorization, token, user-info URLs, client ID, and client secret required by setup.';
+
+  @override
   String llmOAuthInstructions(Object provider) {
     return '打开 $provider 授权页面并输入下方代码。授权完成后 Stroom 会保存账号。';
   }
@@ -25950,6 +26025,76 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get llmNoRoutableMembers => '没有可路由的账号成员';
+
+  @override
+  String get llmOAuthBrowserChoiceTitle => '选择登录浏览器';
+
+  @override
+  String get llmOAuthBrowserInApp => '应用内浏览器';
+
+  @override
+  String get llmOAuthBrowserSystem => '系统浏览器';
+
+  @override
+  String get llmOAuthBrowserRemember => '记住此服务商的选择';
+
+  @override
+  String get llmOAuthBrowserContinue => '继续';
+
+  @override
+  String llmOAuthGuideTitle(Object provider) {
+    return '连接 $provider';
+  }
+
+  @override
+  String get llmOAuthGuideStepOne => '1. 打开授权页面。';
+
+  @override
+  String get llmOAuthGuideStepTwo => '2. 在同一设备上登录并同意授权。请保持 Stroom 打开。';
+
+  @override
+  String get llmOAuthGuideStepThree => '3. Stroom 会等待并验证回调，然后自动保存账号。';
+
+  @override
+  String get llmOAuthGuideWaiting => '正在等待授权…';
+
+  @override
+  String get llmOAuthGuideTroubleshootTitle => '授权后没有自动返回？';
+
+  @override
+  String get llmOAuthGuideTroubleshoot =>
+      '请在同一设备上完成登录，并保持 Stroom 打开。你可以重新打开授权页面。如果仍失败，请取消后从账号编辑器重新发起授权；原有账号会保留。';
+
+  @override
+  String get llmOAuthGuideOpenAction => '打开授权页面';
+
+  @override
+  String get llmOAuthGuideOpenAgain => '重新打开';
+
+  @override
+  String get llmOAuthGuideOpenFailed => '无法打开系统浏览器。请重试或取消。';
+
+  @override
+  String get llmOAuthGuideInAppSteps =>
+      '1. 在 Stroom 内打开授权页面。\n2. 在此设备上登录并同意授权。请保持 Stroom 打开。\n3. Stroom 会检查回调并自动保存账号。';
+
+  @override
+  String get llmOAuthGuideOpenInApp => '在 Stroom 中打开';
+
+  @override
+  String get llmOAuthGuideChatGpt => '此连接使用你的 ChatGPT 订阅计划。可用模型和使用限额由该计划决定。';
+
+  @override
+  String get llmOAuthGuideGoogle =>
+      '请使用你管理的 Google Cloud 项目，启用 Generative Language API，并提供 Desktop OAuth 客户端。请求费用计入该项目。';
+
+  @override
+  String get llmOAuthGuideGitLab =>
+      '请注册 GitLab OAuth 应用，并配置回调 http://localhost:20128/callback 和权限 ai_features read_user。填写 Client ID，以及应用要求的 Client Secret。';
+
+  @override
+  String get llmOAuthGuideQoder =>
+      '请向 Qoder 服务管理员获取设置所需的授权、令牌、用户信息 URL、Client ID 和 Client Secret。';
 
   @override
   String llmOAuthInstructions(Object provider) {
