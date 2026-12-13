@@ -51,6 +51,7 @@ import '../providers/provider_config.dart';
 import '../providers/assistant_provider.dart'
     show
         assistantProvider,
+        assistantInitialLoadProvider,
         resolveAssistantForSend,
         selectedAssistantIdProvider,
         selectedAssistantProvider;
@@ -265,6 +266,11 @@ class _ChatPageState extends ConsumerState<ChatPage>
   /// The manager owns the adapter lifecycle, not the page.
   ChatAdapter get _adapter => ref.read(chatStreamManagerProvider).adapter;
   int _selectedModelIndex = 0;
+  String? _modelSelectionCheckPendingConversationId;
+  String? _unresolvedModelSelectionConversationId;
+  bool _savedModelNoticePending = false;
+  String? _savedModelNoticeConversationId;
+  DialogRoute<void>? _savedModelNoticeRoute;
   String? _nextRequestAccountId;
   String? _nextRequestAccountName;
   String? _nextRequestAccountConversationId;
@@ -711,6 +717,7 @@ class _ChatPageState extends ConsumerState<ChatPage>
     // Re-run the model restore chain when the assistant list finishes
     // loading (rules: assistant default / first model fallback).
     _registerAssistantListener();
+    _registerAssistantLoadListener();
     // Auto-save reasoning settings when they change (per-model persistence).
     _registerReasoningListeners();
 

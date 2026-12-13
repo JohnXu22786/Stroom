@@ -60,6 +60,9 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
   final int selectedModelIndex;
   final ValueChanged<int> onModelSelected;
   final ValueChanged<String>? onModelIdentitySelected;
+  final bool sendBlocked;
+  final bool Function()? isSendBlocked;
+  final VoidCallback? onBlockedSend;
   final VoidCallback? onAccountOverrideTap;
   final String? accountOverrideName;
   final String? conversationId;
@@ -124,6 +127,9 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
     this.selectedModelIndex = 0,
     required this.onModelSelected,
     this.onModelIdentitySelected,
+    this.sendBlocked = false,
+    this.isSendBlocked,
+    this.onBlockedSend,
     this.onAccountOverrideTap,
     this.accountOverrideName,
     this.conversationId,

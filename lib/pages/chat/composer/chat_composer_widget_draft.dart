@@ -330,6 +330,10 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
 
   void _handleSubmitted(String text) {
     if (text.trim().isEmpty && _pendingAttachments.isEmpty) return;
+    if (widget.isSendBlocked?.call() ?? widget.sendBlocked) {
+      widget.onBlockedSend?.call();
+      return;
+    }
 
     // 流式守卫（与 Enter 键路径一致）：流式期间发送按钮被替换为停止
     // 按钮，但全屏编辑器的发送路径没有按钮级保护——chat_page 的

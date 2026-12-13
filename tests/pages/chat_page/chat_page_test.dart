@@ -4,6 +4,7 @@
 //   chat_page_back_navigation_test.dart
 //   chat_page_infinite_scroll_test.dart
 //   chat_page_reasoning_init_test.dart
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -83,6 +84,97 @@ void main() {
   // Per-conversation model persistence
   // ====================================================================
   group('Provider model identity migration', () {
+    testWidgets('asks to reselect an unavailable saved conversation model', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      late ConversationsNotifier conversations;
+      late ProviderEntriesNotifier providers;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            conversationsProvider.overrideWith((ref) {
+              final notifier = ConversationsNotifier(ref);
+              conversations = notifier;
+              notifier.state = [
+                Conversation(
+                  id: 'conv-stale-model',
+                  title: 'Stale model',
+                  lastUsedModelName: 'Deleted model | Old provider',
+                  lastUsedModelId: 'deleted-model',
+                  lastUsedProviderName: 'Old provider',
+                ),
+              ];
+              return notifier;
+            }),
+            activeConversationIdProvider.overrideWith(
+              (ref) => 'conv-stale-model',
+            ),
+            providerEntriesProvider.overrideWith((ref) {
+              final notifier = ProviderEntriesNotifier();
+              providers = notifier;
+              notifier.state = const ProviderEntriesState(isLoaded: false);
+              return notifier;
+            }),
+          ],
+          child: const MaterialApp(
+            locale: Locale('zh', 'CN'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: ChatPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('请重新选择模型'), findsNothing);
+      await tester.enterText(find.byType(TextField).first, 'waiting for models');
+      await tester.tap(find.byTooltip('发送'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+        'waiting for models',
+      );
+      providers.state = ProviderEntriesState(
+        entries: [
+          ProviderEntry(
+            id: 'llm',
+            type: 'llm',
+            name: 'LLM',
+            configs: [
+              ProviderConfigItem(
+                providerName: 'OpenAI',
+                host: 'https://api.openai.com/v1',
+                key: 'test-key',
+                models: [ModelConfig(name: 'Available model', modelId: 'live')],
+              ),
+            ],
+          ),
+        ],
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('请重新选择模型'), findsOneWidget);
+      expect(find.text('Available model | OpenAI'), findsNothing);
+      await tester.tap(find.text('确定'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'do not send');
+      await tester.pump(const Duration(milliseconds: 900));
+      await tester.tap(find.byTooltip('发送'));
+      await tester.pumpAndSettle();
+      expect(find.text('请重新选择模型'), findsOneWidget);
+      expect(conversations.state.single.draftText, 'do not send');
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+        'do not send',
+      );
+    });
+
     testWidgets('legacy order and model settings survive a provider rename', (
       tester,
     ) async {
@@ -1096,7 +1188,7 @@ void main() {
     );
 
     testWidgets(
-      'assistant default is applied even when the assistant list loads '
+      'unavailable assistant model prompts after the assistant list loads '
       'AFTER the conversation (async load race)',
       (tester) async {
         // 模拟启动竞态：conversations 先加载完、assistants 后加载。
@@ -1104,6 +1196,7 @@ void main() {
         // assistantProvider 从空变非空时必须补跑恢复链。
         SharedPreferences.setMockInitialValues({});
         final lateNotifier = AssistantsNotifier();
+        final assistantReadiness = Completer<void>();
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
@@ -1123,6 +1216,9 @@ void main() {
               }),
               activeConversationIdProvider.overrideWith((ref) => 'conv-a'),
               assistantProvider.overrideWith((ref) => lateNotifier),
+              assistantInitialLoadProvider.overrideWith(
+                (ref) => assistantReadiness.future,
+              ),
               providerEntriesProvider.overrideWith((ref) {
                 final notifier = ProviderEntriesNotifier();
                 notifier.state = ProviderEntriesState(
@@ -1166,29 +1262,40 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 助手尚未加载：暂时落到列表第一个
-        expect(find.text('gpt-4o | OpenAI'), findsOneWidget);
+        // The page must remain unselected until the assistant default is known.
+        expect(find.text('gpt-4o | OpenAI'), findsNothing);
 
-        // 助手列表异步加载完成（空 → 非空）→ 恢复链补跑 → 助手默认生效
+        await tester.enterText(find.byType(TextField).first, 'keep while loading');
+        await tester.tap(find.byTooltip('发送'));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+          'keep while loading',
+        );
+
+        // Data arrives before its load-completion signal; sending stays blocked.
         lateNotifier.state = [
           Assistant(
             id: 'asst-1',
             name: '助手',
             prompt: '你好',
-            defaultModelName: 'claude-3.5-sonnet | OpenAI',
-            defaultModelId: 'claude-3.5-sonnet',
+            defaultModelName: 'Deleted model | OpenAI',
+            defaultModelId: 'deleted-model',
             defaultProviderName: 'OpenAI',
           ),
         ];
         await tester.pumpAndSettle();
+        expect(find.text('请重新选择模型'), findsNothing);
+
+        assistantReadiness.complete();
+        await tester.pumpAndSettle();
 
         expect(
-          find.text('claude-3.5-sonnet | OpenAI'),
+          find.text('请重新选择模型'),
           findsOneWidget,
-          reason: 'assistant list arriving late must re-trigger the restore '
-              'chain so the assistant default wins over the temporary first '
-              'model',
+          reason: 'an unavailable delayed assistant model must be surfaced',
         );
+        expect(find.text('gpt-4o | OpenAI'), findsNothing);
       },
     );
 

@@ -7,6 +7,80 @@ part of 'chat_page.dart';
 // ignore_for_file: invalid_use_of_protected_member
 
 extension _ChatPageModelsExt on _ChatPageState {
+  void _updateModelSelectionState({
+    required String? pendingConversationId,
+    required String? unresolvedConversationId,
+  }) {
+    if (_modelSelectionCheckPendingConversationId == pendingConversationId &&
+        _unresolvedModelSelectionConversationId == unresolvedConversationId) {
+      return;
+    }
+    if (_savedModelNoticePending &&
+        _savedModelNoticeConversationId != pendingConversationId &&
+        _savedModelNoticeConversationId != unresolvedConversationId) {
+      final route = _savedModelNoticeRoute;
+      _savedModelNoticeRoute = null;
+      _savedModelNoticeConversationId = null;
+      _savedModelNoticePending = false;
+      if (route?.navigator != null) {
+        route!.navigator!.removeRoute(route);
+      }
+    }
+    _modelSelectionCheckPendingConversationId = pendingConversationId;
+    _unresolvedModelSelectionConversationId = unresolvedConversationId;
+    if (mounted) setState(() {});
+  }
+
+  void _showSavedModelReselectionNotice(String conversationId) {
+    if (_savedModelNoticePending ||
+        _unresolvedModelSelectionConversationId != conversationId ||
+        ref.read(activeConversationIdProvider) != conversationId ||
+        !ref.read(providerEntriesProvider).isLoaded) {
+      return;
+    }
+    _savedModelNoticePending = true;
+    _savedModelNoticeConversationId = conversationId;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_savedModelNoticeConversationId != conversationId) return;
+      if (!mounted) {
+        _savedModelNoticePending = false;
+        _savedModelNoticeConversationId = null;
+        return;
+      }
+      if (_unresolvedModelSelectionConversationId != conversationId ||
+          ref.read(activeConversationIdProvider) != conversationId ||
+          !ref.read(providerEntriesProvider).isLoaded) {
+        _savedModelNoticePending = false;
+        _savedModelNoticeConversationId = null;
+        return;
+      }
+      final route = DialogRoute<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          content: Text(AppLocalizations.of(context)!.reselectModel),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(MaterialLocalizations.of(dialogContext).okButtonLabel),
+            ),
+          ],
+        ),
+      );
+      _savedModelNoticeRoute = route;
+      unawaited(
+        Navigator.of(context, rootNavigator: true).push(route).whenComplete(
+          () {
+            if (identical(_savedModelNoticeRoute, route)) {
+              _savedModelNoticeRoute = null;
+              _savedModelNoticeConversationId = null;
+              _savedModelNoticePending = false;
+            }
+          },
+        ),
+      );
+    });
+  }
+
   void _configureAdapter() {
     final entriesState = ref.read(providerEntriesProvider);
     _adapter.configure(entriesState);
@@ -158,6 +232,19 @@ extension _ChatPageModelsExt on _ChatPageState {
     final model = models[idx];
     final selectedName = model.displayName;
     _adapter.selectModel(entriesState, model.configIndex, model.modelIndex);
+    final activeConversationId = ref.read(activeConversationIdProvider);
+    if (activeConversationId != null &&
+        (_unresolvedModelSelectionConversationId == activeConversationId ||
+            _modelSelectionCheckPendingConversationId == activeConversationId)) {
+      // An explicit user choice resolves both an unavailable saved reference
+      // and a deferred assistant/provider lookup. Persisting it below ensures
+      // any late restoration pass observes this choice instead of replacing it
+      // with a delayed assistant default.
+      _updateModelSelectionState(
+        pendingConversationId: null,
+        unresolvedConversationId: null,
+      );
+    }
     setState(() {
       _selectedModelIndex = idx;
       _resetNextRequestAccount();
@@ -467,8 +554,15 @@ extension _ChatPageModelsExt on _ChatPageState {
   /// 对话记录 → 助手默认 → 列表第一个。
   void _restoreActiveConversationModel() {
     final entriesState = ref.read(providerEntriesProvider);
-    final models = _adapter.availableModels(entriesState);
     final convId = ref.read(activeConversationIdProvider);
+    if (convId != null && !entriesState.isLoaded) {
+      _updateModelSelectionState(
+        pendingConversationId: convId,
+        unresolvedConversationId: null,
+      );
+      return;
+    }
+    final models = _adapter.availableModels(entriesState);
     final conv = convId != null
         ? ref
             .read(conversationsProvider)
@@ -478,49 +572,85 @@ extension _ChatPageModelsExt on _ChatPageState {
 
     // 1. Per-conversation model record (user choice or seeded assistant
     // default) — absolute identity first, display name as legacy fallback.
-    final perConvName = perConversationModelToRestore(
+    final perConversationModel = perConversationModelRestore(
       lastUsedModelName: conv?.lastUsedModelName,
       lastUsedModelId: conv?.lastUsedModelId,
       lastUsedProviderName: conv?.lastUsedProviderName,
       lastUsedProviderConfigId: conv?.lastUsedProviderConfigId,
       availableModels: models,
     );
-    if (perConvName != null) {
+    if (perConversationModel.displayName != null) {
+      _updateModelSelectionState(
+        pendingConversationId: null,
+        unresolvedConversationId: null,
+      );
       _selectModelByName(
-        perConvName,
+        perConversationModel.displayName!,
         modelId: conv?.lastUsedModelId,
         providerName: conv?.lastUsedProviderName,
         providerConfigId: conv?.lastUsedProviderConfigId,
       );
       return;
     }
+    if (perConversationModel.hasSavedReference) {
+      _updateModelSelectionState(
+        pendingConversationId: null,
+        unresolvedConversationId: conv!.id,
+      );
+      _showSavedModelReselectionNotice(conv.id);
+      return;
+    }
 
     // 2. Assistant default model — conversation has no own record, so the
     // assistant's CURRENT default applies (rule: 没有专门设置 → 助手默认).
     if (conv?.assistantId != null) {
+      final assistantLoad = ref.read(assistantInitialLoadProvider);
+      if (!assistantLoad.hasValue) {
+        _updateModelSelectionState(
+          pendingConversationId: conv!.id,
+          unresolvedConversationId: null,
+        );
+        return;
+      }
       final assistant = ref
           .read(assistantProvider)
           .where((a) => a.id == conv!.assistantId)
           .firstOrNull;
       if (assistant != null) {
-        final assistantDefault = perConversationModelToRestore(
+        final assistantDefault = perConversationModelRestore(
           lastUsedModelName: assistant.defaultModelName,
           lastUsedModelId: assistant.defaultModelId,
           lastUsedProviderName: assistant.defaultProviderName,
           availableModels: models,
         );
-        if (assistantDefault != null) {
+        if (assistantDefault.displayName != null) {
+          _updateModelSelectionState(
+            pendingConversationId: null,
+            unresolvedConversationId: null,
+          );
           _selectModelByName(
-            assistantDefault,
+            assistantDefault.displayName!,
             modelId: assistant.defaultModelId,
             providerName: assistant.defaultProviderName,
           );
+          return;
+        }
+        if (assistantDefault.hasSavedReference) {
+          _updateModelSelectionState(
+            pendingConversationId: null,
+            unresolvedConversationId: conv!.id,
+          );
+          _showSavedModelReselectionNotice(conv!.id);
           return;
         }
       }
     }
 
     // 3. First model in the display list (rule: 助手没有设置 → 列表第一个).
+    _updateModelSelectionState(
+      pendingConversationId: null,
+      unresolvedConversationId: null,
+    );
     _selectFirstDisplayModel();
   }
 
@@ -738,6 +868,9 @@ extension _ChatPageModelsExt on _ChatPageState {
     required String currentDraftText,
     required List<Attachment> currentDraftAttachments,
   }) {
+    final modelSelectionUnresolved = activeId != null &&
+        (_modelSelectionCheckPendingConversationId == activeId ||
+            _unresolvedModelSelectionConversationId == activeId);
     return ChatComposerWidget(
       conversationId: activeId,
       initialDraftText: currentDraftText,
@@ -753,10 +886,25 @@ extension _ChatPageModelsExt on _ChatPageState {
       },
       modelNames: _getModelNames(),
       modelIdentities: _getModelIdentities(),
-      selectedModelIndex: _selectedModelIndex,
+      selectedModelIndex: modelSelectionUnresolved ? -1 : _selectedModelIndex,
       onModelSelected: _onModelSelected,
       onModelIdentitySelected: _onModelIdentitySelected,
-      onAccountOverrideTap: _effectiveRoutedModelIdentity() != null
+      sendBlocked: modelSelectionUnresolved,
+      isSendBlocked: () {
+        final currentId = ref.read(activeConversationIdProvider);
+        return currentId != null &&
+            (_modelSelectionCheckPendingConversationId == currentId ||
+                _unresolvedModelSelectionConversationId == currentId);
+      },
+      onBlockedSend: () {
+        final currentId = ref.read(activeConversationIdProvider);
+        if (currentId != null &&
+            _unresolvedModelSelectionConversationId == currentId) {
+          _showSavedModelReselectionNotice(currentId);
+        }
+      },
+      onAccountOverrideTap: !modelSelectionUnresolved &&
+              _effectiveRoutedModelIdentity() != null
           ? _chooseAccountOverride
           : null,
       accountOverrideName: _nextRequestAccountName,

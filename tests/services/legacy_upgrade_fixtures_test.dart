@@ -8,6 +8,7 @@ import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/app_log_service.dart';
 import 'package:stroom/services/backup_service.dart';
+import 'package:stroom/services/chat_adapter.dart';
 import 'package:stroom/services/data_migration_service.dart';
 import 'package:stroom/services/llm_credential_store.dart';
 import 'package:stroom/services/manifest_database.dart';
@@ -123,10 +124,33 @@ Future<void> _expectLegacyContent(
     hasRemoteFields ? 'fixture-catalog-entry' : isNull,
     reason: '$releaseTag assistant catalog identity',
   );
+  final availableLlm = availableLlmModels(providerNotifier.state);
+  final restoredAssistantDefault = perConversationModelRestore(
+    lastUsedModelName: assistant.defaultModelName,
+    lastUsedModelId: assistant.defaultModelId,
+    lastUsedProviderName: assistant.defaultProviderName,
+    availableModels: availableLlm,
+  );
+  expect(
+    restoredAssistantDefault.displayName,
+    'Synthetic model | Synthetic provider',
+    reason: '$releaseTag assistant default model identity',
+  );
 
   final conversations = jsonDecode(prefs.getString('conversations')!) as List;
   final rawConversation = Map<String, dynamic>.from(
     conversations.single as Map,
+  );
+  final restoredConversationModel = perConversationModelRestore(
+    lastUsedModelName: rawConversation['lastUsedModelName'] as String?,
+    lastUsedModelId: rawConversation['lastUsedModelId'] as String?,
+    lastUsedProviderName: rawConversation['lastUsedProviderName'] as String?,
+    availableModels: availableLlm,
+  );
+  expect(
+    restoredConversationModel.displayName,
+    'Synthetic model | Synthetic provider',
+    reason: '$releaseTag conversation model identity',
   );
   final rawMessage = Map<String, dynamic>.from(
     (rawConversation['messages'] as List).single as Map,
@@ -375,8 +399,39 @@ void main() {
     final notifier = ProviderEntriesNotifier(credentialStore: credentials);
     await notifier.load();
 
-    expect(credentials.values.values.toSet(), {firstSecret, secondSecret});
     final prefs = await SharedPreferences.getInstance();
+    final availableLlm = availableLlmModels(notifier.state);
+    final conversation = Map<String, dynamic>.from(
+      (jsonDecode(prefs.getString('conversations')!) as List).single as Map,
+    );
+    final assistant = Assistant.fromMap(
+      Map<String, dynamic>.from(
+        (jsonDecode(prefs.getString('assistants')!) as List).single as Map,
+      ),
+    );
+    for (final reference in [
+      perConversationModelRestore(
+        lastUsedModelName: conversation['lastUsedModelName'] as String?,
+        lastUsedModelId: conversation['lastUsedModelId'] as String?,
+        lastUsedProviderName: conversation['lastUsedProviderName'] as String?,
+        availableModels: availableLlm,
+      ),
+      perConversationModelRestore(
+        lastUsedModelName: assistant.defaultModelName,
+        lastUsedModelId: assistant.defaultModelId,
+        lastUsedProviderName: assistant.defaultProviderName,
+        availableModels: availableLlm,
+      ),
+    ]) {
+      expect(reference.hasSavedReference, isTrue);
+      expect(
+        reference.displayName,
+        isNull,
+        reason: 'legacy duplicate model identity must require reselection',
+      );
+    }
+
+    expect(credentials.values.values.toSet(), {firstSecret, secondSecret});
     final migratedEntries =
         jsonDecode(prefs.getString('provider_entries')!) as List;
     final migratedConfigs = ((migratedEntries.first as Map)['configs'] as List)
