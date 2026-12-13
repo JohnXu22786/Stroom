@@ -176,6 +176,17 @@ void main() {
       expect(
           persistedCookies['final.example']!.single['value'], 'final.example');
     });
+
+    test('sensitive authorization redirects are not recorded', () async {
+      final url = trackBrowserPageRedirectUrl(
+        'https://login.example/device?user_code=private',
+        sensitive: true,
+      );
+
+      expect(url, 'https://login.example/device?user_code=private');
+      expect(BrowserCookieService.visitedDomainsForTest, isEmpty);
+      expect(cookiePlatform.queriedHosts, isEmpty);
+    });
   });
 }
 

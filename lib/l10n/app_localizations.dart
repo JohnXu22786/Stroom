@@ -70,7 +70,7 @@ import 'app_localizations_zh.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -93,11 +93,11 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
@@ -23351,6 +23351,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Requests use the local qodercli, support text chat only, and can take up to 45 seconds.'**
   String get llmAccountUiQoderPatDetails;
+
+  /// Device authorization guide title.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect {provider}'**
+  String llmDeviceAuthorizationTitle(String provider);
+
+  /// Guidance when a provider returns a complete verification URI.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the {provider} link; it may fill in the code automatically.'**
+  String llmDeviceAuthorizationCompleteLink(String provider);
+
+  /// Guidance when a provider does not return a complete verification URI.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {provider} verification and enter this code.'**
+  String llmDeviceAuthorizationPasteCode(String provider);
+
+  /// Copy device verification code action.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy code'**
+  String get llmDeviceAuthorizationCopyCode;
+
+  /// Copy confirmation for a device verification code.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification code copied.'**
+  String get llmDeviceAuthorizationCodeCopied;
+
+  /// Manual recovery when copying a device verification code fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not copy the code. Select it above and copy it manually.'**
+  String get llmDeviceAuthorizationCopyFailed;
+
+  /// Remaining validity time for a device code.
+  ///
+  /// In en, this message translates to:
+  /// **'Code expires in {time}'**
+  String llmDeviceAuthorizationExpiresIn(String time);
+
+  /// Honest device code guidance when the provider supplies no expiry.
+  ///
+  /// In en, this message translates to:
+  /// **'The provider does not publish a code expiry. Keep this dialog open; cancel and start again if approval stops responding.'**
+  String get llmDeviceAuthorizationExpiryUnavailable;
+
+  /// Device authorization polling status.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {provider} approval… Stroom checks automatically.'**
+  String llmDeviceAuthorizationWaiting(String provider);
+
+  /// Expired device code recovery guidance.
+  ///
+  /// In en, this message translates to:
+  /// **'This code has expired. Start a new authorization to get another code.'**
+  String get llmDeviceAuthorizationExpired;
+
+  /// Retry device authorization after failure or expiry.
+  ///
+  /// In en, this message translates to:
+  /// **'Get a new code'**
+  String get llmDeviceAuthorizationRetry;
+
+  /// Recovery guidance when opening a verification page fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the verification page. Try the other browser option or copy the code.'**
+  String get llmDeviceAuthorizationOpenFailed;
+
+  /// Open the named provider verification page in Stroom.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {provider} in Stroom'**
+  String llmDeviceAuthorizationOpenInApp(String provider);
+
+  /// Open the named provider verification page in the system browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {provider} in system browser'**
+  String llmDeviceAuthorizationOpenSystem(String provider);
+
+  /// Provider approval succeeded; Stroom is finishing account setup.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval received. Finishing {provider} setup…'**
+  String llmDeviceAuthorizationFinishing(String provider);
+
+  /// Linux fallback when opening a verification page fails and the in-app browser is unavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open {provider}. Set a default system browser, then retry or copy the code.'**
+  String llmDeviceAuthorizationLinuxBrowserFailed(String provider);
 }
 
 class _AppLocalizationsDelegate
@@ -23364,16 +23460,16 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) => <String>[
-        'ar',
-        'de',
-        'en',
-        'es',
-        'fr',
-        'ja',
-        'ko',
-        'pt',
-        'zh',
-      ].contains(locale.languageCode);
+    'ar',
+    'de',
+    'en',
+    'es',
+    'fr',
+    'ja',
+    'ko',
+    'pt',
+    'zh',
+  ].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;

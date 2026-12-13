@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
@@ -89,6 +90,14 @@ Widget _boundedAuthorizationDialogContent(BuildContext context, Widget child) =>
         child: SingleChildScrollView(child: child),
       ),
     );
+
+@visibleForTesting
+void dismissAuthorizationBrowserRoute(
+  NavigatorState navigator,
+  Route<bool> route,
+) {
+  if (route.isCurrent && navigator.canPop()) navigator.pop();
+}
 
 String _accountModelEditorLine(
   AiGatewayUpstreamModel model, {
@@ -523,17 +532,11 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       );
     }
     if (result.account.connectorType == 'kilocode') {
-      final authorization = await gateway.oauthAuthorization
-          .beginKiloDeviceAuthorization(result.account);
-      if (!mounted) {
-        authorization.cancel();
-        return null;
-      }
-      return showDialog<AiGatewayAccount>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) =>
-            _KiloDeviceAuthorizationDialog(authorization: authorization),
+      return _showDeviceAuthorization(
+        result.account,
+        () => gateway.oauthAuthorization.beginKiloDeviceAuthorization(
+          result.account,
+        ),
       );
     }
     if (result.account.connectorType != 'kimi-coding') {
@@ -542,67 +545,37 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         'codebuddy-intl',
         'workbuddy',
       }.contains(result.account.connectorType)) {
-        final authorization = await gateway.oauthAuthorization
-            .beginTencentDeviceAuthorization(result.account);
-        if (!mounted) {
-          authorization.cancel();
-          return null;
-        }
-        return showDialog<AiGatewayAccount>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => _TencentDeviceAuthorizationDialog(
-            authorization: authorization,
-            connectorType: result.account.connectorType,
+        return _showDeviceAuthorization(
+          result.account,
+          () => gateway.oauthAuthorization.beginTencentDeviceAuthorization(
+            result.account,
           ),
         );
       }
       if (result.account.connectorType == 'grok-cli' ||
           result.account.connectorType == 'xai-oauth') {
-        final authorization = await gateway.oauthAuthorization
-            .beginXaiDeviceAuthorization(result.account);
-        if (!mounted) {
-          authorization.cancel();
-          return null;
-        }
-        return showDialog<AiGatewayAccount>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => _XaiDeviceAuthorizationDialog(
-            authorization: authorization,
-            connectorType: result.account.connectorType,
+        return _showDeviceAuthorization(
+          result.account,
+          () => gateway.oauthAuthorization.beginXaiDeviceAuthorization(
+            result.account,
           ),
         );
       }
       if (result.account.connectorType == 'github' ||
           result.account.connectorType == 'ghe-copilot') {
-        final authorization = await gateway.oauthAuthorization
-            .beginGithubDeviceAuthorization(result.account);
-        if (!mounted) {
-          authorization.cancel();
-          return null;
-        }
-        return showDialog<AiGatewayAccount>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => _XaiDeviceAuthorizationDialog(
-            authorization: authorization,
-            connectorType: result.account.connectorType,
+        return _showDeviceAuthorization(
+          result.account,
+          () => gateway.oauthAuthorization.beginGithubDeviceAuthorization(
+            result.account,
           ),
         );
       }
       if (result.account.connectorType == 'muse-code') {
-        final authorization = await gateway.oauthAuthorization
-            .beginMetaMuseDeviceAuthorization(result.account);
-        if (!mounted) {
-          authorization.cancel();
-          return null;
-        }
-        return showDialog<AiGatewayAccount>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) =>
-              _MetaMuseDeviceAuthorizationDialog(authorization: authorization),
+        return _showDeviceAuthorization(
+          result.account,
+          () => gateway.oauthAuthorization.beginMetaMuseDeviceAuthorization(
+            result.account,
+          ),
         );
       }
       var useInAppBrowser = result.account.connectorType == 'zed-hosted';
@@ -689,17 +662,21 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       );
     }
 
-    final authorization = await gateway.oauthAuthorization
-        .beginKimiCodeDeviceAuthorization(result.account);
-    if (!mounted) {
-      authorization.cancel();
-      return null;
-    }
+    throw const AiGatewayOAuthException();
+  }
+
+  Future<AiGatewayAccount?> _showDeviceAuthorization(
+    AiGatewayAccount account,
+    Future<AiGatewayOAuthDeviceAuthorization> Function() beginAuthorization,
+  ) async {
+    if (!mounted) return null;
     return showDialog<AiGatewayAccount>(
       context: context,
       barrierDismissible: false,
-      builder: (_) =>
-          _KimiCodeDeviceAuthorizationDialog(authorization: authorization),
+      builder: (_) => _DeviceAuthorizationDialog(
+        providerName: _deviceAuthorizationProviderName(account.connectorType),
+        onRetry: beginAuthorization,
+      ),
     );
   }
 
@@ -2430,371 +2407,549 @@ class _CursorOAuthAuthorizationDialog extends StatelessWidget {
   }
 }
 
-class _KimiCodeDeviceAuthorizationDialog extends StatefulWidget {
-  final AiGatewayOAuthDeviceAuthorization authorization;
+class _DeviceAuthorizationDialog extends StatefulWidget {
+  final String providerName;
+  final Future<AiGatewayOAuthDeviceAuthorization> Function() onRetry;
 
-  const _KimiCodeDeviceAuthorizationDialog({required this.authorization});
-
-  @override
-  State<_KimiCodeDeviceAuthorizationDialog> createState() =>
-      _KimiCodeDeviceAuthorizationDialogState();
-}
-
-class _KimiCodeDeviceAuthorizationDialogState
-    extends State<_KimiCodeDeviceAuthorizationDialog> {
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.authorization.completed.then(
-      (account) {
-        if (mounted) Navigator.of(context).pop(account);
-      },
-      onError: (Object _) {
-        if (mounted) {
-          setState(() {
-            _error =
-                AppLocalizations.of(context)
-                    ?.llmProviderAuthorizationFailed('Kimi Code') ??
-                'Kimi Code 授权失败，请重新开始登录。';
-          });
-        }
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => PopScope<AiGatewayAccount>(
-    onPopInvokedWithResult: (didPop, _) {
-      if (didPop) widget.authorization.cancel();
-    },
-    child: AlertDialog(
-      title: Text(
-        AppLocalizations.of(context)?.llmSignInProvider('Kimi Code CLI') ??
-            '登录 Kimi Code CLI',
-      ),
-      content: _boundedAuthorizationDialogContent(
-        context,
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              AppLocalizations.of(context)?.llmAccountUiOpenThe ??
-                  '打开 Kimi 验证页面，输入下面的代码。授权完成后 Stroom 会自动保存账号。',
-            ),
-            const SizedBox(height: 12),
-            SelectableText(widget.authorization.userCode),
-            const SizedBox(height: 8),
-            SelectableText(
-              widget.authorization.verificationUriComplete.toString(),
-            ),
-            if (_error != null) ...[const SizedBox(height: 12), Text(_error!)],
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () async {
-            await launchUrl(
-              widget.authorization.verificationUriComplete,
-              mode: LaunchMode.externalApplication,
-            );
-          },
-          child: Text(
-            AppLocalizations.of(context)?.llmAccountUiOpenKimi ?? '打开 Kimi',
-          ),
-        ),
-        TextButton(
-          onPressed: () {
-            widget.authorization.cancel();
-            Navigator.of(context).pop();
-          },
-          child: Text(AppLocalizations.of(context)?.llmCancel ?? '取消'),
-        ),
-      ],
-    ),
-  );
-}
-
-class _KiloDeviceAuthorizationDialog extends StatefulWidget {
-  final AiGatewayOAuthDeviceAuthorization authorization;
-
-  const _KiloDeviceAuthorizationDialog({required this.authorization});
-
-  @override
-  State<_KiloDeviceAuthorizationDialog> createState() =>
-      _KiloDeviceAuthorizationDialogState();
-}
-
-class _KiloDeviceAuthorizationDialogState
-    extends State<_KiloDeviceAuthorizationDialog> {
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.authorization.completed.then(
-      (account) {
-        if (mounted) Navigator.of(context).pop(account);
-      },
-      onError: (Object _) {
-        if (mounted) {
-          setState(() {
-            _error =
-                AppLocalizations.of(context)
-                    ?.llmProviderAuthorizationFailed('Kilo Code') ??
-                'Kilo Code 授权失败，请重新开始登录。';
-          });
-        }
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => PopScope<AiGatewayAccount>(
-    onPopInvokedWithResult: (didPop, _) {
-      if (didPop) widget.authorization.cancel();
-    },
-    child: AlertDialog(
-      title: Text(
-        AppLocalizations.of(context)?.llmSignInProvider('Kilo Code') ??
-            '登录 Kilo Code',
-      ),
-      content: _boundedAuthorizationDialogContent(
-        context,
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              AppLocalizations.of(context)?.llmAccountUiOpenTheKilo ??
-                  '打开 Kilo Code 验证页面并输入代码。授权完成后 Stroom 会自动保存账号。',
-            ),
-            const SizedBox(height: 12),
-            SelectableText(widget.authorization.userCode),
-            const SizedBox(height: 8),
-            SelectableText(
-              widget.authorization.verificationUriComplete.toString(),
-            ),
-            if (_error != null) ...[const SizedBox(height: 12), Text(_error!)],
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () async {
-            await launchUrl(
-              widget.authorization.verificationUriComplete,
-              mode: LaunchMode.externalApplication,
-            );
-          },
-          child: Text(
-            AppLocalizations.of(context)?.llmAccountUiOpenKilo ??
-                '打开 Kilo Code',
-          ),
-        ),
-        TextButton(
-          onPressed: () {
-            widget.authorization.cancel();
-            Navigator.of(context).pop();
-          },
-          child: Text(AppLocalizations.of(context)?.llmCancel ?? '取消'),
-        ),
-      ],
-    ),
-  );
-}
-
-class _MetaMuseDeviceAuthorizationDialog extends StatefulWidget {
-  final AiGatewayOAuthDeviceAuthorization authorization;
-
-  const _MetaMuseDeviceAuthorizationDialog({required this.authorization});
-
-  @override
-  State<_MetaMuseDeviceAuthorizationDialog> createState() =>
-      _MetaMuseDeviceAuthorizationDialogState();
-}
-
-class _MetaMuseDeviceAuthorizationDialogState
-    extends State<_MetaMuseDeviceAuthorizationDialog> {
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.authorization.completed.then(
-      (account) {
-        if (mounted) Navigator.of(context).pop(account);
-      },
-      onError: (Object _) {
-        if (mounted) {
-          setState(() {
-            _error =
-                AppLocalizations.of(context)
-                    ?.llmProviderAuthorizationFailed('Meta Muse') ??
-                'Meta Muse 授权失败，请重新开始登录。';
-          });
-        }
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => PopScope<AiGatewayAccount>(
-    onPopInvokedWithResult: (didPop, _) {
-      if (didPop) widget.authorization.cancel();
-    },
-    child: AlertDialog(
-      title: Text(
-        AppLocalizations.of(context)?.llmSignInProvider('Meta Muse Code') ??
-            '登录 Meta Muse Code',
-      ),
-      content: _boundedAuthorizationDialogContent(
-        context,
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              AppLocalizations.of(context)?.llmAccountUiOpenTheMeta ??
-                  '打开 Meta 验证页面并输入下面的代码。授权完成后 Stroom 会自动保存账号。',
-            ),
-            const SizedBox(height: 12),
-            SelectableText(widget.authorization.userCode),
-            const SizedBox(height: 8),
-            SelectableText(
-              widget.authorization.verificationUriComplete.toString(),
-            ),
-            if (_error != null) ...[const SizedBox(height: 12), Text(_error!)],
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () async {
-            await launchUrl(
-              widget.authorization.verificationUriComplete,
-              mode: LaunchMode.externalApplication,
-            );
-          },
-          child: Text(
-            AppLocalizations.of(context)?.llmAccountUiOpenMeta ?? '打开 Meta',
-          ),
-        ),
-        TextButton(
-          onPressed: () {
-            widget.authorization.cancel();
-            Navigator.of(context).pop();
-          },
-          child: Text(AppLocalizations.of(context)?.llmCancel ?? '取消'),
-        ),
-      ],
-    ),
-  );
-}
-
-class _XaiDeviceAuthorizationDialog extends StatefulWidget {
-  final AiGatewayOAuthDeviceAuthorization authorization;
-  final String connectorType;
-
-  const _XaiDeviceAuthorizationDialog({
-    required this.authorization,
-    required this.connectorType,
+  const _DeviceAuthorizationDialog({
+    required this.providerName,
+    required this.onRetry,
   });
 
   @override
-  State<_XaiDeviceAuthorizationDialog> createState() =>
-      _XaiDeviceAuthorizationDialogState();
+  State<_DeviceAuthorizationDialog> createState() =>
+      _DeviceAuthorizationDialogState();
 }
 
-class _XaiDeviceAuthorizationDialogState
-    extends State<_XaiDeviceAuthorizationDialog> {
-  String? _error;
-
-  String get _providerName => switch (widget.connectorType) {
-    'github' => 'GitHub Copilot',
-    'ghe-copilot' => 'GitHub Enterprise Copilot',
-    'grok-cli' => 'Grok Build',
-    _ => 'xAI API',
-  };
+class _DeviceAuthorizationDialogState
+    extends State<_DeviceAuthorizationDialog> {
+  AiGatewayOAuthDeviceAuthorization? _authorization;
+  Timer? _expiryTimer;
+  int? _remainingSeconds;
+  bool _expired = false;
+  bool _failed = false;
+  bool _retrying = false;
+  bool _completed = false;
+  bool _closed = false;
+  bool _codeCopied = false;
+  bool _copyFailed = false;
+  String? _openError;
+  Route<dynamic>? _dialogRoute;
+  Route<bool>? _verificationBrowserRoute;
 
   @override
   void initState() {
     super.initState();
-    widget.authorization.completed.then(
+    _retry();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _dialogRoute ??= ModalRoute.of(context);
+  }
+
+  void _watchCompletion() {
+    final authorization = _authorization;
+    if (authorization == null) return;
+    authorization.approvalSignal.then<void>((_) {
+      if (mounted && !_closed && identical(_authorization, authorization)) {
+        _expiryTimer?.cancel();
+        setState(() => _remainingSeconds = null);
+      }
+    }, onError: (Object _) {});
+    authorization.completed.then(
       (account) {
-        if (mounted) Navigator.of(context).pop(account);
+        if (mounted && !_closed && identical(_authorization, authorization)) {
+          _completed = true;
+          final navigator = Navigator.of(context);
+          final browserRoute = _verificationBrowserRoute;
+          if (browserRoute?.navigator == navigator) {
+            navigator.removeRoute(browserRoute!);
+          }
+          final dialogRoute = _dialogRoute;
+          if (dialogRoute?.navigator == navigator) {
+            navigator.removeRoute(dialogRoute!, account);
+          } else {
+            navigator.pop(account);
+          }
+        }
       },
       onError: (Object _) {
-        if (mounted) {
-          setState(() {
-            _error =
-                AppLocalizations.of(context)
-                    ?.llmProviderAuthorizationFailed(_providerName) ??
-                '$_providerName 授权失败，请重新开始登录。';
-          });
+        if (mounted && !_closed && identical(_authorization, authorization)) {
+          setState(() => _failed = true);
+          _dismissVerificationBrowser();
         }
       },
     );
   }
 
-  @override
-  Widget build(BuildContext context) => PopScope<AiGatewayAccount>(
-    onPopInvokedWithResult: (didPop, _) {
-      if (didPop) widget.authorization.cancel();
-    },
-    child: AlertDialog(
-      title: Text(
-        AppLocalizations.of(context)?.llmSignInProvider(_providerName) ??
-            '登录 $_providerName',
+  void _closeDialog() {
+    _closed = true;
+    if (!_completed) _authorization?.cancel();
+  }
+
+  void _updateExpiry() {
+    final authorization = _authorization;
+    if (authorization == null || !mounted) return;
+    if (authorization.approvalReceived) {
+      _expiryTimer?.cancel();
+      if (_remainingSeconds != null) setState(() => _remainingSeconds = null);
+      return;
+    }
+    final expiresAt = authorization.expiresAt;
+    if (expiresAt == null) return;
+    final duration = expiresAt.difference(DateTime.now());
+    final expired = duration <= Duration.zero;
+    final remaining = expired ? 0 : (duration.inMilliseconds + 999) ~/ 1000;
+    setState(() {
+      _remainingSeconds = remaining > 0 ? remaining : 0;
+      if (expired && !_expired) {
+        _expired = true;
+        _authorization?.cancel();
+      }
+    });
+    if (expired) {
+      _expiryTimer?.cancel();
+      _dismissVerificationBrowser();
+    }
+  }
+
+  Uri get _openUri {
+    final authorization = _authorization!;
+    final complete = authorization.verificationUriComplete;
+    return complete == authorization.verificationUri
+        ? authorization.verificationUri
+        : complete;
+  }
+
+  Future<void> _openInApp() async {
+    setState(() => _openError = null);
+    final navigator = Navigator.of(context);
+    final route = MaterialPageRoute<bool>(
+      builder: (_) => BrowserPage(
+        initialUrl: _openUri.toString(),
+        sensitiveNavigation: true,
+        closeOnInitialUrlFailure: true,
       ),
-      content: _boundedAuthorizationDialogContent(
-        context,
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              AppLocalizations.of(context)
-                      ?.llmOAuthInstructions(_providerName) ??
-                  '打开 $_providerName 验证页面，输入下面的代码。授权完成后 Stroom 会自动保存账号。',
+    );
+    _verificationBrowserRoute = route;
+    final result = await navigator.push<bool>(route);
+    if (identical(_verificationBrowserRoute, route)) {
+      _verificationBrowserRoute = null;
+    }
+    if (mounted && result == false) setState(() => _openError = 'failed');
+  }
+
+  void _dismissVerificationBrowser() {
+    final route = _verificationBrowserRoute;
+    final navigator = route?.navigator;
+    if (route != null && navigator != null) {
+      dismissAuthorizationBrowserRoute(navigator, route);
+    }
+  }
+
+  Future<void> _openSystem() async {
+    final authorization = _authorization;
+    if (authorization == null || _closed) return;
+    final uri = _openUri;
+    setState(() => _openError = null);
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened &&
+          mounted &&
+          !_closed &&
+          identical(_authorization, authorization)) {
+        setState(() => _openError = 'failed');
+      }
+    } catch (_) {
+      if (mounted && !_closed && identical(_authorization, authorization)) {
+        setState(() => _openError = 'failed');
+      }
+    }
+  }
+
+  Future<void> _retry() async {
+    if (_authorization?.approvalReceived == true && !_failed) return;
+    setState(() {
+      _retrying = true;
+      _openError = null;
+      _codeCopied = false;
+      _copyFailed = false;
+    });
+    _expiryTimer?.cancel();
+    final previous = _authorization;
+    _authorization = null;
+    previous?.cancel();
+    setState(() {
+      _remainingSeconds = null;
+      _expired = false;
+      _failed = false;
+    });
+    try {
+      final next = await widget.onRetry();
+      if (!mounted || _closed) {
+        next.completed.ignore();
+        next.cancel();
+        return;
+      }
+      setState(() {
+        _authorization = next;
+        _remainingSeconds = null;
+        _expired = false;
+        _failed = false;
+        _retrying = false;
+      });
+      _watchCompletion();
+      _updateExpiry();
+      if (next.expiresAt != null) {
+        _expiryTimer = Timer.periodic(
+          const Duration(seconds: 1),
+          (_) => _updateExpiry(),
+        );
+      }
+    } catch (_) {
+      if (mounted && !_closed) {
+        setState(() {
+          _failed = true;
+          _retrying = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final remaining = _remainingSeconds;
+    final authorization = _authorization;
+    if (authorization == null) {
+      return PopScope<AiGatewayAccount>(
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) _closeDialog();
+        },
+        child: AlertDialog(
+          title: Text(
+            l10n?.llmDeviceAuthorizationTitle(widget.providerName) ??
+                'Connect ${widget.providerName}',
+          ),
+          content: _failed
+              ? _boundedAuthorizationDialogContent(
+                  context,
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      l10n?.llmProviderAuthorizationFailed(
+                            widget.providerName,
+                          ) ??
+                          '${widget.providerName} authorization failed. Try again.',
+                    ),
+                  ),
+                )
+              : Semantics(
+                  liveRegion: true,
+                  label:
+                      l10n?.llmDeviceAuthorizationWaiting(
+                        widget.providerName,
+                      ) ??
+                      'Starting ${widget.providerName} authorization…',
+                  child: const SizedBox(
+                    height: 56,
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                ),
+          actions: [
+            TextButton(
+              onPressed: _retrying ? null : _retry,
+              child: Text(
+                l10n?.llmDeviceAuthorizationRetry ?? 'Get a new code',
+              ),
             ),
-            const SizedBox(height: 12),
-            SelectableText(widget.authorization.userCode),
-            const SizedBox(height: 8),
-            SelectableText(
-              widget.authorization.verificationUriComplete.toString(),
+            TextButton(
+              key: const ValueKey('device_authorization_cancel'),
+              onPressed: () {
+                _closeDialog();
+                Navigator.of(context).pop();
+              },
+              child: Text(l10n?.cancel ?? 'Cancel'),
             ),
-            if (_error != null) ...[const SizedBox(height: 12), Text(_error!)],
           ],
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () async {
-            await launchUrl(
-              widget.authorization.verificationUriComplete,
-              mode: LaunchMode.externalApplication,
-            );
-          },
-          child: Text(
-            AppLocalizations.of(context)
-                    ?.llmOpenProviderAuthorization(_providerName) ??
-                '打开 $_providerName',
+      );
+    }
+    final timeText = remaining == null
+        ? null
+        : '${remaining ~/ 60}:${(remaining % 60).toString().padLeft(2, '0')}';
+    final completeAvailable = authorization.hasCompleteVerificationUri;
+    final approvalReceived = authorization.approvalReceived;
+    final progressStatus = approvalReceived
+        ? (l10n?.llmDeviceAuthorizationFinishing(widget.providerName) ??
+              'Approval received. Finishing ${widget.providerName} setup…')
+        : (l10n?.llmDeviceAuthorizationWaiting(widget.providerName) ??
+              'Waiting for ${widget.providerName} approval… Stroom checks automatically.');
+    final supportsInAppBrowser =
+        kIsWeb || Theme.of(context).platform != TargetPlatform.linux;
+    final guidance = completeAvailable
+        ? (l10n?.llmDeviceAuthorizationCompleteLink(widget.providerName) ??
+              'Open the ${widget.providerName} link; it may fill in the code automatically.')
+        : (l10n?.llmDeviceAuthorizationPasteCode(widget.providerName) ??
+              'Open ${widget.providerName} verification and enter this code.');
+
+    return PopScope<AiGatewayAccount>(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) {
+          _closeDialog();
+        }
+      },
+      child: AlertDialog(
+        title: Text(
+          l10n?.llmDeviceAuthorizationTitle(widget.providerName) ??
+              'Connect ${widget.providerName}',
+        ),
+        content: _boundedAuthorizationDialogContent(
+          context,
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(guidance),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SelectableText(
+                        authorization.userCode,
+                        key: const ValueKey('device_authorization_code'),
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip:
+                          l10n?.llmDeviceAuthorizationCopyCode ?? 'Copy code',
+                      onPressed: () async {
+                        setState(() {
+                          _codeCopied = false;
+                          _copyFailed = false;
+                        });
+                        try {
+                          await Clipboard.setData(
+                            ClipboardData(text: authorization.userCode),
+                          );
+                        } catch (_) {
+                          if (context.mounted &&
+                              !_closed &&
+                              identical(_authorization, authorization)) {
+                            setState(() => _copyFailed = true);
+                          }
+                          return;
+                        }
+                        if (!context.mounted ||
+                            _closed ||
+                            !identical(_authorization, authorization)) {
+                          return;
+                        }
+                        setState(() {
+                          _codeCopied = true;
+                          _copyFailed = false;
+                        });
+                      },
+                      icon: const Icon(Icons.copy),
+                    ),
+                  ],
+                ),
+              ),
+              if (_codeCopied) ...[
+                const SizedBox(height: 6),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    l10n?.llmDeviceAuthorizationCodeCopied ??
+                        'Verification code copied.',
+                    key: const ValueKey('device_authorization_copied'),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ),
+              ],
+              if (_copyFailed) ...[
+                const SizedBox(height: 6),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    l10n?.llmDeviceAuthorizationCopyFailed ?? 'Could not copy the code. Select it above and copy it manually.',
+                    key: const ValueKey('device_authorization_copy_error'),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 8),
+              if (remaining != null && !approvalReceived)
+                Text(
+                  l10n?.llmDeviceAuthorizationExpiresIn(timeText!) ??
+                      'Code expires in $timeText',
+                  key: const ValueKey('device_authorization_countdown'),
+                )
+              else if (!approvalReceived)
+                Text(
+                  l10n?.llmDeviceAuthorizationExpiryUnavailable ?? 'The provider does not publish a code expiry. Keep this dialog open; cancel and start again if approval stops responding.',
+                ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (supportsInAppBrowser)
+                    FilledButton.icon(
+                      key: const ValueKey('device_authorization_open_in_app'),
+                      onPressed:
+                          approvalReceived || _failed || _expired || _retrying
+                          ? null
+                          : _openInApp,
+                      icon: const Icon(Icons.web),
+                      label: Text(
+                        l10n?.llmDeviceAuthorizationOpenInApp(
+                              widget.providerName,
+                            ) ??
+                            'Open ${widget.providerName} in Stroom',
+                      ),
+                    ),
+                  if (supportsInAppBrowser)
+                    OutlinedButton.icon(
+                      key: const ValueKey('device_authorization_open_system'),
+                      onPressed:
+                          approvalReceived || _failed || _expired || _retrying
+                          ? null
+                          : _openSystem,
+                      icon: const Icon(Icons.open_in_browser),
+                      label: Text(
+                        l10n?.llmDeviceAuthorizationOpenSystem(
+                              widget.providerName,
+                            ) ??
+                            'Open ${widget.providerName} in system browser',
+                      ),
+                    ),
+                  if (!supportsInAppBrowser)
+                    FilledButton.icon(
+                      key: const ValueKey('device_authorization_open_system'),
+                      onPressed:
+                          approvalReceived || _failed || _expired || _retrying
+                          ? null
+                          : _openSystem,
+                      icon: const Icon(Icons.open_in_browser),
+                      label: Text(
+                        l10n?.llmDeviceAuthorizationOpenSystem(
+                              widget.providerName,
+                            ) ??
+                            'Open ${widget.providerName} in system browser',
+                      ),
+                    ),
+                ],
+              ),
+              if (_openError != null) ...[
+                const SizedBox(height: 8),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    !supportsInAppBrowser
+                        ? (l10n?.llmDeviceAuthorizationLinuxBrowserFailed(
+                                widget.providerName,
+                              ) ??
+                              'Could not open ${widget.providerName}. Set a default system browser, then retry or copy the code.')
+                        : (l10n?.llmDeviceAuthorizationOpenFailed ??
+                              'Could not open the verification page. Try the other browser option or copy the code.'),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              ],
+              if (_failed || (!approvalReceived && _expired)) ...[
+                const SizedBox(height: 12),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _expired && !approvalReceived
+                        ? (l10n?.llmDeviceAuthorizationExpired ??
+                              'This code has expired. Start a new authorization to get another code.')
+                        : (l10n?.llmProviderAuthorizationFailed(
+                                widget.providerName,
+                              ) ??
+                              '${widget.providerName} authorization failed. Try again with a new code.'),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
+              ] else ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Semantics(
+                      label: progressStatus,
+                      child: const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(progressStatus),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
           ),
         ),
-        TextButton(
-          onPressed: () {
-            widget.authorization.cancel();
-            Navigator.of(context).pop();
-          },
-          child: Text(AppLocalizations.of(context)?.llmCancel ?? '取消'),
-        ),
-      ],
-    ),
-  );
+        actions: [
+          if (_failed ||
+              (!approvalReceived &&
+                  (_expired || authorization.expiresAt == null)))
+            TextButton(
+              onPressed: _retrying ? null : _retry,
+              child: _retrying
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(l10n?.llmDeviceAuthorizationRetry ?? 'Get a new code'),
+            ),
+          TextButton(
+            key: const ValueKey('device_authorization_cancel'),
+            onPressed: () {
+              _closeDialog();
+              Navigator.of(context).pop();
+            },
+            child: Text(l10n?.cancel ?? 'Cancel'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _expiryTimer?.cancel();
+    if (!_completed && !_closed) _authorization?.cancel();
+    super.dispose();
+  }
 }
 
 class _ManagementData {
@@ -4377,102 +4532,6 @@ String _authLabel(
     'none' => l10n?.llmAccountUiNoCertification ?? '无认证',
     _ => type,
   };
-}
-
-class _TencentDeviceAuthorizationDialog extends StatefulWidget {
-  final AiGatewayOAuthDeviceAuthorization authorization;
-  final String connectorType;
-
-  const _TencentDeviceAuthorizationDialog({
-    required this.authorization,
-    required this.connectorType,
-  });
-
-  @override
-  State<_TencentDeviceAuthorizationDialog> createState() =>
-      _TencentDeviceAuthorizationDialogState();
-}
-
-class _TencentDeviceAuthorizationDialogState
-    extends State<_TencentDeviceAuthorizationDialog> {
-  String? _error;
-
-  String get _name => switch (widget.connectorType) {
-    'codebuddy-cn' => 'CodeBuddy',
-    'codebuddy-intl' => 'CodeBuddy International',
-    _ => 'WorkBuddy',
-  };
-
-  @override
-  void initState() {
-    super.initState();
-    widget.authorization.completed.then(
-      (account) {
-        if (mounted) Navigator.of(context).pop(account);
-      },
-      onError: (Object _) {
-        if (mounted) {
-          setState(() {
-            _error =
-                AppLocalizations.of(context)
-                    ?.llmProviderAuthorizationFailed(_name) ??
-                '$_name 授权失败，请重新开始登录。';
-          });
-        }
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => PopScope<AiGatewayAccount>(
-    onPopInvokedWithResult: (didPop, _) {
-      if (didPop) widget.authorization.cancel();
-    },
-    child: AlertDialog(
-      title: Text(
-        AppLocalizations.of(context)?.llmSignInProvider(_name) ?? '登录 $_name',
-      ),
-      content: _boundedAuthorizationDialogContent(
-        context,
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              AppLocalizations.of(context)?.llmOAuthInstructions(_name) ??
-                  '打开 $_name 验证页面并输入下方代码。授权完成后 Stroom 会自动保存账号。',
-            ),
-            const SizedBox(height: 12),
-            SelectableText(widget.authorization.userCode),
-            const SizedBox(height: 8),
-            SelectableText(
-              widget.authorization.verificationUriComplete.toString(),
-            ),
-            if (_error != null) ...[const SizedBox(height: 12), Text(_error!)],
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => launchUrl(
-            widget.authorization.verificationUriComplete,
-            mode: LaunchMode.externalApplication,
-          ),
-          child: Text(
-            AppLocalizations.of(context)?.llmAccountUiOpenVerification ??
-                '打开验证页面',
-          ),
-        ),
-        TextButton(
-          onPressed: () {
-            widget.authorization.cancel();
-            Navigator.of(context).pop();
-          },
-          child: Text(AppLocalizations.of(context)?.llmCancel ?? '取消'),
-        ),
-      ],
-    ),
-  );
 }
 
 String _authSourceLabel(
@@ -9582,6 +9641,20 @@ String _oauthProviderName(String connectorType) => switch (connectorType) {
       'qoder' => 'Qoder',
       'devin' => 'Devin',
       'zed-hosted' => 'Zed',
+      final other => other,
+    };
+
+String _deviceAuthorizationProviderName(String connectorType) =>
+    switch (connectorType) {
+      'github' => 'GitHub Copilot',
+      'ghe-copilot' => 'GitHub Enterprise Copilot',
+      'grok-cli' => 'Grok Build',
+      'xai-oauth' => 'xAI API',
+      'codebuddy-cn' => 'CodeBuddy',
+      'codebuddy-intl' => 'CodeBuddy International',
+      'workbuddy' => 'WorkBuddy',
+      'kilocode' => 'Kilo Code',
+      'muse-code' => 'Meta Muse Code',
       final other => other,
     };
 

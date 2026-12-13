@@ -182,9 +182,15 @@ class LlmOAuthTokenClient {
       final deviceCode = _nonEmptyString(data['device_code']);
       final userCode = _nonEmptyString(data['user_code']);
       final verifyText = _nonEmptyString(
+        data['verification_uri'] ?? data['verification_uri_complete'],
+      );
+      final completeText = _nonEmptyString(
         data['verification_uri_complete'] ?? data['verification_uri'],
       );
+      final hasCompleteVerificationUri =
+          _nonEmptyString(data['verification_uri_complete']) != null;
       final verification = Uri.tryParse(verifyText ?? '');
+      final complete = Uri.tryParse(completeText ?? '');
       final expires = _positiveSeconds(data['expires_in']);
       final rawInterval = data['interval'];
       final parsedInterval = rawInterval is num
@@ -195,17 +201,24 @@ class LlmOAuthTokenClient {
       if (deviceCode == null ||
           userCode == null ||
           verification == null ||
+          complete == null ||
           verification.scheme != 'https' ||
+          complete.scheme != 'https' ||
           verification.userInfo.isNotEmpty ||
+          complete.userInfo.isNotEmpty ||
           (connectorType == 'github' && verification.host != 'github.com') ||
+          (connectorType == 'github' && complete.host != 'github.com') ||
           (connectorType == 'ghe-copilot' && verification.host != base.host) ||
+          (connectorType == 'ghe-copilot' && complete.host != base.host) ||
           expires == null) {
         throw const LlmOAuthFlowException();
       }
       return LlmGithubDeviceCode.fromOAuthResponse(
         deviceCode: deviceCode,
         connectorType: connectorType,
-        authorizationUri: verification,
+        verificationUri: verification,
+        verificationUriComplete: complete,
+        hasCompleteVerificationUri: hasCompleteVerificationUri,
         userCode: userCode,
         expiresIn: Duration(seconds: expires),
         interval: Duration(seconds: interval),
@@ -218,6 +231,7 @@ class LlmOAuthTokenClient {
   Future<Map<String, dynamic>> pollGithubDeviceAuthorization({
     required String connectorType,
     required LlmGithubDeviceCode deviceCode,
+    VoidCallback? onApproval,
     String? enterpriseUrl,
     String? clientId,
     CancelToken? cancelToken,
@@ -269,6 +283,7 @@ class LlmOAuthTokenClient {
           }
           throw const LlmOAuthFlowException();
         }
+        onApproval?.call();
         final userUri = connectorType == 'github'
             ? base.replace(path: '/user')
             : base.replace(path: _githubPath(base, '/api/v3/user'));
@@ -1543,6 +1558,7 @@ class LlmOAuthTokenClient {
 
   Future<Map<String, dynamic>> pollMetaMuseDeviceAuthorization({
     required LlmMetaMuseDeviceCode deviceCode,
+    VoidCallback? onApproval,
     String? expectedEmail,
     CancelToken? cancelToken,
   }) async {
@@ -1594,6 +1610,7 @@ class LlmOAuthTokenClient {
         if (dcaToken == null || !dcaToken.startsWith('dca:')) {
           throw const LlmOAuthFlowException();
         }
+        onApproval?.call();
         final mintedResponse = await _dio.postUri<Object?>(
           Uri.parse(_metaMuseKeyUri),
           data: {'dca_token': dcaToken},
@@ -1720,6 +1737,7 @@ class LlmOAuthTokenClient {
 
   Future<Map<String, dynamic>> pollXaiDeviceAuthorization({
     required LlmXaiDeviceCode deviceCode,
+    VoidCallback? onApproval,
     String? expectedSubject,
     CancelToken? cancelToken,
   }) async {
@@ -1789,6 +1807,7 @@ class LlmOAuthTokenClient {
             throw const LlmOAuthFlowException();
           }
         }
+        onApproval?.call();
         final identity = await _verifyXaiIdentity(
           idToken: idToken,
           jwksUri: deviceCode.jwksUri,
