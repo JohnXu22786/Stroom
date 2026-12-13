@@ -13426,6 +13426,98 @@ class AppLocalizationsZh extends AppLocalizations {
   String llmDeviceAuthorizationLinuxBrowserFailed(String provider) {
     return 'Could not open $provider. Set a default system browser, then retry or copy the code.';
   }
+
+  @override
+  String get llmAccountGuidePrepare => '1. 准备凭据';
+
+  @override
+  String get llmAccountGuideConnect => '2. 填写并保存';
+
+  @override
+  String get llmAccountGuideVerify => '3. 验证模型';
+
+  @override
+  String get llmAccountGuideAnonymous => '此模式无需凭据；仅可使用已确认的免费模型。';
+
+  @override
+  String get llmAccountGuideJson => '从服务商云控制台下载对应的服务账号或云凭据 JSON 文件。';
+
+  @override
+  String llmAccountGuideGetCredential(String provider, String authentication) {
+    return '在 $provider 官方账号控制台获取所需的$authentication。确认已启用 API，且凭据有权访问模型。';
+  }
+
+  @override
+  String get llmAccountGuideFillAndSave =>
+      '填写上方必填项并保存。密钥保存在平台安全存储中；切换认证方式会清除尚未保存的凭据草稿。';
+
+  @override
+  String get llmAccountGuideModelRecovery =>
+      '先保存，再刷新模型目录。若发现失败，请检查基础 URL、协议、区域、密钥权限和模型访问权限；修正后重试，也可手动填写模型 ID。';
+
+  @override
+  String get llmAccountGuideAzureModelRecovery =>
+      '保存后检查 Azure 主机地址和 API 版本是否与资源一致，并确认密钥有权使用该部署。此连接器使用部署 ID 作为模型。验证失败时，请检查主机、部署 ID、API 版本或权限后重试。';
+
+  @override
+  String get llmAccountGuideOpenConsole => '打开官方密钥控制台';
+
+  @override
+  String get llmAccountGuidePaste => '粘贴';
+
+  @override
+  String get llmAccountGuideChooseJson => '选择 JSON 文件';
+
+  @override
+  String get llmAccountGuideInvalidJson => '凭据内容不是此认证方式所需的有效 JSON。';
+
+  @override
+  String get llmAccountGuideClipboardFailed => '无法读取剪贴板内容。请重新复制凭据后再粘贴。';
+
+  @override
+  String get llmAccountGuideJsonImportFailed =>
+      '无法读取此 JSON 文件。请选择其他文件或粘贴 JSON 内容。';
+
+  @override
+  String get llmAccountGuideOpenLinkFailed => '无法打开服务商控制台，请在浏览器中打开其官方网站。';
+
+  @override
+  String get llmAccountGuideBaseUrl =>
+      '填写 API 基础 URL，例如 https://api.example.com/v1。不要添加 chat/completions 路径；Stroom 会根据所选协议补全路径。';
+
+  @override
+  String get llmAccountGuideOAuth =>
+      '新账号请先保存以启动服务商授权，并按提示登录。已有授权会继续使用；只有授权过期或配置发生变化时才需重新授权。';
+
+  @override
+  String get llmAccountGuideAwsChain =>
+      '在主机 AWS 配置文件或实例角色中设置 Bedrock 调用权限；Stroom 会读取默认凭据链。';
+
+  @override
+  String get llmAccountGuideOllamaLocal =>
+      '同一设备运行 Ollama 时使用 http://localhost:11434。手机上的 localhost 指手机本身；请填写手机可访问的主机地址并允许局域网访问。';
+
+  @override
+  String get llmAccountGuideNoCredential => '此认证方式无需凭据；请确认服务商允许无凭据访问。';
+
+  @override
+  String get llmAccountGuideCustomNoAuth =>
+      '在下方的“端点地址”字段填写服务基础 URL。仅当端点允许匿名请求时，才留空认证信息。';
+
+  @override
+  String get llmAccountGuideCustomCredential => '请向所配置服务的运营方获取 API Key。';
+
+  @override
+  String get llmAccountGuideCatalogManaged =>
+      '先保存账号，再使用可用的模型目录刷新功能。若刷新按钮不可用，表示该连接器提供固定模型目录，无法手动编辑。';
+
+  @override
+  String get llmAccountGuideBedrockJson =>
+      '在 AWS IAM 安全凭据中获取 AccessKeyId 和 SecretAccessKey，并按 JSON 格式填写；临时密钥还需包含 SessionToken。';
+
+  @override
+  String get llmAccountGuideAmazonQJson =>
+      '导入包含 refresh_token 的 AWS Builder ID OAuth JSON。请勿粘贴浏览器 Cookie 或 AWS 账号密码。';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
