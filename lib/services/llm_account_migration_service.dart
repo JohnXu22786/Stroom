@@ -392,7 +392,9 @@ class LlmAccountMigrationService {
                     : 'openai'),
             'authType': config['authType'] is String
                 ? config['authType']
-                : (credentialRef == null ? 'none' : 'api_key'),
+                : (oldAccount['authType'] is String
+                    ? oldAccount['authType']
+                    : (credentialRef == null ? 'none' : 'api_key')),
             'displayName': _firstNonEmptyString([
                   config['providerName'],
                   config['name'],
