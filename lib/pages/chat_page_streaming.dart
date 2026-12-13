@@ -355,6 +355,14 @@ extension _ChatPageStreamingExt on _ChatPageState {
   }) async {
     final effectiveConvId =
         capturedConvId ?? ref.read(activeConversationIdProvider) ?? '';
+    if (effectiveConvId.isNotEmpty &&
+        (_modelSelectionCheckPendingConversationId == effectiveConvId ||
+            _unresolvedModelSelectionConversationId == effectiveConvId)) {
+      if (_unresolvedModelSelectionConversationId == effectiveConvId) {
+        _showSavedModelReselectionNotice(effectiveConvId);
+      }
+      return null;
+    }
     final manager = ref.read(chatStreamManagerProvider);
     // 解析本次发送实际使用的助手：对话绑定的助手优先（创建时按
     // assistantId 绑定并持久化；全局搜索等入口可能绕过"选择助手"页面

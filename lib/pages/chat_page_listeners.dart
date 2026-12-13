@@ -513,6 +513,10 @@ extension _ChatPageListenersExt on _ChatPageState {
   void _registerActiveConversationListener() {
     ref.listen(activeConversationIdProvider, (prev, next) {
       if (next != prev) {
+        _updateModelSelectionState(
+          pendingConversationId: next,
+          unresolvedConversationId: null,
+        );
         _conversationLoadGeneration++;
         _clearNextRequestAccountId();
       }
@@ -718,6 +722,15 @@ extension _ChatPageListenersExt on _ChatPageState {
           if (mounted) _restoreActiveConversationModel();
         });
       }
+    });
+  }
+
+  void _registerAssistantLoadListener() {
+    ref.listen(assistantInitialLoadProvider, (_, next) {
+      if (!next.hasValue) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _restoreActiveConversationModel();
+      });
     });
   }
 

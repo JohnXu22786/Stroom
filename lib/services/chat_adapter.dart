@@ -1209,8 +1209,9 @@ Set<String> resolveEnabledToolNames({
 ///
 /// Returns the model display name when it still exists among
 /// [availableModels]; returns null when the conversation has no record or
-/// the recorded model was removed from the provider configs — in both
-/// cases the assistant default / first model applies (the fallback).
+/// the recorded model cannot be uniquely resolved. Use
+/// [perConversationModelRestore] when the caller needs to distinguish those
+/// cases before deciding whether a fallback is safe.
 ///
 /// Pure so the priority policy is unit-testable; the side effects (adapter
 /// select + per-model settings restore) live in the chat page.
@@ -1228,6 +1229,34 @@ String? perConversationModelToRestore({
     providerConfigId: lastUsedProviderConfigId,
     displayName: lastUsedModelName,
   )?.displayName;
+}
+
+/// Distinguishes a conversation with no saved model choice from one whose
+/// saved identity can no longer be resolved. Callers must not apply a default
+/// or first-model fallback to the latter, since that could switch providers.
+({bool hasSavedReference, String? displayName}) perConversationModelRestore({
+  String? lastUsedModelName,
+  String? lastUsedModelId,
+  String? lastUsedProviderName,
+  String? lastUsedProviderConfigId,
+  required List<AvailableModel> availableModels,
+}) {
+  final hasSavedReference = [
+    lastUsedModelName,
+    lastUsedModelId,
+    lastUsedProviderName,
+    lastUsedProviderConfigId,
+  ].any((value) => value?.trim().isNotEmpty == true);
+  return (
+    hasSavedReference: hasSavedReference,
+    displayName: perConversationModelToRestore(
+      lastUsedModelName: lastUsedModelName,
+      lastUsedModelId: lastUsedModelId,
+      lastUsedProviderName: lastUsedProviderName,
+      lastUsedProviderConfigId: lastUsedProviderConfigId,
+      availableModels: availableModels,
+    ),
+  );
 }
 
 /// 从 ProviderEntriesState 解析出所有可选的 LLM 模型（显示名格式与

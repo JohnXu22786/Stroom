@@ -367,9 +367,17 @@ extension _ChatPagePersistenceExt on _ChatPageState {
     bool allowDuringHistoryModification = false,
   }) async {
     if (_isModifyingHistory && !allowDuringHistoryModification) return null;
+    String? convId = ref.read(activeConversationIdProvider);
+    if (convId != null &&
+        (_modelSelectionCheckPendingConversationId == convId ||
+            _unresolvedModelSelectionConversationId == convId)) {
+      if (_unresolvedModelSelectionConversationId == convId) {
+        _showSavedModelReselectionNotice(convId);
+      }
+      return null;
+    }
     // Guard: only block sending if THIS conversation is streaming,
     // not if another conversation happens to be streaming elsewhere.
-    String? convId = ref.read(activeConversationIdProvider);
     ConversationsNotifier? temporaryCountdownNotifier;
     var countdownPaused = false;
     var countdownResolved = false;
@@ -394,6 +402,12 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       final createdId =
           ref.read(conversationsProvider.notifier).createConversation();
       convId = createdId;
+      // This is a new, unbound conversation. Its first model is the current
+      // explicit chat selection, so it has no stored model reference to wait on.
+      _updateModelSelectionState(
+        pendingConversationId: null,
+        unresolvedConversationId: null,
+      );
       if (draftModel != null) {
         ref.read(conversationsProvider.notifier).updateLastUsedModel(
               createdId,

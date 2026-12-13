@@ -1955,6 +1955,46 @@ void main() {
       );
     });
 
+    test('distinguishes an unavailable saved reference from no reference', () {
+      final missing = perConversationModelRestore(
+        lastUsedModelName: 'deleted-model | OpenAI',
+        lastUsedModelId: 'deleted-id',
+        lastUsedProviderName: 'OpenAI',
+        availableModels: available,
+      );
+      expect(missing.hasSavedReference, isTrue);
+      expect(missing.displayName, isNull);
+
+      final absent = perConversationModelRestore(availableModels: available);
+      expect(absent.hasSavedReference, isFalse);
+      expect(absent.displayName, isNull);
+
+      const duplicateModels = [
+        AvailableModel(
+          displayName: 'gpt-4o | OpenAI',
+          modelId: 'gpt-4o',
+          providerName: 'OpenAI',
+          configIndex: 0,
+          modelIndex: 0,
+        ),
+        AvailableModel(
+          displayName: 'gpt-4o | OpenAI',
+          modelId: 'gpt-4o',
+          providerName: 'OpenAI',
+          configIndex: 1,
+          modelIndex: 0,
+        ),
+      ];
+      final ambiguous = perConversationModelRestore(
+        lastUsedModelName: 'gpt-4o | OpenAI',
+        lastUsedModelId: 'gpt-4o',
+        lastUsedProviderName: 'OpenAI',
+        availableModels: duplicateModels,
+      );
+      expect(ambiguous.hasSavedReference, isTrue);
+      expect(ambiguous.displayName, isNull);
+    });
+
     test('returns null for a stale name (model removed from configs)', () {
       expect(
         perConversationModelToRestore(
@@ -1962,9 +2002,8 @@ void main() {
           availableModels: available,
         ),
         isNull,
-        reason: 'a stale per-conversation model must fall back to the '
-            'assistant default / first model, not crash or select the '
-            'wrong model',
+        reason:
+            'an unavailable saved reference does not resolve to another model',
       );
     });
 
