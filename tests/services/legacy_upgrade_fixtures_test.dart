@@ -319,4 +319,105 @@ void main() {
       }
     },
   );
+
+  test('migrates fixture credentials for duplicate model names and preserves paused accounts', () async {
+    const firstSecret = 'sk_fixture_first_account_secret';
+    const secondSecret = 'sk_fixture_second_account_secret';
+    final fixture = LegacyUpgradeFixtures.preferences('v0.5.6');
+    final entries = jsonDecode(fixture['provider_entries']! as String) as List;
+    final entry = Map<String, dynamic>.from(entries.first as Map);
+    final configs = (entry['configs'] as List)
+        .map((config) => Map<String, dynamic>.from(config as Map))
+        .toList();
+    configs.single['key'] = firstSecret;
+    configs.single['customParams'] = [
+      {
+        'paramName': 'seed',
+        'defaultValue': 'saved',
+        'legacyParamExtension': 'keep',
+      },
+    ];
+    configs.single['models'] = [
+      ...configs.single['models'] as List,
+      {
+        'id': 'fixture-model-duplicate',
+        'name': 'Synthetic model',
+        'modelId': 'fixture-model-v1',
+        'typeConfig': {'context': 4096},
+        'supportStream': true,
+      },
+    ];
+    configs.add({
+      ...configs.single,
+      'id': 'fixture-provider-2',
+      'key': secondSecret,
+    });
+    entry['configs'] = configs;
+    entries[0] = entry;
+    fixture['provider_entries'] = jsonEncode(entries);
+    fixture['llm_accounts_v1'] = jsonEncode({
+      'version': 1,
+      'items': [
+        {
+          'id': 'fixture-provider',
+          'status': 'paused',
+          'authType': 'oauth',
+          'credentialRef': 'stroom.llm.credential.fixture-provider',
+          'policy': {'customRoutingExtension': 'preserve'},
+          'models': [],
+        },
+      ],
+    });
+    SharedPreferences.setMockInitialValues(fixture);
+    final credentials = _FixtureCredentialStore()
+      ..values['stroom.llm.credential.fixture-provider'] = firstSecret;
+
+    final notifier = ProviderEntriesNotifier(credentialStore: credentials);
+    await notifier.load();
+
+    expect(credentials.values.values.toSet(), {firstSecret, secondSecret});
+    final prefs = await SharedPreferences.getInstance();
+    final migratedEntries =
+        jsonDecode(prefs.getString('provider_entries')!) as List;
+    final migratedConfigs = ((migratedEntries.first as Map)['configs'] as List)
+        .cast<Map>();
+    expect(migratedConfigs, hasLength(2));
+    expect(
+      migratedConfigs.every((config) => !config.containsKey('key')),
+      isTrue,
+    );
+    final accountRows =
+        ((jsonDecode(prefs.getString('llm_accounts_v1')!) as Map)['items']
+                as List)
+            .cast<Map>();
+    final firstAccount = accountRows.singleWhere(
+      (row) => row['id'] == 'fixture-provider',
+    );
+    expect(firstAccount['status'], 'paused');
+    expect(firstAccount['authType'], 'oauth');
+    expect(firstAccount['policy']['customRoutingExtension'], 'preserve');
+    expect(
+      firstAccount['endpointConfig']['customParams']
+          .single['legacyParamExtension'],
+      'keep',
+    );
+    for (final (configId, secret) in [
+      ('fixture-provider', firstSecret),
+      ('fixture-provider-2', secondSecret),
+    ]) {
+      final config = migratedConfigs.singleWhere(
+        (row) => row['id'] == configId,
+      );
+      final account = accountRows.singleWhere((row) => row['id'] == configId);
+      expect(config['credentialRef'], account['credentialRef']);
+      expect(credentials.values[account['credentialRef']], secret);
+    }
+    final groups =
+        ((jsonDecode(prefs.getString('llm_model_groups_v1')!) as Map)['items']
+                as List)
+            .cast<Map>();
+    expect(groups, hasLength(4));
+    expect(groups.map((group) => group['id']).toSet(), hasLength(4));
+    expect(prefs.getString('llm_account_migration_v1'), contains('complete'));
+  });
 }

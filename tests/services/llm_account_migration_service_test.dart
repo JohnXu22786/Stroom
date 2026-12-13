@@ -11,6 +11,8 @@ import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/llm_account_migration_service.dart';
 import 'package:stroom/services/llm_credential_store.dart';
 
+import '../fixtures/legacy_upgrade_fixtures.dart';
+
 const _secret = 'sk_live_migration_secret_7421';
 
 void main() {
@@ -134,6 +136,43 @@ void main() {
   });
 
   group('LLM account migration', () {
+    test(
+      'retries a partial account-envelope write from a legacy upgrade fixture',
+      () async {
+        final fixture = LegacyUpgradeFixtures.preferences('v0.5.6');
+        final entries =
+            jsonDecode(fixture['provider_entries']! as String) as List;
+        final entry = Map<String, dynamic>.from(entries.first as Map);
+        (entry['configs'] as List).cast<Map>().single['key'] = _secret;
+        final source = jsonEncode(entries);
+        final preferences =
+            _MemoryLlmPreferences({'provider_entries': source})
+              ..writeThenFailKey =
+                  LlmAccountMigrationService.accountsPreferenceKey;
+        final credentials = _MemoryCredentialStore();
+        final service = _service(preferences, credentials);
+
+        await expectLater(
+          service.migrate(),
+          throwsA(isA<LlmAccountMigrationException>()),
+        );
+
+        expect(preferences.values['provider_entries'], source);
+        expect(
+          preferences.values[LlmAccountMigrationService.accountsPreferenceKey],
+          isNull,
+        );
+        expect(credentials.values, isEmpty);
+
+        expect((await service.migrate()).completed, isTrue);
+        expect(
+          preferences.values['provider_entries']!.contains(_secret),
+          isFalse,
+        );
+        expect(credentials.values.values, contains(_secret));
+      },
+    );
+
     test(
         'legacy chat streaming defaults preserve explicit account capabilities',
         () async {
@@ -2231,6 +2270,7 @@ class _MemoryLlmPreferences implements LlmAccountPreferences {
   final Map<String, String> values;
   final List<String> writeHistory = [];
   String? failNextWriteKey;
+  String? writeThenFailKey;
   bool Function(String key, String value)? failWriteWhen;
 
   _MemoryLlmPreferences([Map<String, String>? initialValues])
@@ -2247,6 +2287,10 @@ class _MemoryLlmPreferences implements LlmAccountPreferences {
       return false;
     }
     values[key] = value;
+    if (writeThenFailKey == key) {
+      writeThenFailKey = null;
+      return false;
+    }
     return true;
   }
 
