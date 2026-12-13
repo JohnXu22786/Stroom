@@ -320,14 +320,11 @@ class AssistantSelectionPage extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlgState) => AlertDialog(
-          title: ConstrainedText(
-            AppLocalizations.of(context)!.assistantCreateNew,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+        builder: (ctx, setDlgState) => _assistantFormDialog(
+          context: ctx,
+          title: AppLocalizations.of(context)!.assistantCreateNew,
           content: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: AssistantEditorFields(
               nameController: nameController,
               descriptionController: descriptionController,
@@ -340,38 +337,29 @@ class AssistantSelectionPage extends ConsumerWidget {
                   AppLocalizations.of(context)!.assistantNewDescriptionHint,
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                disposeControllers();
-                Navigator.pop(ctx);
-              },
-              child: ConstrainedText(
-                AppLocalizations.of(context)!.batchDlgCancel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+          onCancel: () {
+            disposeControllers();
+            Navigator.pop(ctx);
+          },
+          submit: FilledButton(
+            onPressed: () {
+              final name = nameController.text.trim();
+              if (name.isEmpty) return;
+              ref.read(assistantProvider.notifier).createAssistant(
+                    name: name,
+                    prompt: promptController.text.trim(),
+                    emoji: selectedEmoji,
+                    description: descriptionController.text.trim(),
+                  );
+              disposeControllers();
+              Navigator.pop(ctx);
+            },
+            child: ConstrainedText(
+              AppLocalizations.of(context)!.fileManagerCreate,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-            FilledButton(
-              onPressed: () {
-                final name = nameController.text.trim();
-                if (name.isEmpty) return;
-                ref.read(assistantProvider.notifier).createAssistant(
-                      name: name,
-                      prompt: promptController.text.trim(),
-                      emoji: selectedEmoji,
-                      description: descriptionController.text.trim(),
-                    );
-                disposeControllers();
-                Navigator.pop(ctx);
-              },
-              child: ConstrainedText(
-                AppLocalizations.of(context)!.fileManagerCreate,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
