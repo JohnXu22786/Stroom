@@ -194,6 +194,11 @@ class StartupSequenceController {
       }
 
       final repairResult = await DataSafetyManager.checkAndRepair();
+      if (repairResult.verificationUnavailable) {
+        throw StartupDataValidationUnavailable.migration(
+          StateError('Data safety verification is temporarily unavailable.'),
+        );
+      }
       if (repairResult.skippedDueToFreeze || repairResult.frozen) {
         final status = await DataSafetyManager.loadStatus();
         final unreadable = repairResult.statusUnreadable || status.isUnreadable;

@@ -16,6 +16,8 @@ import 'data_safety_manager.dart';
 import 'manifest_database.dart';
 import 'provider_model_migration.dart';
 import 'flow_execution_migration.dart';
+import 'llm_account_migration_service.dart';
+import 'llm_credential_store.dart';
 import 'snapshot_service.dart';
 import 'startup_preferences.dart';
 import 'startup_data_validation_unavailable.dart';
@@ -183,6 +185,12 @@ class DataMigrationService {
   /// 使用，见 [_expandFromLegacyGlobal]）。新代码不再写入该 key。
   static const int currentFormatVersion = 3;
 
+  @visibleForTesting
+  static LlmCredentialStore? debugCredentialStoreForTesting;
+
+  @visibleForTesting
+  static Future<void> Function()? debugRestoredDataValidationForTesting;
+
   // ================================================================
   // 部分标识符与版本常量（委托 DataParts）
   // ================================================================
@@ -225,11 +233,73 @@ class DataMigrationService {
       _MigrationStep(part, 0, null),
   ];
 
-  // Provider-model IDs are staged with credential migration when settings are
-  // loaded; rewriting them here could commit them before secure migration.
+  /// Computes the provider entries a settings v0 restore will produce before
+  /// credential preflight. This lets restore snapshot every secure key the
+  /// later v0→v1→v2 handoff may write.
+  static Future<String?> prepareRestoredProviderEntries({
+    required String? providerEntriesJson,
+    required String? legacyChatConfigsJson,
+  }) async {
+    var providerEntries = providerEntriesJson;
+    final hasLegacyChatConfigs =
+        legacyChatConfigsJson != null && legacyChatConfigsJson.isNotEmpty;
+    if (hasLegacyChatConfigs) {
+      final prepared = await DataMigrationOldConfigs._prepareLegacyChatConfigs(
+        legacyChatConfigsJson,
+      );
+      if (prepared['status'] == 'ready' && prepared['payload'] is String) {
+        final merged = await DataMigrationOldConfigs._mergeLegacyChatConfigs(
+          prepared['payload']! as String,
+          providerEntries,
+        );
+        if (merged['status'] == 'write' && merged['payload'] is String) {
+          providerEntries = merged['payload']! as String;
+        }
+      }
+    }
+    if (providerEntries == null || providerEntries.isEmpty) return null;
+    if (!hasLegacyChatConfigs) {
+      return ProviderModelMigration.migrateSettingsContent(providerEntries);
+    }
+    final fixed = await DataMigrationOldConfigs._fixProviderEntries(
+      providerEntries,
+    );
+    if (fixed['status'] != 'ok' || fixed['payload'] is! String) {
+      if (fixed['status'] != 'ok') return null;
+    }
+    return ProviderModelMigration.migrateSettingsContent(
+      fixed['payload'] is String
+          ? fixed['payload']! as String
+          : providerEntries,
+    );
+  }
+
+  // Settings v1→v2 commits provider model IDs only with secure credentials.
   static Future<void> _deferSettingsV1Migration(
-    StartupMigrationPreferences prefs,
-  ) async {}
+    StartupMigrationPreferences prefs, {
+    LlmCredentialStore? credentialStore,
+    LlmCredentialTransactionLease? transactionLease,
+  }) async {
+    final storedProviderEntries = await prefs.getString('provider_entries');
+    if (storedProviderEntries == null || storedProviderEntries.isEmpty) return;
+
+    // Stable model IDs are staged first. The account migration then commits
+    // those IDs together with secure credentials and provider references.
+    final migratedProviderEntries =
+        await ProviderModelMigration.migrateSettingsContent(
+      storedProviderEntries,
+    );
+    await LlmAccountMigrationService(
+      preferences: _StartupLlmAccountPreferences(prefs),
+      credentialStore: debugCredentialStoreForTesting ??
+          credentialStore ??
+          PlatformLlmCredentialStore(),
+    ).migrate(
+      sourceProviderEntriesJson: migratedProviderEntries,
+      expectedStoredProviderEntriesJson: storedProviderEntries,
+      transactionLease: transactionLease,
+    );
+  }
 
   static void _validateMigrationPlan(
     List<_MigrationStep> registrations,
@@ -476,6 +546,9 @@ class DataMigrationService {
         .join(', ');
     await AppLogService.info('DataMigrationService', '需要数据格式迁移: $detail');
 
+    Map<String, String?>? startupCredentialRollbackSnapshot;
+    LlmCredentialStore? startupCredentialStore;
+
     try {
       // 创建迁移前快照（私有目录结构化快照，无视 1 小时规则）。
       // 快照失败（或并发快照被取消）时绝不继续迁移：没有安全快照
@@ -498,11 +571,41 @@ class DataMigrationService {
       }
 
       // 执行迁移：只迁移版本落后的部分（顺序见 DataParts.all）
-      await _performPartMigrations(stored, prefs: prefs);
-
-      debugPrint('[DataMigrationService] Per-part data format migration '
-          'completed: $detail');
-      await AppLogService.info('DataMigrationService', '数据格式迁移成功: $detail');
+      await _performPartMigrations(
+        stored,
+        prefs: prefs,
+        settingsV1ToV2Migration: (migrationPrefs) async {
+          final storedEntries = await migrationPrefs.getString(
+            'provider_entries',
+          );
+          if (storedEntries != null && storedEntries.isNotEmpty) {
+            startupCredentialStore =
+                debugCredentialStoreForTesting ?? PlatformLlmCredentialStore();
+            final lease =
+                await LlmAccountMigrationService.acquireCredentialTransaction();
+            try {
+              final normalizedEntries =
+                  await ProviderModelMigration.migrateSettingsContent(
+                storedEntries,
+              );
+              startupCredentialRollbackSnapshot =
+                  await LlmAccountMigrationService(
+                    preferences: _StartupLlmAccountPreferences(migrationPrefs),
+                    credentialStore: startupCredentialStore!,
+                  ).snapshotCredentialReferencesForRestore(normalizedEntries);
+              await _deferSettingsV1Migration(
+                migrationPrefs,
+                credentialStore: startupCredentialStore,
+                transactionLease: lease,
+              );
+            } finally {
+              lease.release();
+            }
+          } else {
+            await _deferSettingsV1Migration(migrationPrefs);
+          }
+        },
+      );
 
       // 迁移完成后立即校验迁移后的数据，且在提升版本标记之前完成。
       // Web 另外通过 worker 校验 IndexedDB manifest；原生平台完整性
@@ -524,15 +627,23 @@ class DataMigrationService {
         await AppLogService.error('DataMigrationService',
             '迁移后数据校验失败，恢复迁移前快照并冻结', check.corruptions.first.message);
         var preMigrationDataSafe = false;
+        var snapshotRestored = false;
+        var credentialsRestored = false;
         try {
-          preMigrationDataSafe =
-              await DataSafetyManager.restoreLatestSnapshot();
-          if (!preMigrationDataSafe) {
-            await AppLogService.error(
-                'DataMigrationService', '恢复迁移前快照失败（无可用快照）');
-          }
+          snapshotRestored = await DataSafetyManager.restoreLatestSnapshot();
         } catch (e) {
           debugPrint('[DataMigrationService] 恢复迁移前快照失败: $e');
+        }
+        if (snapshotRestored) {
+          credentialsRestored = await _restoreCredentialSnapshot(
+            startupCredentialRollbackSnapshot,
+            startupCredentialStore,
+          );
+        }
+        preMigrationDataSafe = snapshotRestored && credentialsRestored;
+        if (!preMigrationDataSafe) {
+          await AppLogService.error(
+              'DataMigrationService', '恢复迁移前快照失败（无可用快照）');
         }
         await DataSafetyManager.freezeForMigrationFailure(
           targetFormatVersion: DataParts.all.fold<int>(0, (max, p) {
@@ -544,14 +655,46 @@ class DataMigrationService {
         );
         return const MigrationResult(needsMigration: false);
       }
+      if (check.hasUnavailableChecks) {
+        final description = check.issues
+            .where((issue) => issue.isUnavailable)
+            .map((issue) => issue.message)
+            .join('; ');
+        throw StartupDataValidationUnavailable.migration(StateError(
+          'Post-migration data validation unavailable: $description',
+        ));
+      }
 
       // Commit version markers only after every required post-migration
       // validation has completed successfully. A worker or preference failure
       // in that check must leave the old versions in place so startup retries.
       // Other parts (including future versions) retain their existing values.
       await _recordMigratedParts(prefs, stored, outdatedParts);
+      debugPrint('[DataMigrationService] Per-part data format migration '
+          'completed: $detail');
+      await AppLogService.info('DataMigrationService', '数据格式迁移成功: $detail');
     } catch (e, stackTrace) {
       debugPrint('[DataMigrationService] Migration failed: $e');
+      if (startupCredentialRollbackSnapshot != null && !kIsWeb) {
+        var snapshotRestored = false;
+        var credentialsRestored = false;
+        try {
+          snapshotRestored = await DataSafetyManager.restoreLatestSnapshot();
+        } catch (rollbackError) {
+          debugPrint('[DataMigrationService] 无法恢复迁移前数据快照: $rollbackError');
+        }
+        if (snapshotRestored) {
+          credentialsRestored = await _restoreCredentialSnapshot(
+            startupCredentialRollbackSnapshot,
+            startupCredentialStore,
+          );
+        }
+        if (!snapshotRestored || !credentialsRestored) {
+          debugPrint(
+            '[DataMigrationService] Migration rollback incomplete; retaining current credentials.',
+          );
+        }
+      }
       try {
         await AppLogService.error('DataMigrationService', '数据格式迁移失败', e);
       } catch (logError) {
@@ -615,6 +758,8 @@ class DataMigrationService {
     Map<String, int> stored, {
     required StartupMigrationPreferences prefs,
     Set<String>? onlyParts,
+    Future<void> Function(StartupMigrationPreferences)?
+        settingsV1ToV2Migration,
   }) async {
     _validateMigrationPlan(
       _migrationSteps,
@@ -648,6 +793,12 @@ class DataMigrationService {
       final to = DataParts.currentVersions[step.part]!;
       if (step.fromVersion < from || step.fromVersion >= to) continue;
       if (_mediaParts.contains(step.part) && step.fromVersion == 0) continue;
+      if (step.part == DataParts.settings &&
+          step.fromVersion == 1 &&
+          settingsV1ToV2Migration != null) {
+        await settingsV1ToV2Migration(prefs);
+        continue;
+      }
       await step.run!(prefs);
     }
   }
@@ -681,6 +832,8 @@ class DataMigrationService {
     Set<String>? onlyParts,
     Map<String, int>? restoredPartVersions,
     bool validateRestoredDataBeforeVersionCommit = false,
+    LlmCredentialStore? credentialStore,
+    LlmCredentialTransactionLease? credentialTransactionLease,
   }) async {
     final prefs = await StartupMigrationPreferences.load();
 
@@ -727,6 +880,12 @@ class DataMigrationService {
         stored,
         prefs: prefs,
         onlyParts: selectedParts,
+        settingsV1ToV2Migration: (migrationPrefs) =>
+            _deferSettingsV1Migration(
+          migrationPrefs,
+          credentialStore: credentialStore,
+          transactionLease: credentialTransactionLease,
+        ),
       );
       if (validateRestoredDataBeforeVersionCommit) {
         await _validateRestoredDataBeforeVersionCommit();
@@ -794,6 +953,11 @@ class DataMigrationService {
   /// the restored and migrated data has passed the same checks used by startup.
   static Future<void> _validateRestoredDataBeforeVersionCommit() async {
     try {
+      final testValidation = debugRestoredDataValidationForTesting;
+      if (testValidation != null) {
+        await testValidation();
+        return;
+      }
       if (kIsWeb) {
         await ManifestDatabase.validateWebManifestForStartup();
       }
@@ -801,8 +965,15 @@ class DataMigrationService {
       if (check.hasCorruption) {
         final description =
             check.corruptions.map((issue) => issue.message).join('; ');
+        throw FormatException('Restored data validation failed: $description');
+      }
+      if (check.hasUnavailableChecks) {
+        final description = check.issues
+            .where((issue) => issue.isUnavailable)
+            .map((issue) => issue.message)
+            .join('; ');
         throw StartupDataValidationUnavailable.migration(
-          StateError('Restored data validation failed: $description'),
+          StateError('Restored data validation unavailable: $description'),
         );
       }
     } catch (error, stackTrace) {
@@ -810,10 +981,34 @@ class DataMigrationService {
           error is StartupDataValidationUnavailable) {
         Error.throwWithStackTrace(error, stackTrace);
       }
+      if (error is FormatException) {
+        Error.throwWithStackTrace(error, stackTrace);
+      }
       Error.throwWithStackTrace(
         StartupDataValidationUnavailable.migration(error),
         stackTrace,
       );
+    }
+  }
+
+  static Future<bool> _restoreCredentialSnapshot(
+    Map<String, String?>? snapshot,
+    LlmCredentialStore? credentialStore,
+  ) async {
+    if (snapshot == null || credentialStore == null) return true;
+    LlmCredentialTransactionLease? lease;
+    try {
+      lease = await LlmAccountMigrationService.acquireCredentialTransaction();
+      final prefs = await StartupMigrationPreferences.load();
+      await LlmAccountMigrationService(
+        preferences: _StartupLlmAccountPreferences(prefs),
+        credentialStore: credentialStore,
+      ).restoreCredentialReferencesForRestore(snapshot);
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      lease?.release();
     }
   }
 
@@ -996,6 +1191,22 @@ class DataMigrationService {
       rethrow;
     }
   }
+}
+
+class _StartupLlmAccountPreferences implements LlmAccountPreferences {
+  const _StartupLlmAccountPreferences(this._preferences);
+
+  final StartupMigrationPreferences _preferences;
+
+  @override
+  Future<String?> getString(String key) => _preferences.getString(key);
+
+  @override
+  Future<bool> setString(String key, String value) =>
+      _preferences.setString(key, value);
+
+  @override
+  Future<bool> remove(String key) => _preferences.remove(key);
 }
 
 Map<String, Object?> _transformLegacyConversations(String raw) {

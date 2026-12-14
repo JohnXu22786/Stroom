@@ -1,7 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show debugPrint, kIsWeb, visibleForTesting;
 import 'package:path/path.dart' as p;
 
 import '../utils/app_version.dart';
@@ -11,6 +12,7 @@ import 'app_log_service.dart';
 import 'backup_service.dart';
 import 'backup_service_shared.dart' show collectAttachmentPathsForSafety;
 import 'data_integrity_checker.dart';
+import 'startup_data_validation_unavailable.dart';
 import 'manifest_database.dart';
 import 'snapshot_service.dart';
 import 'storage_service.dart';
@@ -76,23 +78,23 @@ class DataSafetyStatus {
   bool get isUnreadable => state == DataSafetyState.unreadable;
 
   Map<String, dynamic> toJson() => {
-        'state': state.name,
-        if (frozenByVersion != null) 'frozenByVersion': frozenByVersion,
-        if (failedMigration != null) 'failedMigration': failedMigration,
-        if (targetFormatVersion != null)
-          'targetFormatVersion': targetFormatVersion,
-        if (preMigrationDataSafe != null)
-          'preMigrationDataSafe': preMigrationDataSafe,
-        'updatedAt': (updatedAt ?? DateTime.now()).toIso8601String(),
-      };
+    'state': state.name,
+    if (frozenByVersion != null) 'frozenByVersion': frozenByVersion,
+    if (failedMigration != null) 'failedMigration': failedMigration,
+    if (targetFormatVersion != null) 'targetFormatVersion': targetFormatVersion,
+    if (preMigrationDataSafe != null)
+      'preMigrationDataSafe': preMigrationDataSafe,
+    'updatedAt': (updatedAt ?? DateTime.now()).toIso8601String(),
+  };
 
   static DataSafetyStatus fromJson(Map<String, dynamic> json) {
     final stateName = json['state'];
     if (stateName is! String) {
       throw const FormatException('数据安全状态缺少有效 state');
     }
-    final matchingStates = DataSafetyState.values.where((state) =>
-        state.name == stateName && state != DataSafetyState.unreadable);
+    final matchingStates = DataSafetyState.values.where(
+      (state) => state.name == stateName && state != DataSafetyState.unreadable,
+    );
     if (matchingStates.isEmpty) {
       throw FormatException('无效的数据安全状态: $stateName');
     }
@@ -155,12 +157,16 @@ class RepairResult {
   /// 状态文件存在但无法读取/校验，因此启动检查被拒绝。
   final bool statusUnreadable;
 
+  /// 完整性验证暂不可用，保留当前安全状态以便后续重试。
+  final bool verificationUnavailable;
+
   const RepairResult({
     this.corruptionFound = false,
     this.repaired = false,
     this.frozen = false,
     this.skippedDueToFreeze = false,
     this.statusUnreadable = false,
+    this.verificationUnavailable = false,
   });
 }
 
@@ -174,6 +180,9 @@ class RepairResult {
 ///   不触发再次回滚（附件缺失 ≠ 数据损坏）。
 class DataSafetyManager {
   DataSafetyManager._();
+
+  @visibleForTesting
+  static Future<bool> Function()? debugRestoreLatestSnapshotForTesting;
 
   static const String stateFileName = '.data_safety.json';
 
@@ -232,16 +241,20 @@ class DataSafetyManager {
       debugPrint('[DataSafetyManager] 状态未知，保持现有安全标记');
       return;
     }
-    await saveStatus(DataSafetyStatus(
-      state: DataSafetyState.frozen,
-      frozenByVersion: appVersion,
-      failedMigration: description,
-      targetFormatVersion: targetFormatVersion,
-      preMigrationDataSafe: preMigrationDataSafe,
-      updatedAt: DateTime.now(),
-    ));
+    await saveStatus(
+      DataSafetyStatus(
+        state: DataSafetyState.frozen,
+        frozenByVersion: appVersion,
+        failedMigration: description,
+        targetFormatVersion: targetFormatVersion,
+        preMigrationDataSafe: preMigrationDataSafe,
+        updatedAt: DateTime.now(),
+      ),
+    );
     await AppLogService.error(
-        'DataSafetyManager', '数据格式迁移失败，已冻结（$description）');
+      'DataSafetyManager',
+      '数据格式迁移失败，已冻结（$description）',
+    );
     if (current.isFrozen) {
       debugPrint('[DataSafetyManager] 保持冻结状态');
     }
@@ -273,21 +286,28 @@ class DataSafetyManager {
     if (status.isFrozen) {
       if (status.frozenByVersion == appVersion) {
         // 同一构建：保持冻结，等待用户回退/升级（或手动处理）。
-        debugPrint('[DataSafetyManager] 检测到冻结（版本 $appVersion），'
-            '拒绝进入应用');
+        debugPrint(
+          '[DataSafetyManager] 检测到冻结（版本 $appVersion），'
+          '拒绝进入应用',
+        );
         return const RepairResult(skippedDueToFreeze: true, frozen: true);
       }
       // 旧版或修复版：解除冻结。
       // - 回退旧版：数据是旧格式（迁移失败时恢复的迁移前快照），
       //   旧版可正常读写；
       // - 修复版：下面正常校验，数据格式旧则触发重试迁移。
-      debugPrint('[DataSafetyManager] 解除冻结（冻结于 '
-          '${status.frozenByVersion}，当前 $appVersion）');
+      debugPrint(
+        '[DataSafetyManager] 解除冻结（冻结于 '
+        '${status.frozenByVersion}，当前 $appVersion）',
+      );
       await saveStatus(DataSafetyStatus.normal);
     }
 
     // ---- 完整性校验 ----
     final report = await DataIntegrityChecker.checkCurrentData();
+    if (report.hasUnavailableChecks && !report.hasCorruption) {
+      return const RepairResult(verificationUnavailable: true);
+    }
     if (!report.hasCorruption) {
       if (status.isRepairing) {
         // 上次修复实际已完成（回滚已生效），恢复 normal。
@@ -296,16 +316,19 @@ class DataSafetyManager {
       return const RepairResult();
     }
 
-    debugPrint('[DataSafetyManager] 检测到数据损坏（${report.corruptions.length} 处），'
-        '开始从快照链修复');
+    debugPrint(
+      '[DataSafetyManager] 检测到数据损坏（${report.corruptions.length} 处），'
+      '开始从快照链修复',
+    );
     await AppLogService.error(
-        'DataSafetyManager',
-        '检测到数据损坏，开始自动修复: '
-            '${report.corruptions.map((i) => '${i.part}: ${i.message}').join('; ')}');
+      'DataSafetyManager',
+      '检测到数据损坏，开始自动修复: '
+          '${report.corruptions.map((i) => '${i.part}: ${i.message}').join('; ')}',
+    );
     await saveStatus(DataSafetyStatus(state: DataSafetyState.repairing));
 
     final repaired = await _repairFromSnapshots();
-    if (repaired) {
+    if (repaired == true) {
       // 修复成功：立即打一版干净快照（force 无视 1 小时规则），
       // 再恢复正常状态与自动快照节奏。
       await SnapshotService.createSnapshot(force: true);
@@ -313,12 +336,22 @@ class DataSafetyManager {
       return const RepairResult(corruptionFound: true, repaired: true);
     }
 
+    if (repaired == null) {
+      // Keep the repairing marker and retry when integrity verification works.
+      return const RepairResult(
+        corruptionFound: true,
+        verificationUnavailable: true,
+      );
+    }
+
     // 全部快照都失败：冻结（无法自动修复，等待用户手动导入）。
-    await saveStatus(DataSafetyStatus(
-      state: DataSafetyState.frozen,
-      frozenByVersion: appVersion,
-      updatedAt: DateTime.now(),
-    ));
+    await saveStatus(
+      DataSafetyStatus(
+        state: DataSafetyState.frozen,
+        frozenByVersion: appVersion,
+        updatedAt: DateTime.now(),
+      ),
+    );
     await AppLogService.error('DataSafetyManager', '自动修复失败，数据已冻结（等待手动导入）');
     return const RepairResult(corruptionFound: true, frozen: true);
   }
@@ -327,7 +360,7 @@ class DataSafetyManager {
   ///
   /// 每个快照：SHA-256 校验（快照本身损坏则跳过）→ 结构化恢复 →
   /// 恢复后完整性校验。返回是否修复成功。
-  static Future<bool> _repairFromSnapshots() async {
+  static Future<bool?> _repairFromSnapshots() async {
     final snapshots = await SnapshotService.listSnapshots();
     final dir = await SnapshotService.snapshotsDir;
     for (final entry in snapshots) {
@@ -339,8 +372,10 @@ class DataSafetyManager {
         }
         if (await SnapshotService.computeSha256ForFile(file.path) !=
             entry.sha256) {
-          debugPrint('[DataSafetyManager] 快照校验失败（SHA 不符），'
-              '跳过: ${entry.file}');
+          debugPrint(
+            '[DataSafetyManager] 快照校验失败（SHA 不符），'
+            '跳过: ${entry.file}',
+          );
           continue;
         }
         await BackupService.restoreBackup(
@@ -351,14 +386,22 @@ class DataSafetyManager {
           useStartupPreferenceAdapter: true,
         );
         final check = await DataIntegrityChecker.checkCurrentData();
+        if (check.hasUnavailableChecks && !check.hasCorruption) {
+          return null;
+        }
         if (!check.hasCorruption) {
           debugPrint('[DataSafetyManager] 已从快照 ${entry.file} 恢复数据');
           await AppLogService.info(
-              'DataSafetyManager', '已从快照 ${entry.file} 恢复数据');
+            'DataSafetyManager',
+            '已从快照 ${entry.file} 恢复数据',
+          );
           return true;
         }
         debugPrint('[DataSafetyManager] 快照 ${entry.file} 恢复后仍校验失败');
       } catch (e) {
+        if (e is StartupDataValidationUnavailable) {
+          return null;
+        }
         debugPrint('[DataSafetyManager] 快照 ${entry.file} 恢复失败: $e');
       }
     }
@@ -374,6 +417,8 @@ class DataSafetyManager {
   ///
   /// 返回是否成功；快照缺失/校验失败返回 false。
   static Future<bool> restoreLatestSnapshot() async {
+    final testRestore = debugRestoreLatestSnapshotForTesting;
+    if (testRestore != null) return testRestore();
     final snapshots = await SnapshotService.listSnapshots();
     if (snapshots.isEmpty) {
       debugPrint('[DataSafetyManager] 无快照可恢复');
@@ -396,6 +441,7 @@ class DataSafetyManager {
         file.path,
         selection: BackupSelection.structuredOnly,
         skipPostRestoreMigration: true,
+        skipLlmAccountMigration: true,
         skipMissingCategories: true,
         trustEmptyLegacyTaskPayloads: true,
         useStartupPreferenceAdapter: true,
@@ -429,9 +475,7 @@ class DataSafetyManager {
       try {
         final attachments = await collectAttachmentPathsForSafety();
         if (attachments == null) {
-          debugPrint(
-            '[DataSafetyManager] 收集会话附件引用失败，中止孤儿清理',
-          );
+          debugPrint('[DataSafetyManager] 收集会话附件引用失败，中止孤儿清理');
           return;
         }
         for (final storagePath in attachments) {
@@ -440,9 +484,7 @@ class DataSafetyManager {
         final taskFlowAttachments =
             await BackupService.collectTaskFlowAttachmentKeysForSafety();
         if (taskFlowAttachments == null) {
-          debugPrint(
-            '[DataSafetyManager] 收集任务流附件引用失败，中止孤儿清理',
-          );
+          debugPrint('[DataSafetyManager] 收集任务流附件引用失败，中止孤儿清理');
           return;
         }
         for (final storagePath in taskFlowAttachments) {
@@ -463,9 +505,11 @@ class DataSafetyManager {
             final format = record['format'] as String? ?? 'jpg';
             // Audio filenames must use the same Windows-safe encoding as the
             // manifest so cleanup does not treat a live file as an orphan.
-            referenced.add(audio
-                ? AudioRecord.storageFileNameFor(hash: hash, format: format)
-                : '$hash.$format');
+            referenced.add(
+              audio
+                  ? AudioRecord.storageFileNameFor(hash: hash, format: format)
+                  : '$hash.$format',
+            );
             if (audio) referenced.add('$hash.$format');
             referenced.add('${hash}_thumb_v2.png');
             if (format != 'jpg') {
@@ -548,9 +592,7 @@ class DataSafetyManager {
           } catch (e) {
             // Preserve possible recovery data when a journal cannot be read.
             hasUnreadableDeleteJournal = true;
-            debugPrint(
-              '[DataSafetyManager] 读取媒体删除日志失败，保留备份文件: $e',
-            );
+            debugPrint('[DataSafetyManager] 读取媒体删除日志失败，保留备份文件: $e');
           }
         }
 
@@ -587,13 +629,15 @@ class DataSafetyManager {
         );
         if (attachmentsType == FileSystemEntityType.directory &&
             cacheRootType == FileSystemEntityType.directory) {
-          final conversations =
-              await compressedCacheRoot.list(followLinks: false).toList();
+          final conversations = await compressedCacheRoot
+              .list(followLinks: false)
+              .toList();
           for (final entry in conversations) {
             if (entry is! Directory) continue;
             try {
-              final cacheFiles =
-                  await Directory(entry.path).list(followLinks: false).toList();
+              final cacheFiles = await Directory(entry.path)
+                  .list(followLinks: false)
+                  .toList();
               for (final cacheFile in cacheFiles) {
                 if (cacheFile is File) {
                   await deleteIfOrphaned(
@@ -603,9 +647,7 @@ class DataSafetyManager {
                 }
               }
             } catch (e) {
-              debugPrint(
-                '[DataSafetyManager] 读取压缩缓存目录失败 ${entry.path}: $e',
-              );
+              debugPrint('[DataSafetyManager] 读取压缩缓存目录失败 ${entry.path}: $e');
             }
           }
         }
@@ -614,7 +656,9 @@ class DataSafetyManager {
       }
       if (deleted > 0) {
         await AppLogService.info(
-            'DataSafetyManager', '孤儿文件清理完成（删除 $deleted 个）');
+          'DataSafetyManager',
+          '孤儿文件清理完成（删除 $deleted 个）',
+        );
       }
     } catch (e) {
       debugPrint('[DataSafetyManager] 孤儿清理失败: $e');

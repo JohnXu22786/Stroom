@@ -2,11 +2,17 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:stroom/services/data_migration_service.dart';
+import 'package:stroom/services/app_log_service.dart';
 import 'package:stroom/services/data_safety_manager.dart';
+import 'package:stroom/services/startup_data_validation_unavailable.dart';
+import 'package:stroom/services/llm_credential_store.dart';
+import 'package:stroom/services/data_integrity_checker.dart';
 import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/services/snapshot_service.dart';
 import 'package:stroom/services/storage_service.dart';
@@ -19,6 +25,34 @@ class _IsolatedDocumentsPathProvider extends PathProviderPlatform {
 
   @override
   Future<String?> getApplicationDocumentsPath() async => path;
+}
+
+class _MigrationTestCredentialStore implements LlmCredentialStore {
+  final Map<String, String> values = {};
+  bool failWrites = false;
+
+  @override
+  Future<String?> read(String reference) async => values[reference];
+
+  @override
+  Future<void> write(String reference, String secret) async {
+    if (failWrites) throw const LlmCredentialStoreException();
+    values[reference] = secret;
+  }
+
+  @override
+  Future<void> delete(String reference) async {
+    values.remove(reference);
+  }
+}
+
+class _BusyConversationDatabaseException extends Fake
+    implements sqflite.DatabaseException {
+  @override
+  int? getResultCode() => 5;
+
+  @override
+  String toString() => 'DatabaseException(database is locked)';
 }
 
 void main() {
@@ -39,6 +73,9 @@ void main() {
   });
 
   tearDown(() async {
+    DataMigrationService.debugCredentialStoreForTesting = null;
+    DataIntegrityChecker.debugConversationCheckForTesting = null;
+    DataSafetyManager.debugRestoreLatestSnapshotForTesting = null;
     PathProviderPlatform.instance = originalPathProvider;
     AppStorage.resetCache();
     await isolatedAppDir.delete(recursive: true);
@@ -354,12 +391,15 @@ void main() {
           jsonDecode(prefs.getString('conversations')!) as List;
       final message = (conversations[0] as Map)['messages'][0] as Map;
       expect(message.containsKey('blocks'), isTrue);
-      // settings 未重复迁移（provider_entries 原样，无 migrated_llm 混入）。
+      // Settings v1→v2 assigns stable model IDs with credential migration.
       final providerEntries =
           jsonDecode(prefs.getString('provider_entries')!) as List;
       expect(providerEntries, hasLength(1));
-      expect(prefs.getString('provider_entries'), originalProviderEntries,
-          reason: 'model IDs wait for credential migration to commit');
+      final migratedConfig = (((providerEntries.single as Map)['configs']
+              as List)
+          .single as Map);
+      expect(migratedConfig['models'][0]['id'], isA<String>(),
+          reason: 'stable model IDs commit with the secure account migration');
       // media 迁移执行（legacy folders 表被清理，JSON 模式下无 legacy key）。
       final stored = await DataMigrationService.getStoredPartVersions();
       expect(stored[DataMigrationService.partPictures], equals(1));
@@ -371,13 +411,15 @@ void main() {
     test('legacy v0 performs full migration (chat_configs → provider_entries)',
         () async {
       // 回归：最老的数据（无任何版本标记）必须走完全量迁移链。
+      final credentials = _MigrationTestCredentialStore();
+      DataMigrationService.debugCredentialStoreForTesting = credentials;
       SharedPreferences.setMockInitialValues({
         'data_format_version': 0,
         'chat_configs': jsonEncode([
           {
             'providerName': 'Old',
             'host': '',
-            'key': '',
+            'key': 'legacy-secret',
             'models': [
               {'modelId': 'm1', 'temperature': 0.5},
             ],
@@ -392,6 +434,13 @@ void main() {
       // settings 部分迁移：chat_configs → provider_entries。
       expect(prefs.getString('provider_entries'), isNotNull);
       expect(prefs.containsKey('chat_configs'), isFalse);
+      final providerEntries =
+          jsonDecode(prefs.getString('provider_entries')!) as List;
+      final config = (((providerEntries.single as Map)['configs'] as List)
+          .single as Map);
+      expect(config.containsKey('key'), isFalse);
+      expect(config['credentialRef'], isA<String>());
+      expect(credentials.values[config['credentialRef']], 'legacy-secret');
 
       await _expectAllPartsCurrent();
     });
@@ -1009,6 +1058,8 @@ void main() {
     });
 
     tearDown(() async {
+      AppLogService.reset();
+      DataIntegrityChecker.debugConversationCheckForTesting = null;
       // 清理冻结状态、快照与坏任务文件，避免影响其他测试
       final appDir = await AppStorage.directory;
       final stateFile = File(p.join(appDir, DataSafetyManager.stateFileName));
@@ -1022,6 +1073,14 @@ void main() {
     test(
         'migration with corrupt post-migration data restores pre-migration '
         'snapshot and freezes', () async {
+      AppLogService.reset();
+      final migrationLogs = <String>[];
+      AppLogService.debugLogObserverForTesting = (_, source, message) {
+        if (source == 'DataMigrationService') migrationLogs.add(message);
+      };
+      DataIntegrityChecker.debugConversationCheckForTesting = () async {
+        throw StateError('repository unavailable');
+      };
       // 模拟"迁移代码产出校验不过的数据"：迁移前把任务文件写坏 ——
       // 迁移本身不动 tasks.json，迁移后完整性校验必然失败。
       final appDir = await AppStorage.directory;
@@ -1047,6 +1106,100 @@ void main() {
       // 用户回退旧版应用可正常使用（旧版读到旧版本记录，哨兵不拦截）。
       final stored = await DataMigrationService.getStoredPartVersions();
       expect(stored['chat'], equals(0), reason: '恢复后版本记录必须保持迁移前旧值（不能重新迁移）');
+      expect(stored['settings'], equals(0),
+          reason: 'failed post-migration readiness must not advance settings');
+      expect(stored['tasks'], equals(0),
+          reason: 'failed post-migration readiness must not advance tasks');
+      expect(
+        migrationLogs.where((message) => message.startsWith('数据格式迁移成功:')),
+        isEmpty,
+        reason: 'Do not report migration success before post-migration checks pass.',
+      );
+    });
+
+    test('corrupt startup migration restores previous secure credentials',
+        () async {
+      final versions = Map<String, int>.of(DataParts.currentVersions)
+        ..[DataParts.settings] = 1;
+      const originalEntries = '[{"id":"provider","type":"llm",'
+          '"name":"Provider","configs":['
+          '{"id":"config-existing","providerName":"Existing",'
+          '"key":"replacement-secret","models":[]},'
+          '{"id":"config-new","providerName":"New",'
+          '"key":"new-secret","models":[]}]}]';
+      SharedPreferences.setMockInitialValues({
+        'data_format_versions': jsonEncode(versions),
+        'provider_entries': originalEntries,
+        'conversations': '[]',
+      });
+      final credentials = _MigrationTestCredentialStore()
+        ..values['stroom.llm.credential.config-existing'] = 'old-secret';
+      DataMigrationService.debugCredentialStoreForTesting = credentials;
+      DataIntegrityChecker.debugConversationCheckForTesting = () async {
+        throw StateError('conversation repository busy');
+      };
+      final appDir = await AppStorage.directory;
+      final badTasks = File(p.join(appDir, 'synthesis', 'tasks.json'));
+      await badTasks.create(recursive: true);
+      await badTasks.writeAsString('{broken');
+
+      final result = await DataMigrationService.checkAndMigrate();
+
+      expect(result.needsMigration, isFalse);
+      expect(
+        credentials.values,
+        {'stroom.llm.credential.config-existing': 'old-secret'},
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('provider_entries'), originalEntries);
+      expect(
+        (jsonDecode(prefs.getString('data_format_versions')!) as Map)[
+          DataParts.settings
+        ],
+        1,
+      );
+      final status = await DataSafetyManager.loadStatus();
+      expect(status.isFrozen, isTrue);
+      expect(status.preMigrationDataSafe, isTrue);
+      await badTasks.delete();
+    });
+
+    test('failed preference recovery keeps migrated secure credentials',
+        () async {
+      final versions = Map<String, int>.of(DataParts.currentVersions)
+        ..[DataParts.settings] = 1;
+      SharedPreferences.setMockInitialValues({
+        'data_format_versions': jsonEncode(versions),
+        'provider_entries': '[{"id":"provider","type":"llm",'
+            '"name":"Provider","configs":['
+            '{"id":"config-existing","providerName":"Existing",'
+            '"key":"replacement-secret","models":[]},'
+            '{"id":"config-new","providerName":"New",'
+            '"key":"new-secret","models":[]}]}]',
+        'conversations': '[]',
+      });
+      final credentials = _MigrationTestCredentialStore()
+        ..values['stroom.llm.credential.config-existing'] = 'old-secret';
+      DataMigrationService.debugCredentialStoreForTesting = credentials;
+      DataSafetyManager.debugRestoreLatestSnapshotForTesting = () async => false;
+      final appDir = await AppStorage.directory;
+      final badTasks = File(p.join(appDir, 'synthesis', 'tasks.json'));
+      await badTasks.create(recursive: true);
+      await badTasks.writeAsString('{broken');
+
+      await DataMigrationService.checkAndMigrate();
+
+      expect(
+        credentials.values,
+        {
+          'stroom.llm.credential.config-existing': 'replacement-secret',
+          'stroom.llm.credential.config-new': 'new-secret',
+        },
+      );
+      final status = await DataSafetyManager.loadStatus();
+      expect(status.isFrozen, isTrue);
+      expect(status.preMigrationDataSafe, isFalse);
+      await badTasks.delete();
     });
 
     test('clean post-migration data does not freeze', () async {
@@ -1054,6 +1207,195 @@ void main() {
       expect(result.needsMigration, isTrue);
       final status = await DataSafetyManager.loadStatus();
       expect(status.state, isNot(DataSafetyState.frozen));
+    });
+
+    test('settings version waits for secure credential migration and retries',
+        () async {
+      final versions = Map<String, int>.of(DataParts.currentVersions)
+        ..[DataParts.settings] = 1;
+      SharedPreferences.setMockInitialValues({
+        'data_format_versions': jsonEncode(versions),
+        'conversations': '[]',
+        'provider_entries': jsonEncode([
+          {
+            'id': 'provider',
+            'type': 'llm',
+            'name': 'Provider',
+            'configs': [
+              {
+                'id': 'config',
+                'providerName': 'Provider',
+                'host': 'https://provider.example.test',
+                'key': 'secret-value',
+                'models': [
+                  {'name': 'Model', 'modelId': 'model-a'},
+                ],
+              },
+            ],
+          },
+        ]),
+      });
+      final credentials = _MigrationTestCredentialStore()..failWrites = true;
+      DataMigrationService.debugCredentialStoreForTesting = credentials;
+      AppLogService.reset();
+      final migrationLogs = <String>[];
+      AppLogService.debugLogObserverForTesting = (_, source, message) {
+        if (source == 'DataMigrationService') migrationLogs.add(message);
+      };
+
+      await expectLater(
+        DataMigrationService.checkAndMigrate(),
+        throwsA(isA<StartupDataValidationUnavailable>()),
+      );
+      var prefs = await SharedPreferences.getInstance();
+      expect(
+        jsonDecode(prefs.getString('data_format_versions')!)[DataParts.settings],
+        1,
+      );
+      expect(prefs.getString('provider_entries'), contains('secret-value'));
+      expect(
+        migrationLogs.where((message) => message.startsWith('数据格式迁移成功:')),
+        isEmpty,
+      );
+
+      credentials.failWrites = false;
+      final result = await DataMigrationService.checkAndMigrate();
+      expect(result.needsMigration, isTrue);
+      prefs = await SharedPreferences.getInstance();
+      final migratedVersions =
+          jsonDecode(prefs.getString('data_format_versions')!) as Map;
+      expect(migratedVersions[DataParts.settings], 2);
+      final migratedEntries =
+          jsonDecode(prefs.getString('provider_entries')!) as List;
+      final migratedConfig = (((migratedEntries.single as Map)['configs']
+              as List)
+          .single as Map);
+      expect(migratedConfig.containsKey('key'), isFalse);
+      expect(migratedConfig['credentialRef'], isA<String>());
+      expect(credentials.values[migratedConfig['credentialRef']], 'secret-value');
+      expect(
+        migrationLogs.where((message) => message.startsWith('数据格式迁移成功:')),
+        hasLength(1),
+      );
+    });
+
+    test('direct format migration runs settings credential handoff before commit',
+        () async {
+      final versions = Map<String, int>.of(DataParts.currentVersions)
+        ..[DataParts.settings] = 1;
+      SharedPreferences.setMockInitialValues({
+        'data_format_versions': jsonEncode(versions),
+        'provider_entries': jsonEncode([
+          {
+            'id': 'provider',
+            'type': 'llm',
+            'name': 'Provider',
+            'configs': [
+              {
+                'id': 'config',
+                'providerName': 'Provider',
+                'host': 'https://provider.example.test',
+                'key': 'direct-secret',
+                'models': [
+                  {'name': 'Model', 'modelId': 'model-a'},
+                ],
+              },
+            ],
+          },
+        ]),
+      });
+      final credentials = _MigrationTestCredentialStore()..failWrites = true;
+
+      await expectLater(
+        DataMigrationService.migrateDataFormatIfNeeded(
+          onlyParts: {DataParts.settings},
+          credentialStore: credentials,
+        ),
+        throwsA(isA<Exception>()),
+      );
+      var prefs = await SharedPreferences.getInstance();
+      expect(
+        (jsonDecode(prefs.getString('data_format_versions')!) as Map)[
+          DataParts.settings
+        ],
+        1,
+      );
+
+      credentials.failWrites = false;
+      await DataMigrationService.migrateDataFormatIfNeeded(
+        onlyParts: {DataParts.settings},
+        credentialStore: credentials,
+      );
+      prefs = await SharedPreferences.getInstance();
+      expect(
+        (jsonDecode(prefs.getString('data_format_versions')!) as Map)[
+          DataParts.settings
+        ],
+        2,
+      );
+      final migratedEntries =
+          jsonDecode(prefs.getString('provider_entries')!) as List;
+      final migratedConfig = (((migratedEntries.single as Map)['configs']
+              as List)
+          .single as Map);
+      expect(migratedConfig.containsKey('key'), isFalse);
+      expect(
+        credentials.values[migratedConfig['credentialRef']],
+        'direct-secret',
+      );
+    });
+
+    test('conversation verification unavailable blocks version commit and success',
+        () async {
+      final versions = Map<String, int>.of(DataParts.currentVersions)
+        ..[DataParts.settings] = 1;
+      SharedPreferences.setMockInitialValues({
+        'data_format_versions': jsonEncode(versions),
+        'conversations': '[]',
+      });
+      DataIntegrityChecker.debugConversationCheckForTesting = () async {
+        throw StateError('repository unavailable');
+      };
+      AppLogService.reset();
+      final migrationLogs = <String>[];
+      AppLogService.debugLogObserverForTesting = (_, source, message) {
+        if (source == 'DataMigrationService') migrationLogs.add(message);
+      };
+
+      await expectLater(
+        DataMigrationService.checkAndMigrate(),
+        throwsA(isA<StartupDataValidationUnavailable>()),
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        (jsonDecode(prefs.getString('data_format_versions')!) as Map)[
+          DataParts.settings
+        ],
+        1,
+      );
+      expect(
+        migrationLogs.where((message) => message.startsWith('数据格式迁移成功:')),
+        isEmpty,
+      );
+
+      DataIntegrityChecker.debugConversationCheckForTesting = () async {
+        throw _BusyConversationDatabaseException();
+      };
+      await expectLater(
+        DataMigrationService.checkAndMigrate(),
+        throwsA(isA<StartupDataValidationUnavailable>()),
+      );
+      final retryPrefs = await SharedPreferences.getInstance();
+      expect(
+        (jsonDecode(retryPrefs.getString('data_format_versions')!) as Map)[
+          DataParts.settings
+        ],
+        1,
+      );
+      expect(
+        migrationLogs.where((message) => message.startsWith('数据格式迁移成功:')),
+        isEmpty,
+      );
     });
   });
 }
