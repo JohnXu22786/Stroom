@@ -441,6 +441,68 @@ void main() {
       expect(config.containsKey('key'), isFalse);
       expect(config['credentialRef'], isA<String>());
       expect(credentials.values[config['credentialRef']], 'legacy-secret');
+      final model = (config['models'] as List).single as Map;
+      expect(model['id'], isA<String>(),
+          reason: 'the later settings v1→v2 step must run after v0→v1');
+      await _expectAllPartsCurrent();
+
+      // Re-entering startup with the final version recorded is a no-op and
+      // must preserve the result of every accumulated adjacent step.
+      final migratedEntries = prefs.getString('provider_entries');
+      final repeated = await DataMigrationService.checkAndMigrate();
+      expect(repeated.needsMigration, isFalse);
+      expect(prefs.getString('provider_entries'), migratedEntries);
+      expect(credentials.values[config['credentialRef']], 'legacy-secret');
+
+      // A previous release may have stopped after settings v0→v1. Starting
+      // from that persisted representation and running the pending v1→v2 step
+      // must produce the same current data as the direct v0→v2 upgrade above.
+      final stagedCredentials = _MigrationTestCredentialStore();
+      DataMigrationService.debugCredentialStoreForTesting = stagedCredentials;
+      SharedPreferences.setMockInitialValues({
+        'data_format_versions': jsonEncode({
+          ...DataParts.currentVersions,
+          DataMigrationService.partSettings: 1,
+        }),
+        'provider_entries': jsonEncode([
+          {
+            'id': 'migrated_llm',
+            'type': 'llm',
+            'name': 'LLM供应商',
+            'configs': [
+              {
+                'providerName': 'Old',
+                'host': '',
+                'key': 'legacy-secret',
+                'models': [
+                  {
+                    'name': 'm1',
+                    'modelId': 'm1',
+                    'supportStream': true,
+                    'typeConfig': {'temperature': 0.5},
+                  },
+                ],
+              },
+            ],
+          },
+        ]),
+      });
+      await DataMigrationService.migrateDataFormatIfNeeded();
+      final stagedPrefs = await SharedPreferences.getInstance();
+      final stagedEntries =
+          jsonDecode(stagedPrefs.getString('provider_entries')!) as List;
+      expect(
+        stagedEntries,
+        jsonDecode(migratedEntries!),
+        reason: 'batched and split adjacent upgrades must be equivalent',
+      );
+      final stagedConfig =
+          ((stagedEntries.single as Map)['configs'] as List).single as Map;
+      expect(
+        stagedCredentials.values[stagedConfig['credentialRef']],
+        'legacy-secret',
+        reason: 'the staged upgrade must also commit the inline secret',
+      );
 
       await _expectAllPartsCurrent();
     });

@@ -719,6 +719,98 @@ void main() {
     });
 
     testWidgets(
+        'partial restore upgrades selected settings from an old v1 backup',
+        (WidgetTester t) async {
+      const preservedConversations = '[{"id":"local_chat"}]';
+      SharedPreferences.setMockInitialValues({
+        'conversations': preservedConversations,
+        'data_format_versions': jsonEncode({
+          ...DataParts.currentVersions,
+          DataMigrationService.partChat: 4,
+        }),
+      });
+
+      final archive = Archive();
+      archive.addFile(_testArchiveFile(
+        'manifest.json',
+        0,
+        utf8.encode(jsonEncode({
+          'version': 1,
+          'createdAt': DateTime.now().toIso8601String(),
+          'appVersion': 'test',
+        })),
+      ));
+      archive.addFile(_testArchiveFile(
+        'stroom_manifest.json',
+        0,
+        utf8.encode(jsonEncode({
+          'image_records': <Map<String, dynamic>>[],
+          'audio_records': <Map<String, dynamic>>[],
+          'video_records': <Map<String, dynamic>>[],
+          'text_records': <Map<String, dynamic>>[],
+          'folders': <String>[],
+        })),
+      ));
+      archive.addFile(_testArchiveFile(
+        'preferences.json',
+        0,
+        utf8.encode(jsonEncode({
+          'conversations': '[{"id":"backup_chat"}]',
+          'provider_entries': jsonEncode([
+            {
+              'id': 'provider',
+              'type': 'llm',
+              'name': 'Provider',
+              'configs': [
+                {
+                  'providerName': 'Provider',
+                  'host': 'https://provider.example.test',
+                  'key': '',
+                  'models': [
+                    {'name': 'Model', 'modelId': 'model-a'},
+                  ],
+                },
+              ],
+            },
+          ]),
+          'data_format_version': 1,
+        })),
+      ));
+
+      final backupBytes = Uint8List.fromList(ZipEncoder().encode(archive));
+      await BackupService.restoreFromBytesForTest(
+        backupBytes,
+        selection: const BackupSelection(
+          chatRecordsAndAttachments: false,
+          settings: true,
+          pictures: false,
+          audio: false,
+          videos: false,
+          texts: false,
+          tasks: false,
+          ankiData: false,
+          browserCookies: false,
+        ),
+      );
+
+      final restoredPrefs = await SharedPreferences.getInstance();
+      expect(restoredPrefs.getString('conversations'), preservedConversations,
+          reason: 'unselected chat data must remain untouched');
+      final entries = jsonDecode(
+        restoredPrefs.getString('provider_entries')!,
+      ) as List;
+      final config = ((entries.single as Map)['configs'] as List).single as Map;
+      expect(((config['models'] as List).single as Map)['id'], isA<String>(),
+          reason: 'the selected settings must run the pending v1→v2 step');
+      final versions = await DataMigrationService.getStoredPartVersions();
+      expect(versions[DataMigrationService.partSettings],
+          DataParts.currentVersions[DataMigrationService.partSettings]);
+      expect(versions[DataMigrationService.partChat],
+          4,
+          reason: 'the unselected part keeps its existing version unchanged');
+    });
+
+    testWidgets(
         'full v2 restore merges chat_data.json and settings.json correctly',
         (WidgetTester t) async {
       // Regression test: _restorePreferencesFromJson clears all keys on each call,
