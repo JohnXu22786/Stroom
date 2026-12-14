@@ -214,6 +214,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// 恢复单个草稿附件的载荷（base64Data/预览字节），并重新触发
   /// 未完成的后台预压缩。
   Future<void> _restoreDraftAttachmentPayload(Attachment att) async {
+    if (att.missingOriginal) return;
     // 图片且已有可直接发送的压缩载荷：零 IO 恢复
     if (att.fileType == 'image' &&
         attachmentHasReadyPayload(att, maxBytes: imageCompressThresholdBytes)) {
@@ -299,7 +300,9 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     if (attachments == null || attachments.isEmpty) return;
     // Load image bytes asynchronously for preview
     for (final att in attachments) {
-      if (att.fileType == 'image' && att.storagePath.isNotEmpty) {
+      if (!att.missingOriginal &&
+          att.fileType == 'image' &&
+          att.storagePath.isNotEmpty) {
         AttachmentStorage.readFile(att.storagePath).then((bytes) {
           if (bytes != null && mounted) {
             setState(() {
@@ -330,6 +333,13 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
 
   void _handleSubmitted(String text) {
     if (text.trim().isEmpty && _pendingAttachments.isEmpty) return;
+    if (_pendingAttachments.any((a) => a.missingOriginal)) {
+      final s = AppLocalizations.of(context)!;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('${s.attachmentMissing} · ${s.attachmentHealth}'),
+      ));
+      return;
+    }
 
     // 流式守卫（与 Enter 键路径一致）：流式期间发送按钮被替换为停止
     // 按钮，但全屏编辑器的发送路径没有按钮级保护——chat_page 的

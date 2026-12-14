@@ -7222,6 +7222,16 @@
   "assistantSchemaOptionalStringListNoTools": "Optional string list (no tools currently available)",
   "assistantSchemaOptionalString": "Optional string",
   "assistantSchemaString": "String",
-  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool"
-
+  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool",
+  "attachmentHealth": "Attachment health",
+  "attachmentMissing": "Original missing",
+  "attachmentPreviewOnly": "Preview only",
+  "attachmentRelink": "Relink file",
+  "attachmentCheckFailed": "Could not check or save attachments. Please retry.",
+  "attachmentMismatch": "The file size or content does not match the original.",
+  "attachmentFixed": "Attachment restored",
+  "attachmentScan": "Check files",
+  "attachmentDraft": "Draft",
+  "attachmentTotal": "Attachments",
+  "attachmentRepair": "Find local copy"
 }

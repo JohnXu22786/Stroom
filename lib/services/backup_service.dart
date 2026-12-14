@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 import 'package:uuid/uuid.dart';
 
+import 'attachment_recovery.dart';
 import 'backup_location_manager.dart';
 import 'backup_service_shared.dart';
 import '../l10n/app_localizations.dart';
@@ -2221,7 +2222,9 @@ class BackupService {
 
   /// Device-specific filesystem permissions cannot be transferred safely.
   static bool _isDeviceLocalPreferenceKey(String key) =>
-      key == 'backup_saf_uri' || key == 'browser_cookie_backup_restore_pending';
+      key == AttachmentRecovery.versionKey ||
+      key == 'backup_saf_uri' ||
+      key == 'browser_cookie_backup_restore_pending';
 
   /// 判断一个 SharedPreferences 键是否属于 [selection] 中选中的类别。
   ///
@@ -4264,6 +4267,11 @@ class BackupService {
             allPresent = false;
             continue;
           }
+          if (key == 'storagePath' &&
+              attachment['missingOriginal'] == true &&
+              AttachmentRecovery.key(normalizedPath) != null) {
+            continue;
+          }
           final archivePaths = normalizedPath.startsWith('temp_edited/')
               ? {normalizedPath, 'attachments/${p.basename(normalizedPath)}'}
               : {normalizedPath};
@@ -6248,6 +6256,12 @@ class BackupService {
       startupPrefs = null;
     }
 
+    if (selection.chatRecordsAndAttachments) {
+      final removed = prefs != null
+          ? await prefs.remove(AttachmentRecovery.versionKey)
+          : await startupPrefs!.remove(AttachmentRecovery.versionKey);
+      if (!removed) throw StateError('Could not schedule attachment migration');
+    }
     final keys = prefs?.getKeys() ?? await startupPrefs!.getKeys();
     final keysToRemove =
         keys.where((k) => _isKeyInSelection(k, selection)).toList();

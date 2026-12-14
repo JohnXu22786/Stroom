@@ -12437,6 +12437,40 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get attachmentHealth => 'État des pièces jointes';
+
+  @override
+  String get attachmentMissing => 'Original manquant';
+
+  @override
+  String get attachmentPreviewOnly => 'Aperçu uniquement';
+
+  @override
+  String get attachmentRelink => 'Réassocier un fichier';
+
+  @override
+  String get attachmentCheckFailed =>
+      'Impossible de vérifier ou de sauvegarder les pièces jointes. Réessayez.';
+
+  @override
+  String get attachmentMismatch => 'Taille ou contenu différent de l’original.';
+
+  @override
+  String get attachmentFixed => 'Pièce jointe restaurée';
+
+  @override
+  String get attachmentScan => 'Vérifier les fichiers';
+
+  @override
+  String get attachmentDraft => 'Brouillon';
+
+  @override
+  String get attachmentTotal => 'Pièces jointes';
+
+  @override
+  String get attachmentRepair => 'Chercher une copie locale';
 }
 
 /// The translations for French, as used in France (`fr_FR`).
@@ -24871,4 +24905,38 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get attachmentHealth => 'État des pièces jointes';
+
+  @override
+  String get attachmentMissing => 'Original manquant';
+
+  @override
+  String get attachmentPreviewOnly => 'Aperçu uniquement';
+
+  @override
+  String get attachmentRelink => 'Réassocier un fichier';
+
+  @override
+  String get attachmentCheckFailed =>
+      'Impossible de vérifier ou de sauvegarder les pièces jointes. Réessayez.';
+
+  @override
+  String get attachmentMismatch => 'Taille ou contenu différent de l’original.';
+
+  @override
+  String get attachmentFixed => 'Pièce jointe restaurée';
+
+  @override
+  String get attachmentScan => 'Vérifier les fichiers';
+
+  @override
+  String get attachmentDraft => 'Brouillon';
+
+  @override
+  String get attachmentTotal => 'Pièces jointes';
+
+  @override
+  String get attachmentRepair => 'Chercher une copie locale';
 }

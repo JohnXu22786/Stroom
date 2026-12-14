@@ -7222,6 +7222,16 @@
   "assistantSchemaOptionalStringListNoTools": "Optional string list (no tools currently available)",
   "assistantSchemaOptionalString": "Optional string",
   "assistantSchemaString": "String",
-  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool"
-
+  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool",
+  "attachmentHealth": "Anhangsprüfung",
+  "attachmentMissing": "Original fehlt",
+  "attachmentPreviewOnly": "Nur Vorschau",
+  "attachmentRelink": "Datei neu verknüpfen",
+  "attachmentCheckFailed": "Anhänge konnten nicht geprüft oder gespeichert werden. Bitte erneut versuchen.",
+  "attachmentMismatch": "Größe oder Inhalt weicht vom Original ab.",
+  "attachmentFixed": "Anhang wiederhergestellt",
+  "attachmentScan": "Dateien prüfen",
+  "attachmentDraft": "Entwurf",
+  "attachmentTotal": "Anhänge",
+  "attachmentRepair": "Lokale Kopie suchen"
 }

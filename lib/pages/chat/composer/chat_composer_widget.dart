@@ -631,6 +631,24 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(attachmentRelinkProvider, (_, event) {
+      if (event == null ||
+          event.conversationId != widget.conversationId ||
+          widget.editingMessageId != event.messageId) return;
+      final index = _pendingAttachments.indexWhere((a) =>
+          a.id == event.before.id &&
+          a.storagePath == event.before.storagePath &&
+          a.hash == event.before.hash);
+      if (index < 0) return;
+      final updated = Attachment.fromMap(event.after.toMap());
+      setState(() {
+        _pendingAttachments[index] = updated;
+        _pendingImageBytes.remove(updated.id);
+      });
+      if (!updated.missingOriginal) {
+        unawaited(_restoreDraftAttachmentPayload(updated));
+      }
+    });
     final streamingConvs = ref.watch(streamingConversationsProvider);
     final isStreaming = widget.conversationId != null &&
         streamingConvs.contains(widget.conversationId);

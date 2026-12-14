@@ -12203,6 +12203,41 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get attachmentHealth => 'Attachment health';
+
+  @override
+  String get attachmentMissing => 'Original missing';
+
+  @override
+  String get attachmentPreviewOnly => 'Preview only';
+
+  @override
+  String get attachmentRelink => 'Relink file';
+
+  @override
+  String get attachmentCheckFailed =>
+      'Could not check or save attachments. Please retry.';
+
+  @override
+  String get attachmentMismatch =>
+      'The file size or content does not match the original.';
+
+  @override
+  String get attachmentFixed => 'Attachment restored';
+
+  @override
+  String get attachmentScan => 'Check files';
+
+  @override
+  String get attachmentDraft => 'Draft';
+
+  @override
+  String get attachmentTotal => 'Attachments';
+
+  @override
+  String get attachmentRepair => 'Find local copy';
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -24403,4 +24438,39 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get attachmentHealth => 'Attachment health';
+
+  @override
+  String get attachmentMissing => 'Original missing';
+
+  @override
+  String get attachmentPreviewOnly => 'Preview only';
+
+  @override
+  String get attachmentRelink => 'Relink file';
+
+  @override
+  String get attachmentCheckFailed =>
+      'Could not check or save attachments. Please retry.';
+
+  @override
+  String get attachmentMismatch =>
+      'The file size or content does not match the original.';
+
+  @override
+  String get attachmentFixed => 'Attachment restored';
+
+  @override
+  String get attachmentScan => 'Check files';
+
+  @override
+  String get attachmentDraft => 'Draft';
+
+  @override
+  String get attachmentTotal => 'Attachments';
+
+  @override
+  String get attachmentRepair => 'Find local copy';
 }

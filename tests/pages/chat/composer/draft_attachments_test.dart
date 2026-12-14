@@ -815,6 +815,82 @@ void main() {
       );
     });
 
+    testWidgets(
+        'relink keeps unsaved text and replaces only the matching pending file',
+        (tester) async {
+      final old = Attachment(
+          id: 'missing',
+          fileName: 'draft.txt',
+          mimeType: 'text/plain',
+          fileType: 'document',
+          hash: 'hash',
+          storagePath: 'attachments/old.txt',
+          fileSize: 3,
+          missingOriginal: true);
+      final container = await _buildPersistedContainer(draftAttachments: [old]);
+      await tester.pumpWidget(_composer(
+          container: container,
+          initialDraftAttachments: [old],
+          onSend: (text, atts) {}));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), 'unsaved text');
+      final current =
+          container.read(conversationsProvider).single.draftAttachments.single;
+      const path = 'attachments/new.txt';
+      AttachmentStorage.readFileOverrideForTesting =
+          (_) async => Uint8List.fromList([1, 2, 3]);
+      expect(
+          await container
+              .read(conversationsProvider.notifier)
+              .relinkAttachment(current, path),
+          isTrue);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      final saved = container.read(conversationsProvider).single;
+      expect(saved.draftText, 'unsaved text');
+      expect(saved.draftAttachments.single.storagePath, path);
+      expect(saved.draftAttachments.single.missingOriginal, isFalse);
+    });
+
+    testWidgets(
+        'a relink updates the open message editor without resetting text',
+        (tester) async {
+      final old = Attachment(
+          id: 'missing',
+          fileName: 'draft.txt',
+          mimeType: 'text/plain',
+          fileType: 'document',
+          hash: 'hash',
+          storagePath: 'attachments/old.txt',
+          fileSize: 3,
+          missingOriginal: true);
+      final container = _buildContainer();
+      final key = GlobalKey<ChatComposerWidgetState>();
+      await tester.pumpWidget(_composer(
+          key: key,
+          container: container,
+          editingMessageId: 'm1',
+          editingMessageText: 'old',
+          editingMessageAttachments: [old],
+          onSend: (text, atts) {}));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), 'edited text');
+      AttachmentStorage.readFileOverrideForTesting =
+          (_) async => Uint8List.fromList([1, 2, 3]);
+      final replacement = old.copyWith(
+          storagePath: 'attachments/new.txt', missingOriginal: false);
+      container.read(attachmentRelinkProvider.notifier).state = (
+        conversationId: 'conv-1',
+        messageId: 'm1',
+        before: old,
+        after: replacement
+      );
+      await tester.pump();
+      expect(key.currentState!.pendingAttachmentsForTesting.single.storagePath,
+          replacement.storagePath);
+      expect(find.text('edited text'), findsOneWidget);
+    });
+
     testWidgets('移除非图片草稿附件时先保存引用移除再删除文件', (tester) async {
       final storagePath = 'attachments/persist-before-delete.txt';
       final file = File('${tmpRoot.path}/$storagePath')

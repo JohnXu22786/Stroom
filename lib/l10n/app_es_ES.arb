@@ -7222,6 +7222,16 @@
   "assistantSchemaOptionalStringListNoTools": "Optional string list (no tools currently available)",
   "assistantSchemaOptionalString": "Optional string",
   "assistantSchemaString": "String",
-  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool"
-
+  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool",
+  "attachmentHealth": "Estado de los adjuntos",
+  "attachmentMissing": "Falta el original",
+  "attachmentPreviewOnly": "Solo vista previa",
+  "attachmentRelink": "Volver a vincular",
+  "attachmentCheckFailed": "No se pudieron comprobar o guardar los adjuntos. Reinténtalo.",
+  "attachmentMismatch": "El tamaño o contenido no coincide con el original.",
+  "attachmentFixed": "Adjunto restaurado",
+  "attachmentScan": "Comprobar archivos",
+  "attachmentDraft": "Borrador",
+  "attachmentTotal": "Adjuntos",
+  "attachmentRepair": "Buscar copia local"
 }

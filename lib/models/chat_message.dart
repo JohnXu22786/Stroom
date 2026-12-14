@@ -17,6 +17,7 @@ class Attachment {
   final int fileSize;
   final DateTime createdAt;
   final String? thumbnailPath;
+  final bool missingOriginal;
 
   /// 缓存的文件 base64 数据（非持久化）。
   /// 文件上传时立即转换并缓存，发送时无需等待重复转换。
@@ -47,6 +48,7 @@ class Attachment {
     required this.fileSize,
     DateTime? createdAt,
     this.thumbnailPath,
+    this.missingOriginal = false,
     this.base64Data,
     this.conversationId,
   })  : id = id ?? const Uuid().v4(),
@@ -59,6 +61,7 @@ class Attachment {
         'fileType': fileType,
         'hash': hash,
         'storagePath': storagePath,
+        if (missingOriginal) 'missingOriginal': true,
         'fileSize': fileSize,
         'createdAt': createdAt.toIso8601String(),
         if (thumbnailPath != null) 'thumbnailPath': thumbnailPath,
@@ -91,6 +94,7 @@ class Attachment {
       fileSize: (map['fileSize'] as int?) ?? 0,
       createdAt: createdAt,
       thumbnailPath: map['thumbnailPath'] as String?,
+      missingOriginal: map['missingOriginal'] == true,
       conversationId: map['conversationId'] as String?,
       // 仅对话草稿附件会序列化 base64Data（预压缩产物）；
       // 历史消息附件没有该字段，保持 null。
@@ -108,6 +112,7 @@ class Attachment {
     int? fileSize,
     DateTime? createdAt,
     String? thumbnailPath,
+    bool? missingOriginal,
     String? base64Data,
     String? conversationId,
     bool? compressedCachePersisted,
@@ -122,6 +127,7 @@ class Attachment {
         fileSize: fileSize ?? this.fileSize,
         createdAt: createdAt ?? this.createdAt,
         thumbnailPath: thumbnailPath ?? this.thumbnailPath,
+        missingOriginal: missingOriginal ?? this.missingOriginal,
         base64Data: base64Data ?? this.base64Data,
         conversationId: conversationId ?? this.conversationId,
       )..compressedCachePersisted =

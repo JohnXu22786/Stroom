@@ -617,6 +617,15 @@ List<Conversation> pinnedFirstStable(List<Conversation> conversations) {
 /// ID of the currently active conversation, or null if none is selected.
 final activeConversationIdProvider = StateProvider<String?>((ref) => null);
 
+typedef AttachmentRelink = ({
+  String conversationId,
+  String? messageId,
+  Attachment before,
+  Attachment after
+});
+final attachmentRelinkProvider =
+    StateProvider<AttachmentRelink?>((ref) => null);
+
 final conversationSearchQueryProvider = StateProvider<String>((ref) => '');
 
 /// 每秒递增一次（只要存在任意未到期临时对话）。仅倒计时胶囊等需要
@@ -798,38 +807,92 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
     if (expiredIds.contains(_ref.read(activeConversationIdProvider))) {
       _ref.read(activeConversationIdProvider.notifier).state = null;
     }
+    if (!await _persistNowChecked() || !mounted) {
+      if (mounted) _syncTemporaryTimer();
+      return;
+    }
     for (final conv in expired) {
       await _cleanupConversationFiles(conv);
     }
     // 文件清理后有异步间隙：notifier 可能已被 dispose（应用退出），
     // 此时 _persistNow/_persistActiveId 会因 Ref 失效抛错。
     if (mounted) {
-      unawaited(_persistNow());
       unawaited(_persistActiveId());
     }
     if (mounted) _syncTemporaryTimer();
   }
 
-  /// Best-effort removal of a removed conversation's stored attachments and
-  /// image cache. Used by temporary expiry and replacement of a flow attempt.
-  /// Failures are ignored: removing the stale record is the critical part.
-  Future<void> _cleanupConversationFiles(Conversation conv) async {
-    for (final msg in conv.messages) {
-      for (final att in msg.attachments) {
-        try {
-          await AttachmentStorage.deleteFile(att.storagePath);
-        } catch (_) {
-          // 非关键清理
+  /// Replace only the exact object inspected before the asynchronous picker.
+  /// A concurrent edit or removal must not be resurrected.
+  Future<bool> relinkAttachment(Attachment old, String verifiedPath) async {
+    final replacement =
+        old.copyWith(storagePath: verifiedPath, missingOriginal: false);
+    bool replace(Attachment from, Attachment to) {
+      if (!mounted) return false;
+      for (final c in state) {
+        final draft = c.draftAttachments.indexOf(from);
+        if (draft >= 0) {
+          c.draftAttachments = [...c.draftAttachments]..[draft] = to;
+          _ref.read(attachmentRelinkProvider.notifier).state =
+              (conversationId: c.id, messageId: null, before: from, after: to);
+          state = [...state];
+          return true;
+        }
+        for (var i = 0; i < c.messages.length; ++i) {
+          final message = c.messages[i];
+          final index = message.attachments.indexOf(from);
+          if (index < 0) continue;
+          final updated = [...message.attachments]..[index] = to;
+          c.messages = [...c.messages]..[i] =
+              message.copyWith(attachments: updated);
+          _ref.read(attachmentRelinkProvider.notifier).state = (
+            conversationId: c.id,
+            messageId: message.id,
+            before: from,
+            after: to
+          );
+          state = [...state];
+          return true;
         }
       }
+      return false;
     }
-    for (final att in conv.draftAttachments) {
+
+    if (!replace(old, replacement)) return false;
+    var committed = false;
+    try {
+      committed = await _persistNowChecked();
+      return committed;
+    } finally {
+      if (!committed) replace(replacement, old);
+    }
+  }
+
+  Iterable<Attachment> _filesOf(Conversation c) sync* {
+    yield* c.draftAttachments;
+    for (final message in c.messages) {
+      yield* message.attachments;
+    }
+  }
+
+  Future<void> _cleanupConversationFiles(Conversation conv) async {
+    for (final att in _filesOf(conv)) {
+      if (!mounted || _unparsedConversationRecords.isNotEmpty) return;
+      final deleted = AttachmentStorage.deletionIdentities(att.storagePath);
+      bool overlaps(String path) =>
+          AttachmentStorage.deletionIdentities(path).any(deleted.contains);
+      if (state.expand(_filesOf).any((live) =>
+          overlaps(live.storagePath) ||
+          (live.thumbnailPath != null && overlaps(live.thumbnailPath!)))) {
+        continue;
+      }
       try {
         await AttachmentStorage.deleteFile(att.storagePath);
       } catch (_) {
-        // 非关键清理
+        // Retain the orphan on storage errors.
       }
     }
+    if (!mounted || state.any((c) => c.id == conv.id)) return;
     try {
       await AttachmentStorage.deleteConversationCompressedImages(conv.id);
     } catch (_) {

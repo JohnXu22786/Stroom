@@ -7222,6 +7222,16 @@
   "assistantSchemaOptionalStringListNoTools": "Optional string list (no tools currently available)",
   "assistantSchemaOptionalString": "Optional string",
   "assistantSchemaString": "String",
-  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool"
-
+  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool",
+  "attachmentHealth": "État des pièces jointes",
+  "attachmentMissing": "Original manquant",
+  "attachmentPreviewOnly": "Aperçu uniquement",
+  "attachmentRelink": "Réassocier un fichier",
+  "attachmentCheckFailed": "Impossible de vérifier ou de sauvegarder les pièces jointes. Réessayez.",
+  "attachmentMismatch": "Taille ou contenu différent de l’original.",
+  "attachmentFixed": "Pièce jointe restaurée",
+  "attachmentScan": "Vérifier les fichiers",
+  "attachmentDraft": "Brouillon",
+  "attachmentTotal": "Pièces jointes",
+  "attachmentRepair": "Chercher une copie locale"
 }

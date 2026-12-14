@@ -222,7 +222,14 @@ class AttachmentStorage {
       await WebFileStore.write(storagePath, bytes);
     } else {
       final dir = await _storageDir;
-      await File(p.join(dir, storageName)).writeAsBytes(bytes);
+      final target = p.join(dir, storageName);
+      final pending = File('$target.pending.${_uuid.v4()}');
+      try {
+        await pending.writeAsBytes(bytes, flush: true);
+        await pending.rename(target);
+      } finally {
+        if (await pending.exists()) await pending.delete();
+      }
     }
     return storagePath;
   }
