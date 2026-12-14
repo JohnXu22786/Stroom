@@ -160,6 +160,133 @@ void main() {
     });
   });
 
+  group('DataMigrationService synthetic migration execution', () {
+    const syntheticVersions = {DataParts.settings: 5};
+
+    test('runs a synthetic v0→v5 chain one adjacent transition at a time',
+        () async {
+      final executed = <int>[];
+      await DataMigrationService.executeMigrationPlanForTesting(
+        registrations: [
+          for (var fromVersion = 0; fromVersion < 5; fromVersion++)
+            (DataParts.settings, fromVersion, (prefs) async {
+              expect(
+                await prefs.getString('synthetic_settings_version'),
+                fromVersion == 0 ? null : '$fromVersion',
+              );
+              executed.add(fromVersion);
+              await prefs.setString(
+                'synthetic_settings_version',
+                '${fromVersion + 1}',
+              );
+            }),
+        ],
+        storedVersions: {DataParts.settings: 0},
+        currentVersions: syntheticVersions,
+      );
+
+      expect(executed, [0, 1, 2, 3, 4]);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('synthetic_settings_version'), '5');
+    });
+
+    test('a synthetic v3→v5 upgrade skips already completed transitions',
+        () async {
+      final executed = <int>[];
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('synthetic_settings_version', '3');
+
+      await DataMigrationService.executeMigrationPlanForTesting(
+        registrations: [
+          for (var fromVersion = 0; fromVersion < 5; fromVersion++)
+            (DataParts.settings, fromVersion, (migrationPrefs) async {
+              expect(fromVersion, greaterThanOrEqualTo(3));
+              expect(
+                await migrationPrefs.getString('synthetic_settings_version'),
+                '$fromVersion',
+              );
+              executed.add(fromVersion);
+              await migrationPrefs.setString(
+                'synthetic_settings_version',
+                '${fromVersion + 1}',
+              );
+            }),
+        ],
+        storedVersions: {DataParts.settings: 3},
+        currentVersions: syntheticVersions,
+        onlyParts: {DataParts.settings},
+      );
+
+      expect(executed, [3, 4]);
+      expect(prefs.getString('synthetic_settings_version'), '5');
+    });
+
+    test('a synthetic v5 fixture is a no-op', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('synthetic_settings_version', '5');
+      var executed = false;
+
+      await DataMigrationService.executeMigrationPlanForTesting(
+        registrations: [
+          for (var fromVersion = 0; fromVersion < 5; fromVersion++)
+            (DataParts.settings, fromVersion, (_) async {
+              executed = true;
+            }),
+        ],
+        storedVersions: {DataParts.settings: 5},
+        currentVersions: syntheticVersions,
+        onlyParts: {DataParts.settings},
+      );
+
+      expect(executed, isFalse);
+      expect(prefs.getString('synthetic_settings_version'), '5');
+    });
+
+    test('shared media v0 runs before its pending v1→v2 step', () async {
+      final prefs = await SharedPreferences.getInstance();
+      final executed = <String>[];
+
+      await DataMigrationService.executeMigrationPlanForTesting(
+        registrations: [
+          (DataParts.pictures, 0, null),
+          (DataParts.pictures, 1, (migrationPrefs) async {
+            expect(
+              await migrationPrefs.getString('synthetic_shared_media'),
+              'v1',
+            );
+            executed.add('pictures-v1-v2');
+            await migrationPrefs.setString('synthetic_shared_media', 'v2');
+          }),
+          (DataParts.audio, 0, null),
+          (DataParts.videos, 0, null),
+          (DataParts.texts, 0, null),
+        ],
+        storedVersions: {
+          DataParts.pictures: 0,
+          DataParts.audio: 1,
+          DataParts.videos: 1,
+          DataParts.texts: 1,
+        },
+        currentVersions: {
+          DataParts.pictures: 2,
+          DataParts.audio: 1,
+          DataParts.videos: 1,
+          DataParts.texts: 1,
+        },
+        onlyParts: {DataParts.pictures},
+        sharedMediaMigration: ({required mediaParts, required removeLegacyTable}) async {
+          expect(mediaParts, {DataParts.pictures});
+          expect(removeLegacyTable, isTrue);
+          executed.add('shared-v0-v1');
+          await prefs.setString('synthetic_shared_media', 'v1');
+        },
+      );
+
+      expect(executed, ['shared-v0-v1', 'pictures-v1-v2']);
+      expect(prefs.getString('synthetic_shared_media'), 'v2');
+    });
+  });
+
   group('DataMigrationService - per-part versioning', () {
     test('getStoredPartVersions defaults to all zero when never stored',
         () async {
@@ -441,6 +568,68 @@ void main() {
       expect(config.containsKey('key'), isFalse);
       expect(config['credentialRef'], isA<String>());
       expect(credentials.values[config['credentialRef']], 'legacy-secret');
+      final model = (config['models'] as List).single as Map;
+      expect(model['id'], isA<String>(),
+          reason: 'the later settings v1→v2 step must run after v0→v1');
+      await _expectAllPartsCurrent();
+
+      // Re-entering startup with the final version recorded is a no-op and
+      // must preserve the result of every accumulated adjacent step.
+      final migratedEntries = prefs.getString('provider_entries');
+      final repeated = await DataMigrationService.checkAndMigrate();
+      expect(repeated.needsMigration, isFalse);
+      expect(prefs.getString('provider_entries'), migratedEntries);
+      expect(credentials.values[config['credentialRef']], 'legacy-secret');
+
+      // A previous release may have stopped after settings v0→v1. Starting
+      // from that persisted representation and running the pending v1→v2 step
+      // must produce the same current data as the direct v0→v2 upgrade above.
+      final stagedCredentials = _MigrationTestCredentialStore();
+      DataMigrationService.debugCredentialStoreForTesting = stagedCredentials;
+      SharedPreferences.setMockInitialValues({
+        'data_format_versions': jsonEncode({
+          ...DataParts.currentVersions,
+          DataMigrationService.partSettings: 1,
+        }),
+        'provider_entries': jsonEncode([
+          {
+            'id': 'migrated_llm',
+            'type': 'llm',
+            'name': 'LLM供应商',
+            'configs': [
+              {
+                'providerName': 'Old',
+                'host': '',
+                'key': 'legacy-secret',
+                'models': [
+                  {
+                    'name': 'm1',
+                    'modelId': 'm1',
+                    'supportStream': true,
+                    'typeConfig': {'temperature': 0.5},
+                  },
+                ],
+              },
+            ],
+          },
+        ]),
+      });
+      await DataMigrationService.migrateDataFormatIfNeeded();
+      final stagedPrefs = await SharedPreferences.getInstance();
+      final stagedEntries =
+          jsonDecode(stagedPrefs.getString('provider_entries')!) as List;
+      expect(
+        stagedEntries,
+        jsonDecode(migratedEntries!),
+        reason: 'batched and split adjacent upgrades must be equivalent',
+      );
+      final stagedConfig =
+          ((stagedEntries.single as Map)['configs'] as List).single as Map;
+      expect(
+        stagedCredentials.values[stagedConfig['credentialRef']],
+        'legacy-secret',
+        reason: 'the staged upgrade must also commit the inline secret',
+      );
 
       await _expectAllPartsCurrent();
     });

@@ -167,6 +167,10 @@ abstract final class DataParts {
 typedef _MigrationAction = Future<void> Function(
   StartupMigrationPreferences prefs,
 );
+typedef _SharedMediaMigration = Future<void> Function({
+  required Set<String> mediaParts,
+  required bool removeLegacyTable,
+});
 
 class _MigrationStep {
   const _MigrationStep(this.part, this.fromVersion, this.run);
@@ -760,17 +764,68 @@ class DataMigrationService {
     Set<String>? onlyParts,
     Future<void> Function(StartupMigrationPreferences)?
         settingsV1ToV2Migration,
+  }) =>
+      _executeMigrationPlan(
+        stored,
+        prefs: prefs,
+        registrations: _migrationSteps,
+        currentVersions: DataParts.currentVersions,
+        onlyParts: onlyParts,
+        settingsV1ToV2Migration: settingsV1ToV2Migration,
+      );
+
+  /// Runs an ordered migration plan for tests using the same pending-step
+  /// selector as startup and restore.
+  @visibleForTesting
+  static Future<void> executeMigrationPlanForTesting({
+    required List<(
+      String,
+      int,
+      Future<void> Function(StartupMigrationPreferences)?
+    )> registrations,
+    required Map<String, int> storedVersions,
+    required Map<String, int> currentVersions,
+    Set<String>? onlyParts,
+    Future<void> Function({
+      required Set<String> mediaParts,
+      required bool removeLegacyTable,
+    })? sharedMediaMigration,
   }) async {
-    _validateMigrationPlan(
-      _migrationSteps,
-      DataParts.currentVersions,
+    final prefs = await StartupMigrationPreferences.load();
+    await _executeMigrationPlan(
+      storedVersions,
+      prefs: prefs,
+      registrations: [
+        for (final registration in registrations)
+          _MigrationStep(
+            registration.$1,
+            registration.$2,
+            registration.$3,
+          ),
+      ],
+      currentVersions: currentVersions,
+      onlyParts: onlyParts,
+      sharedMediaMigration: sharedMediaMigration,
     );
-    final selectedParts = onlyParts ?? DataParts.all.toSet();
+  }
+
+  static Future<void> _executeMigrationPlan(
+    Map<String, int> stored, {
+    required StartupMigrationPreferences prefs,
+    required List<_MigrationStep> registrations,
+    required Map<String, int> currentVersions,
+    Set<String>? onlyParts,
+    Future<void> Function(StartupMigrationPreferences)?
+        settingsV1ToV2Migration,
+    _SharedMediaMigration? sharedMediaMigration,
+  }) async {
+    _validateMigrationPlan(registrations, currentVersions);
+    final selectedParts = onlyParts ?? currentVersions.keys.toSet();
     final mediaPartsToMigrate = _mediaParts
         .where(
           (part) =>
               selectedParts.contains(part) &&
-              (stored[part] ?? 0) < DataParts.currentVersions[part]!,
+              (stored[part] ?? 0) < currentVersions[part]!,
         )
         .toSet();
     final mediaV0Parts = mediaPartsToMigrate
@@ -782,15 +837,15 @@ class DataMigrationService {
             mediaV0Parts.contains(part) ||
             (stored[part] ?? 0) >= 1,
       );
-      await _migrateMediaV0ToV1(
+      await (sharedMediaMigration ?? _migrateMediaV0ToV1)(
         mediaParts: mediaV0Parts,
         removeLegacyTable: allMediaCurrentAfterMigration,
       );
     }
-    for (final step in _migrationSteps) {
+    for (final step in registrations) {
       if (!selectedParts.contains(step.part) || step.run == null) continue;
       final from = stored[step.part] ?? 0;
-      final to = DataParts.currentVersions[step.part]!;
+      final to = currentVersions[step.part]!;
       if (step.fromVersion < from || step.fromVersion >= to) continue;
       if (_mediaParts.contains(step.part) && step.fromVersion == 0) continue;
       if (step.part == DataParts.settings &&
