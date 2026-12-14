@@ -11557,6 +11557,39 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get assistantSchemaCharacterRangeBool => '100–100000 字符 / bool';
+
+  @override
+  String get attachmentHealth => '附件完整性';
+
+  @override
+  String get attachmentMissing => '原文件缺失';
+
+  @override
+  String get attachmentPreviewOnly => '仅有预览';
+
+  @override
+  String get attachmentRelink => '重新关联文件';
+
+  @override
+  String get attachmentCheckFailed => '无法检查或保存附件，请重试。';
+
+  @override
+  String get attachmentMismatch => '文件大小或内容与原件不符。';
+
+  @override
+  String get attachmentFixed => '附件已恢复';
+
+  @override
+  String get attachmentScan => '检查文件';
+
+  @override
+  String get attachmentDraft => '草稿';
+
+  @override
+  String get attachmentTotal => '附件总数';
+
+  @override
+  String get attachmentRepair => '查找本地副本';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -23111,4 +23144,37 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get assistantSchemaCharacterRangeBool => '100–100000 字符 / bool';
+
+  @override
+  String get attachmentHealth => '附件完整性';
+
+  @override
+  String get attachmentMissing => '原文件缺失';
+
+  @override
+  String get attachmentPreviewOnly => '仅有预览';
+
+  @override
+  String get attachmentRelink => '重新关联文件';
+
+  @override
+  String get attachmentCheckFailed => '无法检查或保存附件，请重试。';
+
+  @override
+  String get attachmentMismatch => '文件大小或内容与原件不符。';
+
+  @override
+  String get attachmentFixed => '附件已恢复';
+
+  @override
+  String get attachmentScan => '检查文件';
+
+  @override
+  String get attachmentDraft => '草稿';
+
+  @override
+  String get attachmentTotal => '附件总数';
+
+  @override
+  String get attachmentRepair => '查找本地副本';
 }

@@ -11887,6 +11887,39 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get attachmentHealth => '添付ファイルの状態';
+
+  @override
+  String get attachmentMissing => '原本なし';
+
+  @override
+  String get attachmentPreviewOnly => 'プレビューのみ';
+
+  @override
+  String get attachmentRelink => 'ファイルを再リンク';
+
+  @override
+  String get attachmentCheckFailed => '添付ファイルの確認または保存に失敗しました。再試行してください。';
+
+  @override
+  String get attachmentMismatch => 'サイズまたは内容が原本と一致しません。';
+
+  @override
+  String get attachmentFixed => '添付ファイルを復元しました';
+
+  @override
+  String get attachmentScan => 'ファイルを確認';
+
+  @override
+  String get attachmentDraft => '下書き';
+
+  @override
+  String get attachmentTotal => '添付ファイル';
+
+  @override
+  String get attachmentRepair => 'ローカルコピーを検索';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -23771,4 +23804,37 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get attachmentHealth => '添付ファイルの状態';
+
+  @override
+  String get attachmentMissing => '原本なし';
+
+  @override
+  String get attachmentPreviewOnly => 'プレビューのみ';
+
+  @override
+  String get attachmentRelink => 'ファイルを再リンク';
+
+  @override
+  String get attachmentCheckFailed => '添付ファイルの確認または保存に失敗しました。再試行してください。';
+
+  @override
+  String get attachmentMismatch => 'サイズまたは内容が原本と一致しません。';
+
+  @override
+  String get attachmentFixed => '添付ファイルを復元しました';
+
+  @override
+  String get attachmentScan => 'ファイルを確認';
+
+  @override
+  String get attachmentDraft => '下書き';
+
+  @override
+  String get attachmentTotal => '添付ファイル';
+
+  @override
+  String get attachmentRepair => 'ローカルコピーを検索';
 }

@@ -7222,6 +7222,16 @@
   "assistantSchemaOptionalStringListNoTools": "Optional string list (no tools currently available)",
   "assistantSchemaOptionalString": "Optional string",
   "assistantSchemaString": "String",
-  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool"
-
+  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool",
+  "attachmentHealth": "حالة المرفقات",
+  "attachmentMissing": "الأصل مفقود",
+  "attachmentPreviewOnly": "معاينة فقط",
+  "attachmentRelink": "إعادة ربط الملف",
+  "attachmentCheckFailed": "تعذر فحص المرفقات أو حفظها. أعد المحاولة.",
+  "attachmentMismatch": "حجم الملف أو محتواه لا يطابق الأصل.",
+  "attachmentFixed": "تمت استعادة المرفق",
+  "attachmentScan": "فحص الملفات",
+  "attachmentDraft": "مسودة",
+  "attachmentTotal": "المرفقات",
+  "attachmentRepair": "البحث عن نسخة محلية"
 }

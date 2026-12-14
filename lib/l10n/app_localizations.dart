@@ -20069,6 +20069,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'100–100000 characters / bool'**
   String get assistantSchemaCharacterRangeBool;
+
+  /// No description provided for @attachmentHealth.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachment health'**
+  String get attachmentHealth;
+
+  /// No description provided for @attachmentMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Original missing'**
+  String get attachmentMissing;
+
+  /// No description provided for @attachmentPreviewOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview only'**
+  String get attachmentPreviewOnly;
+
+  /// No description provided for @attachmentRelink.
+  ///
+  /// In en, this message translates to:
+  /// **'Relink file'**
+  String get attachmentRelink;
+
+  /// No description provided for @attachmentCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check or save attachments. Please retry.'**
+  String get attachmentCheckFailed;
+
+  /// No description provided for @attachmentMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The file size or content does not match the original.'**
+  String get attachmentMismatch;
+
+  /// No description provided for @attachmentFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachment restored'**
+  String get attachmentFixed;
+
+  /// No description provided for @attachmentScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Check files'**
+  String get attachmentScan;
+
+  /// No description provided for @attachmentDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get attachmentDraft;
+
+  /// No description provided for @attachmentTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments'**
+  String get attachmentTotal;
+
+  /// No description provided for @attachmentRepair.
+  ///
+  /// In en, this message translates to:
+  /// **'Find local copy'**
+  String get attachmentRepair;
 }
 
 class _AppLocalizationsDelegate

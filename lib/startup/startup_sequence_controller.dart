@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart'
 import '../l10n/app_localizations.dart';
 import '../providers/locale_provider.dart';
 import '../services/app_log_service.dart';
+import '../services/attachment_recovery.dart';
 import '../services/backup_service.dart';
 import '../services/data_migration_service.dart';
 import '../services/data_safety_manager.dart';
@@ -388,6 +389,23 @@ class StartupSequenceController {
         }
       }
 
+      // Run only after version, safety and integrity gates and before the
+      // conversation notifier can load an earlier snapshot.
+      if (!allIssues
+          .any((issue) => issue.severity == StartupIssueSeverity.error)) {
+        try {
+          await AttachmentRecovery.run();
+        } on StartupPreferencesUnavailable {
+          rethrow;
+        } catch (error) {
+          // Leave the checkpoint unset. A storage failure must not lock
+          // the user out of conversations or turn into a missing marker.
+          debugPrint('Attachment migration deferred: ${error.runtimeType}');
+          warning = [warning, l10n.attachmentCheckFailed]
+              .whereType<String>()
+              .join('\n');
+        }
+      }
       final remaining = _minimumDisplayMs - stopwatch.elapsedMilliseconds;
       if (remaining > 0) {
         await Future<void>.delayed(Duration(milliseconds: remaining));

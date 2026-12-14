@@ -7222,6 +7222,16 @@
   "assistantSchemaOptionalStringListNoTools": "Optional string list (no tools currently available)",
   "assistantSchemaOptionalString": "Optional string",
   "assistantSchemaString": "String",
-  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool"
-
+  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool",
+  "attachmentHealth": "첨부 파일 상태",
+  "attachmentMissing": "원본 없음",
+  "attachmentPreviewOnly": "미리보기만 있음",
+  "attachmentRelink": "파일 다시 연결",
+  "attachmentCheckFailed": "첨부 파일을 확인하거나 저장할 수 없습니다. 다시 시도하세요.",
+  "attachmentMismatch": "크기 또는 내용이 원본과 다릅니다.",
+  "attachmentFixed": "첨부 파일 복원됨",
+  "attachmentScan": "파일 확인",
+  "attachmentDraft": "초안",
+  "attachmentTotal": "첨부 파일",
+  "attachmentRepair": "로컬 복사본 찾기"
 }

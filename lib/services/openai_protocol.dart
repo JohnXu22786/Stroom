@@ -406,7 +406,8 @@ class OpenAIProtocol implements ChatProtocol {
               }
             } else {
               // ── Non-text document files: send as file content part ──
-              final providerFileId = providerFileReferences[att.id];
+              final providerFileId =
+                  att.missingOriginal ? null : providerFileReferences[att.id];
               if (providerFileId != null && _isPdfAttachment(att)) {
                 parts.add({
                   'type': 'file',

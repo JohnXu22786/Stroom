@@ -12371,6 +12371,40 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get attachmentHealth => 'Estado dos anexos';
+
+  @override
+  String get attachmentMissing => 'Original ausente';
+
+  @override
+  String get attachmentPreviewOnly => 'Somente prévia';
+
+  @override
+  String get attachmentRelink => 'Vincular arquivo novamente';
+
+  @override
+  String get attachmentCheckFailed =>
+      'Não foi possível verificar ou salvar os anexos. Tente novamente.';
+
+  @override
+  String get attachmentMismatch => 'O tamanho ou conteúdo difere do original.';
+
+  @override
+  String get attachmentFixed => 'Anexo restaurado';
+
+  @override
+  String get attachmentScan => 'Verificar arquivos';
+
+  @override
+  String get attachmentDraft => 'Rascunho';
+
+  @override
+  String get attachmentTotal => 'Anexos';
+
+  @override
+  String get attachmentRepair => 'Buscar cópia local';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -24740,4 +24774,38 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get attachmentHealth => 'Estado dos anexos';
+
+  @override
+  String get attachmentMissing => 'Original ausente';
+
+  @override
+  String get attachmentPreviewOnly => 'Somente prévia';
+
+  @override
+  String get attachmentRelink => 'Vincular arquivo novamente';
+
+  @override
+  String get attachmentCheckFailed =>
+      'Não foi possível verificar ou salvar os anexos. Tente novamente.';
+
+  @override
+  String get attachmentMismatch => 'O tamanho ou conteúdo difere do original.';
+
+  @override
+  String get attachmentFixed => 'Anexo restaurado';
+
+  @override
+  String get attachmentScan => 'Verificar arquivos';
+
+  @override
+  String get attachmentDraft => 'Rascunho';
+
+  @override
+  String get attachmentTotal => 'Anexos';
+
+  @override
+  String get attachmentRepair => 'Buscar cópia local';
 }

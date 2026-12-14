@@ -12404,6 +12404,41 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get attachmentHealth => 'Estado de los adjuntos';
+
+  @override
+  String get attachmentMissing => 'Falta el original';
+
+  @override
+  String get attachmentPreviewOnly => 'Solo vista previa';
+
+  @override
+  String get attachmentRelink => 'Volver a vincular';
+
+  @override
+  String get attachmentCheckFailed =>
+      'No se pudieron comprobar o guardar los adjuntos. Reinténtalo.';
+
+  @override
+  String get attachmentMismatch =>
+      'El tamaño o contenido no coincide con el original.';
+
+  @override
+  String get attachmentFixed => 'Adjunto restaurado';
+
+  @override
+  String get attachmentScan => 'Comprobar archivos';
+
+  @override
+  String get attachmentDraft => 'Borrador';
+
+  @override
+  String get attachmentTotal => 'Adjuntos';
+
+  @override
+  String get attachmentRepair => 'Buscar copia local';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -24807,4 +24842,39 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get attachmentHealth => 'Estado de los adjuntos';
+
+  @override
+  String get attachmentMissing => 'Falta el original';
+
+  @override
+  String get attachmentPreviewOnly => 'Solo vista previa';
+
+  @override
+  String get attachmentRelink => 'Volver a vincular';
+
+  @override
+  String get attachmentCheckFailed =>
+      'No se pudieron comprobar o guardar los adjuntos. Reinténtalo.';
+
+  @override
+  String get attachmentMismatch =>
+      'El tamaño o contenido no coincide con el original.';
+
+  @override
+  String get attachmentFixed => 'Adjunto restaurado';
+
+  @override
+  String get attachmentScan => 'Comprobar archivos';
+
+  @override
+  String get attachmentDraft => 'Borrador';
+
+  @override
+  String get attachmentTotal => 'Adjuntos';
+
+  @override
+  String get attachmentRepair => 'Buscar copia local';
 }

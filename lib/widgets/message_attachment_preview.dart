@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:extended_image/extended_image.dart';
 
 import '../models/chat_message.dart';
+import '../pages/attachment_health_page.dart';
+import '../l10n/app_localizations.dart';
 import '../services/attachment_storage.dart';
 import '../utils/format_file_size.dart';
 
@@ -41,6 +43,22 @@ class MessageAttachmentPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (attachment.missingOriginal) {
+      final s = AppLocalizations.of(context)!;
+      return ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 200),
+        child: OutlinedButton.icon(
+          icon: const Icon(Icons.link_off),
+          label: ConstrainedText(
+              '${s.attachmentMissing} · ${s.attachmentRelink} · ${attachment.fileName}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => AttachmentHealthPage(focusId: attachment.id),
+          )),
+        ),
+      );
+    }
     final isImage = attachment.fileType == 'image';
     final cs = Theme.of(context).colorScheme;
     return GestureDetector(

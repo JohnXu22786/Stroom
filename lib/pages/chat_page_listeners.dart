@@ -593,6 +593,28 @@ extension _ChatPageListenersExt on _ChatPageState {
   /// Reactively loads messages when conversations data finishes loading
   /// (e.g., after async _load() in ConversationsNotifier completes).
   void _registerConversationsListener() {
+    ref.listen(attachmentRelinkProvider, (_, event) {
+      if (_isDeactivated ||
+          !mounted ||
+          event == null ||
+          event.messageId == null ||
+          ref.read(activeConversationIdProvider) != event.conversationId)
+        return;
+      final index = _history.indexWhere((m) => m.id == event.messageId);
+      if (index < 0) return;
+      final message = _history[index];
+      final slot = message.attachments.indexWhere((a) =>
+          a.id == event.before.id &&
+          a.storagePath == event.before.storagePath &&
+          a.hash == event.before.hash);
+      if (slot < 0) return;
+      final updated = [...message.attachments]..[slot] = event.after;
+      setState(() {
+        _history[index] = message.copyWith(attachments: updated);
+        if (_editingMessageId == message.id)
+          _editingMessageAttachments = updated;
+      });
+    });
     ref.listen(conversationsProvider, (prev, next) {
       // Child composer disposal can synchronously save a draft while this
       // page is being removed. Its element is already deactivated at that

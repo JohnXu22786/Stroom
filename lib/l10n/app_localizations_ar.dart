@@ -12316,6 +12316,40 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get attachmentHealth => 'حالة المرفقات';
+
+  @override
+  String get attachmentMissing => 'الأصل مفقود';
+
+  @override
+  String get attachmentPreviewOnly => 'معاينة فقط';
+
+  @override
+  String get attachmentRelink => 'إعادة ربط الملف';
+
+  @override
+  String get attachmentCheckFailed =>
+      'تعذر فحص المرفقات أو حفظها. أعد المحاولة.';
+
+  @override
+  String get attachmentMismatch => 'حجم الملف أو محتواه لا يطابق الأصل.';
+
+  @override
+  String get attachmentFixed => 'تمت استعادة المرفق';
+
+  @override
+  String get attachmentScan => 'فحص الملفات';
+
+  @override
+  String get attachmentDraft => 'مسودة';
+
+  @override
+  String get attachmentTotal => 'المرفقات';
+
+  @override
+  String get attachmentRepair => 'البحث عن نسخة محلية';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -24629,4 +24663,38 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get attachmentHealth => 'حالة المرفقات';
+
+  @override
+  String get attachmentMissing => 'الأصل مفقود';
+
+  @override
+  String get attachmentPreviewOnly => 'معاينة فقط';
+
+  @override
+  String get attachmentRelink => 'إعادة ربط الملف';
+
+  @override
+  String get attachmentCheckFailed =>
+      'تعذر فحص المرفقات أو حفظها. أعد المحاولة.';
+
+  @override
+  String get attachmentMismatch => 'حجم الملف أو محتواه لا يطابق الأصل.';
+
+  @override
+  String get attachmentFixed => 'تمت استعادة المرفق';
+
+  @override
+  String get attachmentScan => 'فحص الملفات';
+
+  @override
+  String get attachmentDraft => 'مسودة';
+
+  @override
+  String get attachmentTotal => 'المرفقات';
+
+  @override
+  String get attachmentRepair => 'البحث عن نسخة محلية';
 }

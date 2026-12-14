@@ -7222,6 +7222,16 @@
   "assistantSchemaOptionalStringListNoTools": "Optional string list (no tools currently available)",
   "assistantSchemaOptionalString": "Optional string",
   "assistantSchemaString": "String",
-  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool"
-
+  "assistantSchemaCharacterRangeBool": "100–100000 characters / bool",
+  "attachmentHealth": "添付ファイルの状態",
+  "attachmentMissing": "原本なし",
+  "attachmentPreviewOnly": "プレビューのみ",
+  "attachmentRelink": "ファイルを再リンク",
+  "attachmentCheckFailed": "添付ファイルの確認または保存に失敗しました。再試行してください。",
+  "attachmentMismatch": "サイズまたは内容が原本と一致しません。",
+  "attachmentFixed": "添付ファイルを復元しました",
+  "attachmentScan": "ファイルを確認",
+  "attachmentDraft": "下書き",
+  "attachmentTotal": "添付ファイル",
+  "attachmentRepair": "ローカルコピーを検索"
 }

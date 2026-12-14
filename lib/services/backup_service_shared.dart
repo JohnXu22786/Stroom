@@ -148,12 +148,12 @@ Future<Set<String>> collectAttachmentPaths() async {
       if (rawMessages is List) {
         for (final msg in rawMessages) {
           if (msg is! Map<String, dynamic>) continue;
-          _collectAttachments(msg['attachments'], paths);
+          _collectAttachments(msg['attachments'], paths, forExport: true);
         }
       }
       // Draft attachments are persisted with the conversation too; retaining
       // the draft without its files would leave broken references after import.
-      _collectAttachments(conv['draftAttachments'], paths);
+      _collectAttachments(conv['draftAttachments'], paths, forExport: true);
     }
   } catch (e) {
     // 仅当整体 JSON 无法解析时才放弃（逐条目损坏已在上面跳过）。
@@ -211,12 +211,15 @@ Set<String> _collectAttachmentPathsFromJson(String json) {
   return paths;
 }
 
-void _collectAttachments(Object? rawAttachments, Set<String> paths) {
+void _collectAttachments(Object? rawAttachments, Set<String> paths,
+    {bool forExport = false}) {
   if (rawAttachments is! List) return;
   for (final att in rawAttachments) {
     if (att is! Map<String, dynamic>) continue;
     final storagePath = _canonicalAttachmentPath(att['storagePath']);
-    if (storagePath != null) paths.add(storagePath);
+    if (storagePath != null && (!forExport || att['missingOriginal'] != true)) {
+      paths.add(storagePath);
+    }
     final thumbnailPath = _canonicalAttachmentPath(att['thumbnailPath']);
     if (thumbnailPath != null) paths.add(thumbnailPath);
   }

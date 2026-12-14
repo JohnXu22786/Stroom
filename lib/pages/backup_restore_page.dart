@@ -11,6 +11,7 @@ import 'package:file_picker/file_picker.dart';
 import '../l10n/app_localizations.dart';
 import '../services/backup_service.dart';
 import '../startup/app_restart.dart';
+import 'attachment_health_page.dart';
 import '../anki/apkg/apkg_exporter.dart';
 import '../anki/apkg/apkg_result.dart';
 import '../anki/apkg/apkg_importer.dart';
@@ -751,6 +752,15 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
             ),
           ),
           const SizedBox(height: 24),
+          ListTile(
+            leading: const Icon(Icons.attach_file),
+            title: Text(_strings.attachmentHealth),
+            trailing: const Icon(Icons.chevron_right),
+            enabled: !_isImporting && !_isExporting && !_isClearing,
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const AttachmentHealthPage(),
+            )),
+          ),
           // === Anki 闪卡 .apkg 导出/导入 ===
           _buildSectionHeader(
             _strings.backupRestoreApkgTitle,

@@ -7222,6 +7222,16 @@
   "assistantSchemaOptionalStringListNoTools": "字符串列表（当前未发现可用工具）",
   "assistantSchemaOptionalString": "字符串，可省略",
   "assistantSchemaString": "字符串",
-  "assistantSchemaCharacterRangeBool": "100–100000 字符 / bool"
-
+  "assistantSchemaCharacterRangeBool": "100–100000 字符 / bool",
+  "attachmentHealth": "附件完整性",
+  "attachmentMissing": "原文件缺失",
+  "attachmentPreviewOnly": "仅有预览",
+  "attachmentRelink": "重新关联文件",
+  "attachmentCheckFailed": "无法检查或保存附件，请重试。",
+  "attachmentMismatch": "文件大小或内容与原件不符。",
+  "attachmentFixed": "附件已恢复",
+  "attachmentScan": "检查文件",
+  "attachmentDraft": "草稿",
+  "attachmentTotal": "附件总数",
+  "attachmentRepair": "查找本地副本"
 }

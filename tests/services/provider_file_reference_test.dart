@@ -111,6 +111,36 @@ void main() {
     },
   );
 
+  test('a missing PDF cannot reuse a different file with the same ID',
+      () async {
+    final available = Attachment(
+        id: 'same',
+        fileName: 'ok.pdf',
+        mimeType: 'application/pdf',
+        fileType: 'document',
+        hash: 'hash',
+        storagePath: 'ok.pdf',
+        fileSize: 10);
+    final missing = available.copyWith(
+        fileName: 'gone.pdf', storagePath: 'gone.pdf', missingOriginal: true);
+    final history = [
+      ChatMessage(role: 'user', content: 'earlier', attachments: [missing]),
+      ChatMessage(role: 'assistant', content: 'reply'),
+      ChatMessage(role: 'user', content: 'now', attachments: [available]),
+    ];
+    for (final protocol in [
+      const OpenAIProtocol(),
+      const ResponsesProtocol(),
+      const AnthropicProtocol()
+    ]) {
+      final result = await protocol.buildRequest(
+          history: history,
+          providerFileReferences: const {'same': 'provider-file-id'});
+      expect('provider-file-id'.allMatches(result.messages.toString()),
+          hasLength(1));
+    }
+  });
+
   test(
     'large PDF references use provider file_id blocks across protocols',
     () async {

@@ -11879,6 +11879,39 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get attachmentHealth => '첨부 파일 상태';
+
+  @override
+  String get attachmentMissing => '원본 없음';
+
+  @override
+  String get attachmentPreviewOnly => '미리보기만 있음';
+
+  @override
+  String get attachmentRelink => '파일 다시 연결';
+
+  @override
+  String get attachmentCheckFailed => '첨부 파일을 확인하거나 저장할 수 없습니다. 다시 시도하세요.';
+
+  @override
+  String get attachmentMismatch => '크기 또는 내용이 원본과 다릅니다.';
+
+  @override
+  String get attachmentFixed => '첨부 파일 복원됨';
+
+  @override
+  String get attachmentScan => '파일 확인';
+
+  @override
+  String get attachmentDraft => '초안';
+
+  @override
+  String get attachmentTotal => '첨부 파일';
+
+  @override
+  String get attachmentRepair => '로컬 복사본 찾기';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -23755,4 +23788,37 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get attachmentHealth => '첨부 파일 상태';
+
+  @override
+  String get attachmentMissing => '원본 없음';
+
+  @override
+  String get attachmentPreviewOnly => '미리보기만 있음';
+
+  @override
+  String get attachmentRelink => '파일 다시 연결';
+
+  @override
+  String get attachmentCheckFailed => '첨부 파일을 확인하거나 저장할 수 없습니다. 다시 시도하세요.';
+
+  @override
+  String get attachmentMismatch => '크기 또는 내용이 원본과 다릅니다.';
+
+  @override
+  String get attachmentFixed => '첨부 파일 복원됨';
+
+  @override
+  String get attachmentScan => '파일 확인';
+
+  @override
+  String get attachmentDraft => '초안';
+
+  @override
+  String get attachmentTotal => '첨부 파일';
+
+  @override
+  String get attachmentRepair => '로컬 복사본 찾기';
 }

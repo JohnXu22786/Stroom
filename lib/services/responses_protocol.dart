@@ -325,7 +325,8 @@ class ResponsesProtocol implements ChatProtocol {
           }
           parts.add({'type': 'input_text', 'text': fileText});
         } else {
-          final providerFileId = providerFileReferences[att.id];
+          final providerFileId =
+              att.missingOriginal ? null : providerFileReferences[att.id];
           if (providerFileId != null && _isPdfAttachment(att)) {
             parts.add({'type': 'input_file', 'file_id': providerFileId});
             continue;

@@ -12376,6 +12376,40 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get attachmentHealth => 'Anhangsprüfung';
+
+  @override
+  String get attachmentMissing => 'Original fehlt';
+
+  @override
+  String get attachmentPreviewOnly => 'Nur Vorschau';
+
+  @override
+  String get attachmentRelink => 'Datei neu verknüpfen';
+
+  @override
+  String get attachmentCheckFailed =>
+      'Anhänge konnten nicht geprüft oder gespeichert werden. Bitte erneut versuchen.';
+
+  @override
+  String get attachmentMismatch => 'Größe oder Inhalt weicht vom Original ab.';
+
+  @override
+  String get attachmentFixed => 'Anhang wiederhergestellt';
+
+  @override
+  String get attachmentScan => 'Dateien prüfen';
+
+  @override
+  String get attachmentDraft => 'Entwurf';
+
+  @override
+  String get attachmentTotal => 'Anhänge';
+
+  @override
+  String get attachmentRepair => 'Lokale Kopie suchen';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -24749,4 +24783,38 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   @override
   String get assistantSchemaCharacterRangeBool =>
       '100–100000 characters / bool';
+
+  @override
+  String get attachmentHealth => 'Anhangsprüfung';
+
+  @override
+  String get attachmentMissing => 'Original fehlt';
+
+  @override
+  String get attachmentPreviewOnly => 'Nur Vorschau';
+
+  @override
+  String get attachmentRelink => 'Datei neu verknüpfen';
+
+  @override
+  String get attachmentCheckFailed =>
+      'Anhänge konnten nicht geprüft oder gespeichert werden. Bitte erneut versuchen.';
+
+  @override
+  String get attachmentMismatch => 'Größe oder Inhalt weicht vom Original ab.';
+
+  @override
+  String get attachmentFixed => 'Anhang wiederhergestellt';
+
+  @override
+  String get attachmentScan => 'Dateien prüfen';
+
+  @override
+  String get attachmentDraft => 'Entwurf';
+
+  @override
+  String get attachmentTotal => 'Anhänge';
+
+  @override
+  String get attachmentRepair => 'Lokale Kopie suchen';
 }

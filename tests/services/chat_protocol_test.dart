@@ -43,6 +43,27 @@ class _FakePathProviderPlatform extends PathProviderPlatform {
 // 4. normalizeToolCall / effectiveEndpointType
 
 void main() {
+  test('missing originals never send stale bytes or cached payloads', () async {
+    final file = Attachment(
+        fileName: 'private.txt',
+        mimeType: 'text/plain',
+        fileType: 'document',
+        hash: 'hash',
+        storagePath: 'attachments/old.txt',
+        fileSize: 3,
+        missingOriginal: true,
+        base64Data: 'YWJj');
+    expect((await readRawAttachmentBytesBounded(file)).status,
+        AttachmentReadStatus.unreadable);
+    expect((await readAttachmentBase64(file)).status,
+        AttachmentReadStatus.unreadable);
+    final inputs = await preloadCurrentMessageFileInputs([
+      ChatMessage(role: 'user', content: '', attachments: [file])
+    ], 0, null, null);
+    expect((await readPreloadedTextAttachmentContent(inputs, file)).status,
+        AttachmentReadStatus.unreadable);
+  });
+
   group('current attachment pre-reservation', () {
     test('fixed body reservation includes each attachment part envelope', () {
       final attachments = List.generate(
