@@ -6,8 +6,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/services/backup_service.dart';
 import 'package:stroom/services/data_migration_service.dart';
+import 'package:stroom/services/llm_credential_store.dart';
 import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/services/storage_service.dart';
+
+class _MemoryCredentialStore implements LlmCredentialStore {
+  final values = <String, String>{};
+
+  @override
+  Future<String?> read(String reference) async => values[reference];
+
+  @override
+  Future<void> write(String reference, String secret) async {
+    values[reference] = secret;
+  }
+
+  @override
+  Future<void> delete(String reference) async {
+    values.remove(reference);
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -101,7 +119,11 @@ void main() {
       SharedPreferences.setMockInitialValues({});
 
       // Restore — migration happens INSIDE restoreFromBytesForTest
-      await BackupService.restoreFromBytesForTest(backupBytes);
+      final credentialStore = _MemoryCredentialStore();
+      await BackupService.restoreFromBytesForTest(
+        backupBytes,
+        credentialStore: credentialStore,
+      );
 
       // ===============================================================
       // Verify data is already migrated (without explicit migrate call)
@@ -149,6 +171,13 @@ void main() {
       expect(llmMap['id'], isNotEmpty,
           reason: 'LLM entry should have non-empty id');
       expect(llmMap['type'], equals('llm'));
+
+      final migratedConfig = (llmMap['configs'] as List).single as Map;
+      expect(migratedConfig.containsKey('key'), isFalse,
+          reason: 'The legacy API key must not remain in preferences');
+      final credentialRef = migratedConfig['credentialRef'] as String;
+      expect(credentialStore.values[credentialRef], 'sk-test',
+          reason: 'The imported API key must be available through its ref');
     });
 
     test('null IDs in provider_entries auto-fixed after import', () async {
