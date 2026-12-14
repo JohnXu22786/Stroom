@@ -59,6 +59,70 @@ void main() {
     });
   });
 
+  group('DataMigrationService migration chain validation', () {
+    test('accepts the registered contiguous chain and shared media step', () {
+      expect(
+        () => DataMigrationService.validateMigrationPlanForTesting(
+          registrations: const [
+            ('settings', 0, true), ('settings', 1, true),
+            ('tasks', 0, true), ('tasks', 1, true), ('chat', 0, true),
+            ('pictures', 0, false), ('audio', 0, false),
+            ('videos', 0, false), ('texts', 0, false),
+          ],
+          currentVersions: const {
+            'settings': 2, 'tasks': 2, 'chat': 1,
+            'pictures': 1, 'audio': 1, 'videos': 1, 'texts': 1,
+          },
+        ),
+        returnsNormally,
+      );
+    });
+
+    test('rejects duplicate step registrations before migration starts', () {
+      expect(
+        () => DataMigrationService.validateMigrationPlanForTesting(
+          registrations: const [('settings', 0, true), ('settings', 0, true)],
+          currentVersions: const {'settings': 1},
+        ),
+        throwsStateError,
+      );
+    });
+
+    test('rejects missing and skipped migration steps', () {
+      expect(
+        () => DataMigrationService.validateMigrationPlanForTesting(
+          registrations: const [('settings', 0, true), ('settings', 2, true)],
+          currentVersions: const {'settings': 3},
+        ),
+        throwsStateError,
+      );
+    });
+
+    test('rejects out-of-order transitions and non-shared missing actions', () {
+      expect(
+        () => DataMigrationService.validateMigrationPlanForTesting(
+          registrations: const [('settings', 1, true), ('settings', 0, true)],
+          currentVersions: const {'settings': 2},
+        ),
+        throwsStateError,
+      );
+      expect(
+        () => DataMigrationService.validateMigrationPlanForTesting(
+          registrations: const [('settings', 0, false)],
+          currentVersions: const {'settings': 1},
+        ),
+        throwsStateError,
+      );
+      expect(
+        () => DataMigrationService.validateMigrationPlanForTesting(
+          registrations: const [('pictures', 0, true)],
+          currentVersions: const {'pictures': 1},
+        ),
+        throwsStateError,
+      );
+    });
+  });
+
   group('DataMigrationService - per-part versioning', () {
     test('getStoredPartVersions defaults to all zero when never stored',
         () async {
@@ -80,6 +144,16 @@ void main() {
       expect(stored[DataMigrationService.partAudio], equals(1));
       expect(stored[DataMigrationService.partTasks], equals(0));
       // JSON 中缺失的部分（如 pictures）按 0 处理 → 需要迁移
+      expect(stored[DataMigrationService.partPictures], equals(0));
+    });
+
+    test('negative stored versions are treated as the initial version', () async {
+      SharedPreferences.setMockInitialValues({
+        'data_format_versions': jsonEncode({
+          DataMigrationService.partPictures: -1,
+        }),
+      });
+      final stored = await DataMigrationService.getStoredPartVersions();
       expect(stored[DataMigrationService.partPictures], equals(0));
     });
 
@@ -369,6 +443,34 @@ void main() {
           reason: '迁移后 legacy 共享 folders 键必须被移除');
 
       await _expectAllPartsCurrent();
+    });
+
+    test('restored negative media versions still run the shared migration',
+        () async {
+      await WebFileStore.write(
+        'manifest_database_data',
+        utf8Encode(jsonEncode({
+          'image_records': <Map<String, dynamic>>[],
+          'audio_records': <Map<String, dynamic>>[],
+          'video_records': <Map<String, dynamic>>[],
+          'text_records': <Map<String, dynamic>>[],
+          'folders': <String>['legacy_folder'],
+          'text_folders': <String>[],
+          'audio_folders': <String>[],
+          'image_folders': <String>[],
+          'video_folders': <String>[],
+        })),
+      );
+
+      await DataMigrationService.migrateDataFormatIfNeeded(
+        onlyParts: {DataMigrationService.partPictures},
+        restoredPartVersions: {DataMigrationService.partPictures: -1},
+      );
+
+      final imageFolders = await ManifestDatabase.getAllFolders(
+        recordTable: ManifestTables.imageRecords,
+      );
+      expect(imageFolders, contains('legacy_folder'));
     });
 
     test('migration does NOT downgrade parts with future versions', () async {

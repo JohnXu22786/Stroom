@@ -162,6 +162,18 @@ abstract final class DataParts {
 //   首次运行时从旧值展开出每部分的初始版本，随后移除旧 key。
 // ====================================================================
 
+typedef _MigrationAction = Future<void> Function(
+  StartupMigrationPreferences prefs,
+);
+
+class _MigrationStep {
+  const _MigrationStep(this.part, this.fromVersion, this.run);
+
+  final String part;
+  final int fromVersion;
+  final _MigrationAction? run;
+}
+
 class DataMigrationService {
   DataMigrationService._();
 
@@ -190,6 +202,87 @@ class DataMigrationService {
 
   /// 各部分当前支持的数据格式版本。
   static const Map<String, int> currentPartVersions = DataParts.currentVersions;
+
+  /// Append each permanent adjacent N→N+1 step. Keep historical steps so
+  /// older installations can advance one transition at a time. The initial
+  /// media step is registered per category but executed as one shared change.
+  static final List<_MigrationStep> _migrationSteps = [
+    _MigrationStep(DataParts.chat, 0, _migrateChatV0ToV1),
+    _MigrationStep(DataParts.settings, 0, _migrateSettingsV0ToV1),
+    _MigrationStep(DataParts.settings, 1, _deferSettingsV1Migration),
+    _MigrationStep(
+      DataParts.tasks,
+      0,
+      (_) => ProviderModelMigration.migrateFlows(),
+    ),
+    _MigrationStep(DataParts.tasks, 1, (_) => FlowExecutionMigration.migrate()),
+    for (final part in [
+      DataParts.pictures,
+      DataParts.audio,
+      DataParts.videos,
+      DataParts.texts,
+    ])
+      _MigrationStep(part, 0, null),
+  ];
+
+  // Provider-model IDs are staged with credential migration when settings are
+  // loaded; rewriting them here could commit them before secure migration.
+  static Future<void> _deferSettingsV1Migration(
+    StartupMigrationPreferences prefs,
+  ) async {}
+
+  static void _validateMigrationPlan(
+    List<_MigrationStep> registrations,
+    Map<String, int> currentVersions,
+  ) {
+    final seen = <(String, int)>{};
+    final lastVersion = <String, int>{};
+    for (final step in registrations) {
+      final sharedMediaStep = _mediaParts.contains(step.part) && step.fromVersion == 0;
+      if (!currentVersions.containsKey(step.part) || step.fromVersion < 0) {
+        throw StateError('Invalid migration step registration: ${step.part} v${step.fromVersion}');
+      }
+      if (sharedMediaStep != (step.run == null)) {
+        throw StateError('Migration step action is invalid: ${step.part} v${step.fromVersion}');
+      }
+      if (!seen.add((step.part, step.fromVersion))) {
+        throw StateError('Duplicate migration step registration: ${step.part} v${step.fromVersion}');
+      }
+      final previous = lastVersion[step.part];
+      if (previous != null && step.fromVersion != previous + 1) {
+        throw StateError('Migration steps are out of order for ${step.part}');
+      }
+      lastVersion[step.part] = step.fromVersion;
+    }
+    for (final entry in currentVersions.entries) {
+      for (var version = 0; version < entry.value; version++) {
+        if (!seen.contains((entry.key, version))) {
+          throw StateError(
+            'Missing migration step for ${entry.key} v$version→v${version + 1}',
+          );
+        }
+      }
+      if (seen.any((step) => step.$1 == entry.key && step.$2 >= entry.value)) {
+        throw StateError('Migration step exceeds current version for ${entry.key}');
+      }
+    }
+  }
+
+  static void validateMigrationPlanForTesting({
+    required List<(String, int, bool)> registrations,
+    required Map<String, int> currentVersions,
+  }) {
+    _validateMigrationPlan(
+      registrations
+          .map((entry) => _MigrationStep(
+                entry.$1,
+                entry.$2,
+                entry.$3 ? (_) async {} : null,
+              ))
+          .toList(),
+      currentVersions,
+    );
+  }
 
   /// 格式版本元数据由备份清单单独承载，不作为用户设置跨设备覆盖。
   static bool isFormatMetadataKey(String key) =>
@@ -261,7 +354,9 @@ class DataMigrationService {
       }
       return {
         for (final part in DataParts.all)
-          part: decoded[part] is num ? (decoded[part] as num).toInt() : 0,
+          part: decoded[part] is num && (decoded[part] as num) >= 0
+              ? (decoded[part] as num).toInt()
+              : 0,
       };
     } catch (e) {
       debugPrint('[DataMigrationService] data_format_versions 解析失败: $e');
@@ -521,6 +616,10 @@ class DataMigrationService {
     required StartupMigrationPreferences prefs,
     Set<String>? onlyParts,
   }) async {
+    _validateMigrationPlan(
+      _migrationSteps,
+      DataParts.currentVersions,
+    );
     final selectedParts = onlyParts ?? DataParts.all.toSet();
     final mediaPartsToMigrate = _mediaParts
         .where(
@@ -529,26 +628,27 @@ class DataMigrationService {
               (stored[part] ?? 0) < DataParts.currentVersions[part]!,
         )
         .toSet();
-    if (mediaPartsToMigrate.isNotEmpty) {
+    final mediaV0Parts = mediaPartsToMigrate
+        .where((part) => (stored[part] ?? 0) == 0)
+        .toSet();
+    if (mediaV0Parts.isNotEmpty) {
       final allMediaCurrentAfterMigration = _mediaParts.every(
         (part) =>
-            mediaPartsToMigrate.contains(part) ||
-            (stored[part] ?? 0) >= DataParts.currentVersions[part]!,
+            mediaV0Parts.contains(part) ||
+            (stored[part] ?? 0) >= 1,
       );
       await _migrateMediaV0ToV1(
-        mediaParts: mediaPartsToMigrate,
+        mediaParts: mediaV0Parts,
         removeLegacyTable: allMediaCurrentAfterMigration,
       );
     }
-    for (final part in DataParts.all) {
-      if (!selectedParts.contains(part)) continue;
-      if (_mediaParts.contains(part)) continue; // 已统一迁移
-      final from = stored[part] ?? 0;
-      final to = DataParts.currentVersions[part]!;
-      if (from >= to) continue;
-      for (int v = from; v < to; v++) {
-        await _migratePartFrom(part, v, prefs);
-      }
+    for (final step in _migrationSteps) {
+      if (!selectedParts.contains(step.part) || step.run == null) continue;
+      final from = stored[step.part] ?? 0;
+      final to = DataParts.currentVersions[step.part]!;
+      if (step.fromVersion < from || step.fromVersion >= to) continue;
+      if (_mediaParts.contains(step.part) && step.fromVersion == 0) continue;
+      await step.run!(prefs);
     }
   }
 
@@ -559,41 +659,6 @@ class DataMigrationService {
     DataParts.videos,
     DataParts.texts,
   ];
-
-  /// 执行指定部分从指定版本的迁移。
-  ///
-  /// 每个 case 对应一个部分的版本迁移逻辑。版本以递增方式添加：
-  /// 例如 chat 部分从 v0 迁移到 v1 会执行 v0→v1 的步骤。
-  /// 媒体四部分的迁移由 [_performPartMigrations] 统一执行。
-  static Future<void> _migratePartFrom(
-    String part,
-    int version,
-    StartupMigrationPreferences prefs,
-  ) async {
-    switch (part) {
-      case DataParts.settings:
-        if (version == 0) {
-          await _migrateSettingsV0ToV1(prefs);
-        } else if (version == 1) {
-          // Provider-model IDs are staged and saved with credential migration
-          // when the provider settings are loaded. Do not rewrite the source
-          // independently during startup, before secure migration can commit.
-        }
-        break;
-      case DataParts.tasks:
-        if (version == 0) await ProviderModelMigration.migrateFlows();
-        if (version == 1) await FlowExecutionMigration.migrate();
-        break;
-      case DataParts.chat:
-        if (version == 0) {
-          await _migrateChatV0ToV1(prefs);
-        }
-        break;
-      default:
-        debugPrint('[DataMigrationService] No migration steps defined '
-            'for part $part v$version');
-    }
-  }
 
   /// Migrate the stored data to the current format if needed, WITHOUT
   /// the startup-side effects of [checkAndMigrate].
@@ -624,7 +689,8 @@ class DataMigrationService {
     if (restoredPartVersions != null) {
       for (final part in selectedParts) {
         if (restoredPartVersions.containsKey(part)) {
-          stored[part] = restoredPartVersions[part]!;
+          final restoredVersion = restoredPartVersions[part]!;
+          stored[part] = restoredVersion < 0 ? 0 : restoredVersion;
         }
       }
     }
@@ -708,14 +774,13 @@ class DataMigrationService {
     for (final part in restoredParts) {
       if (DataParts.all.contains(part)) {
         final backupVersion = backupVersions?[part] ?? 0;
-        final currentVersion = DataParts.currentVersions[part]!;
         // Backup restore writes media folders directly into the current
         // per-type tables, including when the backup used the legacy shared
-        // `folders` list. Do not re-migrate selected media from the
-        // destination's legacy table after replacing those categories.
+        // `folders` list. It only satisfies the shared folders v0→v1 step;
+        // keep later per-category transitions pending for startup/restore.
         stored[part] =
-            _mediaParts.contains(part) && backupVersion < currentVersion
-                ? currentVersion
+            _mediaParts.contains(part) && backupVersion < 1
+                ? 1
                 : backupVersion;
       }
     }
