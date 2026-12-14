@@ -202,6 +202,24 @@ class LlmAccountMigrationService {
     };
   }
 
+  /// Restores secure values captured before a provider migration when later
+  /// validation or persistence rejects the surrounding data transaction.
+  Future<void> restoreCredentialReferencesForRestore(
+    Map<String, String?> snapshot,
+  ) async {
+    for (final entry in snapshot.entries) {
+      if (await credentialStore.read(entry.key) == entry.value) continue;
+      if (entry.value == null) {
+        await credentialStore.delete(entry.key);
+      } else {
+        await credentialStore.write(entry.key, entry.value!);
+      }
+      if (await credentialStore.read(entry.key) != entry.value) {
+        throw const LlmAccountMigrationException();
+      }
+    }
+  }
+
   Future<
     ({
       List<dynamic> entries,

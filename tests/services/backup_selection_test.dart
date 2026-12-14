@@ -7,7 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/services/app_log_service.dart';
 import 'package:stroom/services/backup_service.dart';
 import 'package:stroom/services/data_migration_service.dart';
+import 'package:stroom/services/llm_credential_store.dart';
 import 'package:stroom/services/manifest_database.dart';
+import 'package:stroom/services/startup_data_validation_unavailable.dart';
 import 'package:stroom/utils/image_thumbnail_loader.dart';
 import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/utils/web_file_store.dart';
@@ -15,6 +17,23 @@ import 'package:stroom/utils/web_file_store.dart';
 ArchiveFile _testArchiveFile(String name, int declaredSize, List<int> data) {
   assert(declaredSize == 0 || declaredSize == data.length);
   return ArchiveFile(name, data.length, data);
+}
+
+class _BackupSelectionCredentialStore implements LlmCredentialStore {
+  final Map<String, String> values = {};
+
+  @override
+  Future<String?> read(String reference) async => values[reference];
+
+  @override
+  Future<void> write(String reference, String secret) async {
+    values[reference] = secret;
+  }
+
+  @override
+  Future<void> delete(String reference) async {
+    values.remove(reference);
+  }
 }
 
 void main() {
@@ -25,6 +44,11 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
     TextManifest.invalidateCache();
+  });
+
+  tearDown(() {
+    DataMigrationService.debugRestoredDataValidationForTesting = null;
+    BackupService.debugIsBackupFlutterTestForTesting = null;
   });
 
   // ==================================================================
@@ -1097,7 +1121,23 @@ void main() {
           0,
           utf8.encode(jsonEncode({
             'assistants': '[{"id":"a_backup","name":"备份助手"}]',
-            'provider_entries': '[{"id":"p_backup","type":"llm"}]',
+            'provider_entries': jsonEncode([
+              {
+                'id': 'p_backup',
+                'type': 'llm',
+                'name': 'Backup Provider',
+                'configs': [
+                  {
+                    'providerName': 'Backup Provider',
+                    'host': 'https://provider.example.test',
+                    'key': 'restore-secret',
+                    'models': [
+                      {'name': 'Backup Model', 'modelId': 'backup-model'},
+                    ],
+                  },
+                ],
+              },
+            ]),
             'per_model_chat_settings':
                 '{"gpt-4-backup":{"reasoningEnabled":false}}',
             'selected_model_index': 1,
@@ -1120,7 +1160,12 @@ void main() {
         ankiData: false,
         browserCookies: false,
       );
-      await BackupService.restoreFromBytesForTest(backupBytes, selection: sel);
+      final credentialStore = _BackupSelectionCredentialStore();
+      await BackupService.restoreFromBytesForTest(
+        backupBytes,
+        selection: sel,
+        credentialStore: credentialStore,
+      );
 
       final restoredPrefs = await SharedPreferences.getInstance();
 
@@ -1135,6 +1180,30 @@ void main() {
         contains('p_backup'),
         reason: 'Settings (provider_entries) should be restored from backup',
       );
+      final restoredEntries =
+          jsonDecode(restoredPrefs.getString('provider_entries')!) as List;
+      final restoredConfig = (((restoredEntries.single as Map)['configs']
+              as List)
+          .single as Map);
+      final restoredModelId =
+          ((restoredConfig['models'] as List).single as Map)['id'];
+      expect(restoredModelId, isA<String>());
+      expect(restoredConfig.containsKey('key'), isFalse);
+      expect(restoredConfig['credentialRef'], isA<String>());
+      expect(credentialStore.values[restoredConfig['credentialRef']], 'restore-secret');
+      final accounts = jsonDecode(
+        restoredPrefs.getString('llm_accounts_v1')!,
+      ) as Map;
+      final accountModels = [
+        for (final account in accounts['items'] as List)
+          for (final model in (account as Map)['models'] as List)
+            (model as Map)['id'],
+      ];
+      expect(
+        accountModels,
+        contains(restoredModelId),
+        reason: 'restore must assign the same stable model ID to provider and account records',
+      );
 
       // Chat keys should be PRESERVED (not cleared)
       // (chat was NOT selected for restore, so existing values must stay)
@@ -1146,6 +1215,172 @@ void main() {
       expect(restoredPrefs.getString('active_conversation_id'),
           equals('original_conv'),
           reason: 'Chat (active_conversation_id) must be preserved');
+    });
+
+    testWidgets(
+        'legacy chat config credentials roll back when deferred restore validation fails',
+        (WidgetTester t) async {
+      SharedPreferences.setMockInitialValues({
+        'conversations': '[]',
+        'data_format_versions': jsonEncode(DataMigrationService.currentPartVersions),
+        'data_format_version': 2,
+      });
+      final credentialStore = _BackupSelectionCredentialStore()
+        ..values['unrelated-ref'] = 'keep-me';
+      final backupArchive = Archive()
+        ..addFile(_testArchiveFile(
+            'manifest.json',
+            0,
+            utf8.encode(jsonEncode({
+              'version': 2,
+              'createdAt': DateTime.now().toIso8601String(),
+              'appVersion': 'test',
+              'dataPartVersions': {'settings': 0},
+            }))))
+        ..addFile(_testArchiveFile(
+            'stroom_manifest.json',
+            0,
+            utf8.encode(jsonEncode({
+              'image_records': <Map<String, dynamic>>[],
+              'audio_records': <Map<String, dynamic>>[],
+              'video_records': <Map<String, dynamic>>[],
+              'text_records': <Map<String, dynamic>>[],
+              'folders': <String>[],
+            }))))
+        ..addFile(_testArchiveFile(
+            'settings.json',
+            0,
+            utf8.encode(jsonEncode({
+              'chat_configs': jsonEncode([
+                {
+                  'providerName': 'Legacy provider',
+                  'host': 'https://legacy.example.test',
+                  'key': 'legacy-secret',
+                  'models': [
+                    {'name': 'Legacy model', 'modelId': 'legacy-model'},
+                  ],
+                },
+              ]),
+              'data_format_version': 0,
+            }))));
+      final backupBytes = Uint8List.fromList(ZipEncoder().encode(backupArchive));
+      const settingsOnly = BackupSelection(
+        chatRecordsAndAttachments: false,
+        settings: true,
+        pictures: false,
+        audio: false,
+        videos: false,
+        texts: false,
+        tasks: false,
+        ankiData: false,
+        browserCookies: false,
+      );
+      DataMigrationService.debugRestoredDataValidationForTesting = () async {
+        throw StartupDataValidationUnavailable.migration(
+          StateError('conversation repository busy'),
+        );
+      };
+      BackupService.debugIsBackupFlutterTestForTesting = false;
+
+      await expectLater(
+        BackupService.restoreFromBytesForTest(
+          backupBytes,
+          selection: settingsOnly,
+          credentialStore: credentialStore,
+        ),
+        throwsA(isA<StartupDataValidationUnavailable>()),
+      );
+
+      expect(credentialStore.values, {'unrelated-ref': 'keep-me'});
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('chat_configs'), isNull);
+      expect(
+        (jsonDecode(prefs.getString('data_format_versions')!) as Map)[
+          'settings'
+        ],
+        DataMigrationService.currentPartVersions['settings'],
+      );
+    });
+
+    testWidgets('current settings do not import stale chat_configs',
+        (WidgetTester t) async {
+      final currentSettingsVersion =
+          DataMigrationService.currentPartVersions['settings']!;
+      SharedPreferences.setMockInitialValues({
+        'conversations': '[]',
+        'data_format_versions': jsonEncode(
+          DataMigrationService.currentPartVersions,
+        ),
+      });
+      final credentialStore = _BackupSelectionCredentialStore();
+      final archive = Archive()
+        ..addFile(_testArchiveFile(
+            'manifest.json',
+            0,
+            utf8.encode(jsonEncode({
+              'version': 2,
+              'createdAt': DateTime.now().toIso8601String(),
+              'appVersion': 'test',
+              'dataPartVersions': {'settings': currentSettingsVersion},
+            }))))
+        ..addFile(_testArchiveFile(
+            'stroom_manifest.json',
+            0,
+            utf8.encode(jsonEncode({
+              'image_records': <Map<String, dynamic>>[],
+              'audio_records': <Map<String, dynamic>>[],
+              'video_records': <Map<String, dynamic>>[],
+              'text_records': <Map<String, dynamic>>[],
+              'folders': <String>[],
+            }))))
+        ..addFile(_testArchiveFile(
+            'settings.json',
+            0,
+            utf8.encode(jsonEncode({
+              'chat_configs': jsonEncode([
+                {
+                  'providerName': 'Stale provider',
+                  'host': 'https://stale.example.test',
+                  'key': 'stale-secret',
+                  'models': [],
+                },
+              ]),
+              'data_format_versions': jsonEncode(
+                DataMigrationService.currentPartVersions,
+              ),
+            }))));
+
+      await BackupService.restoreFromBytesForTest(
+        Uint8List.fromList(ZipEncoder().encode(archive)),
+        selection: const BackupSelection(
+          chatRecordsAndAttachments: false,
+          settings: true,
+          pictures: false,
+          audio: false,
+          videos: false,
+          texts: false,
+          tasks: false,
+          ankiData: false,
+          browserCookies: false,
+        ),
+        credentialStore: credentialStore,
+      );
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('provider_entries'), isNull);
+      expect(prefs.getString('chat_configs'), contains('Stale provider'));
+      expect(credentialStore.values, isEmpty);
+    });
+
+    test('account migration cannot be skipped while restore migration runs',
+        () async {
+      await expectLater(
+        BackupService.restoreBackup(
+          'unused.zip',
+          skipLlmAccountMigration: true,
+        ),
+        throwsArgumentError,
+      );
     });
 
     testWidgets(

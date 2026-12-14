@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show debugPrint, kIsWeb, visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -260,6 +261,10 @@ class AppLogService {
 
   static bool debugForceFlushTimer = false;
 
+  @visibleForTesting
+  static void Function(LogLevel level, String source, String message)?
+      debugLogObserverForTesting;
+
   /// Overrides storage writes in deterministic timer tests.
   static Future<bool> Function()? debugFlushWriter;
 
@@ -340,6 +345,7 @@ class AppLogService {
   ) async {
     // 先输出到控制台（所有场景）
     debugPrint('[AppLog] [${level.label}] [$source] $message');
+    debugLogObserverForTesting?.call(level, source, message);
 
     // 手动禁用或 Web 平台时跳过缓冲区写入
     if (_shouldSkipFileIo) return;
@@ -621,6 +627,7 @@ class AppLogService {
   static void reset() {
     _cancelFlushTimer();
     debugForceFlushTimer = false;
+    debugLogObserverForTesting = null;
     debugFlushWriter = null;
     _consecutiveFlushFailures = 0;
     _buffer.clear();

@@ -1,6 +1,7 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show debugPrint, kIsWeb, visibleForTesting;
 import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart' as sqflite;
@@ -26,10 +27,15 @@ class DataIntegrityIssue {
   /// false = 仅警告（不影响使用，不触发回滚）。
   final bool isCorruption;
 
+  /// True when verification could not finish and the data must not be
+  /// committed as current until the check can be retried.
+  final bool isUnavailable;
+
   const DataIntegrityIssue({
     required this.part,
     required this.message,
     required this.isCorruption,
+    this.isUnavailable = false,
   });
 }
 
@@ -40,6 +46,8 @@ class DataIntegrityReport {
   const DataIntegrityReport(this.issues);
 
   bool get hasCorruption => issues.any((i) => i.isCorruption);
+
+  bool get hasUnavailableChecks => issues.any((i) => i.isUnavailable);
 
   List<DataIntegrityIssue> get corruptions =>
       issues.where((i) => i.isCorruption).toList();
@@ -90,6 +98,12 @@ class _JsonChecksReadResult {
 /// 本检查器只校验"当前正在使用的数据"。
 class DataIntegrityChecker {
   DataIntegrityChecker._();
+
+  @visibleForTesting
+  static Future<void> Function()? debugConversationCheckForTesting;
+
+  @visibleForTesting
+  static Future<void> Function()? debugManifestIntegrityCheckForTesting;
 
   static const _taskFiles = [
     'synthesis/tasks.json',
@@ -171,6 +185,15 @@ class DataIntegrityChecker {
   static Future<void> _checkConversationRepository(
     List<DataIntegrityIssue> issues,
   ) async {
+    final testCheck = debugConversationCheckForTesting;
+    if (testCheck != null) {
+      try {
+        await testCheck();
+      } catch (error) {
+        issues.add(_conversationRepositoryFailure(error));
+      }
+      return;
+    }
     if (WebFileStore.isTestMode && !kIsWeb) return;
     final repository = createConversationRepository();
     try {
@@ -190,19 +213,35 @@ class DataIntegrityChecker {
         );
       }
     } catch (error) {
-      issues.add(
-        DataIntegrityIssue(
-          part: 'chat',
-          message:
-              'Conversation repository integrity check unavailable: $error',
-          isCorruption: error is FormatException ||
-              error is TypeError ||
-              error is sqflite.DatabaseException,
-        ),
-      );
+      issues.add(_conversationRepositoryFailure(error));
     } finally {
       await repository.close();
     }
+  }
+
+  static DataIntegrityIssue _conversationRepositoryFailure(Object error) {
+    final isCorruption = error is FormatException ||
+        error is TypeError ||
+        error is sqflite.DatabaseException &&
+            _isConfirmedDatabaseCorruption(error);
+    return DataIntegrityIssue(
+      part: 'chat',
+      message: 'Conversation repository integrity check unavailable: $error',
+      isCorruption: isCorruption,
+      isUnavailable: !isCorruption,
+    );
+  }
+
+  static bool _isConfirmedDatabaseCorruption(
+    sqflite.DatabaseException error,
+  ) {
+    final primaryCode = error.getResultCode();
+    final sqlitePrimaryCode = primaryCode == null ? null : primaryCode & 0xff;
+    final message = error.toString().toLowerCase();
+    return sqlitePrimaryCode == 11 ||
+        sqlitePrimaryCode == 26 ||
+        message.contains('database disk image is malformed') ||
+        message.contains('file is not a database');
   }
 
   static int? _contentIndexForPrefsKey(
@@ -360,21 +399,30 @@ class DataIntegrityChecker {
   static Future<void> _checkSqliteDatabases(
     List<DataIntegrityIssue> issues,
   ) async {
-    if (kIsWeb || WebFileStore.isTestMode) return;
+    if ((kIsWeb || WebFileStore.isTestMode) &&
+        debugManifestIntegrityCheckForTesting == null) {
+      return;
+    }
 
     // ManifestDatabase（原生 SQLite）
     try {
-      final db = await ManifestDatabase.database;
-      final rows = await db.rawQuery('PRAGMA integrity_check');
-      final result = rows.isEmpty ? '' : (rows.first.values.first as String?);
-      if (result != 'ok') {
-        issues.add(
-          DataIntegrityIssue(
-            part: 'media',
-            message: 'ManifestDatabase integrity_check: $result',
-            isCorruption: true,
-          ),
-        );
+      final testCheck = debugManifestIntegrityCheckForTesting;
+      if (testCheck != null) {
+        await testCheck();
+      } else {
+        final db = await ManifestDatabase.database;
+        final rows = await db.rawQuery('PRAGMA integrity_check');
+        final result =
+            rows.isEmpty ? '' : (rows.first.values.first as String?);
+        if (result != 'ok') {
+          issues.add(
+            DataIntegrityIssue(
+              part: 'media',
+              message: 'ManifestDatabase integrity_check: $result',
+              isCorruption: true,
+            ),
+          );
+        }
       }
     } catch (e) {
       if (e is StartupDataValidationUnavailable ||
@@ -384,11 +432,14 @@ class DataIntegrityChecker {
       if (_isFlutterTest && e is MissingPluginException) {
         debugPrint('[DataIntegrityChecker] 跳过测试环境中不可用的 ManifestDatabase 插件');
       } else {
+        final isCorruption = e is sqflite.DatabaseException &&
+            _isConfirmedDatabaseCorruption(e);
         issues.add(
           DataIntegrityIssue(
             part: 'media',
             message: 'ManifestDatabase 无法打开/校验: $e',
-            isCorruption: true,
+            isCorruption: isCorruption,
+            isUnavailable: !isCorruption,
           ),
         );
       }

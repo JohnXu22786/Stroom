@@ -3,13 +3,24 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:stroom/services/data_integrity_checker.dart';
 import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/services/storage_service.dart';
 import 'package:stroom/startup/startup_check_service.dart';
 import 'package:stroom/utils/web_file_store.dart';
+
+class _BusyManifestDatabaseException extends Fake
+    implements sqflite.DatabaseException {
+  @override
+  int? getResultCode() => 5;
+
+  @override
+  String toString() => 'DatabaseException(database is locked)';
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -24,6 +35,7 @@ void main() {
   });
 
   tearDown(() async {
+    DataIntegrityChecker.debugManifestIntegrityCheckForTesting = null;
     // 清理本测试创建的脏数据文件
     for (final rel in [
       'synthesis/tasks.json',
@@ -53,6 +65,18 @@ void main() {
       });
       final report = await DataIntegrityChecker.checkCurrentData();
       expect(report.hasCorruption, isFalse, reason: '${report.issues}');
+    });
+
+    test('busy manifest database is unavailable, not corruption', () async {
+      DataIntegrityChecker.debugManifestIntegrityCheckForTesting = () async {
+        throw _BusyManifestDatabaseException();
+      };
+
+      final report = await DataIntegrityChecker.checkCurrentData();
+
+      expect(report.hasCorruption, isFalse);
+      expect(report.hasUnavailableChecks, isTrue);
+      expect(report.issues.any((issue) => issue.part == 'media'), isTrue);
     });
 
     test('corrupt conversations JSON is reported', () async {

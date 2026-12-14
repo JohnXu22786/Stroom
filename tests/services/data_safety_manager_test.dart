@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/services/app_log_service.dart';
+import 'package:stroom/services/backup_service.dart';
 import 'package:stroom/services/data_integrity_checker.dart';
 import 'package:stroom/services/data_safety_manager.dart';
 import 'package:stroom/services/manifest_database.dart';
@@ -137,6 +139,8 @@ void main() {
   });
 
   tearDown(() async {
+    DataIntegrityChecker.debugConversationCheckForTesting = null;
+    BackupService.debugIsBackupFlutterTestForTesting = null;
     SnapshotService.debugNow = null;
     PathProviderPlatform.instance = originalPathProvider;
     AppStorage.resetCache();
@@ -159,6 +163,97 @@ void main() {
   });
 
   group('DataSafetyManager', () {
+    test('unavailable integrity check keeps repair state for retry', () async {
+      SharedPreferences.setMockInitialValues({
+        'conversations': '[]',
+        'data_format_versions': '{"chat":1}',
+      });
+      await DataSafetyManager.saveStatus(
+          const DataSafetyStatus(state: DataSafetyState.repairing));
+      DataIntegrityChecker.debugConversationCheckForTesting = () async {
+        throw StateError('database busy');
+      };
+
+      final result = await DataSafetyManager.checkAndRepair();
+
+      expect(result.verificationUnavailable, isTrue);
+      expect(result.repaired, isFalse);
+      expect(result.frozen, isFalse);
+      expect((await DataSafetyManager.loadStatus()).isRepairing, isTrue);
+    });
+
+    test('migration rollback restores raw settings payload and marker', () async {
+      const legacyEntries =
+          '[{"provider":"openai","apiKey":"inline-secret",'
+          '"models":[{"id":"gpt-4o"}]}]';
+      SharedPreferences.setMockInitialValues({
+        'provider_entries': legacyEntries,
+        'data_format_versions': '{"settings":1}',
+      });
+      expect(await SnapshotService.createSnapshot(force: true), isNotNull);
+
+      SharedPreferences.setMockInitialValues({
+        'provider_entries': '[{"provider":"changed"}]',
+        'data_format_versions': '{"settings":2}',
+      });
+      expect(await DataSafetyManager.restoreLatestSnapshot(), isTrue);
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('provider_entries'), legacyEntries);
+      expect(
+          jsonDecode(prefs.getString('data_format_versions')!)['settings'], 1);
+    });
+
+    test('unavailable restored validation remains retryable, not frozen', () async {
+      SharedPreferences.setMockInitialValues({
+        'conversations': '[{"id":"snapshot-good"}]',
+        'data_format_versions': '{"chat":1,"settings":2}',
+      });
+      expect(await SnapshotService.createSnapshot(force: true), isNotNull);
+      SharedPreferences.setMockInitialValues({
+        'conversations': '{broken',
+        'data_format_versions': '{"chat":1,"settings":2}',
+      });
+      DataIntegrityChecker.debugConversationCheckForTesting = () async {
+        throw StateError('database busy');
+      };
+      BackupService.debugIsBackupFlutterTestForTesting = false;
+
+      final result = await DataSafetyManager.checkAndRepair();
+
+      expect(result.verificationUnavailable, isTrue);
+      expect(result.frozen, isFalse);
+      expect((await DataSafetyManager.loadStatus()).isRepairing, isTrue);
+    });
+
+    test('corrupt newest snapshot falls back to older valid snapshot', () async {
+      SnapshotService.debugNow =
+          () => DateTime.now().subtract(const Duration(hours: 2));
+      SharedPreferences.setMockInitialValues({
+        'conversations': '[{"id":"older-good"}]',
+        'data_format_versions': '{"chat":1,"settings":2}',
+      });
+      expect(await SnapshotService.createSnapshot(force: true), isNotNull);
+      SnapshotService.debugNow = () => DateTime.now();
+      SharedPreferences.setMockInitialValues({
+        'conversations': '{broken-snapshot',
+        'data_format_versions': '{"chat":1,"settings":2}',
+      });
+      expect(await SnapshotService.createSnapshot(force: true), isNotNull);
+      SharedPreferences.setMockInitialValues({
+        'conversations': '{current-data-broken',
+        'data_format_versions': '{"chat":1,"settings":2}',
+      });
+      BackupService.debugIsBackupFlutterTestForTesting = false;
+
+      final result = await DataSafetyManager.checkAndRepair();
+
+      expect(result.repaired, isTrue);
+      expect(result.frozen, isFalse);
+      expect((await SharedPreferences.getInstance()).getString('conversations'),
+          contains('older-good'));
+    });
+
     test('clean data: checkAndRepair does nothing, stays normal', () async {
       SharedPreferences.setMockInitialValues({
         'conversations': '[]',

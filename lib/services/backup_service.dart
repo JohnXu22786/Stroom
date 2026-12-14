@@ -250,6 +250,8 @@ class BackupService {
   static void Function(int entryIndex)? beforeRestoreBinaryPublishForTesting;
   @visibleForTesting
   static bool skipRestoreRollbackForTesting = false;
+  @visibleForTesting
+  static bool? debugIsBackupFlutterTestForTesting;
   static const _restoreRollbackDirectoryPrefix = '.stroom-restore-rollback-';
   static const _credentialRollbackSecurePrefix =
       'stroom.backup.restore.rollback.';
@@ -350,7 +352,13 @@ class BackupService {
     bool skipMissingCategories = false,
     bool trustEmptyLegacyTaskPayloads = false,
     bool useStartupPreferenceAdapter = false,
+    bool skipLlmAccountMigration = false,
   }) async {
+    if (skipLlmAccountMigration && !skipPostRestoreMigration) {
+      throw ArgumentError(
+        'Skipping account migration requires skipping post-restore migration.',
+      );
+    }
     final operationClock = Stopwatch()..start();
     await AppLogService.info(
       'BackupService',
@@ -372,6 +380,7 @@ class BackupService {
         skipMissingCategories: skipMissingCategories,
         trustEmptyLegacyTaskPayloads: trustEmptyLegacyTaskPayloads,
         useStartupPreferenceAdapter: useStartupPreferenceAdapter,
+        skipLlmAccountMigration: skipLlmAccountMigration,
       );
       await AppLogService.info(
         'BackupService',
@@ -2831,6 +2840,11 @@ class BackupService {
     bool skipAnkiMigrationMarkerInvalidation = false,
     bool replaceBrowserCookiesExactly = false,
   }) async {
+    if (skipLlmAccountMigration && !skipPostRestoreMigration) {
+      throw ArgumentError(
+        'Skipping account migration requires skipping post-restore migration.',
+      );
+    }
     onProgress?.call(0.0);
     await _yieldToEventLoop();
 
@@ -2937,7 +2951,11 @@ class BackupService {
 
     final providerEntriesJson = skipLlmAccountMigration
         ? null
-        : _providerEntriesInRestoredSettings(metadata, restoreSelection);
+        : await _providerEntriesInRestoredSettings(
+            metadata,
+            restoreSelection,
+            enablePostRestoreMigration: !skipPostRestoreMigration,
+          );
     final restoreCredentialStore =
         credentialStore ??
         (providerEntriesJson == null ? null : PlatformLlmCredentialStore());
@@ -2978,7 +2996,12 @@ class BackupService {
               initialPreferences: _restoredLlmPreferenceSeed(metadata),
             );
       }
-      if (providerEntriesJson != null) {
+      if (providerEntriesJson != null &&
+          !_legacySettingsMigrationWillCreateProviderEntries(
+            metadata,
+            restoreSelection,
+            enablePostRestoreMigration: !skipPostRestoreMigration,
+          )) {
         await _migrateRestoredProviderEntries(
           metadata: metadata,
           providerEntriesJson: providerEntriesJson,
@@ -3041,6 +3064,8 @@ class BackupService {
               ? restoredPartVersions
               : null,
           validateRestoredDataBeforeVersionCommit: deferVersionCommit,
+          credentialStore: restoreCredentialStore,
+          credentialTransactionLease: restoreCredentialLease,
         );
       }
       if (restoreSelection.ankiData && !skipAnkiMigrationMarkerInvalidation) {
@@ -3161,6 +3186,11 @@ class BackupService {
     bool skipRollbackSnapshot = false,
     bool replaceBrowserCookiesExactly = false,
   }) async {
+    if (skipLlmAccountMigration && !skipPostRestoreMigration) {
+      throw ArgumentError(
+        'Skipping account migration requires skipping post-restore migration.',
+      );
+    }
     onProgress?.call(0.0);
     await _yieldToEventLoop();
 
@@ -3204,7 +3234,11 @@ class BackupService {
       final restoreSelection = metadata.restoreSelection;
       final providerEntriesJson = skipLlmAccountMigration
           ? null
-          : _providerEntriesInRestoredSettings(metadata, restoreSelection);
+          : await _providerEntriesInRestoredSettings(
+              metadata,
+              restoreSelection,
+              enablePostRestoreMigration: !skipPostRestoreMigration,
+            );
       final restoreCredentialStore =
           credentialStore ??
           (providerEntriesJson == null ? null : PlatformLlmCredentialStore());
@@ -3391,7 +3425,12 @@ class BackupService {
         }
 
         try {
-          if (providerEntriesJson != null) {
+          if (providerEntriesJson != null &&
+              !_legacySettingsMigrationWillCreateProviderEntries(
+                metadata,
+                restoreSelection,
+                enablePostRestoreMigration: !skipPostRestoreMigration,
+              )) {
             await _migrateRestoredProviderEntries(
               metadata: metadata,
               providerEntriesJson: providerEntriesJson,
@@ -3470,6 +3509,8 @@ class BackupService {
                   ? restoredPartVersions
                   : null,
               validateRestoredDataBeforeVersionCommit: deferVersionCommit,
+              credentialStore: restoreCredentialStore,
+              credentialTransactionLease: restoreCredentialLease,
             );
           }
           await _restoreBrowserCookiesAfterDataRestore(
@@ -6179,14 +6220,38 @@ class BackupService {
     }
   }
 
-  static String? _providerEntriesInRestoredSettings(
+  static Future<String?> _providerEntriesInRestoredSettings(
     _RestoreMetadata metadata,
-    BackupSelection selection,
-  ) {
+    BackupSelection selection, {
+    required bool enablePostRestoreMigration,
+  }) async {
     if (!selection.settings) return null;
     final settings = metadata.isV1 ? metadata.v1Prefs : metadata.settingsPrefs;
     final encoded = settings?['provider_entries'];
-    return encoded is String ? encoded : null;
+    final settingsVersion =
+        metadata.dataPartVersions?[DataParts.settings] ?? 0;
+    final rawLegacyChatConfigs = settings?['chat_configs'];
+    return DataMigrationService.prepareRestoredProviderEntries(
+      providerEntriesJson: encoded is String ? encoded : null,
+      legacyChatConfigsJson: enablePostRestoreMigration && settingsVersion == 0
+          ? rawLegacyChatConfigs is String
+                ? rawLegacyChatConfigs
+                : null
+          : null,
+    );
+  }
+
+  static bool _legacySettingsMigrationWillCreateProviderEntries(
+    _RestoreMetadata metadata,
+    BackupSelection selection, {
+    required bool enablePostRestoreMigration,
+  }) {
+    if (!selection.settings || !enablePostRestoreMigration) return false;
+    final settings = metadata.isV1 ? metadata.v1Prefs : metadata.settingsPrefs;
+    final legacyConfigs = settings?['chat_configs'];
+    if (legacyConfigs is! String || legacyConfigs.isEmpty) return false;
+    final version = metadata.dataPartVersions?[DataParts.settings] ?? 0;
+    return version == 0;
   }
 
   static Future<Map<String, String?>?> _snapshotRestoredCredentialRefs({
@@ -7557,6 +7622,8 @@ class BackupService {
   }
 
   static bool get _isBackupFlutterTest {
+    final override = debugIsBackupFlutterTestForTesting;
+    if (override != null) return override;
     try {
       return Platform.environment['FLUTTER_TEST'] == 'true';
     } catch (_) {
