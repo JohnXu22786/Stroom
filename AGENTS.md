@@ -6,4 +6,4 @@ For a shared component or theme change, verify repository-wide callers rather th
 
 ## Data format migrations
 
-When a persisted data format changes, follow [Data format migration rules](docs/data-format-migrations.md). Register each permanent per-module N→N+1 migration step, preflight the complete chain before executing it, and leave the module version unchanged when its persisted format has not changed.
+When a persisted data format changes, follow [Data format migration rules](docs/data-migration.md). Keep permanent per-module migrations append-only and adjacent (N→N+1), preflight the complete chain before executing it, and leave the module version unchanged when its persisted format has not changed. Repair data from an already released migration with a new forward step. Validate before committing version markers and test startup, retry, and affected restore paths.

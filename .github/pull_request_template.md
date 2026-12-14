@@ -26,3 +26,12 @@
 - [ ] Searched shared widgets and all `lib/` / `packages/streaming_markdown/` call sites; updated affected callers.
 - [ ] Checked relevant validation and light/dark or responsive/layout state:
 - [ ] Added a representative screenshot/state when practical; preserved intentional feature accents and the external math ownership boundary.
+
+## Data migration (when persisted data is affected)
+
+- [ ] Affected module and persisted format change:
+- [ ] Added an adjacent migration step and retained the historical chain; forward repair for already-migrated users when needed:
+- [ ] Validated migration output before recording the new version; retry and failure behavior checked:
+- [ ] Startup and affected backup/selective-restore paths checked:
+- [ ] Focused migration/restore tests and results:
+- [ ] Inapplicable checks marked N/A with a reason:
