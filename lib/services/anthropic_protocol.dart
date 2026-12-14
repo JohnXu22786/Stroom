@@ -169,7 +169,8 @@ class AnthropicProtocol implements ChatProtocol {
           if (att.fileType == 'image' ||
               att.fileType == 'file' ||
               att.fileType == 'document') {
-            final providerFileId = providerFileReferences[att.id];
+            final providerFileId =
+                att.missingOriginal ? null : providerFileReferences[att.id];
             if (providerFileId != null && _isPdfAttachment(att)) {
               parts.add({
                 'type': 'document',

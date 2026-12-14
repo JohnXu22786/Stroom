@@ -510,6 +510,9 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
   int? maxSourceBytes,
   Uint8List? sourceBytes,
 }) async {
+  if (att.missingOriginal) {
+    return const AttachmentReadOutcome(AttachmentReadStatus.unreadable, null);
+  }
   Uint8List? loadedBytes;
   if (att.fileType == 'image') {
     // Compression needs the full source image; cap its materialization even
@@ -870,6 +873,10 @@ Future<TextAttachmentReadOutcome> readPreloadedTextAttachmentContent(
   Attachment attachment, {
   int? maxBytes,
 }) async {
+  if (attachment.missingOriginal) {
+    return const TextAttachmentReadOutcome(
+        AttachmentReadStatus.unreadable, null);
+  }
   final preloaded = fileInputs.takeTextAttachmentOutcome(attachment);
   if (preloaded != null) return preloaded;
   try {
@@ -993,6 +1000,7 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
   final rawAttachmentOutcomes = <Attachment, RawAttachmentReadOutcome>{};
   final textAttachmentOutcomes = <Attachment, TextAttachmentReadOutcome>{};
   for (final attachment in history[currentUserMessageIndex].attachments) {
+    if (attachment.missingOriginal) continue;
     if (includeAttachment != null && !includeAttachment(attachment)) {
       continue;
     }
@@ -1165,6 +1173,10 @@ Future<RawAttachmentReadOutcome> readRawAttachmentBytesBounded(
   Attachment att, {
   int? maxBytes,
 }) async {
+  if (att.missingOriginal) {
+    return const RawAttachmentReadOutcome(
+        AttachmentReadStatus.unreadable, null);
+  }
   if (att.base64Data != null && att.base64Data!.isNotEmpty) {
     final sink = _BoundedBase64Sink(maxBytes);
     final encoded = att.base64Data!;

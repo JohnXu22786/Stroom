@@ -60,7 +60,7 @@ class ProviderFileReferenceCache {
       if (cancelToken?.isCancelled == true) return refs;
       for (final attachment in message.attachments) {
         if (cancelToken?.isCancelled == true) return refs;
-        if (!isPdf(attachment)) continue;
+        if (attachment.missingOriginal || !isPdf(attachment)) continue;
         final path = await AttachmentStorage.nativeFilePath(
           attachment.storagePath,
         );
