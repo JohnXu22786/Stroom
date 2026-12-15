@@ -12623,6 +12623,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get llmAccountUiCurrentModel => 'Groupe de modèles actuel';
 
   @override
+  String get llmChangeProvider => 'Change';
+
+  @override
   String get llmAccountUiCustomOpenAI =>
       'Point de terminaison compatible OpenAI personnalisé';
 

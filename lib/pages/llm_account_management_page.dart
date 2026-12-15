@@ -82,7 +82,7 @@ String? _localCliAlternative(String connectorId) => switch (connectorId) {
   'codex-app-server' => 'codex|oauth',
   'zcode-cli' => 'qwen-cloud-token-plan',
   'devin-cli-agentic' => 'devin|oauth',
-  'auggie' => 'custom-openai-endpoint',
+  'auggie' => 'custom-openai-endpoint|api_key',
   'qoder' => 'qoder|oauth',
   _ => null,
 };
@@ -318,6 +318,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
     if (!mounted) return;
     final result = await showDialog<_AccountEditResult>(
       context: context,
+      useSafeArea: false,
       builder: (_) => _AccountEditorDialog(
         providerCatalog: gateway.providerCatalog,
         modelDiscovery: gateway.modelDiscovery,
@@ -349,6 +350,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
     if (!mounted) return false;
     final result = await showDialog<_AccountEditResult>(
       context: context,
+      useSafeArea: false,
       builder: (_) => _AccountEditorDialog(
         account: account,
         hasCredential: account.hasCredential,
@@ -4825,7 +4827,20 @@ class _AccountEditorDialog extends StatefulWidget {
   State<_AccountEditorDialog> createState() => _AccountEditorDialogState();
 }
 
+enum _AccountStep { choose, configure, change, resume }
+
 class _AccountEditorDialogState extends State<_AccountEditorDialog> {
+  late _AccountStep _step = widget.account == null
+      ? _AccountStep.choose
+      : _AccountStep.configure;
+
+  void _showPicker({bool changing = false}) {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _step = changing ? _AccountStep.change : _AccountStep.resume;
+    });
+  }
+
   late final TextEditingController _name;
   late final TextEditingController _endpoint;
   late final TextEditingController _azureDeployment;
@@ -5180,8 +5195,6 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         if (preset == null) {
           _endpoint.clear();
           _apiProtocol = builtinDefaultApiProtocolForConnector(_connectorType);
-          _suggestName(AppLocalizations.of(context)?.llmAccountUiCustomOpenAI ??
-              'Custom endpoint');
         }
       }
       _providerPresetId = preset?.id;
@@ -5713,6 +5726,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
             : 'openai-compatibility|$authType',
       );
       _selectProviderPreset('');
+      _suggestName(AppLocalizations.of(context)?.llmAccountUiCustomOpenAI ??
+          'Custom endpoint');
       return;
     }
     const presetPrefix = 'provider-preset:';
@@ -5936,16 +5951,61 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final connectors = widget.providerCatalog.providers.toList()
-      ..sort((a, b) {
-        final nameOrder = _comparePickerText(a.displayName, b.displayName);
-        return nameOrder != 0 ? nameOrder : a.id.compareTo(b.id);
-      });
-    final providerPresets = llmOpenAiProviderPresets.toList()
-      ..sort((a, b) {
-        final nameOrder = _comparePickerText(a.displayName, b.displayName);
-        return nameOrder != 0 ? nameOrder : a.id.compareTo(b.id);
-      });
+    final configuring = _step == _AccountStep.configure;
+    final selectedId = _providerPresetId == null
+        ? _connectorType
+        : 'provider-preset:$_providerPresetId';
+    final content = configuring
+        ? _configuration(context)
+        : _ConnectorPicker(
+            providers: widget.providerCatalog.providers.toList(),
+            selectedId: _step == _AccountStep.choose ? '' : selectedId,
+            selectedAuth: _authType,
+            allowUnavailableAuth: widget.account != null,
+            onCancel: _step == _AccountStep.choose
+                ? () => Navigator.pop(context)
+                : () => setState(() => _step = _AccountStep.configure),
+            onChanged: (value) {
+              FocusScope.of(context).unfocus();
+              final route = value.split('|');
+              final id = route.first == 'custom-openai-endpoint'
+                  ? 'openai-compatibility'
+                  : route.first;
+              final resuming = _step == _AccountStep.resume &&
+                  id == selectedId &&
+                  (route.length == 1 || route.last == _authType);
+              if (!resuming) _handleConnectorSelection(value);
+              setState(() => _step = _AccountStep.configure);
+            },
+          );
+    final child = PopScope(
+      canPop: !configuring || widget.account != null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && configuring) _showPicker();
+      },
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Leave room for the header and actions above a landscape keyboard.
+          return SingleChildScrollView(
+            child: SizedBox(
+              height: math.max(260, constraints.maxHeight),
+              child: content,
+            ),
+          );
+        },
+      ),
+    );
+    return SafeArea(
+      child: MediaQuery.sizeOf(context).width < 600
+          ? Dialog.fullscreen(child: child)
+          : Dialog(
+              insetPadding: const EdgeInsets.all(16),
+              child: SizedBox(width: 600, height: 680, child: child),
+            ),
+    );
+  }
+
+  Widget _configuration(BuildContext context) {
     final connector = widget.providerCatalog.findProvider(_connectorType)!;
     final authTypes = connector.supportedAuthTypes.toList();
     if (widget.account == null) {
@@ -6037,21 +6097,49 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         commandCodeProtocols.contains(_commandCodeModelProtocol)
         ? _commandCodeModelProtocol
         : '';
-    return AlertDialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
-      title: Text(
-        widget.account == null
-            ? AppLocalizations.of(context)?.llmAccountEditTitleAdd ??
-                  '添加 LLM 账号'
-            : AppLocalizations.of(context)?.llmAccountEditTitleEdit ??
-                  '编辑 LLM 账号',
-      ),
-      content: SizedBox(
-        width: math.min(520, MediaQuery.sizeOf(context).width - 24),
+    final title = findLlmOpenAiProviderPreset(_providerPresetId)?.displayName ??
+        _connectorTitle(_connectorType, l10n, subscription: _authType == 'oauth') ??
+        connector.displayName;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Row(
+            children: [
+              if (widget.account == null) BackButton(onPressed: _showPicker),
+              Expanded(
+                child: ConstrainedText(
+                  widget.account == null
+                      ? l10n?.llmAccountEditTitleAdd ?? '添加 LLM 账号'
+                      : l10n?.llmAccountEditTitleEdit ?? '编辑 LLM 账号',
+                  style: Theme.of(context).textTheme.titleLarge,
+                  maxLines: 1,
+                ),
+              ),
+            ],
+          ),
+        ),
+      Expanded(
         child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              ListTile(
+                key: const ValueKey('llm_connector_picker_open'),
+                contentPadding: EdgeInsets.zero,
+                leading: _ConnectorBrandIcon(providerId: _connectorType, size: 30),
+                title: ConstrainedText(title, maxLines: 1),
+                subtitle: Text(
+                  _authLabel(_authType, connectorType: _connectorType, l10n: l10n),
+                  key: ValueKey('llm_selected_auth_$_authType'),
+                ),
+                trailing: Text(
+                  l10n?.llmChangeProvider ?? '更换',
+                  style: TextStyle(color: Theme.of(context).colorScheme.primary),
+                ),
+                onTap: () => _showPicker(changing: true),
+              ),
               TextField(
                 controller: _name,
                 decoration: InputDecoration(
@@ -6064,96 +6152,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 }),
               ),
               const SizedBox(height: 8),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      button: true,
-                      child: InkWell(
-                        key: const ValueKey('llm_connector_picker_open'),
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: () => showDialog<void>(
-                          context: context,
-                          builder: (_) => _ConnectorPickerDialog(
-                            providers: connectors,
-                            selectedId: _providerPresetId == null
-                                ? _connectorType
-                                : 'provider-preset:$_providerPresetId',
-                            allowUnavailableAuth: widget.account != null,
-                            onChanged: _handleConnectorSelection,
-                          ),
-                        ),
-                        child: InputDecorator(
-                          decoration: InputDecoration(
-                            labelText:
-                                AppLocalizations.of(context)
-                                    ?.llmConnectorLabel ??
-                                '连接器',
-                          ),
-                          child: Row(
-                            children: [
-                              _ConnectorBrandIcon(
-                                providerId: _connectorType,
-                                size: 22,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: ConstrainedText(
-                                  findLlmOpenAiProviderPreset(_providerPresetId)
-                                          ?.displayName ??
-                                      _connectorTitle(
-                                        _connectorType,
-                                        AppLocalizations.of(context),
-                                        subscription: _authType == 'oauth',
-                                      ) ??
-                                      widget.providerCatalog
-                                          .findProvider(_connectorType)
-                                          ?.displayName ??
-                                      _connectorType,
-                                  maxLines: 1,
-                                ),
-                              ),
-                              const Icon(Icons.search, size: 20),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              if (_connectorType == 'openai-compatibility') ...[
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  isExpanded: true,
-                  initialValue: _providerPresetId ?? '',
-                  decoration: InputDecoration(
-                    labelText:
-                        AppLocalizations.of(context)
-                            ?.llmAccountUiServiceProvider ??
-                        '服务商预设',
-                  ),
-                  items: [
-                    DropdownMenuItem(
-                      value: '',
-                      child: Text(
-                        AppLocalizations.of(context)
-                                ?.llmAccountUiCustomOpenAI ??
-                            '自定义 OpenAI 兼容端点',
-                      ),
-                    ),
-                    for (final preset in providerPresets)
-                      DropdownMenuItem(
-                        value: preset.id,
-                        child: ConstrainedText(preset.displayName, maxLines: 1),
-                      ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) _selectProviderPreset(value);
-                  },
-                ),
-              ],
+
               if (_connectorType == 'trae') ...[
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
@@ -6195,84 +6194,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   ),
                 ),
               const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
-                isExpanded: true,
-                initialValue: _authType,
-                decoration: InputDecoration(
-                  labelText:
-                      AppLocalizations.of(context)
-                          ?.llmAuthenticationMethodLabel ??
-                      '认证方式',
-                ),
-                items: [
-                  for (final type in authTypes)
-                    DropdownMenuItem(
-                      value: type,
-                      enabled:
-                          type != 'relay' &&
-                          connector.authTypeLimitations[type] == null &&
-                          !_localCliRouteUnavailable(
-                            _connectorType,
-                            type,
-                            isWeb: kIsWeb,
-                            platform: Theme.of(context).platform,
-                          ),
-                      child: Builder(
-                        builder: (context) {
-                          final unavailable = _localCliRouteUnavailable(
-                            _connectorType,
-                            type,
-                            isWeb: kIsWeb,
-                            platform: Theme.of(context).platform,
-                          );
-                          final label = _authLabel(
-                            type,
-                            connectorType: _connectorType,
-                            l10n: AppLocalizations.of(context),
-                          );
-                          return unavailable
-                              ? Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(label),
-                                    Text(
-                                      _localCliUnavailableMessage(
-                                        AppLocalizations.of(context),
-                                      ),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall,
-                                    ),
-                                  ],
-                                )
-                              : Text(label);
-                        },
-                      ),
-                    ),
-                ],
-                selectedItemBuilder: (context) => [
-                  for (final type in authTypes)
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: ConstrainedText(
-                        _authLabel(
-                          type,
-                          connectorType: _connectorType,
-                          l10n: AppLocalizations.of(context),
-                        ),
-                        maxLines: 1,
-                      ),
-                    ),
-                ],
-                onChanged: (value) {
-                  if (value == null) return;
-                  setState(() {
-                    _draftChanged = true;
-                    _applyAuthTypeSelection(value);
-                  });
-                },
-              ),
+
               if (currentRouteUnavailable)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
@@ -7350,21 +7272,29 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(AppLocalizations.of(context)?.llmCancel ?? '取消'),
-        ),
-        if (widget.account != null &&
-            _authType == 'oauth' &&
-            oauthLimitation == null)
-          OutlinedButton(
-            onPressed: () => _saveSafely(reconnectOAuth: true),
-            child: Text(AppLocalizations.of(context)?.llmReauthorize ?? '重新授权'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: OverflowBar(
+            alignment: MainAxisAlignment.end,
+            spacing: 8,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(AppLocalizations.of(context)?.llmCancel ?? '取消'),
+              ),
+              if (widget.account != null &&
+                  _authType == 'oauth' &&
+                  oauthLimitation == null)
+                OutlinedButton(
+                  onPressed: () => _saveSafely(reconnectOAuth: true),
+                  child: Text(AppLocalizations.of(context)?.llmReauthorize ?? '重新授权'),
+                ),
+              FilledButton(
+                onPressed: _saveSafely,
+                child: Text(AppLocalizations.of(context)?.llmSave ?? '保存'),
+              ),
+            ],
           ),
-        FilledButton(
-          onPressed: _saveSafely,
-          child: Text(AppLocalizations.of(context)?.llmSave ?? '保存'),
         ),
       ],
     );
@@ -9411,24 +9341,28 @@ List<String> _policyWindowLimitRows(
   return rows;
 }
 
-class _ConnectorPickerDialog extends StatefulWidget {
+class _ConnectorPicker extends StatefulWidget {
   final List<AiGatewayProviderDefinition> providers;
   final String selectedId;
+  final String selectedAuth;
   final bool allowUnavailableAuth;
-  final ValueChanged<String?> onChanged;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onCancel;
 
-  const _ConnectorPickerDialog({
+  const _ConnectorPicker({
     required this.providers,
     required this.selectedId,
+    required this.selectedAuth,
     this.allowUnavailableAuth = false,
+    required this.onCancel,
     required this.onChanged,
   });
 
   @override
-  State<_ConnectorPickerDialog> createState() => _ConnectorPickerDialogState();
+  State<_ConnectorPicker> createState() => _ConnectorPickerState();
 }
 
-class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
+class _ConnectorPickerState extends State<_ConnectorPicker> {
   final TextEditingController _search = TextEditingController();
   String? _selectedVendor;
 
@@ -9510,10 +9444,7 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
       (groups[vendor] ??= []).add((name: name, id: id, row: row));
     }
 
-    void select(String value) {
-      widget.onChanged(value);
-      Navigator.of(context).pop();
-    }
+    final select = widget.onChanged;
 
     const custom = 'openai-compatibility';
     for (final provider in matches) {
@@ -9526,7 +9457,7 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
         id,
         _ConnectorChoiceCard(
           provider: provider,
-          selected: widget.selectedId == id,
+          selectedAuth: widget.selectedId == id ? widget.selectedAuth : null,
           allowUnavailableAuth: widget.allowUnavailableAuth,
           onTap: () => select(value),
           onAuthSelected: (auth) => select('$value|$auth'),
@@ -9587,90 +9518,92 @@ class _ConnectorPickerDialogState extends State<_ConnectorPickerDialog> {
         );
       }
     }
-    final width = math.min(680.0, MediaQuery.sizeOf(context).width - 32);
-    final height = math.min(680.0, MediaQuery.sizeOf(context).height - 32);
-    return Dialog(
-      insetPadding: const EdgeInsets.all(16),
-      child: SizedBox(
-        width: width,
-        height: height,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
-              child: Row(
-                children: [
-                  if (_selectedVendor != null)
-                    BackButton(
-                      key: const ValueKey('llm_connector_picker_back'),
-                      onPressed: () => setState(() => _selectedVendor = null),
-                    ),
-                  Expanded(
-                    child: ConstrainedText(
-                      _selectedVendor ??
-                          l10n?.providerSetupChooseProvider ??
-                          'Choose provider',
-                      maxLines: 1,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
+    return PopScope(
+      canPop: _selectedVendor == null && widget.selectedId.isEmpty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_selectedVendor != null) {
+          setState(() => _selectedVendor = null);
+        } else {
+          widget.onCancel();
+        }
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
+            child: Row(
+              children: [
+                if (_selectedVendor != null)
+                  BackButton(
+                    key: const ValueKey('llm_connector_picker_back'),
+                    onPressed: () => setState(() => _selectedVendor = null),
                   ),
-                  IconButton(
-                    tooltip: MaterialLocalizations.of(context)
-                        .closeButtonTooltip,
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: TextField(
-                key: const ValueKey('llm_connector_picker_search'),
-                controller: _search,
-                autofocus: true,
-                onChanged: (_) => setState(() => _selectedVendor = null),
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.search),
-                  hint: ConstrainedText(
-                    l10n?.llmSearchProvidersAndPresets ??
-                        'Search providers and presets',
+                Expanded(
+                  child: ConstrainedText(
+                    _selectedVendor ??
+                        l10n?.providerSetupChooseProvider ??
+                        'Choose provider',
                     maxLines: 1,
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
-                  border: const OutlineInputBorder(),
-                  suffixIcon: _search.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: MaterialLocalizations.of(context)
-                              .clearButtonTooltip,
-                          onPressed: () {
-                            _search.clear();
-                            setState(() => _selectedVendor = null);
-                          },
-                          icon: const Icon(Icons.clear),
-                        ),
                 ),
+                IconButton(
+                  tooltip: MaterialLocalizations.of(context)
+                      .closeButtonTooltip,
+                  onPressed: widget.onCancel,
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: TextField(
+              key: const ValueKey('llm_connector_picker_search'),
+              controller: _search,
+              autofocus: MediaQuery.sizeOf(context).width >= 600,
+              onChanged: (_) => setState(() => _selectedVendor = null),
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                hint: ConstrainedText(
+                  l10n?.llmSearchProvidersAndPresets ??
+                      'Search providers and presets',
+                  maxLines: 1,
+                ),
+                border: const OutlineInputBorder(),
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: MaterialLocalizations.of(context)
+                            .clearButtonTooltip,
+                        onPressed: () {
+                          _search.clear();
+                          setState(() => _selectedVendor = null);
+                        },
+                        icon: const Icon(Icons.clear),
+                      ),
               ),
             ),
-            Expanded(
-              child: matches.isEmpty && servicePresets.isEmpty
-                  ? Center(
-                      child: Text(
-                        l10n?.providerSetupNoProviders ??
-                            'No providers match your search.',
-                      ),
-                    )
-                  : ListView(
-                      key: query.isEmpty
-                          ? PageStorageKey(_selectedVendor ?? '')
-                          : ValueKey(query),
-                      padding: const EdgeInsets.only(bottom: 16),
-                      children: rows,
+          ),
+          Expanded(
+            child: matches.isEmpty && servicePresets.isEmpty
+                ? Center(
+                    child: Text(
+                      l10n?.providerSetupNoProviders ??
+                          'No providers match your search.',
                     ),
-            ),
-          ],
-        ),
+                  )
+                : ListView(
+                    key: query.isEmpty
+                        ? PageStorageKey(_selectedVendor ?? '')
+                        : ValueKey(query),
+                    padding: const EdgeInsets.only(bottom: 16),
+                    children: rows,
+                  ),
+          ),
+        ],
       ),
     );
   }
@@ -9713,7 +9646,9 @@ String? _connectorTitle(
 
 class _ConnectorChoiceCard extends StatelessWidget {
   final AiGatewayProviderDefinition provider;
-  final bool selected;
+  final String? selectedAuth;
+
+  bool get selected => selectedAuth != null;
   final bool allowUnavailableAuth;
   final VoidCallback onTap;
   final ValueChanged<String>? onAuthSelected;
@@ -9721,7 +9656,7 @@ class _ConnectorChoiceCard extends StatelessWidget {
 
   const _ConnectorChoiceCard({
     required this.provider,
-    required this.selected,
+    required this.selectedAuth,
     required this.allowUnavailableAuth,
     required this.onTap,
     this.onAuthSelected,
@@ -9770,7 +9705,8 @@ class _ConnectorChoiceCard extends StatelessWidget {
         l10n?.llmChatGptSubscription ?? 'ChatGPT subscription',
       'zcode-cli' => 'Qwen Cloud Token Plan',
       'devin-cli-agentic' => 'Devin',
-      'auggie' => l10n?.llmAccountUiCustomOpenAI ?? 'OpenAI-compatible API',
+      'auggie' =>
+        '${l10n?.llmAccountUiCustomOpenAI ?? 'OpenAI-compatible API'} · ${_connectorAuthLabel('api_key', l10n: l10n)}',
       'qoder' =>
         '${provider.displayName} ${_connectorAuthLabel('oauth', l10n: l10n)}',
       _ => '',
@@ -9794,9 +9730,10 @@ class _ConnectorChoiceCard extends StatelessWidget {
     final showAuth =
         provider.id != 'codex-app-server' &&
         (provider.id != 'codex' || allowUnavailableAuth);
-    return ListTile(
+    final multiple = visibleAuthTypes.length > 1 && onAuthSelected != null;
+    final tile = ListTile(
       key: ValueKey('llm_connector_choice_${provider.id}'),
-      onTap: unavailableReason == null ? onTap : null,
+      onTap: unavailableReason == null && !multiple ? onTap : null,
       selected: selected,
       selectedTileColor: colors.secondaryContainer,
       selectedColor: colors.onSecondaryContainer,
@@ -9864,63 +9801,66 @@ class _ConnectorChoiceCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (selected) const Icon(Icons.check, size: 18),
-          if (visibleAuthTypes.length > 1 && onAuthSelected != null)
-            PopupMenuButton<String>(
-              key: ValueKey('llm_connector_routes_${provider.id}'),
-              tooltip:
-                  l10n?.llmAccountUiAuthenticationMethod ??
-                  'Authentication method',
-              onSelected: onAuthSelected,
-              itemBuilder: (context) => [
-                for (final type in visibleAuthTypes)
-                  PopupMenuItem(
-                    value: type,
-                    enabled:
-                        !_localCliRouteUnavailable(
-                          provider.id,
-                          type,
-                          isWeb: kIsWeb,
-                          platform: Theme.of(context).platform,
-                        ) &&
-                        type != 'relay' &&
-                        provider.authTypeLimitations[type] == null,
-                    child:
-                        _localCliRouteUnavailable(
-                          provider.id,
-                          type,
-                          isWeb: kIsWeb,
-                          platform: Theme.of(context).platform,
-                        )
-                        ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                _authLabel(
-                                  type,
-                                  connectorType: provider.id,
-                                  l10n: l10n,
-                                ),
-                              ),
-                              Text(
-                                _localCliUnavailableMessage(l10n),
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                          )
-                        : Text(
-                            _authLabel(
-                              type,
-                              connectorType: provider.id,
-                              l10n: l10n,
-                            ),
-                          ),
-                  ),
-              ],
-              icon: const Icon(Icons.arrow_drop_down),
-            ),
+          if (multiple) const Icon(Icons.chevron_right),
         ],
       ),
+    );
+    if (!multiple || unavailableReason != null) return tile;
+    return PopupMenuButton<String>(
+      key: ValueKey('llm_connector_routes_${provider.id}'),
+      tooltip:
+          l10n?.llmAccountUiAuthenticationMethod ??
+          'Authentication method',
+      onSelected: onAuthSelected,
+      itemBuilder: (context) => [
+        for (final type in visibleAuthTypes)
+          CheckedPopupMenuItem<String>(
+            checked: selectedAuth == type,
+            key: ValueKey('llm_route_$type'),
+            value: type,
+            enabled:
+                !_localCliRouteUnavailable(
+                  provider.id,
+                  type,
+                  isWeb: kIsWeb,
+                  platform: Theme.of(context).platform,
+                ) &&
+                type != 'relay' &&
+                provider.authTypeLimitations[type] == null,
+            child:
+                _localCliRouteUnavailable(
+                  provider.id,
+                  type,
+                  isWeb: kIsWeb,
+                  platform: Theme.of(context).platform,
+                )
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _authLabel(
+                          type,
+                          connectorType: provider.id,
+                          l10n: l10n,
+                        ),
+                      ),
+                      Text(
+                        _localCliUnavailableMessage(l10n),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  )
+                : Text(
+                    _authLabel(
+                      type,
+                      connectorType: provider.id,
+                      l10n: l10n,
+                    ),
+                  ),
+          ),
+      ],
+      child: tile,
     );
   }
 }

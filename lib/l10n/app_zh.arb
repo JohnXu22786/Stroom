@@ -7444,6 +7444,7 @@
   "@llmAccountUiCurrentModel": {
     "description": "Account management UI copy."
   },
+  "llmChangeProvider": "更换",
   "llmAccountUiCustomOpenAI": "自定义 OpenAI 兼容端点",
   "@llmAccountUiCustomOpenAI": {
     "description": "Account management UI copy."

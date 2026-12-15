@@ -12498,6 +12498,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get llmAccountUiCurrentModel => 'مجموعة النماذج الحالية';
 
   @override
+  String get llmChangeProvider => 'Change';
+
+  @override
   String get llmAccountUiCustomOpenAI => 'نقطة نهاية مخصصة متوافقة مع OpenAI';
 
   @override

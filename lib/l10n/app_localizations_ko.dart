@@ -12047,6 +12047,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get llmAccountUiCurrentModel => '현재 모델 그룹';
 
   @override
+  String get llmChangeProvider => 'Change';
+
+  @override
   String get llmAccountUiCustomOpenAI => '맞춤형 OpenAI 호환 엔드포인트';
 
   @override

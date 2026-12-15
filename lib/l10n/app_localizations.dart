@@ -20388,6 +20388,12 @@ abstract class AppLocalizations {
   /// **'Current model group'**
   String get llmAccountUiCurrentModel;
 
+  /// No description provided for @llmChangeProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get llmChangeProvider;
+
   /// Account management UI copy.
   ///
   /// In en, this message translates to:

@@ -12587,6 +12587,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get llmAccountUiCurrentModel => 'Grupo de modelos actual';
 
   @override
+  String get llmChangeProvider => 'Change';
+
+  @override
   String get llmAccountUiCustomOpenAI =>
       'Punto final personalizado compatible con OpenAI';
 
