@@ -12672,6 +12672,19 @@ class AppLocalizationsFr extends AppLocalizations {
       'Échec de la lecture du répertoire du modèle, veuillez vérifier les paramètres d\'authentification du compte et de connexion.';
 
   @override
+  String get llmAccountSaved => 'Compte enregistré';
+
+  @override
+  String get llmAccountOptions => 'Nom, modèles et paramètres de connexion';
+
+  @override
+  String get llmAccountCatalogRefreshed => 'Catalogue des modèles actualisé';
+
+  @override
+  String get llmAccountSyncFailed =>
+      'Compte enregistré, mais la synchronisation a échoué. Vérifiez les paramètres.';
+
+  @override
   String get llmAccountUiFailedToSave =>
       'Échec de l\'enregistrement du compte, veuillez vérifier les paramètres de connexion et réessayer.';
 

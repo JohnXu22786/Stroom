@@ -12429,6 +12429,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'Failed to read the model directory, please check the account authentication and connection settings.';
 
   @override
+  String get llmAccountSaved => 'Account saved';
+
+  @override
+  String get llmAccountOptions => 'Name, models and connection settings';
+
+  @override
+  String get llmAccountCatalogRefreshed => 'Model catalog refreshed';
+
+  @override
+  String get llmAccountSyncFailed =>
+      'Account saved, but synchronization failed. Check your settings.';
+
+  @override
   String get llmAccountUiFailedToSave =>
       'Failed to save the account, please check the connection settings and try again.';
 

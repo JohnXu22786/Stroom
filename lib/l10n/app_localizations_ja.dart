@@ -12107,6 +12107,18 @@ class AppLocalizationsJa extends AppLocalizations {
       'モデルディレクトリの読み込みに失敗しました。アカウント認証と接続設定を確認してください。';
 
   @override
+  String get llmAccountSaved => 'アカウントを保存しました';
+
+  @override
+  String get llmAccountOptions => '名前、モデル、接続設定';
+
+  @override
+  String get llmAccountCatalogRefreshed => 'モデル一覧を更新しました';
+
+  @override
+  String get llmAccountSyncFailed => 'アカウントを保存しましたが、同期に失敗しました。設定を確認してください。';
+
+  @override
   String get llmAccountUiFailedToSave =>
       'アカウントの保存に失敗しました。接続設定を確認して、もう一度お試しください。';
 

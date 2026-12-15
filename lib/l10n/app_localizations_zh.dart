@@ -11773,6 +11773,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llmAccountUiFailedTo => '模型目录读取失败，请检查账号认证和连接设置。';
 
   @override
+  String get llmAccountSaved => '账号已保存';
+
+  @override
+  String get llmAccountOptions => '名称、模型与连接设置';
+
+  @override
+  String get llmAccountCatalogRefreshed => '模型目录已刷新';
+
+  @override
+  String get llmAccountSyncFailed => '账号已保存，但同步失败。请检查设置。';
+
+  @override
   String get llmAccountUiFailedToSave => '保存账号失败，请检查连接设置后重试。';
 
   @override

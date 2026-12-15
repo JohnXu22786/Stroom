@@ -7496,6 +7496,10 @@
   "@llmAccountUiFailedTo": {
     "description": "Account management UI copy."
   },
+  "llmAccountSaved": "アカウントを保存しました",
+  "llmAccountOptions": "名前、モデル、接続設定",
+  "llmAccountCatalogRefreshed": "モデル一覧を更新しました",
+  "llmAccountSyncFailed": "アカウントを保存しましたが、同期に失敗しました。設定を確認してください。",
   "llmAccountUiFailedToSave": "アカウントの保存に失敗しました。接続設定を確認して、もう一度お試しください。",
   "@llmAccountUiFailedToSave": {
     "description": "Account management UI copy."

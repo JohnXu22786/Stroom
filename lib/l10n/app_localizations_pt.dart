@@ -12601,6 +12601,19 @@ class AppLocalizationsPt extends AppLocalizations {
       'Falha ao ler o diretório do modelo, verifique a autenticação da conta e as configurações de conexão.';
 
   @override
+  String get llmAccountSaved => 'Conta salva';
+
+  @override
+  String get llmAccountOptions => 'Nome, modelos e configurações de conexão';
+
+  @override
+  String get llmAccountCatalogRefreshed => 'Catálogo de modelos atualizado';
+
+  @override
+  String get llmAccountSyncFailed =>
+      'Conta salva, mas a sincronização falhou. Verifique as configurações.';
+
+  @override
   String get llmAccountUiFailedToSave =>
       'Falha ao salvar a conta. Verifique as configurações de conexão e tente novamente.';
 

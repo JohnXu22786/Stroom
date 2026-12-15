@@ -20472,6 +20472,30 @@ abstract class AppLocalizations {
   /// **'Failed to read the model directory, please check the account authentication and connection settings.'**
   String get llmAccountUiFailedTo;
 
+  /// No description provided for @llmAccountSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Account saved'**
+  String get llmAccountSaved;
+
+  /// No description provided for @llmAccountOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Name, models and connection settings'**
+  String get llmAccountOptions;
+
+  /// No description provided for @llmAccountCatalogRefreshed.
+  ///
+  /// In en, this message translates to:
+  /// **'Model catalog refreshed'**
+  String get llmAccountCatalogRefreshed;
+
+  /// No description provided for @llmAccountSyncFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Account saved, but synchronization failed. Check your settings.'**
+  String get llmAccountSyncFailed;
+
   /// Account management UI copy.
   ///
   /// In en, this message translates to:

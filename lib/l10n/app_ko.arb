@@ -7496,6 +7496,10 @@
   "@llmAccountUiFailedTo": {
     "description": "Account management UI copy."
   },
+  "llmAccountSaved": "계정이 저장되었습니다",
+  "llmAccountOptions": "이름, 모델 및 연결 설정",
+  "llmAccountCatalogRefreshed": "모델 목록이 새로 고쳐졌습니다",
+  "llmAccountSyncFailed": "계정이 저장되었지만 동기화에 실패했습니다. 설정을 확인하세요.",
   "llmAccountUiFailedToSave": "계정을 저장하지 못했습니다. 연결 설정을 확인한 후 다시 시도해 주세요.",
   "@llmAccountUiFailedToSave": {
     "description": "Account management UI copy."

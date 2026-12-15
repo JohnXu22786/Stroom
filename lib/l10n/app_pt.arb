@@ -7496,6 +7496,10 @@
   "@llmAccountUiFailedTo": {
     "description": "Account management UI copy."
   },
+  "llmAccountSaved": "Conta salva",
+  "llmAccountOptions": "Nome, modelos e configurações de conexão",
+  "llmAccountCatalogRefreshed": "Catálogo de modelos atualizado",
+  "llmAccountSyncFailed": "Conta salva, mas a sincronização falhou. Verifique as configurações.",
   "llmAccountUiFailedToSave": "Falha ao salvar a conta. Verifique as configurações de conexão e tente novamente.",
   "@llmAccountUiFailedToSave": {
     "description": "Account management UI copy."

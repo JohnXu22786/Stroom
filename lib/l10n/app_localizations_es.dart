@@ -12636,6 +12636,19 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudo leer el directorio de modelos. Verifique la autenticación de la cuenta y la configuración de conexión.';
 
   @override
+  String get llmAccountSaved => 'Cuenta guardada';
+
+  @override
+  String get llmAccountOptions => 'Nombre, modelos y configuración de conexión';
+
+  @override
+  String get llmAccountCatalogRefreshed => 'Catálogo de modelos actualizado';
+
+  @override
+  String get llmAccountSyncFailed =>
+      'Cuenta guardada, pero la sincronización ha fallado. Revisa la configuración.';
+
+  @override
   String get llmAccountUiFailedToSave =>
       'No se pudo guardar la cuenta. Verifique la configuración de conexión e inténtelo nuevamente.';
 
