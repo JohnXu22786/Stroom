@@ -267,10 +267,12 @@ class BackupService {
     required String outputPath,
     void Function(double progress)? onProgress,
     bool Function()? isCancelled,
+    AttachmentExportCheck? attachmentCheck,
     BackupSelection selection = BackupSelection.all,
     bool useStartupPreferenceAdapter = false,
   }) {
     return _createBackup(
+      attachmentCheck: attachmentCheck,
       outputPath: outputPath,
       onProgress: onProgress,
       isCancelled: isCancelled,
@@ -283,6 +285,7 @@ class BackupService {
     required String outputPath,
     void Function(double progress)? onProgress,
     bool Function()? isCancelled,
+    AttachmentExportCheck? attachmentCheck,
     BackupSelection selection = BackupSelection.all,
     bool useStartupPreferenceAdapter = false,
     bool skipMissingSelectedFiles = false,
@@ -305,6 +308,7 @@ class BackupService {
       // 使用流式写入：逐个文件处理并直接写入磁盘，
       // 峰值内存从 O(总备份大小) 降低到 O(最大单文件大小)。
       await _createBackupStreaming(
+        attachmentCheck: attachmentCheck,
         outputPath: outputPath,
         onProgress: onProgress,
         isCancelled: isCancelled,
@@ -875,6 +879,7 @@ class BackupService {
     required String outputPath,
     void Function(double progress)? onProgress,
     bool Function()? isCancelled,
+    AttachmentExportCheck? attachmentCheck,
     BackupSelection selection = BackupSelection.all,
     bool useStartupPreferenceAdapter = false,
     bool skipMissingSelectedFiles = false,
@@ -893,6 +898,7 @@ class BackupService {
     // 第 1 阶段（主 isolate）：收集备份计划（轻量异步操作）。
     // ------------------------------------------------------------
     final plan = await _collectBackupPlan(
+      attachmentCheck: attachmentCheck,
       selection: selection,
       checkCancelled: checkCancelled,
       onProgress: onProgress,
@@ -948,6 +954,7 @@ class BackupService {
   /// 只执行轻量异步操作（数据库记录、偏好设置、附件路径收集），
   /// 所有大文件读写都推迟到 [._createBackupStreamingSync] 执行。
   static Future<_BackupPlan> _collectBackupPlan({
+    AttachmentExportCheck? attachmentCheck,
     required BackupSelection selection,
     required void Function() checkCancelled,
     void Function(double progress)? onProgress,
@@ -1045,6 +1052,7 @@ class BackupService {
           }
         }
         if (selection.chatRecordsAndAttachments) {
+          attachmentCheck?.applyTo(chatData);
           jsonFiles['chat_data.json'] = jsonEncode(chatData);
         }
         if (selection.settings) {
@@ -1376,14 +1384,24 @@ class BackupService {
 
     // 附件
     if (selection.chatRecordsAndAttachments && selection.includeMediaFiles) {
-      final attachmentPaths = await collectAttachmentPaths();
+      final attachmentPaths =
+          attachmentCheck?.files.keys ?? await collectAttachmentPaths();
       for (final storagePath in attachmentPaths) {
         if (!storagePath.startsWith('attachments/')) continue;
+        if (attachmentCheck != null && !useStreaming) {
+          memoryFiles[storagePath] =
+              await attachmentCheck.readVerified(storagePath);
+          continue;
+        }
         final sourcePath = await resolveSafeAttachmentSourcePath(
           appDir,
           storagePath,
         );
-        if (sourcePath == null) continue;
+        if (sourcePath == null) {
+          if (attachmentCheck != null)
+            throw StateError('Attachment unavailable during backup.');
+          continue;
+        }
         await _addPlanFile(
           diskFiles,
           memoryFiles,
@@ -1399,6 +1417,7 @@ class BackupService {
         diskFiles,
         memoryFiles,
         archivePrefix: 'attachments',
+        excluded: attachmentCheck?.excluded ?? const {},
         sourcePath: p.join(appDir, 'attachments'),
         useStreaming: useStreaming,
       );
@@ -1425,6 +1444,10 @@ class BackupService {
             ? await Isolate.run(() => jsonEncode(mediaManifest))
             : jsonEncode(mediaManifest);
 
+    for (final entry in diskFiles) {
+      final expected = attachmentCheck?.files[entry.first];
+      if (expected != null) entry.add(expected.hash);
+    }
     final plannedArchivePaths = {...jsonFiles.keys, ...memoryFiles.keys};
     diskFiles.removeWhere((entry) => !plannedArchivePaths.add(entry.first));
     final manifest = Map<String, dynamic>.from(
@@ -1869,6 +1892,7 @@ class BackupService {
   static Future<void> _addDirectoryPlanFiles(
     List<List<String>> diskFiles,
     Map<String, Uint8List> memoryFiles, {
+    Set<String> excluded = const {},
     required String archivePrefix,
     required String sourcePath,
     required bool useStreaming,
@@ -1881,7 +1905,8 @@ class BackupService {
     if (kIsWeb || WebFileStore.isTestMode) {
       final prefix = '$archivePrefix/';
       for (final key in await WebFileStore.keysWithPrefix(prefix)) {
-        if (archived.contains(key) ||
+        if (excluded.contains(key) ||
+            archived.contains(key) ||
             !_isSafeRelativeArchivePath(key.substring(prefix.length))) {
           continue;
         }
@@ -1898,7 +1923,8 @@ class BackupService {
       if (archivePrefix == 'attachments') {
         for (final key in await WebFileStore.keysWithPrefix('temp_edited/')) {
           final archiveName = 'attachments/${p.posix.basename(key)}';
-          if (archived.contains(archiveName)) continue;
+          if (excluded.contains(archiveName) || archived.contains(archiveName))
+            continue;
           await _addPlanFile(
             diskFiles,
             memoryFiles,
@@ -1933,7 +1959,8 @@ class BackupService {
         continue;
       }
       final archiveName = '$archivePrefix/$archiveRelativePath';
-      if (archived.contains(archiveName)) continue;
+      if (excluded.contains(archiveName) || archived.contains(archiveName))
+        continue;
       await _addPlanFile(
         diskFiles,
         memoryFiles,
@@ -2003,14 +2030,16 @@ class BackupService {
   /// media files that the manifest database does not currently reference.
   static Future<void> _addDirectoryToArchive(
     Archive archive, {
+    Set<String> excluded = const {},
     required String archivePrefix,
     required String sourcePath,
   }) async {
     final archived = archive.files.map((file) => file.name).toSet();
 
     Future<void> addStoredFile(String archiveName, String key) async {
-      if (archived.contains(archiveName)) return;
-      final data = await WebFileStore.read(key);
+      if (excluded.contains(archiveName) || archived.contains(archiveName))
+        return;
+      final data = await WebFileStore.read(key, readOnly: true);
       if (data == null) return;
       archive.addFile(ArchiveFile(archiveName, data.length, data));
       archived.add(archiveName);
@@ -2047,7 +2076,8 @@ class BackupService {
       final safeRelativePath = relativePath.split(p.separator).join('/');
       if (!_isSafeRelativeArchivePath(safeRelativePath)) continue;
       final archiveName = '$archivePrefix/$safeRelativePath';
-      if (archived.contains(archiveName)) continue;
+      if (excluded.contains(archiveName) || archived.contains(archiveName))
+        continue;
       final data = await entity.readAsBytes();
       archive.addFile(ArchiveFile(archiveName, data.length, data));
       archived.add(archiveName);
@@ -2223,6 +2253,7 @@ class BackupService {
   /// Device-specific filesystem permissions cannot be transferred safely.
   static bool _isDeviceLocalPreferenceKey(String key) =>
       key == AttachmentRecovery.versionKey ||
+      key == AttachmentRecovery.indexKey ||
       key == 'backup_saf_uri' ||
       key == 'browser_cookie_backup_restore_pending';
 
@@ -2332,6 +2363,7 @@ class BackupService {
   static Future<Uint8List> _buildBackupBytes({
     void Function(double progress)? onProgress,
     bool Function()? isCancelled,
+    AttachmentExportCheck? attachmentCheck,
     BackupSelection selection = BackupSelection.all,
   }) async {
     void checkCancelled() {
@@ -2448,6 +2480,7 @@ class BackupService {
     }
 
     if (selection.chatRecordsAndAttachments) {
+      attachmentCheck?.applyTo(chatData);
       addStringToArchive(archive, 'chat_data.json', jsonEncode(chatData));
     }
     if (selection.settings) {
@@ -2705,7 +2738,8 @@ class BackupService {
     checkCancelled();
 
     if (selection.chatRecordsAndAttachments && selection.includeMediaFiles) {
-      final attachmentPaths = await collectAttachmentPaths();
+      final attachmentPaths =
+          attachmentCheck?.files.keys ?? await collectAttachmentPaths();
       final pathList = attachmentPaths.toList();
       for (var i = 0; i < pathList.length; i++) {
         final storagePath = pathList[i];
@@ -2713,7 +2747,12 @@ class BackupService {
         if (parts.length < 2) continue;
         final subDir = parts[0];
         final fileName = parts.sublist(1).join('/');
-        await addFileToArchive(archive, storagePath, subDir, fileName);
+        if (attachmentCheck != null) {
+          final bytes = await attachmentCheck.readVerified(storagePath);
+          archive.addFile(ArchiveFile(storagePath, bytes.length, bytes));
+        } else {
+          await addFileToArchive(archive, storagePath, subDir, fileName);
+        }
         if (i % 10 == 0) {
           await _yieldToEventLoop();
           checkCancelled();
@@ -2724,6 +2763,7 @@ class BackupService {
       await _addDirectoryToArchive(
         archive,
         archivePrefix: 'attachments',
+        excluded: attachmentCheck?.excluded ?? const {},
         sourcePath: await _appDataDirectoryPath('attachments'),
       );
     }
@@ -6257,6 +6297,11 @@ class BackupService {
     }
 
     if (selection.chatRecordsAndAttachments) {
+      if (prefs != null) {
+        await prefs.remove(AttachmentRecovery.indexKey);
+      } else {
+        await startupPrefs!.remove(AttachmentRecovery.indexKey);
+      }
       final removed = prefs != null
           ? await prefs.remove(AttachmentRecovery.versionKey)
           : await startupPrefs!.remove(AttachmentRecovery.versionKey);
@@ -6354,6 +6399,42 @@ class BackupService {
     return fileName;
   }
 
+  static Future<bool> confirmAttachmentExport(
+      BuildContext context, AttachmentExportCheck? check) async {
+    if (check != null && check.issueCount > 0) {
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) {
+          final s = AppLocalizations.of(ctx)!;
+          return AlertDialog(
+            scrollable: true,
+            insetPadding: const EdgeInsets.all(24),
+            title: Text(s.attachmentExportIssues(check.issueCount)),
+            content: Text(s.attachmentExportExplanation),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: Text(s.backupRestoreCancel)),
+              FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: Text(s.attachmentExportContinue)),
+            ],
+          );
+        },
+      );
+      return proceed == true;
+    }
+    return true;
+  }
+
+  static Future<AttachmentExportCheck?> checkExportAttachments(
+      BackupSelection selection) async {
+    if (!selection.chatRecordsAndAttachments || !selection.includeMediaFiles)
+      return null;
+    final prefs = await SharedPreferences.getInstance();
+    return AttachmentExportCheck.inspect(prefs.getString('conversations'));
+  }
+
   /// 导出备份：弹出保存文件对话框，创建 zip。
   ///
   /// Returns `true` only after the backup was saved; cancellation or failure
@@ -6373,6 +6454,7 @@ class BackupService {
   static Future<bool> exportBackup(
     BuildContext context, {
     void Function(double progress)? onProgress,
+    AttachmentExportCheck? attachmentCheck,
     BackupSelection selection = BackupSelection.all,
     void Function(String errorDetail)? onError,
   }) async {
@@ -6383,6 +6465,12 @@ class BackupService {
       'exportBackup: start, selectedCategories=${selection.selectedLabels.length}',
     );
     try {
+      if (attachmentCheck == null) {
+        attachmentCheck = await checkExportAttachments(selection);
+        if (!context.mounted ||
+            !await confirmAttachmentExport(context, attachmentCheck) ||
+            !context.mounted) return false;
+      }
       final defaultName = await _nextBackupFileName();
 
       String? savedLocation;
@@ -6391,6 +6479,7 @@ class BackupService {
         final bytes = await _buildBackupBytes(
           onProgress: onProgress,
           selection: selection,
+          attachmentCheck: attachmentCheck,
         );
         final savedUri = await saveFileWithType(
           extensions: ['zip'],
@@ -6406,6 +6495,7 @@ class BackupService {
             outputPath: tempPath,
             onProgress: onProgress,
             selection: selection,
+            attachmentCheck: attachmentCheck,
           );
           await BackupLocationManager.writeBackupFileFromPath(
             defaultName,
@@ -6453,6 +6543,7 @@ class BackupService {
             outputPath: destinationPath,
             onProgress: onProgress,
             selection: selection,
+            attachmentCheck: attachmentCheck,
           );
         } catch (e) {
           // 构建失败时清理用户位置留下的半成品 zip
@@ -7413,9 +7504,11 @@ class BackupService {
   static Future<Uint8List> buildBackupBytesForTest({
     void Function(double progress)? onProgress,
     bool Function()? isCancelled,
+    AttachmentExportCheck? attachmentCheck,
     BackupSelection selection = BackupSelection.all,
   }) =>
       _buildBackupBytes(
+        attachmentCheck: attachmentCheck,
         onProgress: onProgress,
         isCancelled: isCancelled,
         selection: selection,
@@ -7593,7 +7686,16 @@ void _createBackupStreamingSync(
       }
       final af = ArchiveFile.stream(archiveName, input);
       af.compression = CompressionType.none;
+      final sink = _BackupDigestSink();
+      if (entry.length > 2) output.digest = md5.startChunkedConversion(sink);
       encoder.add(af);
+      if (output.digest != null) {
+        output.digest!.close();
+        output.digest = null;
+        if (sink.value.toString() != entry[2]) {
+          throw StateError('Attachment changed during backup. Please retry.');
+        }
+      }
       checkCancelled();
     }
 
@@ -7686,6 +7788,7 @@ class _FileInputStream extends InputStream {
 
 /// 流式写入 ZIP 文件的 [OutputStream] 实现（不将整个 ZIP 保留在内存）。
 class _FileOutputStream extends OutputStream {
+  ByteConversionSink? digest;
   final RandomAccessFile _file;
   int _length = 0;
 
@@ -7721,6 +7824,7 @@ class _FileOutputStream extends OutputStream {
     while (!stream.isEOS) {
       final count = chunkSize < stream.length ? chunkSize : stream.length;
       final chunk = stream.readBytes(count).toUint8List();
+      digest?.add(chunk);
       _file.writeFromSync(chunk);
       _length += chunk.length;
     }

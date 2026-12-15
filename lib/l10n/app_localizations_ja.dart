@@ -11920,6 +11920,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get attachmentRepair => 'ローカルコピーを検索';
+
+  @override
+  String attachmentExportIssues(int count) {
+    return '添付ファイルに問題があります（$count 件）';
+  }
+
+  @override
+  String get attachmentExportExplanation =>
+      '原本がないか、参照が無効です。続行するとメッセージと添付情報を保持します。次回の起動時に自動修復を試みます。';
+
+  @override
+  String get attachmentExportContinue => 'バックアップを続行';
 }
 
 /// The translations for Japanese, as used in Japan (`ja_JP`).
@@ -23837,4 +23849,16 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get attachmentRepair => 'ローカルコピーを検索';
+
+  @override
+  String attachmentExportIssues(int count) {
+    return '添付ファイルに問題があります（$count 件）';
+  }
+
+  @override
+  String get attachmentExportExplanation =>
+      '原本がないか、参照が無効です。続行するとメッセージと添付情報を保持します。次回の起動時に自動修復を試みます。';
+
+  @override
+  String get attachmentExportContinue => 'バックアップを続行';
 }

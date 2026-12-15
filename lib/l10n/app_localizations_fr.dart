@@ -12471,6 +12471,18 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get attachmentRepair => 'Chercher une copie locale';
+
+  @override
+  String attachmentExportIssues(int count) {
+    return 'Pièces jointes à vérifier ($count)';
+  }
+
+  @override
+  String get attachmentExportExplanation =>
+      'Des fichiers manquent ou leurs références sont incorrectes. Les messages et les détails seront conservés. Stroom tentera une réparation au prochain démarrage.';
+
+  @override
+  String get attachmentExportContinue => 'Continuer la sauvegarde';
 }
 
 /// The translations for French, as used in France (`fr_FR`).
@@ -24939,4 +24951,16 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get attachmentRepair => 'Chercher une copie locale';
+
+  @override
+  String attachmentExportIssues(int count) {
+    return 'Pièces jointes à vérifier ($count)';
+  }
+
+  @override
+  String get attachmentExportExplanation =>
+      'Des fichiers manquent ou leurs références sont incorrectes. Les messages et les détails seront conservés. Stroom tentera une réparation au prochain démarrage.';
+
+  @override
+  String get attachmentExportContinue => 'Continuer la sauvegarde';
 }

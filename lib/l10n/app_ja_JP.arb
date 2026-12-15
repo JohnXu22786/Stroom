@@ -7233,5 +7233,8 @@
   "attachmentScan": "ファイルを確認",
   "attachmentDraft": "下書き",
   "attachmentTotal": "添付ファイル",
-  "attachmentRepair": "ローカルコピーを検索"
+  "attachmentRepair": "ローカルコピーを検索",
+  "attachmentExportIssues": "添付ファイルに問題があります（{count} 件）",
+  "attachmentExportExplanation": "原本がないか、参照が無効です。続行するとメッセージと添付情報を保持します。次回の起動時に自動修復を試みます。",
+  "attachmentExportContinue": "バックアップを続行"
 }

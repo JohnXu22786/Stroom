@@ -7233,5 +7233,8 @@
   "attachmentScan": "Dateien prüfen",
   "attachmentDraft": "Entwurf",
   "attachmentTotal": "Anhänge",
-  "attachmentRepair": "Lokale Kopie suchen"
+  "attachmentRepair": "Lokale Kopie suchen",
+  "attachmentExportIssues": "Probleme mit Anhängen ({count})",
+  "attachmentExportExplanation": "Dateien fehlen oder Verweise sind ungültig. Nachrichten und Anhangsdaten bleiben erhalten. Stroom versucht beim nächsten Start eine Reparatur.",
+  "attachmentExportContinue": "Sicherung fortsetzen"
 }

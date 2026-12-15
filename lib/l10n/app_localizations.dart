@@ -20135,6 +20135,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Find local copy'**
   String get attachmentRepair;
+
+  /// No description provided for @attachmentExportIssues.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachment issues ({count})'**
+  String attachmentExportIssues(int count);
+
+  /// No description provided for @attachmentExportExplanation.
+  ///
+  /// In en, this message translates to:
+  /// **'Some original files are missing or have invalid references. Continuing keeps the messages and attachment details. Stroom will try to repair the affected attachments at the next startup.'**
+  String get attachmentExportExplanation;
+
+  /// No description provided for @attachmentExportContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue backup'**
+  String get attachmentExportContinue;
 }
 
 class _AppLocalizationsDelegate

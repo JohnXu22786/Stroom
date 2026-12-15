@@ -11912,6 +11912,18 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get attachmentRepair => '로컬 복사본 찾기';
+
+  @override
+  String attachmentExportIssues(int count) {
+    return '첨부 파일 문제 $count개';
+  }
+
+  @override
+  String get attachmentExportExplanation =>
+      '원본이 없거나 참조가 잘못되었습니다. 계속하면 메시지와 첨부 정보는 유지됩니다. 다음 시작 시 자동 복구를 시도합니다.';
+
+  @override
+  String get attachmentExportContinue => '백업 계속';
 }
 
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
@@ -23821,4 +23833,16 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get attachmentRepair => '로컬 복사본 찾기';
+
+  @override
+  String attachmentExportIssues(int count) {
+    return '첨부 파일 문제 $count개';
+  }
+
+  @override
+  String get attachmentExportExplanation =>
+      '원본이 없거나 참조가 잘못되었습니다. 계속하면 메시지와 첨부 정보는 유지됩니다. 다음 시작 시 자동 복구를 시도합니다.';
+
+  @override
+  String get attachmentExportContinue => '백업 계속';
 }

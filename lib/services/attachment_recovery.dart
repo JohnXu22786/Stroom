@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../utils/web_file_store.dart';
 import 'attachment_storage.dart';
@@ -26,6 +27,59 @@ typedef AttachmentJson = Map<String, dynamic>;
 class AttachmentRecovery {
   static const versionKey = 'attachmentRecoveryVersion';
   static const _version = '1';
+  static const indexKey = 'attachmentRecoveryIndexV1';
+  final _previous = <String, dynamic>{};
+  final _current = <String, dynamic>{};
+
+  @visibleForTesting
+  static void Function(String)? onDigest;
+
+  // Check the file identity even for references already seen on a previous
+  // launch. Cache only actual measured values, never the expected digest.
+  Future<({String hash, int size})?> _measure(String path) async {
+    if (key(path) == null) return null;
+    String stamp;
+    File? file;
+    if (_web) {
+      final revision = await WebFileStore.attachmentRevision(path);
+      if (revision == null) return null;
+      stamp = 'web:$revision';
+    } else {
+      file = await _file(path);
+      final stat = await file.stat();
+      if (stat.type == FileSystemEntityType.notFound) {
+        if (!await exists(path)) return null;
+        throw const FileSystemException('Cannot stat attachment');
+      }
+      if (stat.type != FileSystemEntityType.file) return null;
+      stamp =
+          '${stat.size}:${stat.modified.microsecondsSinceEpoch}:${stat.changed.microsecondsSinceEpoch}';
+    }
+    final entry = _current[path] ?? _previous[path];
+    if (entry is List &&
+        entry.length == 3 &&
+        entry[0] == stamp &&
+        entry[1] is String &&
+        entry[2] is int) {
+      _current[path] = entry;
+      return (hash: entry[1] as String, size: entry[2] as int);
+    }
+    onDigest?.call(path);
+    final String digest;
+    final int length;
+    if (file != null) {
+      digest = await compute(_fileHash, file.path);
+      length = await file.length();
+    } else {
+      final bytes = await WebFileStore.read(path, readOnly: true);
+      if (bytes == null) return null;
+      digest = await compute(AttachmentStorage.computeHash, bytes);
+      length = bytes.length;
+    }
+    _current[path] = [stamp, digest, length];
+    return (hash: digest, size: length);
+  }
+
   static final _oldName = RegExp(r'^[a-fA-F0-9]{32}_\d+\.[a-zA-Z0-9]+$');
   static final _digest = RegExp(r'^[a-fA-F0-9]{32}$');
   static bool get _web => kIsWeb || WebFileStore.isTestMode;
@@ -38,7 +92,9 @@ class AttachmentRecovery {
     final parts = raw.replaceAll('\\', '/').split('/');
     if (parts.length != 2 ||
         !{'attachments', 'temp_edited'}.contains(parts.first) ||
-        parts.last.isEmpty ||
+        parts.last.trim().isEmpty ||
+        utf8.encode(parts.last).length > 255 ||
+        RegExp(r'[\x00-\x1f]').hasMatch(parts.last) ||
         parts.last.contains(':') ||
         RegExp(r'^\.+ *$').hasMatch(parts.last)) {
       return null;
@@ -47,7 +103,8 @@ class AttachmentRecovery {
   }
 
   static Future<Directory> _root() async {
-    final root = Directory(await AttachmentStorage.getStorageDirPath());
+    final root = Directory(
+        p.join((await getApplicationDocumentsDirectory()).path, 'attachments'));
     if (await FileSystemEntity.isLink(root.path)) {
       throw const FileSystemException('Invalid attachment root');
     }
@@ -63,7 +120,7 @@ class AttachmentRecovery {
   }
 
   static Future<Uint8List?> _read(String path) async {
-    if (_web) return WebFileStore.read(path);
+    if (_web) return WebFileStore.read(path, readOnly: true);
     try {
       return await (await _file(path)).readAsBytes();
     } on PathNotFoundException {
@@ -143,6 +200,7 @@ class AttachmentRecovery {
         await WebFileStore.write(path, bytes);
       } else {
         final file = await _file(path);
+        await file.parent.create(recursive: true);
         final pending = File('${file.path}.pending.${const Uuid().v4()}');
         try {
           await pending.writeAsBytes(bytes, flush: true);
@@ -160,7 +218,7 @@ class AttachmentRecovery {
 
   Future<String> _publish(AttachmentJson a, String source, String slot) async {
     final hash = (a['hash'] as String).toLowerCase();
-    final name = p.posix.basename(a['storagePath'] as String);
+    final name = p.posix.basename(key(a['storagePath']) ?? source);
     if (_web) return _save(name, (await _read(source))!, slot: slot);
     final path = _destination(name, hash, slot);
     if (!await exists(path)) {
@@ -192,17 +250,21 @@ class AttachmentRecovery {
       for (final prefix in ['attachments/', 'temp_edited/']) {
         for (final path in await WebFileStore.keysWithPrefix(prefix)) {
           if (key(path) == null || path.contains('.pending.')) continue;
-          final bytes = await _read(path);
-          if (bytes != null) {
-            _copies[await compute(AttachmentStorage.computeHash, bytes)] = path;
-          }
+          final info = await _measure(path);
+          if (info != null) _copies[info.hash] = path;
         }
       }
     } else {
-      await for (final entity in (await _root()).list(followLinks: false)) {
+      final root = await _root();
+      if (!await root.exists()) {
+        _indexed = true;
+        return;
+      }
+      await for (final entity in root.list(followLinks: false)) {
         if (entity is! File || entity.path.contains('.pending.')) continue;
-        final digest = await compute(_fileHash, entity.path);
-        _copies[digest.toString()] = 'attachments/${p.basename(entity.path)}';
+        final path = 'attachments/${p.basename(entity.path)}';
+        final info = await _measure(path);
+        if (info != null) _copies[info.hash] = path;
       }
     }
     _indexed = true;
@@ -234,42 +296,40 @@ class AttachmentRecovery {
       AttachmentJson a, String? conversation, int index) async {
     final raw = a['storagePath'];
     final path = _managedKey(raw);
-    if (path != null) a['storagePath'] = path;
-    if (path == null) return;
-    final name = p.posix.basename(path);
-    final shared = !_claimed.add(name);
+    a['storagePath'] = path ?? '';
+    final shared = path != null && !_claimed.add(p.posix.basename(path));
     final slot = jsonEncode([conversation, a['id'], index, path]);
-    final present = await exists(path);
     final hash = a['hash']?.toString().toLowerCase() ?? '';
     final size = a['fileSize'];
-    final migrate = raw != path ||
-        shared ||
-        _oldName.hasMatch(name) ||
-        path.startsWith('temp_edited/') ||
-        path != a['storagePath'];
+    final info = path == null ? null : await _measure(path);
     if (_digest.hasMatch(hash) && size is int) {
       String? candidate;
-      if (present && await _verified(path, hash, size)) {
+      if (info != null && info.hash == hash && info.size == size) {
         candidate = path;
       } else {
         await _index();
         final copy = _copies[hash];
-        if (copy != null && await _verified(copy, hash, size)) candidate = copy;
+        if (copy != null && (await _measure(copy))?.size == size)
+          candidate = copy;
       }
       if (candidate == null) {
         a['missingOriginal'] = true;
       } else {
-        if (migrate || candidate != path) {
+        if (candidate != path ||
+            path != raw ||
+            shared ||
+            candidate.startsWith('temp_edited/') ||
+            _oldName.hasMatch(p.posix.basename(candidate))) {
           a['storagePath'] = await _publish(a, candidate, slot);
         }
         a.remove('missingOriginal');
       }
-    } else if (!present) {
+    } else if (info == null) {
       a['missingOriginal'] = true;
     }
     final thumb = _managedKey(a['thumbnailPath']);
     if (thumb != null) a['thumbnailPath'] = thumb;
-    if (thumb != null && !await exists(thumb)) {
+    if (a['thumbnailPath'] != null && (thumb == null || !await exists(thumb))) {
       a.remove('thumbnailPath');
       if (a['fileType'] == 'image' && a['missingOriginal'] != true) {
         final bytes = await _read(a['storagePath'] as String);
@@ -366,11 +426,22 @@ class AttachmentRecovery {
 
   static Future<void> run() async {
     final prefs = await StartupMigrationPreferences.load();
-    if (await prefs.getString(versionKey) == _version) return;
+    final migrated = await prefs.getString(versionKey) == _version;
     var source = await prefs.getString('conversations');
     if (source == null) return;
-    final data = await compute(_decode, source);
+    final data = source.length < 65536
+        ? _decode(source)
+        : await compute(_decode, source);
     final recovery = AttachmentRecovery();
+    final previous = migrated ? await prefs.getString(indexKey) : null;
+    if (previous != null) {
+      try {
+        final cached = jsonDecode(previous);
+        if (cached is Map<String, dynamic>) recovery._previous.addAll(cached);
+      } on FormatException {
+        // An interrupted index write is recoverable from the files.
+      }
+    }
     var changed = 0;
     var index = 0;
     Future<void> commit() async {
@@ -387,12 +458,16 @@ class AttachmentRecovery {
     for (final c in data.whereType<AttachmentJson>()) {
       for (final a in attachments(c)) {
         final before = Map<String, dynamic>.of(a);
-        await recovery._repair(a, c['id'] as String?, index++);
+        await recovery._repair(
+            a, c['id'] is String ? c['id'] as String : null, index++);
         if (!mapEquals(before, a) && ++changed >= 100) await commit();
       }
     }
     await commit();
-    if (!_web && recovery._claimed.isNotEmpty) {
+    if (!migrated &&
+        !_web &&
+        recovery._claimed.isNotEmpty &&
+        await (await _root()).exists()) {
       final root = await _root();
       final cutoff = DateTime.now().subtract(const Duration(days: 1));
       await for (final file in root.list(followLinks: false)) {
@@ -409,7 +484,110 @@ class AttachmentRecovery {
     if (await prefs.getString('conversations') != source) {
       throw StateError('Conversation snapshot changed');
     }
-    if (recovery._claimed.isNotEmpty) await _cleanCaches(source!);
-    await prefs.setString(versionKey, _version);
+    if (!migrated) {
+      if (recovery._claimed.isNotEmpty) await _cleanCaches(source!);
+      await prefs.setString(versionKey, _version);
+    }
+    final encoded = jsonEncode(recovery._current);
+    if (previous != encoded) await prefs.setString(indexKey, encoded);
+  }
+}
+
+/// Read-only view of exactly the conversation snapshot the user reviewed.
+/// Never run the startup repair routine or persist this projection.
+class AttachmentExportCheck {
+  AttachmentExportCheck._(this._original, this._snapshot, this.issueCount,
+      this.excluded, this.files);
+  final String? _original;
+  final String? _snapshot;
+  final int issueCount;
+  final Set<String> excluded;
+
+  final Map<String, ({String source, String hash})> files;
+
+  Future<Uint8List> readVerified(String name) async {
+    final expected = files[name]!;
+    final bytes = await AttachmentRecovery._read(expected.source);
+    if (bytes == null ||
+        AttachmentStorage.computeHash(bytes) != expected.hash) {
+      throw StateError('Attachment changed during backup. Please retry.');
+    }
+    return bytes;
+  }
+
+  void applyTo(Map<String, dynamic> chat) {
+    if (chat['conversations'] != _original) {
+      throw StateError('Conversations changed during backup. Please retry.');
+    }
+    if (_snapshot != null) chat['conversations'] = _snapshot;
+  }
+
+  String? get conversations => _snapshot;
+
+  static Future<AttachmentExportCheck> inspect(String? source) async {
+    if (source == null)
+      return AttachmentExportCheck._(null, null, 0, const {}, const {});
+    final data = source.length < 65536
+        ? _decode(source)
+        : await compute(_decode, source);
+    final scan = AttachmentRecovery();
+    final excluded = <String>{};
+    final files = <String, ({String source, String hash})>{};
+    String register(String path, String hash) {
+      final name = 'attachments/${p.posix.basename(path)}';
+      if (files.containsKey(name) && files[name]!.hash != hash) {
+        throw StateError('Conflicting attachment names in backup.');
+      }
+      files[name] = (source: path, hash: hash);
+      return name;
+    }
+
+    var count = 0;
+    var changed = false;
+    for (final c in data.whereType<AttachmentJson>()) {
+      for (final a in AttachmentRecovery.attachments(c)) {
+        final before = Map<String, dynamic>.of(a);
+        final path = AttachmentRecovery.key(a['storagePath']);
+        final info = path == null ? null : await scan._measure(path);
+        final size = a['fileSize'];
+        final hash = a['hash']?.toString().toLowerCase() ?? '';
+        final invalid = info == null ||
+            (size is int && size > 0 && info.size != size) ||
+            (AttachmentRecovery._digest.hasMatch(hash) && info.hash != hash);
+        var warn = false;
+        if (invalid || a['missingOriginal'] == true) {
+          warn = a['missingOriginal'] != true;
+          a['missingOriginal'] = true;
+          a['storagePath'] = path ?? '';
+          if (path != null && info != null && invalid) {
+            excluded.add('attachments/${p.posix.basename(path)}');
+          }
+        } else {
+          a['storagePath'] = register(path!, info.hash);
+        }
+        if (a['thumbnailPath'] != null) {
+          final thumb = AttachmentRecovery.key(a['thumbnailPath']);
+          final preview = thumb == null ? null : await scan._measure(thumb);
+          if (preview == null) {
+            a.remove('thumbnailPath');
+            warn = true;
+          } else {
+            a['thumbnailPath'] = register(thumb!, preview.hash);
+          }
+        }
+        if (warn) count++;
+        if (!mapEquals(before, a)) changed = true;
+      }
+    }
+    return AttachmentExportCheck._(
+        source,
+        changed
+            ? (source.length < 65536
+                ? _encode(data)
+                : await compute(_encode, data))
+            : source,
+        count,
+        Set.unmodifiable(excluded),
+        Map.unmodifiable(files));
   }
 }

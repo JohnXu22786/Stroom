@@ -63,6 +63,137 @@ void main() {
     prefs = await SharedPreferences.getInstance();
   });
   tearDown(WebFileStore.disableTestMode);
+  const chatOnly = BackupSelection(
+      settings: false,
+      pictures: false,
+      audio: false,
+      videos: false,
+      texts: false,
+      tasks: false,
+      ankiData: false,
+      browserCookies: false);
+  test(
+      'edited references use the checked Web source even with a name collision',
+      () async {
+    final edited = old.replaceFirst('attachments/', 'temp_edited/');
+    await prefs.setString('conversations',
+        prefs.getString('conversations')!.replaceAll(old, edited));
+    await WebFileStore.write(edited, bytes);
+    await WebFileStore.write(old, Uint8List(3));
+    final check = (await BackupService.checkExportAttachments(chatOnly))!;
+    expect(check.issueCount, 0);
+    final zip = await BackupService.buildBackupBytesForTest(
+        selection: chatOnly, attachmentCheck: check);
+    await WebFileStore.write(edited, Uint8List(3));
+    await expectLater(
+        BackupService.buildBackupBytesForTest(
+            selection: chatOnly, attachmentCheck: check),
+        throwsStateError);
+    await BackupService.restoreFromBytesForTest(zip, selection: chatOnly);
+    expect(await WebFileStore.read(old), bytes);
+  });
+  test(
+      'incremental startup rechecks changed, lost and recovered files without rehashing stable files',
+      () async {
+    final source = jsonDecode(prefs.getString('conversations')!) as List;
+    source.first['draftAttachments'] = [];
+    final file =
+        AttachmentRecovery.attachments(source.first as AttachmentJson).single;
+    const path = 'attachments/current.jpg';
+    file['storagePath'] = path;
+    await prefs.setString('conversations', jsonEncode(source));
+    await WebFileStore.write(path, bytes);
+    final hashed = <String>[];
+    AttachmentRecovery.onDigest = hashed.add;
+    addTearDown(() => AttachmentRecovery.onDigest = null);
+    await AttachmentRecovery.run();
+    expect(hashed, [path]);
+    hashed.clear();
+    await AttachmentRecovery.run();
+    expect(hashed, isEmpty);
+    await WebFileStore.write(path, Uint8List(3));
+    await AttachmentRecovery.run();
+    expect(files().single['missingOriginal'], true);
+    expect(hashed, [path]);
+    await WebFileStore.delete(path);
+    await AttachmentRecovery.run();
+    expect(files().single['missingOriginal'], true);
+    await WebFileStore.write('attachments/moved.jpg', bytes);
+    await AttachmentRecovery.run();
+    expect(files().single['missingOriginal'], isNull);
+    expect(await WebFileStore.read(files().single['storagePath'] as String),
+        bytes);
+  });
+
+  test(
+      'broken reference types survive startup and recover only verified copies',
+      () async {
+    final broken = [
+      null,
+      '',
+      '   ',
+      7,
+      {},
+      'attachments/../private',
+      'bad/path',
+      'attachments/'
+    ];
+    await prefs.setString(
+        'conversations',
+        jsonEncode([
+          {
+            'id': 'c',
+            'messages': [],
+            'draftAttachments': [
+              for (final path in broken)
+                {...a, 'storagePath': path, 'thumbnailPath': 42}
+            ]
+          }
+        ]));
+    await AttachmentRecovery.run();
+    expect(files(), hasLength(broken.length));
+    for (final file in files()) {
+      expect(file['missingOriginal'], true);
+      expect(file['storagePath'], '');
+      expect(file['thumbnailPath'], isNull);
+      expect(file['hash'], hash);
+    }
+    await WebFileStore.write('attachments/verified.jpg', bytes);
+    await AttachmentRecovery.run();
+    expect(files().every((file) => file['missingOriginal'] == null), isTrue);
+    expect(files().map((file) => file['storagePath']).toSet(),
+        hasLength(broken.length));
+  });
+
+  test('manual export uses a checked copy without changing local data',
+      () async {
+    final raw = jsonDecode(prefs.getString('conversations')!) as List;
+    final entries = AttachmentRecovery.attachments(raw.first as AttachmentJson);
+    entries.first['storagePath'] = null;
+    entries.first['thumbnailPath'] = 23;
+    entries.last['thumbnailPath'] = 'attachments/lost.jpg';
+    final source = jsonEncode(raw);
+    await prefs.setString('conversations', source);
+    await WebFileStore.write(old, bytes);
+    final check = (await BackupService.checkExportAttachments(chatOnly))!;
+    expect(check.issueCount, 2);
+    expect(
+        await BackupService.checkExportAttachments(
+            BackupSelection.structuredOnly),
+        isNull);
+    final zip = await BackupService.buildBackupBytesForTest(
+        selection: chatOnly, attachmentCheck: check);
+    expect(prefs.getString('conversations'), source);
+    expect(prefs.getString(AttachmentRecovery.indexKey), isNull);
+    expect(await WebFileStore.keysWithPrefix('attachments/'), [old]);
+    await prefs.remove('conversations');
+    await BackupService.restoreFromBytesForTest(zip, selection: chatOnly);
+    expect(files().first['missingOriginal'], true);
+    expect(files().last['missingOriginal'], isNull);
+    expect(files().last['thumbnailPath'], isNull);
+    expect(await WebFileStore.read(old), bytes);
+  });
+
   test(
       'startup splits shared legacy paths and re-entry leaves verified copies alone',
       () async {
@@ -185,8 +316,11 @@ void main() {
     await expectLater(
         BackupService.createBackup(outputPath: zip, selection: selection),
         throwsA(isA<FileSystemException>()));
-    await AttachmentRecovery.run();
-    await BackupService.createBackup(outputPath: zip, selection: selection);
+    final check = await BackupService.checkExportAttachments(selection);
+    expect(check!.issueCount, 2);
+    await BackupService.createBackup(
+        outputPath: zip, selection: selection, attachmentCheck: check);
+    expect(files().first['missingOriginal'], isNull);
     await BackupService.restoreBackup(zip, selection: selection);
     expect(files().first['missingOriginal'], true);
     await root.create(recursive: true);
@@ -195,5 +329,14 @@ void main() {
     expect(files().first['missingOriginal'], isNull);
     final restored = File('${tmp.path}/${files().first["storagePath"]}');
     expect(await restored.readAsBytes(), bytes);
+    expect(AttachmentRecovery.key('attachments/${'x' * 256}'), isNull);
+    final verified = await BackupService.checkExportAttachments(selection);
+    await BackupService.createBackup(
+        outputPath: zip, selection: selection, attachmentCheck: verified);
+    await restored.writeAsBytes(Uint8List(3));
+    await expectLater(
+        BackupService.createBackup(
+            outputPath: zip, selection: selection, attachmentCheck: verified),
+        throwsStateError);
   });
 }

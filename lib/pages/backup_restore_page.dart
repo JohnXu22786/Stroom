@@ -91,6 +91,10 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
     setState(() => _isExporting = true);
     var progressDialogShown = false;
     try {
+      final check = await BackupService.checkExportAttachments(selection);
+      if (!mounted) return;
+      if (!await BackupService.confirmAttachmentExport(context, check) ||
+          !mounted) return;
       // 显示不可关闭的进度弹窗
       final progressValue = ValueNotifier<double?>(null);
 
@@ -151,6 +155,7 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
 
       await BackupService.exportBackup(
         context,
+        attachmentCheck: check,
         onProgress: (progress) {
           progressValue.value = progress;
         },
@@ -168,6 +173,16 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
           ));
         },
       );
+    } catch (error) {
+      if (!mounted) return;
+      if (progressDialogShown) {
+        Navigator.of(context, rootNavigator: true).pop();
+        progressDialogShown = false;
+      }
+      unawaited(showBackupOperationErrorDialog(
+          context: context,
+          title: _strings.backupServiceExportFailed(''),
+          diagnostic: error.toString()));
     } finally {
       if (mounted && progressDialogShown) {
         Navigator.of(context, rootNavigator: true).pop();
@@ -867,7 +882,8 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
                   const SizedBox(width: 16),
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: _isImporting ? null : _onImport,
+                      onPressed:
+                          _isImporting || _isExporting ? null : _onImport,
                       icon: _isImporting
                           ? const SizedBox(
                               width: 20,
@@ -930,7 +946,9 @@ class _BackupRestorePageState extends ConsumerState<BackupRestorePage> {
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
-                      onPressed: _isClearing ? null : _onClearSelectedData,
+                      onPressed: _isClearing || _isExporting
+                          ? null
+                          : _onClearSelectedData,
                       icon: _isClearing
                           ? const SizedBox(
                               width: 20,

@@ -12410,6 +12410,18 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get attachmentRepair => 'Lokale Kopie suchen';
+
+  @override
+  String attachmentExportIssues(int count) {
+    return 'Probleme mit Anhängen ($count)';
+  }
+
+  @override
+  String get attachmentExportExplanation =>
+      'Dateien fehlen oder Verweise sind ungültig. Nachrichten und Anhangsdaten bleiben erhalten. Stroom versucht beim nächsten Start eine Reparatur.';
+
+  @override
+  String get attachmentExportContinue => 'Sicherung fortsetzen';
 }
 
 /// The translations for German, as used in Germany (`de_DE`).
@@ -24817,4 +24829,16 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get attachmentRepair => 'Lokale Kopie suchen';
+
+  @override
+  String attachmentExportIssues(int count) {
+    return 'Probleme mit Anhängen ($count)';
+  }
+
+  @override
+  String get attachmentExportExplanation =>
+      'Dateien fehlen oder Verweise sind ungültig. Nachrichten und Anhangsdaten bleiben erhalten. Stroom versucht beim nächsten Start eine Reparatur.';
+
+  @override
+  String get attachmentExportContinue => 'Sicherung fortsetzen';
 }

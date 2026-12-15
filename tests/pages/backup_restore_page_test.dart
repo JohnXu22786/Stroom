@@ -9,6 +9,7 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/backup_restore_page.dart';
 import 'package:stroom/services/app_log_service.dart';
 import 'package:stroom/services/manifest_database.dart';
+import 'package:stroom/utils/web_file_store.dart';
 
 class _CancelingFilePicker extends FilePickerPlatform {
   int pickCallCount = 0;
@@ -61,6 +62,7 @@ Widget createTestApp({Locale locale = const Locale('zh', 'CN')}) {
   return ProviderScope(
     child: MaterialApp(
       locale: locale,
+      darkTheme: ThemeData.dark(),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [
         AppLocalizations.delegate,
@@ -96,6 +98,60 @@ void main() {
     AppLogService.disableFileLogging();
   });
 
+  for (final proceed in [false, true]) {
+    testWidgets('attachment preflight at narrow width, continue=$proceed',
+        (tester) async {
+      WebFileStore.enableTestMode();
+      addTearDown(WebFileStore.disableTestMode);
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      if (proceed) {
+        tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      }
+      final prefs = await SharedPreferences.getInstance();
+      const source = '[{"messages":[{"attachments":[{"storagePath":null}]}]}]';
+      await prefs.setString('conversations', source);
+      var pickerCalls = 0;
+      const channel = MethodChannel('plugins.flutter.io/file_selector');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        pickerCalls++;
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await tester.pumpWidget(createTestApp());
+      await tester.pumpAndSettle();
+      final export = find.widgetWithIcon(ElevatedButton, Icons.backup);
+      await tester.scrollUntilVisible(export, 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(export);
+      await tester.pumpAndSettle();
+      late Future<void> flow;
+      final onExport = tester.widget<ElevatedButton>(export).onPressed!;
+      await tester.runAsync(() async {
+        flow = Function.apply(onExport, const []) as Future<void>;
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('发现 1 个异常附件'), findsOneWidget);
+      expect(pickerCalls, 0);
+      await tester.tap(find.text(proceed ? '继续备份' : '取消'));
+      await tester.pump();
+      await tester.runAsync(() => flow.timeout(const Duration(seconds: 5)));
+      await tester.pumpAndSettle();
+      expect(pickerCalls, proceed ? 1 : 0);
+      expect(prefs.getString('conversations'), source);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
   // Unit owner: vertical_backup_error.
   // Functional suite mapping: files-data; the widget test runs in feature-ui.
   testWidgets(

@@ -76,11 +76,11 @@ Future<void> addFileToArchive(
 Future<Uint8List?> readBackupFile(String subDir, String fileName) async {
   try {
     if (kIsWeb || WebFileStore.isTestMode) {
-      final data = await WebFileStore.read('$subDir/$fileName');
+      final data = await WebFileStore.read('$subDir/$fileName', readOnly: true);
       if (data != null || subDir != 'attachments') return data;
       // Edited attachments were historically stored under temp_edited/ on
       // Web, while native platforms store the same bytes in attachments/.
-      return await WebFileStore.read('temp_edited/$fileName');
+      return await WebFileStore.read('temp_edited/$fileName', readOnly: true);
     } else {
       final appDir = await AppStorage.directory;
       final sourcePath = subDir == 'attachments'

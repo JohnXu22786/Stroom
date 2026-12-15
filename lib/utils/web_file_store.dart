@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:uuid/uuid.dart';
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:idb_shim/idb_shim.dart'
     show Database, Transaction, idbModeReadOnly, idbModeReadWrite;
@@ -45,12 +46,14 @@ class WebFileStore {
   static void enableTestMode() {
     _testMode = true;
     _inMemoryStore.clear();
+    _testRevisions.clear();
   }
 
   /// Reset test mode and clear stored data.
   static void disableTestMode() {
     _testMode = false;
     _inMemoryStore.clear();
+    _testRevisions.clear();
   }
 
   /// Whether test mode is currently active.
@@ -120,6 +123,20 @@ class WebFileStore {
     return _db!;
   }
 
+  // The revision and payload commit together. Existing unversioned blobs
+  // stay immutable until their first write through this store.
+  static String _revisionKey(String key) => '__attachment_revision__/$key';
+  static final _testRevisions = <String, String>{};
+
+  static Future<String?> attachmentRevision(String key) async {
+    if (!_isAttachmentKey(key) || !await exists(key)) return null;
+    if (_testMode) return _testRevisions[key] ?? 'legacy';
+    final txn = (await _database).transaction('files', idbModeReadOnly);
+    final value = await txn.objectStore('files').getObject(_revisionKey(key));
+    await txn.completed;
+    return value is String ? value : 'legacy';
+  }
+
   /// 写入文件
   static Future<void> write(
     String key,
@@ -129,12 +146,17 @@ class WebFileStore {
     if (_testMode) {
       beforeCommit?.call();
       _inMemoryStore[key] = Uint8List.fromList(data);
+      if (_isAttachmentKey(key)) _testRevisions[key] = const Uuid().v4();
       return;
     }
     final db = await _database;
     if (beforeCommit == null) {
       final txn = db.transaction('files', idbModeReadWrite);
-      await txn.objectStore('files').put(_storedValue(key, data), key);
+      await Future.wait([
+        txn.objectStore('files').put(_storedValue(key, data), key),
+        if (_isAttachmentKey(key))
+          txn.objectStore('files').put(const Uuid().v4(), _revisionKey(key)),
+      ]);
       await txn.completed;
       return;
     }
@@ -143,7 +165,11 @@ class WebFileStore {
     // Observe abort errors before issuing the write.
     final completed = txn.completed;
     try {
-      await txn.objectStore('files').put(_storedValue(key, data), key);
+      await Future.wait([
+        txn.objectStore('files').put(_storedValue(key, data), key),
+        if (_isAttachmentKey(key))
+          txn.objectStore('files').put(const Uuid().v4(), _revisionKey(key)),
+      ]);
       beforeCommit();
       await completed;
     } catch (_) {
@@ -313,7 +339,8 @@ class WebFileStore {
   }
 
   /// 读取文件
-  static Future<Uint8List?> read(String key, {int? maxBytes}) async {
+  static Future<Uint8List?> read(String key,
+      {int? maxBytes, bool readOnly = false}) async {
     if (_testMode) {
       final val = _inMemoryStore[key];
       await _checkReadLimit(val, maxBytes);
@@ -321,7 +348,7 @@ class WebFileStore {
     }
     final db = await _database;
     if (_isAttachmentKey(key)) {
-      if (maxBytes != null) {
+      if (readOnly || maxBytes != null) {
         final txn = db.transaction('files', idbModeReadOnly);
         final value = await txn.objectStore('files').getObject(key);
         await txn.completed;
@@ -478,11 +505,16 @@ class WebFileStore {
   static Future<void> delete(String key) async {
     if (_testMode) {
       _inMemoryStore.remove(key);
+      _testRevisions.remove(key);
       return;
     }
     final db = await _database;
     final txn = db.transaction('files', idbModeReadWrite);
-    await txn.objectStore('files').delete(key);
+    final store = txn.objectStore('files');
+    await Future.wait([
+      store.delete(key),
+      if (_isAttachmentKey(key)) store.delete(_revisionKey(key))
+    ]);
     await txn.completed;
   }
 
@@ -541,6 +573,7 @@ class WebFileStore {
 
     if (_testMode) {
       _inMemoryStore.removeWhere((key, _) => shouldDelete(key));
+      _testRevisions.removeWhere((key, _) => shouldDelete(key));
       return;
     }
     final db = await _database;
@@ -548,7 +581,11 @@ class WebFileStore {
     final store = txn.objectStore('files');
     await for (final cwv in store.openCursor(autoAdvance: true)) {
       if (cwv.key is String && shouldDelete(cwv.key as String)) {
-        await cwv.delete();
+        final key = cwv.key as String;
+        await Future.wait([
+          cwv.delete(),
+          if (_isAttachmentKey(key)) store.delete(_revisionKey(key))
+        ]);
       }
     }
     await txn.completed;
