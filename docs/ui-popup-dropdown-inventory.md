@@ -17,6 +17,8 @@ Counts below come from tracked Dart files at the documentation baseline (`84f78a
 
 The production census found **27** `PopupMenuButton`, **1** `showMenu`, **33** legacy `DropdownButton` / `DropdownButtonFormField`, and **2** `OverlayEntry` owners. There are no production call sites for `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, or `RawAutocomplete`. The [UI guidelines](ui-guidelines.md) explain component selection, shared styling, and review expectations.
 
+After this baseline, the [LLM account editor](../lib/pages/llm_account_management_page.dart) removed its provider preset and authentication `DropdownButtonFormField` controls. The searchable provider picker now handles both choices. Its existing `PopupMenuButton` shows a check beside the selected sign-in method.
+
 ## Shared menu styling
 
 [`StroomMenuStyle`](../lib/widgets/stroom_menu_style.dart) is the shared source for popup and dropdown menu surfaces. It uses `surfaceContainerHigh`, transparent surface tint, 16 dp corners, and a 0.5 dp `outlineVariant` stroke at 35% alpha. The Material 3 `DropdownMenu` theme also specifies 8 dp elevation. Both light and dark app themes apply the shared popup/dropdown styling in [`application.dart`](../lib/application.dart).

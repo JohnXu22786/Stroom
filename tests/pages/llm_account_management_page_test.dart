@@ -33,33 +33,78 @@ const _devinCliTestExecutableSha256 =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
 void main() {
-  Finder authenticationField() => find.byWidgetPredicate((widget) {
-    if (widget is! DropdownButtonFormField<String>) return false;
-    final label = (widget.decoration.labelText ?? '').toLowerCase();
-    return label.contains('认证') ||
-        label.contains('authentication') ||
-        label.contains('autent') ||
-        label.contains('認証');
-  });
+  final search = find.byKey(const ValueKey('llm_connector_picker_search'));
+  final change = find.byKey(const ValueKey('llm_connector_picker_open'));
 
-  Future<void> selectConnector(WidgetTester tester, String connectorId) async {
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('llm_connector_picker_open')),
-    );
-    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+  Future<void> searchPicker(WidgetTester tester, String query) async {
+    if (search.evaluate().isEmpty) {
+      await tester.ensureVisible(change);
+      await tester.tap(change);
+      await tester.pumpAndSettle();
+    }
+    await tester.enterText(search, query);
     await tester.pumpAndSettle();
-    expect(
-      find.byKey(const ValueKey('llm_service_preset_agentrouter')),
-      findsOneWidget,
-    );
-    await tester.enterText(
-      find.byKey(const ValueKey('llm_connector_picker_search')),
-      connectorId,
-    );
-    await tester.pumpAndSettle();
-    final choice = find.byKey(ValueKey('llm_connector_choice_$connectorId'));
-    expect(choice, findsOneWidget);
+  }
+
+  void expectAuth(String value) {
+    expect(find.byKey(ValueKey('llm_selected_auth_$value')), findsOneWidget);
+  }
+
+  Future<void> openRoutes(WidgetTester tester, String id) async {
+    await searchPicker(tester, id);
+    final choice = find.byKey(ValueKey('llm_connector_choice_$id'));
+    await tester.ensureVisible(choice);
     await tester.tap(choice);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> chooseAuth(WidgetTester tester, String type) async {
+    final item = find.byKey(ValueKey('llm_route_$type'));
+    await tester.ensureVisible(item);
+    await tester.tap(item);
+    await tester.pumpAndSettle();
+    expectAuth(type);
+  }
+
+  Future<void> selectConnector(
+    WidgetTester tester,
+    String connectorId, [
+    String? auth,
+  ]) async {
+    await openRoutes(tester, connectorId);
+    final routes = tester
+        .widgetList<PopupMenuItem<String>>(find.byType(CheckedPopupMenuItem<String>))
+        .where((item) => item.enabled)
+        .map((item) => item.value!)
+        .toList();
+    if (routes.isNotEmpty) {
+      final preferred = switch (connectorId) {
+        'gitlab-duo' => 'pat',
+        'uncloseai' => 'none',
+        'bedrock' => 'aws_credentials',
+        _ => 'api_key',
+      };
+      await chooseAuth(
+        tester,
+        auth ?? (routes.contains(preferred) ? preferred : routes.first),
+      );
+    } else if (auth != null) {
+      expectAuth(auth);
+    }
+  }
+
+  Future<void> selectCustom(WidgetTester tester) =>
+      selectConnector(tester, 'openai-compatibility', 'api_key');
+
+  Future<void> selectPreset(WidgetTester tester, String id) async {
+    if (id.isEmpty) {
+      await selectCustom(tester);
+      return;
+    }
+    await searchPicker(tester, id);
+    final row = find.byKey(ValueKey('llm_service_preset_$id'));
+    await tester.ensureVisible(row);
+    await tester.tap(row);
     await tester.pumpAndSettle();
   }
 
@@ -79,12 +124,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
-    await selectConnector(tester, 'devin');
-    final authDropdown = find.descendant(
-      of: authenticationField(),
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(authDropdown).onChanged!('oauth');
+    await selectConnector(tester, 'devin', 'oauth');
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Devin OAuth account');
     await tester.tap(find.text('保存'));
@@ -141,6 +181,80 @@ void main() {
     );
   });
 
+  testWidgets('phone picker keeps the draft when Change is cancelled', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byTooltip('Add account'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(search, findsOneWidget);
+    expect(tester.getSize(find.byType(Dialog)), const Size(320, 640));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(search, 'groq');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('llm_service_preset_groq')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byType(TextField).first, 'Personal');
+    await tester.tap(change);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(Dialog), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close).last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Personal'), findsOneWidget);
+    expect(find.text('Groq'), findsOneWidget);
+    const customUrl = 'https://example.test/custom';
+    await tester.enterText(find.byType(TextField).at(1), customUrl);
+    await Navigator.of(tester.element(change)).maybePop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(search, findsOneWidget);
+    await tester.enterText(search, 'groq');
+    await tester.pump();
+    final groq = find.byKey(const ValueKey('llm_service_preset_groq'));
+    await tester.tap(groq);
+    await tester.pump();
+    expect(find.text(customUrl), findsOneWidget);
+    await Navigator.of(tester.element(change)).maybePop();
+    await tester.pump();
+    await Navigator.of(tester.element(search)).maybePop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(customUrl), findsOneWidget);
+    addTearDown(tester.view.resetPadding);
+    tester.view.resetViewInsets();
+    tester.view.physicalSize = const Size(640, 320);
+    tester.view.padding = const FakeViewPadding(left: 60);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.getTopLeft(change).dx, greaterThanOrEqualTo(60));
+    expect(find.text(customUrl), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('local CLI picker respects platform and gives route guidance', (
     tester,
   ) async {
@@ -163,9 +277,6 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byTooltip('Add account'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.enterText(
@@ -218,20 +329,23 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(authenticationField(), findsOneWidget);
-    expect(
-      tester
-          .widget<DropdownButton<String>>(
-            find.descendant(
-              of: authenticationField(),
-              matching: find.byType(DropdownButton<String>),
-            ),
-          )
-          .value,
-      'oauth',
-    );
+    expectAuth('oauth');
 
     await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(search, 'custom endpoint');
+    await tester.pump();
+    await tester.tap(
+      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const ValueKey('llm_route_none')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expectAuth('none');
+    await tester.tap(change);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     for (final providerId in ['zcode-cli', 'devin-cli-agentic', 'auggie']) {
@@ -248,6 +362,19 @@ void main() {
         findsOneWidget,
       );
     }
+    await tester.tap(
+      find.byKey(const ValueKey('llm_connector_alternative_auggie')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expectAuth('api_key');
+    expect(
+      find.byWidgetPredicate((w) => w is TextField && w.obscureText),
+      findsOneWidget,
+    );
+    await tester.tap(change);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.enterText(
       find.byKey(const ValueKey('llm_connector_picker_search')),
       'Qoder',
@@ -273,17 +400,7 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(
-      tester
-          .widget<DropdownButton<String>>(
-            find.descendant(
-              of: authenticationField(),
-              matching: find.byType(DropdownButton<String>),
-            ),
-          )
-          .value,
-      'oauth',
-    );
+    expectAuth('oauth');
     await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -298,17 +415,7 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(
-      tester
-          .widget<DropdownButton<String>>(
-            find.descendant(
-              of: authenticationField(),
-              matching: find.byType(DropdownButton<String>),
-            ),
-          )
-          .value,
-      'pat',
-    );
+    await chooseAuth(tester, 'pat');
     await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -321,13 +428,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('llm_connector_choice_qoder')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    final qoderAuthDropdown = tester.widget<DropdownButton<String>>(
-      find.descendant(
-        of: authenticationField(),
-        matching: find.byType(DropdownButton<String>),
-      ),
-    );
-    expect(qoderAuthDropdown.value, 'api_key');
+    await chooseAuth(tester, 'api_key');
     expect(find.textContaining('not available on web or mobile'), findsNothing);
     await tester.tap(find.text('Cancel').last);
     await tester.pump();
@@ -351,9 +452,6 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byTooltip('Add account'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await tester.enterText(
@@ -417,9 +515,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
-    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('llm_connector_picker_search')),
       'api_key',
@@ -448,7 +543,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.close).last);
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+    await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('llm_connector_picker_search')),
@@ -472,7 +567,9 @@ void main() {
     await tester.pumpAndSettle();
 
     Future<void> searchConnector(String query, String connectorId) async {
-      await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
+      await tester.tap(
+        change.evaluate().isEmpty ? find.byTooltip('添加账号') : change,
+      );
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('llm_connector_picker_search')),
@@ -568,8 +665,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Add account'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
-    await tester.pumpAndSettle();
 
     final custom = find.byKey(
       const ValueKey('llm_connector_choice_openai-compatibility'),
@@ -606,8 +701,6 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Add account'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
       await tester.pumpAndSettle();
 
       final openAiCompany = find.byKey(
@@ -715,6 +808,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
+    await selectCustom(tester);
     final newAccountModels = find.byWidgetPredicate(
       (widget) => widget is TextField && widget.minLines == 3,
     );
@@ -759,11 +853,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is DropdownButtonFormField<String> &&
-            widget.initialValue == 'agentrouter',
-      ),
+      find.descendant(of: change, matching: find.text('AgentRouter')),
       findsOneWidget,
     );
     final modelField = find.byWidgetPredicate(
@@ -789,16 +879,10 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
-    );
+    await selectCustom(tester);
     await tester.pumpAndSettle();
     expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is DropdownButtonFormField<String> &&
-            widget.initialValue == '',
-      ),
+      find.descendant(of: change, matching: find.textContaining('自定义 OpenAI')),
       findsOneWidget,
     );
     expect(modelsController.text, contains('user-model'));
@@ -842,28 +926,18 @@ void main() {
       'custom endpoint',
     );
     await tester.pumpAndSettle();
-    tester
-        .widget<PopupMenuButton<String>>(
-          find.byKey(
-            const ValueKey('llm_connector_routes_openai-compatibility'),
-          ),
-        )
-        .onSelected!('none');
+    await openRoutes(tester, 'openai-compatibility');
+    await chooseAuth(tester, 'none');
     await tester.pumpAndSettle();
     expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is DropdownButtonFormField<String> &&
-            widget.initialValue == 'none',
+      find.descendant(
+        of: change,
+        matching: find.byKey(const ValueKey('llm_selected_auth_none')),
       ),
       findsOneWidget,
     );
     expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is DropdownButtonFormField<String> &&
-            widget.initialValue == '',
-      ),
+      find.descendant(of: change, matching: find.textContaining('自定义 OpenAI')),
       findsOneWidget,
     );
     expect(modelsController.text, contains('user-model'));
@@ -947,13 +1021,8 @@ void main() {
       'custom endpoint',
     );
     await tester.pumpAndSettle();
-    tester
-        .widget<PopupMenuButton<String>>(
-          find.byKey(
-            const ValueKey('llm_connector_routes_openai-compatibility'),
-          ),
-        )
-        .onSelected!('none');
+    await openRoutes(tester, 'openai-compatibility');
+    await chooseAuth(tester, 'none');
     await tester.pumpAndSettle();
     expect(
       reopenedModelsController.text,
@@ -982,8 +1051,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Add account'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
-    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('llm_connector_picker_search')),
       'GitLab Duo',
@@ -993,6 +1060,7 @@ void main() {
       find.byKey(const ValueKey('llm_connector_choice_gitlab-duo')),
     );
     await tester.pumpAndSettle();
+    await chooseAuth(tester, 'pat');
     final patField = find.byWidgetPredicate(
       (widget) => widget is TextField && widget.obscureText,
     );
@@ -1010,14 +1078,16 @@ void main() {
       find.byKey(const ValueKey('llm_connector_routes_gitlab-duo')),
     );
     await tester.pumpAndSettle();
+    expect(
+      tester.widget<CheckedPopupMenuItem<String>>(
+        find.byKey(const ValueKey('llm_route_pat')),
+      ).checked,
+      isTrue,
+    );
     await tester.tap(find.textContaining('OAuth').last);
     await tester.pumpAndSettle();
-    final authButton = find.descendant(
-      of: authenticationField(),
-      matching: find.byType(DropdownButton<String>),
-    );
-    expect(tester.widget<DropdownButton<String>>(authButton).value, 'oauth');
-    tester.widget<DropdownButton<String>>(authButton).onChanged!('pat');
+    expectAuth('oauth');
+    await selectConnector(tester, 'gitlab-duo', 'pat');
     await tester.pumpAndSettle();
     final clearedPatField = tester.widget<TextField>(patField);
     expect(clearedPatField.controller!.text, isEmpty);
@@ -1054,14 +1124,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Amazon Bedrock API Key'));
       await tester.pumpAndSettle();
-      final authButton = find.descendant(
-        of: authenticationField(),
-        matching: find.byType(DropdownButton<String>),
-      );
-      expect(
-        tester.widget<DropdownButton<String>>(authButton).value,
-        'api_key',
-      );
+      expectAuth('api_key');
       expect(
         find.byWidgetPredicate(
           (widget) =>
@@ -1089,18 +1152,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Add account'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
-    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('llm_connector_picker_search')),
       'Kilo Code',
     );
     await tester.pumpAndSettle();
-    tester
-        .widget<PopupMenuButton<String>>(
-          find.byKey(const ValueKey('llm_connector_routes_kilocode')),
-        )
-        .onSelected!('none');
+    await openRoutes(tester, 'kilocode');
+    await chooseAuth(tester, 'none');
     await tester.pumpAndSettle();
     expect(
       find.byWidgetPredicate(
@@ -1129,29 +1187,14 @@ void main() {
     await tester.tap(find.byTooltip('Add account'));
     await tester.pumpAndSettle();
     for (final connector in ['claude', 'codex']) {
-      await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.byKey(const ValueKey('llm_connector_picker_search')),
-        connector,
+      await searchPicker(tester, connector);
+      expect(
+        find.byKey(ValueKey('llm_connector_routes_$connector')),
+        findsNothing,
       );
-      await tester.pumpAndSettle();
       await tester.tap(find.byKey(ValueKey('llm_connector_choice_$connector')));
       await tester.pumpAndSettle();
-      final auth = find.descendant(
-        of: authenticationField(),
-        matching: find.byType(DropdownButton<String>),
-      );
-      final values = tester
-          .widget<DropdownButton<String>>(auth)
-          .items!
-          .map((item) => item.value)
-          .toList();
-      if (connector == 'claude') {
-        expect(values, isNot(contains('setup_token')));
-      } else {
-        expect(values, isNot(contains('api_key')));
-      }
+      expectAuth(connector == 'claude' ? 'api_key' : 'oauth');
     }
   });
 
@@ -1314,9 +1357,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
-    );
+    await selectCustom(tester);
     await tester.pumpAndSettle();
     expect(
       modelController.text,
@@ -1390,9 +1431,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
-    );
+    await selectCustom(tester);
     await tester.pumpAndSettle();
     final modelField = find.byWidgetPredicate(
       (widget) => widget is TextField && widget.minLines == 3,
@@ -1573,9 +1612,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
-    );
+    await selectCustom(tester);
     await tester.pumpAndSettle();
     final reopenedModelText = tester
         .widget<TextField>(modelField)
@@ -1657,9 +1694,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
-    );
+    await selectCustom(tester);
     await tester.pumpAndSettle();
     await tester.enterText(
       modelField,
@@ -1747,9 +1782,7 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
-      );
+      await selectCustom(tester);
       await tester.pumpAndSettle();
       expect(
         tester.widget<TextField>(modelField).controller!.text,
@@ -1808,9 +1841,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
-    );
+    await selectCustom(tester);
     await tester.pumpAndSettle();
     expect(
       modelController.text,
@@ -1899,9 +1930,7 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
-      );
+      await selectCustom(tester);
       await tester.pumpAndSettle();
       expect(modelController.text, 'claude-opus-4-8,reasoning');
     },
@@ -1962,9 +1991,7 @@ void main() {
       'custom endpoint',
     );
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
-    );
+    await selectCustom(tester);
     await tester.pumpAndSettle();
     final modelField = find.byWidgetPredicate(
       (widget) => widget is TextField && widget.minLines == 3,
@@ -2056,9 +2083,7 @@ void main() {
       'custom endpoint',
     );
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
-    );
+    await selectCustom(tester);
     await tester.pumpAndSettle();
     expect(
       tester.widget<TextField>(modelField).controller!.text,
@@ -2136,9 +2161,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
-    );
+    await selectCustom(tester);
     await tester.pumpAndSettle();
     expect(
       tester.widget<TextField>(modelField).controller!.text,
@@ -2306,9 +2329,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
-    );
+    await selectCustom(tester);
     await tester.pumpAndSettle();
     expect(
       tester.widget<TextField>(modelField).controller!.text,
@@ -2417,9 +2438,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
-    );
+    await selectCustom(tester);
     await tester.pumpAndSettle();
     expect(modelController.text, isEmpty);
     await tester.ensureVisible(
@@ -2449,9 +2468,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const ValueKey('llm_connector_choice_openai-compatibility')),
-    );
+    await selectCustom(tester);
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(modelField).controller!.text, isEmpty);
   });
@@ -2506,13 +2523,8 @@ void main() {
       'custom endpoint',
     );
     await tester.pumpAndSettle();
-    tester
-        .widget<PopupMenuButton<String>>(
-          find.byKey(
-            const ValueKey('llm_connector_routes_openai-compatibility'),
-          ),
-        )
-        .onSelected!('none');
+    await openRoutes(tester, 'openai-compatibility');
+    await chooseAuth(tester, 'none');
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('保存').last);
     await tester.tap(find.text('保存').last);
@@ -2541,8 +2553,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Add account'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pumpAndSettle();
 
     const providerIds = [
@@ -2604,8 +2614,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
-    await tester.pumpAndSettle();
     expect(find.textContaining('API 密钥'), findsWidgets);
 
     await tester.enterText(
@@ -2636,38 +2644,15 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
 
-    final servicePresetField = find.byWidgetPredicate(
-      (widget) =>
-          widget is DropdownButtonFormField<String> &&
-          widget.decoration.labelText == '服务商预设',
-    );
-    final servicePresetDropdown = tester.widget<DropdownButton<String>>(
-      find.descendant(
-        of: servicePresetField,
-        matching: find.byType(DropdownButton<String>),
-      ),
-    );
-    final presetIds = servicePresetDropdown.items!
-        .map((item) => item.value!)
-        .toList();
-    final expectedPresetIds = llmOpenAiProviderPresets.toList()
-      ..sort((a, b) {
-        final nameOrder = a.displayName.toLowerCase().compareTo(
-          b.displayName.toLowerCase(),
-        );
-        return nameOrder != 0 ? nameOrder : a.id.compareTo(b.id);
-      });
-    expect(presetIds.first, '');
-    expect(
-      presetIds.skip(1),
-      orderedEquals(expectedPresetIds.map((preset) => preset.id)),
-    );
-    expect(
-      find.byKey(const ValueKey('llm_connector_picker_open')),
-      findsOneWidget,
-    );
-    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
-    await tester.pumpAndSettle();
+    expect(change, findsNothing);
+    for (final preset in llmOpenAiProviderPresets) {
+      await searchPicker(tester, preset.id);
+      expect(
+        find.byKey(ValueKey('llm_service_preset_${preset.id}')),
+        findsOneWidget,
+      );
+    }
+    await searchPicker(tester, '');
     expect(
       find.byKey(const ValueKey('llm_connector_picker_search')),
       findsOneWidget,
@@ -2966,6 +2951,11 @@ void main() {
       await tester.tap(find.byTooltip('Add account'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
+      await tester.enterText(search, 'groq');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('llm_service_preset_groq')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Add LLM account'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
@@ -2988,6 +2978,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
+      await selectCustom(tester);
       await tester.enterText(find.byType(TextField).first, 'Workers AI');
 
       await selectConnector(tester, 'cloudflare-ai');
@@ -3056,6 +3047,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
+    await selectCustom(tester);
     await tester.enterText(find.byType(TextField).first, 'Azure production');
 
     await selectConnector(tester, 'azure-ai');
@@ -3118,6 +3110,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
+    await selectCustom(tester);
     await tester.enterText(find.byType(TextField).first, 'Connector switch');
 
     final credential = find.byWidgetPredicate(
@@ -3271,15 +3264,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
-    Future<void> choose(String value) async {
-      final field = find.byType(DropdownButtonFormField<String>).first;
-      final button = find.descendant(
-        of: field,
-        matching: find.byType(DropdownButton<String>),
-      );
-      tester.widget<DropdownButton<String>>(button).onChanged!(value);
-      await tester.pumpAndSettle();
-    }
+    Future<void> choose(String value) => selectPreset(tester, value);
 
     String name() => tester.widget<TextField>(find.byType(TextField).first)
         .controller!.text;
@@ -3287,10 +3272,14 @@ void main() {
     expect(name(), 'Groq');
     await choose('fireworks');
     expect(name(), contains('Fireworks'));
+    final endpoint = tester
+        .widget<TextField>(find.byType(TextField).at(1))
+        .controller!;
+    expect(endpoint.text, contains('api.fireworks.ai'));
     await tester.enterText(find.byType(TextField).first, 'Personal');
     await choose('');
     expect(name(), 'Personal');
-    expect(find.textContaining('api.fireworks.ai'), findsNothing);
+    expect(endpoint.text, isEmpty);
     await selectConnector(tester, 'qwen-cloud');
     await selectConnector(tester, 'amazon-q');
     expect(
@@ -3315,6 +3304,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
+    await selectCustom(tester);
     await tester.enterText(find.byType(TextField).first, 'Preset switch');
 
     final credential = find.byWidgetPredicate(
@@ -3322,12 +3312,7 @@ void main() {
     );
     await tester.ensureVisible(credential);
     await tester.enterText(credential, 'old-preset-secret');
-    final preset = find.byType(DropdownButtonFormField<String>).first;
-    final presetButton = find.descendant(
-      of: preset,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(presetButton).onChanged!('fireworks');
+    await selectPreset(tester, 'fireworks');
     await tester.pumpAndSettle();
 
     expect(tester.widget<TextField>(credential).controller!.text, isEmpty);
@@ -3367,15 +3352,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
+    await selectCustom(tester);
     await tester.enterText(find.byType(TextField).first, 'Qoder auth switch');
 
-    await selectConnector(tester, 'qoder');
-    final auth = authenticationField();
-    var authButton = find.descendant(
-      of: auth,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(authButton).onChanged!('api_key');
+    await selectConnector(tester, 'qoder', 'api_key');
     await tester.pumpAndSettle();
 
     final credential = find.byWidgetPredicate(
@@ -3388,11 +3368,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('llm_account_paste_credential')));
     await tester.pump();
-    authButton = find.descendant(
-      of: auth,
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(authButton).onChanged!('pat');
+    await selectConnector(tester, 'qoder', 'pat');
     await tester.pumpAndSettle();
 
     expect(tester.widget<TextField>(credential).controller!.text, isEmpty);
@@ -3445,13 +3421,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
+    await selectCustom(tester);
     await tester.enterText(find.byType(TextField).first, 'Invalid Vertex key');
     await selectConnector(tester, 'vertex');
-    final authButton = find.descendant(
-      of: authenticationField(),
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(authButton).onChanged!('service_account');
+    await selectConnector(tester, 'vertex', 'service_account');
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
@@ -3493,13 +3466,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
+    await selectCustom(tester);
     await tester.enterText(find.byType(TextField).first, 'Vertex key import');
     await selectConnector(tester, 'vertex');
-    final authButton = find.descendant(
-      of: authenticationField(),
-      matching: find.byType(DropdownButton<String>),
-    );
-    tester.widget<DropdownButton<String>>(authButton).onChanged!('service_account');
+    await selectConnector(tester, 'vertex', 'service_account');
     await tester.pumpAndSettle();
     final projectId = find.byType(TextField).at(3);
     final paste = find.byKey(const ValueKey('llm_account_paste_credential'));
@@ -3531,10 +3501,10 @@ void main() {
     );
     expect(tester.widget<TextField>(projectId).controller!.text, 'project-d');
 
-    tester.widget<DropdownButton<String>>(authButton).onChanged!('api_key');
+    await selectConnector(tester, 'vertex', 'api_key');
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(projectId).controller!.text, isEmpty);
-    tester.widget<DropdownButton<String>>(authButton).onChanged!('service_account');
+    await selectConnector(tester, 'vertex', 'service_account');
     await tester.pumpAndSettle();
     pastedJson = jsonEncode({...kVertexTestServiceAccount, 'project_id': 'project-c'});
     await tester.ensureVisible(paste);
@@ -3565,14 +3535,8 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
 
-    final presetField = find.byType(DropdownButtonFormField<String>).first;
-    final presetButton = find.descendant(
-      of: presetField,
-      matching: find.byType(DropdownButton<String>),
-    );
-    final items = tester.widget<DropdownButton<String>>(presetButton).items!;
     expect(
-      items.map((item) => item.value),
+      llmOpenAiProviderPresets.map((item) => item.id),
       containsAll([
         'agentrouter',
         'ai21',
@@ -3629,7 +3593,7 @@ void main() {
         'hyperbolic',
       ]),
     );
-    tester.widget<DropdownButton<String>>(presetButton).onChanged!('fireworks');
+    await selectPreset(tester, 'fireworks');
     await tester.pumpAndSettle();
 
     expect(
@@ -3663,14 +3627,7 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
 
-    final preset = tester.widget<DropdownButtonFormField<String>>(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is DropdownButtonFormField<String> &&
-            widget.decoration.labelText == '服务商预设',
-      ),
-    );
-    preset.onChanged!('agentrouter');
+    await selectPreset(tester, 'agentrouter');
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byWidgetPredicate(
@@ -3771,14 +3728,7 @@ void main() {
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
 
-      final preset = tester.widget<DropdownButtonFormField<String>>(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is DropdownButtonFormField<String> &&
-              widget.decoration.labelText == '服务商预设',
-        ),
-      );
-      preset.onChanged!('gigachat');
+      await selectPreset(tester, 'gigachat');
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byWidgetPredicate(
@@ -3828,14 +3778,7 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
 
-    final preset = tester.widget<DropdownButtonFormField<String>>(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is DropdownButtonFormField<String> &&
-            widget.decoration.labelText == '服务商预设',
-      ),
-    );
-    preset.onChanged!('dahl');
+    await selectPreset(tester, 'dahl');
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byWidgetPredicate(
@@ -3938,14 +3881,7 @@ void main() {
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
 
-      final preset = tester.widget<DropdownButtonFormField<String>>(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is DropdownButtonFormField<String> &&
-              widget.decoration.labelText == '服务商预设',
-        ),
-      );
-      preset.onChanged!('cheaperinference');
+      await selectPreset(tester, 'cheaperinference');
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byWidgetPredicate(
@@ -3975,14 +3911,7 @@ void main() {
       await _openFirstManagementDetail(tester);
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
-      final nextPreset = tester.widget<DropdownButtonFormField<String>>(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is DropdownButtonFormField<String> &&
-              widget.decoration.labelText == '服务商预设',
-        ),
-      );
-      nextPreset.onChanged!('bazaarlink');
+      await selectPreset(tester, 'bazaarlink');
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byWidgetPredicate(
@@ -4059,14 +3988,7 @@ void main() {
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
 
-      final preset = tester.widget<DropdownButtonFormField<String>>(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is DropdownButtonFormField<String> &&
-              widget.decoration.labelText == '服务商预设',
-        ),
-      );
-      preset.onChanged!('');
+      await selectPreset(tester, '');
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byWidgetPredicate(
@@ -4150,14 +4072,7 @@ void main() {
     );
     modelsField.controller!.text += '\nuser-owned-model,reasoning';
 
-    final preset = tester.widget<DropdownButtonFormField<String>>(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is DropdownButtonFormField<String> &&
-            widget.decoration.labelText == '服务商预设',
-      ),
-    );
-    preset.onChanged!('bytez');
+    await selectPreset(tester, 'bytez');
     await tester.pumpAndSettle();
     final modelLines = tester
         .widget<TextField>(
@@ -4279,14 +4194,7 @@ void main() {
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
 
-    final preset = tester.widget<DropdownButtonFormField<String>>(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is DropdownButtonFormField<String> &&
-            widget.decoration.labelText == '服务商预设',
-      ),
-    );
-    preset.onChanged!('agnes-cn');
+    await selectPreset(tester, 'agnes-cn');
     await tester.pumpAndSettle();
     expect(
       tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
@@ -4406,14 +4314,7 @@ void main() {
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
 
-    final preset = tester.widget<DropdownButtonFormField<String>>(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is DropdownButtonFormField<String> &&
-            widget.decoration.labelText == '服务商预设',
-      ),
-    );
-    preset.onChanged!('daoxe');
+    await selectPreset(tester, 'daoxe');
     await tester.pumpAndSettle();
     expect(
       tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
@@ -4536,14 +4437,7 @@ void main() {
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
 
-    final preset = tester.widget<DropdownButtonFormField<String>>(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is DropdownButtonFormField<String> &&
-            widget.decoration.labelText == '服务商预设',
-      ),
-    );
-    preset.onChanged!('heroku');
+    await selectPreset(tester, 'heroku');
     await tester.pumpAndSettle();
     expect(
       tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
@@ -4687,14 +4581,7 @@ void main() {
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
 
-      final preset = tester.widget<DropdownButtonFormField<String>>(
-        find.byWidgetPredicate(
-          (widget) =>
-              widget is DropdownButtonFormField<String> &&
-              widget.decoration.labelText == '服务商预设',
-        ),
-      );
-      preset.onChanged!('stepfun-international');
+      await selectPreset(tester, 'stepfun-international');
       await tester.pumpAndSettle();
       expect(
         tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
@@ -4815,19 +4702,9 @@ void main() {
       ('cline', ['Cline WorkOS OAuth', 'Cline API Key']),
       ('clinepass', ['ClinePass via Cline OAuth', 'ClinePass API Key']),
     ]) {
-      await selectConnector(tester, connectorId);
-
-      final auth = authenticationField();
-      final authButton = find.descendant(
-        of: auth,
-        matching: find.byType(DropdownButton<String>),
-      );
-      final items = tester.widget<DropdownButton<String>>(authButton).items!;
-      expect(
-        items.map((item) => item.value),
-        containsAll(['api_key', 'oauth']),
-      );
-      await tester.tap(authButton);
+      await openRoutes(tester, connectorId);
+      expect(find.byKey(const ValueKey('llm_route_api_key')), findsOneWidget);
+      expect(find.byKey(const ValueKey('llm_route_oauth')), findsOneWidget);
       await tester.pumpAndSettle();
       for (final label in expectedLabels) {
         expect(find.text(label), findsWidgets);
@@ -4855,21 +4732,7 @@ void main() {
 
       await selectConnector(tester, 'uncloseai');
 
-      final auth = tester.widget<DropdownButtonFormField<String>>(
-        authenticationField(),
-      );
-      expect(auth.initialValue, 'none');
-      final authButton = find.descendant(
-        of: authenticationField(),
-        matching: find.byType(DropdownButton<String>),
-      );
-      expect(
-        tester
-            .widget<DropdownButton<String>>(authButton)
-            .items!
-            .map((item) => item.value),
-        containsAll(['none', 'api_key']),
-      );
+      expectAuth('none');
       final endpoint = tester
           .widgetList<TextField>(find.byType(TextField))
           .firstWhere(
@@ -4888,18 +4751,10 @@ void main() {
         'uncloseai',
       );
       await tester.pumpAndSettle();
-      tester
-          .widget<PopupMenuButton<String>>(
-            find.byKey(const ValueKey('llm_connector_routes_uncloseai')),
-          )
-          .onSelected!('api_key');
+      await openRoutes(tester, 'uncloseai');
+      await chooseAuth(tester, 'api_key');
       await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<DropdownButtonFormField<String>>(authenticationField())
-            .initialValue,
-        'api_key',
-      );
+      expectAuth('api_key');
     },
   );
 
@@ -4943,40 +4798,10 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('ChatAdapter 暂不支持此连接器。'), findsNothing);
-      final oauthAuth = find.byWidgetPredicate(
-        (widget) =>
-            widget is DropdownButtonFormField<String> &&
-            widget.decoration.labelText == '认证方式',
-      );
-      final oauthButton = find.descendant(
-        of: oauthAuth,
-        matching: find.byType(DropdownButton<String>),
-      );
-      expect(
-        tester
-            .widget<DropdownButton<String>>(oauthButton)
-            .items!
-            .map((item) => item.value),
-        ['oauth'],
-      );
+      expectAuth('oauth');
 
       await selectConnector(tester, 'openference-api');
-      final apiAuth = find.byWidgetPredicate(
-        (widget) =>
-            widget is DropdownButtonFormField<String> &&
-            widget.decoration.labelText == '认证方式',
-      );
-      final apiButton = find.descendant(
-        of: apiAuth,
-        matching: find.byType(DropdownButton<String>),
-      );
-      expect(
-        tester
-            .widget<DropdownButton<String>>(apiButton)
-            .items!
-            .map((item) => item.value),
-        ['api_key'],
-      );
+      expectAuth('api_key');
       expect(find.text('Openference API Key'), findsOneWidget);
     },
   );
@@ -4999,19 +4824,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
+    await selectCustom(tester);
 
     await tester.enterText(find.byType(TextField).first, 'Workstation Auggie');
     await selectConnector(tester, 'auggie');
 
-    final authField = authenticationField();
-    final authDropdown = tester.widget<DropdownButton<String>>(
-      find.descendant(
-        of: authField,
-        matching: find.byType(DropdownButton<String>),
-      ),
-    );
-    expect(authDropdown.value, 'none');
-    expect(authDropdown.items!.map((item) => item.value), ['none']);
+    expectAuth('none');
     expect(find.text('Auggie API Key'), findsNothing);
     final modelField = find.byWidgetPredicate(
       (widget) =>
@@ -5051,19 +4869,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
+    await selectCustom(tester);
     await tester.enterText(find.byType(TextField).first, 'Local Codex');
 
     await selectConnector(tester, 'codex-app-server');
 
-    final authField = authenticationField();
-    final authDropdown = tester.widget<DropdownButton<String>>(
-      find.descendant(
-        of: authField,
-        matching: find.byType(DropdownButton<String>),
-      ),
-    );
-    expect(authDropdown.value, 'none');
-    expect(authDropdown.items!.map((item) => item.value), ['none']);
+    expectAuth('none');
     expect(find.textContaining('codex login'), findsWidgets);
     expect(find.textContaining('Codex CLI'), findsWidgets);
     final checkCodexButton = tester.widget<OutlinedButton>(
@@ -5119,19 +4930,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
+    await selectCustom(tester);
     await tester.enterText(find.byType(TextField).first, 'Local ZCode');
 
     await selectConnector(tester, 'zcode-cli');
 
-    final authField = authenticationField();
-    final authDropdown = tester.widget<DropdownButton<String>>(
-      find.descendant(
-        of: authField,
-        matching: find.byType(DropdownButton<String>),
-      ),
-    );
-    expect(authDropdown.value, 'none');
-    expect(authDropdown.items!.map((item) => item.value), ['none']);
+    expectAuth('none');
     expect(find.textContaining('官方 ZCode'), findsOneWidget);
     expect(find.textContaining('GLM Coding Plan'), findsOneWidget);
     expect(
@@ -5291,14 +5095,8 @@ void main() {
     expect(provider.supportsChatAdapter, isTrue);
     await selectConnector(tester, 'gitlab-duo');
 
-    final auth = authenticationField();
-    final authButton = find.descendant(
-      of: auth,
-      matching: find.byType(DropdownButton<String>),
-    );
-    final authDropdown = tester.widget<DropdownButton<String>>(authButton);
-    expect(authDropdown.value, 'pat');
-    authDropdown.onChanged!('oauth');
+    expectAuth('pat');
+    await selectConnector(tester, 'gitlab-duo', 'oauth');
     await tester.pumpAndSettle();
 
     expect(find.textContaining('GitLab 用户设置'), findsOneWidget);
@@ -5316,18 +5114,7 @@ void main() {
       ),
     );
     expect(clientSecret.obscureText, isTrue);
-    final updatedAuth = authenticationField();
-    final updatedAuthButton = find.descendant(
-      of: updatedAuth,
-      matching: find.byType(DropdownButton<String>),
-    );
-    expect(
-      tester
-          .widget<DropdownButton<String>>(updatedAuthButton)
-          .items!
-          .map((item) => item.value),
-      containsAll(['pat', 'oauth']),
-    );
+    expectAuth('oauth');
   });
 
   testWidgets('reauthorizes Qoder OAuth when the admin client secret changes', (
@@ -5436,31 +5223,15 @@ void main() {
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
 
-      await selectConnector(tester, 'qoder');
-      final authDropdown = authenticationField();
-      final authButton = find.descendant(
-        of: authDropdown,
-        matching: find.byType(DropdownButton<String>),
-      );
-      expect(
-        tester
-            .widget<DropdownButton<String>>(authButton)
-            .items!
-            .map((item) => item.value),
-        containsAll(['api_key', 'oauth', 'pat']),
-      );
-      tester.widget<DropdownButton<String>>(authButton).onChanged!('api_key');
+      await openRoutes(tester, 'qoder');
+      for (final type in ['api_key', 'oauth', 'pat']) {
+        expect(find.byKey(ValueKey('llm_route_$type')), findsOneWidget);
+      }
+      await chooseAuth(tester, 'api_key');
       await tester.pumpAndSettle();
       expect(find.text('DashScope API Key'), findsOneWidget);
       expect(find.text('准备本机 CLI'), findsNothing);
-      tester
-          .widget<DropdownButton<String>>(
-            find.descendant(
-              of: authDropdown,
-              matching: find.byType(DropdownButton<String>),
-            ),
-          )
-          .onChanged!('oauth');
+      await selectConnector(tester, 'qoder', 'oauth');
       await tester.pumpAndSettle();
       expect(find.text('准备本机 CLI'), findsNothing);
       expect(find.text('准备凭据'), findsOneWidget);
@@ -5479,14 +5250,7 @@ void main() {
       );
       expect(clientSecret.obscureText, isTrue);
 
-      tester
-          .widget<DropdownButton<String>>(
-            find.descendant(
-              of: authDropdown,
-              matching: find.byType(DropdownButton<String>),
-            ),
-          )
-          .onChanged!('pat');
+      await selectConnector(tester, 'qoder', 'pat');
       await tester.pumpAndSettle();
       expect(find.text('准备本机 CLI'), findsOneWidget);
       expect(find.text('在 Stroom 中连接'), findsOneWidget);
@@ -6195,10 +5959,7 @@ void main() {
     await _openFirstManagementDetail(tester);
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
-    await selectConnector(tester, 'ollama');
-    tester
-        .widget<DropdownButtonFormField<String>>(authenticationField())
-        .onChanged!('none');
+    await selectConnector(tester, 'ollama', 'none');
     await tester.pumpAndSettle();
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
@@ -6257,10 +6018,7 @@ void main() {
       await _openFirstManagementDetail(tester);
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
-      await selectConnector(tester, 'ollama');
-      tester
-          .widget<DropdownButtonFormField<String>>(authenticationField())
-          .onChanged!('none');
+      await selectConnector(tester, 'ollama', 'none');
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byWidgetPredicate(
@@ -6599,12 +6357,7 @@ void main() {
         provider.supportedAuthTypes,
         containsAll({'oauth', 'session_token'}),
       );
-      await selectConnector(tester, provider.id);
-      final authDropdown = find.descendant(
-        of: authenticationField(),
-        matching: find.byType(DropdownButton<String>),
-      );
-      tester.widget<DropdownButton<String>>(authDropdown).onChanged!('oauth');
+      await selectConnector(tester, 'devin', 'oauth');
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byType(TextField).at(0),
@@ -6773,8 +6526,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
-    await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('llm_connector_picker_search')),
       'kimi-coding',
@@ -6865,27 +6616,12 @@ void main() {
     final provider = gateway.providerCatalog.findProvider('kilocode')!;
     expect(provider.supportedAuthTypes, {'oauth', 'api_key', 'none'});
     await selectConnector(tester, provider.id);
-    final authDropdown = find.byWidgetPredicate(
-      (widget) =>
-          widget is DropdownButtonFormField<String> &&
-          widget.decoration.labelText == '认证方式',
-    );
-    final authButton = find.descendant(
-      of: authDropdown,
-      matching: find.byType(DropdownButton<String>),
-    );
-    expect(
-      tester
-          .widget<DropdownButton<String>>(authButton)
-          .items!
-          .map((item) => item.value),
-      containsAll({'oauth', 'api_key', 'none'}),
-    );
     expect(find.textContaining('多个独立连接'), findsOneWidget);
-
-    tester.widget<DropdownButtonFormField<String>>(authDropdown).onChanged!(
-      'none',
-    );
+    await openRoutes(tester, 'kilocode');
+    for (final type in ['api_key', 'oauth', 'none']) {
+      expect(find.byKey(ValueKey('llm_route_$type')), findsOneWidget);
+    }
+    await chooseAuth(tester, 'none');
     await tester.pumpAndSettle();
     final modelField = tester.widget<TextField>(
       find.byWidgetPredicate(
@@ -6977,10 +6713,7 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
     final provider = gateway.providerCatalog.findProvider('kilocode')!;
-    await selectConnector(tester, provider.id);
-    tester
-        .widget<DropdownButtonFormField<String>>(authenticationField())
-        .onChanged!('oauth');
+    await selectConnector(tester, provider.id, 'oauth');
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byWidgetPredicate(
@@ -7111,10 +6844,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
-    await selectConnector(tester, 'kilocode');
-    tester
-        .widget<DropdownButtonFormField<String>>(authenticationField())
-        .onChanged!('oauth');
+    await selectConnector(tester, 'kilocode', 'oauth');
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), 'Kilo account');
     await tester.tap(find.text('保存').last);
@@ -7324,10 +7054,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
-    await selectConnector(tester, 'kilocode');
-    tester
-        .widget<DropdownButtonFormField<String>>(authenticationField())
-        .onChanged!('oauth');
+    await selectConnector(tester, 'kilocode', 'oauth');
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), 'Linux Kilo');
     await tester.tap(find.text('保存'));
@@ -7578,13 +7305,7 @@ void main() {
         expect(connector.displayName, isNotEmpty);
         expect(connector.supportedAuthTypes, contains('oauth'));
       }
-      await selectConnector(tester, connectorId);
-      if (authenticationField().evaluate().isNotEmpty) {
-        tester
-            .widget<DropdownButtonFormField<String>>(authenticationField())
-            .onChanged!('oauth');
-        await tester.pumpAndSettle();
-      }
+      await selectConnector(tester, connectorId, 'oauth');
       expect(find.text('ChatAdapter 暂不支持此连接器。'), findsNothing);
       await tester.enterText(
         find.byType(TextField).at(0),
@@ -7720,14 +7441,7 @@ void main() {
         .findProvider('claude')!;
     expect(claudeProvider.supportedAuthTypes, contains('setup_token'));
     await selectConnector(tester, claudeProvider.id);
-    final authDropdown = authenticationField();
-    await tester.ensureVisible(authDropdown);
-    final authButton = find.descendant(
-      of: authDropdown,
-      matching: find.byType(DropdownButton<String>),
-    );
-    final authWidget = tester.widget<DropdownButton<String>>(authButton);
-    expect(authWidget.items!.map((item) => item.value), ['api_key']);
+    expectAuth('api_key');
     expect(await service.listAccounts(), isEmpty);
   });
 
@@ -7768,7 +7482,7 @@ void main() {
     expect(find.text('Prepare'), findsNothing);
     expect(find.text('Enter and save'), findsNothing);
     expect(find.text('Verify models'), findsNothing);
-    await tester.tap(authenticationField());
+    await openRoutes(tester, 'aistudio');
     await tester.pumpAndSettle();
     expect(find.text('API Key').last, findsOneWidget);
     expect(find.text('订阅 OAuth').last, findsOneWidget);
@@ -8248,7 +7962,7 @@ void main() {
       await _openFirstManagementDetail(tester);
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
-      await tester.tap(authenticationField());
+      await openRoutes(tester, 'gemini');
       await tester.pumpAndSettle();
       await tester.tap(find.text('订阅 OAuth').last);
       await tester.pumpAndSettle();
@@ -8530,9 +8244,7 @@ void main() {
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
     await selectConnector(tester, 'bedrock');
-    final authDropdown = authenticationField();
-    await tester.ensureVisible(authDropdown);
-    await tester.tap(authDropdown);
+    await openRoutes(tester, 'bedrock');
     await tester.pumpAndSettle();
 
     expect(
@@ -8598,14 +8310,13 @@ void main() {
 
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
+      await selectCustom(tester);
       await tester.enterText(
         find.byType(TextField).at(0),
         'Production Bedrock',
       );
       await selectConnector(tester, 'bedrock');
-      final authDropdown = authenticationField();
-      await tester.ensureVisible(authDropdown);
-      await tester.tap(authDropdown);
+      await openRoutes(tester, 'bedrock');
       await tester.pumpAndSettle();
       await tester.tap(find.text('AWS 默认凭据链').last);
       await tester.pumpAndSettle();
@@ -8639,6 +8350,7 @@ void main() {
 
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
+      await selectCustom(tester);
       await tester.enterText(find.byType(TextField).at(0), 'Vertex production');
       await selectConnector(tester, 'vertex');
       await tester.enterText(find.byType(TextField).at(2), 'europe-west4');
@@ -8688,6 +8400,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
+      await selectCustom(tester);
       await tester.enterText(find.byType(TextField).at(0), 'Vertex partners');
       await selectConnector(tester, 'vertex-partner');
       await tester.enterText(find.byType(TextField).at(2), 'us-central1');
@@ -8721,11 +8434,10 @@ void main() {
 
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
+    await selectCustom(tester);
     await tester.enterText(find.byType(TextField).at(0), 'Vertex OAuth policy');
     await selectConnector(tester, 'vertex');
-    final authDropdown = authenticationField();
-    await tester.ensureVisible(authDropdown);
-    await tester.tap(authDropdown);
+    await openRoutes(tester, 'vertex');
     await tester.pumpAndSettle();
     expect(find.text('Google OAuth Access Token'), findsNothing);
     expect(
@@ -8794,9 +8506,7 @@ void main() {
       'legacy-vertex-oauth-token',
     );
 
-    final authDropdown = authenticationField();
-    await tester.ensureVisible(authDropdown);
-    await tester.tap(authDropdown);
+    await openRoutes(tester, 'vertex');
     await tester.pumpAndSettle();
     await tester.tap(find.text('API Key').last);
     await tester.pumpAndSettle();
@@ -8893,20 +8603,15 @@ void main() {
 
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
+    await selectCustom(tester);
     await tester.enterText(find.byType(TextField).at(0), 'Local endpoint');
     await tester.enterText(
       find.byType(TextField).at(1),
       'https://example.test/v1',
     );
     await tester.enterText(find.byType(TextField).at(3), 'local-model,vision');
-    final authDropdown = find.byWidgetPredicate(
-      (widget) =>
-          widget is DropdownButtonFormField<String> &&
-          widget.decoration.labelText == '认证方式',
-    );
-    await tester.ensureVisible(authDropdown);
-    await tester.tap(authDropdown);
     await tester.pumpAndSettle();
+    await openRoutes(tester, 'openai-compatibility');
     await tester.tap(find.text('无认证').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('保存'));

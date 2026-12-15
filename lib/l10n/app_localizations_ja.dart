@@ -12060,6 +12060,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get llmAccountUiCurrentModel => '現行モデル群';
 
   @override
+  String get llmChangeProvider => 'Change';
+
+  @override
   String get llmAccountUiCustomOpenAI => 'カスタム OpenAI 互換エンドポイント';
 
   @override

@@ -11728,6 +11728,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llmAccountUiCurrentModel => '当前模型组';
 
   @override
+  String get llmChangeProvider => '更换';
+
+  @override
   String get llmAccountUiCustomOpenAI => '自定义 OpenAI 兼容端点';
 
   @override

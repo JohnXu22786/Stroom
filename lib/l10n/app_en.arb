@@ -7444,6 +7444,7 @@
   "@llmAccountUiCurrentModel": {
     "description": "Account management UI copy."
   },
+  "llmChangeProvider": "Change",
   "llmAccountUiCustomOpenAI": "Custom OpenAI compatible endpoint",
   "@llmAccountUiCustomOpenAI": {
     "description": "Account management UI copy."
