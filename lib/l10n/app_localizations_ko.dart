@@ -12093,6 +12093,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get llmAccountUiFailedTo => '모델 디렉터리를 읽지 못했습니다. 계정 인증 및 연결 설정을 확인하세요.';
 
   @override
+  String get llmAccountSaved => '계정이 저장되었습니다';
+
+  @override
+  String get llmAccountOptions => '이름, 모델 및 연결 설정';
+
+  @override
+  String get llmAccountCatalogRefreshed => '모델 목록이 새로 고쳐졌습니다';
+
+  @override
+  String get llmAccountSyncFailed => '계정이 저장되었지만 동기화에 실패했습니다. 설정을 확인하세요.';
+
+  @override
   String get llmAccountUiFailedToSave =>
       '계정을 저장하지 못했습니다. 연결 설정을 확인한 후 다시 시도해 주세요.';
 

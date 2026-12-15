@@ -7496,6 +7496,10 @@
   "@llmAccountUiFailedTo": {
     "description": "Account management UI copy."
   },
+  "llmAccountSaved": "تم حفظ الحساب",
+  "llmAccountOptions": "الاسم والنماذج وإعدادات الاتصال",
+  "llmAccountCatalogRefreshed": "تم تحديث دليل النماذج",
+  "llmAccountSyncFailed": "تم حفظ الحساب ولكن تعذرت المزامنة. تحقق من الإعدادات.",
   "llmAccountUiFailedToSave": "فشل حفظ الحساب، يرجى التحقق من إعدادات الاتصال والمحاولة مرة أخرى.",
   "@llmAccountUiFailedToSave": {
     "description": "Account management UI copy."

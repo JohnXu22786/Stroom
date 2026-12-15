@@ -7496,6 +7496,10 @@
   "@llmAccountUiFailedTo": {
     "description": "Account management UI copy."
   },
+  "llmAccountSaved": "Cuenta guardada",
+  "llmAccountOptions": "Nombre, modelos y configuración de conexión",
+  "llmAccountCatalogRefreshed": "Catálogo de modelos actualizado",
+  "llmAccountSyncFailed": "Cuenta guardada, pero la sincronización ha fallado. Revisa la configuración.",
   "llmAccountUiFailedToSave": "No se pudo guardar la cuenta. Verifique la configuración de conexión e inténtelo nuevamente.",
   "@llmAccountUiFailedToSave": {
     "description": "Account management UI copy."

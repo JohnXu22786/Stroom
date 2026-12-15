@@ -17,7 +17,7 @@ Counts below come from tracked Dart files at the documentation baseline (`84f78a
 
 The production census found **27** `PopupMenuButton`, **1** `showMenu`, **33** legacy `DropdownButton` / `DropdownButtonFormField`, and **2** `OverlayEntry` owners. There are no production call sites for `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, or `RawAutocomplete`. The [UI guidelines](ui-guidelines.md) explain component selection, shared styling, and review expectations.
 
-After this baseline, the [LLM account editor](../lib/pages/llm_account_management_page.dart) removed its provider preset and authentication `DropdownButtonFormField` controls. The searchable provider picker now handles both choices. Its existing `PopupMenuButton` shows a check beside the selected sign-in method.
+After this baseline, the [LLM account editor](../lib/pages/llm_account_management_page.dart) removed its provider preset, authentication and connection status `DropdownButtonFormField` controls. The searchable provider picker now handles both provider and authentication choices. Connection status is read-only, with pausing available from account details. Its existing `PopupMenuButton` shows a check beside the selected sign-in method.
 
 ## Shared menu styling
 

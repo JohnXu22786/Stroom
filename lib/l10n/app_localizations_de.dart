@@ -12607,6 +12607,19 @@ class AppLocalizationsDe extends AppLocalizations {
       'Das Modellverzeichnis konnte nicht gelesen werden. Bitte überprüfen Sie die Kontoauthentifizierung und Verbindungseinstellungen.';
 
   @override
+  String get llmAccountSaved => 'Konto gespeichert';
+
+  @override
+  String get llmAccountOptions => 'Name, Modelle und Verbindungseinstellungen';
+
+  @override
+  String get llmAccountCatalogRefreshed => 'Modellkatalog aktualisiert';
+
+  @override
+  String get llmAccountSyncFailed =>
+      'Konto gespeichert, aber die Synchronisierung ist fehlgeschlagen. Prüfe die Einstellungen.';
+
+  @override
   String get llmAccountUiFailedToSave =>
       'Das Konto konnte nicht gespeichert werden. Bitte überprüfen Sie die Verbindungseinstellungen und versuchen Sie es erneut.';
 

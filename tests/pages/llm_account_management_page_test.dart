@@ -36,6 +36,24 @@ void main() {
   final search = find.byKey(const ValueKey('llm_connector_picker_search'));
   final change = find.byKey(const ValueKey('llm_connector_picker_open'));
 
+  Finder saveAction() {
+    final submit = find.byKey(const ValueKey('llm_account_submit'));
+    return submit.evaluate().isEmpty ? find.text('保存') : submit;
+  }
+
+  Future<void> expandDetails(WidgetTester tester) async {
+    final details = find.byKey(const ValueKey('llm_account_details'));
+    if (find.descendant(of: details, matching: find.byIcon(Icons.expand_more))
+        .evaluate().isEmpty) {
+      return;
+    }
+    await tester.ensureVisible(details);
+    await tester.tap(details);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(change);
+    await tester.pumpAndSettle();
+  }
+
   Future<void> searchPicker(WidgetTester tester, String query) async {
     if (search.evaluate().isEmpty) {
       await tester.ensureVisible(change);
@@ -64,6 +82,7 @@ void main() {
     await tester.tap(item);
     await tester.pumpAndSettle();
     expectAuth(type);
+    await expandDetails(tester);
   }
 
   Future<void> selectConnector(
@@ -91,6 +110,7 @@ void main() {
     } else if (auth != null) {
       expectAuth(auth);
     }
+    await expandDetails(tester);
   }
 
   Future<void> selectCustom(WidgetTester tester) =>
@@ -106,6 +126,7 @@ void main() {
     await tester.ensureVisible(row);
     await tester.tap(row);
     await tester.pumpAndSettle();
+    await expandDetails(tester);
   }
 
   Future<void> showDevinExternalGuide(
@@ -127,7 +148,7 @@ void main() {
     await selectConnector(tester, 'devin', 'oauth');
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Devin OAuth account');
-    await tester.tap(find.text('保存'));
+    await tester.tap(saveAction());
     await tester.pumpAndSettle();
     await tester.tap(find.text('System browser'));
     await tester.tap(find.text('Continue'));
@@ -216,6 +237,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('llm_service_preset_groq')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
+    await expandDetails(tester);
     await tester.enterText(find.byType(TextField).first, 'Personal');
     await tester.tap(change);
     await tester.pump();
@@ -484,6 +506,7 @@ void main() {
     await tester.tap(desktopCodexChoice);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
+    await expandDetails(tester);
     expect(
       find.byKey(const ValueKey('local_cli_guide_step_1')),
       findsOneWidget,
@@ -591,14 +614,16 @@ void main() {
     }
 
     await searchConnector('deepseek', 'deepseek');
-    expect(find.text('DeepSeek API'), findsNWidgets(2));
+    expect(find.text('DeepSeek API'), findsOneWidget);
+    expect(find.textContaining('账号名称 · DeepSeek API'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('llm_connector_picker_search')),
       findsNothing,
     );
 
     await searchConnector('kimi', 'moonshot');
-    expect(find.text('Moonshot AI (Kimi API)'), findsNWidgets(2));
+    expect(find.text('Moonshot AI (Kimi API)'), findsOneWidget);
+    expect(find.textContaining('账号名称 · Moonshot AI (Kimi API)'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pumpAndSettle();
@@ -985,8 +1010,8 @@ void main() {
       ),
       'test-api-key',
     );
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     final savedPresetAccount = (await service.listAccounts()).single;
     final savedPresetModel = savedPresetAccount.models.firstWhere(
@@ -1410,8 +1435,8 @@ void main() {
     await _openManagementDetail(tester, 'Generated protocol account');
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final persisted = await service.getAccount('generated-protocol-account');
@@ -1451,8 +1476,8 @@ void main() {
       find.byKey(const ValueKey('llm_service_preset_agentrouter')),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     expect(
       (await service.getAccount('generated-protocol-account'))!.models
@@ -1497,8 +1522,8 @@ void main() {
       find.byKey(const ValueKey('llm_service_preset_agentrouter')),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     expect(
       (await service.getAccount('generated-protocol-account'))!.models
@@ -1575,8 +1600,8 @@ void main() {
       find.byKey(const ValueKey('llm_service_preset_agentrouter')),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     final persisted = await service.getAccount(
       'edited-generated-protocol-account',
@@ -1593,8 +1618,8 @@ void main() {
     await _openManagementDetail(tester, 'Edited generated protocol account');
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     expect(
       (await service.getAccount('edited-generated-protocol-account'))!.models
@@ -1769,8 +1794,8 @@ void main() {
         (widget) => widget is TextField && widget.minLines == 3,
       );
       await tester.enterText(modelField, 'claude-opus-5');
-      await tester.ensureVisible(find.text('保存').last);
-      await tester.tap(find.text('保存').last);
+      await tester.ensureVisible(saveAction().last);
+      await tester.tap(saveAction().last);
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.arrow_back).last);
       await tester.pumpAndSettle();
@@ -1863,8 +1888,8 @@ void main() {
       find.byKey(const ValueKey('llm_service_preset_agentrouter')),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     final regenerated = await service.getAccount(
       'explicit-agentrouter-account',
@@ -2142,8 +2167,8 @@ void main() {
     await tester.enterText(modelField, '');
     await tester.pumpAndSettle();
     await tester.enterText(modelField, 'gpt-5.6-sol');
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     final reentered = await service.getAccount(
       'deleted-generated-fallback-account',
@@ -2239,8 +2264,8 @@ void main() {
         .text;
     await tester.enterText(modelField, '$regeneratedModelLines\nmanual-model');
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     final regenerated = await service.getAccount(
       'regenerated-fallback-account',
@@ -2308,8 +2333,8 @@ void main() {
       (widget) => widget is TextField && widget.minLines == 3,
     );
     await tester.enterText(modelField, 'gpt-5.6-sol');
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     final persisted = await service.getAccount(
       'removed-generated-override-account',
@@ -2363,8 +2388,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(modelField, generatedLines);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     final afterDraftOverride = await service.getAccount(
       'removed-generated-override-account',
@@ -2455,8 +2480,8 @@ void main() {
       find.byKey(const ValueKey('llm_service_preset_agentrouter')),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.arrow_back).last);
     await tester.pumpAndSettle();
@@ -2526,8 +2551,8 @@ void main() {
     await openRoutes(tester, 'openai-compatibility');
     await chooseAuth(tester, 'none');
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     final saved = (await service.listAccounts()).single;
     expect(saved.authType, 'none');
@@ -2871,6 +2896,58 @@ void main() {
     }
   });
 
+  testWidgets('long German status wraps when editing on a narrow phone', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 720);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'responsive-account',
+        connectorType: 'openai-compatibility',
+        authType: 'none',
+        displayName: 'Responsive account',
+        status: LlmAccountStatus.needsAttention,
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('de'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        theme: ThemeData.dark(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.8)),
+          child: child!,
+        ),
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Responsive account');
+    final edit = find.text('Kontoeinstellungen bearbeiten');
+    await tester.ensureVisible(edit);
+    await tester.tap(edit);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    final status = find.descendant(
+      of: find.byType(Dialog),
+      matching: find.text('Erneute Authentifizierung erforderlich'),
+    );
+    await tester.ensureVisible(status);
+    await tester.pump();
+    expect(tester.getSize(status).width, lessThanOrEqualTo(280));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('account detail navigation fits narrow and wide viewports', (
     tester,
   ) async {
@@ -3003,8 +3080,8 @@ void main() {
         ),
         findsOneWidget,
       );
-      await tester.ensureVisible(find.text('保存').last);
-      await tester.tap(find.text('保存').last);
+      await tester.ensureVisible(saveAction().last);
+      await tester.tap(saveAction().last);
       await tester.pumpAndSettle();
 
       final saved = (await service.listAccounts()).single;
@@ -3068,8 +3145,8 @@ void main() {
     await enterField('Azure deployment ID', 'gpt-4o-production');
     await enterField('Azure API version', '2024-12-01-preview');
     await enterField('Azure API Key', 'synthetic-azure-secret');
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final saved = (await service.listAccounts()).single;
@@ -3123,8 +3200,8 @@ void main() {
 
     expect(tester.widget<TextField>(credential).controller!.text, isEmpty);
     await tester.enterText(credential, 'anthropic-secret');
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final saved = (await service.listAccounts()).single;
@@ -3186,8 +3263,8 @@ void main() {
       ),
       'synthetic-gemini-key',
     );
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final saved = (await service.listAccounts()).single;
@@ -3249,6 +3326,156 @@ void main() {
     },
   );
 
+  testWidgets('a second preset account gets a unique name and saves once', (
+    tester,
+  ) async {
+    final credentials = _MemoryCredentialStore();
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: credentials,
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'first',
+        connectorType: 'openai-compatibility',
+        authType: 'none',
+        displayName: 'Groq',
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await searchPicker(tester, 'groq');
+    await tester.tap(find.byKey(const ValueKey('llm_service_preset_groq')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'second-key');
+    credentials.pendingWrite = Completer<void>();
+    await tester.tap(saveAction());
+    await tester.pump();
+    expect(tester.widget<FilledButton>(saveAction()).onPressed, isNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(tester.widget<TextButton>(find.widgetWithText(TextButton, '取消'))
+        .onPressed, isNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    await tester.tapAt(tester.getCenter(saveAction()));
+    credentials.pendingWrite!.complete();
+    await tester.pumpAndSettle();
+    expect((await service.listAccounts()).map((a) => a.displayName),
+        unorderedEquals(['Groq', 'Groq 2']));
+    expect(credentials.values, hasLength(1));
+    await tester.tap(find.text('管理模型目录'));
+    await tester.pumpAndSettle();
+    expect(find.text('Groq 2'), findsWidgets);
+    expect(find.text('刷新目录'), findsOneWidget);
+  });
+
+  testWidgets('custom setup requires a URL and persists the chosen protocol', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await openRoutes(tester, 'openai-compatibility');
+    await tester.tap(find.byKey(const ValueKey('llm_route_none')));
+    await tester.pumpAndSettle();
+    await tester.tap(saveAction());
+    await tester.pumpAndSettle();
+    expect(await service.listAccounts(), isEmpty);
+    expect(tester.widget<EditableText>(find.byType(EditableText))
+        .focusNode.hasFocus, isTrue);
+    expect(tester.widget<TextField>(find.byType(TextField)).decoration!.errorText,
+        isNotEmpty);
+    for (final invalid in ['example.test/v1', 'ftp://example.test/v1', 'https:///v1']) {
+      await tester.enterText(find.byType(TextField), invalid);
+      await tester.tap(saveAction());
+      await tester.pumpAndSettle();
+      expect(await service.listAccounts(), isEmpty);
+      expect(tester.widget<TextField>(find.byType(TextField)).decoration!.errorText,
+          isNotEmpty);
+    }
+    await tester.enterText(find.byType(TextField), 'https://example.test/v1');
+    final protocol = find.byType(DropdownButtonFormField<String>);
+    await tester.ensureVisible(protocol);
+    await tester.tap(protocol);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OpenAI Responses').last);
+    await tester.pumpAndSettle();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.ensureVisible(protocol);
+    await tester.pump();
+    expect(find.text('OpenAI Responses'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(saveAction());
+    await tester.pumpAndSettle();
+    final saved = (await service.listAccounts()).single;
+    expect(saved.endpointConfig['apiProtocol'], 'openai.responses');
+    expect(saved.endpointConfig['baseUrl'], 'https://example.test/v1');
+  });
+
+  testWidgets('compact preset retains key across failed save and retry', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final preferences = _MemoryPreferences();
+    final service = LlmAccountConnectorService(
+      preferences: preferences,
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: LlmAccountManagementPage(
+          gateway: _testGateway(service),
+          onConfigurationChanged: () async => throw StateError('sync failed'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await searchPicker(tester, 'groq');
+    await tester.tap(find.byKey(const ValueKey('llm_service_preset_groq')));
+    await tester.pumpAndSettle();
+    final key = find.byType(TextField);
+    expect(key, findsOneWidget);
+    await tester.enterText(key, 'draft-key');
+    preferences.failNextSet = true;
+    await tester.tap(saveAction());
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(key).controller!.text, 'draft-key');
+    expect(await service.listAccounts(), isEmpty);
+    await tester.tap(saveAction());
+    await tester.pumpAndSettle();
+    expect((await service.listAccounts()).single.displayName, 'Groq');
+    expect(find.text('账号已保存，但同步失败。请检查设置。'), findsOneWidget);
+    expect(find.text('Groq'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('generated name follows preset and custom clears old host', (
     tester,
   ) async {
@@ -3270,6 +3497,14 @@ void main() {
         .controller!.text;
     await choose('groq');
     expect(name(), 'Groq');
+    await tester.enterText(find.byType(TextField).first, '');
+    await tester.tap(find.byKey(const ValueKey('llm_account_details')));
+    await tester.pumpAndSettle();
+    await tester.tap(saveAction());
+    await tester.pumpAndSettle();
+    expect(find.text('请输入账号名称。'), findsOneWidget);
+    expect(tester.widget<EditableText>(find.byType(EditableText).first)
+        .focusNode.hasFocus, isTrue);
     await choose('fireworks');
     expect(name(), contains('Fireworks'));
     final endpoint = tester
@@ -3317,8 +3552,8 @@ void main() {
 
     expect(tester.widget<TextField>(credential).controller!.text, isEmpty);
     await tester.enterText(credential, 'fireworks-secret');
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final saved = (await service.listAccounts()).single;
@@ -3385,8 +3620,8 @@ void main() {
     clipboardRead.complete({'text': 'stale-qoder-paste'});
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(credential).controller!.text, 'pt-new-qoder-pat');
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final saved = (await service.listAccounts()).single;
@@ -3668,7 +3903,7 @@ void main() {
       find.byWidgetPredicate(
         (widget) =>
             widget is DropdownButtonFormField<String> &&
-            widget.decoration.labelText == '默认 API 协议',
+            widget.key == const ValueKey('llm_account_protocol'),
       ),
     );
     expect(defaultProtocol.initialValue, 'anthropic.messages');
@@ -3683,8 +3918,8 @@ void main() {
     modelProtocol.onChanged!('openai.responses');
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final saved = (await service.listAccounts()).single;
@@ -3737,8 +3972,8 @@ void main() {
         ),
         'gigachat-test-key',
       );
-      await tester.ensureVisible(find.text('保存').last);
-      await tester.tap(find.text('保存').last);
+      await tester.ensureVisible(saveAction().last);
+      await tester.tap(saveAction().last);
       await tester.pumpAndSettle();
 
       final saved = (await service.listAccounts()).single;
@@ -3812,8 +4047,8 @@ void main() {
         .text;
     expect(models, 'MiniMaxAI/MiniMax-M2.7\nmoonshotai/Kimi-K2.6');
 
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final saved = (await service.listAccounts()).single;
@@ -3890,8 +4125,8 @@ void main() {
         ),
         'new-cheaperinference-key',
       );
-      await tester.ensureVisible(find.text('保存').last);
-      await tester.tap(find.text('保存').last);
+      await tester.ensureVisible(saveAction().last);
+      await tester.tap(saveAction().last);
       await tester.pumpAndSettle();
 
       final saved = (await service.listAccounts()).single;
@@ -3920,8 +4155,8 @@ void main() {
         ),
         'new-bazaarlink-key',
       );
-      await tester.ensureVisible(find.text('保存').last);
-      await tester.tap(find.text('保存').last);
+      await tester.ensureVisible(saveAction().last);
+      await tester.tap(saveAction().last);
       await tester.pumpAndSettle();
 
       final switchedAway = (await service.listAccounts()).single;
@@ -3991,14 +4226,18 @@ void main() {
       await selectPreset(tester, '');
       await tester.pumpAndSettle();
       await tester.enterText(
+        find.byType(TextField).at(1),
+        'https://example.test/v1',
+      );
+      await tester.enterText(
         find.byWidgetPredicate(
           (widget) =>
               widget is TextField && widget.decoration?.labelText == '凭据',
         ),
         'custom-endpoint-key',
       );
-      await tester.ensureVisible(find.text('保存').last);
-      await tester.tap(find.text('保存').last);
+      await tester.ensureVisible(saveAction().last);
+      await tester.tap(saveAction().last);
       await tester.pumpAndSettle();
 
       final saved = (await service.listAccounts()).single;
@@ -4093,8 +4332,8 @@ void main() {
           .where((line) => line.startsWith('user-owned-model')),
       hasLength(1),
     );
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     expect(find.text('请输入凭据。'), findsOneWidget);
@@ -4113,7 +4352,7 @@ void main() {
       ),
       'new-bytez-key',
     );
-    await tester.tap(find.text('保存').last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final saved = (await service.listAccounts()).single;
@@ -4209,8 +4448,8 @@ void main() {
     expect(modelsField.controller!.text, contains('agnes-2.0-flash'));
     expect(modelsField.controller!.text, contains('custom-model'));
     expect(modelsField.controller!.text, isNot(contains('ernie-5.1')));
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     expect(find.text('请输入凭据。'), findsOneWidget);
@@ -4221,7 +4460,7 @@ void main() {
       ),
       'new-agnes-key',
     );
-    await tester.tap(find.text('保存').last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final saved = (await service.listAccounts()).single;
@@ -4332,8 +4571,8 @@ void main() {
       modelsField.controller!.text,
       isNot(contains('deepseek-ai/DeepSeek-V4-Flash')),
     );
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     expect(find.text('请输入凭据。'), findsOneWidget);
@@ -4347,7 +4586,7 @@ void main() {
       ),
       'new-daoxe-key',
     );
-    await tester.tap(find.text('保存').last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final saved = (await service.listAccounts()).single;
@@ -4455,8 +4694,8 @@ void main() {
       modelsField.controller!.text,
       isNot(contains('accounts/fireworks/models/deepseek-v4-flash')),
     );
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     expect(find.text('请输入凭据。'), findsOneWidget);
@@ -4470,7 +4709,7 @@ void main() {
       ),
       'new-heroku-key',
     );
-    await tester.tap(find.text('保存').last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final saved = (await service.listAccounts()).single;
@@ -4597,8 +4836,8 @@ void main() {
         modelsField.controller!.text,
         contains('step-5-preview,reasoning,vision,toolCalling'),
       );
-      await tester.ensureVisible(find.text('保存').last);
-      await tester.tap(find.text('保存').last);
+      await tester.ensureVisible(saveAction().last);
+      await tester.tap(saveAction().last);
       await tester.pumpAndSettle();
 
       expect(find.text('请输入凭据。'), findsOneWidget);
@@ -4613,7 +4852,7 @@ void main() {
         ),
         'new-international-key',
       );
-      await tester.tap(find.text('保存').last);
+      await tester.tap(saveAction().last);
       await tester.pumpAndSettle();
 
       final saved = (await service.listAccounts()).single;
@@ -4840,8 +5079,8 @@ void main() {
       contains('sonnet4.6'),
     );
 
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final saved = (await service.listAccounts()).single;
@@ -4896,8 +5135,8 @@ void main() {
       ),
       findsNothing,
     );
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final saved = (await service.listAccounts()).single;
@@ -4960,8 +5199,8 @@ void main() {
       findsNothing,
     );
 
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final saved = (await service.listAccounts()).single;
@@ -5021,8 +5260,8 @@ void main() {
         tester.widget<TextField>(modelField).controller!.text,
         contains('custom-live-model'),
       );
-      await tester.ensureVisible(find.text('保存').last);
-      await tester.tap(find.text('保存').last);
+      await tester.ensureVisible(saveAction().last);
+      await tester.tap(saveAction().last);
       await tester.pumpAndSettle();
 
       final saved = (await service.listAccounts()).single;
@@ -5066,8 +5305,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await selectConnector(tester, 'auggie');
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final saved = (await service.listAccounts()).single;
@@ -5173,8 +5412,8 @@ void main() {
     );
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     await tester.pumpAndSettle();
@@ -5306,7 +5545,7 @@ void main() {
       final defaultProtocol = find.byWidgetPredicate(
         (widget) =>
             widget is DropdownButtonFormField<String> &&
-            widget.decoration.labelText == '默认 API 协议',
+            widget.key == const ValueKey('llm_account_protocol'),
       );
       expect(defaultProtocol, findsOneWidget);
       final protocolsField = tester.widget<DropdownButtonFormField<String>>(
@@ -5351,7 +5590,7 @@ void main() {
       await tester.tap(find.text('OpenAI Responses').last);
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('保存'));
+      await tester.tap(saveAction());
       await tester.pumpAndSettle();
 
       final saved = (await service.listAccounts()).single;
@@ -5421,8 +5660,8 @@ void main() {
       '',
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     final saved = await service.getAccount('inherited-model-protocol');
     expect(saved!.models.single.config['apiProtocolOverride'], isNull);
@@ -5560,8 +5799,8 @@ void main() {
       (widget) => widget is TextField && widget.minLines == 3,
     );
     await tester.enterText(modelField, 'gpt-5.4');
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     final saved = await service.getAccount('explicit-cheaperinherit-account');
     expect(
@@ -5634,8 +5873,8 @@ void main() {
         )
         .onPressed!();
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     final saved = await service.getAccount('discovered-preset-default-account');
     expect(
@@ -5661,8 +5900,8 @@ void main() {
     final modelText = tester.widget<TextField>(modelField).controller!.text;
     expect(modelText, contains('gpt-5.4'));
     expect(modelText, contains('apiProtocolOverride=openai.responses'));
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     expect(
       (await service.getAccount('discovered-preset-default-account'))!.models
@@ -5770,7 +6009,7 @@ void main() {
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
     await tester.runAsync(() async {
-      await tester.tap(find.text('保存'));
+      await tester.tap(saveAction());
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.pumpAndSettle();
@@ -5787,7 +6026,7 @@ void main() {
     await tester.ensureVisible(find.text('重新登录官方 Devin CLI'));
     await tester.tap(find.text('重新登录官方 Devin CLI'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('保存'));
+    await tester.tap(saveAction());
     await tester.pumpAndSettle();
 
     expect(localCli.loginAccounts, hasLength(1));
@@ -5834,7 +6073,7 @@ void main() {
 
     preferences.failNextSet = true;
     await tester.runAsync(() async {
-      await tester.tap(find.text('保存'));
+      await tester.tap(saveAction());
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.pumpAndSettle();
@@ -5907,7 +6146,7 @@ void main() {
     await tester.tap(find.text('重新信任当前 CLI 可执行文件并更新 SHA-256'));
     await tester.pumpAndSettle();
     await tester.runAsync(() async {
-      await tester.tap(find.text('保存'));
+      await tester.tap(saveAction());
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.pumpAndSettle();
@@ -5961,7 +6200,7 @@ void main() {
     await tester.pumpAndSettle();
     await selectConnector(tester, 'ollama', 'none');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('保存'));
+    await tester.tap(saveAction());
     await tester.pumpAndSettle();
 
     expect(localCli.logoutAccounts, hasLength(1));
@@ -6027,7 +6266,7 @@ void main() {
         ),
         '',
       );
-      await tester.tap(find.text('保存'));
+      await tester.tap(saveAction());
       await tester.pumpAndSettle();
 
       expect(localCli.logoutAccounts, hasLength(1));
@@ -6092,21 +6331,16 @@ void main() {
     await tester.ensureVisible(find.text('我已从 Devin 官方渠道安装并信任此可执行文件'));
     await tester.tap(find.text('我已从 Devin 官方渠道安装并信任此可执行文件'));
     await tester.pumpAndSettle();
-    tester
-        .widget<DropdownButtonFormField<AiGatewayAccountStatus>>(
-          find.byType(DropdownButtonFormField<AiGatewayAccountStatus>),
-        )
-        .onChanged!(AiGatewayAccountStatus.paused);
-    await tester.pumpAndSettle();
+    expect(find.byType(DropdownButtonFormField<AiGatewayAccountStatus>), findsNothing);
     await tester.runAsync(() async {
-      await tester.tap(find.text('保存'));
+      await tester.tap(saveAction());
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.pumpAndSettle();
 
     final account = (await service.listAccounts()).single;
     expect(localCli.loginAccounts.single.id, account.id);
-    expect(account.status, LlmAccountStatus.paused);
+    expect(account.status, LlmAccountStatus.ready);
     expect(
       account.endpointConfig[DevinCliAcpLaunch.executablePathKey],
       executable.resolveSymbolicLinksSync(),
@@ -6170,7 +6404,7 @@ void main() {
 
     preferences.failNextSet = true;
     await tester.runAsync(() async {
-      await tester.tap(find.text('保存'));
+      await tester.tap(saveAction());
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.pumpAndSettle();
@@ -6239,7 +6473,7 @@ void main() {
     await tester.tap(find.text('我已从 Devin 官方渠道安装并信任此可执行文件'));
     await tester.pumpAndSettle();
     await tester.runAsync(() async {
-      await tester.tap(find.text('保存'));
+      await tester.tap(saveAction());
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.pumpAndSettle();
@@ -6363,7 +6597,7 @@ void main() {
         find.byType(TextField).at(0),
         'Devin OAuth account',
       );
-      await tester.tap(find.text('保存'));
+      await tester.tap(saveAction());
       await tester.pumpAndSettle();
       expect(find.text('Choose sign-in browser'), findsOneWidget);
       await tester.tap(find.text('System browser'));
@@ -6633,13 +6867,10 @@ void main() {
     expect(modelField.controller!.text, 'openrouter/free');
     expect(find.textContaining('只允许 openrouter/free'), findsOneWidget);
     await tester.enterText(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is TextField && widget.decoration?.labelText == '账号名称',
-      ),
+      find.byKey(const ValueKey('llm_account_name')),
       'Kilo anonymous free models',
     );
-    await tester.tap(find.text('保存').last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final savedAnonymous = (await service.listAccounts()).single;
@@ -6655,10 +6886,7 @@ void main() {
     await tester.pumpAndSettle();
     await selectConnector(tester, provider.id);
     await tester.enterText(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is TextField && widget.decoration?.labelText == '账号名称',
-      ),
+      find.byKey(const ValueKey('llm_account_name')),
       'Kilo key account',
     );
     await tester.enterText(
@@ -6667,7 +6895,7 @@ void main() {
       ),
       'kilo-secret-api-key',
     );
-    await tester.tap(find.text('保存').last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final savedKey = (await service.listAccounts()).singleWhere(
@@ -6716,17 +6944,14 @@ void main() {
     await selectConnector(tester, provider.id, 'oauth');
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is TextField && widget.decoration?.labelText == '账号名称',
-      ),
+      find.byKey(const ValueKey('llm_account_name')),
       'Kilo OAuth account',
     );
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(320, 640);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.tap(find.text('保存').last);
+    await tester.tap(saveAction().last);
     await tester.pump();
     await tester.pump();
 
@@ -6847,7 +7072,7 @@ void main() {
     await selectConnector(tester, 'kilocode', 'oauth');
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), 'Kilo account');
-    await tester.tap(find.text('保存').last);
+    await tester.tap(saveAction().last);
     await tester.pump();
     await tester.pump();
 
@@ -6885,7 +7110,7 @@ void main() {
     await tester.pumpAndSettle();
     await selectConnector(tester, 'xai-oauth');
     await tester.enterText(find.byType(TextField).at(0), 'xAI account');
-    await tester.tap(find.text('保存'));
+    await tester.tap(saveAction());
     await tester.pump();
     await tester.pump();
 
@@ -6944,7 +7169,7 @@ void main() {
     await tester.pumpAndSettle();
     await selectConnector(tester, 'xai-oauth');
     await tester.enterText(find.byType(TextField).at(0), 'xAI account');
-    await tester.tap(find.text('保存'));
+    await tester.tap(saveAction());
     await tester.pump();
     await tester.pump();
 
@@ -6997,7 +7222,7 @@ void main() {
     await tester.pumpAndSettle();
     await selectConnector(tester, 'muse-code');
     await tester.enterText(find.byType(TextField).at(0), 'Muse account');
-    await tester.tap(find.text('保存'));
+    await tester.tap(saveAction());
     await tester.pump();
     await tester.pump();
 
@@ -7057,7 +7282,7 @@ void main() {
     await selectConnector(tester, 'kilocode', 'oauth');
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), 'Linux Kilo');
-    await tester.tap(find.text('保存'));
+    await tester.tap(saveAction());
     await tester.pump();
     await tester.pump();
 
@@ -7103,7 +7328,7 @@ void main() {
     expect(endpointField, findsOneWidget);
     await tester.enterText(endpointField, 'https://github.example.com');
     await tester.enterText(find.byType(TextField).at(0), 'GHE account');
-    await tester.tap(find.text('保存'));
+    await tester.tap(saveAction());
     await tester.pump();
     await tester.pump();
     expect(oauthAuthorization.githubDeviceAuthorizationAccounts, hasLength(1));
@@ -7143,7 +7368,7 @@ void main() {
     await tester.pumpAndSettle();
     await selectConnector(tester, 'xai-oauth');
     await tester.enterText(find.byType(TextField).at(0), 'xAI draft');
-    await tester.tap(find.text('保存'));
+    await tester.tap(saveAction());
     await tester.pump();
     await tester.pump();
 
@@ -7189,7 +7414,7 @@ void main() {
     await selectConnector(tester, 'muse-code');
     expect(find.text('ChatAdapter 暂不支持此连接器。'), findsNothing);
     await tester.enterText(find.byType(TextField).at(0), 'Muse account');
-    await tester.tap(find.text('保存'));
+    await tester.tap(saveAction());
     await tester.pump();
     await tester.pump();
 
@@ -7311,7 +7536,7 @@ void main() {
         find.byType(TextField).at(0),
         '$connectorId account',
       );
-      await tester.tap(find.text('保存'));
+      await tester.tap(saveAction());
       await tester.pump();
       await tester.pump();
       if (connectorId == 'github') {
@@ -7982,8 +8207,8 @@ void main() {
         ),
         'desktop-client.apps.googleusercontent.com',
       );
-      await tester.ensureVisible(find.text('保存').last);
-      await tester.tap(find.text('保存').last);
+      await tester.ensureVisible(saveAction().last);
+      await tester.tap(saveAction().last);
       await tester.pumpAndSettle();
 
       expect(
@@ -8044,8 +8269,8 @@ void main() {
         ),
         'new-client-secret',
       );
-      await tester.ensureVisible(find.text('保存').last);
-      await tester.tap(find.text('保存').last);
+      await tester.ensureVisible(saveAction().last);
+      await tester.tap(saveAction().last);
       await tester.pumpAndSettle();
 
       expect(oauthAuthorization.configurations, hasLength(1));
@@ -8104,8 +8329,8 @@ void main() {
         ),
         'new-client.apps.googleusercontent.com',
       );
-      await tester.ensureVisible(find.text('保存').last);
-      await tester.tap(find.text('保存').last);
+      await tester.ensureVisible(saveAction().last);
+      await tester.tap(saveAction().last);
       await tester.pumpAndSettle();
 
       final unchanged = (await service.listAccounts()).single;
@@ -8285,7 +8510,7 @@ void main() {
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(3), '');
-    await tester.tap(find.text('保存').last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final saved = (await service.listAccounts()).single;
@@ -8321,7 +8546,7 @@ void main() {
       await tester.tap(find.text('AWS 默认凭据链').last);
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).at(2), 'us-west-2');
-      await tester.tap(find.text('保存'));
+      await tester.tap(saveAction());
       await tester.pumpAndSettle();
 
       final account = (await service.listAccounts()).single;
@@ -8359,7 +8584,7 @@ void main() {
         find.byType(TextField).at(4),
         'vertex-key-for-test',
       );
-      await tester.tap(find.text('保存'));
+      await tester.tap(saveAction());
       await tester.pumpAndSettle();
 
       final account = (await service.listAccounts()).single;
@@ -8387,9 +8612,10 @@ void main() {
   testWidgets(
     'Vertex AI Partners account form stores project and region securely',
     (tester) async {
+      final preferences = _MemoryPreferences();
       final credentials = _MemoryCredentialStore();
       final service = LlmAccountConnectorService(
-        preferences: _MemoryPreferences(),
+        preferences: preferences,
         credentialStore: credentials,
       );
       await tester.pumpWidget(
@@ -8406,7 +8632,12 @@ void main() {
       await tester.enterText(find.byType(TextField).at(2), 'us-central1');
       await tester.enterText(find.byType(TextField).at(3), 'stroom-project');
       await tester.enterText(find.byType(TextField).at(4), 'partner-key');
-      await tester.tap(find.text('保存'));
+      preferences.failNextSet = true;
+      await tester.tap(saveAction());
+      await tester.pumpAndSettle();
+      expect(find.text('账号保存失败。请检查账号信息和安全存储状态。'), findsOneWidget);
+      expect(await service.listAccounts(), isEmpty);
+      await tester.tap(saveAction());
       await tester.pumpAndSettle();
 
       final account = (await service.listAccounts()).single;
@@ -8495,8 +8726,8 @@ void main() {
     );
     expect(find.text('请选择受支持的认证方式后再保存此账号。'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     expect(find.textContaining('请选择受支持的认证方式后再保存此账号。'), findsWidgets);
@@ -8516,8 +8747,8 @@ void main() {
       ),
       'replacement-vertex-api-key',
     );
-    await tester.ensureVisible(find.text('保存').last);
-    await tester.tap(find.text('保存').last);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     expect((await service.listAccounts()).single.authType, 'api_key');
@@ -8614,7 +8845,7 @@ void main() {
     await openRoutes(tester, 'openai-compatibility');
     await tester.tap(find.text('无认证').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('保存'));
+    await tester.tap(saveAction());
     await tester.pumpAndSettle();
 
     final account = (await service.listAccounts()).single;
@@ -8665,7 +8896,7 @@ void main() {
       find.byType(TextField).at(0),
       'Renamed capability account',
     );
-    await tester.tap(find.text('保存').last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final saved = (await service.listAccounts()).single;
@@ -8799,7 +9030,7 @@ void main() {
       await tester.tap(find.byTooltip('编辑模型组'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'Edited group');
-      await tester.tap(find.text('保存').last);
+      await tester.tap(saveAction().last);
       await tester.pumpAndSettle();
       expect(find.text('Edited group'), findsNWidgets(2));
       expect(find.byIcon(Icons.arrow_back), findsOneWidget);
@@ -8820,7 +9051,7 @@ void main() {
       await tester.tap(find.text('编辑账号'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'Edited account');
-      await tester.tap(find.text('保存').last);
+      await tester.tap(saveAction().last);
       await tester.pumpAndSettle();
       expect(find.text('Edited account'), findsNWidgets(2));
       expect(find.byIcon(Icons.arrow_back), findsOneWidget);
@@ -8876,7 +9107,7 @@ void main() {
         find.byType(TextField).first,
         'Saved late account',
       );
-      await tester.tap(find.text('保存').last);
+      await tester.tap(saveAction().last);
       await tester.pump();
       await tester.pump();
       await callbackStarted.future;
@@ -8948,7 +9179,7 @@ void main() {
         find.byType(TextField).at(3),
         'new-upstream-model,streaming',
       );
-      await tester.tap(find.text('保存').last);
+      await tester.tap(saveAction().last);
       await tester.pumpAndSettle();
 
       final savedAccount = (await service.listAccounts()).single;
@@ -9055,7 +9286,7 @@ void main() {
             .onPressed,
         isNotNull,
       );
-      await tester.tap(find.text('保存').last);
+      await tester.tap(saveAction().last);
       await tester.pumpAndSettle();
 
       final savedGroup = (await service.listModelGroups()).single;
@@ -9115,7 +9346,7 @@ void main() {
         find.byType(TextField).at(1),
         'https://edited.example.test/v1',
       );
-      await tester.tap(find.text('保存').last);
+      await tester.tap(saveAction().last);
       await tester.pumpAndSettle();
 
       final savedAccount = (await service.listAccounts()).single;
@@ -9175,7 +9406,7 @@ void main() {
     await tester.tap(find.text('编辑账号'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(1), '');
-    await tester.tap(find.text('保存').last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final saved = (await service.listAccounts()).single;
@@ -9309,7 +9540,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('层级 1').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('保存').last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final saved = (await service.listModelGroups()).single;
@@ -9393,7 +9624,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('添加').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('保存').last);
+    await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
 
     final saved = (await service.listModelGroups()).single;
@@ -10406,6 +10637,7 @@ class _MemoryPreferences implements LlmAccountPreferences {
 }
 
 class _MemoryCredentialStore implements LlmCredentialStore {
+  Completer<void>? pendingWrite;
   final values = <String, String>{};
 
   @override
@@ -10418,6 +10650,7 @@ class _MemoryCredentialStore implements LlmCredentialStore {
 
   @override
   Future<void> write(String reference, String value) async {
+    if (pendingWrite != null) await pendingWrite!.future;
     values[reference] = value;
   }
 }

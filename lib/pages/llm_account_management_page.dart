@@ -306,40 +306,77 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
   Future<void> _reload() async {
     if (!mounted) return;
     await widget.onConfigurationChanged?.call();
-    if (!mounted) return;
-    setState(() {
-      _dataFuture = _load();
-    });
-    await _dataFuture;
+    if (mounted) await _reloadData();
   }
 
-  Future<void> _addAccount() async {
+  Future<_ManagementData> _reloadData() {
+    final future = _load();
+    setState(() {
+      _dataFuture = future;
+    });
+    return future;
+  }
+
+  Future<void> _addAccount(List<AiGatewayAccount> accounts) async {
     final gateway = await _gatewayFuture;
+    final names = accounts
+        .map((account) => account.displayName.trim().toLowerCase())
+        .toSet();
     if (!mounted) return;
-    final result = await showDialog<_AccountEditResult>(
+    final saved = await showDialog<AiGatewayAccount>(
       context: context,
       useSafeArea: false,
       builder: (_) => _AccountEditorDialog(
+        existingNames: names,
+        onSave: (result) => _saveAccountResult(gateway, result),
         providerCatalog: gateway.providerCatalog,
         modelDiscovery: gateway.modelDiscovery,
       ),
     );
-    if (result == null || !mounted) return;
+    if (saved == null || !mounted) return;
+    final data = await _afterSave(saved);
+    if (!mounted || data == null) return;
+    final l10n = AppLocalizations.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(l10n?.llmAccountSaved ?? '账号已保存'),
+        action: SnackBarAction(
+          label: l10n?.llmAccountUiManageCatalog ?? '管理模型目录',
+          onPressed: () {
+            if (mounted) _accountOverviewRow(data, saved, l10n).open(context);
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<_ManagementData?> _afterSave(AiGatewayAccount saved) async {
+    // A failed sync cannot roll back storage. Still refresh the local list.
+    var syncFailed = false;
     try {
-      final gateway = await _gatewayFuture;
-      final saved = await _saveAccountResult(gateway, result);
-      if (saved == null) return;
       await widget.onAccountSaved?.call(saved);
       await _showOpenAiPlanWelcomeIfNeeded(saved);
-      await _reload();
     } catch (_) {
-      if (mounted) {
-        _showError(
-          AppLocalizations.of(context)?.llmAccountUiAccountSaving ??
-              '账号保存失败。请检查账号信息和安全存储状态。',
-        );
-      }
+      syncFailed = true;
     }
+    if (!mounted) return null;
+    try {
+      await widget.onConfigurationChanged?.call();
+    } catch (_) {
+      syncFailed = true;
+    }
+    if (!mounted) return null;
+    try {
+      final data = await _reloadData();
+      if (!syncFailed) return data;
+    } catch (_) {
+      // The list presents its own retry action when loading fails.
+    }
+    if (mounted) {
+      _showError(AppLocalizations.of(context)?.llmAccountSyncFailed ??
+          '账号已保存，但同步失败。请检查设置。');
+    }
+    return null;
   }
 
   Future<bool> _editAccount(
@@ -348,71 +385,67 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
   }) async {
     final gateway = await _gatewayFuture;
     if (!mounted) return false;
-    final result = await showDialog<_AccountEditResult>(
+    final saved = await showDialog<AiGatewayAccount>(
       context: context,
       useSafeArea: false,
       builder: (_) => _AccountEditorDialog(
         account: account,
+        onSave: (result) => _saveEditedAccount(gateway, account, result),
         hasCredential: account.hasCredential,
         providerCatalog: gateway.providerCatalog,
         modelDiscovery: gateway.modelDiscovery,
       ),
     );
-    if (result == null || !mounted) return false;
-    try {
-      final gateway = await _gatewayFuture;
-      final changingAwayFromCli =
-          account.connectorType == 'devin-cli-agentic' &&
-          result.account.connectorType != 'devin-cli-agentic';
-      final groupsToRestore = changingAwayFromCli
-          ? (await gateway.accountManagement.listModelGroups())
-                .where(
-                  (group) => group.members.any(
-                    (member) => member.accountId == account.id,
-                  ),
-                )
-                .toList()
-          : const <AiGatewayModelGroup>[];
-      final saved = await _saveAccountResult(
-        gateway,
-        result,
-        cleanupCliLoginOnSaveFailure:
-            account.connectorType != 'devin-cli-agentic',
-      );
-      if (saved == null) return false;
-      if (changingAwayFromCli && saved.connectorType != 'devin-cli-agentic') {
+    if (saved == null || !mounted) return false;
+    await _afterSave(saved);
+    onChanged?.call();
+    return true;
+  }
+
+  Future<AiGatewayAccount?> _saveEditedAccount(
+    AiGatewayFacade gateway,
+    AiGatewayAccount account,
+    _AccountEditResult result,
+  ) async {
+    final changingAwayFromCli =
+        account.connectorType == 'devin-cli-agentic' &&
+        result.account.connectorType != 'devin-cli-agentic';
+    final groupsToRestore = changingAwayFromCli
+        ? (await gateway.accountManagement.listModelGroups())
+              .where(
+                (group) => group.members.any(
+                  (member) => member.accountId == account.id,
+                ),
+              )
+              .toList()
+        : const <AiGatewayModelGroup>[];
+    final saved = await _saveAccountResult(
+      gateway,
+      result,
+      cleanupCliLoginOnSaveFailure:
+          account.connectorType != 'devin-cli-agentic',
+    );
+    if (saved == null) return null;
+    if (changingAwayFromCli && saved.connectorType != 'devin-cli-agentic') {
+      try {
+        await gateway.localCliAuthentication.logout(account);
+      } catch (_) {
+        var restored = false;
         try {
-          await gateway.localCliAuthentication.logout(account);
-        } catch (_) {
-          var restored = false;
-          try {
-            await gateway.accountManagement.saveAccount(account);
-            restored = true;
-          } catch (_) {}
-          if (restored) {
-            for (final group in groupsToRestore) {
-              try {
-                await gateway.accountManagement.saveModelGroup(group);
-              } catch (_) {}
-            }
+          await gateway.accountManagement.saveAccount(account);
+          restored = true;
+        } catch (_) {}
+        if (restored) {
+          for (final group in groupsToRestore) {
+            try {
+              await gateway.accountManagement.saveModelGroup(group);
+            } catch (_) {}
           }
-          rethrow;
         }
+        rethrow;
       }
-      await widget.onAccountSaved?.call(saved);
-      await _showOpenAiPlanWelcomeIfNeeded(saved);
-      await _reload();
-      onChanged?.call();
-      return true;
-    } catch (_) {
-      if (mounted) {
-        _showError(
-          AppLocalizations.of(context)?.llmAccountUiAccountSaving ??
-              '账号保存失败。请检查账号信息和安全存储状态。',
-        );
-      }
-      return false;
     }
+    return saved;
   }
 
   Future<void> _showOpenAiPlanWelcomeIfNeeded(AiGatewayAccount account) async {
@@ -505,7 +538,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
             connectorType: account.connectorType,
             authType: account.authType,
             displayName: account.displayName,
-            status: !result.statusEdited && account.status == AiGatewayAccountStatus.unknown
+            status: account.status == AiGatewayAccountStatus.unknown
                 ? AiGatewayAccountStatus.ready
                 : account.status,
             endpointConfig: account.endpointConfig,
@@ -1365,11 +1398,15 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       onChanged();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n?.llmAccountUiRefreshModel ?? '模型目录已刷新')),
+          SnackBar(
+            content: Text(discovered.isEmpty
+                ? l10n?.llmNoModelsConfigured ?? '未配置模型'
+                : l10n?.llmAccountCatalogRefreshed ?? '模型目录已刷新'),
+          ),
         );
       }
     } catch (_) {
-      if (mounted) _showError(l10n?.llmAccountUiAccountSaving ?? '模型目录刷新失败。');
+      if (mounted) _showError(l10n?.llmAccountUiFailedTo ?? '模型目录刷新失败，请检查账号后重试。');
     }
   }
 
@@ -1405,7 +1442,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
     AiGatewayUpstreamModel model,
     VoidCallback onChanged,
   ) async {
-    final name = TextEditingController(text: model.displayName);
+    var name = model.displayName;
     final l10n = AppLocalizations.of(context);
     final declaredProtocols = model.capabilities['supportedApiProtocols'];
     final accountPresetId = account.endpointConfig['providerPresetId'];
@@ -1445,8 +1482,9 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(
-                  controller: name,
+                TextFormField(
+                  initialValue: name,
+                  onChanged: (value) => name = value,
                   decoration: InputDecoration(
                     labelText: l10n?.llmAccountUiModelName ?? 'Model name',
                   ),
@@ -1522,9 +1560,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
                       final result = AiGatewayUpstreamModel(
                         id: model.id,
                         upstreamModelId: model.upstreamModelId,
-                        displayName: name.text.trim().isEmpty
-                            ? model.displayName
-                            : name.text.trim(),
+                        displayName: name.trim().isEmpty ? model.displayName : name.trim(),
                         capabilities: model.capabilities,
                         config: config,
                       );
@@ -1567,7 +1603,6 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         ),
       ),
     );
-    name.dispose();
     return saved == true;
   }
 
@@ -1720,7 +1755,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
                 constraints: const BoxConstraints(maxWidth: 1000),
                 child: _OverviewHeader(
                   actionLabel: l10n?.llmAccountAdd ?? '添加账号',
-                  onAction: _addAccount,
+                  onAction: () => _addAccount(data.accounts),
                   secondaryAction:
                       !kIsWeb &&
                           (Platform.isMacOS ||
@@ -1819,7 +1854,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
     );
   }
 
-  Widget _accountOverviewRow(
+  _CompactDetail _accountOverviewRow(
     _ManagementData data,
     AiGatewayAccount account,
     AppLocalizations? l10n,
@@ -2005,20 +2040,24 @@ class _CompactDetail extends StatelessWidget {
         ],
       ),
       trailing: const Icon(Icons.chevron_right),
-      onTap: () => Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(
-          builder: (_) => _CompactDetailRoute(
-            title: title,
-            initialData: initialData,
-            loadLatest: loadLatest,
-            reload: reload,
-            titleForData: titleForData,
-            detailBuilder: detailBuilder,
-          ),
-        ),
-      ),
+      onTap: () => open(context),
     ),
   );
+
+  void open(BuildContext context) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => _CompactDetailRoute(
+          title: title,
+          initialData: initialData,
+          loadLatest: loadLatest,
+          reload: reload,
+          titleForData: titleForData,
+          detailBuilder: detailBuilder,
+        ),
+      ),
+    );
+  }
 }
 
 class _CompactDetailRoute extends StatefulWidget {
@@ -2058,7 +2097,9 @@ class _CompactDetailRouteState extends State<_CompactDetailRoute> {
 
   void _refresh() {
     if (!mounted) return;
-    setState(() => _dataFuture = widget.loadLatest());
+    setState(() {
+      _dataFuture = widget.loadLatest();
+    });
   }
 
   Future<void> _reloadAndRefresh() async {
@@ -4796,7 +4837,6 @@ class _AccountEditResult {
   final Map<String, String> oauthConfiguration;
   final bool requiresOAuthAuthorization;
   final bool requiresCliLogin;
-  final bool statusEdited;
   final bool traeCallbackIssued;
 
   const _AccountEditResult(
@@ -4805,19 +4845,22 @@ class _AccountEditResult {
     this.oauthConfiguration = const {},
     this.requiresOAuthAuthorization = false,
     this.requiresCliLogin = false,
-    this.statusEdited = false,
     this.traeCallbackIssued = false,
   });
 }
 
 class _AccountEditorDialog extends StatefulWidget {
   final AiGatewayAccount? account;
+  final Set<String> existingNames;
+  final Future<AiGatewayAccount?> Function(_AccountEditResult) onSave;
   final bool hasCredential;
   final AiGatewayProviderCatalog providerCatalog;
   final AiGatewayModelDiscovery modelDiscovery;
 
   const _AccountEditorDialog({
     this.account,
+    this.existingNames = const {},
+    required this.onSave,
     this.hasCredential = false,
     required this.providerCatalog,
     required this.modelDiscovery,
@@ -5161,20 +5204,36 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     }
   }
 
-  bool _statusEdited = false;
+  final _saveErrorKey = GlobalKey();
+  final _nameFocus = FocusNode();
+  final _endpointFocus = FocusNode();
+  bool _endpointInvalid = false;
+  bool _nameInvalid = false;
+  bool _saving = false;
+  late bool _details = widget.account != null;
   bool _nameEdited = false;
 
   void _suggestName(String value) {
-    if (!_nameEdited && widget.account == null) _name.text = value;
+    if (_nameEdited || widget.account != null) return;
+    var candidate = value;
+    var suffix = 2;
+    while (widget.existingNames.contains(candidate.toLowerCase())) {
+      candidate = '$value ${suffix++}';
+    }
+    _nameInvalid = false;
+    _name.text = candidate;
   }
 
   void _resetConnectionDraft() {
+    _endpointInvalid = false;
     _credentialInputGeneration++;
     _credential.clear();
     _credentialInputError = null;
     _error = null;
     _discoveredModels = const [];
-    if (!_statusEdited) _status = AiGatewayAccountStatus.unknown;
+    if (_status != AiGatewayAccountStatus.paused) {
+      _status = AiGatewayAccountStatus.unknown;
+    }
     _selectedCommandCodeModelId = null;
     _commandCodeModelProtocol = '';
   }
@@ -5576,6 +5635,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
 
   @override
   void dispose() {
+    _nameFocus.dispose();
+    _endpointFocus.dispose();
     _name.dispose();
     _endpoint.dispose();
     _azureDeployment.dispose();
@@ -5614,7 +5675,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       return kCustomHttpApiProtocols.toList(growable: false);
     }
     if (_connectorType == 'openai-compatibility' &&
-        _providerPresetId == 'agentrouter') {
+        (_providerPresetId == null || _providerPresetId == 'agentrouter')) {
       return _apiProtocolOptionsForPreset(
         findLlmOpenAiProviderPreset(_providerPresetId),
       );
@@ -5979,9 +6040,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
             },
           );
     final child = PopScope(
-      canPop: !configuring || widget.account != null,
+      canPop: !_saving && (!configuring || widget.account != null),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && configuring) _showPicker();
+        if (!_saving && !didPop && configuring) _showPicker();
       },
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -5989,7 +6050,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           return SingleChildScrollView(
             child: SizedBox(
               height: math.max(260, constraints.maxHeight),
-              child: content,
+              child: ExcludeFocus(
+                excluding: _saving,
+                child: AbsorbPointer(absorbing: _saving, child: content),
+              ),
             ),
           );
         },
@@ -6100,6 +6164,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final title = findLlmOpenAiProviderPreset(_providerPresetId)?.displayName ??
         _connectorTitle(_connectorType, l10n, subscription: _authType == 'oauth') ??
         connector.displayName;
+    final custom = _connectorType == 'openai-compatibility' &&
+        _providerPresetId == null;
+    final signIn = _authType == 'oauth' && !_usesJsonCredential &&
+        widget.account == null && authLimitation == null;
     return Column(
       children: [
         Padding(
@@ -6140,17 +6208,34 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 ),
                 onTap: () => _showPicker(changing: true),
               ),
-              TextField(
-                controller: _name,
-                decoration: InputDecoration(
-                  labelText:
-                      AppLocalizations.of(context)?.llmAccountName ?? '账号名称',
+              ListTile(
+                key: const ValueKey('llm_account_details'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n?.llmAccountOptions ?? '名称、模型与连接设置'),
+                subtitle: _details ? null : ConstrainedText(
+                  '${l10n?.llmAccountName ?? '账号名称'} · ${_name.text}',
+                  maxLines: 1,
                 ),
-                onChanged: (value) => setState(() {
-                  _nameEdited = value.trim().isNotEmpty;
-                  _draftChanged = true;
-                }),
+                trailing: Icon(_details ? Icons.expand_less : Icons.expand_more),
+                onTap: () => setState(() => _details = !_details),
               ),
+              if (_details)
+                TextField(
+                  key: const ValueKey('llm_account_name'),
+                  controller: _name,
+                  focusNode: _nameFocus,
+                  decoration: InputDecoration(
+                    label: ConstrainedText(l10n?.llmAccountName ?? '账号名称'),
+                    errorText: _nameInvalid
+                        ? l10n?.llmAccountUiPleaseEnter ?? '请输入账号名称。'
+                        : null,
+                  ),
+                  onChanged: (value) => setState(() {
+                    _nameEdited = value.trim().isNotEmpty;
+                    _nameInvalid = false;
+                    _draftChanged = true;
+                  }),
+                ),
               const SizedBox(height: 8),
 
               if (_connectorType == 'trae') ...[
@@ -6224,7 +6309,29 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     ),
                   ),
                 ),
-              if (authLimitation == null &&
+              if (!_details && signIn)
+                Text(l10n?.llmOAuthGuideStepTwo ??
+                    '请在此设备上登录并授权，保持 Stroom 打开。'),
+              if (!_details && _authType == 'api_key' &&
+                  _officialApiKeyUri(_connectorType) != null)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: _openOfficialApiKeyPage,
+                    icon: const Icon(Icons.open_in_new),
+                    label: Text(l10n?.llmAccountGuideOpenConsole ??
+                        '打开官方密钥控制台'),
+                  ),
+                ),
+              if (!_details && _authType == 'api_key' &&
+                  _officialApiKeyUri(_connectorType) == null)
+                Text(custom
+                    ? l10n?.llmAccountGuideCustomCredential ??
+                        '请向服务提供方获取 API Key。'
+                    : l10n?.llmAccountGuideGetCredential(title, 'API Key') ??
+                        '请从 $title 的官方控制台获取 API Key。'),
+              if ((_details || (!signIn && _authType != 'api_key')) &&
+                  authLimitation == null &&
                   !legacyAistudioRelay &&
                   !currentRouteUnavailable &&
                   !_localCliConnectorIds.contains(_connectorType) &&
@@ -6349,6 +6456,11 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                       (_connectorType == 'qoder' && _authType == 'pat')) &&
                   !currentRouteUnavailable) ...[
                 const SizedBox(height: 12),
+                if (!_details)
+                  Text(_connectorType == 'qoder'
+                      ? qoderPatPreparation
+                      : localCliPreparation),
+                if (_details) ...[
                 _NumberedAccountGuideStep(
                   number: 1,
                   title:
@@ -6408,6 +6520,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         )
                       : null,
                 ),
+                ],
               ],
               if (_connectorType == 'devin-cli-agentic') ...[
                 TextField(
@@ -6640,11 +6753,15 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 ),
                 const SizedBox(height: 8),
               ],
-              if (_connectorType != 'cloudflare-ai' &&
+              if ((_details || custom || _isAzureConnector ||
+                      const {'ollama', 'ghe-copilot', 'gitlab-duo'}
+                          .contains(_connectorType)) &&
+                  _connectorType != 'cloudflare-ai' &&
                   _connectorType != 'codex-app-server' &&
                   _connectorType != 'zcode-cli')
                 TextField(
                   controller: _endpoint,
+                  focusNode: _endpointFocus,
                   enabled:
                       _connectorType != 'devin-cli-agentic' &&
                       _connectorType != 'command-code' &&
@@ -6656,6 +6773,11 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                       _connectorType != 'clinepass' &&
                       _connectorType != 'trae',
                   decoration: InputDecoration(
+                    errorText: custom && _endpointInvalid
+                        ? l10n?.llmAccountGuideBaseUrl ??
+                            '请输入 API 基础地址，例如 https://api.example.com/v1。'
+                        : null,
+                    errorMaxLines: 8,
                     labelText: _isAzureConnector
                         ? 'Azure resource / Foundry host'
                         : _connectorType == 'ghe-copilot'
@@ -6731,10 +6853,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                             _ => null,
                           },
                   ),
-                  onChanged: (_) => setState(() => _draftChanged = true),
+                  onChanged: (_) => setState(() {
+                    _draftChanged = true;
+                    _endpointInvalid = false;
+                  }),
                 ),
-              if (_connectorType == 'openai-compatibility' &&
-                  _providerPresetId == null)
+              if (custom && !_endpointInvalid)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
@@ -6869,7 +6993,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   }),
                 ),
               ],
-              if (!(_authType == 'oauth' &&
+              if ((_details || (!signIn &&
+                      !const {'none', 'cli_session', 'aws_credential_chain'}
+                          .contains(_authType))) &&
+                  !(_authType == 'oauth' &&
                   (oauthLimitation != null || _connectorType == 'qoder'))) ...[
                 const SizedBox(height: 8),
                 TextField(
@@ -7012,7 +7139,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     ),
                   ),
               ],
-              if (authLimitation == null &&
+              if (_details && authLimitation == null &&
                   !legacyAistudioRelay &&
                   !_localCliConnectorIds.contains(_connectorType) &&
                   !(_connectorType == 'qoder' && _authType == 'pat')) ...[
@@ -7024,21 +7151,26 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                       'Fill the required fields above and save. Secrets are kept in platform secure storage. Changing authentication method clears the unsaved credential draft.',
                 ),
               ],
-              if (_hasApiProtocolSelection) ...[
+              if ((_details || custom) && _hasApiProtocolSelection) ...[
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
+                  key: const ValueKey('llm_account_protocol'),
                   isExpanded: true,
                   initialValue: _apiProtocol,
                   decoration: InputDecoration(
-                    labelText:
-                        AppLocalizations.of(context)?.llmAccountUiDefaultAPI ??
-                        '默认 API 协议',
+                    label: ConstrainedText(
+                      l10n?.llmAccountUiDefaultAPI ?? '默认 API 协议',
+                      maxLines: 1,
+                    ),
                   ),
                   items: [
                     for (final protocol in _accountApiProtocolOptions)
                       DropdownMenuItem(
                         value: protocol,
-                        child: Text(apiProtocolLabels[protocol] ?? protocol),
+                        child: ConstrainedText(
+                          apiProtocolLabels[protocol] ?? protocol,
+                          maxLines: 1,
+                        ),
                       ),
                   ],
                   onChanged: (value) {
@@ -7050,36 +7182,13 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   },
                 ),
               ],
-              const SizedBox(height: 8),
-              DropdownButtonFormField<AiGatewayAccountStatus>(
-                isExpanded: true,
-                key: ValueKey(_status),
-                initialValue: _status,
-                decoration: InputDecoration(
-                  labelText:
-                      AppLocalizations.of(context)
-                          ?.llmAccountUiConnectionStatusText ??
-                      '连接状态',
+              if (widget.account != null)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n?.llmAccountUiConnectionStatusText ?? '连接状态'),
+                  subtitle: Text(_statusLabel(_status, l10n)),
                 ),
-                items: [
-                  for (final status in AiGatewayAccountStatus.values)
-                    DropdownMenuItem(
-                      value: status,
-                      child: Text(
-                        _statusLabel(status, AppLocalizations.of(context)),
-                      ),
-                    ),
-                ],
-                onChanged: (value) {
-                  if (value != null) {
-                    setState(() {
-                      _draftChanged = true;
-                      _statusEdited = true;
-                      _status = value;
-                    });
-                  }
-                },
-              ),
+              if (_details) ...[
               if (_hasApiProtocolSelection && commandCodeModels.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
@@ -7258,9 +7367,11 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         '保存账号和修改后可刷新模型目录。',
                   ),
                 ),
+              ],
               if (_error != null) ...[
                 const SizedBox(height: 8),
                 Semantics(
+                  key: _saveErrorKey,
                   liveRegion: true,
                   child: Text(
                     _error!,
@@ -7279,19 +7390,30 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
             spacing: 8,
             children: [
               TextButton(
-                onPressed: () => Navigator.pop(context),
+                onPressed: _saving ? null : () => Navigator.pop(context),
                 child: Text(AppLocalizations.of(context)?.llmCancel ?? '取消'),
               ),
               if (widget.account != null &&
                   _authType == 'oauth' &&
                   oauthLimitation == null)
                 OutlinedButton(
-                  onPressed: () => _saveSafely(reconnectOAuth: true),
+                  onPressed: _saving ? null : () => _saveSafely(reconnectOAuth: true),
                   child: Text(AppLocalizations.of(context)?.llmReauthorize ?? '重新授权'),
                 ),
               FilledButton(
-                onPressed: _saveSafely,
-                child: Text(AppLocalizations.of(context)?.llmSave ?? '保存'),
+                key: const ValueKey('llm_account_submit'),
+                onPressed: _saving ||
+                        (currentRouteUnavailable && widget.account == null)
+                    ? null
+                    : _saveSafely,
+                child: _saving
+                    ? Semantics(
+                        liveRegion: true,
+                        child: Text(l10n?.modelSaving ?? '保存中…'),
+                      )
+                    : Text(signIn
+                        ? l10n?.llmSignInProvider(title) ?? '登录 $title'
+                        : l10n?.llmSave ?? '保存'),
               ),
             ],
           ),
@@ -7448,17 +7570,33 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     }
   }
 
-  void _saveSafely({bool reconnectOAuth = false}) {
-    _save(reconnectOAuth: reconnectOAuth).catchError((_) {
-      if (!mounted) return;
-      setState(
-        () => _error = _connectorType == 'vertex-partner'
-            ? AppLocalizations.of(context)?.llmAccountUiVertexAIPartners ??
-                  'Vertex AI Partners 需要有效项目 ID；服务账号可从 JSON 读取，API Key 必须绑定项目。'
-            : AppLocalizations.of(context)?.llmAccountUiFailedToSave ??
-                  '保存账号失败，请检查连接设置后重试。',
-      );
+  Future<void> _saveSafely({bool reconnectOAuth = false}) async {
+    if (_saving) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _saving = true;
+      _error = null;
     });
+    try {
+      await _save(reconnectOAuth: reconnectOAuth);
+    } catch (_) {
+      if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
+      setState(() => _error = _connectorType == 'vertex-partner'
+          ? l10n?.llmAccountUiVertexAIPartners ??
+              'Vertex AI Partners 需要有效项目 ID；服务账号可从 JSON 读取，API Key 必须绑定项目。'
+          : l10n?.llmAccountUiAccountSaving ?? '账号保存失败。请检查账号信息和安全存储状态。');
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+        if (_error != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final target = _saveErrorKey.currentContext;
+            if (target != null) Scrollable.ensureVisible(target);
+          });
+        }
+      }
+    }
   }
 
   Future<void> _connectTraeSolo() async {
@@ -7515,13 +7653,40 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     }
   }
 
+  void _focusInvalidField(FocusNode node) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || node.context == null) return;
+      node.requestFocus();
+      Scrollable.ensureVisible(node.context!);
+    });
+  }
+
   Future<void> _save({bool reconnectOAuth = false}) async {
+    // Existing custom accounts can clear legacy host and API base aliases.
+    final legacyCustom = widget.account?.connectorType == 'openai-compatibility' &&
+        widget.account?.endpointConfig['providerPresetId'] == null;
+    final endpoint = _endpoint.text.trim();
+    if (_connectorType == 'openai-compatibility' &&
+        _providerPresetId == null &&
+        !(legacyCustom && endpoint.isEmpty)) {
+      final uri = Uri.tryParse(endpoint);
+      if (uri == null ||
+          !const {'http', 'https'}.contains(uri.scheme) ||
+          uri.host.isEmpty ||
+          uri.userInfo.isNotEmpty ||
+          uri.hasFragment) {
+        setState(() => _endpointInvalid = true);
+        _focusInvalidField(_endpointFocus);
+        return;
+      }
+    }
     final accountName = _name.text.trim();
     if (accountName.isEmpty) {
-      setState(
-        () => _error =
-            AppLocalizations.of(context)?.llmAccountUiPleaseEnter ?? '请输入账号名称。',
-      );
+      setState(() {
+        _details = true;
+        _nameInvalid = true;
+      });
+      _focusInvalidField(_nameFocus);
       return;
     }
     final connector = widget.providerCatalog.findProvider(_connectorType)!;
@@ -8012,7 +8177,6 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         ),
       );
     }
-    final endpoint = _endpoint.text.trim();
     final endpointConfig = Map<String, dynamic>.from(
       widget.account?.connectorType == _connectorType
           ? widget.account!.endpointConfig
@@ -8387,25 +8551,38 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }
     }
     if (!mounted) return;
-    Navigator.pop(
-      context,
-      _AccountEditResult(
-        account,
-        secret,
-        oauthConfiguration: oauthConfiguration,
-        requiresOAuthAuthorization: requiresOAuthAuthorization,
-        statusEdited: _statusEdited,
-        requiresCliLogin:
-            account.connectorType == 'devin-cli-agentic' &&
-            (widget.account?.connectorType != 'devin-cli-agentic' ||
-                _reconnectCli),
-        traeCallbackIssued:
-            _connectorType == 'trae' &&
-            _authType == 'session_token' &&
-            _validatedTraeCallbackCredential != null &&
-            secret == _validatedTraeCallbackCredential,
-      ),
+    final result = _AccountEditResult(
+      account,
+      secret,
+      oauthConfiguration: oauthConfiguration,
+      requiresOAuthAuthorization: requiresOAuthAuthorization,
+      requiresCliLogin:
+          account.connectorType == 'devin-cli-agentic' &&
+          (widget.account?.connectorType != 'devin-cli-agentic' ||
+              _reconnectCli),
+      traeCallbackIssued:
+          _connectorType == 'trae' &&
+          _authType == 'session_token' &&
+          _validatedTraeCallbackCredential != null &&
+          secret == _validatedTraeCallbackCredential,
     );
+    final AiGatewayAccount? saved;
+    try {
+      saved = await widget.onSave(result);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = AppLocalizations.of(context)
+              ?.llmAccountUiAccountSaving ??
+          '账号保存失败。请检查账号信息和安全存储状态。');
+      return;
+    }
+    if (!mounted || saved == null) return;
+    final route = ModalRoute.of(context)!;
+    if (route.isCurrent) {
+      Navigator.pop(context, saved);
+    } else if (route.isActive) {
+      Navigator.of(context).removeRoute(route, saved);
+    }
   }
 }
 

@@ -12546,6 +12546,19 @@ class AppLocalizationsAr extends AppLocalizations {
       'فشل في قراءة دليل النموذج، يرجى التحقق من مصادقة الحساب وإعدادات الاتصال.';
 
   @override
+  String get llmAccountSaved => 'تم حفظ الحساب';
+
+  @override
+  String get llmAccountOptions => 'الاسم والنماذج وإعدادات الاتصال';
+
+  @override
+  String get llmAccountCatalogRefreshed => 'تم تحديث دليل النماذج';
+
+  @override
+  String get llmAccountSyncFailed =>
+      'تم حفظ الحساب ولكن تعذرت المزامنة. تحقق من الإعدادات.';
+
+  @override
   String get llmAccountUiFailedToSave =>
       'فشل حفظ الحساب، يرجى التحقق من إعدادات الاتصال والمحاولة مرة أخرى.';
 
