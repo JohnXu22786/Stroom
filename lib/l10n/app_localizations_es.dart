@@ -12439,6 +12439,18 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get attachmentRepair => 'Buscar copia local';
+
+  @override
+  String attachmentExportIssues(int count) {
+    return 'Adjuntos con problemas ($count)';
+  }
+
+  @override
+  String get attachmentExportExplanation =>
+      'Faltan archivos o hay referencias incorrectas. Se conservarán los mensajes y los detalles de los adjuntos. Stroom intentará repararlos en el próximo inicio.';
+
+  @override
+  String get attachmentExportContinue => 'Continuar la copia';
 }
 
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
@@ -24877,4 +24889,16 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
 
   @override
   String get attachmentRepair => 'Buscar copia local';
+
+  @override
+  String attachmentExportIssues(int count) {
+    return 'Adjuntos con problemas ($count)';
+  }
+
+  @override
+  String get attachmentExportExplanation =>
+      'Faltan archivos o hay referencias incorrectas. Se conservarán los mensajes y los detalles de los adjuntos. Stroom intentará repararlos en el próximo inicio.';
+
+  @override
+  String get attachmentExportContinue => 'Continuar la copia';
 }

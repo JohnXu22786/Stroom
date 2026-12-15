@@ -12238,6 +12238,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get attachmentRepair => 'Find local copy';
+
+  @override
+  String attachmentExportIssues(int count) {
+    return 'Attachment issues ($count)';
+  }
+
+  @override
+  String get attachmentExportExplanation =>
+      'Some original files are missing or have invalid references. Continuing keeps the messages and attachment details. Stroom will try to repair the affected attachments at the next startup.';
+
+  @override
+  String get attachmentExportContinue => 'Continue backup';
 }
 
 /// The translations for English, as used in the United States (`en_US`).
@@ -24473,4 +24485,16 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get attachmentRepair => 'Find local copy';
+
+  @override
+  String attachmentExportIssues(int count) {
+    return 'Attachment issues ($count)';
+  }
+
+  @override
+  String get attachmentExportExplanation =>
+      'Some original files are missing or have invalid references. Continuing keeps the messages and attachment details. Stroom will try to repair the affected attachments at the next startup.';
+
+  @override
+  String get attachmentExportContinue => 'Continue backup';
 }

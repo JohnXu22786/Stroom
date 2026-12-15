@@ -12405,6 +12405,18 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get attachmentRepair => 'Buscar cópia local';
+
+  @override
+  String attachmentExportIssues(int count) {
+    return 'Anexos com problemas ($count)';
+  }
+
+  @override
+  String get attachmentExportExplanation =>
+      'Faltam arquivos ou há referências inválidas. As mensagens e os detalhes dos anexos serão preservados. O Stroom tentará repará-los na próxima inicialização.';
+
+  @override
+  String get attachmentExportContinue => 'Continuar backup';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -24808,4 +24820,16 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get attachmentRepair => 'Buscar cópia local';
+
+  @override
+  String attachmentExportIssues(int count) {
+    return 'Anexos com problemas ($count)';
+  }
+
+  @override
+  String get attachmentExportExplanation =>
+      'Faltam arquivos ou há referências inválidas. As mensagens e os detalhes dos anexos serão preservados. O Stroom tentará repará-los na próxima inicialização.';
+
+  @override
+  String get attachmentExportContinue => 'Continuar backup';
 }

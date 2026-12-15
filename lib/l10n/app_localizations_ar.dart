@@ -12350,6 +12350,18 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get attachmentRepair => 'البحث عن نسخة محلية';
+
+  @override
+  String attachmentExportIssues(int count) {
+    return 'مشكلات المرفقات ($count)';
+  }
+
+  @override
+  String get attachmentExportExplanation =>
+      'بعض الملفات مفقودة أو مراجعها غير صالحة. ستبقى الرسائل ومعلومات المرفقات محفوظة. سيحاول التطبيق إصلاحها عند التشغيل التالي.';
+
+  @override
+  String get attachmentExportContinue => 'متابعة النسخ الاحتياطي';
 }
 
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
@@ -24697,4 +24709,16 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get attachmentRepair => 'البحث عن نسخة محلية';
+
+  @override
+  String attachmentExportIssues(int count) {
+    return 'مشكلات المرفقات ($count)';
+  }
+
+  @override
+  String get attachmentExportExplanation =>
+      'بعض الملفات مفقودة أو مراجعها غير صالحة. ستبقى الرسائل ومعلومات المرفقات محفوظة. سيحاول التطبيق إصلاحها عند التشغيل التالي.';
+
+  @override
+  String get attachmentExportContinue => 'متابعة النسخ الاحتياطي';
 }

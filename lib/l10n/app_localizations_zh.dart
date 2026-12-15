@@ -11590,6 +11590,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get attachmentRepair => '查找本地副本';
+
+  @override
+  String attachmentExportIssues(int count) {
+    return '发现 $count 个异常附件';
+  }
+
+  @override
+  String get attachmentExportExplanation =>
+      '这些附件的原文件缺失、内容不符或引用异常。继续备份将保留聊天记录及附件信息。下次启动时将自动尝试修复。';
+
+  @override
+  String get attachmentExportContinue => '继续备份';
 }
 
 /// The translations for Chinese, as used in China (`zh_CN`).
@@ -23177,4 +23189,16 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get attachmentRepair => '查找本地副本';
+
+  @override
+  String attachmentExportIssues(int count) {
+    return '发现 $count 个异常附件';
+  }
+
+  @override
+  String get attachmentExportExplanation =>
+      '这些附件的原文件缺失、内容不符或引用异常。继续备份将保留聊天记录及附件信息。下次启动时将自动尝试修复。';
+
+  @override
+  String get attachmentExportContinue => '继续备份';
 }
