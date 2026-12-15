@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/l10n/app_localizations_en.dart';
 import 'package:stroom/models/llm_account.dart';
+import 'package:stroom/widgets/constrained_text.dart';
 import 'package:stroom/pages/llm_account_management_page.dart';
 import 'package:stroom/pages/assistant_selection_page.dart' show rootRouteObserver;
 import 'package:stroom/services/llm_account_migration_service.dart';
@@ -35,6 +36,11 @@ const _devinCliTestExecutableSha256 =
 void main() {
   final search = find.byKey(const ValueKey('llm_connector_picker_search'));
   final change = find.byKey(const ValueKey('llm_connector_picker_open'));
+
+  String? fieldLabel(TextField field) {
+    final label = field.decoration?.label;
+    return label is ConstrainedText ? label.data : field.decoration?.labelText;
+  }
 
   Finder saveAction() {
     final submit = find.byKey(const ValueKey('llm_account_submit'));
@@ -615,7 +621,15 @@ void main() {
 
     await searchConnector('deepseek', 'deepseek');
     expect(find.text('DeepSeek API'), findsOneWidget);
-    expect(find.textContaining('账号名称 · DeepSeek API'), findsOneWidget);
+    expect(find.textContaining('账号名称 · DeepSeek API'), findsNothing);
+    await expandDetails(tester);
+    expect(
+      tester.widget<TextField>(find.byKey(const ValueKey('llm_account_name')))
+          .controller!.text,
+      'DeepSeek API',
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_account_details')));
+    await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey('llm_connector_picker_search')),
       findsNothing,
@@ -623,7 +637,15 @@ void main() {
 
     await searchConnector('kimi', 'moonshot');
     expect(find.text('Moonshot AI (Kimi API)'), findsOneWidget);
-    expect(find.textContaining('账号名称 · Moonshot AI (Kimi API)'), findsOneWidget);
+    expect(find.textContaining('账号名称 · Moonshot AI (Kimi API)'), findsNothing);
+    await expandDetails(tester);
+    expect(
+      tester.widget<TextField>(find.byKey(const ValueKey('llm_account_name')))
+          .controller!.text,
+      'Moonshot AI (Kimi API)',
+    );
+    await tester.tap(find.byKey(const ValueKey('llm_account_details')));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pumpAndSettle();
@@ -1109,7 +1131,7 @@ void main() {
       ).checked,
       isTrue,
     );
-    await tester.tap(find.textContaining('OAuth').last);
+    await tester.tap(find.text('Sign in to GitLab'));
     await tester.pumpAndSettle();
     expectAuth('oauth');
     await selectConnector(tester, 'gitlab-duo', 'pat');
@@ -2652,6 +2674,10 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('API 密钥'), findsWidgets);
+    final results = tester.widget<ListView>(find.byKey(const ValueKey('api 密钥')));
+    final rows = results.childrenDelegate as SliverChildListDelegate;
+    expect(rows.children.map((row) => row.key),
+        contains(const ValueKey('llm_service_preset_groq')));
   });
 
   testWidgets('account connector selection uses the searchable picker', (
@@ -3033,7 +3059,10 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('llm_service_preset_groq')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Add LLM account'), findsOneWidget);
+      expect(
+        find.descendant(of: find.byType(Dialog), matching: find.text('Add account')),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     },
   );
@@ -3063,7 +3092,7 @@ void main() {
       Future<void> enterField(String label, String value) async {
         final field = find.byWidgetPredicate(
           (widget) =>
-              widget is TextField && widget.decoration?.labelText == label,
+              widget is TextField && fieldLabel(widget) == label,
         );
         await tester.ensureVisible(field);
         await tester.enterText(field, value);
@@ -3132,7 +3161,7 @@ void main() {
     Future<void> enterField(String label, String value) async {
       final field = find.byWidgetPredicate(
         (widget) =>
-            widget is TextField && widget.decoration?.labelText == label,
+            widget is TextField && fieldLabel(widget) == label,
       );
       await tester.ensureVisible(field);
       await tester.enterText(field, value);
@@ -3374,6 +3403,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Groq 2'), findsWidgets);
     expect(find.text('刷新目录'), findsOneWidget);
+  });
+
+  testWidgets('empty preset key focuses the input and clears the error on correction', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await searchPicker(tester, 'groq');
+    await tester.tap(find.byKey(const ValueKey('llm_service_preset_groq')));
+    await tester.pumpAndSettle();
+    await tester.tap(saveAction());
+    await tester.pumpAndSettle();
+    expect(await service.listAccounts(), isEmpty);
+    expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+        isTrue);
+    expect(find.text('输入 API 密钥'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'synthetic-key');
+    await tester.pumpAndSettle();
+    expect(find.text('输入 API 密钥'), findsNothing);
+    await tester.tap(saveAction());
+    await tester.pumpAndSettle();
+    expect((await service.listAccounts()).single.displayName, 'Groq');
   });
 
   testWidgets('custom setup requires a URL and persists the chosen protocol', (
@@ -3866,7 +3927,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && widget.decoration?.labelText == '凭据',
+        (widget) => widget is TextField && fieldLabel(widget) == '凭据',
       ),
       'agentrouter-test-key',
     );
@@ -3968,7 +4029,7 @@ void main() {
       await tester.enterText(
         find.byWidgetPredicate(
           (widget) =>
-              widget is TextField && widget.decoration?.labelText == '凭据',
+              widget is TextField && fieldLabel(widget) == '凭据',
         ),
         'gigachat-test-key',
       );
@@ -4017,7 +4078,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && widget.decoration?.labelText == '凭据',
+        (widget) => widget is TextField && fieldLabel(widget) == '凭据',
       ),
       'dahl-test-key',
     );
@@ -4121,7 +4182,7 @@ void main() {
       await tester.enterText(
         find.byWidgetPredicate(
           (widget) =>
-              widget is TextField && widget.decoration?.labelText == '凭据',
+              widget is TextField && fieldLabel(widget) == '凭据',
         ),
         'new-cheaperinference-key',
       );
@@ -4151,7 +4212,7 @@ void main() {
       await tester.enterText(
         find.byWidgetPredicate(
           (widget) =>
-              widget is TextField && widget.decoration?.labelText == '凭据',
+              widget is TextField && fieldLabel(widget) == '凭据',
         ),
         'new-bazaarlink-key',
       );
@@ -4232,7 +4293,7 @@ void main() {
       await tester.enterText(
         find.byWidgetPredicate(
           (widget) =>
-              widget is TextField && widget.decoration?.labelText == '凭据',
+              widget is TextField && fieldLabel(widget) == '凭据',
         ),
         'custom-endpoint-key',
       );
@@ -4348,7 +4409,7 @@ void main() {
 
     await tester.enterText(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && widget.decoration?.labelText == '凭据',
+        (widget) => widget is TextField && fieldLabel(widget) == '凭据',
       ),
       'new-bytez-key',
     );
@@ -4456,7 +4517,7 @@ void main() {
     expect(await service.readCredential('m37-preset-switch'), 'old-baidu-key');
     await tester.enterText(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && widget.decoration?.labelText == '凭据',
+        (widget) => widget is TextField && fieldLabel(widget) == '凭据',
       ),
       'new-agnes-key',
     );
@@ -4582,7 +4643,7 @@ void main() {
     );
     await tester.enterText(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && widget.decoration?.labelText == '凭据',
+        (widget) => widget is TextField && fieldLabel(widget) == '凭据',
       ),
       'new-daoxe-key',
     );
@@ -4705,7 +4766,7 @@ void main() {
     );
     await tester.enterText(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && widget.decoration?.labelText == '凭据',
+        (widget) => widget is TextField && fieldLabel(widget) == '凭据',
       ),
       'new-heroku-key',
     );
@@ -4848,7 +4909,7 @@ void main() {
       await tester.enterText(
         find.byWidgetPredicate(
           (widget) =>
-              widget is TextField && widget.decoration?.labelText == '凭据',
+              widget is TextField && fieldLabel(widget) == '凭据',
         ),
         'new-international-key',
       );
@@ -8720,7 +8781,7 @@ void main() {
 
     expect(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && widget.decoration?.labelText == '凭据',
+        (widget) => widget is TextField && fieldLabel(widget) == '凭据',
       ),
       findsNothing,
     );
@@ -8743,7 +8804,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byWidgetPredicate(
-        (widget) => widget is TextField && widget.decoration?.labelText == '凭据',
+        (widget) => widget is TextField && fieldLabel(widget) == '凭据',
       ),
       'replacement-vertex-api-key',
     );
