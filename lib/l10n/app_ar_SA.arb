@@ -7236,5 +7236,12 @@
   "attachmentRepair": "البحث عن نسخة محلية",
   "attachmentExportIssues": "مشكلات المرفقات ({count})",
   "attachmentExportExplanation": "بعض الملفات مفقودة أو مراجعها غير صالحة. ستبقى الرسائل ومعلومات المرفقات محفوظة. سيحاول التطبيق إصلاحها عند التشغيل التالي.",
-  "attachmentExportContinue": "متابعة النسخ الاحتياطي"
+  "attachmentExportContinue": "متابعة النسخ الاحتياطي",
+  "@attachmentExportIssues": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

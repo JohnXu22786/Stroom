@@ -7236,5 +7236,12 @@
   "attachmentRepair": "Chercher une copie locale",
   "attachmentExportIssues": "Pièces jointes à vérifier ({count})",
   "attachmentExportExplanation": "Des fichiers manquent ou leurs références sont incorrectes. Les messages et les détails seront conservés. Stroom tentera une réparation au prochain démarrage.",
-  "attachmentExportContinue": "Continuer la sauvegarde"
+  "attachmentExportContinue": "Continuer la sauvegarde",
+  "@attachmentExportIssues": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

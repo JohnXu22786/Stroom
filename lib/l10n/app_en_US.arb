@@ -7236,5 +7236,12 @@
   "attachmentRepair": "Find local copy",
   "attachmentExportIssues": "Attachment issues ({count})",
   "attachmentExportExplanation": "Some original files are missing or have invalid references. Continuing keeps the messages and attachment details. Stroom will try to repair the affected attachments at the next startup.",
-  "attachmentExportContinue": "Continue backup"
+  "attachmentExportContinue": "Continue backup",
+  "@attachmentExportIssues": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

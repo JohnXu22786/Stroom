@@ -7236,5 +7236,12 @@
   "attachmentRepair": "로컬 복사본 찾기",
   "attachmentExportIssues": "첨부 파일 문제 {count}개",
   "attachmentExportExplanation": "원본이 없거나 참조가 잘못되었습니다. 계속하면 메시지와 첨부 정보는 유지됩니다. 다음 시작 시 자동 복구를 시도합니다.",
-  "attachmentExportContinue": "백업 계속"
+  "attachmentExportContinue": "백업 계속",
+  "@attachmentExportIssues": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

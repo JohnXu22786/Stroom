@@ -7236,5 +7236,12 @@
   "attachmentRepair": "ローカルコピーを検索",
   "attachmentExportIssues": "添付ファイルに問題があります（{count} 件）",
   "attachmentExportExplanation": "原本がないか、参照が無効です。続行するとメッセージと添付情報を保持します。次回の起動時に自動修復を試みます。",
-  "attachmentExportContinue": "バックアップを続行"
+  "attachmentExportContinue": "バックアップを続行",
+  "@attachmentExportIssues": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

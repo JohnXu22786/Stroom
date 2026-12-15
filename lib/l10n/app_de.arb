@@ -7236,5 +7236,12 @@
   "attachmentRepair": "Lokale Kopie suchen",
   "attachmentExportIssues": "Probleme mit Anhängen ({count})",
   "attachmentExportExplanation": "Dateien fehlen oder Verweise sind ungültig. Nachrichten und Anhangsdaten bleiben erhalten. Stroom versucht beim nächsten Start eine Reparatur.",
-  "attachmentExportContinue": "Sicherung fortsetzen"
+  "attachmentExportContinue": "Sicherung fortsetzen",
+  "@attachmentExportIssues": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

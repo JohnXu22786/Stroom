@@ -7236,5 +7236,12 @@
   "attachmentRepair": "Buscar copia local",
   "attachmentExportIssues": "Adjuntos con problemas ({count})",
   "attachmentExportExplanation": "Faltan archivos o hay referencias incorrectas. Se conservarán los mensajes y los detalles de los adjuntos. Stroom intentará repararlos en el próximo inicio.",
-  "attachmentExportContinue": "Continuar la copia"
+  "attachmentExportContinue": "Continuar la copia",
+  "@attachmentExportIssues": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }
