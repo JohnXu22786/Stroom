@@ -12010,7 +12010,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llmAccountUiNoAPI => '无需 API key；可选 key 仅用于身份标识。';
 
   @override
-  String get llmAccountUiNoCertification => '无认证';
+  String get llmAccountUiNoCertification => '无需密钥';
 
   @override
   String get llmAccountUiNoLocal => '暂无本地记录（最近 62 天）';
@@ -12301,7 +12301,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get llmAccountUiTheOptional =>
-      '可选的 AI Horde API Key 只提高排队优先级（kudos），不会增加模型权限。选择“无认证”即可使用匿名模式。';
+      '可选的 AI Horde API Key 只提高排队优先级（kudos），不会增加模型权限。选择“无需密钥”即可使用匿名模式。';
 
   @override
   String get llmAccountUiThePartner =>
@@ -12712,8 +12712,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llmOAuthGuideStepOne => 'Open the authorization page.';
 
   @override
-  String get llmOAuthGuideStepTwo =>
-      'Sign in and approve access on this same device. Keep Stroom open.';
+  String get llmOAuthGuideStepTwo => '在同一设备上登录并同意授权。请保持 Stroom 打开。';
 
   @override
   String get llmOAuthGuideStepThree =>
@@ -13007,7 +13006,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llmSave => '保存';
 
   @override
-  String get llmSaveBeforeModelRefresh => '保存账号及修改后才能刷新模型目录。';
+  String get llmSaveBeforeModelRefresh => '保存后，可在账号中刷新模型列表。';
 
   @override
   String get llmSavePolicy => '保存策略';
@@ -13281,13 +13280,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get siwcManageUsageFailed => '无法打开 ChatGPT 用量设置，请重试。';
 
   @override
+  String get llmChatGptSignInGuide =>
+      '使用 ChatGPT 订阅额度，无需 API 密钥。请在浏览器中登录并授权，保持 Stroom 打开。授权成功后会自动保存账号。';
+
+  @override
   String get llmChatGptSubscription => 'ChatGPT 订阅';
 
   @override
   String get llmLocalCodexCli => '本机 Codex CLI';
 
   @override
-  String get llmSearchProvidersAndPresets => '搜索供应商和预设';
+  String get llmSearchProvidersAndPresets => '搜索服务商或接入方式';
 
   @override
   String get llmAccountUiLocalCliUnavailable => '需要在桌面系统安装本机 CLI；Web 和移动端不可用。';
@@ -13474,7 +13477,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String llmAccountGuideGetCredential(String provider, String authentication) {
-    return '在 $provider 官方账号控制台获取所需的$authentication。确认已启用 API，且凭据有权访问模型。';
+    return '请在 $provider 的控制台获取 $authentication，并确认已开通模型访问权限。';
   }
 
   @override
@@ -13532,10 +13535,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get llmAccountGuideCustomNoAuth =>
-      '在下方的“端点地址”字段填写服务基础 URL。仅当端点允许匿名请求时，才留空认证信息。';
+      '请在下方填写服务的基础地址。仅当服务允许匿名访问时，才选择“无需密钥”。';
 
   @override
-  String get llmAccountGuideCustomCredential => '请向所配置服务的运营方获取 API Key。';
+  String get llmAccountGuideCustomCredential => '请向服务商获取 API 密钥（API Key）。';
 
   @override
   String get llmAccountGuideCatalogManaged =>
@@ -25540,7 +25543,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get llmAccountUiNoAPI => '无需 API key；可选 key 仅用于身份标识。';
 
   @override
-  String get llmAccountUiNoCertification => '无认证';
+  String get llmAccountUiNoCertification => '无需密钥';
 
   @override
   String get llmAccountUiNoLocal => '暂无本地记录（最近 62 天）';
@@ -25831,7 +25834,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get llmAccountUiTheOptional =>
-      '可选的 AI Horde API Key 只提高排队优先级（kudos），不会增加模型权限。选择“无认证”即可使用匿名模式。';
+      '可选的 AI Horde API Key 只提高排队优先级（kudos），不会增加模型权限。选择“无需密钥”即可使用匿名模式。';
 
   @override
   String get llmAccountUiThePartner =>
@@ -26532,7 +26535,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get llmSave => '保存';
 
   @override
-  String get llmSaveBeforeModelRefresh => '保存账号及修改后才能刷新模型目录。';
+  String get llmSaveBeforeModelRefresh => '保存后，可在账号中刷新模型列表。';
 
   @override
   String get llmSavePolicy => '保存策略';
@@ -26812,7 +26815,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get llmLocalCodexCli => '本机 Codex CLI';
 
   @override
-  String get llmSearchProvidersAndPresets => '搜索供应商和预设';
+  String get llmSearchProvidersAndPresets => '搜索服务商或接入方式';
 
   @override
   String get llmAccountUiLocalCliUnavailable => '需要在桌面系统安装本机 CLI；Web 和移动端不可用。';

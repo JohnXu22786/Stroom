@@ -7498,6 +7498,7 @@
     "description": "Account management UI copy."
   },
   "llmAccountSaved": "账号已保存",
+  "llmOAuthGuideStepTwo": "在同一设备上登录并同意授权。请保持 Stroom 打开。",
   "llmAccountOptions": "名称、模型与连接设置",
   "llmAccountCatalogRefreshed": "模型目录已刷新",
   "llmAccountSyncFailed": "账号已保存，但同步失败。请检查设置。",
@@ -7785,7 +7786,7 @@
   "@llmAccountUiNoAPI": {
     "description": "Account management UI copy."
   },
-  "llmAccountUiNoCertification": "无认证",
+  "llmAccountUiNoCertification": "无需密钥",
   "@llmAccountUiNoCertification": {
     "description": "Account management UI copy."
   },
@@ -8145,7 +8146,7 @@
   "@llmAccountUiTheModelGroup": {
     "description": "Account management UI copy."
   },
-  "llmAccountUiTheOptional": "可选的 AI Horde API Key 只提高排队优先级（kudos），不会增加模型权限。选择“无认证”即可使用匿名模式。",
+  "llmAccountUiTheOptional": "可选的 AI Horde API Key 只提高排队优先级（kudos），不会增加模型权限。选择“无需密钥”即可使用匿名模式。",
   "@llmAccountUiTheOptional": {
     "description": "Account management UI copy."
   },
@@ -8728,7 +8729,7 @@
   "llmSamePrioritySelectionLabel": "同优先级账号选择",
   "llmSamePriorityStrategySummary": "同优先级策略：{strategy}",
   "llmSave": "保存",
-  "llmSaveBeforeModelRefresh": "保存账号及修改后才能刷新模型目录。",
+  "llmSaveBeforeModelRefresh": "保存后，可在账号中刷新模型列表。",
   "llmSavePolicy": "保存策略",
   "llmSignInProvider": "登录 {provider}",
   "llmStableModelGroupHelp": "本地模型 ID 用于兼容已有会话；回退仅限此稳定组。",
@@ -8855,9 +8856,10 @@
   "siwcWelcomeDismiss": "知道了",
   "siwcManageUsage": "管理用量",
   "siwcManageUsageFailed": "无法打开 ChatGPT 用量设置，请重试。",
+  "llmChatGptSignInGuide": "使用 ChatGPT 订阅额度，无需 API 密钥。请在浏览器中登录并授权，保持 Stroom 打开。授权成功后会自动保存账号。",
   "llmChatGptSubscription": "ChatGPT 订阅",
   "llmLocalCodexCli": "本机 Codex CLI",
-  "llmSearchProvidersAndPresets": "搜索供应商和预设",
+  "llmSearchProvidersAndPresets": "搜索服务商或接入方式",
   "llmAccountUiLocalCliUnavailable": "需要在桌面系统安装本机 CLI；Web 和移动端不可用。",
   "@llmAccountUiLocalCliUnavailable": {"description": "Local CLI onboarding and platform availability guidance."},
   "llmAccountUiLocalCliAlternative": "改用 {alternative}",
@@ -8912,7 +8914,7 @@
   "@llmAccountGuideAnonymous": {"description": "匿名访问方式说明。"},
   "llmAccountGuideJson": "从服务商云控制台下载对应的服务账号或云凭据 JSON 文件。",
   "@llmAccountGuideJson": {"description": "云凭据 JSON 的获取位置。"},
-  "llmAccountGuideGetCredential": "在 {provider} 官方账号控制台获取所需的{authentication}。确认已启用 API，且凭据有权访问模型。",
+  "llmAccountGuideGetCredential": "请在 {provider} 的控制台获取 {authentication}，并确认已开通模型访问权限。",
   "@llmAccountGuideGetCredential": {"description": "服务商凭据获取说明。", "placeholders": {"provider": {"type": "String"}, "authentication": {"type": "String"}}},
   "llmAccountGuideFillAndSave": "填写上方必填项并保存。密钥保存在平台安全存储中；切换认证方式会清除尚未保存的凭据草稿。",
   "@llmAccountGuideFillAndSave": {"description": "安全保存账号凭据的说明。"},
@@ -8944,8 +8946,8 @@
   "@llmAccountGuideOllamaLocal": {"description": "说明 Ollama 本机地址在手机和桌面上的差异。"},
   "llmAccountGuideNoCredential": "此认证方式无需凭据；请确认服务商允许无凭据访问。",
   "@llmAccountGuideNoCredential": {"description": "无需凭据的认证方式说明。"},
-  "llmAccountGuideCustomNoAuth": "在下方的“端点地址”字段填写服务基础 URL。仅当端点允许匿名请求时，才留空认证信息。",
-  "llmAccountGuideCustomCredential": "请向所配置服务的运营方获取 API Key。",
+  "llmAccountGuideCustomNoAuth": "请在下方填写服务的基础地址。仅当服务允许匿名访问时，才选择“无需密钥”。",
+  "llmAccountGuideCustomCredential": "请向服务商获取 API 密钥（API Key）。",
   "@llmAccountGuideCustomCredential": {"description": "API key source for custom endpoints."},
   "@llmAccountGuideCustomNoAuth": {"description": "不需要认证的自定义端点说明。"},
   "llmAccountGuideCatalogManaged": "先保存账号，再使用可用的模型目录刷新功能。若刷新按钮不可用，表示该连接器提供固定模型目录，无法手动编辑。",

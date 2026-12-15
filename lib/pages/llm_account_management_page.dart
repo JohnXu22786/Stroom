@@ -5207,6 +5207,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   final _saveErrorKey = GlobalKey();
   final _nameFocus = FocusNode();
   final _endpointFocus = FocusNode();
+  final _credentialFocus = FocusNode();
+  final _optionsKey = GlobalKey();
   bool _endpointInvalid = false;
   bool _nameInvalid = false;
   bool _saving = false;
@@ -5637,6 +5639,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   void dispose() {
     _nameFocus.dispose();
     _endpointFocus.dispose();
+    _credentialFocus.dispose();
     _name.dispose();
     _endpoint.dispose();
     _azureDeployment.dispose();
@@ -5832,7 +5835,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       final connectorChanged = previousConnectorType != connectorId;
       if (connectorChanged) {
         _resetConnectionDraft();
-        _suggestName(widget.providerCatalog.findProvider(connectorId)!.displayName);
+        _suggestName(
+          _connectorTitle(connectorId, AppLocalizations.of(context)) ??
+              widget.providerCatalog.findProvider(connectorId)!.displayName,
+        );
         for (final field in [
           _endpoint, _region, _projectId, _cloudflareAccountId,
           _oauthClientId, _oauthClientSecret, _qoderAuthorizeUrl,
@@ -6168,6 +6174,44 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         _providerPresetId == null;
     final signIn = _authType == 'oauth' && !_usesJsonCredential &&
         widget.account == null && authLimitation == null;
+    final apiKeyLabel = switch (_connectorType) {
+      'bedrock' => 'Amazon Bedrock API Key',
+      'cursor' => 'Cursor User API Key',
+      'cloudflare-ai' => 'Cloudflare API Token',
+      'azure-ai' || 'azure-openai' => 'Azure API Key',
+      'aihorde' =>
+        l10n?.llmAccountUiAIHordeAPI ??
+            'AI Horde API Key（可选优先级）',
+      'glm-cn' => 'GLM Coding (China) API Key',
+      'minimax-cn' => 'MiniMax (China) API Key',
+      'opencode-go' => 'OpenCode Go API Key',
+      'opencode-zen' => 'OpenCode Zen API Key',
+      'qwen-cloud' => 'Qwen Cloud API Key',
+      'qwen-cloud-token-plan' =>
+        'Qwen Cloud Token Plan API Key',
+      _ when _details => l10n?.llmAccountUiCredentialsText ?? '凭据',
+      _ => l10n?.mcpApiKey ?? 'API 密钥',
+    };
+    final options = KeyedSubtree(
+      key: _optionsKey,
+      child: ListTile(
+        key: const ValueKey('llm_account_details'),
+        contentPadding: EdgeInsets.zero,
+        title: Text(l10n?.llmAccountOptions ?? '名称、模型与连接设置'),
+        subtitle: _details || _name.text == title ? null : ConstrainedText(
+          '${l10n?.llmAccountName ?? '账号名称'} · ${_name.text}',
+          maxLines: 1,
+        ),
+        trailing: Icon(_details ? Icons.expand_less : Icons.expand_more),
+        onTap: () {
+          setState(() => _details = !_details);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final target = _optionsKey.currentContext;
+            if (target != null) Scrollable.ensureVisible(target);
+          });
+        },
+      ),
+    );
     return Column(
       children: [
         Padding(
@@ -6178,7 +6222,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
               Expanded(
                 child: ConstrainedText(
                   widget.account == null
-                      ? l10n?.llmAccountEditTitleAdd ?? '添加 LLM 账号'
+                      ? l10n?.llmAccountAdd ?? '添加账号'
                       : l10n?.llmAccountEditTitleEdit ?? '编辑 LLM 账号',
                   style: Theme.of(context).textTheme.titleLarge,
                   maxLines: 1,
@@ -6196,29 +6240,29 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
               ListTile(
                 key: const ValueKey('llm_connector_picker_open'),
                 contentPadding: EdgeInsets.zero,
-                leading: _ConnectorBrandIcon(providerId: _connectorType, size: 30),
-                title: ConstrainedText(title, maxLines: 1),
-                subtitle: Text(
-                  _authLabel(_authType, connectorType: _connectorType, l10n: l10n),
+                leading: _providerPresetId != null
+                    ? const Icon(Icons.cloud_outlined, size: 30)
+                    : _ConnectorBrandIcon(providerId: _connectorType, size: 30),
+                title: ConstrainedText(
+                  title,
                   key: ValueKey('llm_selected_auth_$_authType'),
+                  maxLines: 1,
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
+                subtitle: !_details && (signIn || _authType == 'api_key')
+                    ? null
+                    : Text(_authLabel(
+                        _authType,
+                        connectorType: _connectorType,
+                        l10n: l10n,
+                      )),
                 trailing: Text(
                   l10n?.llmChangeProvider ?? '更换',
                   style: TextStyle(color: Theme.of(context).colorScheme.primary),
                 ),
                 onTap: () => _showPicker(changing: true),
               ),
-              ListTile(
-                key: const ValueKey('llm_account_details'),
-                contentPadding: EdgeInsets.zero,
-                title: Text(l10n?.llmAccountOptions ?? '名称、模型与连接设置'),
-                subtitle: _details ? null : ConstrainedText(
-                  '${l10n?.llmAccountName ?? '账号名称'} · ${_name.text}',
-                  maxLines: 1,
-                ),
-                trailing: Icon(_details ? Icons.expand_less : Icons.expand_more),
-                onTap: () => setState(() => _details = !_details),
-              ),
+              if (_details) options,
               if (_details)
                 TextField(
                   key: const ValueKey('llm_account_name'),
@@ -6310,8 +6354,11 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   ),
                 ),
               if (!_details && signIn)
-                Text(l10n?.llmOAuthGuideStepTwo ??
-                    '请在此设备上登录并授权，保持 Stroom 打开。'),
+                Text(_connectorType == 'codex'
+                    ? l10n?.llmChatGptSignInGuide ??
+                        '使用 ChatGPT 订阅额度。请在浏览器中登录并授权，保持 Stroom 打开。'
+                    : l10n?.llmOAuthGuideStepTwo ??
+                        '请在此设备上登录并授权，保持 Stroom 打开。'),
               if (!_details && _authType == 'api_key' &&
                   _officialApiKeyUri(_connectorType) != null)
                 Align(
@@ -6328,9 +6375,13 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 Text(custom
                     ? l10n?.llmAccountGuideCustomCredential ??
                         '请向服务提供方获取 API Key。'
-                    : l10n?.llmAccountGuideGetCredential(title, 'API Key') ??
+                    : l10n?.llmAccountGuideGetCredential(title, l10n.mcpApiKey) ??
                         '请从 $title 的官方控制台获取 API Key。'),
-              if ((_details || (!signIn && _authType != 'api_key')) &&
+              if (!_details && custom && _authType == 'none')
+                Text(l10n?.llmAccountGuideCustomNoAuth ??
+                    '请在下方填写服务的基础地址。仅当服务允许匿名访问时，才选择“无需密钥”。'),
+              if ((_details || (!signIn && _authType != 'api_key' &&
+                      !(custom && _authType == 'none'))) &&
                   authLimitation == null &&
                   !legacyAistudioRelay &&
                   !currentRouteUnavailable &&
@@ -6355,7 +6406,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                       : _connectorType == 'openai-compatibility' &&
                             _authType == 'none'
                       ? l10n?.llmAccountGuideCustomNoAuth ??
-                            'Enter the service base URL in the Endpoint field below. Leave authentication empty only when that endpoint allows unauthenticated requests.'
+                            'Enter the service base URL below. Use this option only if the service accepts requests without an API key.'
                       : _connectorType == 'kilocode' && _authType == 'none'
                       ? l10n?.llmAccountGuideAnonymous ??
                             'This mode needs no credential; only confirmed free models are available.'
@@ -6778,7 +6829,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                             '请输入 API 基础地址，例如 https://api.example.com/v1。'
                         : null,
                     errorMaxLines: 8,
-                    labelText: _isAzureConnector
+                    label: custom && !_details
+                        ? ConstrainedText(l10n?.providerApiUrlLabel ?? 'API 地址')
+                        : null,
+                    labelText: custom && !_details
+                        ? null
+                        : _isAzureConnector
                         ? 'Azure resource / Foundry host'
                         : _connectorType == 'ghe-copilot'
                         ? AppLocalizations.of(context)
@@ -7001,6 +7057,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 const SizedBox(height: 8),
                 TextField(
                   controller: _credential,
+                  focusNode: _credentialFocus,
                   enabled:
                       _authType != 'none' &&
                       _authType != 'relay' &&
@@ -7008,6 +7065,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                       _authType != 'aws_credential_chain',
                   obscureText: true,
                   decoration: InputDecoration(
+                    label: _authType == 'api_key'
+                        ? ConstrainedText(apiKeyLabel)
+                        : null,
                     labelText:
                         _connectorType == 'amazon-q' && _authType == 'oauth'
                         ? AppLocalizations.of(context)
@@ -7025,8 +7085,6 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         ? AppLocalizations.of(context)
                                   ?.llmAccountUiAWSCredentials ??
                               'AWS 凭据 JSON'
-                        : _connectorType == 'bedrock' && _authType == 'api_key'
-                        ? 'Amazon Bedrock API Key'
                         : _connectorType == 'vertex' &&
                               _authType == 'service_account'
                         ? AppLocalizations.of(context)
@@ -7035,26 +7093,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         : _authType == 'setup_token'
                         ? 'Claude Setup Token'
                         : _authType == 'api_key'
-                        ? switch (_connectorType) {
-                            'cursor' => 'Cursor User API Key',
-                            'cloudflare-ai' => 'Cloudflare API Token',
-                            'azure-ai' || 'azure-openai' => 'Azure API Key',
-                            'aihorde' =>
-                              AppLocalizations.of(context)
-                                      ?.llmAccountUiAIHordeAPI ??
-                                  'AI Horde API Key（可选优先级）',
-                            'glm-cn' => 'GLM Coding (China) API Key',
-                            'minimax-cn' => 'MiniMax (China) API Key',
-                            'opencode-go' => 'OpenCode Go API Key',
-                            'opencode-zen' => 'OpenCode Zen API Key',
-                            'qwen-cloud' => 'Qwen Cloud API Key',
-                            'qwen-cloud-token-plan' =>
-                              'Qwen Cloud Token Plan API Key',
-                            _ =>
-                              AppLocalizations.of(context)
-                                      ?.llmAccountUiCredentialsText ??
-                                  '凭据',
-                          }
+                        ? null
                         : _connectorType == 'qoder' && _authType == 'pat'
                         ? 'Qoder PAT（pt-…）'
                         : _connectorType == 'trae'
@@ -7069,7 +7108,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         : _connectorType == 'aihorde' && _authType == 'api_key'
                         ? AppLocalizations.of(context)
                                   ?.llmAccountUiTheOptional ??
-                              '可选的 AI Horde API Key 只提高排队优先级（kudos），不会增加模型权限。选择“无认证”即可使用匿名模式。'
+                              '可选的 AI Horde API Key 只提高排队优先级（kudos），不会增加模型权限。选择“无需密钥”即可使用匿名模式。'
                         : null,
                     hintText: _connectorType == 'trae'
                         ? 'Cloud-IDE-JWT eyJ…'
@@ -7182,6 +7221,19 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   },
                 ),
               ],
+              if (!_details && widget.account == null &&
+                  _authType == 'api_key')
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      l10n?.llmSaveBeforeModelRefresh ?? '保存账号后即可刷新模型目录。',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ),
+              if (!_details) options,
               if (widget.account != null)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -7412,7 +7464,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         child: Text(l10n?.modelSaving ?? '保存中…'),
                       )
                     : Text(signIn
-                        ? l10n?.llmSignInProvider(title) ?? '登录 $title'
+                        ? l10n?.llmSignInProvider(
+                            _connectorType == 'codex' ? 'ChatGPT' : title,
+                          ) ?? '登录 $title'
                         : l10n?.llmSave ?? '保存'),
               ),
             ],
@@ -8531,6 +8585,13 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         _authType != 'oauth' &&
         secret.isEmpty &&
         (!widget.hasCredential || credentialIdentityChanged)) {
+      if (widget.account == null && _authType == 'api_key') {
+        setState(() => _credentialInputError =
+            AppLocalizations.of(context)?.providerApiKeyInputHint ??
+                '输入 API 密钥');
+        _focusInvalidField(_credentialFocus);
+        return;
+      }
       setState(
         () => _error =
             AppLocalizations.of(context)
@@ -9568,7 +9629,12 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final query = _search.text.trim().toLowerCase();
+    final matchesApiKey =
+        'api_key api key ${_connectorAuthLabel('api_key', l10n: l10n)}'
+            .toLowerCase()
+            .contains(query);
     final servicePresets = llmOpenAiProviderPresets.where((preset) {
+      if (matchesApiKey) return true;
       final searchText =
           '${preset.displayName} ${preset.id} ${preset.baseUrl} ${preset.modelsUrl ?? ''}'
               .toLowerCase();
@@ -9602,6 +9668,10 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
             (type) => [
               _connectorAuthLabel(type, l10n: l10n),
               _authLabel(type, connectorType: provider.id, l10n: l10n),
+              if (provider.id == 'gitlab-duo' && type == 'oauth')
+                l10n?.llmSignInProvider('GitLab') ?? 'GitLab OAuth',
+              if (provider.id == 'gitlab-duo' && type == 'pat')
+                '${l10n?.llmAccountUiPersonalAccessToken ?? 'Personal access token'} (PAT)',
             ].join(' '),
           )
           .join(' ');
@@ -9985,6 +10055,7 @@ class _ConnectorChoiceCard extends StatelessWidget {
     if (!multiple || unavailableReason != null) return tile;
     return PopupMenuButton<String>(
       key: ValueKey('llm_connector_routes_${provider.id}'),
+      position: PopupMenuPosition.under,
       tooltip:
           l10n?.llmAccountUiAuthenticationMethod ??
           'Authentication method',
@@ -10028,13 +10099,15 @@ class _ConnectorChoiceCard extends StatelessWidget {
                       ),
                     ],
                   )
-                : Text(
-                    _authLabel(
-                      type,
-                      connectorType: provider.id,
-                      l10n: l10n,
-                    ),
-                  ),
+                : Text(switch ((provider.id, type)) {
+                    ('openai-compatibility', 'api_key') =>
+                      l10n?.mcpApiKey ?? 'API Key',
+                    ('gitlab-duo', 'oauth') =>
+                      l10n?.llmSignInProvider('GitLab') ?? 'GitLab OAuth',
+                    ('gitlab-duo', 'pat') =>
+                      '${l10n?.llmAccountUiPersonalAccessToken ?? 'Personal access token'} (PAT)',
+                    _ => _authLabel(type, connectorType: provider.id, l10n: l10n),
+                  }),
           ),
       ],
       child: tile,

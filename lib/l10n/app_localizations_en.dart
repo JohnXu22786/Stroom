@@ -13784,7 +13784,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get llmSaveBeforeModelRefresh =>
-      'Save the account and its changes before refreshing the model catalog.';
+      'After saving, refresh the model list from your account.';
 
   @override
   String get llmSavePolicy => 'Save policy';
@@ -14083,13 +14083,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not open ChatGPT usage settings. Please try again.';
 
   @override
+  String get llmChatGptSignInGuide =>
+      'Use your ChatGPT subscription allowance without an API key. Sign in and approve access in the browser. Keep Stroom open so it can save your account automatically.';
+
+  @override
   String get llmChatGptSubscription => 'ChatGPT subscription';
 
   @override
   String get llmLocalCodexCli => 'Local Codex CLI';
 
   @override
-  String get llmSearchProvidersAndPresets => 'Search providers and presets';
+  String get llmSearchProvidersAndPresets =>
+      'Search providers or sign-in methods';
 
   @override
   String get llmAccountUiLocalCliUnavailable =>
@@ -14347,7 +14352,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get llmAccountGuideCustomNoAuth =>
-      'Enter the service base URL in the Endpoint field below. Leave authentication empty only when that endpoint allows unauthenticated requests.';
+      'Enter the service base URL below. Use this option only if the service accepts requests without an API key.';
 
   @override
   String get llmAccountGuideCustomCredential =>
@@ -28054,7 +28059,7 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get llmSaveBeforeModelRefresh =>
-      'Save the account and its changes before refreshing the model catalog.';
+      'After saving, refresh the model list from your account.';
 
   @override
   String get llmSavePolicy => 'Save policy';
@@ -28342,7 +28347,8 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get llmLocalCodexCli => 'Local Codex CLI';
 
   @override
-  String get llmSearchProvidersAndPresets => 'Search providers and presets';
+  String get llmSearchProvidersAndPresets =>
+      'Search providers or sign-in methods';
 
   @override
   String get llmAccountUiLocalCliUnavailable =>

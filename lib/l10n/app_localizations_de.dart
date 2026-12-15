@@ -14288,6 +14288,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Could not open ChatGPT usage settings. Please try again.';
 
   @override
+  String get llmChatGptSignInGuide =>
+      'Use your ChatGPT subscription allowance without an API key. Sign in and approve access in the browser. Keep Stroom open so it can save your account automatically.';
+
+  @override
   String get llmChatGptSubscription => 'ChatGPT-Abo';
 
   @override
@@ -14553,7 +14557,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get llmAccountGuideCustomNoAuth =>
-      'Enter the service base URL in the Endpoint field below. Leave authentication empty only when that endpoint allows unauthenticated requests.';
+      'Enter the service base URL below. Use this option only if the service accepts requests without an API key.';
 
   @override
   String get llmAccountGuideCustomCredential =>

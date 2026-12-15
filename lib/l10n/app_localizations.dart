@@ -22719,7 +22719,7 @@ abstract class AppLocalizations {
   /// No description provided for @llmSaveBeforeModelRefresh.
   ///
   /// In en, this message translates to:
-  /// **'Save the account and its changes before refreshing the model catalog.'**
+  /// **'After saving, refresh the model list from your account.'**
   String get llmSaveBeforeModelRefresh;
 
   /// No description provided for @llmSavePolicy.
@@ -23232,6 +23232,12 @@ abstract class AppLocalizations {
   /// **'Could not open ChatGPT usage settings. Please try again.'**
   String get siwcManageUsageFailed;
 
+  /// No description provided for @llmChatGptSignInGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Use your ChatGPT subscription allowance without an API key. Sign in and approve access in the browser. Keep Stroom open so it can save your account automatically.'**
+  String get llmChatGptSignInGuide;
+
   /// No description provided for @llmChatGptSubscription.
   ///
   /// In en, this message translates to:
@@ -23247,7 +23253,7 @@ abstract class AppLocalizations {
   /// No description provided for @llmSearchProvidersAndPresets.
   ///
   /// In en, this message translates to:
-  /// **'Search providers and presets'**
+  /// **'Search providers or sign-in methods'**
   String get llmSearchProvidersAndPresets;
 
   /// Local CLI onboarding and platform availability guidance.
@@ -23631,7 +23637,7 @@ abstract class AppLocalizations {
   /// Guidance for custom endpoints that do not require authentication.
   ///
   /// In en, this message translates to:
-  /// **'Enter the service base URL in the Endpoint field below. Leave authentication empty only when that endpoint allows unauthenticated requests.'**
+  /// **'Enter the service base URL below. Use this option only if the service accepts requests without an API key.'**
   String get llmAccountGuideCustomNoAuth;
 
   /// API key source for custom endpoints.
