@@ -494,14 +494,14 @@ void main() {
     }
 
     await searchConnector('deepseek', 'deepseek');
-    expect(find.text('DeepSeek API'), findsOneWidget);
+    expect(find.text('DeepSeek API'), findsNWidgets(2));
     expect(
       find.byKey(const ValueKey('llm_connector_picker_search')),
       findsNothing,
     );
 
     await searchConnector('kimi', 'moonshot');
-    expect(find.text('Moonshot AI (Kimi API)'), findsOneWidget);
+    expect(find.text('Moonshot AI (Kimi API)'), findsNWidgets(2));
 
     await tester.tap(find.byKey(const ValueKey('llm_connector_picker_open')));
     await tester.pumpAndSettle();
@@ -3255,6 +3255,50 @@ void main() {
       expect(tester.widget<TextField>(models).controller!.text, pinnedModels);
     },
   );
+
+  testWidgets('generated name follows preset and custom clears old host', (
+    tester,
+  ) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    Future<void> choose(String value) async {
+      final field = find.byType(DropdownButtonFormField<String>).first;
+      final button = find.descendant(
+        of: field,
+        matching: find.byType(DropdownButton<String>),
+      );
+      tester.widget<DropdownButton<String>>(button).onChanged!(value);
+      await tester.pumpAndSettle();
+    }
+
+    String name() => tester.widget<TextField>(find.byType(TextField).first)
+        .controller!.text;
+    await choose('groq');
+    expect(name(), 'Groq');
+    await choose('fireworks');
+    expect(name(), contains('Fireworks'));
+    await tester.enterText(find.byType(TextField).first, 'Personal');
+    await choose('');
+    expect(name(), 'Personal');
+    expect(find.textContaining('api.fireworks.ai'), findsNothing);
+    await selectConnector(tester, 'qwen-cloud');
+    await selectConnector(tester, 'amazon-q');
+    expect(
+      tester.widgetList<TextField>(find.byType(TextField))
+          .map((field) => field.controller?.text),
+      contains('us-east-1'),
+    );
+  });
 
   testWidgets('switching provider presets clears the credential draft', (
     tester,
