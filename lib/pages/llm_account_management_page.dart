@@ -503,7 +503,9 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
             connectorType: account.connectorType,
             authType: account.authType,
             displayName: account.displayName,
-            status: account.status,
+            status: !result.statusEdited && account.status == AiGatewayAccountStatus.unknown
+                ? AiGatewayAccountStatus.ready
+                : account.status,
             endpointConfig: account.endpointConfig,
             models: account.models,
             policy: account.policy,
@@ -4792,6 +4794,7 @@ class _AccountEditResult {
   final Map<String, String> oauthConfiguration;
   final bool requiresOAuthAuthorization;
   final bool requiresCliLogin;
+  final bool statusEdited;
   final bool traeCallbackIssued;
 
   const _AccountEditResult(
@@ -4800,6 +4803,7 @@ class _AccountEditResult {
     this.oauthConfiguration = const {},
     this.requiresOAuthAuthorization = false,
     this.requiresCliLogin = false,
+    this.statusEdited = false,
     this.traeCallbackIssued = false,
   });
 }
@@ -5142,6 +5146,24 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     }
   }
 
+  bool _statusEdited = false;
+  bool _nameEdited = false;
+
+  void _suggestName(String value) {
+    if (!_nameEdited && widget.account == null) _name.text = value;
+  }
+
+  void _resetConnectionDraft() {
+    _credentialInputGeneration++;
+    _credential.clear();
+    _credentialInputError = null;
+    _error = null;
+    _discoveredModels = const [];
+    if (!_statusEdited) _status = AiGatewayAccountStatus.unknown;
+    _selectedCommandCodeModelId = null;
+    _commandCodeModelProtocol = '';
+  }
+
   void _selectProviderPreset(String value) {
     final preset = findLlmOpenAiProviderPreset(value.isEmpty ? null : value);
     final previousPreset = findLlmOpenAiProviderPreset(_providerPresetId);
@@ -5152,13 +5174,15 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       _generatedPresetFallbackModelIds,
     );
     final authTypeChanged = preset != null && _authType != preset.authType;
-    if (_providerPresetId != preset?.id || authTypeChanged) {
-      _credentialInputGeneration++;
-    }
     setState(() {
       if (_providerPresetId != preset?.id || authTypeChanged) {
-        _credential.clear();
-        _credentialInputError = null;
+        _resetConnectionDraft();
+        if (preset == null) {
+          _endpoint.clear();
+          _apiProtocol = builtinDefaultApiProtocolForConnector(_connectorType);
+          _suggestName(AppLocalizations.of(context)?.llmAccountUiCustomOpenAI ??
+              'Custom endpoint');
+        }
       }
       _providerPresetId = preset?.id;
       _draftChanged = true;
@@ -5202,7 +5226,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       _authType = preset.authType;
       _apiProtocol = preset.defaultApiProtocol;
       _endpoint.text = preset.baseUrl;
-      if (_name.text.trim().isEmpty) _name.text = preset.displayName;
+      _suggestName(preset.displayName);
       if (preset.fallbackModels.isNotEmpty) {
         _selectedCommandCodeModelId =
             '${preset.modelIdPrefix}${preset.fallbackModels.first.id}';
@@ -5730,7 +5754,22 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       _draftChanged = true;
       final previousConnectorType = _connectorType;
       final connectorChanged = previousConnectorType != connectorId;
-      if (connectorChanged) _credentialInputGeneration++;
+      if (connectorChanged) {
+        _resetConnectionDraft();
+        _suggestName(widget.providerCatalog.findProvider(connectorId)!.displayName);
+        for (final field in [
+          _endpoint, _region, _projectId, _cloudflareAccountId,
+          _oauthClientId, _oauthClientSecret, _qoderAuthorizeUrl,
+          _qoderTokenUrl, _qoderUserInfoUrl, _googleCloudProjectId,
+          _devinCliExecutable, _azureDeployment,
+        ]) {
+          field.clear();
+        }
+        _validatedTraeCallbackCredential = null;
+        _trustDevinCliExecutable = false;
+        _reconnectCli = false;
+        if (connectorId == 'amazon-q') _region.text = 'us-east-1';
+      }
       _connectorType = connectorId;
       if (selectedAuthType != null) {
         _applyAuthTypeSelection(selectedAuthType);
@@ -5841,9 +5880,6 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       } else if (connectorId == 'qwen-cloud' &&
           previousConnectorType != 'qwen-cloud') {
         _region.text = 'ap-southeast-1';
-      } else if (connectorId != 'qwen-cloud' &&
-          previousConnectorType == 'qwen-cloud') {
-        _region.clear();
       }
       final available =
           widget.providerCatalog
@@ -6022,7 +6058,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   labelText:
                       AppLocalizations.of(context)?.llmAccountName ?? '账号名称',
                 ),
-                onChanged: (_) => setState(() => _draftChanged = true),
+                onChanged: (value) => setState(() {
+                  _nameEdited = value.trim().isNotEmpty;
+                  _draftChanged = true;
+                }),
               ),
               const SizedBox(height: 8),
               Row(
@@ -7092,6 +7131,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
               const SizedBox(height: 8),
               DropdownButtonFormField<AiGatewayAccountStatus>(
                 isExpanded: true,
+                key: ValueKey(_status),
                 initialValue: _status,
                 decoration: InputDecoration(
                   labelText:
@@ -7112,6 +7152,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   if (value != null) {
                     setState(() {
                       _draftChanged = true;
+                      _statusEdited = true;
                       _status = value;
                     });
                   }
@@ -8043,7 +8084,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     }
     final endpoint = _endpoint.text.trim();
     final endpointConfig = Map<String, dynamic>.from(
-      widget.account?.endpointConfig ?? const <String, dynamic>{},
+      widget.account?.connectorType == _connectorType
+          ? widget.account!.endpointConfig
+          : const <String, dynamic>{},
     );
     if (_connectorType == 'cloudflare-ai') {
       endpointConfig
@@ -8421,6 +8464,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         secret,
         oauthConfiguration: oauthConfiguration,
         requiresOAuthAuthorization: requiresOAuthAuthorization,
+        statusEdited: _statusEdited,
         requiresCliLogin:
             account.connectorType == 'devin-cli-agentic' &&
             (widget.account?.connectorType != 'devin-cli-agentic' ||
