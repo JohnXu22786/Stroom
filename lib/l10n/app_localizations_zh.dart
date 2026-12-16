@@ -13547,6 +13547,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llmAccountGoogleClientSecret => 'Google OAuth 客户端密钥';
 
   @override
+  String get llmAccountGitHubEnterpriseClientId =>
+      'GitHub Enterprise OAuth 客户端 ID（可选）';
+
+  @override
   String get llmAccountGitLabClientId => 'GitLab Duo OAuth 客户端 ID';
 
   @override

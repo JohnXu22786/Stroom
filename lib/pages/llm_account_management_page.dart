@@ -73,13 +73,6 @@ bool _localCliRouteUnavailable(
         (connectorId == 'qoder' && authType == 'pat')) &&
     !localCliRouteAvailable(isWeb: isWeb, platform: platform);
 
-Uri? _officialApiKeyUri(String connectorId) => switch (connectorId) {
-  'openai-api' => Uri.parse('https://platform.openai.com/api-keys'),
-  'claude' => Uri.parse('https://console.anthropic.com/settings/keys'),
-  'deepseek' => Uri.parse('https://platform.deepseek.com/api_keys'),
-  _ => null,
-};
-
 String? _localCliAlternative(String connectorId) => switch (connectorId) {
   'codex-app-server' => 'codex|oauth',
   'zcode-cli' => 'qwen-cloud-token-plan',
@@ -5667,14 +5660,70 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     }
   }
 
+  Uri? get _officialApiKeyUri {
+    final endpoint = _endpoint.text.trim();
+    final preset = _connectorType == 'openai-compatibility'
+        ? _providerPresetId
+        : null;
+    if (preset != null) {
+      if (preset == 'openrouter') {
+        if (!_isOpenRouterEndpoint(endpoint)) return null;
+      } else if (endpoint != _accountPresetForId(preset)?.baseUrl &&
+          !_regionalUrls.contains(endpoint)) {
+        return null;
+      }
+    } else if (endpoint.isNotEmpty && !_regionalUrls.contains(endpoint)) {
+      return null;
+    }
+
+    final host = endpoint.isEmpty
+        ? regionalApiRoutes[_connectorType]?.hosts.first
+        : Uri.tryParse(endpoint)?.host;
+    final url = switch (preset ?? _connectorType) {
+      'openai-api' => 'https://platform.openai.com/api-keys',
+      'claude' => 'https://console.anthropic.com/settings/keys',
+      'deepseek' => 'https://platform.deepseek.com/api_keys',
+      'openrouter' => 'https://openrouter.ai/settings/keys',
+      'groq' => 'https://console.groq.com/keys',
+      'huggingface' => 'https://huggingface.co/settings/tokens',
+      'gemini' || 'gemini-interactions' || 'aistudio' =>
+        'https://aistudio.google.com/apikey',
+      'glm' || 'glm-cn' || 'bigmodel' => host == 'api.z.ai'
+          ? 'https://z.ai/manage-apikey/apikey-list'
+          : 'https://bigmodel.cn/usercenter/proj-mgmt/apikeys',
+      'moonshot' => host == 'api.moonshot.cn'
+          ? 'https://platform.moonshot.cn/console/api-keys'
+          : 'https://platform.moonshot.ai/console/api-keys',
+      'minimax' || 'minimax-cn' => host == 'api.minimax.io'
+          ? 'https://platform.minimax.io/user-center/basic-information/interface-key'
+          : 'https://platform.minimaxi.com/user-center/basic-information/interface-key',
+      'siliconflow' => host == 'api.siliconflow.cn'
+          ? 'https://cloud.siliconflow.cn/account/ak'
+          : 'https://cloud.siliconflow.com/account/ak',
+      'mistral' => 'https://console.mistral.ai/api-keys',
+      'fireworks' => 'https://fireworks.ai/account/api-keys',
+      'together' => 'https://api.together.ai/settings/api-keys',
+      _ => null,
+    };
+    return url == null ? null : Uri.parse(url);
+  }
+
   Future<void> _openOfficialApiKeyPage() async {
-    final uri = _officialApiKeyUri(_connectorType);
+    final uri = _officialApiKeyUri;
     if (uri == null) return;
+    final browser = await _loginBrowser(context, _providerPresetId ?? _connectorType);
+    if (!mounted || browser == null || uri != _officialApiKeyUri) return;
     var opened = false;
-    try {
-      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {
-      // The provider's browser may be unavailable on this device.
+    for (final mode in [
+      if (browser == _LoginBrowser.tab) LaunchMode.inAppBrowserView,
+      LaunchMode.externalApplication,
+    ]) {
+      try {
+        opened = await launchUrl(uri, mode: mode);
+      } catch (_) {
+        // A supported browser tab can still fail to open.
+      }
+      if (opened || !mounted) break;
     }
     if (!opened && mounted) {
       setState(() => _error = AppLocalizations.of(context)?.llmAccountGuideOpenLinkFailed ??
@@ -6475,7 +6524,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     : l10n?.llmOAuthGuideStepTwo ??
                         '请在此设备上登录并授权，保持 Stroom 打开。'),
               if (!_details && _authType == 'api_key' &&
-                  _officialApiKeyUri(_connectorType) != null)
+                  _officialApiKeyUri != null)
                 Align(
                   alignment: AlignmentDirectional.centerStart,
                   child: TextButton.icon(
@@ -6486,7 +6535,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   ),
                 ),
               if (!_details && _authType == 'api_key' &&
-                  _officialApiKeyUri(_connectorType) == null)
+                  _officialApiKeyUri == null)
                 Text(custom
                     ? l10n?.llmAccountGuideCustomCredential ??
                         '请向服务提供方获取 API Key。'
@@ -6550,7 +6599,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                             ) ??
                             'Get the required credential for ${connector.displayName} from its official account console.',
                   action: _authType == 'api_key' &&
-                          _officialApiKeyUri(_connectorType) != null
+                          _officialApiKeyUri != null
                       ? OutlinedButton.icon(
                           onPressed: _openOfficialApiKeyPage,
                           icon: const Icon(Icons.open_in_new),
@@ -6911,10 +6960,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 TextField(
                   controller: _oauthClientId,
                   decoration: InputDecoration(
-                    labelText:
-                        AppLocalizations.of(context)
-                            ?.llmGoogleOAuthPrerequisites ??
-                        'Enterprise OAuth application client ID (optional)',
+                    label: ConstrainedText(
+                      l10n?.llmAccountGitHubEnterpriseClientId ??
+                          'GitHub Enterprise OAuth client ID (optional)',
+                    ),
                   ),
                   onChanged: (_) => setState(() => _draftChanged = true),
                 ),

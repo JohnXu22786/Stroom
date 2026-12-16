@@ -9006,6 +9006,7 @@
   "@llmAccountGuideOpenLinkFailed": {"description": "Unable to open the official provider console."},
   "llmAccountGoogleClientId": "Google OAuth Desktop client ID",
   "llmAccountGoogleClientSecret": "Google OAuth client secret",
+  "llmAccountGitHubEnterpriseClientId": "GitHub Enterprise OAuth client ID (optional)",
   "llmAccountGitLabClientId": "GitLab Duo OAuth client ID",
   "llmAccountGitLabClientSecret": "GitLab Duo OAuth client secret",
   "llmAccountGuideCookie": "Only use a trusted API that accepts Cookie directly. Paste the value manually (for example, sid=abc). Stroom won’t open a website or renew the Cookie.",
