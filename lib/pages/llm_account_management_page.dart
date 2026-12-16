@@ -2206,7 +2206,7 @@ Future<_LoginBrowser?> _loginBrowser(
                     onChanged: (value) =>
                         setState(() => remember = value ?? false),
                     title: Text(l10n?.llmOAuthBrowserRemember ??
-                        'Remember for this provider'),
+                        'Set as default for this provider'),
                   ),
                 ],
               ),
@@ -5738,10 +5738,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final region = domestic
         ? l10n?.llmDomesticRegion ?? 'China'
         : l10n?.llmInternationalRegion ?? 'International';
-    final plan = _connectorType == 'glm-cn'
-        ? ' · ${l10n?.llmCodingPlan ?? 'Coding Plan'}'
-        : '';
-    return '$region$plan · $host';
+    return '$region · $host';
   }
 
   List<String> _cloudProtocols(String id) => cloudApiProtocolsForModel(
@@ -6288,6 +6285,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
             '请输入 API 基础地址，例如 https://api.example.com/v1。';
     final openRouter = custom && _authType == 'api_key' &&
         _isOpenRouterEndpoint(_endpoint.text.trim());
+    final googleOAuth = _authType == 'oauth' &&
+        (_connectorType == 'gemini' || _connectorType == 'aistudio');
     final signIn = _authType == 'oauth' && !_usesJsonCredential &&
         widget.account == null && authLimitation == null;
     final apiKeyLabel = switch (_connectorType) {
@@ -6469,7 +6468,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     ),
                   ),
                 ),
-              if (!_details && signIn)
+              if (!_details && signIn && !googleOAuth)
                 Text(_connectorType == 'codex'
                     ? l10n?.llmChatGptSignInGuide ??
                         '使用 ChatGPT 订阅额度。请在浏览器中登录并授权，保持 Stroom 打开。'
@@ -6860,12 +6859,16 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   onChanged: (_) => setState(() => _draftChanged = true),
                 ),
               ],
-              if ((_connectorType == 'gemini' ||
-                      _connectorType == 'aistudio') &&
-                  _authType == 'oauth') ...[
-                const SizedBox(height: 8),
-                Text(
-                  AppLocalizations.of(context)?.llmGoogleOAuthPrerequisites ?? '此连接使用 Google Generative Language API OAuth；需要你管理的 Google Cloud 项目、已启用 Generative Language API 和配置好的 OAuth Desktop 客户端。请求会按此项目计量，不使用 Code Assist 或 AI Studio 网页登录。',
+              if (googleOAuth) ...[
+                Text(l10n?.llmGoogleOAuthBilling ??
+                    'Requests are billed to your Google Cloud project. Personal subscriptions do not apply.'),
+                ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: Text(l10n?.llmGoogleOAuthSetup ?? 'Google OAuth setup'),
+                  children: [
+                    Text(l10n?.llmGoogleOAuthPrerequisites ??
+                        'Enable the Generative Language API and configure a Desktop OAuth client.'),
+                  ],
                 ),
                 const SizedBox(height: 8),
                 TextField(
@@ -6920,6 +6923,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
               if (_regionalUrls.length > 1) ...[
                 DropdownButtonFormField<String>(
                   key: const ValueKey('llm_account_region'),
+                  itemHeight: null,
                   dropdownColor: StroomMenuStyle.surface(context),
                   borderRadius: StroomMenuStyle.borderRadius,
                   isExpanded: true,
@@ -6931,7 +6935,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     for (final url in _regionalUrls)
                       DropdownMenuItem(
                         value: url,
-                        child: ConstrainedText(_regionLabel(url, l10n), maxLines: 1),
+                        child: Text(_regionLabel(url, l10n)),
                       ),
                   ],
                   onChanged: (url) {
@@ -10312,6 +10316,7 @@ class _ConnectorChoiceCard extends StatelessWidget {
         .map((type) => _authLabel(type, connectorType: provider.id, l10n: l10n))
         .toList();
     final showAuth =
+        (visibleAuthTypes.length == 1 || provider.id == 'codex') &&
         provider.id != 'codex-app-server' &&
         (provider.id != 'codex' || allowUnavailableAuth);
     final multiple = visibleAuthTypes.length > 1 && onAuthSelected != null;

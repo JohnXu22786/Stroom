@@ -12710,7 +12710,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llmOAuthBrowserSystem => 'System browser';
 
   @override
-  String get llmOAuthBrowserRemember => 'Remember for this provider';
+  String get llmOAuthBrowserRemember => 'Set as default for this provider';
+
+  @override
+  String get llmGoogleOAuthBilling =>
+      'Requests are billed to your Google Cloud project. Personal subscriptions do not apply.';
+
+  @override
+  String get llmGoogleOAuthSetup => 'Google OAuth setup';
 
   @override
   String get llmOAuthBrowserContinue => 'Continue';
@@ -26278,7 +26285,13 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get llmOAuthBrowserSystem => '系统浏览器';
 
   @override
-  String get llmOAuthBrowserRemember => '记住此服务商的选择';
+  String get llmOAuthBrowserRemember => '设为此服务商的默认浏览器';
+
+  @override
+  String get llmGoogleOAuthBilling => '请求按 Google Cloud 项目计费，不使用个人订阅额度。';
+
+  @override
+  String get llmGoogleOAuthSetup => '如何配置 Google OAuth';
 
   @override
   String get llmOAuthBrowserContinue => '继续';
