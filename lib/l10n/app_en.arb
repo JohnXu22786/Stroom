@@ -9019,6 +9019,7 @@
   "llmAccountGuideCookie": "Only use a trusted API that accepts Cookie directly. Paste the value manually (for example, sid=abc). Stroom won’t open a website or renew the Cookie.",
   "llmAccountGuideCookieUrl": "Enter an HTTPS API base URL with its version and no login details, query or fragment.",
   "llmAccountGuideCookieInvalid": "Enter a valid Cookie value without the header name or attributes. Enter it again if the server or port changes.",
+  "llmAccountGuideOmniRoute": "Connect Web Cookie accounts in your own OmniRoute instance. Enter its /v1 URL and OmniRoute API key here. Use HTTPS outside localhost. Never enter website cookies here. Save and refresh models, then select a discovered model for Chat or Task Flow.",
   "llmAccountGuideLmStudio": "Use the full LM Studio chat URL. On a phone, replace localhost with the address of your computer.",
   "llmAccountGuideBaseUrl": "Enter the API base URL, for example https://api.example.com/v1. Do not add a chat/completions path; Stroom adds the selected protocol path.",
   "@llmAccountGuideBaseUrl": {"description": "Custom compatible endpoint base URL format."},

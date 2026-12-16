@@ -13593,6 +13593,10 @@ class AppLocalizationsZh extends AppLocalizations {
       '请输入有效的 Cookie 值，不含请求头名称或属性。更换服务器或端口后请重新输入。';
 
   @override
+  String get llmAccountGuideOmniRoute =>
+      '先在自己的 OmniRoute 实例中连接 Web Cookie 账号。这里填写实例的 /v1 地址和 OmniRoute API 密钥，切勿输入网站 Cookie。本机以外请使用 HTTPS。保存并刷新模型后，即可在聊天或任务流中选择已发现的模型。';
+
+  @override
   String get llmAccountGuideLmStudio =>
       '请填写完整的 LM Studio 聊天接口地址。在手机上使用时，请将 localhost 换成电脑的网络地址。';
 

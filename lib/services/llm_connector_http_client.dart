@@ -262,9 +262,8 @@ class LlmConnectorHttpClient {
     var didRetryZedToken = false;
     while (true) {
       final requestCancelToken = _requestCancelToken(cancelToken);
-      final credential = storedAccount.authType == 'cookie'
-          ? await accountService.readCookieCredential(storedAccount)
-          : await accountService.readCredential(storedAccount.id);
+      final credential =
+          await accountService.readRequestCredential(storedAccount);
       final bedrockStreamingCapability =
           storedAccount.connectorType == 'bedrock'
               ? storedAccount.models

@@ -14600,6 +14600,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Enter a valid Cookie value without the header name or attributes. Enter it again if the server or port changes.';
 
   @override
+  String get llmAccountGuideOmniRoute =>
+      'Connect Web Cookie accounts in your own OmniRoute instance. Enter its /v1 URL and OmniRoute API key here. Use HTTPS outside localhost. Never enter website cookies here. Save and refresh models, then select a discovered model for Chat or Task Flow.';
+
+  @override
   String get llmAccountGuideLmStudio =>
       'Use the full LM Studio chat URL. On a phone, replace localhost with the address of your computer.';
 

@@ -190,6 +190,11 @@ const llmAccountShortcutPresets = <String, LlmProviderPreset>{
     displayName: 'OpenRouter',
     baseUrl: 'https://openrouter.ai/api/v1/chat/completions',
   ),
+  'omniroute': LlmProviderPreset(
+    id: 'omniroute',
+    displayName: 'OmniRoute Web Cookie',
+    baseUrl: 'http://127.0.0.1:20128/v1/chat/completions',
+  ),
   'lmstudio': LlmProviderPreset(
     id: 'lmstudio',
     displayName: 'LM Studio',
@@ -197,7 +202,79 @@ const llmAccountShortcutPresets = <String, LlmProviderPreset>{
   ),
 };
 
+// OmniRoute d1ba822, src/shared/constants/providers/web-cookie*.ts.
+// Firefly has no LLM service. Catalog prefix mode can be alias or canonical.
+const omniRouteWebAliases = {
+  'chatgpt-web': 'chatgpt-web',
+  'chatgpt-web-codex': 'cgpt-codex',
+  'grok-web': 'gw',
+  'gemini-web': 'gweb',
+  'perplexity-web': 'pplx-web',
+  'blackbox-web': 'bb-web',
+  'muse-spark-web': 'ms-web',
+  'claude-web': 'cw',
+  'deepseek-web': 'ds-web',
+  'copilot-web': 'copilot',
+  'copilot-m365-web': 'm365copilot',
+  't3-web': 't3chat',
+  'inner-ai': 'in-ai',
+  'adapta-web': 'adp-web',
+  'lmarena': 'lma',
+  'yuanbao-web': 'ybw',
+  'tencent-aistudio-web': 'tasw',
+  'huggingchat': 'huggingchat',
+  'poe-web': 'poe',
+  'venice-web': 'ven',
+  'v0-vercel-web': 'v0-vercel-web',
+  'kimi-web': 'kimi-web',
+  'doubao-web': 'db',
+  'zenmux-free': 'zmf',
+  'tinycms-web': 'tcw',
+  'zai-web': 'zw',
+  'promptql': 'pql',
+  'notion-web': 'nw',
+  'hyperagent': 'ha',
+  'conol-web': 'cnl',
+  'twinmind': 'tm',
+  'syntx': 'stx',
+  'maxai': 'mx',
+  'uc': 'ucn',
+  'chatplayground': 'cpl',
+  'notrack-web': 'ntw',
+};
+
+bool isOmniRouteChatModel(String id, Map<String, dynamic> row) {
+  final slash = id.indexOf('/');
+  if (slash <= 0 || slash == id.length - 1 || id.trim() != id) return false;
+  final prefix = id.substring(0, slash);
+  final owner = row['owned_by'];
+  final endpoints = row['supported_endpoints'];
+  final capabilities = row['capabilities'];
+  return omniRouteWebAliases.entries.any((entry) =>
+          (entry.key == prefix || entry.value == prefix) &&
+          (owner == null || owner == entry.key || owner == entry.value)) &&
+      row['supported_in_api'] != false &&
+      !(capabilities is Map &&
+          (capabilities['chat'] == false || capabilities['streaming'] == false)) &&
+      const {null, 'chat', 'llm', 'text'}.contains(row['type']) &&
+      (endpoints == null || endpoints is List && endpoints.contains('chat'));
+}
+
+bool isOmniRouteEndpoint(String url) {
+  final uri = Uri.tryParse(url);
+  return uri != null &&
+      uri.host.isNotEmpty &&
+      uri.userInfo.isEmpty &&
+      !uri.hasQuery &&
+      !uri.hasFragment &&
+      (uri.scheme == 'https' ||
+          uri.scheme == 'http' &&
+              const {'127.0.0.1', 'localhost', '::1'}.contains(uri.host)) &&
+      RegExp(r'/v1(/chat/completions)?/?$').hasMatch(uri.path);
+}
+
 final _featuredRoutes = {
+  'omniroute': _standardRoutes('omniroute', messages: false, responses: false),
   for (final id in [
     'fireworks',
     'huggingface',
