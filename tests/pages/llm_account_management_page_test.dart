@@ -208,6 +208,63 @@ void main() {
     );
   });
 
+  testWidgets('More keeps global search and compatible shortcuts usable',
+      (tester) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add account'));
+    await tester.pumpAndSettle();
+    final more = find.byKey(const ValueKey('llm_connector_more'));
+    await tester.scrollUntilVisible(
+      more,
+      400,
+      scrollable: find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      ).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('llm_service_preset_agentrouter')),
+        findsOneWidget);
+    for (final route in [
+      ('openrouter', 'api_key', 'https://openrouter.ai/api/v1/chat/completions'),
+      ('lmstudio', 'none', 'http://localhost:1234/v1/chat/completions'),
+    ]) {
+      await selectPreset(tester, route.$1);
+      expectAuth(route.$2);
+      expect(find.text(route.$3), findsOneWidget);
+      if (route.$2 == 'api_key') {
+        final credential = find.byWidgetPredicate(
+          (widget) => widget is TextField && widget.obscureText,
+        );
+        await tester.enterText(credential, 'draft-key');
+        await selectPreset(tester, route.$1);
+        expect(tester.widget<TextField>(credential).controller!.text, 'draft-key');
+      }
+      await selectCustom(tester);
+      expect(find.text(route.$3), findsNothing);
+    }
+    const url = 'https://openrouter.ai/api/v1/chat/completions';
+    await selectConnector(tester, 'openai-compatibility', 'none');
+    await tester.enterText(find.byType(TextField).at(1), url);
+    await selectConnector(tester, 'openai-compatibility', 'none');
+    expect(find.text(url), findsOneWidget);
+    await selectPreset(tester, 'openrouter');
+    expectAuth('api_key');
+  });
+
   testWidgets('phone picker keeps the draft when Change is cancelled', (
     tester,
   ) async {
@@ -720,7 +777,21 @@ void main() {
     final first = find.byKey(const ValueKey('llm_connector_choice_oneminai'));
     final preset = find.byKey(const ValueKey('llm_service_preset_agentrouter'));
     final horde = find.byKey(const ValueKey('llm_connector_choice_aihorde'));
-    expect(tester.getTopLeft(custom).dy, lessThan(tester.getTopLeft(first).dy));
+    final anthropic = find.byKey(const ValueKey('llm_connector_choice_claude'));
+    expect(tester.getTopLeft(custom).dy, lessThan(tester.getTopLeft(anthropic).dy));
+    expect(first, findsNothing);
+    final more = find.byKey(const ValueKey('llm_connector_more'));
+    await tester.scrollUntilVisible(
+      more,
+      400,
+      scrollable: find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      ).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(more);
+    await tester.pumpAndSettle();
     expect(tester.getTopLeft(first).dy, lessThan(tester.getTopLeft(preset).dy));
     expect(tester.getTopLeft(preset).dy, lessThan(tester.getTopLeft(horde).dy));
     await tester.tap(preset);
@@ -4323,6 +4394,48 @@ void main() {
       );
     },
   );
+
+  const routerUrl = 'https://openrouter.ai/api/v1/chat/completions';
+  const otherUrl = 'https://example.test/v1/chat/completions';
+  for (final (source, target) in [(routerUrl, otherUrl), (otherUrl, routerUrl)]) {
+    testWidgets('changing host from $source requires a replacement key',
+        (tester) async {
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
+      );
+      await service.saveAccount(
+        LlmAccount(
+          id: 'change-host',
+          connectorType: 'openai-compatibility',
+          authType: 'api_key',
+          displayName: 'Compatible account',
+          endpointConfig: {
+            'baseUrl': source,
+            'apiProtocol': 'openai.chat_completions',
+          },
+          models: const [],
+        ),
+        secret: 'existing-key',
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LlmAccountManagementPage(gateway: _testGateway(service)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _openFirstManagementDetail(tester);
+      await tester.tap(find.text('编辑账号'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, source), target);
+      await tester.ensureVisible(saveAction().last);
+      await tester.tap(saveAction().last);
+      await tester.pumpAndSettle();
+      expect(find.text('请输入凭据。'), findsOneWidget);
+      expect((await service.listAccounts()).single.endpointConfig['baseUrl'],
+          source);
+    });
+  }
 
   testWidgets('changing OpenAI provider preset requires a replacement key', (
     tester,

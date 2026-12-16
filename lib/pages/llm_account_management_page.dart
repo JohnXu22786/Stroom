@@ -4905,6 +4905,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   late String _authType;
   late String _apiProtocol;
   String? _providerPresetId;
+  String? _compatibleDefaultId;
   final Set<String> _generatedPresetFallbackLines = {};
   final Set<String> _generatedPresetFallbackModelIds = {};
   final Map<String, String> _inheritedPresetProtocolOverrides = {};
@@ -5781,7 +5782,23 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   void _handleConnectorSelection(String? value) {
     if (value == null) return;
     var connectorId = value;
+    if (_compatibleDefaults[connectorId] case final defaults?) {
+      if (_compatibleDefaultId == connectorId) return;
+      _handleConnectorSelection('openai-compatibility|${defaults.auth}');
+      _selectProviderPreset('');
+      _resetConnectionDraft();
+      _apiProtocol = builtinDefaultApiProtocolForConnector(_connectorType);
+      _compatibleDefaultId = connectorId;
+      _endpoint.text = defaults.url;
+      _suggestName(defaults.name);
+      return;
+    }
     if (connectorId.startsWith('custom-openai-endpoint')) {
+      if (_compatibleDefaultId != null) {
+        _resetConnectionDraft();
+        _endpoint.clear();
+        _apiProtocol = builtinDefaultApiProtocolForConnector(_connectorType);
+      }
       final route = connectorId.split('|');
       final authType = route.length > 1 ? route[1] : null;
       _handleConnectorSelection(
@@ -5831,6 +5848,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final previousApiProtocol = _apiProtocol;
     setState(() {
       _draftChanged = true;
+      _compatibleDefaultId = null;
       final previousConnectorType = _connectorType;
       final connectorChanged = previousConnectorType != connectorId;
       if (connectorChanged) {
@@ -6020,7 +6038,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   Widget build(BuildContext context) {
     final configuring = _step == _AccountStep.configure;
     final selectedId = _providerPresetId == null
-        ? _connectorType
+        ? _compatibleDefaultId ?? _connectorType
         : 'provider-preset:$_providerPresetId';
     final content = configuring
         ? _configuration(context)
@@ -6168,6 +6186,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         ? _commandCodeModelProtocol
         : '';
     final title = findLlmOpenAiProviderPreset(_providerPresetId)?.displayName ??
+        _compatibleDefaults[_compatibleDefaultId]?.name ??
         _connectorTitle(_connectorType, l10n, subscription: _authType == 'oauth') ??
         connector.displayName;
     final custom = _connectorType == 'openai-compatibility' &&
@@ -6911,6 +6930,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   ),
                   onChanged: (_) => setState(() {
                     _draftChanged = true;
+                    _compatibleDefaultId = null;
                     _endpointInvalid = false;
                   }),
                 ),
@@ -7819,11 +7839,20 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         widget.account != null &&
         _connectorType == 'openai-compatibility' &&
         widget.account!.endpointConfig['providerPresetId'] != _providerPresetId;
+    final savedUrl = widget.account?.endpointConfig['baseUrl'];
+    final savedUri = savedUrl is String ? Uri.tryParse(savedUrl) : null;
+    final draftUri = Uri.tryParse(_endpoint.text.trim());
+    final compatibleHostChanged =
+        _connectorType == 'openai-compatibility' &&
+        _providerPresetId == null &&
+        (savedUri?.scheme != draftUri?.scheme ||
+            savedUri?.authority != draftUri?.authority);
     final credentialIdentityChanged =
         widget.account != null &&
         (widget.account!.connectorType != _connectorType ||
             widget.account!.authType != _authType ||
             providerPresetIdentityChanged ||
+            compatibleHostChanged ||
             geminiOAuthClientChanged ||
             geminiOAuthClientSecretChanged ||
             qoderOAuthConfigurationChanged ||
@@ -9579,6 +9608,46 @@ List<String> _policyWindowLimitRows(
   return rows;
 }
 
+const _compatibleDefaults = {
+  'openrouter': (
+    name: 'OpenRouter',
+    url: 'https://openrouter.ai/api/v1/chat/completions',
+    auth: 'api_key',
+  ),
+  'lmstudio': (
+    name: 'LM Studio',
+    url: 'http://localhost:1234/v1/chat/completions',
+    auth: 'none',
+  ),
+};
+
+String? _featuredBrand(String id) => switch (id) {
+  'claude' => 'Anthropic',
+  'bedrock' => 'AWS Bedrock',
+  'azure-ai' || 'azure-openai' => 'Azure',
+  'deepseek' => 'DeepSeek',
+  'doubao' || 'volcengine' || 'volcengine-agent-plan' ||
+  'volcengine-coding-plan' || 'byteplus' => 'Doubao/Volcengine',
+  'fireworks' => 'Fireworks AI',
+  'github' || 'ghe-copilot' => 'GitHub Copilot',
+  'antigravity' || 'gemini' || 'gemini-interactions' || 'aistudio' ||
+  'vertex' || 'vertex-partner' => 'Google',
+  'groq' => 'Groq',
+  'huggingface' => 'Hugging Face',
+  'kimi' || 'kimi-coding' || 'kimi-ai' || 'kimi.ai' || 'moonshot' => 'Kimi',
+  'minimax' || 'minimax-cn' => 'MiniMax',
+  'codestral' || 'mistral' => 'Mistral',
+  'ollama' || 'ollama-cloud' => 'Ollama',
+  'codex' || 'codex-app-server' || 'openai-api' => 'OpenAI',
+  'qwen' || 'qwen-cloud' || 'qwen-cloud-token-plan' ||
+  'alibaba' || 'alibaba-cn' => 'Qwen',
+  'siliconflow' => 'SiliconFlow',
+  'together' => 'Together AI',
+  'xai' || 'grok-cli' || 'xai-oauth' => 'xAI',
+  'glm' || 'glm-cn' || 'bigmodel' => 'Z.ai',
+  _ => _compatibleDefaults[id]?.name,
+};
+
 class _ConnectorPicker extends StatefulWidget {
   final List<AiGatewayProviderDefinition> providers;
   final String selectedId;
@@ -9605,14 +9674,14 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
   String? _selectedVendor;
 
   static const _searchAliases = <String, String>{
-    'codex': 'chatgpt subscription plan',
+    'codex': 'chatgpt subscription plan gpt sub',
     'codex-app-server': 'chatgpt subscription plan local app server',
     'openai-api': 'gpt api platform developer api key',
     'openai-compatibility': 'custom endpoint openai compatible api',
     'claude': 'claude code',
     'kimi-coding': 'kimi code subscription cli',
     'moonshot': 'kimi api',
-    'deepseek': 'deep seek',
+    'deepseek': 'deep seek ds',
     'qwen-cloud-token-plan': 'qwen subscription token plan',
     'grok-cli': 'grok subscription',
     'gemini': 'google ai studio api',
@@ -9639,7 +9708,8 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
           '${preset.displayName} ${preset.id} ${preset.baseUrl} ${preset.modelsUrl ?? ''}'
               .toLowerCase();
       return searchText.contains(query) ||
-          _presetVendor(preset).toLowerCase().contains(query);
+          _presetVendor(preset).toLowerCase().contains(query) ||
+          (_featuredBrand(preset.id)?.toLowerCase().contains(query) ?? false);
     }).toList();
     final matches = widget.providers.where((provider) {
       final vendor = _connectorVendor(provider.id, provider.displayName);
@@ -9676,7 +9746,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
           )
           .join(' ');
       final haystack =
-          '${provider.displayName} ${provider.id} $vendor ${_connectorTitle(provider.id, l10n) ?? ''} ${_searchAliases[provider.id] ?? ''} ${visibleAuthTypes.join(' ')} $authLabels'
+          '${provider.displayName} ${provider.id} $vendor ${_featuredBrand(provider.id) ?? ''} ${_connectorTitle(provider.id, l10n) ?? ''} ${_searchAliases[provider.id] ?? ''} ${visibleAuthTypes.join(' ')} $authLabels'
               .toLowerCase();
       return visibleAuthTypes.isNotEmpty &&
           (query.isEmpty ||
@@ -9687,18 +9757,40 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
                       .contains(query)));
     }).toList();
     final groups = <String, List<({String name, String id, Widget row})>>{};
-    void add(String vendor, String name, String id, Widget row) {
+    const more = 'more-providers';
+    final moreLabel = MaterialLocalizations.of(context).moreButtonTooltip;
+    const custom = 'openai-compatibility';
+    void add(String name, String id, Widget row) {
+      final vendor = id == custom ? '' : _featuredBrand(id) ?? more;
       (groups[vendor] ??= []).add((name: name, id: id, row: row));
     }
 
     final select = widget.onChanged;
 
-    const custom = 'openai-compatibility';
+    for (final entry in _compatibleDefaults.entries) {
+      final defaults = entry.value;
+      final auth = defaults.auth;
+      final text = '${defaults.name} ${entry.key} ${defaults.url} $auth '
+          '${_connectorAuthLabel(auth, l10n: l10n)}';
+      if (!text.toLowerCase().contains(query)) continue;
+      add(
+        defaults.name,
+        entry.key,
+        ListTile(
+          key: ValueKey('llm_service_preset_${entry.key}'),
+          leading: Icon(auth == 'none' ? Icons.computer : Icons.cloud_outlined),
+          selected: widget.selectedId == entry.key,
+          trailing: widget.selectedId == entry.key ? const Icon(Icons.check) : null,
+          title: ConstrainedText(defaults.name, maxLines: 1),
+          subtitle: ConstrainedText(Uri.parse(defaults.url).authority, maxLines: 1),
+          onTap: () => select(entry.key),
+        ),
+      );
+    }
     for (final provider in matches) {
       final id = provider.id;
       final value = id == custom ? 'custom-openai-endpoint' : id;
       add(
-        id == custom ? '' : _connectorVendor(id, provider.displayName),
         _connectorTitle(id, l10n, subscription: !widget.allowUnavailableAuth) ??
             provider.displayName,
         id,
@@ -9715,7 +9807,6 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
     for (final preset in servicePresets) {
       final value = 'provider-preset:${preset.id}';
       add(
-        _presetVendor(preset),
         preset.displayName,
         preset.id,
         ListTile(
@@ -9743,7 +9834,10 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
       });
       rows.addAll(options.map((item) => item.row));
     } else {
-      for (final vendor in groups.keys.toList()..sort(_comparePickerText)) {
+      final brands = groups.keys.where((name) => name != more).toList()
+        ..sort(_comparePickerText);
+      if (groups.containsKey(more)) brands.add(more);
+      for (final vendor in brands) {
         final items = groups[vendor]!;
         if (items.length == 1) {
           rows.add(items.single.row);
@@ -9751,11 +9845,15 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         }
         rows.add(
           ListTile(
-            key: ValueKey(
-              'llm_connector_company_${_connectorGroupKey(vendor)}',
-            ),
-            leading: _ConnectorBrandIcon(providerId: items.first.id, size: 30),
-            title: ConstrainedText(vendor, maxLines: 1),
+            key: vendor == more
+                ? const ValueKey('llm_connector_more')
+                : ValueKey(
+                    'llm_connector_company_${_connectorGroupKey(vendor)}',
+                  ),
+            leading: vendor == more
+                ? const Icon(Icons.more_horiz)
+                : _ConnectorBrandIcon(providerId: items.first.id, size: 30),
+            title: ConstrainedText(vendor == more ? moreLabel : vendor, maxLines: 1),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
               FocusScope.of(context).unfocus();
@@ -9789,7 +9887,9 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
                   ),
                 Expanded(
                   child: ConstrainedText(
-                    _selectedVendor ??
+                    _selectedVendor == more
+                        ? moreLabel
+                        : _selectedVendor ??
                         l10n?.providerSetupChooseProvider ??
                         'Choose provider',
                     maxLines: 1,
@@ -9835,7 +9935,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
             ),
           ),
           Expanded(
-            child: matches.isEmpty && servicePresets.isEmpty
+            child: rows.isEmpty
                 ? Center(
                     child: Text(
                       l10n?.providerSetupNoProviders ??
