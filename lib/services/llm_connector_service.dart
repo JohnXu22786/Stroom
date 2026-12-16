@@ -1723,6 +1723,29 @@ class LlmAccountConnectorService {
     }
   }
 
+  List<LlmUpstreamModel> _withPresetProtocols(
+    LlmAccount account,
+    List<LlmUpstreamModel> models,
+  ) {
+    final preset = account.connectorType == 'openai-compatibility'
+        ? featuredAccountPreset(account.endpointConfig)
+        : null;
+    if (preset == null) return models;
+    return List.unmodifiable([
+      for (final model in models)
+        LlmUpstreamModel(
+          id: model.id,
+          upstreamModelId: model.upstreamModelId,
+          displayName: model.displayName,
+          capabilities: {
+            ...model.capabilities,
+            'supportedApiProtocols': preset.protocolRoutes.keys.toList(),
+          },
+          config: model.config,
+        ),
+    ]);
+  }
+
   Future<List<LlmUpstreamModel>> discoverModels(
     LlmAccount account, {
     bool refreshRemote = false,
@@ -2114,7 +2137,7 @@ class LlmAccountConnectorService {
     if (account.models.isNotEmpty &&
         (!refreshRemote || !hasRemoteCatalog) &&
         !accountEntitlementCatalog) {
-      return List.unmodifiable(account.models);
+      return _withPresetProtocols(account, List.unmodifiable(account.models));
     }
     if (hasRemoteCatalog) {
       if (account.authType == 'oauth' &&
@@ -2221,7 +2244,10 @@ class LlmAccountConnectorService {
           account.endpointConfig['providerPresetId'] == 'cheaperinference') {
         return _mergeCheaperInferenceModelMappings(discovered, account.models);
       }
-      return _mergeModelMappings(discovered, account.models);
+      return _withPresetProtocols(
+        account,
+        _mergeModelMappings(discovered, account.models),
+      );
     }
     return List.unmodifiable([
       for (var index = 0; index < connector.modelCatalog.length; index++)
@@ -4045,10 +4071,15 @@ class LlmAccountConnectorService {
     final secret = account.credentialRef == null
         ? null
         : await _readSecureValue(account.credentialRef!);
-    final configuredModelsUrl = LlmNativeRequestBuilder._configString(
-      account.endpointConfig,
-      'modelsUrl',
-    );
+    final featured = account.connectorType == 'openai-compatibility'
+        ? featuredAccountPreset(account.endpointConfig)
+        : null;
+    final canonicalPreset = featured?.matchesProtocolEndpoint(base) == true
+        ? featured
+        : null;
+    final configuredModelsUrl =
+        LlmNativeRequestBuilder._configString(account.endpointConfig, 'modelsUrl') ??
+        canonicalPreset?.modelsUrl;
     final configuredModelsUri = configuredModelsUrl == null
         ? null
         : Uri.tryParse(configuredModelsUrl.trim());
@@ -4061,7 +4092,7 @@ class LlmAccountConnectorService {
         : configuredModelsUrl != null
         ? configuredModelsUri
         : _modelListUri(
-            base,
+            canonicalPreset?.baseUrl ?? base,
             isGemini: isGemini,
             routes: regionalApiRoutes[account.connectorType],
           );
@@ -4074,6 +4105,15 @@ class LlmAccountConnectorService {
             !(uri.scheme == 'http' &&
                 LlmNativeRequestBuilder._isLoopbackHost(uri.host)))) {
       throw const LlmAccountConnectorException();
+    }
+    if (featured != null && configuredModelsUrl != null) {
+      final source = Uri.tryParse(base);
+      if (source == null ||
+          source.scheme != uri.scheme ||
+          source.host != uri.host ||
+          source.port != uri.port) {
+        throw const LlmAccountConnectorException();
+      }
     }
     LlmNativeRequestBuilder._validateProviderBaseUrl(account, uri);
     final headers = <String, String>{'Accept': 'application/json'};
@@ -4282,7 +4322,8 @@ class LlmAccountConnectorService {
             pageUri,
             options: Options(
               headers: headers,
-              followRedirects: account.connectorType != 'command-code',
+              followRedirects:
+                  featured == null && account.connectorType != 'command-code',
             ),
           );
         } on DioException catch (error) {
@@ -4296,7 +4337,8 @@ class LlmAccountConnectorService {
             pageUri,
             options: Options(
               headers: headers,
-              followRedirects: account.connectorType != 'command-code',
+              followRedirects:
+                  featured == null && account.connectorType != 'command-code',
             ),
           );
         }
@@ -6452,8 +6494,11 @@ class LlmNativeRequestBuilder {
     final preset = findLlmOpenAiProviderPreset(
       presetId is String ? presetId : null,
     );
-    final route =
-        preset?.protocolRoutes[_apiProtocolForNativeFormat(nativeFormat)];
+    // Featured presets share the custom connector's Bearer default and
+    // honor explicit key header and scheme overrides.
+    final route = featuredAccountPreset(endpointConfig) == null
+        ? preset?.protocolRoutes[_apiProtocolForNativeFormat(nativeFormat)]
+        : null;
     final configuredName = endpointConfig['apiKeyHeader'];
     final headerName =
         route?.authorizationHeader ??
@@ -6516,16 +6561,22 @@ class LlmNativeRequestBuilder {
     String? zedLlmToken,
     AgentRouterClaudeClientVersion? agentRouterClaudeVersion,
   }) {
+    final featured = account.connectorType == 'openai-compatibility'
+        ? featuredAccountPreset(account.endpointConfig)
+        : null;
     if (nativeFormat == null &&
         account.connectorType == 'openai-compatibility' &&
-        account.endpointConfig['providerPresetId'] == 'agentrouter') {
+        (account.endpointConfig['providerPresetId'] == 'agentrouter' ||
+            featured != null &&
+                account.endpointConfig['legacyOcrFullEndpoint'] != true)) {
       final modelProtocol = account.models
           .where((model) => model.upstreamModelId == modelId)
           .firstOrNull
           ?.config['apiProtocolOverride'];
       final configuredProtocol = modelProtocol is String
           ? modelProtocol
-          : account.endpointConfig['apiProtocol'];
+          : account.endpointConfig['apiProtocol'] ??
+                featured?.defaultApiProtocol;
       if (configuredProtocol == null ||
           configuredProtocol == 'anthropic.messages') {
         nativeFormat = 'anthropic';
@@ -8071,15 +8122,24 @@ class LlmNativeRequestBuilder {
         if (stream) query = 'alt=sse';
       case 'openai-compatibility':
         final presetId = config['providerPresetId'];
-        final preset = findLlmOpenAiProviderPreset(
+        final featured = featuredAccountPreset(config);
+        final preset = featured ?? findLlmOpenAiProviderPreset(
           presetId is String ? presetId : null,
         );
-        final route =
-            preset
-                ?.protocolRoutes[LlmNativeRequestBuilder._apiProtocolForNativeFormat(
-              nativeFormat,
-            )];
-        baseUrl = route?.endpoint ?? _baseUrl(config, '');
+        final protocol = _apiProtocolForNativeFormat(nativeFormat);
+        final route = preset?.protocolRoutes[protocol];
+        final configuredBase = _baseUrl(config, '');
+        // Legacy hosts, regional variants and custom endpoints keep their
+        // original credential destination and use the suffix logic below.
+        if (featured == null) {
+          baseUrl = route?.endpoint ?? configuredBase;
+        } else if (preserveLegacyOcrEndpoint ||
+            !featured.matchesProtocolEndpoint(configuredBase)) {
+          baseUrl = configuredBase;
+        } else {
+          if (route == null) throw const LlmAccountConnectorException();
+          baseUrl = route.endpoint;
+        }
         final baseUri = Uri.tryParse(baseUrl);
         if (baseUri == null ||
             !baseUri.hasScheme ||

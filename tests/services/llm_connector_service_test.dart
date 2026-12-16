@@ -3310,6 +3310,171 @@ void main() {
       }
     });
 
+    test('featured preset routes preserve streaming tool bodies and auth', () {
+      for (final (id, root) in [
+        ('doubao', 'https://ark.cn-beijing.volces.com/api/v3'),
+        ('volcengine', 'https://ark.cn-beijing.volces.com/api/v3'),
+        ('fireworks', 'https://api.fireworks.ai/inference/v1'),
+        ('huggingface', 'https://router.huggingface.co/v1'),
+        ('together', 'https://api.together.ai/v1'),
+        ('groq', 'https://api.groq.com/openai/v1'),
+        ('mistral', 'https://api.mistral.ai/v1'),
+        ('siliconflow', 'https://api.siliconflow.com/v1'),
+      ]) {
+        final preset = findLlmOpenAiProviderPreset(id)!;
+        final paths = {
+          'openai.chat_completions': id == 'mistral'
+              ? 'https://api.mistral.ai/openai/v1/chat/completions'
+              : '$root/chat/completions',
+          if (id != 'siliconflow') 'openai.responses': '$root/responses',
+          if (id != 'groq' && id != 'mistral')
+            'anthropic.messages': root.endsWith('/v3')
+                ? 'https://ark.cn-beijing.volces.com/api/compatible/v1/messages'
+                : '$root/messages',
+        };
+        expect(preset.protocolRoutes.keys, unorderedEquals(paths.keys));
+        for (final base in [
+          preset.baseUrl,
+          preset.baseUrl.replaceFirst('/chat/completions', '/'),
+        ]) {
+          for (final entry in paths.entries) {
+            final account = LlmAccount(
+              id: id,
+              connectorType: 'openai-compatibility',
+              authType: 'api_key',
+              displayName: id,
+              endpointConfig: {
+                ...preset.applyToEndpointConfig({'apiProtocol': entry.key}),
+                'baseUrl': base,
+              },
+            );
+            final body = {
+              'model': 'm',
+              'stream': true,
+              'tools': [
+                {'name': 'lookup'},
+              ],
+              if (entry.key == 'openai.responses')
+                'input': 'hello'
+              else
+                'messages': [],
+            };
+            final request = LlmNativeRequestBuilder().build(
+              account: account,
+              credential: 'private-key',
+              modelId: 'm',
+              body: body,
+              stream: true,
+            );
+            expect(request.uri.toString(), entry.value);
+            expect(request.headers['Authorization'], 'Bearer private-key');
+            expect(request.headers.containsKey('x-api-key'), isFalse);
+            expect(request.body, body);
+            if (entry.key == 'anthropic.messages') {
+              expect(request.headers['anthropic-version'], '2023-06-01');
+            }
+          }
+        }
+      }
+    });
+
+    test(
+      'featured preset discovery updates cached and refreshed protocols',
+      () async {
+        final service = LlmAccountConnectorService(
+          preferences: _MemoryPreferences(),
+          credentialStore: _MemoryCredentials(),
+          dio: Dio()
+            ..httpClientAdapter = _FunctionalAdapter((options) async {
+              expect(options.followRedirects, isFalse);
+              expect(
+                options.uri.toString(),
+                'https://api.groq.com/openai/v1/models',
+              );
+              expect(options.headers['Authorization'], 'Bearer private-key');
+              return ResponseBody.fromString(
+                '{"data":[{"id":"remote"}]}',
+                200,
+                headers: {
+                  'content-type': ['application/json'],
+                },
+              );
+            }),
+        );
+        final account = await service.saveAccount(
+          LlmAccount(
+            id: 'groq',
+            displayName: 'Groq',
+            connectorType: 'openai-compatibility',
+            authType: 'api_key',
+            endpointConfig: findLlmOpenAiProviderPreset('groq')!
+                .applyToEndpointConfig({}),
+            models: const [
+              LlmUpstreamModel(
+                id: 'cached',
+                upstreamModelId: 'cached',
+                displayName: 'Cached',
+                config: {'apiProtocolOverride': 'openai.responses'},
+              ),
+            ],
+          ),
+          secret: 'private-key',
+        );
+        for (final refresh in [false, true]) {
+          final models = await service.discoverModels(
+            account,
+            refreshRemote: refresh,
+          );
+          expect(
+            models.map((m) => m.upstreamModelId),
+            contains(refresh ? 'remote' : 'cached'),
+          );
+          for (final model in models) {
+            expect(model.capabilities['supportedApiProtocols'], [
+              'openai.chat_completions',
+              'openai.responses',
+            ]);
+          }
+        }
+      },
+    );
+
+    test('featured preset custom and legacy URLs retain their own origin', () {
+      for (final (id, root, path) in [
+        ('together', 'https://api.together.xyz/v1', 'responses'),
+        ('siliconflow', 'https://api.siliconflow.cn/v1', 'messages'),
+        ('doubao', 'https://custom.example/api', 'messages'),
+        ('mistral', 'https://api.mistral.ai/v1', 'chat/completions'),
+        ('openrouter', 'https://openrouter.ai/api/v1', 'messages'),
+        ('lmstudio', 'http://localhost:1234/v1', 'responses'),
+      ]) {
+        final request = LlmNativeRequestBuilder().build(
+          account: LlmAccount(
+            id: id,
+            connectorType: 'openai-compatibility',
+            authType: 'api_key',
+            displayName: id,
+            endpointConfig:
+                (llmAccountShortcutPresets[id] ??
+                        findLlmOpenAiProviderPreset(id)!)
+                    .applyToEndpointConfig({
+                      'providerPresetId': id,
+                      'baseUrl': '$root/chat/completions',
+                      'apiProtocol': path == 'messages'
+                          ? 'anthropic.messages'
+                          : path == 'responses'
+                          ? 'openai.responses'
+                          : 'openai.chat_completions',
+                    }),
+          ),
+          credential: 'private-key',
+          modelId: 'm',
+          body: const {},
+        );
+        expect(request.uri.toString(), '$root/$path');
+      }
+    });
+
     test(
       'AgentRouter routes protocol-specific endpoints and API-key headers',
       () {
