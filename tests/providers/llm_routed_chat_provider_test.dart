@@ -4205,6 +4205,170 @@ void main() {
     },
   );
 
+  test('featured Chat and Task Flow send streaming tools over HTTP', () async {
+    const modelId = 'fixture-model';
+    for (final (id, root) in [
+      ('azure-ai', 'https://example.openai.azure.com/openai/v1'),
+      ('github', 'https://api.githubcopilot.com'),
+      ('ollama', 'http://localhost:11434/v1'),
+      ('custom', 'https://example.org/gateway/v7'),
+      ('claude', 'https://api.anthropic.com/v1'),
+      ('deepseek', 'https://api.deepseek.com'),
+      ('doubao', 'https://ark.cn-beijing.volces.com/api/v3'),
+      ('fireworks', 'https://api.fireworks.ai/inference/v1'),
+      ('gemini', 'https://generativelanguage.googleapis.com/v1beta/openai'),
+      ('groq', 'https://api.groq.com/openai/v1'),
+      ('huggingface', 'https://router.huggingface.co/v1'),
+      ('moonshot', 'https://api.moonshot.ai/v1'),
+      ('lmstudio', 'http://localhost:1234/v1'),
+      ('minimax', 'https://api.minimax.io/v1'),
+      ('mistral', 'https://api.mistral.ai/v1'),
+      ('openai-api', 'https://api.openai.com/v1'),
+      ('openrouter', 'https://openrouter.ai/api/v1'),
+      ('qwen', 'https://dashscope.aliyuncs.com/compatible-mode/v1'),
+      ('siliconflow', 'https://api.siliconflow.com/v1'),
+      ('together', 'https://api.together.ai/v1'),
+      ('xai', 'https://api.x.ai/v1'),
+      ('glm', 'https://open.bigmodel.cn/api/paas/v4'),
+      ('glm', 'https://api.z.ai/api/paas/v4'),
+    ]) {
+      final preset =
+          llmAccountShortcutPresets[id] ?? findLlmOpenAiProviderPreset(id);
+      final configMap = preset?.applyToEndpointConfig({}) ??
+          {
+            if (id == 'azure-ai') ...{
+              'baseUrl': 'https://example.openai.azure.com',
+              'azureDeploymentId': modelId,
+              'apiVersion': 'v1',
+            },
+            if (id == 'ollama') 'baseUrl': 'http://localhost:11434',
+            if (id == 'custom' || id == 'glm') 'baseUrl': root,
+          };
+      final preferences = _MemoryPreferences();
+      final accounts = LlmAccountConnectorService(
+        preferences: preferences,
+        credentialStore: _MemoryCredentialStore(),
+      );
+      final account = await accounts.saveAccount(
+        LlmAccount(
+          id: id,
+          connectorType:
+              preset != null || id == 'custom' ? 'openai-compatibility' : id,
+          authType: id == 'github'
+              ? 'oauth'
+              : id == 'ollama'
+                  ? 'none'
+                  : 'api_key',
+          displayName: id,
+          status: LlmAccountStatus.ready,
+          endpointConfig: configMap,
+          models: const [
+            LlmUpstreamModel(
+              id: 'local',
+              upstreamModelId: modelId,
+              displayName: modelId,
+              capabilities: {'chat': true, 'streaming': true, 'tools': true},
+              config: {'apiProtocolOverride': 'openai.chat_completions'},
+            ),
+          ],
+        ),
+        secret: switch (id) {
+          'github' => jsonEncode({
+              'access_token': 'oauth-token',
+              'copilot_token': 'fixture-key',
+              'expires_at': '2099-01-01T00:00:00Z',
+              'copilot_expires_at': '2099-01-01T00:00:00Z'
+            }),
+          'ollama' => null,
+          _ => 'fixture-key',
+        },
+      );
+      final group = LlmModelGroup(
+        id: 'group',
+        displayName: id,
+        members: [
+          LlmModelGroupMember(
+            accountId: id,
+            localModelId: 'local',
+            upstreamModelId: modelId,
+          ),
+        ],
+      );
+      await accounts.saveModelGroup(group);
+      final transport = _SseAdapter([
+        'data: {"choices":[{"delta":{"content":"reply"}}]}\n\n',
+        'data: [DONE]\n\n',
+      ], captureBody: true);
+      final runtime = LlmChatRoutingRuntime(
+        accountService: accounts,
+        routingService: LlmRoutingService(
+          accountService: accounts,
+          stateStore: LlmRoutingStateStore(preferences: preferences),
+          concurrency: LlmConcurrencyReservations(),
+        ),
+        connectorClient: LlmConnectorHttpClient(
+          accountService: accounts,
+          dio: Dio()..httpClientAdapter = transport,
+        ),
+      );
+      final config = buildLlmModelGroupProviderConfigs(
+        accounts: [account],
+        groups: [group],
+      ).single;
+      final entries = ProviderEntriesState(entries: [
+        ProviderEntry(id: id, type: 'llm', name: id, configs: [config]),
+      ]);
+      final adapter = ChatAdapter(routingRuntime: Future.value(runtime))
+        ..configure(entries);
+      addTearDown(adapter.dispose);
+      final service = adapter.getOrCreateService(
+        'flow',
+        entriesState: entries,
+        modelReference: {
+          'configId': config.id,
+          'modelId': config.models.single.id
+        },
+      );
+      for (final provider in [
+        LlmRoutedChatProvider(
+          runtime: Future.value(runtime),
+          groupId: group.id,
+          localModelId: 'local',
+          endpointType: 'openai',
+          apiProtocolOverride: 'openai.chat_completions',
+        ),
+        // ignore: invalid_use_of_visible_for_testing_member
+        service!.provider!,
+      ]) {
+        final events = await provider.chatStream(const [
+          {'role': 'user', 'content': 'hello'},
+        ], tools: const [
+          {
+            'type': 'function',
+            'function': {
+              'name': 'lookup',
+              'parameters': {'type': 'object'}
+            }
+          }
+        ]).toList();
+        expect(events.map((event) => event.text).join(), 'reply');
+        final request = transport.lastRequest!;
+        expect(request.uri.toString(), '$root/chat/completions', reason: id);
+        expect(request.method, 'POST');
+        expect(request.headers['Authorization'],
+            id == 'azure-ai' || id == 'ollama' ? null : 'Bearer fixture-key',
+            reason: id);
+        if (id == 'azure-ai') expect(request.headers['api-key'], 'fixture-key');
+        final body = jsonDecode(transport.lastBody!);
+        expect(body['model'], modelId);
+        expect(body['stream'], true);
+        expect(body['messages'].last['content'], 'hello');
+        expect(body['tools'].single['function']['name'], 'lookup');
+      }
+      expect(transport.requestCount, 2);
+    }
+  });
+
   test('Bedrock Chat and Task Flow preserve explicit Chat selection', () async {
     const modelId = 'openai.gpt-oss-120b-1:0';
     final preferences = _MemoryPreferences();
@@ -7382,10 +7546,12 @@ class _FakeCodexSocketConnector implements CodexAppServerSocketConnector {
 
 class _SseAdapter implements HttpClientAdapter {
   final List<String> chunks;
+  final bool captureBody;
+  String? lastBody;
   var requestCount = 0;
   RequestOptions? lastRequest;
 
-  _SseAdapter(this.chunks);
+  _SseAdapter(this.chunks, {this.captureBody = false});
 
   @override
   Future<ResponseBody> fetch(
@@ -7393,6 +7559,9 @@ class _SseAdapter implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
+    if (captureBody) {
+      lastBody = await utf8.decoder.bind(requestStream!).join();
+    }
     requestCount++;
     lastRequest = options;
     return ResponseBody(
