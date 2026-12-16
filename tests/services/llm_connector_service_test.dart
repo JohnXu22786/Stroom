@@ -131,13 +131,16 @@ void main() {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
     var redirect = false;
+    var invalidKey = false;
     final sent = <String>[];
     server.listen((request) async {
       expect(request.headers.value('authorization'), 'Bearer test-key');
       expect(request.headers.value('cookie'), isNull);
       final response = request.response;
       response.headers.contentType = ContentType.json;
-      if (redirect) {
+      if (invalidKey) {
+        response.write('{"error":"invalid key"}');
+      } else if (redirect) {
         response.statusCode = 307;
         response.headers.set('location', '/unexpected');
       } else if (request.method == 'GET') {
@@ -254,6 +257,20 @@ void main() {
           connectorClient: client,
         ),
       );
+      if (model == models.first) {
+        final gateway = await runtime;
+        await gateway.modelDiscovery.testConnection(
+          (await gateway.accountManagement.listAccounts()).single,
+        );
+        invalidKey = true;
+        await expectLater(
+          gateway.modelDiscovery.testConnection(
+            (await gateway.accountManagement.listAccounts()).single,
+          ),
+          throwsA(isA<LlmAccountConnectorException>()),
+        );
+        invalidKey = false;
+      }
       final adapter = ChatAdapter(routingRuntime: runtime)..configure(entries);
       final chat = LlmRoutedChatProvider(
         runtime: runtime,

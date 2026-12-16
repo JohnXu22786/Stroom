@@ -13624,7 +13624,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get llmAccountGuideOmniRoute =>
-      '先在自己的 OmniRoute 实例中连接 Web Cookie 账号。这里填写实例的 /v1 地址和 OmniRoute API 密钥，切勿输入网站 Cookie。本机以外请使用 HTTPS。保存并刷新模型后，即可在聊天或任务流中选择已发现的模型。';
+      '先在自己的 OmniRoute 实例中连接 Web Cookie 账号。这里填写实例的 /v1 地址和 OmniRoute API 密钥，切勿输入网站 Cookie。手机请填写可访问的 HTTPS 地址，localhost 指当前设备。网页版需在网关通过 CORS 允许 Stroom 来源并避免重定向。保存并刷新模型后，即可在聊天或任务流中选择已发现的模型。';
 
   @override
   String get llmAccountGuideLmStudio =>

@@ -5933,7 +5933,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       _apiProtocol = builtinDefaultApiProtocolForConnector(_connectorType);
       _compatibleDefaultId = connectorId;
       _providerPresetId = connectorId;
-      _endpoint.text = defaults.url;
+      _endpoint.text = _needsGatewayUrl(context, connectorId) ? '' : defaults.url;
       _suggestName(defaults.name);
       return;
     }
@@ -9951,6 +9951,12 @@ const _openRouterBase = 'https://openrouter.ai/api/v1';
 bool _isOpenRouterEndpoint(String endpoint) =>
     endpoint == _openRouterBase || endpoint == '$_openRouterBase/chat/completions';
 
+bool _needsGatewayUrl(BuildContext context, String id) =>
+    id == 'omniroute' &&
+    (kIsWeb ||
+        const {TargetPlatform.android, TargetPlatform.iOS}
+            .contains(Theme.of(context).platform));
+
 const _compatibleDefaults = {
   'omniroute': (
     name: 'OmniRoute Web Cookie',
@@ -10118,7 +10124,6 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
     for (final entry in _compatibleDefaults.entries) {
       final defaults = entry.value;
       final auth = defaults.auth;
-      if (entry.key == 'omniroute' && kIsWeb) continue;
       final aliases = entry.key == 'omniroute'
           ? '${omniRouteWebAliases.keys.join(' ')} ${omniRouteWebAliases.values.join(' ')} Google'
           : '';
@@ -10134,7 +10139,9 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
           selected: widget.selectedId == entry.key,
           trailing: widget.selectedId == entry.key ? const Icon(Icons.check) : null,
           title: ConstrainedText(defaults.name, maxLines: 1),
-          subtitle: ConstrainedText(Uri.parse(defaults.url).authority, maxLines: 1),
+          subtitle: _needsGatewayUrl(context, entry.key)
+              ? null
+              : ConstrainedText(Uri.parse(defaults.url).authority, maxLines: 1),
           onTap: () => select(entry.key),
         ),
       );

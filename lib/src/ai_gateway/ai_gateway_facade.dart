@@ -2564,6 +2564,11 @@ class _LlmGatewayModelDiscovery implements AiGatewayModelDiscovery {
 
   @override
   Future<void> testConnection(AiGatewayAccount account) async {
+    if (account.connectorType == 'openai-compatibility' &&
+        account.endpointConfig['providerPresetId'] == 'omniroute') {
+      await discoverModels(account, refreshRemote: true);
+      return;
+    }
     if (account.connectorType == 'agy-cli') {
       if (!await _googleCli.signedIn()) {
         throw AiGatewayExecutionException(kind: AiGatewayFailureKind.authenticationRequired);

@@ -11,6 +11,8 @@ import 'aws_credential_chain.dart';
 import 'aws_sigv4.dart';
 import 'llm_connector_service.dart';
 import 'llm_provider_preset_catalog.dart';
+import 'omniroute_transport.dart'
+    if (dart.library.js_interop) 'omniroute_transport_web.dart';
 import 'agentrouter_claude_version_resolver.dart';
 import 'ai_horde_connector.dart';
 import 'llm_oauth_flow.dart';
@@ -651,7 +653,11 @@ class LlmConnectorHttpClient {
         }
       }
       try {
-        final response = await _dio.requestUri<Object?>(
+        final transport = storedAccount.connectorType == 'openai-compatibility' &&
+                storedAccount.endpointConfig['providerPresetId'] == 'omniroute'
+            ? omniRouteTransport(_dio)
+            : _dio;
+        final response = await transport.requestUri<Object?>(
           prepared.uri,
           data: prepared.body,
           options: Options(
