@@ -17,6 +17,7 @@ import '../../services/devin_cli_acp_service.dart';
 import '../../services/auggie_cli_service.dart';
 import '../../services/codex_app_server_service.dart';
 import '../../services/claude_cli_service.dart';
+import '../../services/google_cli_service.dart';
 import '../../services/zcode_cli_service.dart';
 import '../../services/qoder_cli_service.dart';
 import '../../services/llm_connector_http_client.dart';
@@ -81,6 +82,7 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
   final DevinCliAcpService _devinCliAcp;
   final AuggieCliService _auggieCli;
   final CodexAppServerService _codexAppServer;
+  final GoogleCliService _googleCli;
   final ClaudeCliService _claudeCli;
   final ZcodeCliService _zcodeCli;
   final QoderCliService _qoderCli;
@@ -101,6 +103,7 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
   late final AiGatewayModelDiscovery modelDiscovery = _LlmGatewayModelDiscovery(
     _accountService,
     _codexAppServer,
+    _googleCli,
     _claudeCli,
     _zcodeCli,
   );
@@ -113,6 +116,7 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
     _qoderCli,
     _auggieCli,
     _codexAppServer,
+    _googleCli,
     _claudeCli,
     _zcodeCli,
   );
@@ -127,6 +131,7 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
     QoderCliService? qoderCliService,
     AuggieCliService? auggieCliService,
     CodexAppServerService? codexAppServerService,
+    GoogleCliService? googleCliService,
     ClaudeCliService? claudeCliService,
     ZcodeCliService? zcodeCliService,
   })  : _accountService = accountService,
@@ -135,6 +140,7 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
         _devinCliAcp = devinCliAcpService ?? DevinCliAcpService(),
         _auggieCli = auggieCliService ?? AuggieCliService(),
         _codexAppServer = codexAppServerService ?? CodexAppServerService(),
+        _googleCli = googleCliService ?? const GoogleCliService(),
         _claudeCli = claudeCliService ?? const ClaudeCliService(),
         _zcodeCli = zcodeCliService ?? ZcodeCliService(),
         _qoderCli = qoderCliService ??
@@ -2544,18 +2550,29 @@ class _LlmGatewayProviderCatalog implements AiGatewayProviderCatalog {
 class _LlmGatewayModelDiscovery implements AiGatewayModelDiscovery {
   final LlmAccountConnectorService _accounts;
   final CodexAppServerService _codexAppServer;
+  final GoogleCliService _googleCli;
   final ClaudeCliService _claudeCli;
   final ZcodeCliService _zcodeCli;
 
   const _LlmGatewayModelDiscovery(
     this._accounts,
     this._codexAppServer,
+    this._googleCli,
     this._claudeCli,
     this._zcodeCli,
   );
 
   @override
   Future<void> testConnection(AiGatewayAccount account) async {
+    if (account.connectorType == 'agy-cli') {
+      if (!await _googleCli.signedIn()) {
+        throw AiGatewayExecutionException(kind: AiGatewayFailureKind.authenticationRequired);
+      }
+      return;
+    }
+    if (account.connectorType == 'gemini-cli') {
+      return _googleCli.checkInstallation();
+    }
     if (account.connectorType == 'claude-cli') {
       if (!await _claudeCli.signedIn()) {
         throw AiGatewayExecutionException(
@@ -2825,6 +2842,7 @@ class _LlmGatewayExecutor
   final QoderCliService _qoderCli;
   final AuggieCliService _auggieCli;
   final CodexAppServerService _codexAppServer;
+  final GoogleCliService _googleCli;
   final ClaudeCliService _claudeCli;
   final ZcodeCliService _zcodeCli;
 
@@ -2834,6 +2852,7 @@ class _LlmGatewayExecutor
     this._qoderCli,
     this._auggieCli,
     this._codexAppServer,
+    this._googleCli,
     this._claudeCli,
     this._zcodeCli,
   );
@@ -2894,10 +2913,13 @@ class _LlmGatewayExecutor
     Duration? sendTimeout,
     Duration? receiveTimeout,
   }) async {
-    if (account.connectorType == 'claude-cli') {
+    if (account.connectorType == 'claude-cli' || googleCliModels.containsKey(account.connectorType)) {
       if (account.authType != 'none' || account.hasCredential ||
           account.endpointConfig.isNotEmpty) {
         throw AiGatewayExecutionException(kind: AiGatewayFailureKind.request);
+      }
+      if (account.connectorType != 'claude-cli') {
+        return _googleCli.request(account.connectorType, modelId, body, stream, cancelToken, onRequestSent);
       }
       return _claudeCli.request(modelId, body, stream, cancelToken, onRequestSent);
     }

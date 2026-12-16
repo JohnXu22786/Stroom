@@ -13,6 +13,7 @@ import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/llm_routed_chat_provider.dart';
 import 'package:stroom/services/chat_adapter.dart';
 import 'package:stroom/services/claude_cli_service.dart';
+import 'package:stroom/services/google_cli_service.dart';
 import 'package:stroom/services/chat_service.dart';
 import 'package:stroom/services/llm_account_migration_service.dart';
 import 'package:stroom/services/llm_chat_runtime.dart';
@@ -737,27 +738,95 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"Local Clau
     expect(await service.signedIn(),isFalse);
   },skip: Platform.isWindows);
 
-  test(
-    'Claude CLI routes Chat and Task Flow through print mode',
-    () async {
+  Future<GoogleCliService> fakeGoogle({
+    bool unsafe = false,
+    bool enterprise = false,
+  }) async {
+    final dir = await Directory.systemTemp.createTemp();
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/cli');
+    await file.writeAsString(r'''#!/bin/sh
+set -eu
+test -z "${GEMINI_API_KEY:-}${GOOGLE_API_KEY:-}"
+case "$*" in
+  "login --status") exit 0;;
+  *"--agent stroom"*)
+    grep -Fq 'tools: []' "$HOME/.gemini/config/agents/stroom.md"
+    echo "$*" | grep -Fq 'mcp(*)'
+    grep -Eq 'Say hello|Summarize the task'
+    echo '{"event":"result","result":{"status":"SUCCESS","response":"Local Gemini reply"}}';;
+  *"--admin-policy"*)
+    grep -q 'deny' deny.toml
+    grep -q 'oauth-personal' .gemini/settings.json
+    grep -Eq 'Say hello|Summarize the task'
+    echo '{"response":"Local Gemini reply"}';;
+  *) exit 1;;
+esac
+''');
+    await Process.run('chmod', ['700', file.path]);
+    await Directory('${dir.path}/.gemini').create();
+    if (enterprise) {
+      await File('${dir.path}/.gemini/settings.json').writeAsString(
+        jsonEncode({
+          'security': {
+            'auth': {
+              'selectedType': unsafe ? 'gemini-api-key' : 'oauth-personal',
+            },
+          },
+        }),
+      );
+    } else if (unsafe) {
+      await File('${dir.path}/.gemini/config/hooks.json')
+          .create(recursive: true);
+    }
+    return GoogleCliService.forTesting(file.path, dir.path);
+  }
+
+  test('Antigravity rejects a profile with external hooks', () async {
+    expect(await (await fakeGoogle(unsafe: true)).signedIn(), isFalse);
+  }, skip: Platform.isWindows);
+
+  test('Gemini CLI rejects API key login before sending input', () async {
+    final cli = await fakeGoogle(unsafe: true, enterprise: true);
+    await expectLater(
+      cli.request(
+        'gemini-cli',
+        'auto',
+        {
+          'messages': [
+            {'role': 'user', 'content': 'Say hello'},
+          ],
+        },
+        false,
+        null,
+        () async => fail('unsafe profile sent a prompt'),
+      ),
+      throwsA(isA<AiGatewayExecutionException>()),
+    );
+  }, skip: Platform.isWindows);
+
+  for (final route in ['claude-cli', 'agy-cli', 'gemini-cli']) {
+    test('$route routes Chat and Task Flow through print mode', () async {
       final preferences = _MemoryPreferences();
       final credentials = _MemoryCredentialStore();
       final accounts = LlmAccountConnectorService(
         preferences: preferences,
         credentialStore: credentials,
       );
-      const accountId = 'claude-cli-local';
-      const groupId = 'claude-cli-group';
-      const modelId = 'claude-cli-model';
-      const upstreamModelId = 'sonnet';
+      const accountId = 'local-account';
+      const groupId = 'local-group';
+      const modelId = 'local-model';
+      final upstreamModelId = route == 'claude-cli'
+          ? 'sonnet'
+          : googleCliModels[route]!.first;
       final account = await accounts.saveAccount(
         LlmAccount(
           id: accountId,
-          connectorType: 'claude-cli',
+          connectorType: route,
           authType: 'none',
-          displayName: 'Local Claude CLI',
+          displayName: 'Local CLI',
           status: LlmAccountStatus.ready,
-          models: const [
+          models: [
             LlmUpstreamModel(
               id: modelId,
               upstreamModelId: upstreamModelId,
@@ -778,8 +847,8 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"Local Clau
       expect(credentials.values, isEmpty);
       final group = LlmModelGroup(
         id: groupId,
-        displayName: 'Local Claude CLI',
-        members: const [
+        displayName: 'Local CLI',
+        members: [
           LlmModelGroupMember(
             accountId: accountId,
             localModelId: modelId,
@@ -796,6 +865,7 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"Local Clau
           concurrency: LlmConcurrencyReservations(),
         ),
         claudeCliService: await fakeClaude('claude.ai'),
+        googleCliService: await fakeGoogle(enterprise: route == 'gemini-cli'),
       );
       final chatProvider = LlmRoutedChatProvider(
         runtime: Future.value(runtime),
@@ -808,14 +878,14 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"Local Clau
         await chatProvider.chat(const [
           {'role': 'user', 'content': 'Say hello.'},
         ]),
-        'Local Claude reply',
+        route == 'claude-cli' ? 'Local Claude reply' : 'Local Gemini reply',
       );
       final streamedChat = await chatProvider.chatStream(const [
         {'role': 'user', 'content': 'Say hello.'},
       ]).toList();
       expect(
         streamedChat.map((event) => event.text).join(),
-        'Local Claude reply',
+        route == 'claude-cli' ? 'Local Claude reply' : 'Local Gemini reply',
       );
 
       final config = buildLlmModelGroupProviderConfigs(
@@ -827,7 +897,7 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"Local Clau
           ProviderEntry(
             id: 'claude-task-flow-group',
             type: 'llm',
-            name: 'Local Claude CLI',
+            name: 'Local CLI',
             configs: [config],
           ),
         ],
@@ -850,10 +920,11 @@ echo '{"type":"result","subtype":"success","is_error":false,"result":"Local Clau
         await taskFlowService!.provider!.chat(const [
           {'role': 'user', 'content': 'Summarize the task.'},
         ]),
-        'Local Claude reply',
+        route == 'claude-cli' ? 'Local Claude reply' : 'Local Gemini reply',
       );
-    },skip: Platform.isWindows,
-  );
+    }, skip: Platform.isWindows);
+  }
+
   test(
     'Codex App Server routes Chat and Task Flow through local app-server',
     () async {

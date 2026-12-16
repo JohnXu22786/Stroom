@@ -29,6 +29,7 @@ import '../services/devin_cli_acp.dart';
 import '../services/api_protocol_config.dart';
 import '../services/auggie_cli_service.dart';
 import '../services/claude_cli_service.dart';
+import '../services/google_cli_service.dart';
 import '../services/zcode_cli_service.dart';
 import '../services/llm_oauth_flow.dart';
 import '../services/openrouter_auth.dart';
@@ -47,6 +48,8 @@ double _boundedDialogHeight(BuildContext context) =>
     MediaQuery.sizeOf(context).height * 0.7;
 
 const _localCliConnectorIds = {
+  'agy-cli',
+  'gemini-cli',
   'claude-cli',
   'codex-app-server',
   'zcode-cli',
@@ -76,6 +79,7 @@ bool _localCliRouteUnavailable(
     !localCliRouteAvailable(isWeb: isWeb, platform: platform);
 
 String? _localCliAlternative(String connectorId) => switch (connectorId) {
+  'agy-cli' || 'gemini-cli' => 'gemini|api_key',
   'claude-cli' => 'claude|api_key',
   'codex-app-server' => 'codex|oauth',
   'zcode-cli' => 'qwen-cloud-token-plan',
@@ -4871,8 +4875,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   String _commandCodeModelProtocol = '';
   late AiGatewayAccountStatus _status;
   var _draftChanged = false;
-  bool? _claudeSignedIn;
-  bool _checkingClaude = false;
+  bool? _textCliReady;
+  bool _checkingTextCli = false;
   var _credentialInputGeneration = 0;
   String? _validatedTraeCallbackCredential;
   var _reconnectCli = false;
@@ -5122,10 +5126,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           : _pinnedCodexAppServerModels(account?.id ?? 'new');
       _endpoint.clear();
     }
-    if (_connectorType == 'claude-cli') {
+    if (_connectorType == 'claude-cli' || googleCliModels.containsKey(_connectorType)) {
       _authType = 'none';
       _apiProtocol = 'openai.chat_completions';
-      _models.text = claudeCliModels.join('\n');
+      _models.text = (googleCliModels[_connectorType] ?? claudeCliModels).join('\n');
       _endpoint.clear();
     }
     if (_connectorType == 'zcode-cli') {
@@ -6074,11 +6078,11 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         _discoveredModels = _pinnedCodexAppServerModels(
           widget.account?.id ?? 'new',
         );
-      } else if (connectorId == 'claude-cli') {
+      } else if (connectorId == 'claude-cli' || googleCliModels.containsKey(connectorId)) {
         _authType = 'none';
         _endpoint.clear();
         _apiProtocol = 'openai.chat_completions';
-        _models.text = claudeCliModels.join('\n');
+        _models.text = (googleCliModels[_connectorType] ?? claudeCliModels).join('\n');
         _discoveredModels = [];
       } else if (connectorId == 'zcode-cli') {
         _authType = 'none';
@@ -6289,6 +6293,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       'codex-app-server' =>
         l10n?.llmAccountUiUseThe ??
             'Use the native Codex CLI. Run codex login in the terminal first.',
+      'agy-cli' => l10n?.llmAgyGuide ?? 'HOME=~/.stroom-agy ~/.local/bin/agy login --no-browser',
+      'gemini-cli' => l10n?.llmCodeAssistGuide ?? 'HOME=~/.stroom-gemini NO_BROWSER=true ~/.local/bin/node ~/.stroom-gemini/node_modules/@google/gemini-cli/bundle/gemini.js',
       'claude-cli' => l10n?.llmClaudeCliGuide ??
           '运行 claude auth login 登录或重新授权，运行 claude auth logout 退出。',
       'zcode-cli' => l10n?.llmAccountUiUseTheNative ?? 'Use the native ZCode app-server; sign in in the official app first.',
@@ -6321,6 +6327,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final modelsReadOnly =
         const {
           'cloudflare-ai',
+          'agy-cli',
+          'gemini-cli',
           'claude-cli',
           'codex-app-server',
           'devin-cli-agentic',
@@ -6730,7 +6738,16 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   recovery: _connectorType == 'qoder'
                       ? l10n?.llmAccountUiQoderPatRecovery ?? 'If the token is rejected, create a new pt- token in Qoder and replace the saved token.'
                       : localCliRecovery,
-                  action: _connectorType == 'auggie'
+                  action: googleCliModels.containsKey(_connectorType)
+                      ? OutlinedButton.icon(
+                          onPressed: widget.account != null && !_draftChanged && !_checkingTextCli
+                              ? _testTextCli
+                              : null,
+                          icon: const Icon(Icons.terminal),
+                          label: Text(l10n?.llmTestLocalCli(_googleCliName) ??
+                              '检查本地 $_googleCliName CLI'),
+                        )
+                      : _connectorType == 'auggie'
                       ? OutlinedButton.icon(
                           onPressed: widget.account != null && !_draftChanged
                               ? _testAuggieCli
@@ -6743,8 +6760,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         )
                       : _connectorType == 'claude-cli'
                       ? OutlinedButton.icon(
-                          onPressed: widget.account != null && !_draftChanged && !_checkingClaude
-                              ? _testClaudeCli
+                          onPressed: widget.account != null && !_draftChanged && !_checkingTextCli
+                              ? _testTextCli
                               : null,
                           icon: const Icon(Icons.terminal),
                           label: Text(l10n?.llmClaudeCliCheck ?? '检查 Claude Code 登录状态'),
@@ -6764,12 +6781,22 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         )
                       : null,
                 ),
-                if (_connectorType == 'claude-cli' && !_draftChanged && (_checkingClaude || _claudeSignedIn != null))
+                if (googleCliModels.containsKey(_connectorType) && !_draftChanged)
+                  if (_checkingTextCli)
+                    const LinearProgressIndicator()
+                  else if (_textCliReady != null)
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(_textCliReady!
+                          ? l10n?.llmCliReady(_googleCliName) ?? '$_googleCliName CLI 已安装并可运行。'
+                          : l10n?.llmAccountUiLocalCliRecoverySteps ?? '请检查安装和登录状态。'),
+                    ),
+                if (_connectorType == 'claude-cli' && !_draftChanged && (_checkingTextCli || _textCliReady != null))
                   Semantics(
                     liveRegion: true,
-                    child: Text(_checkingClaude
+                    child: Text(_checkingTextCli
                         ? l10n?.llmClaudeCliChecking ?? '正在检查 Claude Code 登录状态…'
-                        : _claudeSignedIn!
+                        : _textCliReady!
                         ? l10n?.llmClaudeCliReady ?? 'Claude Code 已登录。'
                         : l10n?.llmClaudeCliError ?? '请运行 claude auth login。'),
                   ),
@@ -7040,6 +7067,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                           .contains(_connectorType)) &&
                   _connectorType != 'cloudflare-ai' &&
                   _connectorType != 'codex-app-server' &&
+                  !googleCliModels.containsKey(_connectorType) &&
                   _connectorType != 'claude-cli' &&
                   _connectorType != 'zcode-cli')
                 TextField(
@@ -7832,6 +7860,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     }
   }
 
+  String get _googleCliName =>
+      _connectorType == 'agy-cli' ? 'Antigravity' : 'Gemini';
+
   Future<void> _testAuggieCli() async {
     final account = widget.account;
     if (account == null || _draftChanged) return;
@@ -7852,12 +7883,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     }
   }
 
-  Future<void> _testClaudeCli() async {
+  Future<void> _testTextCli() async {
     final account = widget.account;
-    if (account == null || _draftChanged || _checkingClaude) return;
+    if (account == null || _draftChanged || _checkingTextCli) return;
     setState(() {
-      _checkingClaude = true;
-      _claudeSignedIn = null;
+      _checkingTextCli = true;
+      _textCliReady = null;
     });
     var signedIn = false;
     try {
@@ -7868,8 +7899,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     }
     if (!mounted) return;
     setState(() {
-      _checkingClaude = false;
-      _claudeSignedIn = signedIn;
+      _checkingTextCli = false;
+      _textCliReady = signedIn;
     });
   }
 
@@ -8257,7 +8288,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     for (var index = 0; index < modelLines.length; index++) {
       final parts = modelLines[index];
       final upstreamId = parts.first;
-      if (_connectorType == 'claude-cli') {
+      if (_connectorType == 'claude-cli' || googleCliModels.containsKey(_connectorType)) {
         parsedModels.add(AiGatewayUpstreamModel(
           id: existingByLine[index]?.id ?? const Uuid().v4(),
           upstreamModelId: upstreamId,
@@ -8565,7 +8596,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         ..remove('host')
         ..remove('apiBase')
         ..remove('apiProtocol');
-    } else if (_connectorType == 'zcode-cli' || _connectorType == 'claude-cli') {
+    } else if (googleCliModels.containsKey(_connectorType) || _connectorType == 'zcode-cli' || _connectorType == 'claude-cli') {
       endpointConfig.clear();
     } else if (widget.account?.connectorType == 'azure-ai' ||
         widget.account?.connectorType == 'azure-openai') {
@@ -9992,7 +10023,7 @@ String? _featuredBrand(String id) => switch (id) {
   'volcengine-coding-plan' || 'byteplus' => 'Doubao/Volcengine',
   'fireworks' => 'Fireworks AI',
   'github' || 'ghe-copilot' => 'GitHub Copilot',
-  'antigravity' || 'gemini' || 'gemini-interactions' || 'aistudio' ||
+  'agy-cli' || 'gemini-cli' || 'antigravity' || 'gemini' || 'gemini-interactions' || 'aistudio' ||
   'vertex' || 'vertex-partner' => 'Google',
   'groq' => 'Groq',
   'huggingface' => 'Hugging Face',
@@ -10413,6 +10444,7 @@ class _ConnectorChoiceCard extends StatelessWidget {
     final alternativeLabel = switch (provider.id) {
       'codex-app-server' =>
         l10n?.llmChatGptSubscription ?? 'ChatGPT subscription',
+      'agy-cli' || 'gemini-cli' => 'Gemini API Key',
       'claude-cli' => 'Anthropic API Key',
       'zcode-cli' => 'Qwen Cloud Token Plan',
       'devin-cli-agentic' => 'Devin',
@@ -10698,7 +10730,7 @@ class _ConnectorBrandIcon extends StatelessWidget {
       'qwen-cloud' ||
       'qwen-cloud-token-plan' => 'assets/images/providers/alibaba_cloud.svg',
       'ollama' => 'assets/images/providers/ollama.svg',
-      'antigravity' ||
+      'agy-cli' || 'gemini-cli' || 'antigravity' ||
       'gemini' ||
       'gemini-interactions' ||
       'aistudio' ||
@@ -10803,6 +10835,8 @@ String _connectorVendor(String id, String displayName) {
     'claude-cli': 'Anthropic',
     'claude': 'Anthropic',
     'antigravity': 'Google',
+    'agy-cli': 'Google',
+    'gemini-cli': 'Google',
     'gemini': 'Google',
     'gemini-interactions': 'Google',
     'aistudio': 'Google',

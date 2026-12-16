@@ -141,45 +141,13 @@ class ClaudeCliService {
     CancelToken? cancel,
     Future<void> Function()? onSent,
   ) async {
-    final invalid = _error(AiGatewayFailureKind.request);
-    if (!claudeCliModels.contains(model) ||
-        body is! Map ||
-        body['messages'] is! List ||
-        (body['tools'] != null &&
-            !(body['tools'] is List && (body['tools'] as List).isEmpty))) {
-      throw invalid;
+    if (!claudeCliModels.contains(model)) {
+      throw _error(AiGatewayFailureKind.request);
     }
-    final messages = <Map<String, String>>[];
-    for (final message in body['messages'] as List) {
-      if (message is! Map ||
-          !const [
-            'system',
-            'developer',
-            'assistant',
-            'user',
-          ].contains(message['role']) ||
-          message['tool_calls'] != null) {
-        throw invalid;
-      }
-      final content = message['content'];
-      if (content is! String &&
-          !(content is List &&
-              content.every(
-                (part) =>
-                    part is Map &&
-                    part['type'] == 'text' &&
-                    part['text'] is String,
-              ))) {
-        throw invalid;
-      }
-      messages.add({
-        'role': message['role'],
-        'content': content is String
-            ? content
-            : (content as List).map((part) => part['text']).join('\n'),
-      });
-    }
-    if (messages.isEmpty) throw invalid;
+    final messages = cliTextMessages(
+      body,
+      _error(AiGatewayFailureKind.request),
+    );
     if (!await signedIn(cancel)) {
       throw _error(AiGatewayFailureKind.authenticationRequired);
     }
@@ -207,27 +175,7 @@ class ClaudeCliService {
       cancel: cancel,
       onSent: onSent,
     );
-    final text = _text(lines);
-    if (stream) {
-      return AiGatewayResponse(
-        statusCode: 200,
-        headers: const {
-          'content-type': ['text/event-stream'],
-        },
-        body: _events(text),
-      );
-    }
-    return AiGatewayResponse(
-      statusCode: 200,
-      body: {
-        'choices': [
-          {
-            'message': {'role': 'assistant', 'content': await text.join()},
-            'finish_reason': 'stop',
-          },
-        ],
-      },
-    );
+    return cliTextResponse(_text(lines), stream);
   }
 
   Stream<String> _text(Stream<String> lines) async* {
@@ -263,21 +211,91 @@ class ClaudeCliService {
     }
     if (!success) throw _error();
   }
+}
 
-  Stream<List<int>> _events(Stream<String> text) async* {
-    await for (final part in text) {
-      final chunk = jsonEncode({
-        'choices': [
-          {
-            'index': 0,
-            'delta': {'content': part},
-          },
-        ],
-      });
-      yield utf8.encode('data: $chunk\n\n');
+List<Map<String, String>> cliTextMessages(
+  Object? body,
+  AiGatewayExecutionException invalid,
+) {
+  if (body is! Map ||
+      body['messages'] is! List ||
+      (body['tools'] != null &&
+          !(body['tools'] is List && (body['tools'] as List).isEmpty))) {
+    throw invalid;
+  }
+  final messages = <Map<String, String>>[];
+  for (final message in body['messages'] as List) {
+    if (message is! Map ||
+        !const [
+          'system',
+          'developer',
+          'assistant',
+          'user',
+        ].contains(message['role']) ||
+        message['tool_calls'] != null) {
+      throw invalid;
     }
-    yield utf8.encode(
-      'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+    final content = message['content'];
+    if (content is! String &&
+        !(content is List &&
+            content.every(
+              (part) =>
+                  part is Map &&
+                  part['type'] == 'text' &&
+                  part['text'] is String,
+            ))) {
+      throw invalid;
+    }
+    messages.add({
+      'role': message['role'],
+      'content': content is String
+          ? content
+          : (content as List).map((part) => part['text']).join('\n'),
+    });
+  }
+  if (messages.isEmpty) throw invalid;
+  return messages;
+}
+
+Future<AiGatewayResponse> cliTextResponse(
+  Stream<String> text,
+  bool stream,
+) async {
+  if (stream) {
+    return AiGatewayResponse(
+      statusCode: 200,
+      headers: const {
+        'content-type': ['text/event-stream'],
+      },
+      body: _events(text),
     );
   }
+  return AiGatewayResponse(
+    statusCode: 200,
+    body: {
+      'choices': [
+        {
+          'message': {'role': 'assistant', 'content': await text.join()},
+          'finish_reason': 'stop',
+        },
+      ],
+    },
+  );
+}
+
+Stream<List<int>> _events(Stream<String> text) async* {
+  await for (final part in text) {
+    final chunk = jsonEncode({
+      'choices': [
+        {
+          'index': 0,
+          'delta': {'content': part},
+        },
+      ],
+    });
+    yield utf8.encode('data: $chunk\n\n');
+  }
+  yield utf8.encode(
+    'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+  );
 }

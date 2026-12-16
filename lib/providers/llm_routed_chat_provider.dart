@@ -124,6 +124,8 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
           'qoder',
           'qwen-cloud',
           'qwen-cloud-token-plan',
+          'agy-cli',
+          'gemini-cli',
           'claude-cli',
           'zcode-cli',
           'command-code',
@@ -213,7 +215,7 @@ String llmRoutedChatProtocolForAccountModel({
     }
     return 'openai.responses';
   }
-  if (account.connectorType == 'claude-cli' || account.connectorType == 'zcode-cli') {
+  if (account.connectorType == 'agy-cli' || account.connectorType == 'gemini-cli' || account.connectorType == 'claude-cli' || account.connectorType == 'zcode-cli') {
     if (account.authType != 'none' || account.hasCredential) {
       throw StateError('Local CLI accounts do not store Stroom credentials.');
     }

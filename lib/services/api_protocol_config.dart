@@ -135,7 +135,7 @@ String builtinDefaultApiProtocolForConnector(String? connectorType) =>
       'devin' => 'devin.connect_rpc',
       'devin-cli-agentic' => 'devin.acp',
       'auggie' => 'auggie.cli',
-      'claude-cli' || 'zcode-cli' => 'openai.chat_completions',
+      'agy-cli' || 'gemini-cli' || 'claude-cli' || 'zcode-cli' => 'openai.chat_completions',
       'opencode-go' ||
       'opencode-zen' ||
       'command-code' =>
@@ -245,7 +245,7 @@ Set<String> supportedApiProtocolsForSupplier(
       },
     'amazon-q' => const {'amazon-q.chat'},
     'auggie' => const {'auggie.cli'},
-    'claude-cli' || 'zcode-cli' => const {'openai.chat_completions'},
+    'agy-cli' || 'gemini-cli' || 'claude-cli' || 'zcode-cli' => const {'openai.chat_completions'},
     'oneminai' => const {'oneminai.chat'},
     'codebuddy-cn' ||
     'codebuddy-intl' ||
