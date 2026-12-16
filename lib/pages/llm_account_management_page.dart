@@ -6351,7 +6351,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         commandCodeProtocols.contains(_commandCodeModelProtocol)
         ? _commandCodeModelProtocol
         : '';
-    final title = _accountPresetForId(_providerPresetId)?.displayName ??
+    final gateway = isGatewayPreset(_providerPresetId);
+    final title = gateway
+        ? _shortcutTitle(_providerPresetId!, l10n)
+        : _accountPresetForId(_providerPresetId)?.displayName ??
         _compatibleDefaults[_compatibleDefaultId]?.name ??
         _connectorTitle(_connectorType, l10n, subscription: _authType == 'oauth') ??
         connector.displayName;
@@ -6372,6 +6375,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final signIn = _authType == 'oauth' && !_usesJsonCredential &&
         widget.account == null && authLimitation == null;
     final apiKeyLabel = switch (_connectorType) {
+      _ when gateway => l10n?.llmGatewayKey ?? '网关密钥',
       'bedrock' => 'Amazon Bedrock API Key',
       'cursor' => 'Cursor User API Key',
       'cloudflare-ai' => 'Cloudflare API Token',
@@ -6446,7 +6450,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   maxLines: 1,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
-                subtitle: !_details && (signIn || _authType == 'api_key')
+                subtitle: gateway || !_details && (signIn || _authType == 'api_key')
                     ? null
                     : Text(_authLabel(
                         _authType,
@@ -6584,7 +6588,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
               if (!_details && custom && !lmStudio && _authType == 'none')
                 Text(l10n?.llmAccountGuideCustomNoAuth ??
                     '请在下方填写服务的基础地址。仅当服务允许匿名访问时，才选择“无需密钥”。'),
-              if (_details && !cookie && !lmStudio &&
+              if (_details && gateway)
+                Text(l10n?.llmGatewaySetup ?? 'HTTPS /v1 · CORS'),
+              if (_details && !gateway && !cookie && !lmStudio &&
                   authLimitation == null &&
                   !legacyAistudioRelay &&
                   !currentRouteUnavailable &&
@@ -7054,6 +7060,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   _connectorType != 'zcode-cli')
                 TextField(
                   controller: _endpoint,
+                  maxLines: gateway ? null : 1,
+                  keyboardType: gateway ? TextInputType.url : null,
                   focusNode: _endpointFocus,
                   enabled:
                       _fixedPreset == null &&
@@ -7102,7 +7110,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         : AppLocalizations.of(context)
                                   ?.llmAccountUiEndpointAddress ??
                               '端点地址（连接器需要时填写）',
-                    hintText: _isAzureConnector
+                    floatingLabelBehavior: gateway ? FloatingLabelBehavior.always : null,
+                    hintText: gateway
+                        ? 'https://gateway.example/v1'
+                        : _isAzureConnector
                         ? 'https://resource.openai.azure.com'
                         : switch (_connectorType) {
                             'ollama' => 'http://localhost:11434',
@@ -7156,7 +7167,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     _endpointInvalid = false;
                   }),
                 ),
-              if (custom && !_endpointInvalid)
+              if (custom && !gateway && !_endpointInvalid)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
@@ -9965,11 +9976,13 @@ const _openRouterBase = 'https://openrouter.ai/api/v1';
 bool _isOpenRouterEndpoint(String endpoint) =>
     endpoint == _openRouterBase || endpoint == '$_openRouterBase/chat/completions';
 
+bool _isWebOrPhone(BuildContext context) =>
+    kIsWeb ||
+    const {TargetPlatform.android, TargetPlatform.iOS}
+        .contains(Theme.of(context).platform);
+
 bool _needsGatewayUrl(BuildContext context, String id) =>
-    subscriptionGateways.contains(id) || id == 'omniroute' &&
-    (kIsWeb ||
-        const {TargetPlatform.android, TargetPlatform.iOS}
-            .contains(Theme.of(context).platform));
+    subscriptionGateways.contains(id) || id == 'omniroute' && _isWebOrPhone(context);
 
 const _compatibleDefaults = {
   'claude-gateway': (name: 'Claude', url: '', auth: 'api_key'),
@@ -10214,7 +10227,11 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
       final options = query.isNotEmpty
           ? groups.values.expand((items) => items).toList()
           : groups[_selectedVendor]!;
+      final prioritizeGateways = _isWebOrPhone(context);
       options.sort((a, b) {
+        if (prioritizeGateways && isGatewayPreset(a.id) != isGatewayPreset(b.id)) {
+          return isGatewayPreset(a.id) ? -1 : 1;
+        }
         final order = _comparePickerText(a.name, b.name);
         return order != 0 ? order : a.id.compareTo(b.id);
       });

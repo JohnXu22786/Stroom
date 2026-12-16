@@ -16,7 +16,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get llmSubscriptionGatewayGuide =>
-      'Connect the account in OmniRoute or CLIProxyAPI first. Enter its HTTPS /v1 URL and gateway key only. Never paste website cookies or account tokens. Save and refresh models. Bare model IDs do not confirm subscription access or quota. Check billing and disable paid fallback on the gateway.';
+      'Use a trusted server already connected to your account. Check billing there. Enter only the gateway key, never cookies or account tokens.';
+
+  @override
+  String get llmGatewayKey => 'Gateway key';
+
+  @override
+  String get llmGatewaySetup =>
+      'Use a reachable HTTPS /v1 URL. Localhost means this device. On Web, allow the Stroom origin via CORS and avoid redirects. Disable paid fallback on the server. A listed model does not guarantee subscription access or quota.';
 
   @override
   String get llmClaudeCliGuide =>
@@ -14453,7 +14460,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get llmAccountGuideOmniRoute =>
-      'Connect Web Cookie accounts in your own OmniRoute instance. Enter its /v1 URL and OmniRoute API key here. On phones, use a reachable HTTPS URL. Localhost refers to this device. For Web, allow the Stroom origin via CORS and avoid redirects. Never enter website cookies here. Save and refresh models, then select a discovered model for Chat or Task Flow.';
+      'Use a trusted OmniRoute server with Web Cookie already connected. Check billing there. Enter only the gateway key, never cookies.';
 
   @override
   String get llmAccountGuideLmStudio =>

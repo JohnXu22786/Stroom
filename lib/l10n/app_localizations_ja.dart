@@ -19,6 +19,13 @@ class AppLocalizationsJa extends AppLocalizations {
       '先に OmniRoute または CLIProxyAPI でアカウントを接続してください。HTTPS の /v1 URL とゲートウェイキーのみを入力します。Cookie やアカウントトークンは貼り付けないでください。保存後にモデルを更新します。接頭辞のない ID では契約や残りの利用枠を確認できません。ゲートウェイで課金設定を確認し、有料経路への切り替えを無効にしてください。';
 
   @override
+  String get llmGatewayKey => 'Gateway key';
+
+  @override
+  String get llmGatewaySetup =>
+      'Use a reachable HTTPS /v1 URL. Localhost means this device. On Web, allow the Stroom origin via CORS and avoid redirects. Disable paid fallback on the server. A listed model does not guarantee subscription access or quota.';
+
+  @override
   String get llmClaudeCliGuide =>
       'Install native Claude Code in ~/.local/bin. Sign in through your default browser, then save. Text only, shared with your local Claude account.';
 
@@ -14067,7 +14074,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get llmAccountGuideOmniRoute =>
-      'Connect Web Cookie accounts in your own OmniRoute instance. Enter its /v1 URL and OmniRoute API key here. On phones, use a reachable HTTPS URL. Localhost refers to this device. For Web, allow the Stroom origin via CORS and avoid redirects. Never enter website cookies here. Save and refresh models, then select a discovered model for Chat or Task Flow.';
+      'Use a trusted OmniRoute server with Web Cookie already connected. Check billing there. Enter only the gateway key, never cookies.';
 
   @override
   String get llmAccountGuideLmStudio =>
