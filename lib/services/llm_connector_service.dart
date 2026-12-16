@@ -18,6 +18,8 @@ import 'llm_credential_store.dart';
 import 'llm_connector_model_catalog.dart';
 import 'cloudflare_workers_ai_connector.dart';
 import 'llm_provider_preset_catalog.dart';
+import 'omniroute_transport.dart'
+    if (dart.library.js_interop) 'omniroute_transport_web.dart';
 import '../utils/xxhash64.dart';
 import 'agentrouter_claude_version_resolver.dart';
 import 'ai_horde_connector.dart';
@@ -994,7 +996,7 @@ bool _isOmniRoute(LlmAccount account) =>
 
 String _gatewayBinding(LlmAccount account) {
   final base = account.endpointConfig['baseUrl'];
-  if (kIsWeb || account.authType != 'api_key' || base is! String ||
+  if (account.authType != 'api_key' || base is! String ||
       !isOmniRouteEndpoint(base)) {
     throw const LlmAccountConnectorException();
   }
@@ -4525,7 +4527,8 @@ class LlmAccountConnectorService {
               );
         Response<Object?> response;
         try {
-          response = await _dio.getUri<Object?>(
+          final transport = _isOmniRoute(account) ? omniRouteTransport(_dio) : _dio;
+          response = await transport.getUri<Object?>(
             pageUri,
             options: Options(
               headers: headers,
@@ -4555,6 +4558,10 @@ class LlmAccountConnectorService {
           throw const LlmAccountConnectorException();
         }
         final data = _asJsonMap(response.data);
+        if (_isOmniRoute(account) &&
+            (data?['error'] != null || data?['data'] is! List)) {
+          throw const LlmAccountConnectorException();
+        }
         final innerWorkbuddy =
             account.connectorType == 'workbuddy' && data?['data'] is Map
             ? Map<String, dynamic>.from(data!['data'] as Map)

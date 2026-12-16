@@ -235,7 +235,7 @@ void main() {
       credentialStore: _MemoryCredentialStore(),
     );
     await tester.pumpWidget(MaterialApp(
-      theme: ThemeData.dark(),
+      theme: ThemeData.dark().copyWith(platform: TargetPlatform.android),
       locale: const Locale('en'),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -249,7 +249,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('OmniRoute API key'), findsOneWidget);
     final endpoint = find.byWidgetPredicate((w) =>
-        w is TextField && (w.controller?.text.contains('20128') ?? false));
+        w is TextField && fieldLabel(w) == 'API URL');
+    expect(tester.widget<TextField>(endpoint).controller!.text, isEmpty);
     await tester.enterText(endpoint, 'https://gateway.example/v1');
     final key = find.byWidgetPredicate((w) => w is TextField && w.obscureText);
     await tester.enterText(key, 'test-key');

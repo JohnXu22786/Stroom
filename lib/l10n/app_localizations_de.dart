@@ -14649,7 +14649,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get llmAccountGuideOmniRoute =>
-      'Connect Web Cookie accounts in your own OmniRoute instance. Enter its /v1 URL and OmniRoute API key here. Use HTTPS outside localhost. Never enter website cookies here. Save and refresh models, then select a discovered model for Chat or Task Flow.';
+      'Connect Web Cookie accounts in your own OmniRoute instance. Enter its /v1 URL and OmniRoute API key here. On phones, use a reachable HTTPS URL. Localhost refers to this device. For Web, allow the Stroom origin via CORS and avoid redirects. Never enter website cookies here. Save and refresh models, then select a discovered model for Chat or Task Flow.';
 
   @override
   String get llmAccountGuideLmStudio =>
