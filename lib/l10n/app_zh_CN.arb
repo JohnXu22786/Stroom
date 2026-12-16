@@ -8473,6 +8473,8 @@
   "llmOAuthGuideStepTwo": "在同一设备上登录并同意授权。请保持 Stroom 打开。",
   "llmOAuthGuideStepThree": "Stroom 会等待并验证回调，然后自动保存账号。",
   "llmOAuthGuideWaiting": "正在等待授权…",
+  "llmOAuthSystemOnly": "应用内登录不可用，请使用系统浏览器。",
+  "llmOAuthCopyLink": "复制登录链接",
   "llmOAuthGuideTroubleshootTitle": "授权后没有自动返回？",
   "llmOAuthGuideTroubleshoot": "请在同一设备上完成登录，并保持 Stroom 打开。你可以重新打开授权页面。如果仍失败，请取消后从账号编辑器重新发起授权；原有账号会保留。",
   "llmOAuthGuideOpenAction": "打开授权页面",

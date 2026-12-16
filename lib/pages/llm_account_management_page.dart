@@ -29,6 +29,7 @@ import '../services/api_protocol_config.dart';
 import '../services/auggie_cli_service.dart';
 import '../services/zcode_cli_service.dart';
 import '../services/llm_oauth_flow.dart';
+import '../services/openrouter_auth.dart';
 import '../services/llm_oauth_loopback.dart';
 import '../services/zed_keychain_import.dart';
 import '../services/trae_solo_connector.dart';
@@ -566,18 +567,58 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       );
     }
     if (result.account.connectorType == 'cursor') {
+      final browser = await _loginBrowser(
+        context,
+        'cursor',
+        embedded: Theme.of(context).platform != TargetPlatform.linux,
+      );
+      if (!mounted || browser == null) return null;
       final authorization = await gateway.oauthAuthorization
           .beginCursorAuthorization(result.account);
       if (!mounted) {
+        authorization.completed.ignore();
         authorization.cancel();
         return null;
       }
-      return showDialog<AiGatewayAccount>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) =>
-            _CursorOAuthAuthorizationDialog(authorization: authorization),
+      if (browser != _LoginBrowser.embedded) {
+        var pollingFailed = false;
+        unawaited(authorization.completed.then<void>(
+          (_) {},
+          onError: (Object _) { pollingFailed = true; },
+        ));
+        try {
+          final saved = await showDialog<AiGatewayAccount>(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => _ExternalOAuthGuideDialog<AiGatewayAccount>(
+              connectorType: 'Cursor',
+              authorizationUri: authorization.authorizationUri,
+              callback: authorization.completed,
+              browser: browser,
+            ),
+          );
+          if (pollingFailed) throw const AiGatewayOAuthException();
+          return saved;
+        } finally {
+          authorization.cancel();
+        }
+      }
+      final navigator = Navigator.of(context, rootNavigator: true);
+      final route = MaterialPageRoute<bool>(
+        builder: (_) => BrowserPage(
+          initialUrl: authorization.authorizationUri.toString(),
+        ),
       );
+      final closed = navigator.push(route);
+      try {
+        return await Future.any<AiGatewayAccount?>([
+          authorization.completed,
+          closed.then((_) => null),
+        ]);
+      } finally {
+        authorization.cancel();
+        if (route.isActive) navigator.removeRoute(route);
+      }
     }
     if (result.account.connectorType == 'kilocode') {
       return _showDeviceAuthorization(
@@ -626,86 +667,20 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
           ),
         );
       }
-      var useInAppBrowser = result.account.connectorType == 'zed-hosted';
-      if (canUseInAppOAuthBrowser(result.account.connectorType)) {
-        final choice = await _chooseOAuthBrowser(result.account.connectorType);
-        if (choice == null) return null;
-        useInAppBrowser = choice['inApp']!;
-      }
+      final provider = result.account.connectorType;
+      final embedded = canUseInAppOAuthBrowser(provider) &&
+          Theme.of(context).platform != TargetPlatform.linux;
+      final browser = provider == 'zed-hosted'
+          ? _LoginBrowser.embedded
+          : await _loginBrowser(context, provider, embedded: embedded);
+      if (!mounted || browser == null) return null;
       return gateway.oauthAuthorization.authorize(
         result.account,
         configuration: result.oauthConfiguration,
-        openInAppAuthorization: useInAppBrowser
+        openInAppAuthorization: browser == _LoginBrowser.embedded
             ? (authorizationUri, callbackUri, cancelSignal) async {
                 if (!mounted) return false;
-                final provider =
-                    _oauthProviderName(result.account.connectorType);
-                final guideResult = showDialog<bool>(
-                  context: context,
-                  builder: (dialogContext) {
-                    final guideRoute = ModalRoute.of(dialogContext);
-                    cancelSignal.then((_) {
-                      if (dialogContext.mounted &&
-                          guideRoute?.isCurrent == true) {
-                        Navigator.of(dialogContext).pop(false);
-                      }
-                    });
-                    return AlertDialog(
-                      title: Text(AppLocalizations.of(dialogContext)
-                              ?.llmOAuthGuideTitle(provider) ??
-                          'Connect $provider'),
-                      content: _boundedAuthorizationDialogContent(
-                        dialogContext,
-                        Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _AccountGuideStep(
-                              number: 1,
-                              title: AppLocalizations.of(dialogContext)
-                                      ?.llmOAuthGuideStepOne ??
-                                  'Open the authorization page in Stroom.',
-                              body: '',
-                            ),
-                            _AccountGuideStep(
-                              number: 2,
-                              title: AppLocalizations.of(dialogContext)
-                                      ?.llmOAuthGuideStepTwo ??
-                                  'Sign in and approve access on this device. Keep Stroom open.',
-                              body: '',
-                            ),
-                            _AccountGuideStep(
-                              number: 3,
-                              title: AppLocalizations.of(dialogContext)
-                                      ?.llmOAuthGuideStepThree ??
-                                  'Stroom checks the callback and saves the account automatically.',
-                              body: '',
-                            ),
-                          ],
-                        ),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(dialogContext, false),
-                          child: Text(
-                              AppLocalizations.of(dialogContext)?.cancel ??
-                                  'Cancel'),
-                        ),
-                        FilledButton(
-                          onPressed: () => Navigator.pop(dialogContext, true),
-                          child: Text(AppLocalizations.of(dialogContext)
-                                  ?.llmOAuthGuideOpenInApp ??
-                              'Open in Stroom'),
-                        ),
-                      ],
-                    );
-                  },
-                );
-                final shouldOpen = await Future.any<bool?>([
-                  guideResult,
-                  cancelSignal.then((_) => false),
-                ]);
-                if (!mounted || shouldOpen != true) return false;
-                final navigator = Navigator.of(context);
+                final navigator = Navigator.of(context, rootNavigator: true);
                 final route = MaterialPageRoute<bool>(
                   builder: (_) => BrowserPage(
                     initialUrl: authorizationUri.toString(),
@@ -717,7 +692,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
                 final browserResult = navigator.push<bool>(route);
                 unawaited(
                   cancelSignal.then((_) {
-                    if (route.isCurrent) navigator.pop(false);
+                    if (route.isActive) navigator.removeRoute(route, false);
                   }),
                 );
                 return await browserResult == true;
@@ -729,6 +704,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
           authorizationUri,
           callback,
           cancelSignal,
+          browser,
         ),
       );
     }
@@ -751,101 +727,12 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
     );
   }
 
-  Future<Map<String, bool>?> _chooseOAuthBrowser(String connectorType) async {
-    final providerKey = 'stroom.oauth.browser.$connectorType';
-    const defaultInApp = true;
-    SharedPreferences? preferences;
-    String? remembered;
-    try {
-      preferences = await SharedPreferences.getInstance();
-      remembered = preferences.getString(providerKey);
-    } catch (_) {}
-    var selectedInApp =
-        remembered == 'in-app' || (remembered == null && defaultInApp);
-    var remember = remembered != null;
-    if (!mounted) return null;
-    final choice = await showDialog<Map<String, bool>>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setState) {
-          final l10n = AppLocalizations.of(context);
-          return AlertDialog(
-            title: Text(
-                l10n?.llmOAuthBrowserChoiceTitle ?? 'Choose sign-in browser'),
-            content: _boundedAuthorizationDialogContent(
-              context,
-              RadioGroup<bool>(
-                groupValue: selectedInApp,
-                onChanged: (value) {
-                  if (value != null) setState(() => selectedInApp = value);
-                },
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    RadioListTile<bool>(
-                      contentPadding: EdgeInsets.zero,
-                      value: true,
-                      title: Text(
-                          l10n?.llmOAuthBrowserInApp ?? 'Built-in browser'),
-                    ),
-                    RadioListTile<bool>(
-                      contentPadding: EdgeInsets.zero,
-                      value: false,
-                      title:
-                          Text(l10n?.llmOAuthBrowserSystem ?? 'System browser'),
-                    ),
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: remember,
-                      onChanged: (value) =>
-                          setState(() => remember = value ?? false),
-                      title: Text(l10n?.llmOAuthBrowserRemember ??
-                          'Remember for this provider'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: Text(l10n?.cancel ?? 'Cancel'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, {
-                  'inApp': selectedInApp,
-                  'remember': remember,
-                }),
-                child: Text(l10n?.llmOAuthBrowserContinue ?? 'Continue'),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-    if (choice != null) {
-      try {
-        if (choice['remember'] == true) {
-          await preferences?.setString(
-            providerKey,
-            choice['inApp'] == true ? 'in-app' : 'system',
-          );
-        } else {
-          await preferences?.remove(providerKey);
-        }
-      } catch (_) {
-        // Browser preference failure must not block account authorization.
-      }
-    }
-    return choice;
-  }
-
   Future<Uri?> _showExternalOAuthGuide(
     String connectorType,
     Uri authorizationUri,
     Future<Uri> callback,
     Future<void> cancelSignal,
+    _LoginBrowser browser,
   ) async {
     if (!mounted) return null;
     return showDialog<Uri?>(
@@ -856,6 +743,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         authorizationUri: authorizationUri,
         callback: callback,
         cancelSignal: cancelSignal,
+        browser: browser,
       ),
     );
   }
@@ -2233,32 +2121,144 @@ class _OverviewHeader extends StatelessWidget {
   );
 }
 
-class _ExternalOAuthGuideDialog extends StatefulWidget {
+enum _LoginBrowser { embedded, tab, system, systemOnly }
+
+Future<_LoginBrowser?> _loginBrowser(
+  BuildContext context,
+  String connectorType, {
+  bool embedded = false,
+}) async {
+  if (!embedded) {
+    final mobile = !kIsWeb && const {TargetPlatform.android, TargetPlatform.iOS}
+        .contains(Theme.of(context).platform);
+    var supported = false;
+    if (mobile) {
+      try {
+        supported = await supportsLaunchMode(LaunchMode.inAppBrowserView);
+      } catch (_) {}
+    }
+    if (!supported) return _LoginBrowser.systemOnly;
+  }
+  final providerKey = 'stroom.oauth.browser.$connectorType';
+  const defaultInApp = true;
+  SharedPreferences? preferences;
+  String? remembered;
+  try {
+    preferences = await SharedPreferences.getInstance();
+    remembered = preferences.getString(providerKey);
+  } catch (_) {}
+  var selectedInApp =
+      remembered == 'in-app' || (remembered == null && defaultInApp);
+  var remember = remembered != null;
+  if (!context.mounted) return null;
+  final choice = await showDialog<Map<String, bool>>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) {
+        final l10n = AppLocalizations.of(context);
+        return AlertDialog(
+          title: Text(
+              l10n?.llmOAuthBrowserChoiceTitle ?? 'Choose sign-in browser'),
+          content: _boundedAuthorizationDialogContent(
+            context,
+            RadioGroup<bool>(
+              groupValue: selectedInApp,
+              onChanged: (value) {
+                if (value != null) setState(() => selectedInApp = value);
+              },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  RadioListTile<bool>(
+                    contentPadding: EdgeInsets.zero,
+                    value: true,
+                    title: Text(
+                        l10n?.llmOAuthBrowserInApp ?? 'Built-in browser'),
+                  ),
+                  RadioListTile<bool>(
+                    contentPadding: EdgeInsets.zero,
+                    value: false,
+                    title:
+                        Text(l10n?.llmOAuthBrowserSystem ?? 'System browser'),
+                  ),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: remember,
+                    onChanged: (value) =>
+                        setState(() => remember = value ?? false),
+                    title: Text(l10n?.llmOAuthBrowserRemember ??
+                        'Remember for this provider'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(l10n?.cancel ?? 'Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, {
+                'inApp': selectedInApp,
+                'remember': remember,
+              }),
+              child: Text(l10n?.llmOAuthBrowserContinue ?? 'Continue'),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+  if (choice != null) {
+    try {
+      if (choice['remember'] == true) {
+        await preferences?.setString(
+          providerKey,
+          choice['inApp'] == true ? 'in-app' : 'system',
+        );
+      } else {
+        await preferences?.remove(providerKey);
+      }
+    } catch (_) {
+      // Browser preference failure must not block account authorization.
+    }
+  }
+  if (choice == null) return null;
+  if (choice['inApp'] != true) return _LoginBrowser.system;
+  return embedded ? _LoginBrowser.embedded : _LoginBrowser.tab;
+}
+
+class _ExternalOAuthGuideDialog<T> extends StatefulWidget {
   final String connectorType;
   final Uri authorizationUri;
-  final Future<Uri> callback;
-  final Future<void> cancelSignal;
+  final Future<T> callback;
+  final Future<void>? cancelSignal;
+  final _LoginBrowser browser;
 
   const _ExternalOAuthGuideDialog({
     required this.connectorType,
     required this.authorizationUri,
     required this.callback,
-    required this.cancelSignal,
+    this.cancelSignal,
+    required this.browser,
   });
 
   @override
-  State<_ExternalOAuthGuideDialog> createState() =>
-      _ExternalOAuthGuideDialogState();
+  State<_ExternalOAuthGuideDialog<T>> createState() =>
+      _ExternalOAuthGuideDialogState<T>();
 }
 
-class _ExternalOAuthGuideDialogState extends State<_ExternalOAuthGuideDialog>
+class _ExternalOAuthGuideDialogState<T> extends State<_ExternalOAuthGuideDialog<T>>
     with RouteAware {
   bool _opening = false;
-  bool _waiting = false;
+  bool _systemRetry = false;
+  bool? _copied;
   bool _openFailed = false;
   bool _finished = false;
   bool _hasPendingResult = false;
-  Uri? _pendingCallbackUri;
+  T? _pendingResult;
   ModalRoute<dynamic>? _route;
 
   @override
@@ -2266,7 +2266,8 @@ class _ExternalOAuthGuideDialogState extends State<_ExternalOAuthGuideDialog>
     super.initState();
     unawaited(
         widget.callback.then(_finish, onError: (Object _) => _finish(null)));
-    unawaited(widget.cancelSignal.then((_) => _finish(null)));
+    unawaited(widget.cancelSignal?.then((_) => _finish(null)));
+    unawaited(_openAuthorization());
   }
 
   @override
@@ -2282,23 +2283,29 @@ class _ExternalOAuthGuideDialogState extends State<_ExternalOAuthGuideDialog>
   @override
   void didPopNext() {
     if (!_hasPendingResult) return;
-    final callbackUri = _pendingCallbackUri;
+    final result = _pendingResult;
     _hasPendingResult = false;
-    _pendingCallbackUri = null;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _finish(callbackUri));
+    _pendingResult = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _finish(result));
   }
 
-  void _finish(Uri? callbackUri) {
+  void _finish(T? result) {
     if (_finished || !mounted) return;
     if (_route?.isCurrent != true) {
+      if (widget.connectorType == 'OpenRouter' && _route?.isActive == true) {
+        // Release the grant without dismissing an unrelated overlay.
+        _finished = true;
+        Navigator.of(context).removeRoute(_route!, result);
+        return;
+      }
       _hasPendingResult = true;
-      _pendingCallbackUri = callbackUri;
+      _pendingResult = result;
       return;
     }
     _finished = true;
     _hasPendingResult = false;
-    _pendingCallbackUri = null;
-    Navigator.of(context).pop<Uri>(callbackUri);
+    _pendingResult = null;
+    Navigator.of(context).pop<T>(result);
   }
 
   Future<void> _openAuthorization() async {
@@ -2309,15 +2316,22 @@ class _ExternalOAuthGuideDialogState extends State<_ExternalOAuthGuideDialog>
     });
     var opened = false;
     try {
+      final tab = widget.browser == _LoginBrowser.tab && !_systemRetry;
+      if (tab && !await supportsLaunchMode(LaunchMode.inAppBrowserView)) {
+        _systemRetry = true;
+      }
+      if (!mounted || _finished) return;
       opened = await launchUrl(
         widget.authorizationUri,
-        mode: LaunchMode.externalApplication,
+        mode: tab && !_systemRetry
+            ? LaunchMode.inAppBrowserView
+            : LaunchMode.externalApplication,
       );
     } catch (_) {}
     if (!mounted) return;
     setState(() {
       _opening = false;
-      _waiting = opened;
+      if (!opened && widget.browser == _LoginBrowser.tab) _systemRetry = true;
       _openFailed = !opened;
     });
   }
@@ -2345,19 +2359,9 @@ class _ExternalOAuthGuideDialogState extends State<_ExternalOAuthGuideDialog>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _AccountGuideStep(
-              number: 1,
-              title: l10n?.llmOAuthGuideStepOne ??
-                  'Open the authorization page.',
-              body: '',
-              action: FilledButton.icon(
-                onPressed: _opening ? null : _openAuthorization,
-                icon: const Icon(Icons.open_in_browser),
-                label: Text(_waiting
-                    ? (l10n?.llmOAuthGuideOpenAgain ?? 'Open again')
-                    : (l10n?.llmOAuthGuideOpenAction ?? 'Open authorization')),
-              ),
-            ),
+            if (widget.browser == _LoginBrowser.systemOnly || _systemRetry)
+              Text(l10n?.llmOAuthSystemOnly ??
+                  'In-app sign-in is unavailable. Use the system browser.'),
             if (_openFailed) ...[
               const SizedBox(height: 8),
               Text(
@@ -2366,20 +2370,7 @@ class _ExternalOAuthGuideDialogState extends State<_ExternalOAuthGuideDialog>
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ],
-            const SizedBox(height: 12),
-            _AccountGuideStep(
-              number: 2,
-              title: l10n?.llmOAuthGuideStepTwo ??
-                  'Sign in and approve access on this same device. Keep Stroom open.',
-              body: '',
-            ),
-            _AccountGuideStep(
-              number: 3,
-              title: l10n?.llmOAuthGuideStepThree ??
-                  'Stroom waits for and validates the callback, then saves the account automatically.',
-              body: '',
-            ),
-            if (_waiting) ...[
+            if (!_openFailed) ...[
               const SizedBox(height: 12),
               Row(children: [
                 const SizedBox.square(
@@ -2392,10 +2383,11 @@ class _ExternalOAuthGuideDialogState extends State<_ExternalOAuthGuideDialog>
                         'Waiting for authorization…')),
               ]),
             ],
-            if (details != null) ...[
-              const SizedBox(height: 12),
-              Text(details),
-            ],
+            if (_openFailed)
+              TextButton(
+                onPressed: _opening ? null : _openAuthorization,
+                child: Text(l10n?.llmOAuthGuideOpenAction ?? 'Open authorization'),
+              ),
             const SizedBox(height: 8),
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
@@ -2403,6 +2395,35 @@ class _ExternalOAuthGuideDialogState extends State<_ExternalOAuthGuideDialog>
               title: Text(l10n?.llmOAuthGuideTroubleshootTitle ??
                   'If authorization does not return'),
               children: [
+                if (details != null) Text(details),
+                if (!_openFailed)
+                  TextButton(
+                    onPressed: _opening ? null : _openAuthorization,
+                    child: Text(l10n?.llmOAuthGuideOpenAgain ?? 'Open again'),
+                  ),
+                // A ChatGPT reauthorization URL can carry a stored ID token.
+                if (!widget.authorizationUri.queryParameters.keys.any(
+                  (key) => key.toLowerCase().contains('token') ||
+                      key.toLowerCase().contains('secret'),
+                ))
+                  TextButton.icon(
+                    onPressed: () async {
+                      try {
+                        await Clipboard.setData(
+                          ClipboardData(text: widget.authorizationUri.toString()),
+                        );
+                        if (mounted) setState(() => _copied = true);
+                      } catch (_) {
+                        if (mounted) setState(() => _copied = false);
+                      }
+                    },
+                    icon: const Icon(Icons.copy),
+                    label: Text(_copied == true
+                        ? l10n?.chatCopied ?? 'Copied'
+                        : l10n?.llmOAuthCopyLink ?? 'Copy sign-in link'),
+                  ),
+                if (_copied == false)
+                  Text(l10n?.batchRunCopyFailed ?? 'Copy failed. Try again.'),
                 Text(l10n?.llmOAuthGuideTroubleshoot ??
                     'Use the same device and leave Stroom open while you sign in. You can reopen the authorization page. If it fails, cancel and start authorization again from the account editor; the existing account is kept.'),
               ],
@@ -2423,76 +2444,6 @@ class _ExternalOAuthGuideDialogState extends State<_ExternalOAuthGuideDialog>
   void dispose() {
     rootRouteObserver.unsubscribe(this);
     super.dispose();
-  }
-}
-
-class _CursorOAuthAuthorizationDialog extends StatelessWidget {
-  final AiGatewayOAuthCursorAuthorization authorization;
-
-  const _CursorOAuthAuthorizationDialog({required this.authorization});
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return PopScope(
-      canPop: false,
-      child: AlertDialog(
-        title: Text(l10n?.llmSignInProvider('Cursor') ?? '连接 Cursor'),
-        content: _boundedAuthorizationDialogContent(
-          context,
-          FutureBuilder<AiGatewayAccount>(
-            future: authorization.completed,
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return Text(
-                  l10n?.llmProviderAuthorizationFailed('Cursor') ??
-                      'Cursor 登录失败，请取消后重试。',
-                );
-              }
-              if (snapshot.hasData) {
-                return Text(l10n?.llmAccountUiReadyText ?? 'Cursor 已连接。');
-              }
-              return Text(
-                l10n?.llmOAuthInstructions('Cursor') ?? '请在 Stroom 内置浏览器完成登录，然后返回此处。Stroom 会直接检查 Cursor 授权，不会读取或导入其他浏览器会话。',
-              );
-            },
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () async {
-              authorization.cancel();
-              Navigator.of(context).pop();
-            },
-            child: Text(l10n?.llmCancel ?? '取消'),
-          ),
-          FutureBuilder<AiGatewayAccount>(
-            future: authorization.completed,
-            builder: (context, snapshot) => TextButton(
-              onPressed: snapshot.hasData
-                  ? () => Navigator.of(context).pop(snapshot.data)
-                  : snapshot.hasError
-                  ? null
-                  : () async {
-                      await Navigator.of(context).push<void>(
-                        MaterialPageRoute<void>(
-                          builder: (_) => BrowserPage(
-                            initialUrl: authorization.authorizationUri
-                                .toString(),
-                          ),
-                        ),
-                      );
-                    },
-              child: Text(
-                snapshot.hasData
-                    ? (l10n?.llmSave ?? '完成')
-                    : (l10n?.llmAccountUiOpenVerification ?? '打开登录页面'),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 
@@ -2755,6 +2706,10 @@ class _DeviceAuthorizationDialogState
       });
       _watchCompletion();
       _updateExpiry();
+      if (!_expired && !next.approvalReceived &&
+          !kIsWeb && Theme.of(context).platform == TargetPlatform.linux) {
+        unawaited(_openSystem());
+      }
       if (next.expiresAt != null) {
         _expiryTimer = Timer.periodic(
           const Duration(seconds: 1),
@@ -2960,30 +2915,15 @@ class _DeviceAuthorizationDialogState
                   l10n?.llmDeviceAuthorizationExpiryUnavailable ?? 'The provider does not publish a code expiry. Keep this dialog open; cancel and start again if approval stops responding.',
                 ),
               const SizedBox(height: 12),
-              _AccountGuideStep(
-                number: 1,
-                title: guidance,
-                body: '',
-                action: _deviceAuthorizationBrowserButtons(
-                  l10n,
-                  approvalReceived: approvalReceived,
-                  supportsInAppBrowser: supportsInAppBrowser,
-                ),
-              ),
+              if (!supportsInAppBrowser)
+                Text(l10n?.llmOAuthSystemOnly ??
+                    'In-app sign-in is unavailable. Use the system browser.'),
+              Text(guidance),
               const SizedBox(height: 8),
-              _AccountGuideStep(
-                number: 2,
-                title: l10n?.llmDeviceAuthorizationApproveStep(
-                      widget.providerName,
-                    ) ??
-                    'Sign in to ${widget.providerName} and approve access${completeAvailable ? '' : ', entering the code if asked'}.',
-                body: '',
-              ),
-              _AccountGuideStep(
-                number: 3,
-                title: l10n?.llmDeviceAuthorizationFinishStep ??
-                    'Stroom checks for approval and saves the account automatically.',
-                body: '',
+              _deviceAuthorizationBrowserButtons(
+                l10n,
+                approvalReceived: approvalReceived,
+                supportsInAppBrowser: supportsInAppBrowser,
               ),
               if (_openError != null) ...[
                 const SizedBox(height: 8),
@@ -6191,6 +6131,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         connector.displayName;
     final custom = _connectorType == 'openai-compatibility' &&
         _providerPresetId == null;
+    final openRouter = custom && _authType == 'api_key' &&
+        _isOpenRouterEndpoint(_endpoint.text.trim());
     final signIn = _authType == 'oauth' && !_usesJsonCredential &&
         widget.account == null && authLimitation == null;
     final apiKeyLabel = switch (_connectorType) {
@@ -6408,7 +6350,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   !(_connectorType == 'qoder' && _authType == 'pat')) ...[
                 const SizedBox(height: 8),
                 _AccountGuideStep(
-                  number: 1,
+                  number: _authType == 'oauth' ? null : 1,
                   title: l10n?.llmAccountGuidePrepare ?? 'Prepare',
                   body: _connectorType == 'ollama' && _authType == 'none'
                       ? l10n?.llmAccountGuideOllamaLocal ??
@@ -7204,7 +7146,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   !(_connectorType == 'qoder' && _authType == 'pat')) ...[
                 const SizedBox(height: 4),
                 _AccountGuideStep(
-                  number: 2,
+                  number: _authType == 'oauth' ? null : 2,
                   title: l10n?.llmAccountGuideConnect ?? 'Enter and save',
                   body: l10n?.llmAccountGuideFillAndSave ??
                       'Fill the required fields above and save. Secrets are kept in platform secure storage. Changing authentication method clears the unsaved credential draft.',
@@ -7399,7 +7341,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   !legacyAistudioRelay &&
                   !currentRouteUnavailable)
                 _AccountGuideStep(
-                number: 3,
+                number: _authType == 'oauth' ? null : 3,
                 title: l10n?.llmAccountGuideVerify ?? 'Verify models',
                 body: modelsReadOnly
                     ? l10n?.llmAccountGuideCatalogManaged ??
@@ -7465,6 +7407,13 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 onPressed: _saving ? null : () => Navigator.pop(context),
                 child: Text(AppLocalizations.of(context)?.llmCancel ?? '取消'),
               ),
+              if (openRouter && !kIsWeb)
+                OutlinedButton(
+                  key: const ValueKey('llm_openrouter_login'),
+                  onPressed: _saving ? null : () => _saveSafely(openRouter: true),
+                  child: Text(l10n?.llmSignInProvider('OpenRouter') ??
+                      'Sign in to OpenRouter'),
+                ),
               if (widget.account != null &&
                   _authType == 'oauth' &&
                   oauthLimitation == null)
@@ -7644,7 +7593,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     }
   }
 
-  Future<void> _saveSafely({bool reconnectOAuth = false}) async {
+  Future<void> _saveSafely({bool reconnectOAuth = false, bool openRouter = false}) async {
     if (_saving) return;
     FocusScope.of(context).unfocus();
     setState(() {
@@ -7652,7 +7601,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       _error = null;
     });
     try {
-      await _save(reconnectOAuth: reconnectOAuth);
+      await _save(reconnectOAuth: reconnectOAuth, openRouter: openRouter);
     } catch (_) {
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
@@ -7735,7 +7684,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     });
   }
 
-  Future<void> _save({bool reconnectOAuth = false}) async {
+  Future<void> _save({bool reconnectOAuth = false, bool openRouter = false}) async {
     // Existing custom accounts can clear legacy host and API base aliases.
     final legacyCustom = widget.account?.connectorType == 'openai-compatibility' &&
         widget.account?.endpointConfig['providerPresetId'] == null;
@@ -8436,6 +8385,14 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       endpointConfig.remove('apiBase');
     } else {
       endpointConfig['baseUrl'] = endpoint;
+      if (openRouter && _isOpenRouterEndpoint(endpoint)) {
+        endpointConfig
+          ..['baseUrl'] = _openRouterBase
+          ..remove('host')
+          ..remove('apiBase')
+          ..remove('modelsUrl')
+          ..remove('legacyOcrFullEndpoint');
+      }
     }
     if (_connectorType == 'command-code' ||
         _connectorType == 'cline' ||
@@ -8607,6 +8564,31 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       );
       return;
     }
+    if (openRouter) {
+      if (_connectorType != 'openai-compatibility' || _authType != 'api_key' ||
+          endpointConfig['baseUrl'] != _openRouterBase ||
+          endpointConfig['modelsUrl'] != null) {
+        throw StateError('Invalid OpenRouter endpoint');
+      }
+      if (!mounted) return;
+      final browser = await _loginBrowser(context, 'openrouter');
+      if (!mounted || browser == null) return;
+      final key = await OpenRouterAuth.authorize((url, callback) async {
+        if (!mounted) return null;
+        return showDialog<Uri>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => _ExternalOAuthGuideDialog(
+            connectorType: 'OpenRouter',
+            authorizationUri: url,
+            callback: callback,
+            browser: browser,
+          ),
+        );
+      });
+      if (key == null || !mounted) return;
+      secret = key;
+    }
     if (_authType != 'none' &&
         _authType != 'relay' &&
         _authType != 'cli_session' &&
@@ -8661,9 +8643,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       saved = await widget.onSave(result);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _error = AppLocalizations.of(context)
-              ?.llmAccountUiAccountSaving ??
-          '账号保存失败。请检查账号信息和安全存储状态。');
+      final l10n = AppLocalizations.of(context);
+      setState(() => _error = requiresOAuthAuthorization && _connectorType == 'cursor'
+          ? l10n?.llmProviderAuthorizationFailed('Cursor') ??
+              'Cursor authorization failed. Please start sign-in again.'
+          : l10n?.llmAccountUiAccountSaving ??
+              '账号保存失败。请检查账号信息和安全存储状态。');
       return;
     }
     if (!mounted || saved == null) return;
@@ -9608,10 +9593,15 @@ List<String> _policyWindowLimitRows(
   return rows;
 }
 
+const _openRouterBase = 'https://openrouter.ai/api/v1';
+
+bool _isOpenRouterEndpoint(String endpoint) =>
+    endpoint == _openRouterBase || endpoint == '$_openRouterBase/chat/completions';
+
 const _compatibleDefaults = {
   'openrouter': (
     name: 'OpenRouter',
-    url: 'https://openrouter.ai/api/v1/chat/completions',
+    url: _openRouterBase,
     auth: 'api_key',
   ),
   'lmstudio': (
@@ -10216,7 +10206,7 @@ class _ConnectorChoiceCard extends StatelessWidget {
 }
 
 class _AccountGuideStep extends StatelessWidget {
-  final int number;
+  final int? number;
   final String title;
   final String body;
   final Widget? action;
@@ -10234,13 +10224,15 @@ class _AccountGuideStep extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        CircleAvatar(
-          radius: 12,
-          backgroundColor: theme.colorScheme.primaryContainer,
-          foregroundColor: theme.colorScheme.onPrimaryContainer,
-          child: Text('$number', style: theme.textTheme.labelMedium),
-        ),
-        const SizedBox(width: 8),
+        if (number != null) ...[
+          CircleAvatar(
+            radius: 12,
+            backgroundColor: theme.colorScheme.primaryContainer,
+            foregroundColor: theme.colorScheme.onPrimaryContainer,
+            child: Text('$number', style: theme.textTheme.labelMedium),
+          ),
+          const SizedBox(width: 8),
+        ],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

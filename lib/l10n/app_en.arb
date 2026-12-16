@@ -8478,6 +8478,8 @@
   "llmOAuthGuideStepTwo": "Sign in and approve access on this same device. Keep Stroom open.",
   "llmOAuthGuideStepThree": "Stroom waits for and validates the callback, then saves the account automatically.",
   "llmOAuthGuideWaiting": "Waiting for authorization…",
+  "llmOAuthSystemOnly": "In-app sign-in is unavailable. Use the system browser.",
+  "llmOAuthCopyLink": "Copy sign-in link",
   "llmOAuthGuideTroubleshootTitle": "If authorization does not return",
   "llmOAuthGuideTroubleshoot": "Use the same device and leave Stroom open while you sign in. You can reopen the authorization page. If it fails, cancel and start authorization again from the account editor; the existing account is kept.",
   "llmOAuthGuideOpenAction": "Open authorization",

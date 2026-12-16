@@ -53,6 +53,12 @@
         android:supportsRtl="true"
         android:usesCleartextTraffic="true">
 
+        <!-- url_launcher otherwise falls back to its embedded WebView if a
+             Custom Tab fails to start after the OAuth availability check. -->
+        <activity
+            android:name="io.flutter.plugins.urllauncher.WebViewActivity"
+            tools:node="remove" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -134,6 +140,9 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService"/>
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

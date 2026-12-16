@@ -12722,6 +12722,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llmOAuthGuideWaiting => 'Waiting for authorization…';
 
   @override
+  String get llmOAuthSystemOnly =>
+      'In-app sign-in is unavailable. Use the system browser.';
+
+  @override
+  String get llmOAuthCopyLink => 'Copy sign-in link';
+
+  @override
   String get llmOAuthGuideTroubleshootTitle =>
       'If authorization does not return';
 
@@ -26252,6 +26259,12 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get llmOAuthGuideWaiting => '正在等待授权…';
+
+  @override
+  String get llmOAuthSystemOnly => '应用内登录不可用，请使用系统浏览器。';
+
+  @override
+  String get llmOAuthCopyLink => '复制登录链接';
 
   @override
   String get llmOAuthGuideTroubleshootTitle => '授权后没有自动返回？';

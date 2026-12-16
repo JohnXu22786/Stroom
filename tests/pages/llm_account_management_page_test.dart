@@ -4,6 +4,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -160,7 +162,8 @@ void main() {
     await tester.tap(find.text('Continue'));
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
   }
 
   test('en_US account labels preserve regional and inherited translations', () {
@@ -239,13 +242,14 @@ void main() {
     expect(find.byKey(const ValueKey('llm_service_preset_agentrouter')),
         findsOneWidget);
     for (final route in [
-      ('openrouter', 'api_key', 'https://openrouter.ai/api/v1/chat/completions'),
+      ('openrouter', 'api_key', 'https://openrouter.ai/api/v1'),
       ('lmstudio', 'none', 'http://localhost:1234/v1/chat/completions'),
     ]) {
       await selectPreset(tester, route.$1);
       expectAuth(route.$2);
       expect(find.text(route.$3), findsOneWidget);
       if (route.$2 == 'api_key') {
+        expect(find.byKey(const ValueKey('llm_openrouter_login')), findsOneWidget);
         final credential = find.byWidgetPredicate(
           (widget) => widget is TextField && widget.obscureText,
         );
@@ -255,6 +259,7 @@ void main() {
       }
       await selectCustom(tester);
       expect(find.text(route.$3), findsNothing);
+      expect(find.byKey(const ValueKey('llm_openrouter_login')), findsNothing);
     }
     const url = 'https://openrouter.ai/api/v1/chat/completions';
     await selectConnector(tester, 'openai-compatibility', 'none');
@@ -6796,6 +6801,146 @@ void main() {
     },
   );
 
+  testWidgets('OpenRouter browser grant saves the selected models and secure key', (tester) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    final saved = <AiGatewayAccount>[];
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(platform: TargetPlatform.linux),
+      home: LlmAccountManagementPage(
+        gateway: _testGateway(service),
+        onAccountSaved: (account) async => saved.add(account),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await selectPreset(tester, 'openrouter');
+    await tester.enterText(
+      find.byWidgetPredicate((w) => w is TextField && w.minLines == 3 && w.maxLines == 7),
+      'openai/test,streaming',
+    );
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    Uri? callback;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'launch') {
+        final url = Uri.parse(call.arguments['url'] as String);
+        expect(url.host, 'openrouter.ai');
+        callback = Uri.parse(url.queryParameters['callback_url']!);
+      }
+      return true;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+    final button = tester.widget<OutlinedButton>(
+      find.byKey(const ValueKey('llm_openrouter_login')),
+    );
+    Future<void> pumpUntil(bool Function() ready) async {
+      for (var i = 0; i < 200 && !ready(); i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(ready(), isTrue);
+    }
+
+    // Let the real loopback listener bind outside the fake widget clock.
+    await tester.runAsync(() async {
+      http.runWithClient(button.onPressed!,
+          () => MockClient((request) async => http.Response('{"key":"issued"}', 200)));
+      // The listener can only be launched after a frame builds its dialog.
+      await Future<void>.delayed(Duration.zero);
+    });
+    await pumpUntil(() => callback != null);
+    await tester.runAsync(() async {
+      final socket = await Socket.connect(InternetAddress.loopbackIPv4, callback!.port);
+      socket.write('GET ${callback!.path}?code=sample HTTP/1.1\r\nHost: localhost:${callback!.port}\r\nConnection: close\r\n\r\n');
+      await socket.flush();
+      try {
+        final response = await utf8.decoder.bind(socket).join().timeout(const Duration(seconds: 5));
+        expect(response, contains('200 OK'));
+      } finally {
+        socket.destroy();
+      }
+    });
+    await tester.pump();
+    await pumpUntil(() => saved.isNotEmpty);
+    await tester.pumpAndSettle();
+    final account = saved.single;
+    expect(account.models.single.upstreamModelId, 'openai/test');
+    expect(account.endpointConfig['baseUrl'], 'https://openrouter.ai/api/v1');
+    expect(account.endpointConfig.toString(), isNot(contains('issued')));
+    expect(await service.readCredential(account.id), 'issued');
+    expect(await service.listAccounts(), hasLength(1));
+  });
+
+  testWidgets('Cursor polling failure returns to the editor for retry', (tester) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    final authorization = _RecordingOAuthAuthorization();
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(platform: TargetPlatform.linux),
+      home: LlmAccountManagementPage(
+        gateway: _testGateway(service, oauthAuthorization: authorization),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await selectConnector(tester, 'cursor', 'oauth');
+    await tester.tap(saveAction());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    authorization.cursor.result.completeError(const AiGatewayOAuthException());
+    await tester.pumpAndSettle();
+    expect(find.text('Cursor authorization failed. Please start sign-in again.'), findsOneWidget);
+    expect(tester.widget<FilledButton>(saveAction()).onPressed, isNotNull);
+    expect(await service.listAccounts(), isEmpty);
+  });
+
+  testWidgets('ChatGPT login launches once and accepts the callback', (tester) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    final authorization = _RecordingOAuthAuthorization()
+      ..showExternalAuthorizationGuide = true;
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    final launches = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'launch') launches.add(call.arguments['url'] as String);
+      return true;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData.dark().copyWith(platform: TargetPlatform.linux),
+      home: LlmAccountManagementPage(
+        gateway: _testGateway(service, oauthAuthorization: authorization),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await openRoutes(tester, 'codex');
+    await tester.tap(saveAction());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(launches, ['https://login.example.test/authorize?id_token_hint=test-token']);
+    await tester.tap(find.text('If authorization does not return'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Open again'), findsOneWidget);
+    expect(find.text('Copy sign-in link'), findsNothing);
+    authorization.externalAuthorizationCallback!.complete(
+      Uri.parse('http://localhost/callback?code=sample'),
+    );
+    await tester.pumpAndSettle();
+    expect(authorization.authorizedAccounts.single.connectorType, 'codex');
+  });
+
   testWidgets('external OAuth guide gives a cancellable callback flow', (
     tester,
   ) async {
@@ -6820,16 +6965,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await showDevinExternalGuide(tester, service, authorization);
     expect(find.text('Connect Devin'), findsOneWidget);
-    expect(find.text('Open the authorization page.'), findsOneWidget);
-    expect(find.textContaining('same device'), findsOneWidget);
-    expect(find.textContaining('validates the callback'), findsOneWidget);
-    expect(find.text('Open authorization'), findsOneWidget);
-    await tester.tap(find.text('Open authorization'));
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('Waiting for authorization…'), findsOneWidget);
-    await tester.tap(find.text('Open again'));
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(launcherCalls, 2);
+    expect(find.text('Open the authorization page.'), findsNothing);
+    expect(launcherCalls, 1);
     expect(find.text('Waiting for authorization…'), findsOneWidget);
     await tester.ensureVisible(find.text('If authorization does not return'));
     await tester.tap(find.text('If authorization does not return'));
@@ -6837,6 +6974,13 @@ void main() {
     expect(find.textContaining('leave Stroom open'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.ensureVisible(find.text('Open again'));
+    await tester.pump();
+    await tester.tap(find.text('Open again'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(launcherCalls, 2);
+    expect(find.text('Copy sign-in link'), findsOneWidget);
     await tester.tap(find.text('Cancel').last);
     await tester.pumpAndSettle();
     expect(await service.listAccounts(), isEmpty);
@@ -10563,7 +10707,8 @@ class _RecordingOAuthAuthorization implements AiGatewayOAuthAuthorization {
       externalAuthorizationCancellation = Completer<void>();
       try {
         final result = await openExternalAuthorization(
-          Uri.parse('https://login.example.test/authorize'),
+          Uri.https('login.example.test', '/authorize',
+              account.connectorType == 'codex' ? {'id_token_hint': 'test-token'} : null),
           externalAuthorizationCallback!.future,
           externalAuthorizationCancellation!.future,
         );
@@ -10657,15 +10802,28 @@ class _RecordingOAuthAuthorization implements AiGatewayOAuthAuthorization {
     );
   }
 
+  final cursor = _CursorAttempt();
+
   @override
   Future<AiGatewayOAuthCursorAuthorization> beginCursorAuthorization(
     AiGatewayAccount account,
-  ) async => throw UnsupportedError(
-    'Cursor authorization is not configured in this test.',
-  );
+  ) async => cursor;
 
   @override
   Future<bool> deleteAccountAndRevoke(AiGatewayAccount account) async => false;
+}
+
+class _CursorAttempt implements AiGatewayOAuthCursorAuthorization {
+  final result = Completer<AiGatewayAccount>();
+
+  @override
+  Uri get authorizationUri => Uri.https('cursor.com', '/loginDeepControl');
+
+  @override
+  Future<AiGatewayAccount> get completed => result.future;
+
+  @override
+  void cancel() {}
 }
 
 class _PendingOAuthDeviceAuthorization
