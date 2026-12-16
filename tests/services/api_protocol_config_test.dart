@@ -381,8 +381,7 @@ void main() {
               'anthropic.messages',
               connectorType: connector,
             ),
-            {'openai.chat_completions'},
-            reason: 'the account type cannot enable another upstream format',
+            kCustomHttpApiProtocols,
           );
         }
       },
@@ -581,7 +580,7 @@ void main() {
           'openai.chat_completions',
           connectorType: 'moonshot',
         ),
-        {'openai.chat_completions'},
+        kCustomHttpApiProtocols,
       );
       expect(
         supportedApiProtocolsForSupplier(

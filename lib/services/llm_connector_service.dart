@@ -9,6 +9,7 @@ import 'package:googleapis_auth/googleapis_auth.dart'
 import 'package:uuid/uuid.dart';
 
 import '../models/llm_account.dart';
+import 'api_protocol_config.dart';
 import 'aws_bedrock_converse.dart';
 import 'aws_credential_chain.dart';
 import 'aws_sigv4.dart';
@@ -4012,13 +4013,8 @@ class LlmAccountConnectorService {
       'gemini' ||
       'aistudio' ||
       'gemini-interactions' => 'https://generativelanguage.googleapis.com',
-      'moonshot' => 'https://api.moonshot.ai/v1',
-      'glm' => 'https://open.bigmodel.cn/api/paas/v4',
-      'glm-cn' => 'https://open.bigmodel.cn/api/coding/paas/v4',
-      'deepseek' => 'https://api.deepseek.com',
-      'minimax' => 'https://api.minimax.io/v1',
-      'minimax-cn' => 'https://api.minimaxi.com/v1',
-      'qwen' => 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+      final id when regionalApiRoutes.containsKey(id) =>
+        regionalApiRoutes[id]!.baseUrls.first,
       'qwen-cloud' => _qwenCloudBaseUrl(account.endpointConfig),
       'qwen-cloud-token-plan' =>
         'https://token-plan.maas.qwencloudapi.com/compatible-mode/v1',
@@ -4064,7 +4060,11 @@ class LlmAccountConnectorService {
         ? _vertexModelListUri(account.endpointConfig, base, secret)
         : configuredModelsUrl != null
         ? configuredModelsUri
-        : _modelListUri(base, isGemini: isGemini);
+        : _modelListUri(
+            base,
+            isGemini: isGemini,
+            routes: regionalApiRoutes[account.connectorType],
+          );
     if (uri == null ||
         !uri.hasScheme ||
         uri.host.isEmpty ||
@@ -4332,6 +4332,19 @@ class LlmAccountConnectorService {
               .replaceFirst(RegExp(r'^publishers/[^/]+/models/'), '')
               .replaceFirst(RegExp(r'^models/'), '');
           final modelType = map['type'];
+          if (regionalApiRoutes.containsKey(account.connectorType) &&
+              (const {
+                    'image',
+                    'video',
+                    'image-generation',
+                    'video-generation',
+                  }.contains(modelType?.toString().toLowerCase()) ||
+                  RegExp(
+                    r'(^|[./:_-])(asr|transcription|ocr|image|video|speech|music|embedding|reranker|realtime|live|translation|mt|tts|voice)([./:_-]|$)|^(cogview|cogvideo|wan[0-9])',
+                    caseSensitive: false,
+                  ).hasMatch(modelId))) {
+            continue;
+          }
           if (account.connectorType == 'openai-compatibility' &&
               account.endpointConfig['providerPresetId'] ==
                   'cheaperinference' &&
@@ -4517,9 +4530,12 @@ class LlmAccountConnectorService {
                     account.connectorType,
                     modelId,
                   ),
+                if (regionalApiRoutes.containsKey(account.connectorType)) ...{
+                  'chat': true,
+                  'streaming': true,
+                  'supportedApiProtocols': kCustomHttpApiProtocols.toList(),
+                },
                 if (const {
-                  'glm-cn',
-                  'minimax-cn',
                   'qwen-cloud',
                   'qwen-cloud-token-plan',
                 }.contains(account.connectorType)) ...{
@@ -5322,6 +5338,12 @@ class LlmAccountConnectorService {
   }
 
   static bool _catalogImpliesToolSupport(String connectorType, String modelId) {
+    if (regionalApiRoutes.containsKey(connectorType)) {
+      return RegExp(
+        r'^(glm-[45]|minimax-m[23]|deepseek-chat|deepseek-v[34]|kimi-k2|qwen3|qwen-(plus|max|turbo))([.-]|$)',
+        caseSensitive: false,
+      ).hasMatch(modelId);
+    }
     if (connectorType == 'openai-api') {
       if (modelId.toLowerCase().startsWith('gpt-realtime')) return true;
       return RegExp(
@@ -5355,8 +5377,12 @@ class LlmAccountConnectorService {
     }
   }
 
-  static Uri _modelListUri(String base, {required bool isGemini}) {
-    final parsed = Uri.tryParse(base.trim());
+  static Uri _modelListUri(
+    String base, {
+    required bool isGemini,
+    RegionalApiRoutes? routes,
+  }) {
+    var parsed = Uri.tryParse(base.trim());
     if (parsed == null ||
         !parsed.hasScheme ||
         parsed.host.isEmpty ||
@@ -5365,6 +5391,9 @@ class LlmAccountConnectorService {
             !(parsed.scheme == 'http' &&
                 LlmNativeRequestBuilder._isLoopbackHost(parsed.host)))) {
       throw const LlmAccountConnectorException();
+    }
+    if (routes != null) {
+      parsed = routes.protocolBase(parsed, 'openai.chat_completions');
     }
     final path = parsed.path.replaceFirst(RegExp(r'/+$'), '');
     final suffix = isGemini ? '/v1beta/models' : '/models';
@@ -7025,7 +7054,7 @@ class LlmNativeRequestBuilder {
         if (secret.isNotEmpty) headers['Authorization'] = 'Bearer $secret';
         break;
     }
-    if (nativeFormat == 'anthropic') {
+    if (nativeFormat == 'anthropic' || nativeFormat == 'anthropic.messages') {
       headers.putIfAbsent('anthropic-version', () => '2023-06-01');
     }
     final isChatGptPlan =
@@ -7488,12 +7517,8 @@ class LlmNativeRequestBuilder {
     'clinepass' ||
     'opencode-go' ||
     'opencode-zen' ||
-    'moonshot' ||
-    'glm' ||
-    'deepseek' ||
-    'minimax' ||
-    'qwen' ||
     'qoder' => true,
+    final id when regionalApiRoutes.containsKey(id) => true,
     'vertex' => _usesVertexInteractions(config, nativeFormat),
     _ => false,
   };
@@ -7918,35 +7943,18 @@ class LlmNativeRequestBuilder {
           'anthropic' => '/messages',
           _ => '/chat/completions',
         };
-      case 'moonshot':
-        baseUrl = _baseUrl(config, 'https://api.moonshot.ai/v1');
-        path = '/chat/completions';
-      case 'glm':
-        baseUrl = _baseUrl(config, 'https://open.bigmodel.cn/api/paas/v4');
-        path = '/chat/completions';
-      case 'glm-cn':
-        baseUrl = _baseUrl(
-          config,
-          'https://open.bigmodel.cn/api/coding/paas/v4',
-        );
-        path = '/chat/completions';
-      case 'deepseek':
-        baseUrl = _baseUrl(config, 'https://api.deepseek.com');
-        path = '/chat/completions';
-      case 'minimax' || 'minimax-cn':
-        baseUrl = _baseUrl(
-          config,
-          account.connectorType == 'minimax-cn'
-              ? 'https://api.minimaxi.com/v1'
-              : 'https://api.minimax.io/v1',
-        );
-        path = '/chat/completions';
-      case 'qwen':
-        baseUrl = _baseUrl(
-          config,
-          'https://dashscope.aliyuncs.com/compatible-mode/v1',
-        );
-        path = '/chat/completions';
+      case final id when regionalApiRoutes.containsKey(id):
+        final routes = regionalApiRoutes[id]!;
+        final base = Uri.tryParse(_baseUrl(config, routes.baseUrls.first));
+        if (base == null) throw const LlmAccountConnectorException();
+        final protocol = _apiProtocolForNativeFormat(nativeFormat);
+        baseUrl = routes.protocolBase(base, protocol).toString();
+        path = switch (nativeFormat) {
+          'anthropic' || 'anthropic.messages' => '/messages',
+          'responses' || 'openai.responses' => '/responses',
+          null || 'openai.chat_completions' => '/chat/completions',
+          _ => throw const LlmAccountConnectorException(),
+        };
       case 'qwen-cloud' || 'qwen-cloud-token-plan':
         baseUrl = _qwenCloudProtocolBaseUrl(
           account.connectorType,
@@ -8131,6 +8139,7 @@ class LlmNativeRequestBuilder {
             account.connectorType == 'openai-compatibility' ||
             account.connectorType == 'cline' ||
             account.connectorType == 'clinepass' ||
+            regionalApiRoutes.containsKey(account.connectorType) ||
             usesProtocolSpecificQwenBase
         ? baseUrl
         : _baseUrl(config, baseUrl);
@@ -8352,18 +8361,13 @@ class LlmNativeRequestBuilder {
       'uncloseai' => host == 'hermes.ai.unturf.com',
       'azure-ai' ||
       'azure-openai' => AzureOpenAiEndpoint.isAzureResourceHost(host),
-      'moonshot' => {'api.moonshot.ai', 'api.moonshot.cn'}.contains(host),
-      'glm' => host == 'open.bigmodel.cn',
-      'deepseek' => host == 'api.deepseek.com',
-      'minimax' => {'api.minimax.io', 'api.minimaxi.com'}.contains(host),
-      'minimax-cn' => host == 'api.minimaxi.com',
-      'qwen' => host == 'dashscope.aliyuncs.com',
+      final id when regionalApiRoutes.containsKey(id) =>
+        regionalApiRoutes[id]!.hosts.contains(host),
       'qwen-cloud' =>
         _qwenCloudRegions
             .map((region) => '$region.maas.qwencloudapi.com')
             .contains(host),
       'qwen-cloud-token-plan' => host == 'token-plan.maas.qwencloudapi.com',
-      'glm-cn' => host == 'open.bigmodel.cn',
       'bedrock' => host == bedrockHost,
       'amazon-q' =>
         AmazonQConnector.isSupportedRegion(

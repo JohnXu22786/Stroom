@@ -1662,7 +1662,7 @@ void main() {
     );
     expect(
       llmRoutedChatSupportedConnectorTypes('openai.responses'),
-      isNot(contains('moonshot')),
+      contains('moonshot'),
     );
     expect(
       llmRoutedChatSupportedConnectorTypes('openai.chat_completions'),
@@ -1961,6 +1961,72 @@ void main() {
     },
   );
 
+  test('regional gateway streams GLM tool calls through Messages', () async {
+    final preferences = _MemoryPreferences();
+    final accounts = LlmAccountConnectorService(
+        preferences: preferences, credentialStore: _MemoryCredentialStore());
+    await accounts.saveAccount(
+        LlmAccount(
+            id: 'regional',
+            connectorType: 'glm',
+            authType: 'api_key',
+            displayName: 'GLM',
+            status: LlmAccountStatus.ready,
+            models: const [
+              LlmUpstreamModel(
+                  id: 'local',
+                  upstreamModelId: 'glm-5',
+                  displayName: 'GLM',
+                  capabilities: {
+                    'streaming': true,
+                    'tools': true,
+                    'chat': true
+                  })
+            ]),
+        secret: 'key');
+    await accounts.saveModelGroup(
+        LlmModelGroup(id: 'group', displayName: 'GLM', members: const [
+      LlmModelGroupMember(
+          accountId: 'regional',
+          localModelId: 'local',
+          upstreamModelId: 'glm-5')
+    ]));
+    final connector = _FakeConnectorClient(accounts,
+        streamBody: Stream<List<int>>.value(utf8.encode(
+            'data: {"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"call","name":"lookup","input":{}}}\n\n'
+            'data: {"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{}"}}\n\n'
+            'data: {"type":"content_block_stop","index":0}\n\n'
+            'data: {"type":"message_delta","delta":{"stop_reason":"tool_use"}}\n\n'
+            'data: {"type":"message_stop"}\n\n')));
+    final provider = LlmRoutedChatProvider(
+        runtime: Future.value(LlmChatRoutingRuntime(
+            accountService: accounts,
+            routingService: LlmRoutingService(
+                accountService: accounts,
+                stateStore: LlmRoutingStateStore(preferences: preferences),
+                concurrency: LlmConcurrencyReservations()),
+            connectorClient: connector)),
+        groupId: 'group',
+        localModelId: 'local',
+        endpointType: 'openai',
+        apiProtocolOverride: 'anthropic.messages');
+    final events = await provider.chatStream(const [
+      {'role': 'user', 'content': 'lookup'}
+    ], tools: const [
+      {
+        'type': 'function',
+        'function': {
+          'name': 'lookup',
+          'parameters': {'type': 'object'}
+        }
+      }
+    ]).toList();
+    expect(connector.lastNativeFormat, 'anthropic');
+    expect(connector.requestBody?['model'], 'glm-5');
+    expect((connector.requestBody?['tools'] as List).single['name'], 'lookup');
+    expect(events.expand((event) => event.toolCalls ?? []).first['id'], 'call');
+  });
+
   test('Qwen Cloud account IDs route only through documented formats', () {
     const qwenAccounts = {'qwen-cloud', 'qwen-cloud-token-plan'};
     for (final protocol in [
@@ -1981,7 +2047,7 @@ void main() {
       );
       expect(
         llmRoutedChatSupportedConnectorTypes('openai.responses'),
-        isNot(contains(connector)),
+        contains(connector),
       );
     }
   });

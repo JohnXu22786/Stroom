@@ -6,6 +6,58 @@ const kCustomHttpApiProtocols = <String>{
   'anthropic.messages',
 };
 
+/// The first host is the legacy default. Account setup can persist any
+/// [baseUrls] entry as endpointConfig.baseUrl for discovery and inference.
+class RegionalApiRoutes {
+  const RegionalApiRoutes(
+    this.hosts, {
+    this.chatBase = '/v1',
+    this.responsesBase = '/v1',
+    this.messagesBase = '/anthropic/v1',
+  });
+
+  final List<String> hosts;
+  final String chatBase;
+  final String responsesBase;
+  final String messagesBase;
+
+  Iterable<String> get baseUrls =>
+      hosts.map((host) => 'https://$host$chatBase');
+
+  Uri protocolBase(Uri base, String protocol) {
+    final path = base.path.replaceFirst(RegExp(r'/+$'), '');
+    // Only translate known provider paths. Keep explicit custom prefixes.
+    if (path.isNotEmpty && path != chatBase) return base;
+    return base.replace(
+        path: switch (protocol) {
+      'openai.responses' => responsesBase,
+      'anthropic.messages' => messagesBase,
+      _ => chatBase,
+    });
+  }
+}
+
+const regionalApiRoutes = {
+  'moonshot': RegionalApiRoutes(['api.moonshot.ai', 'api.moonshot.cn']),
+  'glm': RegionalApiRoutes(['open.bigmodel.cn', 'api.z.ai'],
+      chatBase: '/api/paas/v4',
+      responsesBase: '/api/v1',
+      messagesBase: '/api/anthropic/v1'),
+  'glm-cn': RegionalApiRoutes(['open.bigmodel.cn', 'api.z.ai'],
+      chatBase: '/api/coding/paas/v4',
+      responsesBase: '/api/v1',
+      messagesBase: '/api/anthropic/v1'),
+  'deepseek':
+      RegionalApiRoutes(['api.deepseek.com'], chatBase: '', responsesBase: ''),
+  'minimax': RegionalApiRoutes(
+      ['api.minimax.io', 'api.minimax.cn', 'api.minimaxi.com']),
+  'minimax-cn': RegionalApiRoutes(['api.minimaxi.com', 'api.minimax.cn']),
+  'qwen': RegionalApiRoutes(['dashscope.aliyuncs.com'],
+      chatBase: '/compatible-mode/v1',
+      responsesBase: '/compatible-mode/v1',
+      messagesBase: '/apps/anthropic/v1'),
+};
+
 const kAntigravityProtocolId = 'google.antigravity.generate_content';
 
 /// Converts the v0.5/v0.6 endpoint selector values into stable protocol IDs.
@@ -117,6 +169,9 @@ Set<String> supportedApiProtocolsForSupplier(
   String? supplierProtocol, {
   String? connectorType,
 }) {
+  if (regionalApiRoutes.containsKey(connectorType)) {
+    return kCustomHttpApiProtocols;
+  }
   final builtinProtocols = switch (connectorType) {
     'openai-api' => const {'openai.chat_completions', 'openai.responses'},
     'azure-ai' || 'azure-openai' => const {'openai.chat_completions'},
@@ -133,9 +188,6 @@ Set<String> supportedApiProtocolsForSupplier(
     'auggie' => const {'auggie.cli'},
     'zcode-cli' => const {'openai.chat_completions'},
     'oneminai' => const {'oneminai.chat'},
-    'moonshot' || 'glm' || 'deepseek' || 'minimax' || 'qwen' => const {
-        'openai.chat_completions'
-      },
     'codebuddy-cn' ||
     'codebuddy-intl' ||
     'workbuddy' ||
@@ -151,7 +203,6 @@ Set<String> supportedApiProtocolsForSupplier(
     'github' || 'ghe-copilot' => kCustomHttpApiProtocols,
     // Keep legacy protocol IDs readable without advertising a usable route.
     'antigravity' => const <String>{},
-    'glm-cn' || 'minimax-cn' => const {'openai.chat_completions'},
     'kimi' ||
     'kimi-ai' ||
     'kimi.ai' ||

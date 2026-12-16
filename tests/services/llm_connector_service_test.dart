@@ -5889,6 +5889,8 @@ void main() {
             jsonEncode({
               'data': [
                 {'id': modelId},
+                {'id': 'glm-image'},
+                {'id': 'qwen3-asr-flash'},
                 {'id': 'text-embedding'},
                 {'id': 'reranker-v2'},
               ],
@@ -5912,9 +5914,16 @@ void main() {
           'glm-5',
         ),
         ('minimax-cn', 'https://api.minimaxi.com/v1/models', 'minimax-m2'),
+        ('glm', 'https://api.z.ai/api/paas/v4/models', 'glm-5'),
       ]) {
         final account = await discoveryService.saveAccount(
-          _account('$connectorType-discovery', connectorType),
+          _account(
+            '$connectorType-discovery',
+            connectorType,
+            endpointConfig: connectorType == 'glm'
+                ? const {'baseUrl': 'https://api.z.ai'}
+                : const {},
+          ),
           secret: '$connectorType-discovery-key',
         );
         final models = await discoveryService.discoverModels(
@@ -5924,7 +5933,16 @@ void main() {
 
         expect(requestedUris.last.toString(), expectedUrl);
         expect(models.map((model) => model.upstreamModelId), [expectedModel]);
-        expect(models.single.capabilities, {'chat': true, 'streaming': true});
+        expect(models.single.capabilities, {
+          'chat': true,
+          'streaming': true,
+          'tools': true,
+          'supportedApiProtocols': [
+            'openai.chat_completions',
+            'openai.responses',
+            'anthropic.messages',
+          ],
+        });
       }
     });
 
@@ -8233,6 +8251,73 @@ void main() {
       expect(
         otherConversation.headers['X-Conversation-ID'],
         isNot(workbuddy.headers['X-Conversation-ID']),
+      );
+    });
+
+    test('regional native protocol matrix preserves streaming tools', () {
+      for (final (id, base, responses, messages) in [
+        ('glm', 'https://api.z.ai/api/paas/v4', '/api/v1', '/api/anthropic/v1'),
+        (
+          'glm-cn',
+          'https://api.z.ai/api/coding/paas/v4',
+          '/api/v1',
+          '/api/anthropic/v1',
+        ),
+        ('moonshot', 'https://api.moonshot.cn/v1', '/v1', '/anthropic/v1'),
+        ('minimax-cn', 'https://api.minimax.cn/v1', '/v1', '/anthropic/v1'),
+        ('minimax', 'https://api.minimax.io/v1', '/v1', '/anthropic/v1'),
+        ('deepseek', 'https://api.deepseek.com', '', '/anthropic/v1'),
+        (
+          'qwen',
+          'https://dashscope.aliyuncs.com/compatible-mode/v1',
+          '/compatible-mode/v1',
+          '/apps/anthropic/v1',
+        ),
+      ]) {
+        final origin = Uri.parse(base).origin;
+        for (final (format, url) in [
+          (null, '$base/chat/completions'),
+          ('responses', '$origin$responses/responses'),
+          ('anthropic', '$origin$messages/messages'),
+        ]) {
+          final body = {
+            'model': 'test-model',
+            if (format == 'responses') 'input': 'hello' else 'messages': [],
+            'tools': [
+              {'name': 'weather'},
+            ],
+          };
+          final request = builder.build(
+            account: _account(id, id, endpointConfig: {'baseUrl': base}),
+            credential: 'key',
+            modelId: 'test-model',
+            body: body,
+            nativeFormat: format,
+            stream: true,
+          );
+          expect(request.uri.toString(), url);
+          expect(request.body, {...body, 'stream': true});
+          expect(request.headers['Authorization'], 'Bearer key');
+          if (format == 'anthropic') {
+            expect(request.headers['anthropic-version'], '2023-06-01');
+          }
+        }
+      }
+      expect(
+        () => builder.build(
+          account: _account(
+            'glm',
+            'glm',
+            endpointConfig: const {
+              'baseUrl': 'https://api.z.ai.invalid/api/paas/v4',
+            },
+          ),
+          credential: 'key',
+          modelId: 'model',
+          body: const {},
+          nativeFormat: 'responses',
+        ),
+        throwsA(isA<LlmAccountConnectorException>()),
       );
     });
 
