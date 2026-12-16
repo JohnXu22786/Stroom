@@ -3213,6 +3213,225 @@ void main() {
     },
   );
 
+  testWidgets('provider defaults bind keys before an explicit URL', (tester) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: LlmAccountManagementPage(gateway: _testGateway(service)),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    for (final connector in ['openai-api', 'opencode-go', 'opencode-zen']) {
+      await selectConnector(tester, connector);
+      final key = find.byWidgetPredicate((w) => w is TextField && w.obscureText);
+      await tester.enterText(key, 'default-key');
+      await tester.enterText(find.byType(TextField).at(1), 'https://custom.test/v1');
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(key).controller!.text, isEmpty);
+      expect(find.byKey(const ValueKey('llm_account_protocol')), findsOneWidget);
+    }
+  });
+
+  testWidgets('Qwen Cloud region change requires a fresh key', (tester) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'qwen',
+        connectorType: 'qwen-cloud',
+        authType: 'api_key',
+        displayName: 'Qwen Cloud',
+        endpointConfig: const {'region': 'ap-southeast-1'},
+        models: const [],
+      ),
+      secret: 'saved-key',
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: LlmAccountManagementPage(gateway: _testGateway(service)),
+    ));
+    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    final key = find.byWidgetPredicate((w) => w is TextField && w.obscureText);
+    await tester.enterText(key, 'draft-key');
+    await tester.enterText(find.widgetWithText(TextField, 'ap-southeast-1'), 'cn-beijing');
+    expect(tester.widget<TextField>(key).controller!.text, isEmpty);
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
+    await tester.pumpAndSettle();
+    expect(find.text('请输入凭据。'), findsOneWidget);
+    expect((await service.listAccounts()).single.endpointConfig['region'], 'ap-southeast-1');
+  });
+
+  testWidgets('custom Mistral host owns discovery on first save', (tester) async {
+    final requests = <Uri>[];
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+      dio: Dio()
+        ..httpClientAdapter = _FunctionalAdapter((options) async {
+          requests.add(options.uri);
+          return ResponseBody.fromString(
+            '{"data":[{"id":"remote"}]}',
+            200,
+            headers: const {
+              'content-type': ['application/json'],
+            },
+          );
+        }),
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: LlmAccountManagementPage(gateway: _testGateway(service)),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await selectPreset(tester, 'mistral');
+    await tester.enterText(
+      find.widgetWithText(TextField, findLlmOpenAiProviderPreset('mistral')!.baseUrl),
+      'https://custom.test/v1',
+    );
+    await tester.enterText(
+      find.byWidgetPredicate((w) => w is TextField && w.obscureText),
+      'custom-key',
+    );
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
+    await tester.pumpAndSettle();
+    final saved = (await service.listAccounts()).single;
+    expect(saved.endpointConfig['providerPresetId'], 'mistral');
+    expect(saved.endpointConfig['baseUrl'], 'https://custom.test/v1');
+    expect(saved.endpointConfig, isNot(contains('modelsUrl')));
+    await tester.runAsync(() => service.discoverModels(saved, refreshRemote: true));
+    expect(requests.single.toString(), 'https://custom.test/v1/models');
+  });
+
+  testWidgets('Azure host edit drops unavailable deployment override', (tester) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    const source = 'https://resource.services.ai.azure.com';
+    const target = 'https://resource.openai.azure.com';
+    await service.saveAccount(
+      LlmAccount(
+        id: 'azure-edit',
+        connectorType: 'azure-ai',
+        authType: 'api_key',
+        displayName: 'Azure account',
+        endpointConfig: const {
+          'baseUrl': source,
+          'headers': {'X-Tenant': 'source-tenant'},
+          'azureDeploymentId': 'production',
+          'apiVersion': 'v1',
+          'apiProtocol': 'openai.responses',
+        },
+        models: const [
+          LlmUpstreamModel(
+            id: 'azure-model',
+            upstreamModelId: 'production',
+            displayName: 'Production',
+            config: {'apiProtocolOverride': 'anthropic.messages'},
+          ),
+        ],
+      ),
+      secret: 'old-key',
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: LlmAccountManagementPage(gateway: _testGateway(service)),
+    ));
+    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    final protocol = find.byKey(const ValueKey('llm_account_protocol'));
+    await tester.ensureVisible(protocol);
+    await tester.tap(protocol);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Anthropic Messages').last);
+    await tester.pumpAndSettle();
+    final host = find.byWidgetPredicate(
+      (w) => w is TextField && fieldLabel(w) == 'Azure resource / Foundry host',
+    );
+    await tester.enterText(host, '');
+    await tester.pump();
+    await tester.enterText(host, 'https://next.services.ai.azure.com');
+    await tester.pumpAndSettle();
+    expect(tester.widget<DropdownButtonFormField<String>>(protocol).initialValue,
+        'anthropic.messages');
+    await tester.ensureVisible(protocol);
+    await tester.tap(protocol);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OpenAI Responses').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(host, target);
+    await tester.enterText(
+      find.byWidgetPredicate((w) => w is TextField && w.obscureText),
+      'replacement-key',
+    );
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
+    await tester.pumpAndSettle();
+    final reopened = (await service.listAccounts()).single;
+    expect(reopened.endpointConfig['baseUrl'], target);
+    expect(reopened.endpointConfig, isNot(contains('headers')));
+    expect(reopened.endpointConfig['apiProtocol'], 'openai.responses');
+    expect(reopened.models.single.config, isNot(contains('apiProtocolOverride')));
+  });
+
+  testWidgets('Kimi region switch clears draft before saving', (tester) async {
+    final credentials = _MemoryCredentialStore();
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: credentials,
+    );
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData.dark(),
+      home: LlmAccountManagementPage(gateway: _testGateway(service)),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await selectConnector(tester, 'moonshot');
+    final key = find.byWidgetPredicate((w) => w is TextField && w.obscureText);
+    await tester.enterText(key, 'international');
+    final region = find.byKey(const ValueKey('llm_account_region'));
+    await tester.ensureVisible(region);
+    await tester.tap(region);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('api.moonshot.cn').last);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(key).controller!.text, isEmpty);
+    await tester.enterText(key, 'domestic');
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
+    await tester.pumpAndSettle();
+    expect((await service.listAccounts()).single.endpointConfig['baseUrl'],
+        'https://api.moonshot.cn/v1');
+    expect(credentials.values.values, ['domestic']);
+
+    await _openFirstManagementDetail(tester);
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(region);
+    await tester.tap(region);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('api.moonshot.ai').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
+    await tester.pumpAndSettle();
+    expect(find.text('请输入凭据。'), findsOneWidget);
+    expect((await service.listAccounts()).single.endpointConfig['baseUrl'],
+        'https://api.moonshot.cn/v1');
+  });
+
   testWidgets('Azure account saves endpoint settings and secure API key', (
     tester,
   ) async {
@@ -3250,6 +3469,12 @@ void main() {
     await enterField('Azure deployment ID', 'gpt-4o-production');
     await enterField('Azure API version', '2024-12-01-preview');
     await enterField('Azure API Key', 'synthetic-azure-secret');
+    final protocol = find.byKey(const ValueKey('llm_account_protocol'));
+    await tester.ensureVisible(protocol);
+    await tester.tap(protocol);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OpenAI Responses').last);
+    await tester.pumpAndSettle();
     await tester.ensureVisible(saveAction().last);
     await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
@@ -3257,7 +3482,7 @@ void main() {
     final saved = (await service.listAccounts()).single;
     expect(saved.connectorType, 'azure-ai');
     expect(saved.endpointConfig, {
-      'apiProtocol': 'openai.chat_completions',
+      'apiProtocol': 'openai.responses',
       'baseUrl': 'https://example-resource.openai.azure.com',
       'azureDeploymentId': 'gpt-4o-production',
       'apiVersion': '2024-12-01-preview',
@@ -3275,6 +3500,8 @@ void main() {
     final refreshed = await service.discoverModels(saved, refreshRemote: true);
     expect(refreshed.single.id, saved.models.single.id);
     expect(refreshed.single.upstreamModelId, 'gpt-4o-production');
+    expect(refreshed.single.capabilities['supportedApiProtocols'],
+        contains('openai.responses'));
   });
 
   testWidgets('switching connectors clears the credential draft', (
@@ -3299,6 +3526,19 @@ void main() {
       (widget) => widget is TextField && widget.obscureText,
     );
     await tester.ensureVisible(credential);
+    await tester.enterText(credential, 'key-before-url');
+    final endpoint = find.byType(TextField).at(1);
+    await tester.enterText(endpoint, 'https://f');
+    await tester.enterText(endpoint, 'https://fi');
+    await tester.enterText(endpoint, 'https://first.test/v1');
+    expect(tester.widget<TextField>(credential).controller!.text, 'key-before-url');
+    await tester.enterText(endpoint, 'https://second.test/v1');
+    expect(tester.widget<TextField>(credential).controller!.text, isEmpty);
+    await tester.enterText(endpoint, '');
+    await tester.enterText(credential, 'key-before-host');
+    await tester.enterText(endpoint, 'https://first.test');
+    await tester.enterText(endpoint, 'https://second.test');
+    expect(tester.widget<TextField>(credential).controller!.text, isEmpty);
     await tester.enterText(credential, 'old-connector-secret');
 
     await selectConnector(tester, 'claude');
@@ -4008,6 +4248,9 @@ void main() {
       'agentrouter-test-key',
     );
 
+    expect(tester.widget<TextField>(find.widgetWithText(
+      TextField, 'https://agentrouter.org/v1/messages',
+    )).enabled, isFalse);
     expect(
       tester
           .widget<TextField>(
@@ -6869,6 +7112,7 @@ void main() {
     await tester.pumpAndSettle();
     final account = saved.single;
     expect(account.models.single.upstreamModelId, 'openai/test');
+    expect(account.endpointConfig['providerPresetId'], 'openrouter');
     expect(account.endpointConfig['baseUrl'], 'https://openrouter.ai/api/v1');
     expect(account.endpointConfig.toString(), isNot(contains('issued')));
     expect(await service.readCredential(account.id), 'issued');

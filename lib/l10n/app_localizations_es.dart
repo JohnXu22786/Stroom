@@ -10,6 +10,18 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get llmCodingPlan => 'Plan de programación';
+
+  @override
+  String get llmApiRegion => 'Región de la API';
+
+  @override
+  String get llmDomesticRegion => 'China';
+
+  @override
+  String get llmInternationalRegion => 'Internacional';
+
+  @override
   String get galleryPermissionTitle =>
       'Se requiere acceso a la biblioteca de fotografías';
 

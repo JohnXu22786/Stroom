@@ -24,6 +24,7 @@ import '../services/llm_provider_preset_catalog.dart';
 import '../services/amazon_q_connector.dart';
 import '../services/aws_sigv4.dart';
 import '../services/azure_openai_endpoint.dart';
+import '../widgets/stroom_menu_style.dart';
 import '../services/devin_cli_acp.dart';
 import '../services/api_protocol_config.dart';
 import '../services/auggie_cli_service.dart';
@@ -1337,7 +1338,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
     final accountPreset =
         account.connectorType == 'openai-compatibility' &&
             accountPresetId is String
-        ? findLlmOpenAiProviderPreset(accountPresetId)
+        ? _accountPresetForId(accountPresetId)
         : null;
     final isProviderPresetFallback =
         accountPreset?.fallbackModels.any(
@@ -1346,7 +1347,16 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
               model.upstreamModelId,
         ) ==
         true;
-    final supportedProtocols = declaredProtocols is Iterable
+    final supportedProtocols = _hasCloudChoices(account.connectorType)
+        ? cloudApiProtocolsForModel(
+            connectorType: account.connectorType,
+            authType: account.authType,
+            endpointConfig: account.endpointConfig,
+            modelId: model.upstreamModelId,
+          ).toList()
+        : accountPreset != null && accountPreset.protocolRoutes.isNotEmpty
+        ? accountPreset.protocolRoutes.keys.toList()
+        : declaredProtocols is Iterable
         ? declaredProtocols.whereType<String>().toList()
         : const <String>[];
     var protocolChanged = false;
@@ -1382,20 +1392,28 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
                   DropdownButtonFormField<String>(
                     isExpanded: true,
                     initialValue: selectedProtocol,
+                    dropdownColor: StroomMenuStyle.surface(context),
+                    borderRadius: StroomMenuStyle.borderRadius,
                     decoration: InputDecoration(
-                      labelText:
-                          l10n?.llmModelApiProtocolLabel ?? 'API protocol',
+                      label: ConstrainedText(
+                        l10n?.llmModelApiProtocolLabel ?? 'API protocol',
+                        maxLines: 1,
+                      ),
                     ),
                     items: [
                       DropdownMenuItem(
                         value: '',
-                        child: Text(
+                        child: ConstrainedText(
                           l10n?.llmAccountUiInheritProtocol ??
                               'Inherit account default',
+                          maxLines: 1,
                         ),
                       ),
                       for (final item in supportedProtocols)
-                        DropdownMenuItem(value: item, child: Text(item)),
+                        DropdownMenuItem(
+                          value: item,
+                          child: ConstrainedText(item, maxLines: 1),
+                        ),
                     ],
                     onChanged: (value) => setDialogState(() {
                       selectedProtocol = value ?? '';
@@ -4883,10 +4901,13 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     _authType = account?.authType ?? 'api_key';
     final savedProviderPresetId = account?.endpointConfig['providerPresetId'];
     _providerPresetId = _connectorType == 'openai-compatibility'
-        ? findLlmOpenAiProviderPreset(
+        ? _accountPresetForId(
             savedProviderPresetId is String ? savedProviderPresetId : null,
           )?.id
         : null;
+    if (llmAccountShortcutPresets.containsKey(_providerPresetId)) {
+      _compatibleDefaultId = _providerPresetId;
+    }
     final configuredProtocol = account?.endpointConfig['apiProtocol'];
     _apiProtocol =
         configuredProtocol is String &&
@@ -4902,13 +4923,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     }
     _status = account?.status ?? AiGatewayAccountStatus.unknown;
     _name = TextEditingController(text: account?.displayName ?? '');
-    final endpoint =
-        account?.endpointConfig[_connectorType == 'ghe-copilot'
-            ? 'gheUrl'
-            : 'baseUrl'] ??
-        account?.endpointConfig['host'] ??
-        account?.endpointConfig['apiBase'];
-    _endpoint = TextEditingController(text: endpoint is String ? endpoint : '');
+    _endpoint = TextEditingController(
+      text: _fixedPreset?.baseUrl ?? _savedEndpoint,
+    );
+    _endpointFocus.addListener(() {
+      if (!_endpointFocus.hasFocus) _checkDraftOrigin();
+    });
     final deploymentId = account?.endpointConfig['azureDeploymentId'];
     _azureDeployment = TextEditingController(
       text: deploymentId is String ? deploymentId : '',
@@ -4917,7 +4937,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     _azureApiVersion = TextEditingController(
       text: apiVersion is String && apiVersion.trim().isNotEmpty
           ? apiVersion
-          : AzureOpenAiEndpoint.defaultApiVersion,
+          : account == null ? 'v1' : AzureOpenAiEndpoint.defaultApiVersion,
     );
     if (_connectorType == 'uncloseai') {
       _endpoint.text = 'https://hermes.ai.unturf.com/v1';
@@ -4959,7 +4979,11 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     _cloudflareAccountId = TextEditingController(
       text: cloudflareAccountId is String ? cloudflareAccountId : '',
     );
-    _credential = TextEditingController();
+    _credential = TextEditingController()
+      ..addListener(() {
+        _draftOrigin = _credential.text.isEmpty ? null : _endpointOrigin;
+        _partialAuthority = null;
+      });
     final copilotClientId =
         account?.endpointConfig['copilotClientId'] ??
         account?.endpointConfig['clientId'] ??
@@ -5010,7 +5034,11 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     .join('\n') ??
                 '',
     );
-    final savedPreset = findLlmOpenAiProviderPreset(_providerPresetId);
+    final choices = _accountApiProtocolOptions;
+    if (choices.isNotEmpty && !choices.contains(_apiProtocol)) {
+      _apiProtocol = choices.first;
+    }
+    final savedPreset = _accountPresetForId(_providerPresetId);
     for (final model in account?.models ?? const <AiGatewayUpstreamModel>[]) {
       final savedOverride = model.config['apiProtocolOverride'];
       final fallback = savedPreset?.fallbackModels
@@ -5108,7 +5136,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     if (_isAzureConnector && _azureDeployment.text.trim().isNotEmpty) {
       _models.text = _azureDeployment.text.trim();
     }
-    final preset = findLlmOpenAiProviderPreset(_providerPresetId);
+    final preset = _accountPresetForId(_providerPresetId);
     if (_models.text.trim().isEmpty &&
         preset?.fallbackModels.isNotEmpty == true) {
       final fallbackLines = preset!.fallbackModels
@@ -5130,7 +5158,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
             displayName: model.displayName,
             capabilities: {
               ...model.capabilities,
-              if (preset.id == 'agentrouter')
+              if (preset.protocolRoutes.isNotEmpty)
                 'supportedApiProtocols': _apiProtocolOptionsForPreset(preset),
             },
             config: {
@@ -5167,7 +5195,88 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     _name.text = candidate;
   }
 
+  // Non-featured presets always restore their catalog URL when applied.
+  // Show that destination before accepting a credential.
+  LlmProviderPreset? get _fixedPreset {
+    final id = _providerPresetId;
+    if (id == null || featuredAccountPreset({'providerPresetId': id}) != null) {
+      return null;
+    }
+    return _accountPresetForId(id);
+  }
+
+  String get _savedEndpoint {
+    final config = widget.account?.endpointConfig;
+    final endpoint = config?[_connectorType == 'ghe-copilot' ? 'gheUrl' : 'baseUrl'] ??
+        config?['host'] ?? config?['apiBase'];
+    return endpoint is String ? endpoint.trim() :
+        regionalApiRoutes[_connectorType]?.baseUrls.first ?? '';
+  }
+
+  String? _draftOrigin;
+  String? _partialAuthority;
+
+  bool get _guardEndpoint =>
+      _authType == 'api_key' ||
+      _connectorType == 'openai-compatibility' ||
+      _hasCloudChoices(_connectorType);
+
+  void _checkDraftOrigin({bool typing = false}) {
+    if (_credential.text.isEmpty || !_guardEndpoint) return;
+    // A key entered before the URL belongs to the first completed origin.
+    // While typing, the first hostname character is already a valid URI.
+    if (_draftOrigin == null && typing) {
+      final text = _endpoint.text.trim();
+      final previous = _partialAuthority;
+      if (previous != null && !text.startsWith(previous)) {
+        _resetConnectionDraft();
+        return;
+      }
+      final uri = Uri.tryParse(text);
+      if (uri == null || _endpointOrigin == null) return;
+      if (uri.path.isEmpty && !uri.hasQuery && !uri.hasFragment &&
+          (previous != null || uri.host.length == 1)) {
+        _partialAuthority = text;
+        return;
+      }
+    }
+    _partialAuthority = null;
+    _draftOrigin ??= _endpointOrigin;
+    if (_draftOrigin != _endpointOrigin) _resetConnectionDraft();
+  }
+
+  Uri? _credentialEndpoint(String endpoint, String region) {
+    if (_connectorType == 'qwen-cloud' && endpoint.isEmpty) {
+      final id = region.isEmpty ? 'ap-southeast-1' : region;
+      return Uri.tryParse('https://$id.maas.qwencloudapi.com');
+    }
+    if (_connectorType == 'bedrock') {
+      final id = region.isEmpty ? 'us-east-1' : region;
+      return Uri.tryParse('https://${awsRegionalEndpointHost('bedrock-runtime', id)}');
+    }
+    return Uri.tryParse(endpoint);
+  }
+
+  String? get _endpointOrigin {
+    final endpoint = _endpoint.text.trim();
+    final uri = _credentialEndpoint(endpoint, _region.text.trim());
+    // Provider defaults already have a destination. Treat leaving a default
+    // as a change without duplicating the runtime's provider URL catalog.
+    if (endpoint.isEmpty && uri?.host.isEmpty == true &&
+        !_isAzureConnector && _connectorType != 'openai-compatibility' &&
+        _connectorType != 'ollama' && _authType == 'api_key') {
+      return 'default:$_connectorType';
+    }
+    if (uri == null || uri.host.isEmpty ||
+        !const {'http', 'https'}.contains(uri.scheme)) {
+      return null;
+    }
+    return uri.origin;
+  }
+
   void _resetConnectionDraft() {
+    _draftOrigin = null;
+    _partialAuthority = null;
     _endpointInvalid = false;
     _credentialInputGeneration++;
     _credential.clear();
@@ -5182,8 +5291,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   }
 
   void _selectProviderPreset(String value) {
-    final preset = findLlmOpenAiProviderPreset(value.isEmpty ? null : value);
-    final previousPreset = findLlmOpenAiProviderPreset(_providerPresetId);
+    final preset = _accountPresetForId(value.isEmpty ? null : value);
+    final previousPreset = _accountPresetForId(_providerPresetId);
     final previousFallbackModelLines = Set<String>.of(
       _generatedPresetFallbackLines,
     );
@@ -5295,7 +5404,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
             displayName: model.displayName,
             capabilities: {
               ...model.capabilities,
-              if (preset.id == 'agentrouter')
+              if (preset.protocolRoutes.isNotEmpty)
                 'supportedApiProtocols': _apiProtocolOptionsForPreset(preset),
             },
             config: {
@@ -5614,17 +5723,50 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     return models.values.toList(growable: false);
   }
 
+  List<String> get _regionalUrls => _providerPresetId == 'siliconflow'
+      ? const [
+          'https://api.siliconflow.com/v1/chat/completions',
+          'https://api.siliconflow.cn/v1/chat/completions',
+        ]
+      : regionalApiRoutes[_connectorType]?.baseUrls.toList() ?? const [];
+
+  String _regionLabel(String url, AppLocalizations? l10n) {
+    final host = Uri.parse(url).host;
+    final domestic = host.endsWith('.cn') || host == 'api.minimaxi.com';
+    final region = domestic
+        ? l10n?.llmDomesticRegion ?? 'China'
+        : l10n?.llmInternationalRegion ?? 'International';
+    final plan = _connectorType == 'glm-cn'
+        ? ' · ${l10n?.llmCodingPlan ?? 'Coding Plan'}'
+        : '';
+    return '$region$plan · $host';
+  }
+
+  List<String> _cloudProtocols(String id) => cloudApiProtocolsForModel(
+    connectorType: _connectorType,
+    authType: _authType,
+    endpointConfig: {'baseUrl': _endpoint.text.trim(), 'region': _region.text.trim()},
+    modelId: id,
+  ).toList();
+
   List<String> get _accountApiProtocolOptions {
     if (_connectorType == 'command-code') {
       return kCustomHttpApiProtocols.toList(growable: false);
     }
-    if (_connectorType == 'openai-compatibility' &&
-        (_providerPresetId == null || _providerPresetId == 'agentrouter')) {
-      return _apiProtocolOptionsForPreset(
-        findLlmOpenAiProviderPreset(_providerPresetId),
-      );
+    if (_connectorType == 'openai-compatibility') {
+      return _apiProtocolOptionsForPreset(_accountPresetForId(_providerPresetId));
+    }
+    if (_hasCloudChoices(_connectorType)) {
+      return _cloudProtocols(_isAzureConnector ? _azureDeployment.text : '');
     }
     return const [];
+  }
+
+  String get _effectiveAccountProtocol {
+    final choices = _accountApiProtocolOptions;
+    return choices.isEmpty || choices.contains(_apiProtocol)
+        ? _apiProtocol
+        : choices.first;
   }
 
   bool get _hasApiProtocolSelection => _accountApiProtocolOptions.length > 1;
@@ -5641,9 +5783,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         .where((model) => model.upstreamModelId == _selectedCommandCodeModelId)
         .firstOrNull;
     final protocols = selectedModel?.capabilities['supportedApiProtocols'];
-    if (_connectorType == 'openai-compatibility' &&
-        _providerPresetId != 'agentrouter') {
-      return kCustomHttpApiProtocols.toList(growable: false);
+    if (_connectorType == 'openai-compatibility') {
+      return _accountApiProtocolOptions;
     }
     if (protocols is! Iterable) {
       return const [];
@@ -5729,6 +5870,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       _resetConnectionDraft();
       _apiProtocol = builtinDefaultApiProtocolForConnector(_connectorType);
       _compatibleDefaultId = connectorId;
+      _providerPresetId = connectorId;
       _endpoint.text = defaults.url;
       _suggestName(defaults.name);
       return;
@@ -5754,7 +5896,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     const presetPrefix = 'provider-preset:';
     if (connectorId.startsWith(presetPrefix)) {
       final presetId = connectorId.substring(presetPrefix.length);
-      if (findLlmOpenAiProviderPreset(presetId) == null) return;
+      if (_accountPresetForId(presetId) == null) return;
       _handleConnectorSelection('openai-compatibility');
       _selectProviderPreset(presetId);
       return;
@@ -5808,6 +5950,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         _validatedTraeCallbackCredential = null;
         _trustDevinCliExecutable = false;
         _reconnectCli = false;
+        if (regionalApiRoutes[connectorId] case final routes?) {
+          _endpoint.text = routes.baseUrls.first;
+        }
         if (connectorId == 'amazon-q') _region.text = 'us-east-1';
       }
       _connectorType = connectorId;
@@ -5832,7 +5977,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       if ((connectorId == 'azure-ai' || connectorId == 'azure-openai') &&
           previousConnectorType != connectorId) {
         _azureDeployment.clear();
-        _azureApiVersion.text = AzureOpenAiEndpoint.defaultApiVersion;
+        _azureApiVersion.text = 'v1';
         _models.clear();
       }
       _apiProtocol = selectedAuthType != null && !connectorChanged
@@ -5977,9 +6122,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   @override
   Widget build(BuildContext context) {
     final configuring = _step == _AccountStep.configure;
-    final selectedId = _providerPresetId == null
-        ? _compatibleDefaultId ?? _connectorType
-        : 'provider-preset:$_providerPresetId';
+    final selectedId = _compatibleDefaultId ?? (_providerPresetId == null
+        ? _connectorType
+        : 'provider-preset:$_providerPresetId');
     final content = configuring
         ? _configuration(context)
         : _ConnectorPicker(
@@ -6125,12 +6270,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         commandCodeProtocols.contains(_commandCodeModelProtocol)
         ? _commandCodeModelProtocol
         : '';
-    final title = findLlmOpenAiProviderPreset(_providerPresetId)?.displayName ??
+    final title = _accountPresetForId(_providerPresetId)?.displayName ??
         _compatibleDefaults[_compatibleDefaultId]?.name ??
         _connectorTitle(_connectorType, l10n, subscription: _authType == 'oauth') ??
         connector.displayName;
     final custom = _connectorType == 'openai-compatibility' &&
-        _providerPresetId == null;
+        (_providerPresetId == null || llmAccountShortcutPresets.containsKey(_providerPresetId));
     final openRouter = custom && _authType == 'api_key' &&
         _isOpenRouterEndpoint(_endpoint.text.trim());
     final signIn = _authType == 'oauth' && !_usesJsonCredential &&
@@ -6143,7 +6288,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       'aihorde' =>
         l10n?.llmAccountUiAIHordeAPI ??
             'AI Horde API Key（可选优先级）',
-      'glm-cn' => 'GLM Coding (China) API Key',
+      'glm-cn' => 'GLM ${l10n?.llmCodingPlan ?? 'Coding Plan'} · ${l10n?.mcpApiKey ?? 'API Key'}',
       'minimax-cn' => 'MiniMax (China) API Key',
       'opencode-go' => 'OpenCode Go API Key',
       'opencode-zen' => 'OpenCode Zen API Key',
@@ -6341,8 +6486,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
               if (!_details && custom && _authType == 'none')
                 Text(l10n?.llmAccountGuideCustomNoAuth ??
                     '请在下方填写服务的基础地址。仅当服务允许匿名访问时，才选择“无需密钥”。'),
-              if ((_details || (!signIn && _authType != 'api_key' &&
-                      !(custom && _authType == 'none'))) &&
+              if (_details &&
                   authLimitation == null &&
                   !legacyAistudioRelay &&
                   !currentRouteUnavailable &&
@@ -6350,7 +6494,6 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   !(_connectorType == 'qoder' && _authType == 'pat')) ...[
                 const SizedBox(height: 8),
                 _AccountGuideStep(
-                  number: _authType == 'oauth' ? null : 1,
                   title: l10n?.llmAccountGuidePrepare ?? 'Prepare',
                   body: _connectorType == 'ollama' && _authType == 'none'
                       ? l10n?.llmAccountGuideOllamaLocal ??
@@ -6386,7 +6529,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                             'Get the API key from the operator of the service at the configured endpoint.'
                       : l10n?.llmAccountGuideGetCredential(
                               _connectorType == 'openai-compatibility'
-                                  ? findLlmOpenAiProviderPreset(
+                                  ? _accountPresetForId(
                                           _providerPresetId,
                                         )?.displayName ??
                                         connector.displayName
@@ -6473,7 +6616,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                       ? qoderPatPreparation
                       : localCliPreparation),
                 if (_details) ...[
-                _NumberedAccountGuideStep(
+                _LocalCliHelp(
                   number: 1,
                   title:
                       AppLocalizations.of(context)
@@ -6490,7 +6633,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                       : localCliRecovery,
                 ),
                 const SizedBox(height: 8),
-                _NumberedAccountGuideStep(
+                _LocalCliHelp(
                   number: 2,
                   title:
                       AppLocalizations.of(context)
@@ -6765,6 +6908,34 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 ),
                 const SizedBox(height: 8),
               ],
+              if (_regionalUrls.length > 1) ...[
+                DropdownButtonFormField<String>(
+                  key: const ValueKey('llm_account_region'),
+                  dropdownColor: StroomMenuStyle.surface(context),
+                  borderRadius: StroomMenuStyle.borderRadius,
+                  isExpanded: true,
+                  initialValue: _regionalUrls.contains(_endpoint.text) ? _endpoint.text : null,
+                  decoration: InputDecoration(
+                    label: ConstrainedText(l10n?.llmApiRegion ?? 'API region', maxLines: 1),
+                  ),
+                  items: [
+                    for (final url in _regionalUrls)
+                      DropdownMenuItem(
+                        value: url,
+                        child: ConstrainedText(_regionLabel(url, l10n), maxLines: 1),
+                      ),
+                  ],
+                  onChanged: (url) {
+                    if (url == null || url == _endpoint.text) return;
+                    setState(() {
+                      _resetConnectionDraft();
+                      _endpoint.text = url;
+                      _draftChanged = true;
+                    });
+                  },
+                ),
+                const SizedBox(height: 8),
+              ],
               if ((_details || custom || _isAzureConnector ||
                       const {'ollama', 'ghe-copilot', 'gitlab-duo'}
                           .contains(_connectorType)) &&
@@ -6775,6 +6946,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   controller: _endpoint,
                   focusNode: _endpointFocus,
                   enabled:
+                      _fixedPreset == null &&
                       _connectorType != 'devin-cli-agentic' &&
                       _connectorType != 'command-code' &&
                       _connectorType != 'aihorde' &&
@@ -6785,7 +6957,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                       _connectorType != 'clinepass' &&
                       _connectorType != 'trae',
                   decoration: InputDecoration(
-                    errorText: custom && _endpointInvalid
+                    errorText: _endpointInvalid
                         ? l10n?.llmAccountGuideBaseUrl ??
                             '请输入 API 基础地址，例如 https://api.example.com/v1。'
                         : null,
@@ -6871,6 +7043,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                           },
                   ),
                   onChanged: (_) => setState(() {
+                    _checkDraftOrigin(typing: true);
                     _draftChanged = true;
                     _compatibleDefaultId = null;
                     _endpointInvalid = false;
@@ -6973,7 +7146,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         ? 'us-east-1'
                         : 'us-central1',
                   ),
-                  onChanged: (_) => setState(() => _draftChanged = true),
+                  onChanged: (_) => setState(() {
+                    _checkDraftOrigin();
+                    _draftChanged = true;
+                  }),
                 ),
               ],
               if (_connectorType == 'qwen-cloud') ...[
@@ -6988,7 +7164,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     helperText:
                         AppLocalizations.of(context)?.llmQwenCloudRegionHelp ?? 'API Key 与区域绑定；支持 ap-southeast-1、cn-beijing、eu-central-1、cn-hongkong、ap-northeast-1、us-east-1。',
                   ),
-                  onChanged: (_) => setState(() => _draftChanged = true),
+                  onChanged: (_) => setState(() {
+                    _checkDraftOrigin();
+                    _draftChanged = true;
+                  }),
                 ),
               ],
               if ({'vertex', 'vertex-partner'}.contains(_connectorType)) ...[
@@ -7146,18 +7325,20 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   !(_connectorType == 'qoder' && _authType == 'pat')) ...[
                 const SizedBox(height: 4),
                 _AccountGuideStep(
-                  number: _authType == 'oauth' ? null : 2,
                   title: l10n?.llmAccountGuideConnect ?? 'Enter and save',
                   body: l10n?.llmAccountGuideFillAndSave ??
                       'Fill the required fields above and save. Secrets are kept in platform secure storage. Changing authentication method clears the unsaved credential draft.',
                 ),
               ],
-              if ((_details || custom) && _hasApiProtocolSelection) ...[
+              if ((_details || (custom && _providerPresetId == null)) &&
+                  _hasApiProtocolSelection) ...[
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   key: const ValueKey('llm_account_protocol'),
+                  dropdownColor: StroomMenuStyle.surface(context),
+                  borderRadius: StroomMenuStyle.borderRadius,
                   isExpanded: true,
-                  initialValue: _apiProtocol,
+                  initialValue: _effectiveAccountProtocol,
                   decoration: InputDecoration(
                     label: ConstrainedText(
                       l10n?.llmAccountUiDefaultAPI ?? '默认 API 协议',
@@ -7203,7 +7384,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   subtitle: Text(_statusLabel(_status, l10n)),
                 ),
               if (_details) ...[
-              if (_hasApiProtocolSelection && commandCodeModels.isNotEmpty) ...[
+              if (const {'command-code', 'openai-compatibility'}.contains(_connectorType) &&
+                  _hasApiProtocolSelection && commandCodeModels.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   isExpanded: true,
@@ -7341,7 +7523,6 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   !legacyAistudioRelay &&
                   !currentRouteUnavailable)
                 _AccountGuideStep(
-                number: _authType == 'oauth' ? null : 3,
                 title: l10n?.llmAccountGuideVerify ?? 'Verify models',
                 body: modelsReadOnly
                     ? l10n?.llmAccountGuideCatalogManaged ??
@@ -7492,7 +7673,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
             _inheritedPresetProtocolOverrides[model.upstreamModelId] = override;
           }
         }
-        final preset = findLlmOpenAiProviderPreset(_providerPresetId);
+        final preset = _accountPresetForId(_providerPresetId);
         _generatedPresetFallbackLines.clear();
         _generatedPresetFallbackModelIds.clear();
         if (preset != null) {
@@ -7685,13 +7866,14 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   }
 
   Future<void> _save({bool reconnectOAuth = false, bool openRouter = false}) async {
+    _checkDraftOrigin();
     // Existing custom accounts can clear legacy host and API base aliases.
     final legacyCustom = widget.account?.connectorType == 'openai-compatibility' &&
         widget.account?.endpointConfig['providerPresetId'] == null;
     final endpoint = _endpoint.text.trim();
     if (_connectorType == 'openai-compatibility' &&
-        _providerPresetId == null &&
-        !(legacyCustom && endpoint.isEmpty)) {
+        _fixedPreset == null &&
+        !(legacyCustom && _providerPresetId == null && endpoint.isEmpty)) {
       final uri = Uri.tryParse(endpoint);
       if (uri == null ||
           !const {'http', 'https'}.contains(uri.scheme) ||
@@ -7788,12 +7970,14 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         widget.account != null &&
         _connectorType == 'openai-compatibility' &&
         widget.account!.endpointConfig['providerPresetId'] != _providerPresetId;
-    final savedUrl = widget.account?.endpointConfig['baseUrl'];
-    final savedUri = savedUrl is String ? Uri.tryParse(savedUrl) : null;
-    final draftUri = Uri.tryParse(_endpoint.text.trim());
+    final savedRegion = widget.account?.endpointConfig['region'];
+    final savedUri = _credentialEndpoint(
+      _savedEndpoint,
+      savedRegion is String ? savedRegion.trim() : '',
+    );
+    final draftUri = _credentialEndpoint(endpoint, _region.text.trim());
     final compatibleHostChanged =
-        _connectorType == 'openai-compatibility' &&
-        _providerPresetId == null &&
+        _guardEndpoint &&
         (savedUri?.scheme != draftUri?.scheme ||
             savedUri?.authority != draftUri?.authority);
     final credentialIdentityChanged =
@@ -7882,9 +8066,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       // catalog to infer or substitute here.
       _models.text = azureDeploymentId;
     }
-    final selectedModelPreset = findLlmOpenAiProviderPreset(_providerPresetId);
+    final selectedModelPreset = _accountPresetForId(_providerPresetId);
     final previousPresetId = widget.account?.endpointConfig['providerPresetId'];
-    final previousPreset = findLlmOpenAiProviderPreset(
+    final previousPreset = _accountPresetForId(
       previousPresetId is String ? previousPresetId : null,
     );
     final existingModelsByUpstream = <String, List<AiGatewayUpstreamModel>>{};
@@ -8003,7 +8187,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         }
       }
       if (_connectorType == 'openai-compatibility' &&
-          _providerPresetId == 'agentrouter') {
+          selectedModelPreset?.protocolRoutes.isNotEmpty == true) {
         capabilities['supportedApiProtocols'] = _accountApiProtocolOptions;
       }
       if (_connectorType == 'vertex-partner') {
@@ -8019,7 +8203,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         capabilities
           ..['chat'] = true
           ..['streaming'] = true
-          ..['supportedApiProtocols'] = ['openai.chat_completions'];
+          ..['supportedApiProtocols'] = _cloudProtocols(upstreamId);
+      } else if (_hasCloudChoices(_connectorType)) {
+        capabilities['supportedApiProtocols'] = _cloudProtocols(upstreamId);
       }
       String? apiProtocolOverride;
       for (final declaration
@@ -8043,7 +8229,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           final declaredProtocols = capabilities['supportedApiProtocols'];
           final supportedProtocols =
               _connectorType == 'openai-compatibility' &&
-                  _providerPresetId == 'agentrouter'
+                  selectedModelPreset?.protocolRoutes.isNotEmpty == true
               ? _accountApiProtocolOptions
               : declaredProtocols;
           if (!kCustomHttpApiProtocols.contains(value) ||
@@ -8116,6 +8302,13 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       } else if (providerPresetIdentityChanged &&
           modelConfig['apiProtocolOverrideSource'] ==
               'provider-preset-default') {
+        modelConfig
+          ..remove('apiProtocolOverride')
+          ..remove('apiProtocolOverrideSource');
+      }
+      if (_hasCloudChoices(_connectorType) &&
+          modelConfig.containsKey('apiProtocolOverride') &&
+          !_cloudProtocols(upstreamId).contains(modelConfig['apiProtocolOverride'])) {
         modelConfig
           ..remove('apiProtocolOverride')
           ..remove('apiProtocolOverrideSource');
@@ -8226,8 +8419,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     if (_isAzureConnector) {
       endpointConfig
         ..['azureDeploymentId'] = azureDeploymentId
-        ..['apiVersion'] = azureApiVersion
-        ..['apiProtocol'] = 'openai.chat_completions';
+        ..['apiVersion'] = azureApiVersion;
     } else if (_connectorType == 'auggie') {
       endpointConfig
         ..remove('baseUrl')
@@ -8401,17 +8593,26 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       endpointConfig.remove('host');
       endpointConfig.remove('apiBase');
       if (_connectorType == 'command-code') {
-        endpointConfig['apiProtocol'] = _apiProtocol;
+        endpointConfig['apiProtocol'] = _effectiveAccountProtocol;
       }
-    } else if (_connectorType == 'openai-compatibility') {
-      endpointConfig['apiProtocol'] = _apiProtocol;
+    } else if (_connectorType == 'openai-compatibility' ||
+        _hasApiProtocolSelection) {
+      endpointConfig['apiProtocol'] = _effectiveAccountProtocol;
+    } else if (_hasCloudChoices(_connectorType) &&
+        _accountApiProtocolOptions.length == 1 &&
+        endpointConfig.containsKey('apiProtocol')) {
+      endpointConfig['apiProtocol'] = _accountApiProtocolOptions.single;
     } else if (_connectorType == 'codex-app-server') {
       endpointConfig['apiProtocol'] = 'openai.responses';
     } else if (widget.account?.connectorType == 'command-code') {
       endpointConfig.remove('apiProtocol');
     }
+    if (compatibleHostChanged && widget.account != null) {
+      endpointConfig.remove('headers');
+      endpointConfig.remove('modelsUrl');
+    }
     final selectedPreset = _connectorType == 'openai-compatibility'
-        ? findLlmOpenAiProviderPreset(_providerPresetId)
+        ? _accountPresetForId(_providerPresetId)
         : null;
     if (selectedPreset != null) {
       final appliedPresetConfig = selectedPreset.applyToEndpointConfig(
@@ -8420,6 +8621,13 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       endpointConfig
         ..clear()
         ..addAll(appliedPresetConfig);
+      if (featuredAccountPreset(endpointConfig) != null && endpoint.isNotEmpty) {
+        endpointConfig['baseUrl'] = openRouter ? _openRouterBase : endpoint;
+        if (!selectedPreset.matchesProtocolEndpoint(endpoint) &&
+            endpointConfig['modelsUrl'] == selectedPreset.modelsUrl) {
+          endpointConfig.remove('modelsUrl');
+        }
+      }
     } else {
       final customEndpointConfig = LlmProviderPreset.clearFromEndpointConfig(
         endpointConfig,
@@ -9593,6 +9801,18 @@ List<String> _policyWindowLimitRows(
   return rows;
 }
 
+LlmProviderPreset? _accountPresetForId(String? id) =>
+    llmAccountShortcutPresets[id] ?? findLlmOpenAiProviderPreset(id);
+
+bool _hasCloudChoices(String id) =>
+    regionalApiRoutes.containsKey(id) ||
+    const {
+      'azure-ai', 'azure-openai', 'bedrock', 'openai-api', 'claude',
+      'gemini', 'aistudio', 'ollama', 'xai', 'github', 'ghe-copilot',
+      'qwen-cloud', 'qwen-cloud-token-plan',
+      'opencode-go', 'opencode-zen', 'openference', 'openference-api',
+    }.contains(id);
+
 const _openRouterBase = 'https://openrouter.ai/api/v1';
 
 bool _isOpenRouterEndpoint(String endpoint) =>
@@ -9975,6 +10195,7 @@ String? _connectorTitle(
 }) => switch (id) {
   'openai-compatibility' =>
     l10n?.llmAccountUiCustomOpenAI ?? 'Custom OpenAI compatible endpoint',
+  'glm-cn' => 'GLM ${l10n?.llmCodingPlan ?? 'Coding Plan'}',
   'codex' when subscription =>
     l10n?.llmChatGptSubscription ?? 'ChatGPT subscription',
   'codex-app-server' => l10n?.llmLocalCodexCli ?? 'Local Codex CLI',
@@ -10206,13 +10427,11 @@ class _ConnectorChoiceCard extends StatelessWidget {
 }
 
 class _AccountGuideStep extends StatelessWidget {
-  final int? number;
   final String title;
   final String body;
   final Widget? action;
 
   const _AccountGuideStep({
-    required this.number,
     required this.title,
     required this.body,
     this.action,
@@ -10224,15 +10443,6 @@ class _AccountGuideStep extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (number != null) ...[
-          CircleAvatar(
-            radius: 12,
-            backgroundColor: theme.colorScheme.primaryContainer,
-            foregroundColor: theme.colorScheme.onPrimaryContainer,
-            child: Text('$number', style: theme.textTheme.labelMedium),
-          ),
-          const SizedBox(width: 8),
-        ],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -10252,7 +10462,7 @@ class _AccountGuideStep extends StatelessWidget {
   }
 }
 
-class _NumberedAccountGuideStep extends StatelessWidget {
+class _LocalCliHelp extends StatelessWidget {
   final int number;
   final String title;
   final String currentAction;
@@ -10260,7 +10470,7 @@ class _NumberedAccountGuideStep extends StatelessWidget {
   final String recovery;
   final Widget? action;
 
-  const _NumberedAccountGuideStep({
+  const _LocalCliHelp({
     required this.number,
     required this.title,
     required this.currentAction,
@@ -10277,13 +10487,6 @@ class _NumberedAccountGuideStep extends StatelessWidget {
       key: ValueKey('local_cli_guide_step_$number'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        CircleAvatar(
-          radius: 14,
-          backgroundColor: theme.colorScheme.primaryContainer,
-          foregroundColor: theme.colorScheme.onPrimaryContainer,
-          child: Text('$number', style: theme.textTheme.labelMedium),
-        ),
-        const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

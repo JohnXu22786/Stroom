@@ -1,4 +1,8 @@
 {
+  "llmCodingPlan": "Programmierplan",
+  "llmApiRegion": "API-Region",
+  "llmDomesticRegion": "China",
+  "llmInternationalRegion": "International",
   "@@locale": "de",
   "galleryPermissionTitle": "Zugriff auf die Fotomediathek erforderlich",
   "galleryPermissionMessage": "Erlaube Stroom in den Systemeinstellungen den Zugriff auf Fotos und Videos.",

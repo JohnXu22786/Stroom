@@ -307,13 +307,8 @@ extension _SaveExt on _LlmModelConfigPageState {
     }
 
     validateApiProtocolOverride(
-      _overrideEndpointType ? _apiProtocol : null,
-      supportedApiProtocolsForSupplier(
-        widget.provider?.apiProtocol ??
-            apiProtocolFromLegacyEndpointType(widget.provider?.endpointType),
-        connectorType:
-            widget.provider?.legacyFields['connectorType'] as String?,
-      ),
+      _overrideEndpointType ? _selectedProtocol : null,
+      _protocolOptions,
     );
 
     final result = ModelConfig(
@@ -325,9 +320,9 @@ extension _SaveExt on _LlmModelConfigPageState {
       // 全量保存工作副本（页面显示什么就保存什么）
       reasoningParams: _reasoningParams.map((p) => p.copy()).toList(),
       endpointType: _overrideEndpointType
-          ? legacyEndpointTypeForApiProtocol(_apiProtocol)
+          ? legacyEndpointTypeForApiProtocol(_selectedProtocol)
           : null,
-      apiProtocolOverride: _overrideEndpointType ? _apiProtocol : null,
+      apiProtocolOverride: _overrideEndpointType ? _selectedProtocol : null,
     );
 
     Navigator.pop(context, result);

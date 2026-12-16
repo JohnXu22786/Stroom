@@ -1,4 +1,8 @@
 {
+  "llmCodingPlan": "코딩 플랜",
+  "llmApiRegion": "API 지역",
+  "llmDomesticRegion": "중국 본토",
+  "llmInternationalRegion": "국제",
   "@@locale": "ko",
   "galleryPermissionTitle": "사진 라이브러리 접근 권한 필요",
   "galleryPermissionMessage": "시스템 설정에서 Stroom이 사진과 동영상에 접근하도록 허용해 주세요.",
