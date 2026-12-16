@@ -818,7 +818,7 @@ abstract final class LlmConnectorRegistry {
       id: 'openai-compatibility',
       displayName: 'OpenAI-compatible endpoint',
       protocol: LlmNativeProtocol.openAIChatCompletions,
-      authTypes: {'api_key', 'none'},
+      authTypes: {'api_key', 'none', if (!kIsWeb) 'cookie'},
       quotaAvailability: LlmQuotaAvailability.requestUsageOnly,
     ),
   ];
@@ -942,6 +942,90 @@ abstract final class LlmConnectorRegistry {
       'qoder' => {'api_key', 'oauth', 'pat'}.contains(authType),
       _ => true,
     };
+  }
+}
+
+/// Only explicit compatible API roots can receive a manually supplied Cookie.
+/// Bind the secure reference to both account and origin so stale snapshots
+/// cannot pick up credentials for another host after an edit.
+class _CookieAuth {
+  static const prefix = 'stroom.llm.cookie.';
+
+  static Uri origin(LlmAccount account) {
+    final config = account.endpointConfig;
+    final base = _https(config['baseUrl']);
+    if (kIsWeb ||
+        account.connectorType != 'openai-compatibility' ||
+        config.keys.any((key) =>
+            !const {'baseUrl', 'modelsUrl', 'apiProtocol'}.contains(key)) ||
+        config['modelsUrl'] != null &&
+            _https(config['modelsUrl']).origin != base.origin ||
+        config['apiProtocol'] != null &&
+            !kCustomHttpApiProtocols.contains(config['apiProtocol'])) {
+      throw const LlmAccountConnectorException();
+    }
+    for (final model in account.models) {
+      final protocol = model.config['apiProtocolOverride'];
+      if (protocol != null && !kCustomHttpApiProtocols.contains(protocol) ||
+          model.config.keys.any((key) => !const {
+                'catalogSource',
+                'provider',
+                'apiProtocolOverride',
+                'apiProtocolOverrideSource',
+              }.contains(key))) {
+        throw const LlmAccountConnectorException();
+      }
+    }
+    return base;
+  }
+
+  static Uri _https(Object? raw) {
+    final uri = raw is String ? Uri.tryParse(raw) : null;
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        uri.port < 1 ||
+        uri.port > 65535 ||
+        !RegExp(r'^https://[A-Za-z0-9.\-\[\]:]+(?:/[^\s\\]*)?$')
+            .hasMatch(raw as String)) {
+      throw const LlmAccountConnectorException();
+    }
+    return uri;
+  }
+
+  static String referencePrefix(LlmAccount account) {
+    final binding = jsonEncode([account.id, origin(account).origin]);
+    return '$prefix${crypto.sha256.convert(utf8.encode(binding))}.';
+  }
+
+  static String value(String? secret) {
+    final names = <String>{};
+    if (secret == null || secret.length > 8192) {
+      throw const LlmAccountConnectorException();
+    }
+    for (final pair in secret.split(RegExp(r'; ?'))) {
+      final match = RegExp(
+              r"^([A-Za-z0-9!#%&'*+.^_`|~-]+)=([\x21\x23-\x2b\x2d-\x3a\x3c-\x5b\x5d-\x7e]+)$")
+          .firstMatch(pair);
+      if (match == null ||
+          !names.add(match[1]!.toLowerCase()) ||
+          const {
+            'path',
+            'domain',
+            'expires',
+            'max-age',
+            'secure',
+            'httponly',
+            'samesite',
+            'partitioned'
+          }.contains(match[1]!.toLowerCase())) {
+        throw const LlmAccountConnectorException();
+      }
+    }
+    return secret;
   }
 }
 
@@ -1688,10 +1772,28 @@ class LlmAccountConnectorService {
     }
   }
 
+  Future<String> readCookieCredential(LlmAccount account) async {
+    final ref = account.credentialRef;
+    if (account.authType != 'cookie' ||
+        ref == null ||
+        !ref.startsWith(_CookieAuth.referencePrefix(account))) {
+      throw const LlmAccountConnectorException();
+    }
+    try {
+      return _CookieAuth.value(await credentialStore.read(ref));
+    } catch (_) {
+      throw const LlmAccountConnectorException();
+    }
+  }
+
   Future<String?> readCredential(String accountId) async {
     final account = await getAccount(accountId);
     final reference = account?.credentialRef;
-    if (reference == null) return null;
+    if (reference == null ||
+        reference.startsWith(_CookieAuth.prefix) ||
+        account?.authType == 'cookie') {
+      return null;
+    }
     try {
       return await credentialStore.read(reference);
     } catch (_) {
@@ -1758,6 +1860,11 @@ class LlmAccountConnectorService {
         throw const LlmAccountConnectorException();
       }
       account = savedAccount;
+    }
+    if (account.authType == 'cookie') {
+      _CookieAuth.origin(account);
+    } else if (account.credentialRef?.startsWith(_CookieAuth.prefix) == true) {
+      throw const LlmAccountConnectorException();
     }
     final connector = LlmConnectorRegistry.find(account.connectorType);
     if (connector == null || connector.id != account.connectorType) {
@@ -4073,7 +4180,9 @@ class LlmAccountConnectorService {
     if (base == null || base.isEmpty) {
       throw const LlmAccountConnectorException();
     }
-    final secret = account.credentialRef == null
+    final secret = account.authType == 'cookie'
+        ? await readCookieCredential(account)
+        : account.credentialRef == null
         ? null
         : await _readSecureValue(account.credentialRef!);
     final featured = account.connectorType == 'openai-compatibility'
@@ -4166,7 +4275,15 @@ class LlmAccountConnectorService {
     if (account.connectorType == 'kilocode') {
       headers['X-KILOCODE-EDITORNAME'] = 'Stroom';
     }
-    if (account.authType == 'api_key') {
+    if (account.authType == 'cookie') {
+      if (uri.origin != _CookieAuth.origin(account).origin) {
+        throw const LlmAccountConnectorException();
+      }
+      headers['Cookie'] = _CookieAuth.value(secret);
+      if (account.endpointConfig['apiProtocol'] == 'anthropic.messages') {
+        headers['anthropic-version'] = '2023-06-01';
+      }
+    } else if (account.authType == 'api_key') {
       if (secret == null || secret.isEmpty) {
         throw const LlmAccountConnectorException();
       }
@@ -4303,12 +4420,17 @@ class LlmAccountConnectorService {
           : null;
       final seenPageTokens = <String>{};
       String? pageToken;
+      var usePageToken = false;
       var pageCount = 0;
       do {
         if (++pageCount > _maxModelDiscoveryPages) {
           throw const LlmAccountConnectorException();
         }
         final cursorParameter = switch (account.connectorType) {
+          'openai-compatibility' when account.authType == 'cookie' =>
+            account.endpointConfig['apiProtocol'] == 'anthropic.messages'
+                ? 'after_id'
+                : 'after',
           'openai-api' => 'after',
           'claude' => 'after_id',
           _ => 'pageToken',
@@ -4318,7 +4440,7 @@ class LlmAccountConnectorService {
             : uri.replace(
                 queryParameters: {
                   ...uri.queryParameters,
-                  cursorParameter: pageToken,
+                  (usePageToken ? 'pageToken' : cursorParameter): pageToken,
                 },
               );
         Response<Object?> response;
@@ -4327,8 +4449,9 @@ class LlmAccountConnectorService {
             pageUri,
             options: Options(
               headers: headers,
-              followRedirects:
-                  featured == null && account.connectorType != 'command-code',
+              followRedirects: account.authType != 'cookie' &&
+                  featured == null &&
+                  account.connectorType != 'command-code',
             ),
           );
         } on DioException catch (error) {
@@ -4346,6 +4469,10 @@ class LlmAccountConnectorService {
                   featured == null && account.connectorType != 'command-code',
             ),
           );
+        }
+        if (account.authType == 'cookie' &&
+            ((response.statusCode ?? 0) < 200 || response.statusCode! >= 300)) {
+          throw const LlmAccountConnectorException();
         }
         final data = _asJsonMap(response.data);
         final innerWorkbuddy =
@@ -4665,13 +4792,14 @@ class LlmAccountConnectorService {
                   'apiProtocolOverride': apiProtocolOverride,
                 if (apiProtocolOverrideSource is String)
                   'apiProtocolOverrideSource': apiProtocolOverrideSource,
-                'extensions': {account.connectorType: modelExtensions},
+                if (account.authType != 'cookie')
+                  'extensions': {account.connectorType: modelExtensions},
               },
             ),
           );
         }
-        if (account.connectorType == 'openai-api' ||
-            account.connectorType == 'claude') {
+        if (cursorParameter != 'pageToken' &&
+            (account.authType != 'cookie' || data?['has_more'] != null)) {
           if (data?['has_more'] == true) {
             final lastId = data?['last_id'];
             if (lastId is! String || lastId.isEmpty) {
@@ -4682,6 +4810,7 @@ class LlmAccountConnectorService {
             pageToken = null;
           }
         } else {
+          usePageToken = true;
           final nextPageToken = data?['nextPageToken'];
           pageToken = nextPageToken is String && nextPageToken.isNotEmpty
               ? nextPageToken
@@ -5420,6 +5549,9 @@ class LlmAccountConnectorService {
   }
 
   Future<String?> _readSecureValue(String reference) async {
+    if (reference.startsWith(_CookieAuth.prefix)) {
+      throw const LlmAccountConnectorException();
+    }
     try {
       return await credentialStore.read(reference);
     } catch (_) {
@@ -5499,6 +5631,7 @@ class LlmAccountConnectorService {
     String? reference;
     String? credentialToDelete;
     String? oldCredential;
+    String? rotatedCredential;
     var credentialWasChanged = false;
     var credentialValueChanged = false;
     String? oldAccountJson;
@@ -5638,6 +5771,26 @@ class LlmAccountConnectorService {
       } else if (otherOwners.isNotEmpty && previousReference != reference) {
         throw const LlmAccountConnectorException();
       }
+      if (account.authType == 'cookie' || previous?['authType'] == 'cookie') {
+        final binding = account.authType == 'cookie'
+            ? _CookieAuth.referencePrefix(account)
+            : null;
+        if (binding != null &&
+            secret == null &&
+            !reference.startsWith(binding)) {
+          throw const LlmAccountConnectorException();
+        }
+        if (secret != null &&
+            (binding == null || !reference.startsWith(binding))) {
+          if (previousReference != null && otherOwners.isEmpty) {
+            credentialToDelete = previousReference;
+            rotatedCredential = await credentialStore.read(previousReference);
+          }
+          reference = binding == null
+              ? _newUniqueCredentialReference(account.id, currentRecords)
+              : '$binding${const Uuid().v4()}';
+        }
+      }
       if (_requiresSecret(account.authType) &&
           secret == null &&
           account.credentialRef == null &&
@@ -5768,6 +5921,9 @@ class LlmAccountConnectorService {
       }
       if (credentialWasChanged && reference != null) {
         await _restoreCredential(reference, oldCredential);
+        if (rotatedCredential != null && credentialToDelete != null) {
+          await _restoreCredential(credentialToDelete, rotatedCredential);
+        }
       }
       throw const LlmAccountConnectorException();
     } finally {
@@ -6164,6 +6320,7 @@ class LlmAccountConnectorService {
       jsonEncode({'version': 1, 'items': items});
 
   static bool _requiresSecret(String authType) =>
+      authType == 'cookie' ||
       authType == 'api_key' ||
       authType == 'oauth' ||
       authType == 'setup_token' ||
@@ -6173,6 +6330,7 @@ class LlmAccountConnectorService {
       authType == 'aws_credentials';
 
   static void _validateAccount(LlmAccount account) {
+    if (account.authType == 'cookie') _CookieAuth.origin(account);
     final connector = LlmConnectorRegistry.find(account.connectorType);
     if (account.id.trim().isEmpty ||
         account.displayName.trim().isEmpty ||
@@ -6283,6 +6441,10 @@ class LlmAccountConnectorService {
   }
 
   static void _validateCredential(LlmAccount account, String secret) {
+    if (account.authType == 'cookie') {
+      _CookieAuth.value(secret);
+      return;
+    }
     if (account.connectorType == 'amazon-q' && account.authType == 'oauth') {
       try {
         AmazonQConnector.parseCredentialImport(secret);
@@ -6607,7 +6769,8 @@ class LlmNativeRequestBuilder {
         account.connectorType == 'bedrock' && nativeFormat == null;
     if (nativeFormat == null &&
         account.connectorType == 'openai-compatibility' &&
-        (account.endpointConfig['providerPresetId'] == 'agentrouter' ||
+        (account.authType == 'cookie' ||
+            account.endpointConfig['providerPresetId'] == 'agentrouter' ||
             featured != null &&
                 account.endpointConfig['legacyOcrFullEndpoint'] != true)) {
       final modelProtocol = account.models
@@ -6617,7 +6780,8 @@ class LlmNativeRequestBuilder {
       final configuredProtocol = modelProtocol is String
           ? modelProtocol
           : account.endpointConfig['apiProtocol'] ??
-                featured?.defaultApiProtocol;
+              featured?.defaultApiProtocol ??
+              (account.authType == 'cookie' ? 'openai.chat_completions' : null);
       if (configuredProtocol == null ||
           configuredProtocol == 'anthropic.messages') {
         nativeFormat = 'anthropic';
@@ -7129,7 +7293,19 @@ class LlmNativeRequestBuilder {
         }
         break;
       case 'openai-compatibility':
-        if (account.authType == 'api_key') {
+        if (account.authType == 'cookie') {
+          if (uri.origin != _CookieAuth.origin(account).origin ||
+              !const {
+                'openai.chat_completions',
+                'openai.responses',
+                'responses',
+                'anthropic',
+                'anthropic.messages'
+              }.contains(nativeFormat)) {
+            throw const LlmAccountConnectorException();
+          }
+          headers['Cookie'] = secret;
+        } else if (account.authType == 'api_key') {
           _applyConfiguredApiKeyHeader(
             headers,
             config,
@@ -7634,6 +7810,7 @@ class LlmNativeRequestBuilder {
   };
 
   static String _credentialValue(LlmAccount account, String? credential) {
+    if (account.authType == 'cookie') return _CookieAuth.value(credential);
     if (account.authType == 'none') return '';
     if (credential == null || credential.trim().isEmpty) {
       throw const LlmAccountConnectorException();

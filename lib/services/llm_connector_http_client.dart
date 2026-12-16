@@ -262,7 +262,9 @@ class LlmConnectorHttpClient {
     var didRetryZedToken = false;
     while (true) {
       final requestCancelToken = _requestCancelToken(cancelToken);
-      final credential = await accountService.readCredential(storedAccount.id);
+      final credential = storedAccount.authType == 'cookie'
+          ? await accountService.readCookieCredential(storedAccount)
+          : await accountService.readCredential(storedAccount.id);
       final bedrockStreamingCapability =
           storedAccount.connectorType == 'bedrock'
               ? storedAccount.models
@@ -661,6 +663,7 @@ class LlmConnectorHttpClient {
             responseType: ResponseType.stream,
             validateStatus: (status) => status != null,
             followRedirects:
+                storedAccount.authType != 'cookie' &&
                 !(storedAccount.connectorType == 'openai-compatibility' &&
                     featuredAccountPreset(storedAccount.endpointConfig) !=
                         null) &&
@@ -682,12 +685,16 @@ class LlmConnectorHttpClient {
         markRequestSent();
         await waitForRequestSentMarker();
         final status = response.statusCode ?? 0;
+        if (storedAccount.authType == 'cookie') {
+          response.headers.removeAll('set-cookie');
+          response.headers.removeAll('cookie');
+        }
         if (status < 200 || status >= 300) {
           final failure = await _failureFromResponse(
             status,
             response.headers.map,
             response.data,
-            discardBody: stream,
+            discardBody: stream || storedAccount.authType == 'cookie',
             onErrorBodyLimitReached: () {
               requestCancelToken.cancel('Error response body limit reached');
             },
