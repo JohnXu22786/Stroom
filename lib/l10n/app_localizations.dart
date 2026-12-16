@@ -121,6 +121,30 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @llmCodingPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Coding Plan'**
+  String get llmCodingPlan;
+
+  /// No description provided for @llmApiRegion.
+  ///
+  /// In en, this message translates to:
+  /// **'API region'**
+  String get llmApiRegion;
+
+  /// No description provided for @llmDomesticRegion.
+  ///
+  /// In en, this message translates to:
+  /// **'China'**
+  String get llmDomesticRegion;
+
+  /// No description provided for @llmInternationalRegion.
+  ///
+  /// In en, this message translates to:
+  /// **'International'**
+  String get llmInternationalRegion;
+
   /// No description provided for @galleryPermissionTitle.
   ///
   /// In en, this message translates to:

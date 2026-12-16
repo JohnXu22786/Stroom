@@ -1,4 +1,8 @@
 {
+  "llmCodingPlan": "コーディングプラン",
+  "llmApiRegion": "API リージョン",
+  "llmDomesticRegion": "中国本土",
+  "llmInternationalRegion": "国際",
   "@@locale": "ja",
   "galleryPermissionTitle": "写真ライブラリへのアクセスが必要です",
   "galleryPermissionMessage": "システム設定で Stroom が写真やビデオにアクセスできるようにします。",

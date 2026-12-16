@@ -10,6 +10,18 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get llmCodingPlan => 'Forfait de programmation';
+
+  @override
+  String get llmApiRegion => 'Région de l’API';
+
+  @override
+  String get llmDomesticRegion => 'Chine';
+
+  @override
+  String get llmInternationalRegion => 'International';
+
+  @override
   String get galleryPermissionTitle => 'Accès à la photothèque requis';
 
   @override

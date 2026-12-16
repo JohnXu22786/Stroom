@@ -10,6 +10,18 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get llmCodingPlan => 'コーディングプラン';
+
+  @override
+  String get llmApiRegion => 'API リージョン';
+
+  @override
+  String get llmDomesticRegion => '中国本土';
+
+  @override
+  String get llmInternationalRegion => '国際';
+
+  @override
   String get galleryPermissionTitle => '写真ライブラリへのアクセスが必要です';
 
   @override

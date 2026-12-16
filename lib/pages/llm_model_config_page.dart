@@ -5,6 +5,7 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
 
 import '../providers/provider_config.dart';
+import '../services/llm_provider_preset_catalog.dart';
 import '../widgets/code_editor_field.dart';
 import '../widgets/drag_sort_area.dart';
 import 'llm_model_config_shared.dart';
@@ -132,6 +133,42 @@ class _LlmModelConfigPageState extends State<LlmModelConfigPage> {
 
   // 端点类型覆盖（默认关 = 继承供应商的端点类型）
   bool _overrideEndpointType = false;
+  Set<String> get _protocolOptions {
+    final provider = widget.provider;
+    final fields = provider?.legacyFields ?? const <String, dynamic>{};
+    final config = {
+      'baseUrl': provider?.host,
+      ...fields,
+      if (fields['endpointConfig'] case final Map<String, dynamic> endpoint)
+        ...endpoint,
+    };
+    final connector = fields['connectorType'];
+    if (connector is String && connector.isNotEmpty) {
+      if (connector == 'openai-compatibility') {
+        final id = config['providerPresetId'];
+        final preset = llmAccountShortcutPresets[id] ??
+            findLlmOpenAiProviderPreset(id is String ? id : null);
+        if (preset != null) {
+          return preset.protocolRoutes.isEmpty
+              ? {preset.defaultApiProtocol}
+              : preset.protocolRoutes.keys.toSet();
+        }
+      }
+      return cloudApiProtocolsForModel(
+        connectorType: connector,
+        authType: fields['authType'] as String? ?? 'api_key',
+        endpointConfig: config,
+        modelId: _modelIdController.text.trim(),
+      );
+    }
+    return supportedApiProtocolsForSupplier(provider?.apiProtocol ??
+        apiProtocolFromLegacyEndpointType(provider?.endpointType));
+  }
+
+  String get _selectedProtocol => _protocolOptions.contains(_apiProtocol)
+      ? _apiProtocol
+      : _protocolOptions.firstOrNull ?? _apiProtocol;
+
   String _apiProtocol = 'openai.chat_completions';
 
   bool _isSaving = false;
@@ -489,6 +526,9 @@ class _LlmModelConfigPageState extends State<LlmModelConfigPage> {
     final m = widget.model;
     _nameController = TextEditingController(text: m?.name ?? '');
     _modelIdController = TextEditingController(text: m?.modelId ?? '');
+    if (widget.provider?.legacyFields['connectorType'] == 'bedrock') {
+      _modelIdController.addListener(() => setState(() {}));
+    }
     final context = (m?.typeConfig['context'] as num?)?.toInt() ??
         (m?.typeConfig['maxTokens'] as num?)?.toInt();
     _contextController = TextEditingController(

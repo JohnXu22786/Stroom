@@ -10,6 +10,18 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get llmCodingPlan => '编程套餐';
+
+  @override
+  String get llmApiRegion => 'API 地区';
+
+  @override
+  String get llmDomesticRegion => '中国大陆';
+
+  @override
+  String get llmInternationalRegion => '国际';
+
+  @override
   String get galleryPermissionTitle => '需要访问相册';
 
   @override

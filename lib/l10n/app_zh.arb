@@ -1,4 +1,8 @@
 {
+  "llmCodingPlan": "编程套餐",
+  "llmApiRegion": "API 地区",
+  "llmDomesticRegion": "中国大陆",
+  "llmInternationalRegion": "国际",
   "@@locale": "zh",
   "galleryPermissionTitle": "需要访问相册",
   "galleryPermissionMessage": "请在系统设置中允许 Stroom 访问照片和视频。",

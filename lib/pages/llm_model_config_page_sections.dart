@@ -194,7 +194,8 @@ extension _BuildSectionsExt on _LlmModelConfigPageState {
                   child: DropdownButtonFormField<String>(
                     dropdownColor: StroomMenuStyle.surface(context),
                     borderRadius: StroomMenuStyle.borderRadius,
-                    initialValue: _apiProtocol,
+                    isExpanded: true,
+                    initialValue: _selectedProtocol,
                     decoration: InputDecoration(
                       label: ConstrainedText(
                         AppLocalizations.of(context)!.providerEndpointTypeLabel,
@@ -204,19 +205,13 @@ extension _BuildSectionsExt on _LlmModelConfigPageState {
                       border: OutlineInputBorder(),
                       prefixIcon: Icon(Icons.hub_outlined, color: Colors.blue),
                     ),
-                    items: supportedApiProtocolsForSupplier(
-                      widget.provider?.apiProtocol ??
-                          apiProtocolFromLegacyEndpointType(
-                            widget.provider?.endpointType,
-                          ),
-                      connectorType: widget
-                          .provider?.legacyFields['connectorType'] as String?,
-                    )
+                    items: _protocolOptions
                         .map(
                           (protocol) => DropdownMenuItem(
                             value: protocol,
-                            child: Text(
+                            child: ConstrainedText(
                               apiProtocolLabels[protocol] ?? protocol,
+                              maxLines: 1,
                             ),
                           ),
                         )

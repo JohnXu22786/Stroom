@@ -1,4 +1,8 @@
 {
+  "llmCodingPlan": "خطة البرمجة",
+  "llmApiRegion": "منطقة API",
+  "llmDomesticRegion": "الصين",
+  "llmInternationalRegion": "دولي",
   "@@locale": "ar",
   "galleryPermissionTitle": "يلزم السماح بالوصول إلى مكتبة الصور",
   "galleryPermissionMessage": "اسمح لتطبيق Stroom بالوصول إلى الصور ومقاطع الفيديو من إعدادات النظام.",

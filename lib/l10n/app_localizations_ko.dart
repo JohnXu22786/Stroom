@@ -10,6 +10,18 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get llmCodingPlan => '코딩 플랜';
+
+  @override
+  String get llmApiRegion => 'API 지역';
+
+  @override
+  String get llmDomesticRegion => '중국 본토';
+
+  @override
+  String get llmInternationalRegion => '국제';
+
+  @override
   String get galleryPermissionTitle => '사진 라이브러리 접근 권한 필요';
 
   @override

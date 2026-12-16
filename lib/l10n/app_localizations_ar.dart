@@ -10,6 +10,18 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get llmCodingPlan => 'خطة البرمجة';
+
+  @override
+  String get llmApiRegion => 'منطقة API';
+
+  @override
+  String get llmDomesticRegion => 'الصين';
+
+  @override
+  String get llmInternationalRegion => 'دولي';
+
+  @override
   String get galleryPermissionTitle => 'يلزم السماح بالوصول إلى مكتبة الصور';
 
   @override
