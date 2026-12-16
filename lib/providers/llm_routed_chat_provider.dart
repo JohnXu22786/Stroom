@@ -11,6 +11,7 @@ import '../ai_gateway/ai_gateway.dart';
 import '../services/attachment_storage.dart';
 import 'anthropic_chat_provider.dart';
 import '../services/api_protocol_config.dart';
+import '../services/llm_provider_preset_catalog.dart';
 import 'chat_api_provider.dart';
 import '../services/conversation_media_storage.dart';
 import '../services/reasoning_replay_cache.dart';
@@ -431,7 +432,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
             body: body,
             conversationId: conversationId,
             stream: protocolId == kClovaStudioProtocolId,
-            nativeFormat: _nativeFormatFor(protocolId),
+            nativeFormat: _nativeFormatFor(protocolId, candidate.account),
             cancelToken: cancelToken,
             onRequestSent: progress.markRequestSent,
           );
@@ -659,7 +660,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                 body: body,
                 conversationId: conversationId,
                 stream: true,
-                nativeFormat: _nativeFormatFor(protocolId),
+                nativeFormat: _nativeFormatFor(protocolId, candidate.account),
                 cancelToken: requestCancelToken,
                 onRequestSent: progress.markRequestSent,
               );
@@ -1036,7 +1037,12 @@ class LlmRoutedChatProvider extends BaseChatProvider {
     );
   }
 
-  String? _nativeFormatFor(String protocolId) => switch (protocolId) {
+  String? _nativeFormatFor(String protocolId, AiGatewayAccount account) =>
+      switch (protocolId) {
+        'openai.chat_completions'
+            when account.connectorType == 'openai-compatibility' &&
+                featuredAccountPreset(account.endpointConfig) != null =>
+          'openai.chat_completions',
         'clova.studio.chat' => 'clova',
         'oneminai.chat' => 'oneminai.chat',
         'openai.responses' => 'responses',

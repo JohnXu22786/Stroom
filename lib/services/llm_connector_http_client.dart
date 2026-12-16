@@ -10,6 +10,7 @@ import 'aws_bedrock_event_stream.dart';
 import 'aws_credential_chain.dart';
 import 'aws_sigv4.dart';
 import 'llm_connector_service.dart';
+import 'llm_provider_preset_catalog.dart';
 import 'agentrouter_claude_version_resolver.dart';
 import 'ai_horde_connector.dart';
 import 'llm_oauth_flow.dart';
@@ -657,7 +658,11 @@ class LlmConnectorHttpClient {
             // oversized error body can be cancelled before Dio buffers it.
             responseType: ResponseType.stream,
             validateStatus: (status) => status != null,
-            followRedirects: storedAccount.connectorType != 'command-code' &&
+            followRedirects:
+                !(storedAccount.connectorType == 'openai-compatibility' &&
+                    featuredAccountPreset(storedAccount.endpointConfig) !=
+                        null) &&
+                storedAccount.connectorType != 'command-code' &&
                 storedAccount.connectorType != 'aihorde' &&
                 storedAccount.connectorType != 'amazon-q',
             connectTimeout: connectTimeout,

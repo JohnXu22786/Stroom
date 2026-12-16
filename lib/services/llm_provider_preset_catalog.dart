@@ -48,7 +48,10 @@ class LlmProviderPreset {
   final String authorizationScheme;
   final String defaultApiProtocol;
   final Map<String, String> headers;
-  final Map<String, LlmProviderPresetProtocolRoute> protocolRoutes;
+  final Map<String, LlmProviderPresetProtocolRoute> _protocolRoutes;
+
+  Map<String, LlmProviderPresetProtocolRoute> get protocolRoutes =>
+      _featuredRoutes[id] ?? _protocolRoutes;
   final List<LlmProviderPresetModel> fallbackModels;
 
   const LlmProviderPreset({
@@ -62,21 +65,36 @@ class LlmProviderPreset {
     this.authorizationScheme = 'Bearer',
     this.defaultApiProtocol = 'openai.chat_completions',
     this.headers = const {},
-    this.protocolRoutes = const {},
+    this._protocolRoutes = const {},
     this.fallbackModels = const [],
   });
+
+  bool matchesProtocolEndpoint(String url) {
+    final normalized = url.replaceFirst(RegExp(r'/+$'), '');
+    return normalized == baseUrl.replaceFirst(RegExp(r'/chat/completions$'), '') ||
+        protocolRoutes.values.any((route) => route.endpoint == normalized);
+  }
 
   /// Applies only preset-owned settings, retaining unrelated account settings.
   Map<String, dynamic> applyToEndpointConfig(Map<String, dynamic> existing) {
     final configuredProtocol = existing['apiProtocol'];
+    final existingBase = existing['baseUrl'];
+    final keepEndpoint =
+        existing['providerPresetId'] == id &&
+        _featuredRoutes.containsKey(id) &&
+        existingBase is String &&
+        existingBase.trim().isNotEmpty;
     final endpointConfig = {
       ...existing,
       'providerPresetId': id,
-      'baseUrl': baseUrl,
+      'baseUrl': keepEndpoint ? existingBase : baseUrl,
       'apiProtocol': protocolRoutes.containsKey(configuredProtocol)
           ? configuredProtocol
           : defaultApiProtocol,
     };
+    // Saving an existing account must not change the credential destination
+    // or overwrite user-defined authentication and discovery settings.
+    if (keepEndpoint) return endpointConfig;
     _removePreviousPresetHeaders(endpointConfig, existing);
     endpointConfig['apiKeyHeader'] = authorizationHeader;
     endpointConfig['apiKeyScheme'] = authorizationScheme;
@@ -157,6 +175,73 @@ class LlmProviderPreset {
     }
     endpointConfig['headers'] = merged;
   }
+}
+
+// Custom shortcuts stay separate from the pinned provider registry.
+const llmAccountShortcutPresets = <String, LlmProviderPreset>{
+  'openrouter': LlmProviderPreset(
+    id: 'openrouter',
+    displayName: 'OpenRouter',
+    baseUrl: 'https://openrouter.ai/api/v1/chat/completions',
+  ),
+  'lmstudio': LlmProviderPreset(
+    id: 'lmstudio',
+    displayName: 'LM Studio',
+    baseUrl: 'http://localhost:1234/v1/chat/completions',
+  ),
+};
+
+final _featuredRoutes = {
+  for (final id in [
+    'fireworks',
+    'huggingface',
+    'together',
+    'openrouter',
+    'lmstudio',
+  ])
+    id: _standardRoutes(id),
+  for (final id in ['doubao', 'volcengine'])
+    id: _standardRoutes(
+      id,
+      messagesUrl:
+          'https://ark.cn-beijing.volces.com/api/compatible/v1/messages',
+    ),
+  'groq': _standardRoutes('groq', messages: false),
+  'siliconflow': _standardRoutes('siliconflow', responses: false),
+  'mistral': _standardRoutes(
+    'mistral',
+    messages: false,
+    responsesUrl: 'https://api.mistral.ai/v1/responses',
+  ),
+};
+
+Map<String, LlmProviderPresetProtocolRoute> _standardRoutes(
+  String id, {
+  bool messages = true,
+  bool responses = true,
+  String? messagesUrl,
+  String? responsesUrl,
+}) {
+  final preset =
+      llmAccountShortcutPresets[id] ?? findLlmOpenAiProviderPreset(id)!;
+  final root = preset.baseUrl.replaceFirst(RegExp(r'/chat/completions$'), '');
+  LlmProviderPresetProtocolRoute route(String endpoint) =>
+      LlmProviderPresetProtocolRoute(
+        endpoint: endpoint,
+        authorizationHeader: preset.authorizationHeader,
+        authorizationScheme: preset.authorizationScheme,
+      );
+  return Map.unmodifiable({
+    'openai.chat_completions': route(preset.baseUrl),
+    if (responses) 'openai.responses': route(responsesUrl ?? '$root/responses'),
+    if (messages) 'anthropic.messages': route(messagesUrl ?? '$root/messages'),
+  });
+}
+
+LlmProviderPreset? featuredAccountPreset(Map<String, dynamic> config) {
+  final id = config['providerPresetId'];
+  if (id is! String || !_featuredRoutes.containsKey(id)) return null;
+  return llmAccountShortcutPresets[id] ?? findLlmOpenAiProviderPreset(id);
 }
 
 const llmOpenAiProviderPresets = <LlmProviderPreset>[
@@ -1587,7 +1672,8 @@ const llmOpenAiProviderPresets = <LlmProviderPreset>[
   LlmProviderPreset(
     id: 'mistral',
     displayName: 'Mistral',
-    baseUrl: 'https://api.mistral.ai/v1/chat/completions',
+    modelsUrl: 'https://api.mistral.ai/v1/models',
+    baseUrl: 'https://api.mistral.ai/openai/v1/chat/completions',
     fallbackModels: [
       LlmProviderPresetModel(
         'mistral-large-latest',
@@ -1981,7 +2067,7 @@ const llmOpenAiProviderPresets = <LlmProviderPreset>[
   LlmProviderPreset(
     id: 'together',
     displayName: 'Together AI',
-    baseUrl: 'https://api.together.xyz/v1/chat/completions',
+    baseUrl: 'https://api.together.ai/v1/chat/completions',
     fallbackModels: [
       LlmProviderPresetModel(
         'meta-llama/Llama-3.3-70B-Instruct-Turbo-Free',
