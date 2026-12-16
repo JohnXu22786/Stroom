@@ -13977,6 +13977,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get llmAccountGoogleClientSecret => 'Google OAuth client secret';
 
   @override
+  String get llmAccountGitHubEnterpriseClientId =>
+      'GitHub Enterprise OAuth client ID (optional)';
+
+  @override
   String get llmAccountGitLabClientId => 'GitLab Duo OAuth client ID';
 
   @override

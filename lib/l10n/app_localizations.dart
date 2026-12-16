@@ -23664,6 +23664,12 @@ abstract class AppLocalizations {
   /// **'Google OAuth client secret'**
   String get llmAccountGoogleClientSecret;
 
+  /// No description provided for @llmAccountGitHubEnterpriseClientId.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub Enterprise OAuth client ID (optional)'**
+  String get llmAccountGitHubEnterpriseClientId;
+
   /// No description provided for @llmAccountGitLabClientId.
   ///
   /// In en, this message translates to:

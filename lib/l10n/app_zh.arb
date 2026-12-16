@@ -8942,6 +8942,7 @@
   "@llmAccountGuideOpenLinkFailed": {"description": "打开官方服务商控制台失败提示。"},
   "llmAccountGoogleClientId": "Google OAuth 桌面客户端 ID",
   "llmAccountGoogleClientSecret": "Google OAuth 客户端密钥",
+  "llmAccountGitHubEnterpriseClientId": "GitHub Enterprise OAuth 客户端 ID（可选）",
   "llmAccountGitLabClientId": "GitLab Duo OAuth 客户端 ID",
   "llmAccountGitLabClientSecret": "GitLab Duo OAuth 客户端密钥",
   "llmAccountGuideCookie": "仅用于直接接受 Cookie 的可信 API。手动粘贴 Cookie 值（例如 sid=abc）。Stroom 不会打开网页或自动续期。",

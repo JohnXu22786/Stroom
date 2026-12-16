@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/l10n/app_localizations_en.dart';
 import 'package:stroom/models/llm_account.dart';
@@ -136,6 +137,91 @@ void main() {
     await tester.pumpAndSettle();
     await expandDetails(tester);
   }
+
+  Future<_ConsoleLauncher> openEditor(WidgetTester tester) async {
+    final original = UrlLauncherPlatform.instance;
+    addTearDown(() => UrlLauncherPlatform.instance = original);
+    final launcher = _ConsoleLauncher();
+    UrlLauncherPlatform.instance = launcher;
+    SharedPreferences.setMockInitialValues({});
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(platform: TargetPlatform.android),
+      locale: const Locale('en'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      home: LlmAccountManagementPage(gateway: _testGateway(service)),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add account'));
+    await tester.pumpAndSettle();
+    return launcher;
+  }
+
+  final console = find.text('Open official key console');
+  Future<void> tapConsole(WidgetTester tester) async {
+    await tester.ensureVisible(console);
+    await tester.tap(console);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('key console respects cancellation and retries failed tabs',
+      (tester) async {
+    final launcher = (await openEditor(tester))..supported = true;
+    await selectPreset(tester, 'openrouter');
+    await tapConsole(tester);
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+    expect(launcher.calls, isEmpty);
+    await tapConsole(tester);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    const keys = 'https://openrouter.ai/settings/keys';
+    expect(launcher.calls, [
+      (keys, PreferredLaunchMode.inAppBrowserView),
+      (keys, PreferredLaunchMode.externalApplication),
+    ]);
+  });
+
+  testWidgets('key console follows region without tab support', (tester) async {
+    final launcher = await openEditor(tester);
+    await openRoutes(tester, 'glm-cn');
+    await tapConsole(tester);
+    final region = find.byKey(const ValueKey('llm_account_region'));
+    await tester.ensureVisible(region);
+    await tester.tap(region);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('api.z.ai').last);
+    await tester.pumpAndSettle();
+    await tapConsole(tester);
+    expect(launcher.calls.map((call) => call.$1), [
+      'https://bigmodel.cn/usercenter/proj-mgmt/apikeys',
+      'https://z.ai/manage-apikey/apikey-list',
+    ]);
+  });
+
+  testWidgets('key console disappears for a custom preset address',
+      (tester) async {
+    await openEditor(tester);
+    await selectPreset(tester, 'groq');
+    expect(console, findsOneWidget);
+    final endpoint = find.byWidgetPredicate((w) =>
+        w is TextField && (w.controller?.text.startsWith('https://api.groq.com') ?? false));
+    await tester.enterText(endpoint, 'https://api.groq.com.example/v1');
+    await tester.pumpAndSettle();
+    expect(console, findsNothing);
+  });
+
+  testWidgets('key console editor identifies Enterprise OAuth client ID',
+      (tester) async {
+    await openEditor(tester);
+    await selectConnector(tester, 'ghe-copilot');
+    expect(tester.widgetList<TextField>(find.byType(TextField)).map(fieldLabel),
+        contains('GitHub Enterprise OAuth client ID (optional)'));
+  });
 
   final cookieField = find.byWidgetPredicate(
     (w) => w is TextField && w.obscureText && fieldLabel(w) == 'Cookie',
@@ -11353,5 +11439,22 @@ class _MemoryCredentialStore implements LlmCredentialStore {
   Future<void> write(String reference, String value) async {
     if (pendingWrite != null) await pendingWrite!.future;
     values[reference] = value;
+  }
+}
+
+class _ConsoleLauncher extends UrlLauncherPlatform {
+  final calls = <(String, PreferredLaunchMode)>[];
+  bool supported = false;
+
+  @override
+  Null get linkDelegate => null;
+
+  @override
+  Future<bool> supportsMode(PreferredLaunchMode mode) async => supported;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    calls.add((url, options.mode));
+    return options.mode == PreferredLaunchMode.externalApplication;
   }
 }
