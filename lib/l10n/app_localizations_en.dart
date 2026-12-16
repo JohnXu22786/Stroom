@@ -10,6 +10,23 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get llmClaudeCliGuide =>
+      'Install the official native Claude Code desktop CLI. Run claude auth login to sign in or reconnect. Text only. Uses the current local account. Run claude auth logout to sign out.';
+
+  @override
+  String get llmClaudeCliChecking => 'Checking Claude Code sign-in…';
+
+  @override
+  String get llmClaudeCliCheck => 'Check Claude Code sign-in';
+
+  @override
+  String get llmClaudeCliReady => 'Claude Code is signed in.';
+
+  @override
+  String get llmClaudeCliError =>
+      'Check the native installation and run claude auth login.';
+
+  @override
   String get llmCodingPlan => 'Coding Plan';
 
   @override
@@ -14432,6 +14449,23 @@ class AppLocalizationsEn extends AppLocalizations {
 /// The translations for English, as used in the United States (`en_US`).
 class AppLocalizationsEnUs extends AppLocalizationsEn {
   AppLocalizationsEnUs() : super('en_US');
+
+  @override
+  String get llmClaudeCliGuide =>
+      'Install the official native Claude Code desktop CLI. Run claude auth login to sign in or reconnect. Text only. Uses the current local account. Run claude auth logout to sign out.';
+
+  @override
+  String get llmClaudeCliChecking => 'Checking Claude Code sign-in…';
+
+  @override
+  String get llmClaudeCliCheck => 'Check Claude Code sign-in';
+
+  @override
+  String get llmClaudeCliReady => 'Claude Code is signed in.';
+
+  @override
+  String get llmClaudeCliError =>
+      'Check the native installation and run claude auth login.';
 
   @override
   String get galleryPermissionTitle => 'Photo library access required';

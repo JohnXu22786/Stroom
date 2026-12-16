@@ -121,6 +121,36 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @llmClaudeCliGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Install the official native Claude Code desktop CLI. Run claude auth login to sign in or reconnect. Text only. Uses the current local account. Run claude auth logout to sign out.'**
+  String get llmClaudeCliGuide;
+
+  /// No description provided for @llmClaudeCliChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking Claude Code sign-in…'**
+  String get llmClaudeCliChecking;
+
+  /// No description provided for @llmClaudeCliCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check Claude Code sign-in'**
+  String get llmClaudeCliCheck;
+
+  /// No description provided for @llmClaudeCliReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Claude Code is signed in.'**
+  String get llmClaudeCliReady;
+
+  /// No description provided for @llmClaudeCliError.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the native installation and run claude auth login.'**
+  String get llmClaudeCliError;
+
   /// No description provided for @llmCodingPlan.
   ///
   /// In en, this message translates to:

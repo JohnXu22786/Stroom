@@ -28,6 +28,7 @@ import '../widgets/stroom_menu_style.dart';
 import '../services/devin_cli_acp.dart';
 import '../services/api_protocol_config.dart';
 import '../services/auggie_cli_service.dart';
+import '../services/claude_cli_service.dart';
 import '../services/zcode_cli_service.dart';
 import '../services/llm_oauth_flow.dart';
 import '../services/openrouter_auth.dart';
@@ -46,6 +47,7 @@ double _boundedDialogHeight(BuildContext context) =>
     MediaQuery.sizeOf(context).height * 0.7;
 
 const _localCliConnectorIds = {
+  'claude-cli',
   'codex-app-server',
   'zcode-cli',
   'devin-cli-agentic',
@@ -74,6 +76,7 @@ bool _localCliRouteUnavailable(
     !localCliRouteAvailable(isWeb: isWeb, platform: platform);
 
 String? _localCliAlternative(String connectorId) => switch (connectorId) {
+  'claude-cli' => 'claude|api_key',
   'codex-app-server' => 'codex|oauth',
   'zcode-cli' => 'qwen-cloud-token-plan',
   'devin-cli-agentic' => 'devin|oauth',
@@ -4868,6 +4871,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   String _commandCodeModelProtocol = '';
   late AiGatewayAccountStatus _status;
   var _draftChanged = false;
+  bool? _claudeSignedIn;
+  bool _checkingClaude = false;
   var _credentialInputGeneration = 0;
   String? _validatedTraeCallbackCredential;
   var _reconnectCli = false;
@@ -5115,6 +5120,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       _discoveredModels = account?.models.isNotEmpty == true
           ? List<AiGatewayUpstreamModel>.of(account!.models)
           : _pinnedCodexAppServerModels(account?.id ?? 'new');
+      _endpoint.clear();
+    }
+    if (_connectorType == 'claude-cli') {
+      _authType = 'none';
+      _apiProtocol = 'openai.chat_completions';
+      _models.text = claudeCliModels.join('\n');
       _endpoint.clear();
     }
     if (_connectorType == 'zcode-cli') {
@@ -6063,6 +6074,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         _discoveredModels = _pinnedCodexAppServerModels(
           widget.account?.id ?? 'new',
         );
+      } else if (connectorId == 'claude-cli') {
+        _authType = 'none';
+        _endpoint.clear();
+        _apiProtocol = 'openai.chat_completions';
+        _models.text = claudeCliModels.join('\n');
+        _discoveredModels = [];
       } else if (connectorId == 'zcode-cli') {
         _authType = 'none';
         _endpoint.clear();
@@ -6272,6 +6289,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       'codex-app-server' =>
         l10n?.llmAccountUiUseThe ??
             'Use the native Codex CLI. Run codex login in the terminal first.',
+      'claude-cli' => l10n?.llmClaudeCliGuide ??
+          '运行 claude auth login 登录或重新授权，运行 claude auth logout 退出。',
       'zcode-cli' => l10n?.llmAccountUiUseTheNative ?? 'Use the native ZCode app-server; sign in in the official app first.',
       'auggie' =>
         l10n?.llmAccountUiLocalCliAuggiePreparation ??
@@ -6302,6 +6321,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final modelsReadOnly =
         const {
           'cloudflare-ai',
+          'claude-cli',
           'codex-app-server',
           'devin-cli-agentic',
           'kimi-coding',
@@ -6721,6 +6741,14 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                                 'Test the local Auggie CLI',
                           ),
                         )
+                      : _connectorType == 'claude-cli'
+                      ? OutlinedButton.icon(
+                          onPressed: widget.account != null && !_draftChanged && !_checkingClaude
+                              ? _testClaudeCli
+                              : null,
+                          icon: const Icon(Icons.terminal),
+                          label: Text(l10n?.llmClaudeCliCheck ?? '检查 Claude Code 登录状态'),
+                        )
                       : _connectorType == 'codex-app-server'
                       ? OutlinedButton.icon(
                           key: const ValueKey('llm_local_cli_check_codex'),
@@ -6736,6 +6764,15 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         )
                       : null,
                 ),
+                if (_connectorType == 'claude-cli' && !_draftChanged && (_checkingClaude || _claudeSignedIn != null))
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(_checkingClaude
+                        ? l10n?.llmClaudeCliChecking ?? '正在检查 Claude Code 登录状态…'
+                        : _claudeSignedIn!
+                        ? l10n?.llmClaudeCliReady ?? 'Claude Code 已登录。'
+                        : l10n?.llmClaudeCliError ?? '请运行 claude auth login。'),
+                  ),
                 ],
               ],
               if (_connectorType == 'devin-cli-agentic') ...[
@@ -7003,6 +7040,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                           .contains(_connectorType)) &&
                   _connectorType != 'cloudflare-ai' &&
                   _connectorType != 'codex-app-server' &&
+                  _connectorType != 'claude-cli' &&
                   _connectorType != 'zcode-cli')
                 TextField(
                   controller: _endpoint,
@@ -7814,6 +7852,27 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     }
   }
 
+  Future<void> _testClaudeCli() async {
+    final account = widget.account;
+    if (account == null || _draftChanged || _checkingClaude) return;
+    setState(() {
+      _checkingClaude = true;
+      _claudeSignedIn = null;
+    });
+    var signedIn = false;
+    try {
+      await widget.modelDiscovery.testConnection(account);
+      signedIn = true;
+    } catch (_) {
+      // Show local recovery instructions without exposing CLI output.
+    }
+    if (!mounted) return;
+    setState(() {
+      _checkingClaude = false;
+      _claudeSignedIn = signedIn;
+    });
+  }
+
   Future<void> _testCodexAppServer() async {
     final account = widget.account;
     if (account == null || _draftChanged) return;
@@ -8198,6 +8257,20 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     for (var index = 0; index < modelLines.length; index++) {
       final parts = modelLines[index];
       final upstreamId = parts.first;
+      if (_connectorType == 'claude-cli') {
+        parsedModels.add(AiGatewayUpstreamModel(
+          id: existingByLine[index]?.id ?? const Uuid().v4(),
+          upstreamModelId: upstreamId,
+          displayName: upstreamId,
+          capabilities: const {
+            'chat': true,
+            'streaming': true,
+            'textOnly': true,
+            'supportedApiProtocols': ['openai.chat_completions'],
+          },
+        ));
+        continue;
+      }
       var existing = existingByLine[index];
       final generatedPresetFallbackLine = _generatedPresetFallbackLines
           .contains(parts.join(','));
@@ -8492,7 +8565,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         ..remove('host')
         ..remove('apiBase')
         ..remove('apiProtocol');
-    } else if (_connectorType == 'zcode-cli') {
+    } else if (_connectorType == 'zcode-cli' || _connectorType == 'claude-cli') {
       endpointConfig.clear();
     } else if (widget.account?.connectorType == 'azure-ai' ||
         widget.account?.connectorType == 'azure-openai') {
@@ -9911,7 +9984,7 @@ const _compatibleDefaults = {
 };
 
 String? _featuredBrand(String id) => switch (id) {
-  'claude' => 'Anthropic',
+  'claude' || 'claude-cli' => 'Anthropic',
   'bedrock' => 'AWS Bedrock',
   'azure-ai' || 'azure-openai' => 'Azure',
   'deepseek' => 'DeepSeek',
@@ -10340,6 +10413,7 @@ class _ConnectorChoiceCard extends StatelessWidget {
     final alternativeLabel = switch (provider.id) {
       'codex-app-server' =>
         l10n?.llmChatGptSubscription ?? 'ChatGPT subscription',
+      'claude-cli' => 'Anthropic API Key',
       'zcode-cli' => 'Qwen Cloud Token Plan',
       'devin-cli-agentic' => 'Devin',
       'auggie' =>
@@ -10612,7 +10686,7 @@ class _ConnectorBrandIcon extends StatelessWidget {
       'codex-app-server' ||
       'openai-api' ||
       'openai-compatibility' => 'assets/images/providers/openai.svg',
-      'claude' => 'assets/images/providers/anthropic.svg',
+      'claude' || 'claude-cli' => 'assets/images/providers/anthropic.svg',
       'deepseek' => 'assets/images/providers/deepseek.svg',
       'kimi' ||
       'kimi-coding' ||
@@ -10696,7 +10770,7 @@ class _ConnectorBrandIcon extends StatelessWidget {
         theme.brightness == Brightness.dark && mark.endsWith('/anthropic.svg');
     final asset = darkVariant ? mark.replaceFirst('.svg', '_white.svg') : mark;
     final markWidth = size * 0.72;
-    final markHeight = providerId == 'claude' ? markWidth * 64 / 92 : markWidth;
+    final markHeight = providerId == 'claude' || providerId == 'claude-cli' ? markWidth * 64 / 92 : markWidth;
     return Container(
       key: ValueKey('llm_connector_brand_icon_$providerId'),
       width: size,
@@ -10726,6 +10800,7 @@ String _connectorVendor(String id, String displayName) {
     'codex-app-server': 'OpenAI',
     'openai-api': 'OpenAI',
     'openai-compatibility': 'OpenAI',
+    'claude-cli': 'Anthropic',
     'claude': 'Anthropic',
     'antigravity': 'Google',
     'gemini': 'Google',
