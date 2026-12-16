@@ -1898,10 +1898,15 @@ class LlmAccountConnectorService {
         id: '${account.id}:azure-deployment:${Uri.encodeComponent(deploymentId)}',
         upstreamModelId: deploymentId,
         displayName: deploymentId,
-        capabilities: const {
+        capabilities: {
           'chat': true,
           'streaming': true,
-          'supportedApiProtocols': ['openai.chat_completions'],
+          'supportedApiProtocols': cloudApiProtocolsForModel(
+            connectorType: account.connectorType,
+            authType: account.authType,
+            endpointConfig: account.endpointConfig,
+            modelId: deploymentId,
+          ).toList(),
         },
         config: const {'catalogSource': 'configured-azure-deployment'},
       );
@@ -5029,6 +5034,12 @@ class LlmAccountConnectorService {
                   ? item['modelName'] as String
                   : modelId.trim(),
               capabilities: {
+                'supportedApiProtocols': cloudApiProtocolsForModel(
+                  connectorType: account.connectorType,
+                  authType: account.authType,
+                  endpointConfig: account.endpointConfig,
+                  modelId: modelId.trim(),
+                ).toList(),
                 'inputModalities': input.whereType<String>().toList(),
                 'outputModalities': output.whereType<String>().toList(),
                 'streaming': item['responseStreamingSupported'] == true,
@@ -5085,6 +5096,12 @@ class LlmAccountConnectorService {
                   'streaming': backingModels.every(
                     (model) => model.capabilities['streaming'] == true,
                   ),
+                  'supportedApiProtocols': cloudApiProtocolsForModel(
+                    connectorType: account.connectorType,
+                    authType: account.authType,
+                    endpointConfig: account.endpointConfig,
+                    modelId: profileId.trim(),
+                  ).toList(),
                   'source': 'bedrock_inference_profile',
                 },
                 config: const {'catalogSource': 'bedrock_inference_profiles'},
@@ -5512,6 +5529,28 @@ class LlmAccountConnectorService {
         throw const LlmAccountConnectorException();
       }
       _validateAccount(account);
+      for (final model in account.models) {
+        final protocol = model.config['apiProtocolOverride'] ??
+            account.endpointConfig['apiProtocol'];
+        // Validate newly available choices without invalidating legacy
+        // declarations for other protocols during account updates.
+        final restricted = switch (account.connectorType) {
+          'bedrock' || 'azure-ai' || 'azure-openai' =>
+            protocol == 'anthropic.messages' || protocol == 'openai.responses',
+          'claude' || 'gemini' || 'aistudio' =>
+            protocol == 'openai.chat_completions',
+          _ => false,
+        };
+        if (restricted &&
+            !cloudApiProtocolsForModel(
+              connectorType: account.connectorType,
+              authType: account.authType,
+              endpointConfig: account.endpointConfig,
+              modelId: model.upstreamModelId,
+            ).contains(protocol)) {
+          throw const LlmAccountConnectorException();
+        }
+      }
       if (secret != null) _validateCredential(account, secret);
       final currentRecords = await _readAccounts();
       oldAccountJson = await preferences.getString(
@@ -6564,6 +6603,8 @@ class LlmNativeRequestBuilder {
     final featured = account.connectorType == 'openai-compatibility'
         ? featuredAccountPreset(account.endpointConfig)
         : null;
+    final useConverse =
+        account.connectorType == 'bedrock' && nativeFormat == null;
     if (nativeFormat == null &&
         account.connectorType == 'openai-compatibility' &&
         (account.endpointConfig['providerPresetId'] == 'agentrouter' ||
@@ -6867,7 +6908,8 @@ class LlmNativeRequestBuilder {
           throw const LlmAccountConnectorException();
         }
         headers.removeWhere((name, _) => name.toLowerCase() == 'authorization');
-        headers['api-key'] = secret.trim();
+        headers[nativeFormat == 'anthropic' ? 'x-api-key' : 'api-key'] = secret
+            .trim();
         break;
       case 'gitlab-duo':
         headers['Authorization'] = 'Bearer $secret';
@@ -6911,6 +6953,13 @@ class LlmNativeRequestBuilder {
         headers['X-KILOCODE-EDITORNAME'] = 'Stroom';
         break;
       case 'claude':
+        if (nativeFormat == 'openai.chat_completions') {
+          if (account.authType != 'api_key') {
+            throw const LlmAccountConnectorException();
+          }
+          headers['Authorization'] = 'Bearer $secret';
+          break;
+        }
         if (account.authType == 'api_key') {
           headers['x-api-key'] = secret;
         } else {
@@ -6950,6 +6999,13 @@ class LlmNativeRequestBuilder {
         if (secret.isNotEmpty) headers['Authorization'] = 'Bearer $secret';
         break;
       case 'gemini' || 'aistudio':
+        if (nativeFormat == 'openai.chat_completions') {
+          if (account.authType != 'api_key') {
+            throw const LlmAccountConnectorException();
+          }
+          headers['Authorization'] = 'Bearer $secret';
+          break;
+        }
         if (account.authType == 'api_key') {
           headers['x-goog-api-key'] = secret;
         } else if (account.authType == 'oauth') {
@@ -7117,8 +7173,7 @@ class LlmNativeRequestBuilder {
         account.connectorType == 'cline' ||
         account.connectorType == 'clinepass';
     if (upstreamStream &&
-        (account.connectorType == 'bedrock' ||
-            account.connectorType == 'amazon-q')) {
+        (useConverse || account.connectorType == 'amazon-q')) {
       headers['Accept'] = 'application/vnd.amazon.eventstream';
     } else if (upstreamStream && account.connectorType != 'devin') {
       headers['Accept'] = 'text/event-stream';
@@ -7150,7 +7205,7 @@ class LlmNativeRequestBuilder {
               nativeFormat: nativeFormat,
             ),
           )
-        : account.connectorType == 'bedrock'
+        : useConverse
         ? AwsBedrockConverseAdapter.toConverse(body)
         : account.connectorType == 'antigravity'
         ? _antigravityPayload(account, credential, modelId, body)
@@ -7542,6 +7597,10 @@ class LlmNativeRequestBuilder {
     Map<String, dynamic> config,
     String? nativeFormat,
   ) => switch (account.connectorType) {
+    'gemini' || 'aistudio' => nativeFormat == 'openai.chat_completions',
+    'bedrock' || 'ollama' => nativeFormat != null,
+    'azure-ai' ||
+    'azure-openai' ||
     'codex' ||
     'claude' ||
     'kimi-coding' ||
@@ -7840,11 +7899,21 @@ class LlmNativeRequestBuilder {
         throw const LlmAccountConnectorException();
       }
       try {
-        return AzureOpenAiEndpoint.chatCompletionsUri(
+        final legacy = AzureOpenAiEndpoint.chatCompletionsUri(
           resourceUrl: _baseUrl(config, ''),
           deploymentId: deploymentId,
           apiVersion: apiVersion,
         );
+        final resource = Uri.parse(legacy.origin);
+        final path = switch (nativeFormat) {
+          'anthropic' when resource.host.endsWith('.services.ai.azure.com') =>
+            '/anthropic/v1/messages',
+          'responses' => '/openai/v1/responses',
+          null || 'openai.chat_completions' =>
+            apiVersion == 'v1' ? '/openai/v1/chat/completions' : null,
+          _ => throw const LlmAccountConnectorException(),
+        };
+        return path == null ? legacy : resource.replace(path: path);
       } on FormatException {
         throw const LlmAccountConnectorException();
       }
@@ -7875,9 +7944,12 @@ class LlmNativeRequestBuilder {
         path = '/responses';
       case 'claude':
         baseUrl = _baseUrl(config, 'https://api.anthropic.com');
-        path = nativeFormat == 'count_tokens'
-            ? '/v1/messages/count_tokens'
-            : '/v1/messages';
+        path = switch (nativeFormat) {
+          'count_tokens' => '/v1/messages/count_tokens',
+          'openai.chat_completions' => '/v1/chat/completions',
+          null || 'anthropic' => '/v1/messages',
+          _ => throw const LlmAccountConnectorException(),
+        };
         if (account.authType == 'oauth' || account.authType == 'setup_token') {
           query = 'beta=true';
         }
@@ -7902,7 +7974,11 @@ class LlmNativeRequestBuilder {
         };
       case 'xai':
         baseUrl = _baseUrl(config, 'https://api.x.ai/v1');
-        path = '/responses';
+        path = switch (nativeFormat) {
+          'openai.chat_completions' => '/chat/completions',
+          null || 'responses' => '/responses',
+          _ => throw const LlmAccountConnectorException(),
+        };
       case 'grok-cli':
         baseUrl = _baseUrl(config, 'https://cli-chat-proxy.grok.com/v1');
         path = '/responses';
@@ -7956,10 +8032,16 @@ class LlmNativeRequestBuilder {
         path = '/responses';
       case 'gemini' || 'aistudio':
         baseUrl = _baseUrl(config, 'https://generativelanguage.googleapis.com');
-        path =
-            '/v1beta/models/${Uri.encodeComponent(modelId)}:'
-            '${stream ? 'streamGenerateContent' : 'generateContent'}';
-        if (stream) query = 'alt=sse';
+        if (nativeFormat == 'openai.chat_completions') {
+          path = '/v1beta/openai/chat/completions';
+        } else if (nativeFormat == null) {
+          path =
+              '/v1beta/models/${Uri.encodeComponent(modelId)}:'
+              '${stream ? 'streamGenerateContent' : 'generateContent'}';
+          if (stream) query = 'alt=sse';
+        } else {
+          throw const LlmAccountConnectorException();
+        }
       case 'openai-api':
         baseUrl = _baseUrl(config, 'https://api.openai.com/v1');
         path = nativeFormat == 'responses' ? '/responses' : '/chat/completions';
@@ -8024,16 +8106,37 @@ class LlmNativeRequestBuilder {
         }
         baseUrl =
             'https://${awsRegionalEndpointHost('bedrock-runtime', region)}';
-        path =
-            '/model/${Uri.encodeComponent(modelId)}/'
-            '${stream ? 'converse-stream' : 'converse'}';
+        if (nativeFormat == null) {
+          path =
+              '/model/${Uri.encodeComponent(modelId)}/'
+              '${stream ? 'converse-stream' : 'converse'}';
+        } else {
+          if (!bedrockCompatibilityFormats(
+            region,
+            modelId,
+          ).contains(nativeFormat)) {
+            throw const LlmAccountConnectorException();
+          }
+          path = switch (nativeFormat) {
+            'anthropic' => '/anthropic/v1/messages',
+            'responses' => '/openai/v1/responses',
+            'openai.chat_completions' => '/openai/v1/chat/completions',
+            _ => throw const LlmAccountConnectorException(),
+          };
+        }
       case 'gemini-interactions':
         baseUrl = _baseUrl(config, 'https://generativelanguage.googleapis.com');
         path = '/v1beta/interactions';
         if (stream) query = 'alt=sse';
       case 'ollama':
         baseUrl = _baseUrl(config, '');
-        path = '/api/chat';
+        path = switch (nativeFormat) {
+          null => '/api/chat',
+          'responses' => '/v1/responses',
+          'anthropic' => '/v1/messages',
+          'openai.chat_completions' => '/v1/chat/completions',
+          _ => throw const LlmAccountConnectorException(),
+        };
       case 'vertex-partner':
         final projectId =
             _configString(config, 'projectId') ??

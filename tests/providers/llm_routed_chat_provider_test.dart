@@ -1645,7 +1645,7 @@ void main() {
     );
     expect(
       llmRoutedChatSupportedConnectorTypes('anthropic.messages'),
-      isNot(contains('bedrock')),
+      contains('bedrock'),
     );
   });
 
@@ -1666,7 +1666,7 @@ void main() {
     );
     expect(
       llmRoutedChatSupportedConnectorTypes('openai.chat_completions'),
-      isNot(contains('xai')),
+      contains('xai'),
     );
     expect(
       llmRoutedChatSupportedConnectorTypes('openai.chat_completions'),
@@ -4205,6 +4205,95 @@ void main() {
     },
   );
 
+  test('Bedrock Chat and Task Flow preserve explicit Chat selection', () async {
+    const modelId = 'openai.gpt-oss-120b-1:0';
+    final preferences = _MemoryPreferences();
+    final accounts = LlmAccountConnectorService(
+      preferences: preferences,
+      credentialStore: _MemoryCredentialStore(),
+    );
+    final account = await accounts.saveAccount(
+      LlmAccount(
+        id: 'aws',
+        connectorType: 'bedrock',
+        authType: 'api_key',
+        displayName: 'Bedrock',
+        status: LlmAccountStatus.ready,
+        endpointConfig: const {'region': 'us-east-1'},
+        models: const [
+          LlmUpstreamModel(
+            id: 'local',
+            upstreamModelId: modelId,
+            displayName: 'GPT OSS',
+            capabilities: {'chat': true, 'streaming': true},
+            config: {'apiProtocolOverride': 'openai.chat_completions'},
+          ),
+        ],
+      ),
+      secret: 'fixture-key',
+    );
+    final group = LlmModelGroup(
+      id: 'group',
+      displayName: 'Bedrock group',
+      members: const [
+        LlmModelGroupMember(
+          accountId: 'aws',
+          localModelId: 'local',
+          upstreamModelId: modelId,
+        ),
+      ],
+    );
+    await accounts.saveModelGroup(group);
+    final transport = _SseAdapter([
+      'data: {"choices":[{"delta":{"content":"reply"}}]}\n\n',
+      'data: [DONE]\n\n',
+    ]);
+    final runtime = LlmChatRoutingRuntime(
+      accountService: accounts,
+      routingService: LlmRoutingService(
+        accountService: accounts,
+        stateStore: LlmRoutingStateStore(preferences: preferences),
+        concurrency: LlmConcurrencyReservations(),
+      ),
+      connectorClient: LlmConnectorHttpClient(
+        accountService: accounts,
+        dio: Dio()..httpClientAdapter = transport,
+      ),
+    );
+    final config = buildLlmModelGroupProviderConfigs(
+      accounts: [account], groups: [group],
+    ).single;
+    final entries = ProviderEntriesState(entries: [
+      ProviderEntry(id: 'aws', type: 'llm', name: 'AWS', configs: [config]),
+    ]);
+    final adapter = ChatAdapter(routingRuntime: Future.value(runtime))
+      ..configure(entries);
+    addTearDown(adapter.dispose);
+    final service = adapter.getOrCreateService(
+      'flow',
+      entriesState: entries,
+      modelReference: {'configId': config.id, 'modelId': config.models.single.id},
+    );
+    for (final provider in [
+      LlmRoutedChatProvider(
+        runtime: Future.value(runtime),
+        groupId: group.id,
+        localModelId: 'local',
+        endpointType: 'openai',
+      ),
+      // ignore: invalid_use_of_visible_for_testing_member
+      service!.provider!,
+    ]) {
+      final events = await provider.chatStream(const [
+        {'role': 'user', 'content': 'hello'},
+      ]).toList();
+      expect(events.map((event) => event.text).join(), 'reply');
+      expect(transport.lastRequest?.uri.path, '/openai/v1/chat/completions');
+      expect(transport.lastRequest?.data['model'], modelId);
+    }
+    expect(transport.requestCount, 2);
+  });
+
   test(
     'routes Bedrock ChatAdapter accounts through the native chat executor',
     () async {
@@ -4279,6 +4368,7 @@ void main() {
       ]);
 
       expect(result, 'Bedrock answer');
+      expect(connector.lastNativeFormat, isNull);
       expect(connector.requestedAccountIds, ['bedrock-routed-account']);
       expect(connector.requestedModelIds, ['anthropic.claude-3-5-sonnet']);
       expect(connector.requestBody?['messages'], [

@@ -165,6 +165,58 @@ String legacyEndpointTypeForApiProtocol(String protocolId) =>
       _ => protocolId,
     };
 
+// Converse stays available through the legacy Chat adapter. Only advertise
+// direct compatibility formats for supported model families.
+List<String> bedrockCompatibilityFormats(String region, String modelId) {
+  if (region.startsWith('cn-') || region.startsWith('us-gov-')) return const [];
+  final family = modelId.replaceFirst(RegExp(r'^(us|eu|apac|global)\.'), '');
+  if (family.startsWith('anthropic.claude-')) return const ['anthropic'];
+  // Runtime exposes GPT OSS through Chat only. Closed-weight GPT models
+  // require a system inference profile, never the foundation model ID.
+  if (family.startsWith('openai.gpt-oss-')) {
+    return const ['openai.chat_completions'];
+  }
+  if (family != modelId && RegExp(r'^openai\.gpt-\d').hasMatch(family)) {
+    return const ['openai.chat_completions', 'responses'];
+  }
+  return const [];
+}
+
+/// Narrows connector-level choices using the selected account and model.
+Set<String> cloudApiProtocolsForModel({
+  required String connectorType,
+  required String authType,
+  required Map<String, dynamic> endpointConfig,
+  required String modelId,
+}) {
+  if (connectorType == 'bedrock') {
+    final region = endpointConfig['region'];
+    return {
+      'openai.chat_completions',
+      if (region is String)
+        ...bedrockCompatibilityFormats(region, modelId)
+            .map(apiProtocolFromLegacyEndpointType),
+    };
+  }
+  if (connectorType == 'azure-ai' || connectorType == 'azure-openai') {
+    final base = endpointConfig['baseUrl'];
+    return {
+      'openai.chat_completions',
+      'openai.responses',
+      if (base is String &&
+          Uri.tryParse(base.trim())?.host.endsWith('.services.ai.azure.com') ==
+              true)
+        'anthropic.messages',
+    };
+  }
+  final native = builtinDefaultApiProtocolForConnector(connectorType);
+  if (authType != 'api_key' &&
+      const {'claude', 'gemini', 'aistudio'}.contains(connectorType)) {
+    return {native};
+  }
+  return supportedApiProtocolsForSupplier(native, connectorType: connectorType);
+}
+
 Set<String> supportedApiProtocolsForSupplier(
   String? supplierProtocol, {
   String? connectorType,
@@ -174,7 +226,14 @@ Set<String> supportedApiProtocolsForSupplier(
   }
   final builtinProtocols = switch (connectorType) {
     'openai-api' => const {'openai.chat_completions', 'openai.responses'},
-    'azure-ai' || 'azure-openai' => const {'openai.chat_completions'},
+    'azure-ai' || 'azure-openai' || 'bedrock' => kCustomHttpApiProtocols,
+    'claude' => const {'anthropic.messages', 'openai.chat_completions'},
+    'gemini' || 'aistudio' => const {
+      'google.gemini.generate_content',
+      'openai.chat_completions',
+    },
+    'ollama' => const {'ollama.chat', ...kCustomHttpApiProtocols},
+    'xai' => const {'openai.responses', 'openai.chat_completions'},
     'opencode-go' ||
     'opencode-zen' ||
     'command-code' =>
@@ -217,20 +276,15 @@ Set<String> supportedApiProtocolsForSupplier(
   if (builtinProtocols != null) return builtinProtocols;
 
   final nativeProtocol = switch (connectorType) {
-    'claude' => 'anthropic.messages',
     'clova-studio' => 'clova.studio.chat',
     'oneminai' => 'oneminai.chat',
-    'gemini' || 'aistudio' => 'google.gemini.generate_content',
     'gemini-interactions' => 'google.gemini.interactions',
     'vertex-partner' => 'openai.chat_completions',
-    'ollama' => 'ollama.chat',
-    'xai' ||
     'grok-cli' ||
     'xai-oauth' ||
     'meta' ||
     'muse-code' =>
       'openai.responses',
-    'bedrock' ||
     'vertex' ||
     'codex' ||
     'antigravity' ||

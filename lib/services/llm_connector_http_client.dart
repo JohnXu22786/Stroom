@@ -270,7 +270,9 @@ class LlmConnectorHttpClient {
                   .map((model) => model.capabilities['streaming'])
                   .firstOrNull
               : null;
-      final useBedrockEventStream = storedAccount.connectorType == 'bedrock' &&
+      final useConverse =
+          storedAccount.connectorType == 'bedrock' && nativeFormat == null;
+      final useBedrockEventStream = useConverse &&
           stream &&
           bedrockStreamingCapability != false;
       final useAmazonQEventStream = storedAccount.connectorType == 'amazon-q';
@@ -453,7 +455,7 @@ class LlmConnectorHttpClient {
               ? false
               : useAmazonQEventStream
                   ? true
-                  : storedAccount.connectorType == 'bedrock'
+                  : useConverse
                       ? useBedrockEventStream
                       : stream,
           nativeFormat: useAgentRouterClaudeProfile
@@ -895,7 +897,7 @@ class LlmConnectorHttpClient {
             observation: observation,
           );
         }
-        if (storedAccount.connectorType == 'bedrock') {
+        if (useConverse) {
           final responseData = response.data;
           final responseStream = responseData is ResponseBody
               ? responseData.stream
