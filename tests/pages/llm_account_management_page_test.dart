@@ -137,6 +137,91 @@ void main() {
     await expandDetails(tester);
   }
 
+  final cookieField = find.byWidgetPredicate(
+    (w) => w is TextField && w.obscureText && fieldLabel(w) == 'Cookie',
+  );
+
+  Future<void> openCookie(
+    WidgetTester tester,
+    LlmAccountConnectorService service,
+  ) async {
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('zh'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      home: LlmAccountManagementPage(gateway: _testGateway(service)),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await selectConnector(tester, 'openai-compatibility', 'cookie');
+  }
+
+  testWidgets('Cookie rejects unsafe destinations and clears on preset change',
+      (tester) async {
+    final store = _MemoryCredentialStore();
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: store,
+    );
+    await openCookie(tester, service);
+    for (final url in [
+      'http://example.test/v1',
+      'https://example.test/v1?q=x',
+      'https://user@example.test/v1',
+    ]) {
+      await tester.enterText(find.byType(TextField).at(1), url);
+      await tester.enterText(cookieField, 'sid=sample');
+      await tester.tap(saveAction());
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(find.byType(TextField).at(1))
+          .decoration!.errorText, contains('HTTPS'));
+      expect(store.values, isEmpty);
+    }
+    await selectPreset(tester, 'openrouter');
+    expectAuth('api_key');
+    expect(cookieField, findsNothing);
+    expect(tester.widget<TextField>(find.byWidgetPredicate(
+      (w) => w is TextField && w.obscureText,
+    )).controller!.text, isEmpty);
+  });
+
+  testWidgets('Cookie saves securely and stays blank on same-origin edit',
+      (tester) async {
+    final store = _MemoryCredentialStore();
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: store,
+    );
+    await openCookie(tester, service);
+    await tester.enterText(find.byType(TextField).first, 'Cookie test');
+    await tester.enterText(find.byType(TextField).at(1), 'https://api.test/v1');
+    await tester.enterText(cookieField, 'sid=sample');
+    await tester.tap(saveAction());
+    await tester.pumpAndSettle();
+    final saved = (await service.listAccounts()).single;
+    expect(saved.authType, 'cookie');
+    expect(store.values[saved.credentialRef], 'sid=sample');
+    expect(jsonEncode(saved.toMap()), isNot(contains('sid=sample')));
+    await _openManagementDetail(tester, 'Cookie test');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(cookieField).controller!.text, isEmpty);
+    await tester.enterText(find.byType(TextField).at(1), 'https://api.test:8443/v2');
+    await tester.tap(saveAction().last);
+    await tester.pumpAndSettle();
+    expect((await service.listAccounts()).single.endpointConfig['baseUrl'],
+        'https://api.test/v1');
+    expect(tester.widget<TextField>(cookieField).focusNode!.hasFocus, isTrue);
+    await tester.enterText(find.byType(TextField).at(1), 'https://api.test/v2');
+    await tester.tap(saveAction().last);
+    await tester.pumpAndSettle();
+    final edited = (await service.listAccounts()).single;
+    expect(edited.endpointConfig['baseUrl'], 'https://api.test/v2');
+    expect(edited.credentialRef, saved.credentialRef);
+    expect(store.values[edited.credentialRef], 'sid=sample');
+  });
+
   Future<void> showDevinExternalGuide(
     WidgetTester tester,
     LlmAccountConnectorService service,
@@ -5771,7 +5856,7 @@ void main() {
       find.byWidgetPredicate(
         (widget) =>
             widget is TextField &&
-            widget.decoration?.labelText == 'GitLab Duo OAuth client secret',
+            fieldLabel(widget) == 'GitLab Duo OAuth client secret',
       ),
     );
     expect(clientSecret.obscureText, isTrue);
@@ -8765,7 +8850,7 @@ void main() {
         find.byWidgetPredicate(
           (widget) =>
               widget is TextField &&
-              widget.decoration?.labelText == 'Google OAuth Desktop client ID',
+              fieldLabel(widget) == 'Google OAuth Desktop client ID',
         ),
         'desktop-client.apps.googleusercontent.com',
       );
@@ -8827,7 +8912,7 @@ void main() {
         find.byWidgetPredicate(
           (widget) =>
               widget is TextField &&
-              widget.decoration?.labelText == 'Google OAuth client secret',
+              fieldLabel(widget) == 'Google OAuth client secret',
         ),
         'new-client-secret',
       );
@@ -8887,7 +8972,7 @@ void main() {
         find.byWidgetPredicate(
           (widget) =>
               widget is TextField &&
-              widget.decoration?.labelText == 'Google OAuth Desktop client ID',
+              fieldLabel(widget) == 'Google OAuth Desktop client ID',
         ),
         'new-client.apps.googleusercontent.com',
       );

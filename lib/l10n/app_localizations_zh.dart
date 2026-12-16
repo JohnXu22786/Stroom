@@ -13534,6 +13534,34 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llmAccountGuideOpenLinkFailed => '无法打开服务商控制台，请在浏览器中打开其官方网站。';
 
   @override
+  String get llmAccountGoogleClientId => 'Google OAuth 桌面客户端 ID';
+
+  @override
+  String get llmAccountGoogleClientSecret => 'Google OAuth 客户端密钥';
+
+  @override
+  String get llmAccountGitLabClientId => 'GitLab Duo OAuth 客户端 ID';
+
+  @override
+  String get llmAccountGitLabClientSecret => 'GitLab Duo OAuth 客户端密钥';
+
+  @override
+  String get llmAccountGuideCookie =>
+      '仅用于直接接受 Cookie 的可信 API。手动粘贴 Cookie 值（例如 sid=abc）。Stroom 不会打开网页或自动续期。';
+
+  @override
+  String get llmAccountGuideCookieUrl =>
+      '请填写含版本号的 HTTPS API 基础地址，不要包含登录信息、查询参数或片段。';
+
+  @override
+  String get llmAccountGuideCookieInvalid =>
+      '请输入有效的 Cookie 值，不含请求头名称或属性。更换服务器或端口后请重新输入。';
+
+  @override
+  String get llmAccountGuideLmStudio =>
+      '请填写完整的 LM Studio 聊天接口地址。在手机上使用时，请将 localhost 换成电脑的网络地址。';
+
+  @override
   String get llmAccountGuideBaseUrl =>
       '填写 API 基础 URL，例如 https://api.example.com/v1。不要添加 chat/completions 路径；Stroom 会根据所选协议补全路径。';
 

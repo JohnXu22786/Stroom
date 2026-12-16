@@ -14350,6 +14350,34 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not open the provider console. Try opening its official address in a browser.';
 
   @override
+  String get llmAccountGoogleClientId => 'Google OAuth Desktop client ID';
+
+  @override
+  String get llmAccountGoogleClientSecret => 'Google OAuth client secret';
+
+  @override
+  String get llmAccountGitLabClientId => 'GitLab Duo OAuth client ID';
+
+  @override
+  String get llmAccountGitLabClientSecret => 'GitLab Duo OAuth client secret';
+
+  @override
+  String get llmAccountGuideCookie =>
+      'Only use a trusted API that accepts Cookie directly. Paste the value manually (for example, sid=abc). Stroom won’t open a website or renew the Cookie.';
+
+  @override
+  String get llmAccountGuideCookieUrl =>
+      'Enter an HTTPS API base URL with its version and no login details, query or fragment.';
+
+  @override
+  String get llmAccountGuideCookieInvalid =>
+      'Enter a valid Cookie value without the header name or attributes. Enter it again if the server or port changes.';
+
+  @override
+  String get llmAccountGuideLmStudio =>
+      'Use the full LM Studio chat URL. On a phone, replace localhost with the address of your computer.';
+
+  @override
   String get llmAccountGuideBaseUrl =>
       'Enter the API base URL, for example https://api.example.com/v1. Do not add a chat/completions path; Stroom adds the selected protocol path.';
 

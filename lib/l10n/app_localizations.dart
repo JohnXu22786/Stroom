@@ -23640,6 +23640,54 @@ abstract class AppLocalizations {
   /// **'Could not open the provider console. Try opening its official address in a browser.'**
   String get llmAccountGuideOpenLinkFailed;
 
+  /// No description provided for @llmAccountGoogleClientId.
+  ///
+  /// In en, this message translates to:
+  /// **'Google OAuth Desktop client ID'**
+  String get llmAccountGoogleClientId;
+
+  /// No description provided for @llmAccountGoogleClientSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'Google OAuth client secret'**
+  String get llmAccountGoogleClientSecret;
+
+  /// No description provided for @llmAccountGitLabClientId.
+  ///
+  /// In en, this message translates to:
+  /// **'GitLab Duo OAuth client ID'**
+  String get llmAccountGitLabClientId;
+
+  /// No description provided for @llmAccountGitLabClientSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'GitLab Duo OAuth client secret'**
+  String get llmAccountGitLabClientSecret;
+
+  /// No description provided for @llmAccountGuideCookie.
+  ///
+  /// In en, this message translates to:
+  /// **'Only use a trusted API that accepts Cookie directly. Paste the value manually (for example, sid=abc). Stroom won’t open a website or renew the Cookie.'**
+  String get llmAccountGuideCookie;
+
+  /// No description provided for @llmAccountGuideCookieUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an HTTPS API base URL with its version and no login details, query or fragment.'**
+  String get llmAccountGuideCookieUrl;
+
+  /// No description provided for @llmAccountGuideCookieInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid Cookie value without the header name or attributes. Enter it again if the server or port changes.'**
+  String get llmAccountGuideCookieInvalid;
+
+  /// No description provided for @llmAccountGuideLmStudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the full LM Studio chat URL. On a phone, replace localhost with the address of your computer.'**
+  String get llmAccountGuideLmStudio;
+
   /// Custom compatible endpoint base URL format.
   ///
   /// In en, this message translates to:
