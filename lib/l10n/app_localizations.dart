@@ -22212,6 +22212,18 @@ abstract class AppLocalizations {
   /// **'Waiting for authorization…'**
   String get llmOAuthGuideWaiting;
 
+  /// No description provided for @llmOAuthSystemOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'In-app sign-in is unavailable. Use the system browser.'**
+  String get llmOAuthSystemOnly;
+
+  /// No description provided for @llmOAuthCopyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy sign-in link'**
+  String get llmOAuthCopyLink;
+
   /// No description provided for @llmOAuthGuideTroubleshootTitle.
   ///
   /// In en, this message translates to:

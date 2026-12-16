@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
+import 'llm_oauth_loopback.dart';
+
 /// One OpenRouter key grant. Bind the loopback listener before creating it.
 /// Keep the returned API key in secure storage, never in endpoint preferences.
 class OpenRouterAuth {
@@ -11,12 +13,44 @@ class OpenRouterAuth {
   String? _verifier = _randomValue();
   late final Uri authorizationUri;
 
-  OpenRouterAuth(int port)
+  static Future<String?> authorize(
+    Future<Uri?> Function(Uri url, Future<Uri> callback) open, {
+    Duration timeout = const Duration(minutes: 5),
+  }) async {
+    final path = '/callback/${_randomValue()}';
+    final listener = await LlmOAuthLoopback.bind(path, host: 'localhost');
+    http.Client? client;
+    try {
+      final attempt = OpenRouterAuth._(listener.redirectUri.port, path);
+      final callback = listener.nextCallback();
+      callback.ignore();
+      // A covered dialog may defer its own completion indefinitely.
+      final result = await open(
+        attempt.authorizationUri,
+        callback,
+      ).timeout(timeout);
+      if (result == null) return null;
+      client = http.Client();
+      final key = await attempt.exchange(result, client);
+      await listener.respond(accepted: true);
+      return key;
+    } catch (_) {
+      await listener.respond(accepted: false);
+      rethrow;
+    } finally {
+      client?.close();
+      await listener.close();
+    }
+  }
+
+  OpenRouterAuth(int port) : this._(port, '/callback/${_randomValue()}');
+
+  OpenRouterAuth._(int port, String path)
     : _callback = Uri(
         scheme: 'http',
         host: 'localhost',
         port: RangeError.checkValueInInterval(port, 1, 65535),
-        path: '/callback/${_randomValue()}',
+        path: path,
       ) {
     authorizationUri = Uri.https('openrouter.ai', '/auth', {
       'callback_url': _callback.toString(),

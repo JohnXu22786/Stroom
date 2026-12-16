@@ -13576,6 +13576,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get llmOAuthGuideWaiting => 'Waiting for authorization…';
 
   @override
+  String get llmOAuthSystemOnly =>
+      'In-app sign-in is unavailable. Use the system browser.';
+
+  @override
+  String get llmOAuthCopyLink => 'Copy sign-in link';
+
+  @override
   String get llmOAuthGuideTroubleshootTitle =>
       'If authorization does not return';
 

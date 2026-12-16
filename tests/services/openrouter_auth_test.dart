@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +9,60 @@ import 'package:http/testing.dart';
 import 'package:stroom/services/openrouter_auth.dart';
 
 void main() {
+  test(
+    'browser callback reaches the original grant and exchanges once',
+    () async {
+      late Future<HttpClientResponse> response;
+      final client = HttpClient();
+      addTearDown(() => client.close(force: true));
+      final key = await http.runWithClient(
+        () => OpenRouterAuth.authorize((url, callback) async {
+          final target = Uri.parse(url.queryParameters['callback_url']!);
+          final request = await client.getUrl(
+            target.replace(query: 'code=sample'),
+          );
+          response = request.close();
+          return callback;
+        }),
+        () => MockClient((request) async {
+          expect(jsonDecode(request.body)['code'], 'sample');
+          return http.Response('{"key":"issued"}', 200);
+        }),
+      );
+      expect(key, 'issued');
+      expect((await response).statusCode, 200);
+    },
+  );
+
+  test('cancelling OpenRouter closes the loopback port', () async {
+    late int port;
+    expect(
+      await OpenRouterAuth.authorize((url, callback) async {
+        port = Uri.parse(url.queryParameters['callback_url']!).port;
+        return null;
+      }),
+      isNull,
+    );
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
+    await server.close();
+  });
+
+  test(
+    'expiry closes the port even while the browser dialog is covered',
+    () async {
+      late int port;
+      await expectLater(
+        OpenRouterAuth.authorize((url, callback) {
+          port = Uri.parse(url.queryParameters['callback_url']!).port;
+          return Completer<Uri?>().future;
+        }, timeout: const Duration(milliseconds: 20)),
+        throwsA(isA<TimeoutException>()),
+      );
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
+      await server.close();
+    },
+  );
+
   late OpenRouterAuth attempt;
   late Uri callback;
   setUp(() {
