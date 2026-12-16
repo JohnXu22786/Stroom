@@ -401,7 +401,10 @@ void main() {
               builtinDefaultApiProtocolForConnector(connector),
               connectorType: connector,
             ),
-            {'openai.responses'},
+            {
+              'openai.responses',
+              if (connector == 'xai') 'openai.chat_completions',
+            },
             reason: connector,
           );
           expect(
@@ -524,7 +527,7 @@ void main() {
           'anthropic.messages',
           connectorType: 'claude',
         ),
-        {'anthropic.messages'},
+        {'anthropic.messages', 'openai.chat_completions'},
       );
       expect(
         () => validateApiProtocolOverride(
@@ -541,7 +544,7 @@ void main() {
           'google.gemini.generate_content',
           connectorType: 'gemini',
         ),
-        {'google.gemini.generate_content'},
+        {'google.gemini.generate_content', 'openai.chat_completions'},
       );
       expect(
         builtinDefaultApiProtocolForConnector('vertex'),

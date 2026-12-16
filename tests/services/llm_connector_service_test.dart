@@ -8194,6 +8194,42 @@ void main() {
       },
     );
 
+    test('rejects unsupported cloud model overrides before saving', () async {
+      final accounts = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentials(),
+      );
+      for (final (connector, protocol) in [
+        ('bedrock', 'openai.responses'),
+        ('azure-openai', 'anthropic.messages'),
+      ]) {
+        await expectLater(
+          accounts.saveAccount(
+            _account(
+              'blocked',
+              connector,
+              endpointConfig: connector == 'bedrock'
+                  ? const {'region': 'us-east-1'}
+                  : const {
+                      'baseUrl': 'https://demo.openai.azure.com',
+                      'azureDeploymentId': 'amazon.nova-pro-v1:0',
+                    },
+              models: [
+                LlmUpstreamModel(
+                  id: 'demo',
+                  upstreamModelId: 'amazon.nova-pro-v1:0',
+                  displayName: 'Test',
+                  config: {'apiProtocolOverride': protocol},
+                ),
+              ],
+            ),
+            secret: 'fixture-key',
+          ),
+          throwsA(isA<LlmAccountConnectorException>()),
+        );
+      }
+    });
+
     test(
       'Azure discovery returns the configured deployment as its model ID',
       () async {
@@ -8226,6 +8262,8 @@ void main() {
         );
         expect(models.single.capabilities['supportedApiProtocols'], [
           'openai.chat_completions',
+          'openai.responses',
+          'anthropic.messages',
         ]);
         expect(await service.readCredential(saved.id), 'stored-azure-secret');
       },
@@ -10755,6 +10793,70 @@ void main() {
       );
       expect(requestsSent, 0);
     });
+
+    test(
+      'Bedrock Responses signs the original JSON and forwards SSE',
+      () async {
+        const event = 'data: {"type":"response.completed"}\n\n';
+        const model = 'global.openai.gpt-5.6-sol';
+        final dio = Dio()
+          ..httpClientAdapter = _FunctionalAdapter((options) async {
+            expect(
+              options.uri.toString(),
+              'https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1/responses',
+            );
+            expect(
+              options.headers['Authorization'],
+              startsWith('AWS4-HMAC-SHA256'),
+            );
+            expect(options.headers['Accept'], 'text/event-stream');
+            expect(options.data, {
+              'model': model,
+              'input': 'hello',
+              'stream': true,
+            });
+            return ResponseBody.fromString(
+              event,
+              200,
+              headers: const {
+                'content-type': ['text/event-stream'],
+              },
+            );
+          });
+        final accounts = LlmAccountConnectorService(
+          preferences: _MemoryPreferences(),
+          credentialStore: _MemoryCredentials(),
+          dio: dio,
+        );
+        final account = await accounts.saveAccount(
+          _account(
+            'signed-responses',
+            'bedrock',
+            authType: 'aws_credentials',
+            endpointConfig: const {'region': 'us-east-1'},
+          ),
+          secret: jsonEncode({
+            'accessKeyId': 'AKIDEXAMPLE',
+            'secretAccessKey': 'fixture-secret',
+          }),
+        );
+        final response =
+            await LlmConnectorHttpClient(
+              accountService: accounts,
+              dio: dio,
+            ).request(
+              account: account,
+              modelId: model,
+              nativeFormat: 'responses',
+              stream: true,
+              body: const {'model': model, 'input': 'hello'},
+            );
+        expect(
+          await utf8.decoder.bind(response.body as Stream<List<int>>).join(),
+          event,
+        );
+      },
+    );
 
     test(
       'signs Bedrock Converse requests and adapts streamed chat output',

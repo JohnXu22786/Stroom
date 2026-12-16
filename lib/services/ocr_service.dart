@@ -983,11 +983,11 @@ class OcrService {
             account: candidate.account,
             modelId: candidate.upstreamModelId,
             body: routedBody,
-            nativeFormat: switch (protocolId) {
-              'openai.responses' => 'responses',
-              'anthropic.messages' => 'anthropic',
-              _ => null,
-            },
+            nativeFormat: llmRoutedNativeFormat(
+              protocolId,
+              candidate.account,
+              candidate.upstreamModelId,
+            ),
             cancelToken: cancelToken,
             onSendProgress: _uploadProgress(onSendProgress, onStage),
             onRequestSent: progress.markRequestSent,

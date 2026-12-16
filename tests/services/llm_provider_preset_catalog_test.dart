@@ -66,7 +66,7 @@ void main() {
         'openai.chat_completions');
     expect(
       supportedApiProtocolsForSupplier(null, connectorType: 'azure-openai'),
-      {'openai.chat_completions'},
+      kCustomHttpApiProtocols,
     );
     expect(configs, hasLength(1));
     expect(configs.single.apiProtocol, 'openai.chat_completions');

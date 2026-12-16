@@ -25,6 +25,10 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
       'oneminai.chat' => const {'oneminai'},
       'cursor.agent_connect_rpc' => const {'cursor'},
       'anthropic' || 'anthropic.messages' => {
+          'azure-ai',
+          'azure-openai',
+          'bedrock',
+          'ollama',
           ...regionalApiRoutes.keys,
           'openai-compatibility',
           'claude',
@@ -42,6 +46,10 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
           'kimi-coding',
         },
       'openai.responses' => {
+          'azure-ai',
+          'azure-openai',
+          'bedrock',
+          'ollama',
           ...regionalApiRoutes.keys,
           'openai-compatibility',
           'openai-api',
@@ -80,6 +88,11 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
       'zcode.cli' => const {'zcode-cli'},
       'ollama.chat' => const {'ollama'},
       'openai' || 'openai.chat_completions' => {
+          'claude',
+          'gemini',
+          'aistudio',
+          'xai',
+          'ollama',
           ...regionalApiRoutes.keys,
           'openai-compatibility',
           'openai-api',
@@ -281,6 +294,53 @@ String llmRoutedChatProtocolForAccountModel({
   return protocol;
 }
 
+String? llmRoutedNativeFormat(
+  String protocolId,
+  AiGatewayAccount account,
+  String modelId, {
+  String? apiProtocolOverride,
+}) {
+  if (protocolId == 'openai.chat_completions') {
+    if (account.connectorType == 'openai-compatibility' &&
+        featuredAccountPreset(account.endpointConfig) != null) {
+      return protocolId;
+    }
+    // Legacy Bedrock accounts use the chat adapter to speak Converse.
+    if (account.connectorType == 'bedrock') {
+      final model = account.models
+          .where((item) => item.upstreamModelId == modelId)
+          .firstOrNull;
+      final selected =
+          apiProtocolOverride ??
+          model?.config['apiProtocolOverride'] ??
+          account.endpointConfig['apiProtocol'];
+      final region = account.endpointConfig['region'];
+      if (selected == protocolId &&
+          region is String &&
+          bedrockCompatibilityFormats(region, modelId).contains(protocolId)) {
+        return protocolId;
+      }
+      return null;
+    }
+    if (const {
+      'claude',
+      'gemini',
+      'aistudio',
+      'xai',
+      'ollama',
+    }.contains(account.connectorType)) {
+      return protocolId;
+    }
+  }
+  return switch (protocolId) {
+    'clova.studio.chat' => 'clova',
+    'oneminai.chat' => 'oneminai.chat',
+    'openai.responses' => 'responses',
+    'anthropic.messages' => 'anthropic',
+    _ => null,
+  };
+}
+
 /// ChatAdapter provider that keeps the application's existing chat protocol
 /// while selecting an eligible account from the model's stable M1 group.
 class LlmRoutedChatProvider extends BaseChatProvider {
@@ -432,7 +492,12 @@ class LlmRoutedChatProvider extends BaseChatProvider {
             body: body,
             conversationId: conversationId,
             stream: protocolId == kClovaStudioProtocolId,
-            nativeFormat: _nativeFormatFor(protocolId, candidate.account),
+            nativeFormat: llmRoutedNativeFormat(
+              protocolId,
+              candidate.account,
+              candidate.upstreamModelId,
+              apiProtocolOverride: apiProtocolOverride,
+            ),
             cancelToken: cancelToken,
             onRequestSent: progress.markRequestSent,
           );
@@ -660,7 +725,12 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                 body: body,
                 conversationId: conversationId,
                 stream: true,
-                nativeFormat: _nativeFormatFor(protocolId, candidate.account),
+                nativeFormat: llmRoutedNativeFormat(
+                  protocolId,
+                  candidate.account,
+                  candidate.upstreamModelId,
+                  apiProtocolOverride: apiProtocolOverride,
+                ),
                 cancelToken: requestCancelToken,
                 onRequestSent: progress.markRequestSent,
               );
@@ -1036,19 +1106,6 @@ class LlmRoutedChatProvider extends BaseChatProvider {
       apiProtocolOverride: apiProtocolOverride,
     );
   }
-
-  String? _nativeFormatFor(String protocolId, AiGatewayAccount account) =>
-      switch (protocolId) {
-        'openai.chat_completions'
-            when account.connectorType == 'openai-compatibility' &&
-                featuredAccountPreset(account.endpointConfig) != null =>
-          'openai.chat_completions',
-        'clova.studio.chat' => 'clova',
-        'oneminai.chat' => 'oneminai.chat',
-        'openai.responses' => 'responses',
-        'anthropic.messages' => 'anthropic',
-        _ => null,
-      };
 
   static bool _isGeminiGenerateContentProtocol(String protocolId) =>
       protocolId == 'google.gemini.generate_content' ||
