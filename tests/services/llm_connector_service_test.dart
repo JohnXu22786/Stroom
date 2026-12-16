@@ -3543,8 +3543,8 @@ void main() {
           preset.baseUrl,
           preset.baseUrl.replaceFirst('/chat/completions', '/'),
           if (id == 'mistral') ...[
-            'https://api.mistral.ai/openai/v1',
-            'https://api.mistral.ai/openai/v1/chat/completions',
+            'https://api.mistral.ai/v1',
+            'https://api.mistral.ai/v1/chat/completions',
           ],
         ]) {
           for (final entry in paths.entries) {
@@ -3576,7 +3576,15 @@ void main() {
               body: body,
               stream: true,
             );
-            expect(request.uri.toString(), entry.value);
+            final compatibleChat = id == 'mistral' &&
+                base.contains('/openai/v1') &&
+                entry.key == 'openai.chat_completions';
+            expect(
+              request.uri.toString(),
+              compatibleChat
+                  ? 'https://api.mistral.ai/openai/v1/chat/completions'
+                  : entry.value,
+            );
             expect(request.headers['Authorization'], 'Bearer private-key');
             expect(request.headers.containsKey('x-api-key'), isFalse);
             expect(request.body, body);

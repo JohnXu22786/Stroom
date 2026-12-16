@@ -4222,7 +4222,7 @@ void main() {
       ('moonshot', 'https://api.moonshot.ai/v1'),
       ('lmstudio', 'http://localhost:1234/v1'),
       ('minimax', 'https://api.minimax.io/v1'),
-      ('mistral', 'https://api.mistral.ai/v1'),
+      ('mistral', 'https://api.mistral.ai/openai/v1'),
       ('openai-api', 'https://api.openai.com/v1'),
       ('openrouter', 'https://openrouter.ai/api/v1'),
       ('qwen', 'https://dashscope.aliyuncs.com/compatible-mode/v1'),

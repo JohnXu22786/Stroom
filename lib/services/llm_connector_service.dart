@@ -8418,7 +8418,11 @@ class LlmNativeRequestBuilder {
           baseUrl = configuredBase;
         } else {
           if (route == null) throw const LlmAccountConnectorException();
-          baseUrl = route.endpoint;
+          // Both native and OpenAI-compatible Mistral Chat URLs are valid.
+          baseUrl = featured.id == 'mistral' &&
+                  protocol == 'openai.chat_completions'
+              ? configuredBase
+              : route.endpoint;
         }
         final baseUri = Uri.tryParse(baseUrl);
         if (baseUri == null ||
