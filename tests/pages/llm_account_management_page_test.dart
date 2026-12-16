@@ -225,8 +225,13 @@ void main() {
         contains('GitHub Enterprise OAuth client ID (optional)'));
   });
 
-  Future<void> checkGatewayForm(WidgetTester tester, String preset) async {
-    tester.view.physicalSize = const Size(360, 740);
+  Future<void> checkGatewayForm(
+    WidgetTester tester,
+    String preset,
+    TargetPlatform platform,
+  ) async {
+    final phone = platform == TargetPlatform.android || platform == TargetPlatform.iOS;
+    tester.view.physicalSize = phone ? const Size(360, 740) : const Size(1120, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -236,8 +241,8 @@ void main() {
     );
     await tester.pumpWidget(MaterialApp(
       theme: preset != 'gemini-gateway'
-          ? ThemeData.dark().copyWith(platform: TargetPlatform.android)
-          : ThemeData.light().copyWith(platform: TargetPlatform.iOS),
+          ? ThemeData.dark().copyWith(platform: platform)
+          : ThemeData.light().copyWith(platform: platform),
       locale: const Locale('en'),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -254,12 +259,18 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(ValueKey('llm_service_preset_$preset')));
     await tester.pumpAndSettle();
-    expect(find.textContaining(preset == 'omniroute' ? 'OmniRoute API key' : 'gateway key'), findsOneWidget);
+    expect(find.textContaining('gateway key'), findsOneWidget);
+    expect(find.textContaining('CORS'), findsNothing);
+    await expandDetails(tester);
+    expect(find.textContaining('CORS'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('llm_account_details')));
+    await tester.pumpAndSettle();
     final endpoint = find.byWidgetPredicate((w) =>
         w is TextField && fieldLabel(w) == 'API URL');
     expect(tester.widget<TextField>(endpoint).controller!.text, isEmpty);
     await tester.enterText(endpoint, 'https://gateway.example/v1');
     final key = find.byWidgetPredicate((w) => w is TextField && w.obscureText);
+    expect(fieldLabel(tester.widget<TextField>(key)), 'Gateway key');
     await tester.enterText(key, 'test-key');
     await tester.ensureVisible(saveAction().last);
     await tester.tap(saveAction().last);
@@ -269,9 +280,16 @@ void main() {
     expect(saved.endpointConfig['baseUrl'], 'https://gateway.example/v1');
   }
 
-  for (final preset in ['omniroute', 'claude-gateway', 'gemini-gateway']) {
-    testWidgets('OmniRoute $preset mobile setup',
-        (tester) => checkGatewayForm(tester, preset));
+  for (final (preset, platform) in [
+    ('omniroute', TargetPlatform.android),
+    ('claude-gateway', TargetPlatform.android),
+    ('gemini-gateway', TargetPlatform.iOS),
+    ('claude-gateway', TargetPlatform.macOS),
+    ('gemini-gateway', TargetPlatform.linux),
+    ('claude-gateway', TargetPlatform.windows),
+  ]) {
+    testWidgets('OmniRoute $preset setup on $platform',
+        (tester) => checkGatewayForm(tester, preset, platform));
   }
 
   testWidgets('OmniRoute refresh drops revoked models and updates owner', (tester) async {

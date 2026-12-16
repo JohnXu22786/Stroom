@@ -1,6 +1,8 @@
 {
   "llmSubscriptionGateway": "{name} subscription gateway",
-  "llmSubscriptionGatewayGuide": "Connect the account in OmniRoute or CLIProxyAPI first. Enter its HTTPS /v1 URL and gateway key only. Never paste website cookies or account tokens. Save and refresh models. Bare model IDs do not confirm subscription access or quota. Check billing and disable paid fallback on the gateway.",
+  "llmSubscriptionGatewayGuide": "Use a trusted server already connected to your account. Check billing there. Enter only the gateway key, never cookies or account tokens.",
+  "llmGatewayKey": "Gateway key",
+  "llmGatewaySetup": "Use a reachable HTTPS /v1 URL. Localhost means this device. On Web, allow the Stroom origin via CORS and avoid redirects. Disable paid fallback on the server. A listed model does not guarantee subscription access or quota.",
   "llmClaudeCliGuide": "Install native Claude Code in ~/.local/bin. Sign in through your default browser, then save. Text only, shared with your local Claude account.",
   "llmAgyGuide": "Install agy in ~/.local/bin. Sign in through your default browser, then save. Text only, shared across Antigravity entries.",
   "llmCodeAssistGuide": "Code Assist requires interactive Google sign-in in a desktop terminal. Text only.",
@@ -9031,7 +9033,7 @@
   "llmAccountGuideCookie": "Only use a trusted API that accepts Cookie directly. Paste the value manually (for example, sid=abc). Stroom won’t open a website or renew the Cookie.",
   "llmAccountGuideCookieUrl": "Enter an HTTPS API base URL with its version and no login details, query or fragment.",
   "llmAccountGuideCookieInvalid": "Enter a valid Cookie value without the header name or attributes. Enter it again if the server or port changes.",
-  "llmAccountGuideOmniRoute": "Connect Web Cookie accounts in your own OmniRoute instance. Enter its /v1 URL and OmniRoute API key here. On phones, use a reachable HTTPS URL. Localhost refers to this device. For Web, allow the Stroom origin via CORS and avoid redirects. Never enter website cookies here. Save and refresh models, then select a discovered model for Chat or Task Flow.",
+  "llmAccountGuideOmniRoute": "Use a trusted OmniRoute server with Web Cookie already connected. Check billing there. Enter only the gateway key, never cookies.",
   "llmAccountGuideLmStudio": "Use the full LM Studio chat URL. On a phone, replace localhost with the address of your computer.",
   "llmAccountGuideBaseUrl": "Enter the API base URL, for example https://api.example.com/v1. Do not add a chat/completions path; Stroom adds the selected protocol path.",
   "@llmAccountGuideBaseUrl": {"description": "Custom compatible endpoint base URL format."},
