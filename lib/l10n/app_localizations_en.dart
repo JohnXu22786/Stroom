@@ -10,6 +10,14 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get llmAgyGuide =>
+      'Text only. Install official agy in ~/.local/bin. Run HOME=~/.stroom-agy ~/.local/bin/agy login --no-browser and open the link in your browser. Use a clean profile without plugins or keys. See docs/google-cli.md for Windows and setup.';
+
+  @override
+  String get llmCodeAssistGuide =>
+      'Text only. Install Node in ~/.local/bin and Gemini CLI in ~/.stroom-gemini. Run HOME=~/.stroom-gemini NO_BROWSER=true ~/.local/bin/node ~/.stroom-gemini/node_modules/@google/gemini-cli/bundle/gemini.js and choose Google sign-in for Code Assist. See docs/google-cli.md for project and Windows setup.';
+
+  @override
   String get llmClaudeCliGuide =>
       'Install the official native Claude Code desktop CLI. Run claude auth login to sign in or reconnect. Text only. Uses the current local account. Run claude auth logout to sign out.';
 
@@ -14449,6 +14457,14 @@ class AppLocalizationsEn extends AppLocalizations {
 /// The translations for English, as used in the United States (`en_US`).
 class AppLocalizationsEnUs extends AppLocalizationsEn {
   AppLocalizationsEnUs() : super('en_US');
+
+  @override
+  String get llmAgyGuide =>
+      'Text only. Install official agy in ~/.local/bin. Run HOME=~/.stroom-agy ~/.local/bin/agy login --no-browser and open the link in your browser. Use a clean profile without plugins or keys. See docs/google-cli.md for Windows and setup.';
+
+  @override
+  String get llmCodeAssistGuide =>
+      'Text only. Install Node in ~/.local/bin and Gemini CLI in ~/.stroom-gemini. Run HOME=~/.stroom-gemini NO_BROWSER=true ~/.local/bin/node ~/.stroom-gemini/node_modules/@google/gemini-cli/bundle/gemini.js and choose Google sign-in for Code Assist. See docs/google-cli.md for project and Windows setup.';
 
   @override
   String get llmClaudeCliGuide =>

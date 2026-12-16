@@ -23,6 +23,7 @@ import 'package:stroom/ai_gateway/ai_gateway.dart';
 import 'package:stroom/src/ai_gateway/ai_gateway_facade.dart';
 import 'package:stroom/services/llm_connector_service.dart';
 import 'package:stroom/services/claude_cli_service.dart';
+import 'package:stroom/services/google_cli_service.dart';
 import 'package:stroom/services/llm_connector_model_catalog.dart';
 import 'package:stroom/services/llm_provider_preset_catalog.dart';
 import 'package:stroom/services/cloudflare_workers_ai_connector.dart';
@@ -5793,6 +5794,108 @@ void main() {
     expect(credentials.values, isEmpty);
   });
 
+  for (final personal in [true, false]) {
+    testWidgets(
+      'Google CLI registers text models and stores no secret (personal: $personal)',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(420, 760);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final cli = _RetryGoogleCli();
+        final credentials = _MemoryCredentialStore();
+        final service = LlmAccountConnectorService(
+          preferences: _MemoryPreferences(),
+          credentialStore: credentials,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(
+              platform: TargetPlatform.linux,
+              brightness: personal ? Brightness.light : Brightness.dark,
+            ),
+            home: LlmAccountManagementPage(
+              gateway: _testGateway(service, googleCliService: cli),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('添加账号'));
+        await tester.pumpAndSettle();
+        await selectCustom(tester);
+        await tester.enterText(find.byType(TextField).first, 'Local Gemini');
+
+        await selectConnector(tester, personal ? 'agy-cli' : 'gemini-cli');
+
+        expectAuth('none');
+        expect(
+          find.textContaining(personal ? 'agy login' : 'stroom-gemini'),
+          findsOneWidget,
+        );
+
+        expect(
+          tester
+              .widget<TextField>(
+                find.byWidgetPredicate(
+                  (widget) =>
+                      widget is TextField &&
+                      widget.decoration?.labelText == '上游模型与能力',
+                ),
+              )
+              .controller!
+              .text,
+          contains(personal ? 'gemini-4-hydrogen-medium' : 'auto'),
+        );
+        expect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is TextField &&
+                widget.decoration?.labelText?.contains('端点地址') == true,
+          ),
+          findsNothing,
+        );
+
+        await tester.ensureVisible(saveAction().last);
+        await tester.tap(saveAction().last);
+        await tester.pumpAndSettle();
+
+        final saved = (await service.listAccounts()).single;
+        expect(saved.connectorType, personal ? 'agy-cli' : 'gemini-cli');
+        expect(
+          saved.models.map((m) => m.upstreamModelId),
+          personal
+              ? ['gemini-4-hydrogen-medium', 'gemini-4-argon-medium']
+              : ['auto', 'gemini-2.5-pro', 'gemini-3.5-flash'],
+        );
+        expect(saved.authType, 'none');
+        expect(saved.displayName, 'Local Gemini');
+        expect(saved.credentialRef, isNull);
+        expect(saved.endpointConfig, isEmpty);
+        expect(credentials.values, isEmpty);
+
+        if (personal) {
+          await _openManagementDetail(tester, 'Local Gemini');
+          await tester.tap(find.text('编辑账号'));
+          await tester.pumpAndSettle();
+          await expandDetails(tester);
+          final check = find.text('检查本地 Antigravity CLI');
+          for (final ready in [false, true]) {
+            cli.ready = ready;
+            await tester.ensureVisible(check);
+            await tester.tap(check);
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 400));
+            expect(
+              find.text('请检查安装和登录状态。'),
+              ready ? findsNothing : findsOneWidget,
+            );
+          }
+          expect(find.text('Antigravity CLI 已安装并可运行。'), findsOneWidget);
+        }
+      },
+    );
+  }
+
   testWidgets('Claude CLI registers text models and stores no secret', (
     tester,
   ) async {
@@ -11188,6 +11291,13 @@ Future<void> _openFirstManagementDetail(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+class _RetryGoogleCli extends GoogleCliService {
+  bool ready = false;
+
+  @override
+  Future<bool> signedIn([CancelToken? cancel]) async => ready;
+}
+
 class _RetryClaudeCli extends ClaudeCliService {
   late Completer<bool> result;
 
@@ -11199,6 +11309,7 @@ LlmChatRoutingRuntime _testGateway(
   LlmAccountConnectorService service, {
   Dio? oauthDio,
   AiGatewayOAuthAuthorization? oauthAuthorization,
+  GoogleCliService? googleCliService,
   ClaudeCliService? claudeCliService,
   DevinCliAcpService? devinCliAcpService,
 }) => LlmChatRoutingRuntime(
@@ -11206,6 +11317,7 @@ LlmChatRoutingRuntime _testGateway(
   routingService: LlmRoutingService(accountService: service),
   oauthDio: oauthDio,
   oauthAuthorization: oauthAuthorization,
+  googleCliService: googleCliService,
   claudeCliService: claudeCliService,
   devinCliAcpService: devinCliAcpService,
 );

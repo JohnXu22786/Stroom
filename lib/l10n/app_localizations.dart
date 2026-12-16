@@ -121,6 +121,18 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @llmAgyGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Text only. Install official agy in ~/.local/bin. Run HOME=~/.stroom-agy ~/.local/bin/agy login --no-browser and open the link in your browser. Use a clean profile without plugins or keys. See docs/google-cli.md for Windows and setup.'**
+  String get llmAgyGuide;
+
+  /// No description provided for @llmCodeAssistGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Text only. Install Node in ~/.local/bin and Gemini CLI in ~/.stroom-gemini. Run HOME=~/.stroom-gemini NO_BROWSER=true ~/.local/bin/node ~/.stroom-gemini/node_modules/@google/gemini-cli/bundle/gemini.js and choose Google sign-in for Code Assist. See docs/google-cli.md for project and Windows setup.'**
+  String get llmCodeAssistGuide;
+
   /// No description provided for @llmClaudeCliGuide.
   ///
   /// In en, this message translates to:
