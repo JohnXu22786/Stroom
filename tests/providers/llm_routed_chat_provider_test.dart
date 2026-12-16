@@ -12,6 +12,7 @@ import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/llm_routed_chat_provider.dart';
 import 'package:stroom/services/chat_adapter.dart';
+import 'package:stroom/services/claude_cli_service.dart';
 import 'package:stroom/services/chat_service.dart';
 import 'package:stroom/services/llm_account_migration_service.dart';
 import 'package:stroom/services/llm_chat_runtime.dart';
@@ -708,6 +709,150 @@ void main() {
         ),
       );
     },
+  );
+  Future<ClaudeCliService> fakeClaude(String method) async {
+    final dir = await Directory.systemTemp.createTemp();
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/claude');
+    await file.writeAsString(r'''#!/bin/sh
+set -eu
+if echo "$*" | grep -q 'auth status'; then
+  echo '{"loggedIn":true,"authMethod":"METHOD","apiProvider":"firstParty"}'
+  exit
+fi
+case " $* " in
+  *" --tools  --strict-mcp-config --disable-slash-commands "*) ;;
+  *) exit 1;;
+esac
+grep -Eq 'Say hello|Summarize the task'
+echo '{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"Local Claude reply"}}}'
+echo '{"type":"result","subtype":"success","is_error":false,"result":"Local Claude reply"}'
+'''.replaceAll('METHOD',method));
+    await Process.run('chmod',['700',file.path]);
+    return ClaudeCliService.forTesting(file.path);
+  }
+
+  test('Claude CLI rejects API key sign-in', () async {
+    final service = await fakeClaude('api_key');
+    expect(await service.signedIn(),isFalse);
+  },skip: Platform.isWindows);
+
+  test(
+    'Claude CLI routes Chat and Task Flow through print mode',
+    () async {
+      final preferences = _MemoryPreferences();
+      final credentials = _MemoryCredentialStore();
+      final accounts = LlmAccountConnectorService(
+        preferences: preferences,
+        credentialStore: credentials,
+      );
+      const accountId = 'claude-cli-local';
+      const groupId = 'claude-cli-group';
+      const modelId = 'claude-cli-model';
+      const upstreamModelId = 'sonnet';
+      final account = await accounts.saveAccount(
+        LlmAccount(
+          id: accountId,
+          connectorType: 'claude-cli',
+          authType: 'none',
+          displayName: 'Local Claude CLI',
+          status: LlmAccountStatus.ready,
+          models: const [
+            LlmUpstreamModel(
+              id: modelId,
+              upstreamModelId: upstreamModelId,
+              displayName: 'Sonnet',
+              capabilities: {
+                'chat': true,
+                'streaming': true,
+                'textOnly': true,
+                'vision': false,
+                'audio': false,
+                'supportedApiProtocols': ['openai.chat_completions'],
+              },
+            ),
+          ],
+        ),
+      );
+      expect(account.credentialRef, isNull);
+      expect(credentials.values, isEmpty);
+      final group = LlmModelGroup(
+        id: groupId,
+        displayName: 'Local Claude CLI',
+        members: const [
+          LlmModelGroupMember(
+            accountId: accountId,
+            localModelId: modelId,
+            upstreamModelId: upstreamModelId,
+          ),
+        ],
+      );
+      await accounts.saveModelGroup(group);
+      final runtime = LlmChatRoutingRuntime(
+        accountService: accounts,
+        routingService: LlmRoutingService(
+          accountService: accounts,
+          stateStore: LlmRoutingStateStore(preferences: preferences),
+          concurrency: LlmConcurrencyReservations(),
+        ),
+        claudeCliService: await fakeClaude('claude.ai'),
+      );
+      final chatProvider = LlmRoutedChatProvider(
+        runtime: Future.value(runtime),
+        groupId: groupId,
+        localModelId: modelId,
+        endpointType: 'openai',
+        apiProtocol: 'openai.chat_completions',
+      );
+      expect(
+        await chatProvider.chat(const [
+          {'role': 'user', 'content': 'Say hello.'},
+        ]),
+        'Local Claude reply',
+      );
+      final streamedChat = await chatProvider.chatStream(const [
+        {'role': 'user', 'content': 'Say hello.'},
+      ]).toList();
+      expect(
+        streamedChat.map((event) => event.text).join(),
+        'Local Claude reply',
+      );
+
+      final config = buildLlmModelGroupProviderConfigs(
+        accounts: [account],
+        groups: [group],
+      ).single;
+      final entries = ProviderEntriesState(
+        entries: [
+          ProviderEntry(
+            id: 'claude-task-flow-group',
+            type: 'llm',
+            name: 'Local Claude CLI',
+            configs: [config],
+          ),
+        ],
+      );
+      final adapter = ChatAdapter(routingRuntime: Future.value(runtime))
+        ..configure(entries);
+      addTearDown(adapter.dispose);
+      final taskFlowService = adapter.getOrCreateService(
+        'claude-task-flow-conversation',
+        entriesState: entries,
+        modelReference: {
+          'configId': config.id,
+          'modelId': config.models.single.id,
+        },
+      );
+      // ignore: invalid_use_of_visible_for_testing_member
+      expect(taskFlowService?.provider, isA<LlmRoutedChatProvider>());
+      expect(
+        // ignore: invalid_use_of_visible_for_testing_member
+        await taskFlowService!.provider!.chat(const [
+          {'role': 'user', 'content': 'Summarize the task.'},
+        ]),
+        'Local Claude reply',
+      );
+    },skip: Platform.isWindows,
   );
   test(
     'Codex App Server routes Chat and Task Flow through local app-server',

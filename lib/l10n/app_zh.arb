@@ -1,4 +1,9 @@
 {
+  "llmClaudeCliGuide": "请在桌面端安装官方 Claude Code 原生版，在终端运行 claude auth login 登录或重新授权。仅支持文本，始终使用本机当前账号。运行 claude auth logout 撤销登录。",
+  "llmClaudeCliChecking": "正在检查 Claude Code 登录状态…",
+  "llmClaudeCliCheck": "检查 Claude Code 登录状态",
+  "llmClaudeCliReady": "Claude Code 已登录。",
+  "llmClaudeCliError": "请检查原生版安装位置并运行 claude auth login。",
   "llmCodingPlan": "编程套餐",
   "llmApiRegion": "API 地区",
   "llmDomesticRegion": "中国大陆",

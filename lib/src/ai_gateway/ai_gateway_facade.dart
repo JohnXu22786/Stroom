@@ -16,6 +16,7 @@ import '../../services/llm_connector_service.dart';
 import '../../services/devin_cli_acp_service.dart';
 import '../../services/auggie_cli_service.dart';
 import '../../services/codex_app_server_service.dart';
+import '../../services/claude_cli_service.dart';
 import '../../services/zcode_cli_service.dart';
 import '../../services/qoder_cli_service.dart';
 import '../../services/llm_connector_http_client.dart';
@@ -80,6 +81,7 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
   final DevinCliAcpService _devinCliAcp;
   final AuggieCliService _auggieCli;
   final CodexAppServerService _codexAppServer;
+  final ClaudeCliService _claudeCli;
   final ZcodeCliService _zcodeCli;
   final QoderCliService _qoderCli;
   @override
@@ -99,6 +101,7 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
   late final AiGatewayModelDiscovery modelDiscovery = _LlmGatewayModelDiscovery(
     _accountService,
     _codexAppServer,
+    _claudeCli,
     _zcodeCli,
   );
   final LlmRoutingService _routingService;
@@ -110,6 +113,7 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
     _qoderCli,
     _auggieCli,
     _codexAppServer,
+    _claudeCli,
     _zcodeCli,
   );
 
@@ -123,6 +127,7 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
     QoderCliService? qoderCliService,
     AuggieCliService? auggieCliService,
     CodexAppServerService? codexAppServerService,
+    ClaudeCliService? claudeCliService,
     ZcodeCliService? zcodeCliService,
   })  : _accountService = accountService,
         _oauthDio = oauthDio,
@@ -130,6 +135,7 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
         _devinCliAcp = devinCliAcpService ?? DevinCliAcpService(),
         _auggieCli = auggieCliService ?? AuggieCliService(),
         _codexAppServer = codexAppServerService ?? CodexAppServerService(),
+        _claudeCli = claudeCliService ?? const ClaudeCliService(),
         _zcodeCli = zcodeCliService ?? ZcodeCliService(),
         _qoderCli = qoderCliService ??
             QoderCliService(readCredential: accountService.readCredential),
@@ -2538,16 +2544,27 @@ class _LlmGatewayProviderCatalog implements AiGatewayProviderCatalog {
 class _LlmGatewayModelDiscovery implements AiGatewayModelDiscovery {
   final LlmAccountConnectorService _accounts;
   final CodexAppServerService _codexAppServer;
+  final ClaudeCliService _claudeCli;
   final ZcodeCliService _zcodeCli;
 
   const _LlmGatewayModelDiscovery(
     this._accounts,
     this._codexAppServer,
+    this._claudeCli,
     this._zcodeCli,
   );
 
   @override
   Future<void> testConnection(AiGatewayAccount account) async {
+    if (account.connectorType == 'claude-cli') {
+      if (!await _claudeCli.signedIn()) {
+        throw AiGatewayExecutionException(
+          kind: AiGatewayFailureKind.authenticationRequired,
+          code: 'claude_cli_authenticationRequired',
+        );
+      }
+      return;
+    }
     if (account.connectorType == 'zcode-cli') {
       if (account.authType != 'none' || account.hasCredential) {
         throw AiGatewayExecutionException(
@@ -2808,6 +2825,7 @@ class _LlmGatewayExecutor
   final QoderCliService _qoderCli;
   final AuggieCliService _auggieCli;
   final CodexAppServerService _codexAppServer;
+  final ClaudeCliService _claudeCli;
   final ZcodeCliService _zcodeCli;
 
   const _LlmGatewayExecutor(
@@ -2816,6 +2834,7 @@ class _LlmGatewayExecutor
     this._qoderCli,
     this._auggieCli,
     this._codexAppServer,
+    this._claudeCli,
     this._zcodeCli,
   );
 
@@ -2875,6 +2894,13 @@ class _LlmGatewayExecutor
     Duration? sendTimeout,
     Duration? receiveTimeout,
   }) async {
+    if (account.connectorType == 'claude-cli') {
+      if (account.authType != 'none' || account.hasCredential ||
+          account.endpointConfig.isNotEmpty) {
+        throw AiGatewayExecutionException(kind: AiGatewayFailureKind.request);
+      }
+      return _claudeCli.request(modelId, body, stream, cancelToken, onRequestSent);
+    }
     if (account.connectorType == 'zcode-cli') {
       if (account.authType != 'none' || account.hasCredential) {
         throw AiGatewayExecutionException(

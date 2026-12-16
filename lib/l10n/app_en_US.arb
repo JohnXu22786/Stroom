@@ -1,4 +1,9 @@
 {
+  "llmClaudeCliGuide": "Install the official native Claude Code desktop CLI. Run claude auth login to sign in or reconnect. Text only. Uses the current local account. Run claude auth logout to sign out.",
+  "llmClaudeCliChecking": "Checking Claude Code sign-in…",
+  "llmClaudeCliCheck": "Check Claude Code sign-in",
+  "llmClaudeCliReady": "Claude Code is signed in.",
+  "llmClaudeCliError": "Check the native installation and run claude auth login.",
   "@@locale": "en_US",
   "galleryPermissionTitle": "Photo library access required",
   "galleryPermissionMessage": "Allow Stroom to access photos and videos in system settings.",

@@ -10,6 +10,22 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get llmClaudeCliGuide =>
+      '请在桌面端安装官方 Claude Code 原生版，在终端运行 claude auth login 登录或重新授权。仅支持文本，始终使用本机当前账号。运行 claude auth logout 撤销登录。';
+
+  @override
+  String get llmClaudeCliChecking => '正在检查 Claude Code 登录状态…';
+
+  @override
+  String get llmClaudeCliCheck => '检查 Claude Code 登录状态';
+
+  @override
+  String get llmClaudeCliReady => 'Claude Code 已登录。';
+
+  @override
+  String get llmClaudeCliError => '请检查原生版安装位置并运行 claude auth login。';
+
+  @override
   String get llmCodingPlan => '编程套餐';
 
   @override
@@ -13614,6 +13630,22 @@ class AppLocalizationsZh extends AppLocalizations {
 /// The translations for Chinese, as used in China (`zh_CN`).
 class AppLocalizationsZhCn extends AppLocalizationsZh {
   AppLocalizationsZhCn() : super('zh_CN');
+
+  @override
+  String get llmClaudeCliGuide =>
+      '请在桌面端安装官方 Claude Code 原生版，在终端运行 claude auth login 登录或重新授权。仅支持文本，始终使用本机当前账号。运行 claude auth logout 撤销登录。';
+
+  @override
+  String get llmClaudeCliChecking => '正在检查 Claude Code 登录状态…';
+
+  @override
+  String get llmClaudeCliCheck => '检查 Claude Code 登录状态';
+
+  @override
+  String get llmClaudeCliReady => 'Claude Code 已登录。';
+
+  @override
+  String get llmClaudeCliError => '请检查原生版安装位置并运行 claude auth login。';
 
   @override
   String get galleryPermissionTitle => '需要访问相册';

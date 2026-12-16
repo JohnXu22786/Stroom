@@ -34,6 +34,7 @@ import 'azure_openai_endpoint.dart';
 import 'clova_studio_protocol.dart';
 import 'oneminai_protocol.dart';
 import 'auggie_cli_service.dart';
+import 'claude_cli_service.dart';
 import 'zcode_cli_service.dart';
 
 /// Frozen upstream implementation used to define this connector catalog.
@@ -448,6 +449,13 @@ abstract final class LlmConnectorRegistry {
       protocol: LlmNativeProtocol.codexAppServer,
       authTypes: {'none'},
       modelCatalog: kPinnedCodexModels,
+    ),
+    LlmConnectorDefinition(
+      id: 'claude-cli',
+      displayName: 'Claude Code CLI',
+      protocol: LlmNativeProtocol.openAIChatCompletions,
+      authTypes: {'none'},
+      modelCatalog: claudeCliModels,
     ),
     LlmConnectorDefinition(
       id: 'zcode-cli',
@@ -869,7 +877,7 @@ abstract final class LlmConnectorRegistry {
       switch (canonicalId(connectorType)) {
         'codex' => 'openai',
         'codex-app-server' => 'openai',
-        'zcode-cli' => 'openai',
+        'claude-cli' || 'zcode-cli' => 'openai',
         'clova-studio' => 'clova.studio.chat',
         'oneminai' => kOneMinAiProtocolId,
         'amazon-q' => 'amazon-q.chat',
@@ -950,7 +958,7 @@ abstract final class LlmConnectorRegistry {
       'codex-app-server' => authType == 'none',
       'claude' => authType == 'api_key',
       'kimi-coding' => false,
-      'zcode-cli' => authType == 'none',
+      'claude-cli' || 'zcode-cli' => authType == 'none',
       'xai' || 'meta' => authType == 'api_key',
       'muse-code' => authType == 'oauth',
       'antigravity' => false,
@@ -2395,6 +2403,12 @@ class LlmAccountConnectorService {
               'supportedApiProtocols': ['openai.chat_completions'],
             },
             'devin-cli-agentic' => const {'chat': true, 'streaming': true},
+            'claude-cli' => const {
+              'chat': true,
+              'streaming': true,
+              'textOnly': true,
+              'supportedApiProtocols': ['openai.chat_completions'],
+            },
             'codex-app-server' => {
               if (!connector.modelCatalog[index].startsWith('gpt-image-'))
                 'chat': true,
@@ -5675,6 +5689,7 @@ class LlmAccountConnectorService {
       }
       if ((account.connectorType == 'auggie' ||
               account.connectorType == 'codex-app-server' ||
+              account.connectorType == 'claude-cli' ||
               account.connectorType == 'zcode-cli') &&
           secret != null) {
         throw const LlmAccountConnectorException();
@@ -6400,6 +6415,15 @@ class LlmAccountConnectorService {
                 'apiBase',
                 'websocketUrl',
               }.contains(key),
+            ))) {
+      throw const LlmAccountConnectorException();
+    }
+    if (account.connectorType == 'claude-cli' &&
+        (account.authType != 'none' ||
+            account.credentialRef != null ||
+            account.endpointConfig.isNotEmpty ||
+            account.models.any(
+              (model) => !claudeCliModels.contains(model.upstreamModelId),
             ))) {
       throw const LlmAccountConnectorException();
     }

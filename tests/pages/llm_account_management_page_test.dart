@@ -22,6 +22,7 @@ import 'package:stroom/services/llm_account_migration_service.dart';
 import 'package:stroom/ai_gateway/ai_gateway.dart';
 import 'package:stroom/src/ai_gateway/ai_gateway_facade.dart';
 import 'package:stroom/services/llm_connector_service.dart';
+import 'package:stroom/services/claude_cli_service.dart';
 import 'package:stroom/services/llm_connector_model_catalog.dart';
 import 'package:stroom/services/llm_provider_preset_catalog.dart';
 import 'package:stroom/services/cloudflare_workers_ai_connector.dart';
@@ -953,8 +954,15 @@ void main() {
     final first = find.byKey(const ValueKey('llm_connector_choice_oneminai'));
     final preset = find.byKey(const ValueKey('llm_service_preset_agentrouter'));
     final horde = find.byKey(const ValueKey('llm_connector_choice_aihorde'));
-    final anthropic = find.byKey(const ValueKey('llm_connector_choice_claude'));
+    final anthropic = find.byKey(const ValueKey('llm_connector_company_anthropic'));
     expect(tester.getTopLeft(custom).dy, lessThan(tester.getTopLeft(anthropic).dy));
+    await tester.tap(anthropic);
+    await tester.pumpAndSettle();
+    for (final id in ['claude', 'claude-cli']) {
+      expect(find.byKey(ValueKey('llm_connector_choice_$id')), findsOneWidget);
+    }
+    await tester.tap(find.byKey(const ValueKey('llm_connector_picker_back')));
+    await tester.pumpAndSettle();
     expect(first, findsNothing);
     final more = find.byKey(const ValueKey('llm_connector_more'));
     await tester.scrollUntilVisible(
@@ -5783,6 +5791,90 @@ void main() {
     );
     expect(saved.endpointConfig, isNot(contains('baseUrl')));
     expect(credentials.values, isEmpty);
+  });
+
+  testWidgets('Claude CLI registers text models and stores no secret', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(420, 760);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final cli = _RetryClaudeCli();
+    final credentials = _MemoryCredentialStore();
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: credentials,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.linux, brightness: Brightness.dark),
+        home: LlmAccountManagementPage(gateway: _testGateway(service, claudeCliService: cli)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await selectCustom(tester);
+    await tester.enterText(find.byType(TextField).first, 'Local Claude');
+
+    await selectConnector(tester, 'claude-cli');
+
+    expectAuth('none');
+    expect(find.textContaining('claude auth login'), findsOneWidget);
+
+    expect(
+      tester
+          .widget<TextField>(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is TextField &&
+                  widget.decoration?.labelText == '上游模型与能力',
+            ),
+          )
+          .controller!
+          .text,
+      contains('sonnet'),
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField &&
+            widget.decoration?.labelText?.contains('端点地址') == true,
+      ),
+      findsNothing,
+    );
+
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
+    await tester.pumpAndSettle();
+
+    final saved = (await service.listAccounts()).single;
+    expect(saved.connectorType, 'claude-cli');
+    expect(saved.models.map((m) => m.upstreamModelId), ['sonnet', 'opus', 'haiku']);
+    expect(saved.authType, 'none');
+    expect(saved.displayName, 'Local Claude');
+    expect(saved.credentialRef, isNull);
+    expect(saved.endpointConfig, isEmpty);
+    expect(credentials.values, isEmpty);
+
+    await _openManagementDetail(tester, 'Local Claude');
+    await tester.tap(find.text('编辑账号'));
+    await tester.pumpAndSettle();
+    await expandDetails(tester);
+    final check = find.text('检查 Claude Code 登录状态');
+    for (final signedIn in [false, true]) {
+      cli.result = Completer<bool>();
+      await tester.ensureVisible(check);
+      await tester.tap(check);
+      await tester.pump();
+      expect(find.text('正在检查 Claude Code 登录状态…'), findsOneWidget);
+      cli.result.complete(signedIn);
+      await tester.pumpAndSettle();
+      expect(find.text('请运行 claude auth login。'),
+          signedIn ? findsNothing : findsOneWidget);
+    }
+    expect(find.text('Claude Code 已登录。'), findsOneWidget);
   });
 
   testWidgets('ZCode account uses its local Coding Plan and stores no secret', (
@@ -11096,16 +11188,25 @@ Future<void> _openFirstManagementDetail(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+class _RetryClaudeCli extends ClaudeCliService {
+  late Completer<bool> result;
+
+  @override
+  Future<bool> signedIn([CancelToken? cancel]) => result.future;
+}
+
 LlmChatRoutingRuntime _testGateway(
   LlmAccountConnectorService service, {
   Dio? oauthDio,
   AiGatewayOAuthAuthorization? oauthAuthorization,
+  ClaudeCliService? claudeCliService,
   DevinCliAcpService? devinCliAcpService,
 }) => LlmChatRoutingRuntime(
   accountService: service,
   routingService: LlmRoutingService(accountService: service),
   oauthDio: oauthDio,
   oauthAuthorization: oauthAuthorization,
+  claudeCliService: claudeCliService,
   devinCliAcpService: devinCliAcpService,
 );
 

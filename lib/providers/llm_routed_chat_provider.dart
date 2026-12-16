@@ -124,6 +124,7 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
           'qoder',
           'qwen-cloud',
           'qwen-cloud-token-plan',
+          'claude-cli',
           'zcode-cli',
           'command-code',
           'zed-hosted',
@@ -212,9 +213,9 @@ String llmRoutedChatProtocolForAccountModel({
     }
     return 'openai.responses';
   }
-  if (account.connectorType == 'zcode-cli') {
+  if (account.connectorType == 'claude-cli' || account.connectorType == 'zcode-cli') {
     if (account.authType != 'none' || account.hasCredential) {
-      throw StateError('ZCode CLI accounts do not store Stroom credentials.');
+      throw StateError('Local CLI accounts do not store Stroom credentials.');
     }
     final model = account.models
         .where((item) => item.upstreamModelId == upstreamModelId)
@@ -226,7 +227,7 @@ String llmRoutedChatProtocolForAccountModel({
     if (configured is String &&
         configured.isNotEmpty &&
         configured != 'openai.chat_completions') {
-      throw StateError('ZCode CLI uses native Chat Completions requests.');
+      throw StateError('Local CLI uses native Chat Completions requests.');
     }
     return 'openai.chat_completions';
   }
