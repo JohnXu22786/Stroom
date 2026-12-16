@@ -4596,6 +4596,7 @@ String _authLabel(
     return 'Claude Code OAuth';
   }
   return switch (type) {
+    'cookie' => 'Cookie',
     'api_key' => switch (connectorType) {
       'bedrock' => 'Amazon Bedrock API Key',
       'aihorde' => 'AI Horde API Key (higher queue priority)',
@@ -4629,6 +4630,7 @@ String _authSourceLabel(
       account.connectorType == 'vertex'
           ? '$provider ${l10n?.llmAccountUiLegacyOAuth ?? '旧版 OAuth（不支持）'}; ${l10n?.llmAccountUiPleaseSelect ?? '请选择受支持的认证方式后再保存此账号。'}'
           : '$provider OAuth',
+    'cookie' => 'Cookie',
     'setup_token' => '$provider Setup Token',
     'api_key' =>
       account.connectorType == 'bedrock'
@@ -6276,6 +6278,14 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         connector.displayName;
     final custom = _connectorType == 'openai-compatibility' &&
         (_providerPresetId == null || llmAccountShortcutPresets.containsKey(_providerPresetId));
+    final cookie = _authType == 'cookie';
+    final lmStudio = _providerPresetId == 'lmstudio';
+    final urlGuide = cookie
+        ? l10n?.llmAccountGuideCookieUrl ?? '请输入 HTTPS API 基础地址。'
+        : lmStudio
+        ? l10n?.llmAccountGuideLmStudio ?? '请填写完整的 LM Studio 聊天接口地址。'
+        : l10n?.llmAccountGuideBaseUrl ??
+            '请输入 API 基础地址，例如 https://api.example.com/v1。';
     final openRouter = custom && _authType == 'api_key' &&
         _isOpenRouterEndpoint(_endpoint.text.trim());
     final signIn = _authType == 'oauth' && !_usesJsonCredential &&
@@ -6483,10 +6493,13 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         '请向服务提供方获取 API Key。'
                     : l10n?.llmAccountGuideGetCredential(title, l10n.mcpApiKey) ??
                         '请从 $title 的官方控制台获取 API Key。'),
-              if (!_details && custom && _authType == 'none')
+              if (cookie)
+                Text(l10n?.llmAccountGuideCookie ??
+                    '仅用于直接接受 Cookie 的可信 API。请手动粘贴 Cookie 值。'),
+              if (!_details && custom && !lmStudio && _authType == 'none')
                 Text(l10n?.llmAccountGuideCustomNoAuth ??
                     '请在下方填写服务的基础地址。仅当服务允许匿名访问时，才选择“无需密钥”。'),
-              if (_details &&
+              if (_details && !cookie && !lmStudio &&
                   authLimitation == null &&
                   !legacyAistudioRelay &&
                   !currentRouteUnavailable &&
@@ -6824,10 +6837,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 TextField(
                   controller: _oauthClientId,
                   decoration: InputDecoration(
-                    labelText:
-                        AppLocalizations.of(context)
-                            ?.llmAccountUiCredentialsText ??
-                        'GitLab Duo OAuth client ID',
+                    label: ConstrainedText(
+                      l10n?.llmAccountGitLabClientId ?? 'GitLab Duo OAuth client ID',
+                    ),
                     helperText:
                         AppLocalizations.of(context)?.llmAccountUiGitLabUser ??
                         'GitLab 用户设置 → Applications',
@@ -6838,10 +6850,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   controller: _oauthClientSecret,
                   obscureText: true,
                   decoration: InputDecoration(
-                    labelText:
-                        AppLocalizations.of(context)
-                            ?.llmAccountUiCredentialsText ??
-                        'GitLab Duo OAuth client secret',
+                    label: ConstrainedText(
+                      l10n?.llmAccountGitLabClientSecret ?? 'GitLab Duo OAuth client secret',
+                    ),
                     helperText:
                         AppLocalizations.of(context)?.llmAccountUiOnlySaved ??
                         '仅保存在平台安全存储；公开客户端可留空。',
@@ -6869,10 +6880,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 TextField(
                   controller: _oauthClientId,
                   decoration: InputDecoration(
-                    labelText:
-                        AppLocalizations.of(context)
-                            ?.llmAccountUiCredentialsText ??
-                        'Google OAuth Desktop client ID',
+                    label: ConstrainedText(
+                      l10n?.llmAccountGoogleClientId ?? 'Google OAuth Desktop client ID',
+                    ),
                   ),
                   onChanged: (_) => setState(() => _draftChanged = true),
                 ),
@@ -6880,10 +6890,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   controller: _oauthClientSecret,
                   obscureText: true,
                   decoration: InputDecoration(
-                    labelText:
-                        AppLocalizations.of(context)
-                            ?.llmAccountUiCredentialsText ??
-                        'Google OAuth client secret',
+                    label: ConstrainedText(
+                      l10n?.llmAccountGoogleClientSecret ?? 'Google OAuth client secret',
+                    ),
                     helperText:
                         AppLocalizations.of(context)?.llmAccountUiOnlyStored ??
                         '只保存在平台安全存储中。',
@@ -6957,10 +6966,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                       _connectorType != 'clinepass' &&
                       _connectorType != 'trae',
                   decoration: InputDecoration(
-                    errorText: _endpointInvalid
-                        ? l10n?.llmAccountGuideBaseUrl ??
-                            '请输入 API 基础地址，例如 https://api.example.com/v1。'
-                        : null,
+                    errorText: _endpointInvalid ? urlGuide : null,
                     errorMaxLines: 8,
                     label: custom && !_details
                         ? ConstrainedText(l10n?.providerApiUrlLabel ?? 'API 地址')
@@ -7053,8 +7059,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    l10n?.llmAccountGuideBaseUrl ??
-                        'Enter the API base URL, for example https://api.example.com/v1. Do not add a chat/completions path; Stroom adds the selected protocol path.',
+                    urlGuide,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
@@ -7206,7 +7211,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                       _authType != 'aws_credential_chain',
                   obscureText: true,
                   decoration: InputDecoration(
-                    label: _authType == 'api_key'
+                    label: cookie
+                        ? const ConstrainedText('Cookie')
+                        : _authType == 'api_key'
                         ? ConstrainedText(apiKeyLabel)
                         : null,
                     labelText:
@@ -7233,7 +7240,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                               '服务账号 JSON'
                         : _authType == 'setup_token'
                         ? 'Claude Setup Token'
-                        : _authType == 'api_key'
+                        : cookie || _authType == 'api_key'
                         ? null
                         : _connectorType == 'qoder' && _authType == 'pat'
                         ? 'Qoder PAT（pt-…）'
@@ -7871,6 +7878,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final legacyCustom = widget.account?.connectorType == 'openai-compatibility' &&
         widget.account?.endpointConfig['providerPresetId'] == null;
     final endpoint = _endpoint.text.trim();
+    if (_authType == 'cookie' &&
+        !LlmConnectorRegistry.acceptsCookieEndpoint(endpoint)) {
+      setState(() => _endpointInvalid = true);
+      _focusInvalidField(_endpointFocus);
+      return;
+    }
     if (_connectorType == 'openai-compatibility' &&
         _fixedPreset == null &&
         !(legacyCustom && _providerPresetId == null && endpoint.isEmpty)) {
@@ -8611,6 +8624,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       endpointConfig.remove('headers');
       endpointConfig.remove('modelsUrl');
     }
+    if (_authType == 'cookie') {
+      endpointConfig.removeWhere((key, _) =>
+          !const {'baseUrl', 'apiProtocol', 'modelsUrl'}.contains(key));
+    }
     final selectedPreset = _connectorType == 'openai-compatibility'
         ? _accountPresetForId(_providerPresetId)
         : null;
@@ -8796,6 +8813,15 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       });
       if (key == null || !mounted) return;
       secret = key;
+    }
+    if (_authType == 'cookie' &&
+        (secret.isNotEmpty || !widget.hasCredential || credentialIdentityChanged) &&
+        !LlmConnectorRegistry.acceptsCookieValue(secret)) {
+      setState(() => _credentialInputError =
+          AppLocalizations.of(context)?.llmAccountGuideCookieInvalid ??
+              '请输入有效的 Cookie 值。');
+      _focusInvalidField(_credentialFocus);
+      return;
     }
     if (_authType != 'none' &&
         _authType != 'relay' &&
@@ -10746,6 +10772,7 @@ String _deviceAuthorizationProviderName(String connectorType) =>
 String _connectorAuthLabel(String type, {AppLocalizations? l10n}) =>
     switch (type) {
       'api_key' => l10n?.mcpApiKey ?? 'API key',
+      'cookie' => 'Cookie',
       'oauth' => 'OAuth',
       'setup_token' => l10n?.llmAccountUiSetupToken ?? 'Setup token',
       'session_token' => l10n?.llmAccountUiSessionToken ?? 'Session token',

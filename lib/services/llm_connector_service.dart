@@ -333,6 +333,24 @@ class LlmConnectorDefinition {
 /// The aliases intentionally include the three Kimi identifiers registered by
 /// the source. There is no Gemini CLI authenticator in that snapshot.
 abstract final class LlmConnectorRegistry {
+  static bool acceptsCookieEndpoint(String endpoint) {
+    try {
+      _CookieAuth._https(endpoint);
+      return !kIsWeb;
+    } on LlmAccountConnectorException {
+      return false;
+    }
+  }
+
+  static bool acceptsCookieValue(String value) {
+    try {
+      _CookieAuth.value(value);
+      return !kIsWeb;
+    } on LlmAccountConnectorException {
+      return false;
+    }
+  }
+
   static bool isConversationalModel(
     String modelId,
     Map<String, dynamic> metadata,
