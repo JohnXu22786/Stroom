@@ -13714,7 +13714,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get llmOAuthBrowserSystem => 'System browser';
 
   @override
-  String get llmOAuthBrowserRemember => 'Remember for this provider';
+  String get llmOAuthBrowserRemember => 'Set as default for this provider';
+
+  @override
+  String get llmGoogleOAuthBilling =>
+      'Requests are billed to your Google Cloud project. Personal subscriptions do not apply.';
+
+  @override
+  String get llmGoogleOAuthSetup => 'Google OAuth setup';
 
   @override
   String get llmOAuthBrowserContinue => 'Continue';

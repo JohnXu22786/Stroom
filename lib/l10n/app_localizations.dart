@@ -22197,8 +22197,20 @@ abstract class AppLocalizations {
   /// No description provided for @llmOAuthBrowserRemember.
   ///
   /// In en, this message translates to:
-  /// **'Remember for this provider'**
+  /// **'Set as default for this provider'**
   String get llmOAuthBrowserRemember;
+
+  /// No description provided for @llmGoogleOAuthBilling.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests are billed to your Google Cloud project. Personal subscriptions do not apply.'**
+  String get llmGoogleOAuthBilling;
+
+  /// No description provided for @llmGoogleOAuthSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'Google OAuth setup'**
+  String get llmGoogleOAuthSetup;
 
   /// No description provided for @llmOAuthBrowserContinue.
   ///

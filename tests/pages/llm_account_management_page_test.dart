@@ -3470,6 +3470,46 @@ void main() {
     expect(reopened.models.single.config, isNot(contains('apiProtocolOverride')));
   });
 
+  testWidgets('scaled GLM region keeps the full host visible and selectable', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 740);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(1.5)),
+        child: child!,
+      ),
+      home: LlmAccountManagementPage(gateway: _testGateway(service)),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await openRoutes(tester, 'glm-cn');
+    final region = find.byKey(const ValueKey('llm_account_region'));
+    await tester.ensureVisible(region);
+    void expectVisible(String host) {
+      final field = tester.getRect(region);
+      final label = tester.getRect(find.textContaining(host));
+      expect(label.left, greaterThanOrEqualTo(field.left));
+      expect(label.right, lessThanOrEqualTo(field.right));
+      expect(label.bottom, lessThanOrEqualTo(field.bottom));
+    }
+
+    expectVisible('open.bigmodel.cn');
+    await tester.tap(region);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('api.z.ai').last);
+    await tester.pumpAndSettle();
+    expectVisible('api.z.ai');
+  });
+
   testWidgets('Kimi region switch clears draft before saving', (tester) async {
     final credentials = _MemoryCredentialStore();
     final service = LlmAccountConnectorService(
@@ -5930,8 +5970,8 @@ void main() {
     // browser; this test only checks the OAuth configuration handoff.
     expect(find.text('Choose sign-in browser'), findsOneWidget);
     await tester.tap(find.text('System browser'));
-    await tester.ensureVisible(find.text('Remember for this provider'));
-    await tester.tap(find.text('Remember for this provider'));
+    await tester.ensureVisible(find.text('Set as default for this provider'));
+    await tester.tap(find.text('Set as default for this provider'));
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
