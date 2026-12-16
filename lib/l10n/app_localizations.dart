@@ -121,6 +121,18 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @llmLoopbackUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Web cannot receive the localhost callback. Sign in using the Stroom app.'**
+  String get llmLoopbackUnavailable;
+
+  /// No description provided for @llmEmbeddedUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'In-app sign-in is unavailable on this device.'**
+  String get llmEmbeddedUnavailable;
+
   /// No description provided for @llmSubscriptionGateway.
   ///
   /// In en, this message translates to:
@@ -22320,12 +22332,6 @@ abstract class AppLocalizations {
   /// **'System browser'**
   String get llmOAuthBrowserSystem;
 
-  /// No description provided for @llmOAuthBrowserRemember.
-  ///
-  /// In en, this message translates to:
-  /// **'Set as default for this provider'**
-  String get llmOAuthBrowserRemember;
-
   /// No description provided for @llmGoogleOAuthBilling.
   ///
   /// In en, this message translates to:
@@ -22337,12 +22343,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Google OAuth setup'**
   String get llmGoogleOAuthSetup;
-
-  /// No description provided for @llmOAuthBrowserContinue.
-  ///
-  /// In en, this message translates to:
-  /// **'Continue'**
-  String get llmOAuthBrowserContinue;
 
   /// No description provided for @llmOAuthGuideTitle.
   ///

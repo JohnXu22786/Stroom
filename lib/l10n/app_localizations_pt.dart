@@ -10,6 +10,14 @@ class AppLocalizationsPt extends AppLocalizations {
   AppLocalizationsPt([String locale = 'pt']) : super(locale);
 
   @override
+  String get llmLoopbackUnavailable =>
+      'Web cannot receive the localhost callback. Sign in using the Stroom app.';
+
+  @override
+  String get llmEmbeddedUnavailable =>
+      'In-app sign-in is unavailable on this device.';
+
+  @override
   String llmSubscriptionGateway(Object name) {
     return 'Gateway de assinatura do $name';
   }
@@ -13704,17 +13712,11 @@ class AppLocalizationsPt extends AppLocalizations {
   String get llmOAuthBrowserSystem => 'System browser';
 
   @override
-  String get llmOAuthBrowserRemember => 'Set as default for this provider';
-
-  @override
   String get llmGoogleOAuthBilling =>
       'Requests are billed to your Google Cloud project. Personal subscriptions do not apply.';
 
   @override
   String get llmGoogleOAuthSetup => 'Google OAuth setup';
-
-  @override
-  String get llmOAuthBrowserContinue => 'Continue';
 
   @override
   String llmOAuthGuideTitle(Object provider) {

@@ -5,7 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:uuid/uuid.dart';
 
 /// Whether this OAuth flow can use the app's embedded browser. OpenAI SIWC and
-/// Google Desktop OAuth require the system browser; device grants and native
+/// Google Desktop OAuth require a system-managed tab or browser. Device grants and native
 /// provider integrations have their own dedicated UX.
 bool canUseInAppOAuthBrowser(String connectorType) => const {
       'devin',

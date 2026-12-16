@@ -5,7 +5,10 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:web/web.dart' as web;
 
-// XHR follows redirects even when Dio's followRedirects is false. Keep
+// XHR follows redirects even when Dio's followRedirects is false.
+// Web cannot set Cookie headers or read other origins' sessions. Cross-origin
+// requests require server CORS approval. Keep credentials out of ambient
+// browser storage and send only the explicit, origin-bound gateway key. Keep
 // Fetch isolated to the gateway, including same-origin deployments.
 Dio omniRouteTransport(Dio dio) =>
     dio.clone(httpClientAdapter: _GatewayAdapter());

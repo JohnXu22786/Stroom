@@ -10,6 +10,12 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get llmLoopbackUnavailable => '网页版无法接收本机登录回调，请使用客户端登录。';
+
+  @override
+  String get llmEmbeddedUnavailable => '此设备无法通过应用内浏览器登录。';
+
+  @override
   String llmSubscriptionGateway(Object name) {
     return '$name 订阅网关';
   }
@@ -12771,16 +12777,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llmNoRoutableMembers => '没有可路由的账号成员';
 
   @override
-  String get llmOAuthBrowserChoiceTitle => 'Choose sign-in browser';
+  String get llmOAuthBrowserChoiceTitle => '选择登录方式';
 
   @override
-  String get llmOAuthBrowserInApp => 'Built-in browser';
+  String get llmOAuthBrowserInApp => '应用内浏览器';
 
   @override
-  String get llmOAuthBrowserSystem => 'System browser';
-
-  @override
-  String get llmOAuthBrowserRemember => 'Set as default for this provider';
+  String get llmOAuthBrowserSystem => '系统浏览器';
 
   @override
   String get llmGoogleOAuthBilling =>
@@ -12790,73 +12793,64 @@ class AppLocalizationsZh extends AppLocalizations {
   String get llmGoogleOAuthSetup => 'Google OAuth setup';
 
   @override
-  String get llmOAuthBrowserContinue => 'Continue';
-
-  @override
   String llmOAuthGuideTitle(Object provider) {
-    return 'Connect $provider';
+    return '连接 $provider';
   }
 
   @override
-  String get llmOAuthGuideStepOne => 'Open the authorization page.';
+  String get llmOAuthGuideStepOne => '打开授权页面。';
 
   @override
   String get llmOAuthGuideStepTwo => '在同一设备上登录并同意授权。请保持 Stroom 打开。';
 
   @override
-  String get llmOAuthGuideStepThree =>
-      'Stroom waits for and validates the callback, then saves the account automatically.';
+  String get llmOAuthGuideStepThree => 'Stroom 会自动接收并验证授权结果。';
 
   @override
-  String get llmOAuthGuideWaiting => 'Waiting for authorization…';
+  String get llmOAuthGuideWaiting => '正在等待授权…';
 
   @override
-  String get llmOAuthSystemOnly =>
-      'In-app sign-in is unavailable. Use the system browser.';
+  String get llmOAuthSystemOnly => '此处无法在应用内登录，请使用系统浏览器。';
 
   @override
-  String get llmOAuthCopyLink => 'Copy sign-in link';
+  String get llmOAuthCopyLink => '复制登录链接';
 
   @override
-  String get llmOAuthGuideTroubleshootTitle =>
-      'If authorization does not return';
+  String get llmOAuthGuideTroubleshootTitle => '登录后没有返回？';
 
   @override
   String get llmOAuthGuideTroubleshoot =>
-      'Use the same device and leave Stroom open while you sign in. You can reopen the authorization page. If it fails, cancel and start authorization again from the account editor; the existing account is kept.';
+      '请保持 Stroom 打开，在同一台设备上完成登录。可以重新打开授权页。若仍无响应，请取消后重新登录，原账号会保留。';
 
   @override
-  String get llmOAuthGuideOpenAction => 'Open authorization';
+  String get llmOAuthGuideOpenAction => '打开授权页';
 
   @override
-  String get llmOAuthGuideOpenAgain => 'Open again';
+  String get llmOAuthGuideOpenAgain => '重新打开';
 
   @override
-  String get llmOAuthGuideOpenFailed =>
-      'Could not open the system browser. Try again or cancel.';
+  String get llmOAuthGuideOpenFailed => '无法打开浏览器，请重试或取消。';
 
   @override
   String get llmOAuthGuideInAppSteps =>
       'Open the authorization page in Stroom.\nSign in and approve access on this device. Keep Stroom open.\nStroom checks the callback and saves the account automatically.';
 
   @override
-  String get llmOAuthGuideOpenInApp => 'Open in Stroom';
+  String get llmOAuthGuideOpenInApp => '在 Stroom 中打开';
 
   @override
-  String get llmOAuthGuideChatGpt =>
-      'This connects with your ChatGPT plan. Model access and usage limits follow that plan.';
+  String get llmOAuthGuideChatGpt => '使用你的 ChatGPT 套餐，模型和额度取决于当前套餐。';
 
   @override
   String get llmOAuthGuideGoogle =>
-      'Use a Google Cloud project you manage, enable the Generative Language API, and provide a Desktop OAuth client. Requests are billed to that project.';
+      '请在你管理的 Google Cloud 项目中启用 Generative Language API，并提供桌面版 OAuth 客户端。费用由该项目承担。';
 
   @override
   String get llmOAuthGuideGitLab =>
-      'Register a GitLab OAuth application with callback http://localhost:20128/callback and scopes ai_features read_user. Enter its client ID and, when required, client secret.';
+      '注册 GitLab OAuth 应用，回调地址填 http://localhost:20128/callback，权限选 ai_features 和 read_user。输入客户端 ID，按需填写密钥。';
 
   @override
-  String get llmOAuthGuideQoder =>
-      'Ask your Qoder service administrator for the authorization, token, user-info URLs, client ID, and client secret required by setup.';
+  String get llmOAuthGuideQoder => '请向 Qoder 管理员索取授权、令牌和用户信息地址，以及客户端 ID 和密钥。';
 
   @override
   String llmOAuthInstructions(Object provider) {
@@ -26417,16 +26411,10 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get llmOAuthBrowserSystem => '系统浏览器';
 
   @override
-  String get llmOAuthBrowserRemember => '设为此服务商的默认浏览器';
-
-  @override
   String get llmGoogleOAuthBilling => '请求按 Google Cloud 项目计费，不使用个人订阅额度。';
 
   @override
   String get llmGoogleOAuthSetup => '如何配置 Google OAuth';
-
-  @override
-  String get llmOAuthBrowserContinue => '继续';
 
   @override
   String llmOAuthGuideTitle(Object provider) {
