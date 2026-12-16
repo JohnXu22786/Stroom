@@ -4,6 +4,13 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stroom/providers/provider_config.dart'
+    show ProviderEntriesState, ProviderEntry;
+import 'package:stroom/services/chat_adapter.dart';
+import 'package:stroom/services/llm_chat_runtime.dart'
+    show LlmChatRoutingRuntime;
+import 'package:stroom/services/llm_model_group_provider.dart';
+import 'package:stroom/services/llm_routing_service.dart';
 import 'package:stroom/models/llm_account.dart';
 import 'package:stroom/services/llm_account_migration_service.dart';
 import 'package:stroom/services/llm_connector_service.dart';
@@ -25,6 +32,207 @@ import 'package:stroom/src/ai_gateway/ai_gateway_facade.dart';
 import '../fixtures/vertex_service_account.dart';
 
 void main() {
+  const base = 'https://custom.example:8443/v4';
+  const cookie = 'session=a=b; user=xyz';
+  LlmAccount customCookie([Map<String, dynamic> extra = const {}]) => _account(
+        'cookie-account',
+        'openai-compatibility',
+        authType: 'cookie',
+        endpointConfig: {'baseUrl': base, ...extra},
+      );
+
+  test('custom cookie discovery and Chat and Task Flow transport', () async {
+    final preferences = _MemoryPreferences();
+    final captured = <RequestOptions>[];
+    var redirect = false;
+    final dio = Dio()
+      ..httpClientAdapter = _FunctionalAdapter((options) async {
+        captured.add(options);
+        if (redirect) {
+          return ResponseBody.fromString('', 307, headers: const {
+            'location': ['https://elsewhere.example/'],
+          });
+        }
+        if (options.method == 'GET' &&
+            options.headers.containsKey('anthropic-version') &&
+            !options.uri.hasQuery) {
+          return ResponseBody.fromString(
+            '{"data":[{"id":"first"}],"has_more":true,"last_id":"first"}',
+            200,
+            headers: const {
+              'content-type': ['application/json']
+            },
+          );
+        }
+        return ResponseBody.fromString(
+          '{"data":[{"id":"model"}],"choices":[{"message":{"role":"assistant","content":"reply"}}]}',
+          200,
+          headers: const {
+            'content-type': ['application/json']
+          },
+        );
+      });
+    final accounts = LlmAccountConnectorService(
+      preferences: preferences,
+      credentialStore: _MemoryCredentials(),
+      dio: dio,
+    );
+    final saved = await accounts.saveAccount(
+        LlmAccount(
+          id: 'cookie-account',
+          connectorType: 'openai-compatibility',
+          authType: 'cookie',
+          displayName: 'Custom',
+          status: LlmAccountStatus.ready,
+          endpointConfig: const {'baseUrl': base},
+          models: [_upstreamModel('model')],
+        ),
+        secret: cookie);
+    expect(preferences.values.toString(), isNot(contains(cookie)));
+    expect(await accounts.readCredential(saved.id), isNull);
+    expect(
+        LlmConnectorRegistry.isChatAdapterAuthTypeSupported(
+          saved.connectorType,
+          saved.authType,
+        ),
+        isTrue);
+    expect(
+        (await accounts.discoverModels(saved, refreshRemote: true))
+            .single
+            .upstreamModelId,
+        'model');
+    final client = LlmConnectorHttpClient(accountService: accounts, dio: dio);
+    final group =
+        LlmModelGroup(id: 'custom', displayName: 'Custom', members: const [
+      LlmModelGroupMember(
+          accountId: 'cookie-account',
+          localModelId: 'model-model',
+          upstreamModelId: 'model'),
+    ]);
+    await accounts.saveModelGroup(group);
+    final config =
+        buildLlmModelGroupProviderConfigs(accounts: [saved], groups: [group])
+            .single;
+    final entries = ProviderEntriesState(entries: [
+      ProviderEntry(
+          id: 'custom', type: 'llm', name: 'Custom', configs: [config])
+    ]);
+    final adapter = ChatAdapter(
+        routingRuntime: Future.value(LlmChatRoutingRuntime(
+      accountService: accounts,
+      routingService: LlmRoutingService(
+          accountService: accounts,
+          stateStore: LlmRoutingStateStore(preferences: preferences),
+          concurrency: LlmConcurrencyReservations()),
+      connectorClient: client,
+    )))
+      ..configure(entries);
+    addTearDown(adapter.dispose);
+    final service = adapter.getOrCreateService('task-flow-cookie',
+        entriesState: entries,
+        modelReference: {
+          'configId': config.id,
+          'modelId': config.models.single.id
+        });
+    // ignore: invalid_use_of_visible_for_testing_member
+    final provider = service!.provider!;
+    expect(
+        await provider.chat(const [
+          {'role': 'user', 'content': 'ask'}
+        ]),
+        'reply');
+    for (final format in ['responses', 'anthropic']) {
+      await client.request(
+          account: saved,
+          modelId: 'model',
+          body: const {},
+          nativeFormat: format);
+    }
+    final messages = await accounts
+        .saveAccount(customCookie({'apiProtocol': 'anthropic.messages'}));
+    final discovered =
+        await accounts.discoverModels(messages, refreshRemote: true);
+    expect(
+        discovered.map((model) => model.upstreamModelId), ['first', 'model']);
+    expect(captured.last.headers['anthropic-version'], '2023-06-01');
+    redirect = true;
+    await expectLater(accounts.discoverModels(messages, refreshRemote: true),
+        throwsA(isA<LlmAccountConnectorException>()));
+    await expectLater(
+        client.request(account: messages, modelId: 'model', body: const {}),
+        throwsA(isA<LlmConnectorHttpException>()));
+    expect(captured.map((r) => r.uri.toString()), [
+      '$base/models',
+      '$base/chat/completions',
+      '$base/responses',
+      '$base/messages',
+      '$base/models',
+      '$base/models?after_id=first',
+      '$base/models',
+      '$base/messages',
+    ]);
+    for (final request in captured) {
+      expect(request.followRedirects, isFalse);
+      expect(request.headers['Cookie'], cookie);
+      expect(request.headers.keys.map((s) => s.toLowerCase()),
+          isNot(contains('authorization')));
+    }
+  });
+
+  test('custom cookie rejects injection, overrides and origin changes',
+      () async {
+    final accounts = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentials(),
+    );
+    final rejected = throwsA(isA<LlmAccountConnectorException>());
+    for (final bad in [
+      'a=b\r\nx: y',
+      'a=b; a=c',
+      'Bearer abc',
+      'a=b,c=d',
+      'a=b; Secure'
+    ]) {
+      await expectLater(
+          accounts.saveAccount(customCookie(), secret: bad), rejected);
+    }
+    for (final extra in [
+      {'baseUrl': 'http://localhost'},
+      {'baseUrl': 'https://user@custom.example'},
+      {'providerPresetId': 'openrouter'},
+      {'modelsUrl': 'https://custom.example/models'},
+      {
+        'headers': {'Host': 'external.example'}
+      },
+    ]) {
+      await expectLater(
+          accounts.saveAccount(customCookie(extra), secret: cookie), rejected);
+    }
+    final saved = await accounts.saveAccount(customCookie(), secret: cookie);
+    await expectLater(
+        accounts
+            .saveAccount(customCookie({'baseUrl': 'https://other.example'})),
+        rejected);
+    await expectLater(
+        accounts.saveAccount(_account(saved.id, saved.connectorType,
+            authType: 'cookie',
+            endpointConfig: saved.endpointConfig,
+            models: [
+              const LlmUpstreamModel(
+                  id: 'm',
+                  upstreamModelId: 'm',
+                  displayName: 'm',
+                  config: {'baseUrl': 'https://other.example'}),
+            ])),
+        rejected);
+    final edited = await accounts.saveAccount(
+        customCookie({'baseUrl': 'https://other.example'}),
+        secret: 'sid=new');
+    expect(edited.credentialRef, isNot(saved.credentialRef));
+    expect(await accounts.readCookieCredential(edited), 'sid=new');
+    await expectLater(accounts.readCookieCredential(saved), rejected);
+  });
+
   test('SIWC discovery uses the selected account and server order', () async {
     final requests = <RequestOptions>[];
     final credentials = _MemoryCredentials();
