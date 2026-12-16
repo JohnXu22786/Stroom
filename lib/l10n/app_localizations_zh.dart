@@ -10,16 +10,46 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
-  String get llmAgyGuide =>
-      '仅支持文本。将官方 agy 安装到 ~/.local/bin，运行 HOME=~/.stroom-agy ~/.local/bin/agy login --no-browser 并在所选浏览器中打开链接。使用无插件和密钥的独立配置。Windows 及安装说明见 docs/google-cli.md。';
-
-  @override
-  String get llmCodeAssistGuide =>
-      '仅支持文本。将 Node 安装到 ~/.local/bin，将 Gemini CLI 安装到 ~/.stroom-gemini。运行 HOME=~/.stroom-gemini NO_BROWSER=true ~/.local/bin/node ~/.stroom-gemini/node_modules/@google/gemini-cli/bundle/gemini.js，选择 Google 登录 Code Assist。项目及 Windows 配置见 docs/google-cli.md。';
-
-  @override
   String get llmClaudeCliGuide =>
-      '请在桌面端安装官方 Claude Code 原生版，在终端运行 claude auth login 登录或重新授权。仅支持文本，始终使用本机当前账号。运行 claude auth logout 撤销登录。';
+      '请将原生 Claude Code 安装到 ~/.local/bin。通过默认浏览器登录后保存。仅支持文本，共用本机 Claude 账号。';
+
+  @override
+  String get llmAgyGuide =>
+      '请将 agy 安装到 ~/.local/bin。通过默认浏览器登录后保存。仅支持文本，所有 Antigravity 条目共用此登录。';
+
+  @override
+  String get llmCodeAssistGuide => 'Code Assist 需要在桌面终端中通过 Google 登录。仅支持文本。';
+
+  @override
+  String get llmCliLogin => '通过浏览器登录';
+
+  @override
+  String get llmCliWaiting => '请在浏览器中完成登录…';
+
+  @override
+  String get llmCliDesktop => '本地 CLI 登录仅支持 Windows、macOS 或 Linux。';
+
+  @override
+  String get llmCliHelp => '查看设置步骤';
+
+  @override
+  String get llmCliSteps =>
+      '1. 将 Node 24 安装到 ~/.local/bin，将 Gemini CLI 0.74.0 安装到 ~/.stroom-gemini（参见 docs/google-cli.md）。\n2. 在项目目录外打开新终端（Windows 使用 PowerShell），粘贴命令。\n3. 选择 Login with Google 并按提示完成登录。关闭终端，检查 CLI 并保存。';
+
+  @override
+  String get llmCliCopy => '复制登录命令';
+
+  @override
+  String get llmCliCopied => '命令已复制';
+
+  @override
+  String get llmCliFailed => '请检查官方程序安装位置和登录状态后重试。';
+
+  @override
+  String get llmCliCancel => '取消登录';
+
+  @override
+  String get llmCliSuccess => '已登录。保存账号即可使用。';
 
   @override
   String get llmClaudeCliChecking => '正在检查 Claude Code 登录状态…';
@@ -13644,16 +13674,46 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   AppLocalizationsZhCn() : super('zh_CN');
 
   @override
-  String get llmAgyGuide =>
-      '仅支持文本。将官方 agy 安装到 ~/.local/bin，运行 HOME=~/.stroom-agy ~/.local/bin/agy login --no-browser 并在所选浏览器中打开链接。使用无插件和密钥的独立配置。Windows 及安装说明见 docs/google-cli.md。';
-
-  @override
-  String get llmCodeAssistGuide =>
-      '仅支持文本。将 Node 安装到 ~/.local/bin，将 Gemini CLI 安装到 ~/.stroom-gemini。运行 HOME=~/.stroom-gemini NO_BROWSER=true ~/.local/bin/node ~/.stroom-gemini/node_modules/@google/gemini-cli/bundle/gemini.js，选择 Google 登录 Code Assist。项目及 Windows 配置见 docs/google-cli.md。';
-
-  @override
   String get llmClaudeCliGuide =>
-      '请在桌面端安装官方 Claude Code 原生版，在终端运行 claude auth login 登录或重新授权。仅支持文本，始终使用本机当前账号。运行 claude auth logout 撤销登录。';
+      '请将原生 Claude Code 安装到 ~/.local/bin。通过默认浏览器登录后保存。仅支持文本，共用本机 Claude 账号。';
+
+  @override
+  String get llmAgyGuide =>
+      '请将 agy 安装到 ~/.local/bin。通过默认浏览器登录后保存。仅支持文本，所有 Antigravity 条目共用此登录。';
+
+  @override
+  String get llmCodeAssistGuide => 'Code Assist 需要在桌面终端中通过 Google 登录。仅支持文本。';
+
+  @override
+  String get llmCliLogin => '通过浏览器登录';
+
+  @override
+  String get llmCliWaiting => '请在浏览器中完成登录…';
+
+  @override
+  String get llmCliDesktop => '本地 CLI 登录仅支持 Windows、macOS 或 Linux。';
+
+  @override
+  String get llmCliHelp => '查看设置步骤';
+
+  @override
+  String get llmCliSteps =>
+      '1. 将 Node 24 安装到 ~/.local/bin，将 Gemini CLI 0.74.0 安装到 ~/.stroom-gemini（参见 docs/google-cli.md）。\n2. 在项目目录外打开新终端（Windows 使用 PowerShell），粘贴命令。\n3. 选择 Login with Google 并按提示完成登录。关闭终端，检查 CLI 并保存。';
+
+  @override
+  String get llmCliCopy => '复制登录命令';
+
+  @override
+  String get llmCliCopied => '命令已复制';
+
+  @override
+  String get llmCliFailed => '请检查官方程序安装位置和登录状态后重试。';
+
+  @override
+  String get llmCliCancel => '取消登录';
+
+  @override
+  String get llmCliSuccess => '已登录。保存账号即可使用。';
 
   @override
   String get llmClaudeCliChecking => '正在检查 Claude Code 登录状态…';

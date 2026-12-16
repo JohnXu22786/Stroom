@@ -10,7 +10,9 @@ custom settings or project files. Managed device policies still apply.
 ## Personal Google accounts and Google AI Pro / Ultra
 
 Install the [official Antigravity CLI](https://antigravity.google/docs/install/)
-at `~/.local/bin/agy`. In a terminal outside a project, run
+at `~/.local/bin/agy`. In **Gemini · Antigravity CLI**, select **Sign in with browser**.
+Stroom starts the official CLI in a dedicated profile and checks its status
+after the browser flow. To use another browser, open a terminal outside a project and run
 
 ```sh
 mkdir -p "$HOME/.stroom-agy"
@@ -30,6 +32,10 @@ also works). With Node and npm available, run
 npm install --prefix "$HOME/.stroom-gemini" @google/gemini-cli@0.74.0
 HOME="$HOME/.stroom-gemini" NO_BROWSER=true "$HOME/.local/bin/node" "$HOME/.stroom-gemini/node_modules/@google/gemini-cli/bundle/gemini.js"
 ```
+
+After installation, **Copy login command** in the account editor copies the
+launch command for a fresh PowerShell window on Windows or a POSIX shell
+on Linux and macOS. Stroom never runs the copied command.
 
 Choose **Login with Google** in the CLI. Follow the CLI browser instructions.
 Use the same command with `/auth` in the interactive session to reconnect or

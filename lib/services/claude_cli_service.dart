@@ -24,6 +24,7 @@ class ClaudeCliService {
 
   Stream<String> _run(
     List<String> args, {
+    bool login = false,
     String? input,
     CancelToken? cancel,
     Future<void> Function()? onSent,
@@ -58,6 +59,18 @@ class ClaudeCliService {
         workingDirectory: directory.path,
         includeParentEnvironment: false,
         environment: {
+          if (login && Platform.isLinux) ...{
+            'PATH': '/usr/bin:/bin',
+            for (final key in [
+              'DISPLAY',
+              'WAYLAND_DISPLAY',
+              'XDG_RUNTIME_DIR',
+              'DBUS_SESSION_BUS_ADDRESS',
+              'XAUTHORITY',
+            ])
+              if (Platform.environment[key] != null)
+                key: Platform.environment[key]!,
+          },
           for (final key in [
             'HOME',
             'USERPROFILE',
@@ -79,7 +92,7 @@ class ClaudeCliService {
         Platform.isWindows ? ProcessSignal.sigterm : ProcessSignal.sigkill,
       );
       timer = Timer(
-        input == null
+        input == null && !login
             ? const Duration(seconds: 15)
             : const Duration(minutes: 5),
         stop,
@@ -114,6 +127,20 @@ class ClaudeCliService {
       child?.kill();
       child = null;
       await directory.delete(recursive: true);
+    }
+  }
+
+  Future<bool> login(CancelToken cancel) async {
+    try {
+      await _run(
+        ['auth', 'login', '--claudeai'],
+        login: true,
+        cancel: cancel,
+      ).drain<void>();
+      return !cancel.isCancelled && await signedIn(cancel);
+    } catch (_) {
+      // Never expose login output (including authorization URLs).
+      return false;
     }
   }
 
