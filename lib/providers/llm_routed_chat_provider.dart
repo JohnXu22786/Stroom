@@ -23,7 +23,8 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
       'amazon-q.chat' => const {'amazon-q'},
       'oneminai.chat' => const {'oneminai'},
       'cursor.agent_connect_rpc' => const {'cursor'},
-      'anthropic' || 'anthropic.messages' => const {
+      'anthropic' || 'anthropic.messages' => {
+          ...regionalApiRoutes.keys,
           'openai-compatibility',
           'claude',
           'kimi',
@@ -39,7 +40,8 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
           'opencode-zen',
           'kimi-coding',
         },
-      'openai.responses' => const {
+      'openai.responses' => {
+          ...regionalApiRoutes.keys,
           'openai-compatibility',
           'openai-api',
           'codex',
@@ -76,7 +78,8 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
       'auggie.cli' => const {'auggie'},
       'zcode.cli' => const {'zcode-cli'},
       'ollama.chat' => const {'ollama'},
-      'openai' || 'openai.chat_completions' => const {
+      'openai' || 'openai.chat_completions' => {
+          ...regionalApiRoutes.keys,
           'openai-compatibility',
           'openai-api',
           'openference',
@@ -104,13 +107,6 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
           'kimi',
           'kimi-ai',
           'kimi.ai',
-          'moonshot',
-          'glm',
-          'glm-cn',
-          'deepseek',
-          'minimax',
-          'minimax-cn',
-          'qwen',
           'qoder',
           'qwen-cloud',
           'qwen-cloud-token-plan',
