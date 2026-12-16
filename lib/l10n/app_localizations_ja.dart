@@ -10,6 +10,15 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String llmSubscriptionGateway(Object name) {
+    return '$name サブスクリプションゲートウェイ';
+  }
+
+  @override
+  String get llmSubscriptionGatewayGuide =>
+      '先に OmniRoute または CLIProxyAPI でアカウントを接続してください。HTTPS の /v1 URL とゲートウェイキーのみを入力します。Cookie やアカウントトークンは貼り付けないでください。保存後にモデルを更新します。接頭辞のない ID では契約や残りの利用枠を確認できません。ゲートウェイで課金設定を確認し、有料経路への切り替えを無効にしてください。';
+
+  @override
   String get llmClaudeCliGuide =>
       'Install native Claude Code in ~/.local/bin. Sign in through your default browser, then save. Text only, shared with your local Claude account.';
 

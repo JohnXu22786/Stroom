@@ -86,7 +86,7 @@ void main() {
     expect(requests, 0);
   });
 
-  test('OmniRoute Web Cookie discovery and serialized Chat and Task Flow', () async {
+  Future<void> checkGateway(String preset) async {
     const routes = {
       'chatgpt-web': 'chatgpt-web',
       'chatgpt-web-codex': 'cgpt-codex',
@@ -132,6 +132,7 @@ void main() {
     addTearDown(() => server.close(force: true));
     var redirect = false;
     var invalidKey = false;
+    var revoked = false;
     final sent = <String>[];
     server.listen((request) async {
       expect(request.headers.value('authorization'), 'Bearer test-key');
@@ -143,6 +144,8 @@ void main() {
       } else if (redirect) {
         response.statusCode = 307;
         response.headers.set('location', '/unexpected');
+      } else if (revoked) {
+        response.write('{"data":[]}');
       } else if (request.method == 'GET') {
         expect(request.uri.path, '/v1/models');
         response.write(
@@ -165,6 +168,21 @@ void main() {
               {'id': 'cw/wrong', 'owned_by': 'combo'},
               {'id': 'openai/gpt-5'},
               {'id': 'firefly/art'},
+              {'id': 'cc/claude-sonnet', 'owned_by': 'claude'},
+              {'id': 'claude/opus', 'owned_by': 'cc'},
+              {'id': 'agy/gemini-pro', 'owned_by': 'antigravity'},
+              {'id': 'antigravity/gemini-flash'},
+              {'id': 'agy/claude-opus'},
+              {'id': 'cc/gpt-5'},
+              {'id': 'cw/gpt-5', 'owned_by': 'claude-web'},
+              {'id': 'gweb/gpt-5'},
+              {'id': 'cw/claude-sonnet'},
+              {'id': 'gweb/gemini-flash'},
+              {'id': 'cc/claude-wrong', 'owned_by': 'combo'},
+              {'id': 'claude-sonnet', 'owned_by': 'anthropic'},
+              {'id': 'gemini-pro', 'owned_by': 'google'},
+              {'id': 'gemini-other', 'owned_by': 'openrouter'},
+              {'id': 'gemini-embedding-001', 'owned_by': 'google'},
             ],
           }),
         );
@@ -198,14 +216,25 @@ void main() {
         'gateway',
         'openai-compatibility',
         endpointConfig: {
-          'providerPresetId': 'omniroute',
+          'providerPresetId': preset,
           'baseUrl': 'http://127.0.0.1:${server.port}/v1',
         },
       ),
       secret: 'test-key',
     );
     final models = await accounts.discoverModels(initial, refreshRemote: true);
-    expect(models.map((m) => m.upstreamModelId), [...ids, 'claude-web/opus']);
+    expect(models.map((m) => m.upstreamModelId), switch (preset) {
+      'claude-gateway' => ['claude-web/opus',
+        'cc/claude-sonnet', 'claude/opus', 'cw/claude-sonnet', 'claude-sonnet'],
+      'gemini-gateway' => ['agy/gemini-pro',
+        'antigravity/gemini-flash', 'gweb/gemini-flash', 'gemini-pro'],
+      _ => [...ids, 'claude-web/opus', 'cw/gpt-5', 'gweb/gpt-5',
+          'cw/claude-sonnet', 'gweb/gemini-flash'],
+    });
+    if (preset != 'omniroute') {
+      expect(models.last.config['extensions']['openai-compatibility']['owned_by'],
+          preset == 'claude-gateway' ? 'anthropic' : 'google');
+    }
     final saved = await accounts.saveAccount(
       LlmAccount(
         id: initial.id,
@@ -303,9 +332,36 @@ void main() {
       expect(sent, [model.upstreamModelId, model.upstreamModelId]);
       sent.clear();
     }
+    if (preset != 'omniroute') {
+      await expectLater(
+        client.request(
+          account: saved,
+          modelId: preset == 'claude-gateway' ? 'cc/gpt-5' : 'gweb/gpt-5',
+          body: const {'messages': [{'role': 'user', 'content': 'ask'}]},
+        ),
+        throwsA(isA<LlmConnectorHttpException>()),
+      );
+      expect(sent, isEmpty);
+      for (final stream in [false, true]) {
+        await client.request(
+          account: saved,
+          modelId: models.first.upstreamModelId,
+          stream: stream,
+          body: const {
+            'model': 'openai/gpt-5',
+            'messages': [{'role': 'user', 'content': 'ask'}],
+          },
+        );
+        expect(sent.single, models.first.upstreamModelId);
+        sent.clear();
+      }
+      revoked = true;
+      expect(await accounts.discoverModels(saved, refreshRemote: true), isEmpty);
+      revoked = false;
+    }
     redirect = true;
     await expectLater(
-      client.request(account: saved, modelId: ids.first, body: const {}),
+      client.request(account: saved, modelId: models.first.upstreamModelId, body: const {}),
       throwsA(
         isA<LlmConnectorHttpException>().having(
           (e) => e.statusCode,
@@ -318,7 +374,26 @@ void main() {
       accounts.discoverModels(saved, refreshRemote: true),
       throwsA(isA<LlmAccountConnectorException>()),
     );
-  });
+    if (preset != 'omniroute') {
+      final moved = await accounts.saveAccount(
+        LlmAccount.fromMap({
+          ...saved.toMap(),
+          'endpointConfig': {
+            ...saved.endpointConfig,
+            'baseUrl': 'https://other.example/v1',
+          },
+        }),
+        secret: 'another-test-key',
+      );
+      expect(moved.models, isEmpty);
+      expect((await accounts.listAccounts()).single.models, isEmpty);
+    }
+  }
+
+  for (final preset in ['omniroute', 'claude-gateway', 'gemini-gateway']) {
+    test('OmniRoute $preset discovery and serialized Chat and Task Flow',
+        () => checkGateway(preset));
+  }
 
   const base = 'https://custom.example:8443/v4';
   const cookie = 'session=a=b; user=xyz';

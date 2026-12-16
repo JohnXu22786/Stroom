@@ -992,7 +992,7 @@ const _gatewayPrefix = 'stroom.llm.omniroute.';
 
 bool _isOmniRoute(LlmAccount account) =>
     account.connectorType == 'openai-compatibility' &&
-    account.endpointConfig['providerPresetId'] == 'omniroute';
+    isGatewayPreset(account.endpointConfig['providerPresetId']);
 
 String _gatewayBinding(LlmAccount account) {
   final base = account.endpointConfig['baseUrl'];
@@ -2424,6 +2424,22 @@ class LlmAccountConnectorService {
               .where((model) => entitledIds.contains(model.upstreamModelId))
               .toList(),
         );
+      }
+      if (_isOmniRoute(account) &&
+          subscriptionGateways.contains(account.endpointConfig['providerPresetId'])) {
+        // Retain local group references but trust only current gateway rows.
+        final saved = {for (final m in account.models) m.upstreamModelId: m};
+        return _withPresetProtocols(account, [
+          for (final model in discovered)
+            LlmUpstreamModel(
+              id: saved[model.upstreamModelId]?.id ??
+                  '${account.id}:gateway:${model.upstreamModelId}',
+              upstreamModelId: model.upstreamModelId,
+              displayName: saved[model.upstreamModelId]?.displayName ?? model.displayName,
+              capabilities: model.capabilities,
+              config: model.config,
+            ),
+        ]);
       }
       if (account.connectorType == 'uncloseai') {
         return _mergeUncloseAiModelMappings(discovered, account.models);
@@ -4588,7 +4604,8 @@ class LlmAccountConnectorService {
           final map = Map<String, dynamic>.from(raw);
           if (_isOmniRoute(account) &&
               (map['id'] is! String ||
-                  !isOmniRouteChatModel(map['id'] as String, map))) {
+                  !isOmniRouteChatModel(map['id'] as String, map,
+                    preset: account.endpointConfig['providerPresetId']))) {
             continue;
           }
           final rawId = map['id'] ?? map['name'];
@@ -5794,6 +5811,16 @@ class LlmAccountConnectorService {
         (record) => record['id'] == account.id,
       );
       final previous = index < 0 ? null : currentRecords[index];
+      if (previous != null &&
+          _isOmniRoute(account) &&
+          subscriptionGateways.contains(account.endpointConfig['providerPresetId'])) {
+        final old = LlmAccount.fromMap(previous);
+        // A new gateway cannot inherit catalog membership or owner metadata.
+        if (old.credentialRef?.startsWith(_gatewayBinding(account)) != true ||
+            old.endpointConfig['providerPresetId'] != account.endpointConfig['providerPresetId']) {
+          account = LlmAccount.fromMap({...account.toMap(), 'models': const []});
+        }
+      }
       if (account.connectorType == 'auggie') {
         final savedAuggieModelIds = previous?['connectorType'] == 'auggie'
             ? LlmAccount.fromMap(previous!).models
@@ -7407,11 +7434,24 @@ class LlmNativeRequestBuilder {
         }
         break;
       case 'openai-compatibility':
+        if (subscriptionGateways.contains(config['providerPresetId'])) {
+          final model = account.models
+              .where((m) => m.upstreamModelId == modelId)
+              .firstOrNull;
+          final extensions = model?.config['extensions'];
+          final row = extensions is Map ? extensions[account.connectorType] : null;
+          if (row is! Map || row['id'] != modelId ||
+              !isOmniRouteChatModel(modelId, Map<String, dynamic>.from(row),
+                  preset: config['providerPresetId'])) {
+            throw const LlmAccountConnectorException();
+          }
+        }
         if (_isOmniRoute(account) &&
             (account.credentialRef?.startsWith(_gatewayBinding(account)) != true ||
                 uri.origin != Uri.parse(config['baseUrl'] as String).origin ||
                 nativeFormat != 'openai.chat_completions' ||
-                !isOmniRouteChatModel(modelId, const {}))) {
+                (config['providerPresetId'] == 'omniroute' &&
+                    !isOmniRouteChatModel(modelId, const {})))) {
           throw const LlmAccountConnectorException();
         }
         if (account.authType == 'cookie') {
@@ -7524,6 +7564,10 @@ class LlmNativeRequestBuilder {
           );
 
     Object? requestBody = baseRequestBody;
+    if (_isOmniRoute(account)) {
+      if (requestBody is! Map) throw const LlmAccountConnectorException();
+      requestBody = {...requestBody, 'model': modelId};
+    }
     if (isChatGptPlan) {
       if (requestBody is! Map ||
           requestBody.containsKey('previous_response_id') ||

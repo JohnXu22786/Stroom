@@ -1,4 +1,6 @@
 {
+  "llmSubscriptionGateway": "{name} subscription gateway",
+  "llmSubscriptionGatewayGuide": "Connect the account in OmniRoute or CLIProxyAPI first. Enter its HTTPS /v1 URL and gateway key only. Never paste website cookies or account tokens. Save and refresh models. Bare model IDs do not confirm subscription access or quota. Check billing and disable paid fallback on the gateway.",
   "llmClaudeCliGuide": "Install native Claude Code in ~/.local/bin. Sign in through your default browser, then save. Text only, shared with your local Claude account.",
   "llmAgyGuide": "Install agy in ~/.local/bin. Sign in through your default browser, then save. Text only, shared across Antigravity entries.",
   "llmCodeAssistGuide": "Code Assist requires interactive Google sign-in in a desktop terminal. Text only.",

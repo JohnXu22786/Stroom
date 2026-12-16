@@ -10,6 +10,15 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String llmSubscriptionGateway(Object name) {
+    return 'بوابة اشتراك $name';
+  }
+
+  @override
+  String get llmSubscriptionGatewayGuide =>
+      'اربط الحساب أولاً في OmniRoute أو CLIProxyAPI. أدخل عنوان HTTPS /v1 ومفتاح البوابة فقط. لا تلصق ملفات تعريف الارتباط أو رموز الحساب. احفظ وحدّث النماذج. المعرّفات بلا بادئة لا تؤكد الاشتراك أو الحصة. تحقّق من الفوترة وعطّل التحويل المدفوع في البوابة.';
+
+  @override
   String get llmClaudeCliGuide =>
       'Install native Claude Code in ~/.local/bin. Sign in through your default browser, then save. Text only, shared with your local Claude account.';
 

@@ -1,4 +1,6 @@
 {
+  "llmSubscriptionGateway": "Gateway de assinatura do {name}",
+  "llmSubscriptionGatewayGuide": "Conecte a conta no OmniRoute ou CLIProxyAPI. Insira apenas a URL HTTPS /v1 e a chave do gateway. Não cole cookies ou tokens da conta. Salve e atualize os modelos. IDs sem prefixo não garantem assinatura nem cota. Confira a cobrança e desative as rotas alternativas pagas no gateway.",
   "llmCodingPlan": "Plano de programação",
   "llmApiRegion": "Região da API",
   "llmDomesticRegion": "China",

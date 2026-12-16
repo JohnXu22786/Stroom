@@ -190,6 +190,16 @@ const llmAccountShortcutPresets = <String, LlmProviderPreset>{
     displayName: 'OpenRouter',
     baseUrl: 'https://openrouter.ai/api/v1/chat/completions',
   ),
+  'claude-gateway': LlmProviderPreset(
+    id: 'claude-gateway',
+    displayName: 'Claude · OmniRoute / CLIProxyAPI',
+    baseUrl: '',
+  ),
+  'gemini-gateway': LlmProviderPreset(
+    id: 'gemini-gateway',
+    displayName: 'Gemini · OmniRoute / CLIProxyAPI',
+    baseUrl: '',
+  ),
   'omniroute': LlmProviderPreset(
     id: 'omniroute',
     displayName: 'OmniRoute Web Cookie',
@@ -243,16 +253,59 @@ const omniRouteWebAliases = {
   'notrack-web': 'ntw',
 };
 
-bool isOmniRouteChatModel(String id, Map<String, dynamic> row) {
+const subscriptionGateways = {'claude-gateway', 'gemini-gateway'};
+
+bool isGatewayPreset(Object? id) =>
+    id == 'omniroute' || subscriptionGateways.contains(id);
+
+// OmniRoute d1ba822 prefixes and CLIProxyAPI ad8bdd3 bare model IDs.
+// A bare name identifies a family only. The gateway controls billing.
+bool _matchesGateway(Object? preset, String id, Object? owner) {
   final slash = id.indexOf('/');
-  if (slash <= 0 || slash == id.length - 1 || id.trim() != id) return false;
+  if (id.trim() != id || id.isEmpty || slash == id.length - 1) return false;
+  if (preset == 'omniroute') {
+    if (slash <= 0) return false;
+    final prefix = id.substring(0, slash);
+    return omniRouteWebAliases.entries.any((entry) =>
+        (entry.key == prefix || entry.value == prefix) &&
+        (owner == null || owner == entry.key || owner == entry.value));
+  }
+  if (!subscriptionGateways.contains(preset)) return false;
+  final claude = preset == 'claude-gateway';
+  final model = id.substring(slash + 1);
+  if (!RegExp(r'^[a-zA-Z0-9._:-]+$').hasMatch(model) ||
+      RegExp(r'(^|[-/])(embedding[s]?|tts|image|audio|live)(-|/|$)')
+          .hasMatch(model)) {
+    return false;
+  }
+  final family = claude ? 'claude' : 'gemini';
+  if (slash < 0) {
+    return id.startsWith('$family-') &&
+        id.length > family.length + 1 &&
+        (claude
+            ? const {null, 'claude', 'anthropic'}
+            : const {null, 'gemini', 'google', 'gemini-cli', 'antigravity'})
+            .contains(owner);
+  }
   final prefix = id.substring(0, slash);
-  final owner = row['owned_by'];
+  bool matches(Set<String> aliases) =>
+      aliases.contains(prefix) && (owner == null || aliases.contains(owner));
+  if (claude) {
+    return RegExp(r'^(claude|opus|sonnet|haiku)(-.+|$)').hasMatch(model) &&
+        (matches(const {'claude', 'cc'}) ||
+            matches(const {'claude-web', 'cw'}));
+  }
+  return matches(const {'gemini-web', 'gweb'}) &&
+          RegExp(r'^(gemini|flash|pro|thinking)(-.+|$)').hasMatch(model) ||
+      matches(const {'antigravity', 'agy'}) &&
+          model.startsWith('gemini-') && model.length > 'gemini-'.length;
+}
+
+bool isOmniRouteChatModel(String id, Map<String, dynamic> row,
+    {Object? preset = 'omniroute'}) {
   final endpoints = row['supported_endpoints'];
   final capabilities = row['capabilities'];
-  return omniRouteWebAliases.entries.any((entry) =>
-          (entry.key == prefix || entry.value == prefix) &&
-          (owner == null || owner == entry.key || owner == entry.value)) &&
+  return _matchesGateway(preset, id, row['owned_by']) &&
       row['supported_in_api'] != false &&
       !(capabilities is Map &&
           (capabilities['chat'] == false || capabilities['streaming'] == false)) &&
@@ -274,6 +327,8 @@ bool isOmniRouteEndpoint(String url) {
 }
 
 final _featuredRoutes = {
+  for (final id in subscriptionGateways)
+    id: _standardRoutes(id, messages: false, responses: false),
   'omniroute': _standardRoutes('omniroute', messages: false, responses: false),
   for (final id in [
     'fireworks',

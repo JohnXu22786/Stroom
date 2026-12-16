@@ -654,7 +654,7 @@ class LlmConnectorHttpClient {
       }
       try {
         final transport = storedAccount.connectorType == 'openai-compatibility' &&
-                storedAccount.endpointConfig['providerPresetId'] == 'omniroute'
+                isGatewayPreset(storedAccount.endpointConfig['providerPresetId'])
             ? omniRouteTransport(_dio)
             : _dio;
         final response = await transport.requestUri<Object?>(

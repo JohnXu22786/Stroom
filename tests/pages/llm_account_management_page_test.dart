@@ -225,7 +225,7 @@ void main() {
         contains('GitHub Enterprise OAuth client ID (optional)'));
   });
 
-  testWidgets('OmniRoute search explains upstream Web Cookie setup', (tester) async {
+  Future<void> checkGatewayForm(WidgetTester tester, String preset) async {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -235,7 +235,9 @@ void main() {
       credentialStore: _MemoryCredentialStore(),
     );
     await tester.pumpWidget(MaterialApp(
-      theme: ThemeData.dark().copyWith(platform: TargetPlatform.android),
+      theme: preset != 'gemini-gateway'
+          ? ThemeData.dark().copyWith(platform: TargetPlatform.android)
+          : ThemeData.light().copyWith(platform: TargetPlatform.iOS),
       locale: const Locale('en'),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -244,10 +246,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Add account'));
     await tester.pumpAndSettle();
-    await searchPicker(tester, 'deepseek-web');
-    await tester.tap(find.byKey(const ValueKey('llm_service_preset_omniroute')));
+    await tester.enterText(search, switch (preset) {
+      'claude-gateway' => 'Claude subscription',
+      'gemini-gateway' => 'Gemini subscription',
+      _ => 'deepseek-web',
+    });
+    await tester.pump();
+    await tester.tap(find.byKey(ValueKey('llm_service_preset_$preset')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('OmniRoute API key'), findsOneWidget);
+    expect(find.textContaining(preset == 'omniroute' ? 'OmniRoute API key' : 'gateway key'), findsOneWidget);
     final endpoint = find.byWidgetPredicate((w) =>
         w is TextField && fieldLabel(w) == 'API URL');
     expect(tester.widget<TextField>(endpoint).controller!.text, isEmpty);
@@ -258,8 +265,65 @@ void main() {
     await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     final saved = (await service.listAccounts()).single;
-    expect(saved.endpointConfig['providerPresetId'], 'omniroute');
+    expect(saved.endpointConfig['providerPresetId'], preset);
     expect(saved.endpointConfig['baseUrl'], 'https://gateway.example/v1');
+  }
+
+  for (final preset in ['omniroute', 'claude-gateway', 'gemini-gateway']) {
+    testWidgets('OmniRoute $preset mobile setup',
+        (tester) => checkGatewayForm(tester, preset));
+  }
+
+  testWidgets('OmniRoute refresh drops revoked models and updates owner', (tester) async {
+    final service = _DelayedModelDiscoveryService();
+    await service.saveAccount(
+      LlmAccount(
+        id: 'gateway',
+        connectorType: 'openai-compatibility',
+        authType: 'api_key',
+        displayName: 'Gateway account',
+        endpointConfig: const {
+          'providerPresetId': 'claude-gateway',
+          'baseUrl': 'https://gateway.example/v1',
+        },
+        models: const [
+          LlmUpstreamModel(id: 'revoked', upstreamModelId: 'claude-old', displayName: 'Old'),
+          LlmUpstreamModel(id: 'kept', upstreamModelId: 'claude-sonnet', displayName: 'Custom',
+              config: {'extensions': {'owned_by': 'claude'}}),
+        ],
+      ),
+      secret: 'test-key',
+    );
+    service.discoveredModels.complete(const [
+      LlmUpstreamModel(id: 'new', upstreamModelId: 'claude-sonnet', displayName: 'Sonnet',
+          config: {'extensions': {'owned_by': 'anthropic'}}),
+    ]);
+    await tester.pumpWidget(MaterialApp(
+      home: LlmAccountManagementPage(gateway: _testGateway(service)),
+    ));
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Gateway account');
+    final refresh = find.text('刷新目录').first;
+    await tester.ensureVisible(refresh);
+    await tester.tap(refresh);
+    await tester.pumpAndSettle();
+    final model = (await service.listAccounts()).single.models.single;
+    expect(model.id, 'kept');
+    expect(model.displayName, 'Custom');
+    expect(model.config['extensions']['owned_by'], 'anthropic');
+    await tester.ensureVisible(find.text('编辑账号').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('编辑账号').first);
+    await tester.pumpAndSettle();
+    final catalog = find.byWidgetPredicate((w) => w is TextField && w.minLines == 3);
+    final field = tester.widget<TextField>(catalog);
+    expect(field.readOnly, isTrue);
+    // Even a stale controller value cannot replace a discovered model.
+    field.controller!.text = 'claude-unlisted';
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
+    await tester.pumpAndSettle();
+    expect((await service.listAccounts()).single.models.single.upstreamModelId, 'claude-sonnet');
   });
 
   final cookieField = find.byWidgetPredicate(
