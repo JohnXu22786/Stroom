@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stroom/providers/llm_routed_chat_provider.dart';
 import 'package:stroom/providers/provider_config.dart'
     show ProviderEntriesState, ProviderEntry;
 import 'package:stroom/services/chat_adapter.dart';
@@ -32,6 +34,275 @@ import 'package:stroom/src/ai_gateway/ai_gateway_facade.dart';
 import '../fixtures/vertex_service_account.dart';
 
 void main() {
+  test('OmniRoute rejects insecure endpoints and changed origins', () async {
+    var requests = 0;
+    final preferences = _MemoryPreferences();
+    final accounts = LlmAccountConnectorService(
+      dio: Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
+        requests++;
+        return ResponseBody.fromString('', 403);
+      }),
+      preferences: preferences,
+      credentialStore: _MemoryCredentials(),
+    );
+    LlmAccount gateway(String url) => _account(
+      'gateway',
+      'openai-compatibility',
+      endpointConfig: {'providerPresetId': 'omniroute', 'baseUrl': url},
+    );
+    for (final url in [
+      'http://example.org/v1',
+      'https://user@example.org/v1',
+      'https://example.org/v1?token=x',
+    ]) {
+      await expectLater(
+        accounts.saveAccount(gateway(url), secret: 'test-key'),
+        throwsA(isA<LlmAccountConnectorException>()),
+      );
+    }
+    final saved = await accounts.saveAccount(
+      gateway('https://one.example/v1'),
+      secret: 'test-key',
+    );
+    await expectLater(
+      accounts.saveAccount(gateway('https://two.example/v1')),
+      throwsA(isA<LlmAccountConnectorException>()),
+    );
+    // Simulate a restored custom account referencing the gateway key.
+    final other = LlmAccount(
+      id: 'other',
+      displayName: 'Other',
+      connectorType: 'openai-compatibility',
+      authType: 'api_key',
+      credentialRef: saved.credentialRef,
+      endpointConfig: const {'baseUrl': 'https://two.example/v1'},
+    );
+    preferences.values[LlmAccountMigrationService.accountsPreferenceKey] =
+        jsonEncode({'version': 1, 'items': [other.toMap()]});
+    await expectLater(
+      accounts.discoverModels(other, refreshRemote: true),
+      throwsA(isA<LlmAccountConnectorException>()),
+    );
+    expect(requests, 0);
+  });
+
+  test('OmniRoute Web Cookie discovery and serialized Chat and Task Flow', () async {
+    const routes = {
+      'chatgpt-web': 'chatgpt-web',
+      'chatgpt-web-codex': 'cgpt-codex',
+      'grok-web': 'gw',
+      'gemini-web': 'gweb',
+      'perplexity-web': 'pplx-web',
+      'blackbox-web': 'bb-web',
+      'muse-spark-web': 'ms-web',
+      'claude-web': 'cw',
+      'deepseek-web': 'ds-web',
+      'copilot-web': 'copilot',
+      'copilot-m365-web': 'm365copilot',
+      't3-web': 't3chat',
+      'inner-ai': 'in-ai',
+      'adapta-web': 'adp-web',
+      'lmarena': 'lma',
+      'yuanbao-web': 'ybw',
+      'tencent-aistudio-web': 'tasw',
+      'huggingchat': 'huggingchat',
+      'poe-web': 'poe',
+      'venice-web': 'ven',
+      'v0-vercel-web': 'v0-vercel-web',
+      'kimi-web': 'kimi-web',
+      'doubao-web': 'db',
+      'zenmux-free': 'zmf',
+      'tinycms-web': 'tcw',
+      'zai-web': 'zw',
+      'promptql': 'pql',
+      'notion-web': 'nw',
+      'hyperagent': 'ha',
+      'conol-web': 'cnl',
+      'twinmind': 'tm',
+      'syntx': 'stx',
+      'maxai': 'mx',
+      'uc': 'ucn',
+      'chatplayground': 'cpl',
+      'notrack-web': 'ntw',
+    };
+    final ids = [
+      for (final entry in routes.entries) '${entry.value}/family/chat-model',
+    ];
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    var redirect = false;
+    final sent = <String>[];
+    server.listen((request) async {
+      expect(request.headers.value('authorization'), 'Bearer test-key');
+      expect(request.headers.value('cookie'), isNull);
+      final response = request.response;
+      response.headers.contentType = ContentType.json;
+      if (redirect) {
+        response.statusCode = 307;
+        response.headers.set('location', '/unexpected');
+      } else if (request.method == 'GET') {
+        expect(request.uri.path, '/v1/models');
+        response.write(
+          jsonEncode({
+            'object': 'list',
+            'data': [
+              for (final entry in routes.entries)
+                {
+                  'object': 'model',
+                  'owned_by': entry.key,
+                  'id': '${entry.value}/family/chat-model',
+                },
+              {'id': 'claude-web/opus', 'owned_by': 'claude-web'},
+              {'id': 'cw/hidden', 'supported_in_api': false},
+              {'id': 'cw/batch', 'capabilities': {'streaming': false}},
+              {
+                'id': 'cw/audio',
+                'supported_endpoints': ['audio'],
+              },
+              {'id': 'cw/wrong', 'owned_by': 'combo'},
+              {'id': 'openai/gpt-5'},
+              {'id': 'firefly/art'},
+            ],
+          }),
+        );
+      } else {
+        expect(request.uri.path, '/v1/chat/completions');
+        final body = jsonDecode(await utf8.decoder.bind(request).join());
+        sent.add(body['model'] as String);
+        expect(body['messages'].last['content'], 'ask');
+        if (body['stream'] == true) {
+          response.headers.contentType = ContentType('text', 'event-stream');
+          response.write(
+            'data: {"choices":[{"index":0,"delta":{"content":"streamed"}}]}\n\ndata: [DONE]\n\n',
+          );
+        } else {
+          response.write(
+            '{"choices":[{"message":{"role":"assistant","content":"reply"}}]}',
+          );
+        }
+      }
+      await response.close();
+    });
+    final preferences = _MemoryPreferences();
+    final dio = Dio();
+    final accounts = LlmAccountConnectorService(
+      preferences: preferences,
+      credentialStore: _MemoryCredentials(),
+      dio: dio,
+    );
+    final initial = await accounts.saveAccount(
+      _account(
+        'gateway',
+        'openai-compatibility',
+        endpointConfig: {
+          'providerPresetId': 'omniroute',
+          'baseUrl': 'http://127.0.0.1:${server.port}/v1',
+        },
+      ),
+      secret: 'test-key',
+    );
+    final models = await accounts.discoverModels(initial, refreshRemote: true);
+    expect(models.map((m) => m.upstreamModelId), [...ids, 'claude-web/opus']);
+    final saved = await accounts.saveAccount(
+      LlmAccount(
+        id: initial.id,
+        displayName: initial.displayName,
+        connectorType: initial.connectorType,
+        authType: initial.authType,
+        endpointConfig: initial.endpointConfig,
+        models: models,
+        status: LlmAccountStatus.ready,
+      ),
+    );
+    final client = LlmConnectorHttpClient(accountService: accounts, dio: dio);
+    for (final model in models) {
+      final group = LlmModelGroup(
+        id: 'custom',
+        displayName: 'Custom',
+        members: [
+          LlmModelGroupMember(
+            accountId: saved.id,
+            localModelId: model.id,
+            upstreamModelId: model.upstreamModelId,
+          ),
+        ],
+      );
+      await accounts.saveModelGroup(group);
+      final config = buildLlmModelGroupProviderConfigs(
+        accounts: [saved],
+        groups: [group],
+      ).single;
+      final entries = ProviderEntriesState(
+        entries: [
+          ProviderEntry(
+            id: 'custom',
+            type: 'llm',
+            name: 'Custom',
+            configs: [config],
+          ),
+        ],
+      );
+      expect(availableLlmModels(entries).single.providerConfigId, group.id);
+      final runtime = Future.value(
+        LlmChatRoutingRuntime(
+          accountService: accounts,
+          routingService: LlmRoutingService(
+            accountService: accounts,
+            stateStore: LlmRoutingStateStore(preferences: preferences),
+            concurrency: LlmConcurrencyReservations(),
+          ),
+          connectorClient: client,
+        ),
+      );
+      final adapter = ChatAdapter(routingRuntime: runtime)..configure(entries);
+      final chat = LlmRoutedChatProvider(
+        runtime: runtime,
+        groupId: group.id,
+        localModelId: model.id,
+        endpointType: 'openai',
+        apiProtocol: 'openai.chat_completions',
+      );
+      addTearDown(adapter.dispose);
+      final service = adapter.getOrCreateService(
+        'task-flow-cookie',
+        entriesState: entries,
+        modelReference: {
+          'configId': config.id,
+          'modelId': config.models.single.id,
+        },
+      );
+      // ignore: invalid_use_of_visible_for_testing_member
+      final provider = service!.provider!;
+      expect(
+        await provider.chat(const [
+          {'role': 'user', 'content': 'ask'},
+        ]),
+        'reply',
+      );
+      final events = await chat.chatStream(const [
+        {'role': 'user', 'content': 'ask'},
+      ]).toList();
+      expect(events.map((event) => event.text).join(), 'streamed');
+      expect(sent, [model.upstreamModelId, model.upstreamModelId]);
+      sent.clear();
+    }
+    redirect = true;
+    await expectLater(
+      client.request(account: saved, modelId: ids.first, body: const {}),
+      throwsA(
+        isA<LlmConnectorHttpException>().having(
+          (e) => e.statusCode,
+          'status',
+          307,
+        ),
+      ),
+    );
+    await expectLater(
+      accounts.discoverModels(saved, refreshRemote: true),
+      throwsA(isA<LlmAccountConnectorException>()),
+    );
+  });
+
   const base = 'https://custom.example:8443/v4';
   const cookie = 'session=a=b; user=xyz';
   LlmAccount customCookie([Map<String, dynamic> extra = const {}]) => _account(
@@ -2499,7 +2770,7 @@ void main() {
         LlmConnectorRegistry.isChatAdapterAuthTypeSupported('qoder', 'pat'),
         isTrue,
       );
-      expect(LlmConnectorRegistry.find('gemini-cli'), isNull);
+      expect(LlmConnectorRegistry.find('gemini-cli')!.authTypes, {'none'});
       expect(LlmConnectorRegistry.find('glmt'), isNull);
       expect(LlmConnectorRegistry.canonicalId('glmt'), 'glm');
       for (final (id, label) in [

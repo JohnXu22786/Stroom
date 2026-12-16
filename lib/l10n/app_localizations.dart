@@ -23742,6 +23742,12 @@ abstract class AppLocalizations {
   /// **'Enter a valid Cookie value without the header name or attributes. Enter it again if the server or port changes.'**
   String get llmAccountGuideCookieInvalid;
 
+  /// No description provided for @llmAccountGuideOmniRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect Web Cookie accounts in your own OmniRoute instance. Enter its /v1 URL and OmniRoute API key here. Use HTTPS outside localhost. Never enter website cookies here. Save and refresh models, then select a discovered model for Chat or Task Flow.'**
+  String get llmAccountGuideOmniRoute;
+
   /// No description provided for @llmAccountGuideLmStudio.
   ///
   /// In en, this message translates to:

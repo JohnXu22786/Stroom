@@ -225,6 +225,42 @@ void main() {
         contains('GitHub Enterprise OAuth client ID (optional)'));
   });
 
+  testWidgets('OmniRoute search explains upstream Web Cookie setup', (tester) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData.dark(),
+      locale: const Locale('en'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      home: LlmAccountManagementPage(gateway: _testGateway(service)),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Add account'));
+    await tester.pumpAndSettle();
+    await searchPicker(tester, 'deepseek-web');
+    await tester.tap(find.byKey(const ValueKey('llm_service_preset_omniroute')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('OmniRoute API key'), findsOneWidget);
+    final endpoint = find.byWidgetPredicate((w) =>
+        w is TextField && (w.controller?.text.contains('20128') ?? false));
+    await tester.enterText(endpoint, 'https://gateway.example/v1');
+    final key = find.byWidgetPredicate((w) => w is TextField && w.obscureText);
+    await tester.enterText(key, 'test-key');
+    await tester.ensureVisible(saveAction().last);
+    await tester.tap(saveAction().last);
+    await tester.pumpAndSettle();
+    final saved = (await service.listAccounts()).single;
+    expect(saved.endpointConfig['providerPresetId'], 'omniroute');
+    expect(saved.endpointConfig['baseUrl'], 'https://gateway.example/v1');
+  });
+
   final cookieField = find.byWidgetPredicate(
     (w) => w is TextField && w.obscureText && fieldLabel(w) == 'Cookie',
   );

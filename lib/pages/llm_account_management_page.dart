@@ -6562,7 +6562,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         '打开官方密钥控制台'),
                   ),
                 ),
-              if (!_details && _authType == 'api_key' &&
+              if (_providerPresetId == 'omniroute')
+                Text(l10n?.llmAccountGuideOmniRoute ?? 'OmniRoute API key')
+              else if (!_details && _authType == 'api_key' &&
                   _officialApiKeyUri == null)
                 Text(custom
                     ? l10n?.llmAccountGuideCustomCredential ??
@@ -8032,6 +8034,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         !(legacyCustom && _providerPresetId == null && endpoint.isEmpty)) {
       final uri = Uri.tryParse(endpoint);
       if (uri == null ||
+          (_providerPresetId == 'omniroute' && !isOmniRouteEndpoint(endpoint)) ||
           !const {'http', 'https'}.contains(uri.scheme) ||
           uri.host.isEmpty ||
           uri.userInfo.isNotEmpty ||
@@ -10002,6 +10005,11 @@ bool _isOpenRouterEndpoint(String endpoint) =>
     endpoint == _openRouterBase || endpoint == '$_openRouterBase/chat/completions';
 
 const _compatibleDefaults = {
+  'omniroute': (
+    name: 'OmniRoute Web Cookie',
+    url: 'http://127.0.0.1:20128/v1/chat/completions',
+    auth: 'api_key',
+  ),
   'openrouter': (
     name: 'OpenRouter',
     url: _openRouterBase,
@@ -10163,7 +10171,11 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
     for (final entry in _compatibleDefaults.entries) {
       final defaults = entry.value;
       final auth = defaults.auth;
-      final text = '${defaults.name} ${entry.key} ${defaults.url} $auth '
+      if (entry.key == 'omniroute' && kIsWeb) continue;
+      final aliases = entry.key == 'omniroute'
+          ? '${omniRouteWebAliases.keys.join(' ')} ${omniRouteWebAliases.values.join(' ')} Google'
+          : '';
+      final text = '$aliases ${defaults.name} ${entry.key} ${defaults.url} $auth '
           '${_connectorAuthLabel(auth, l10n: l10n)}';
       if (!text.toLowerCase().contains(query)) continue;
       add(

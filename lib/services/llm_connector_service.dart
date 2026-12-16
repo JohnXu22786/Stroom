@@ -986,6 +986,22 @@ abstract final class LlmConnectorRegistry {
   }
 }
 
+const _gatewayPrefix = 'stroom.llm.omniroute.';
+
+bool _isOmniRoute(LlmAccount account) =>
+    account.connectorType == 'openai-compatibility' &&
+    account.endpointConfig['providerPresetId'] == 'omniroute';
+
+String _gatewayBinding(LlmAccount account) {
+  final base = account.endpointConfig['baseUrl'];
+  if (kIsWeb || account.authType != 'api_key' || base is! String ||
+      !isOmniRouteEndpoint(base)) {
+    throw const LlmAccountConnectorException();
+  }
+  final binding = jsonEncode([account.id, Uri.parse(base).origin]);
+  return '$_gatewayPrefix${crypto.sha256.convert(utf8.encode(binding))}.';
+}
+
 /// Only explicit compatible API roots can receive a manually supplied Cookie.
 /// Bind the secure reference to both account and origin so stale snapshots
 /// cannot pick up credentials for another host after an edit.
@@ -1827,11 +1843,28 @@ class LlmAccountConnectorService {
     }
   }
 
+  // Keep the request and credential on the same account snapshot even if
+  // the user changes the gateway origin while a request is being prepared.
+  Future<String?> readRequestCredential(LlmAccount account) async {
+    if (account.authType == 'cookie') return readCookieCredential(account);
+    if (!_isOmniRoute(account)) return readCredential(account.id);
+    final ref = account.credentialRef;
+    if (ref == null || !ref.startsWith(_gatewayBinding(account))) {
+      throw const LlmAccountConnectorException();
+    }
+    try {
+      return await credentialStore.read(ref);
+    } catch (_) {
+      throw const LlmAccountConnectorException();
+    }
+  }
+
   Future<String?> readCredential(String accountId) async {
     final account = await getAccount(accountId);
     final reference = account?.credentialRef;
     if (reference == null ||
         reference.startsWith(_CookieAuth.prefix) ||
+        reference.startsWith(_gatewayPrefix) ||
         account?.authType == 'cookie') {
       return null;
     }
@@ -4227,8 +4260,8 @@ class LlmAccountConnectorService {
     if (base == null || base.isEmpty) {
       throw const LlmAccountConnectorException();
     }
-    final secret = account.authType == 'cookie'
-        ? await readCookieCredential(account)
+    final secret = account.authType == 'cookie' || _isOmniRoute(account)
+        ? await readRequestCredential(account)
         : account.credentialRef == null
         ? null
         : await _readSecureValue(account.credentialRef!);
@@ -4546,6 +4579,11 @@ class LlmAccountConnectorService {
         for (final raw in normalizedWorkbuddyModels) {
           if (raw is! Map) continue;
           final map = Map<String, dynamic>.from(raw);
+          if (_isOmniRoute(account) &&
+              (map['id'] is! String ||
+                  !isOmniRouteChatModel(map['id'] as String, map))) {
+            continue;
+          }
           final rawId = map['id'] ?? map['name'];
           if (rawId is! String || rawId.trim().isEmpty) continue;
           final modelId = rawId
@@ -4721,6 +4759,12 @@ class LlmAccountConnectorService {
                   // The source-defined Realtime model families carry audio
                   // support even when their model-list rows omit capabilities.
                   'audio': true,
+                // OmniRoute's default chat rows omit endpoint metadata.
+                // Explicit capability flags below take precedence.
+                if (_isOmniRoute(account)) ...{
+                  'chat': true,
+                  'streaming': true,
+                },
                 if (account.connectorType == 'workbuddy') ...{
                   'chat': true,
                   'streaming': true,
@@ -5596,7 +5640,8 @@ class LlmAccountConnectorService {
   }
 
   Future<String?> _readSecureValue(String reference) async {
-    if (reference.startsWith(_CookieAuth.prefix)) {
+    if (reference.startsWith(_CookieAuth.prefix) ||
+        reference.startsWith(_gatewayPrefix)) {
       throw const LlmAccountConnectorException();
     }
     try {
@@ -5820,13 +5865,16 @@ class LlmAccountConnectorService {
       } else if (otherOwners.isNotEmpty && previousReference != reference) {
         throw const LlmAccountConnectorException();
       }
-      if (account.authType == 'cookie' || previous?['authType'] == 'cookie') {
-        final binding = account.authType == 'cookie'
+      if (_isOmniRoute(account) ||
+          reference.startsWith(_gatewayPrefix) ||
+          account.authType == 'cookie' || previous?['authType'] == 'cookie') {
+        final binding = _isOmniRoute(account)
+            ? _gatewayBinding(account)
+            : account.authType == 'cookie'
             ? _CookieAuth.referencePrefix(account)
             : null;
-        if (binding != null &&
-            secret == null &&
-            !reference.startsWith(binding)) {
+        if (secret == null && _requiresSecret(account.authType) &&
+            (binding == null || !reference.startsWith(binding))) {
           throw const LlmAccountConnectorException();
         }
         if (secret != null &&
@@ -7352,6 +7400,13 @@ class LlmNativeRequestBuilder {
         }
         break;
       case 'openai-compatibility':
+        if (_isOmniRoute(account) &&
+            (account.credentialRef?.startsWith(_gatewayBinding(account)) != true ||
+                uri.origin != Uri.parse(config['baseUrl'] as String).origin ||
+                nativeFormat != 'openai.chat_completions' ||
+                !isOmniRouteChatModel(modelId, const {}))) {
+          throw const LlmAccountConnectorException();
+        }
         if (account.authType == 'cookie') {
           if (uri.origin != _CookieAuth.origin(account).origin ||
               !const {
