@@ -1796,7 +1796,7 @@ void main() {
         'huggingface': 'https://router.huggingface.co/v1/chat/completions',
         'iflytek': 'https://spark-api-open.xf-yun.com/v1/chat/completions',
         'internlm': 'https://chat.intern-ai.org.cn/api/v1/chat/completions',
-        'mistral': 'https://api.mistral.ai/openai/v1/chat/completions',
+        'mistral': 'https://api.mistral.ai/v1/chat/completions',
         'novita': 'https://api.novita.ai/openai/v1/chat/completions',
         'nvidia': 'https://integrate.api.nvidia.com/v1/chat/completions',
         'siliconflow': 'https://api.siliconflow.com/v1/chat/completions',

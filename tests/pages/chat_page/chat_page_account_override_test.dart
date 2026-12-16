@@ -131,7 +131,9 @@ void main() {
                 (ref) => existingConversation ? 'conv' : null,
               ),
               providerEntriesProvider.overrideWith(
-                (ref) => ProviderEntriesNotifier(),
+                // Existing conversations wait for provider loading to finish.
+                (ref) => ProviderEntriesNotifier()
+                  ..state = const ProviderEntriesState(),
               ),
             ],
             child: const MaterialApp(

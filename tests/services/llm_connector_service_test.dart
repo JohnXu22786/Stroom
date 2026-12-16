@@ -3323,9 +3323,7 @@ void main() {
       ]) {
         final preset = findLlmOpenAiProviderPreset(id)!;
         final paths = {
-          'openai.chat_completions': id == 'mistral'
-              ? 'https://api.mistral.ai/openai/v1/chat/completions'
-              : '$root/chat/completions',
+          'openai.chat_completions': '$root/chat/completions',
           if (id != 'siliconflow') 'openai.responses': '$root/responses',
           if (id != 'groq' && id != 'mistral')
             'anthropic.messages': root.endsWith('/v3')
@@ -3336,6 +3334,10 @@ void main() {
         for (final base in [
           preset.baseUrl,
           preset.baseUrl.replaceFirst('/chat/completions', '/'),
+          if (id == 'mistral') ...[
+            'https://api.mistral.ai/openai/v1',
+            'https://api.mistral.ai/openai/v1/chat/completions',
+          ],
         ]) {
           for (final entry in paths.entries) {
             final account = LlmAccount(

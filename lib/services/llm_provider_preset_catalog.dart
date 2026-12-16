@@ -71,6 +71,12 @@ class LlmProviderPreset {
 
   bool matchesProtocolEndpoint(String url) {
     final normalized = url.replaceFirst(RegExp(r'/+$'), '');
+    // Recognize the previous Mistral preset without rewriting custom hosts.
+    if (id == 'mistral' &&
+        (normalized == 'https://api.mistral.ai/openai/v1' ||
+            normalized == 'https://api.mistral.ai/openai/v1/chat/completions')) {
+      return true;
+    }
     return normalized == baseUrl.replaceFirst(RegExp(r'/chat/completions$'), '') ||
         protocolRoutes.values.any((route) => route.endpoint == normalized);
   }
@@ -208,11 +214,7 @@ final _featuredRoutes = {
     ),
   'groq': _standardRoutes('groq', messages: false),
   'siliconflow': _standardRoutes('siliconflow', responses: false),
-  'mistral': _standardRoutes(
-    'mistral',
-    messages: false,
-    responsesUrl: 'https://api.mistral.ai/v1/responses',
-  ),
+  'mistral': _standardRoutes('mistral', messages: false),
 };
 
 Map<String, LlmProviderPresetProtocolRoute> _standardRoutes(
@@ -220,7 +222,6 @@ Map<String, LlmProviderPresetProtocolRoute> _standardRoutes(
   bool messages = true,
   bool responses = true,
   String? messagesUrl,
-  String? responsesUrl,
 }) {
   final preset =
       llmAccountShortcutPresets[id] ?? findLlmOpenAiProviderPreset(id)!;
@@ -233,7 +234,7 @@ Map<String, LlmProviderPresetProtocolRoute> _standardRoutes(
       );
   return Map.unmodifiable({
     'openai.chat_completions': route(preset.baseUrl),
-    if (responses) 'openai.responses': route(responsesUrl ?? '$root/responses'),
+    if (responses) 'openai.responses': route('$root/responses'),
     if (messages) 'anthropic.messages': route(messagesUrl ?? '$root/messages'),
   });
 }
@@ -1673,7 +1674,7 @@ const llmOpenAiProviderPresets = <LlmProviderPreset>[
     id: 'mistral',
     displayName: 'Mistral',
     modelsUrl: 'https://api.mistral.ai/v1/models',
-    baseUrl: 'https://api.mistral.ai/openai/v1/chat/completions',
+    baseUrl: 'https://api.mistral.ai/v1/chat/completions',
     fallbackModels: [
       LlmProviderPresetModel(
         'mistral-large-latest',
