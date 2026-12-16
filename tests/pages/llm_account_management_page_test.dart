@@ -5865,9 +5865,24 @@ void main() {
 
         expectAuth('none');
         expect(
-          find.textContaining(personal ? 'agy login' : 'stroom-gemini'),
+          find.text(personal ? '通过浏览器登录' : '复制登录命令'),
           findsOneWidget,
         );
+
+        if (!personal) {
+          final messenger = tester.binding.defaultBinaryMessenger;
+          messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'Clipboard.setData') {
+              throw PlatformException(code: 'unavailable');
+            }
+            return null;
+          });
+          addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+          await tester.ensureVisible(find.text('复制登录命令'));
+          await tester.tap(find.text('复制登录命令'));
+          await tester.pumpAndSettle();
+          expect(find.textContaining('gemini.js'), findsOneWidget);
+        }
 
         expect(
           tester
@@ -5922,11 +5937,11 @@ void main() {
             await tester.pump();
             await tester.pump(const Duration(milliseconds: 400));
             expect(
-              find.text('请检查安装和登录状态。'),
+              find.text('请检查官方程序安装位置和登录状态后重试。'),
               ready ? findsNothing : findsOneWidget,
             );
           }
-          expect(find.text('Antigravity CLI 已安装并可运行。'), findsOneWidget);
+          expect(find.text('已登录。保存账号即可使用。'), findsOneWidget);
         }
       },
     );
@@ -5960,7 +5975,8 @@ void main() {
     await selectConnector(tester, 'claude-cli');
 
     expectAuth('none');
-    expect(find.textContaining('claude auth login'), findsOneWidget);
+    expect(find.textContaining('claude auth login'), findsNothing);
+    expect(find.text('通过浏览器登录'), findsOneWidget);
 
     expect(
       tester
@@ -6010,7 +6026,7 @@ void main() {
       expect(find.text('正在检查 Claude Code 登录状态…'), findsOneWidget);
       cli.result.complete(signedIn);
       await tester.pumpAndSettle();
-      expect(find.text('请运行 claude auth login。'),
+      expect(find.text('请检查官方程序安装位置和登录状态后重试。'),
           signedIn ? findsNothing : findsOneWidget);
     }
     expect(find.text('Claude Code 已登录。'), findsOneWidget);

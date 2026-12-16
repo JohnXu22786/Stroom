@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:math' as math;
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -4875,8 +4876,6 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   String _commandCodeModelProtocol = '';
   late AiGatewayAccountStatus _status;
   var _draftChanged = false;
-  bool? _textCliReady;
-  bool _checkingTextCli = false;
   var _credentialInputGeneration = 0;
   String? _validatedTraeCallbackCredential;
   var _reconnectCli = false;
@@ -6293,10 +6292,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       'codex-app-server' =>
         l10n?.llmAccountUiUseThe ??
             'Use the native Codex CLI. Run codex login in the terminal first.',
-      'agy-cli' => l10n?.llmAgyGuide ?? 'HOME=~/.stroom-agy ~/.local/bin/agy login --no-browser',
-      'gemini-cli' => l10n?.llmCodeAssistGuide ?? 'HOME=~/.stroom-gemini NO_BROWSER=true ~/.local/bin/node ~/.stroom-gemini/node_modules/@google/gemini-cli/bundle/gemini.js',
-      'claude-cli' => l10n?.llmClaudeCliGuide ??
-          '运行 claude auth login 登录或重新授权，运行 claude auth logout 退出。',
+      'agy-cli' => l10n?.llmAgyGuide ?? '安装 agy 后通过默认浏览器登录。仅支持文本。',
+      'gemini-cli' => l10n?.llmCodeAssistGuide ?? '请在桌面终端中通过 Google 登录 Code Assist。仅支持文本。',
+      'claude-cli' => l10n?.llmClaudeCliGuide ?? '安装原生 Claude Code 后通过默认浏览器登录。仅支持文本。',
       'zcode-cli' => l10n?.llmAccountUiUseTheNative ?? 'Use the native ZCode app-server; sign in in the official app first.',
       'auggie' =>
         l10n?.llmAccountUiLocalCliAuggiePreparation ??
@@ -6702,11 +6700,20 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                       (_connectorType == 'qoder' && _authType == 'pat')) &&
                   !currentRouteUnavailable) ...[
                 const SizedBox(height: 12),
-                if (!_details)
+                if (_connectorType == 'claude-cli' || googleCliModels.containsKey(_connectorType))
+                  _CliSignIn(
+                    key: ValueKey(_connectorType),
+                    route: _connectorType,
+                    guide: localCliPreparation,
+                    check: widget.account != null && !_draftChanged
+                        ? () async { await widget.modelDiscovery.testConnection(widget.account!); }
+                        : null,
+                  )
+                else if (!_details)
                   Text(_connectorType == 'qoder'
                       ? qoderPatPreparation
-                      : localCliPreparation),
-                if (_details) ...[
+                      : localCliPreparation)
+                else ...[
                 _LocalCliHelp(
                   number: 1,
                   title:
@@ -6740,16 +6747,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   recovery: _connectorType == 'qoder'
                       ? l10n?.llmAccountUiQoderPatRecovery ?? 'If the token is rejected, create a new pt- token in Qoder and replace the saved token.'
                       : localCliRecovery,
-                  action: googleCliModels.containsKey(_connectorType)
-                      ? OutlinedButton.icon(
-                          onPressed: widget.account != null && !_draftChanged && !_checkingTextCli
-                              ? _testTextCli
-                              : null,
-                          icon: const Icon(Icons.terminal),
-                          label: Text(l10n?.llmTestLocalCli(_googleCliName) ??
-                              '检查本地 $_googleCliName CLI'),
-                        )
-                      : _connectorType == 'auggie'
+                  action: _connectorType == 'auggie'
                       ? OutlinedButton.icon(
                           onPressed: widget.account != null && !_draftChanged
                               ? _testAuggieCli
@@ -6759,14 +6757,6 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                             AppLocalizations.of(context)?.llmAccountUiTestThe ??
                                 'Test the local Auggie CLI',
                           ),
-                        )
-                      : _connectorType == 'claude-cli'
-                      ? OutlinedButton.icon(
-                          onPressed: widget.account != null && !_draftChanged && !_checkingTextCli
-                              ? _testTextCli
-                              : null,
-                          icon: const Icon(Icons.terminal),
-                          label: Text(l10n?.llmClaudeCliCheck ?? '检查 Claude Code 登录状态'),
                         )
                       : _connectorType == 'codex-app-server'
                       ? OutlinedButton.icon(
@@ -6783,25 +6773,6 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         )
                       : null,
                 ),
-                if (googleCliModels.containsKey(_connectorType) && !_draftChanged)
-                  if (_checkingTextCli)
-                    const LinearProgressIndicator()
-                  else if (_textCliReady != null)
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(_textCliReady!
-                          ? l10n?.llmCliReady(_googleCliName) ?? '$_googleCliName CLI 已安装并可运行。'
-                          : l10n?.llmAccountUiLocalCliRecoverySteps ?? '请检查安装和登录状态。'),
-                    ),
-                if (_connectorType == 'claude-cli' && !_draftChanged && (_checkingTextCli || _textCliReady != null))
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(_checkingTextCli
-                        ? l10n?.llmClaudeCliChecking ?? '正在检查 Claude Code 登录状态…'
-                        : _textCliReady!
-                        ? l10n?.llmClaudeCliReady ?? 'Claude Code 已登录。'
-                        : l10n?.llmClaudeCliError ?? '请运行 claude auth login。'),
-                  ),
                 ],
               ],
               if (_connectorType == 'devin-cli-agentic') ...[
@@ -7862,9 +7833,6 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     }
   }
 
-  String get _googleCliName =>
-      _connectorType == 'agy-cli' ? 'Antigravity' : 'Gemini';
-
   Future<void> _testAuggieCli() async {
     final account = widget.account;
     if (account == null || _draftChanged) return;
@@ -7883,27 +7851,6 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       if (!mounted) return;
       setState(() => _error = error.toString());
     }
-  }
-
-  Future<void> _testTextCli() async {
-    final account = widget.account;
-    if (account == null || _draftChanged || _checkingTextCli) return;
-    setState(() {
-      _checkingTextCli = true;
-      _textCliReady = null;
-    });
-    var signedIn = false;
-    try {
-      await widget.modelDiscovery.testConnection(account);
-      signedIn = true;
-    } catch (_) {
-      // Show local recovery instructions without exposing CLI output.
-    }
-    if (!mounted) return;
-    setState(() {
-      _checkingTextCli = false;
-      _textCliReady = signedIn;
-    });
   }
 
   Future<void> _testCodexAppServer() async {
@@ -10961,3 +10908,176 @@ String _connectorAuthLabel(String type, {AppLocalizations? l10n}) =>
       'relay' => l10n?.llmAccountUiLegacyAI ?? 'Relay',
       final other => other,
     };
+
+class _CliSignIn extends StatefulWidget {
+  const _CliSignIn({
+    required super.key,
+    required this.route,
+    required this.guide,
+    required this.check,
+  });
+
+  final String route;
+  final String guide;
+  final Future<void> Function()? check;
+
+  @override
+  State<_CliSignIn> createState() => _CliSignInState();
+}
+
+class _CliSignInState extends State<_CliSignIn> {
+  CancelToken? _pending;
+  bool _login = false;
+  bool? _ready;
+  bool _help = false;
+  String? _manualCommand;
+
+  @override
+  void dispose() {
+    _pending?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _run(bool login) async {
+    if (_pending != null) return;
+    final token = CancelToken();
+    setState(() {
+      _pending = token;
+      _login = login;
+      _ready = null;
+    });
+    var ready = false;
+    try {
+      const claude = ClaudeCliService();
+      const google = GoogleCliService();
+      if (!login && widget.check != null) {
+        await widget.check!();
+        ready = true;
+      } else if (widget.route == 'claude-cli') {
+        ready = await (login ? claude.login(token) : claude.signedIn(token));
+      } else if (widget.route == 'agy-cli') {
+        ready = await (login ? google.login(token) : google.signedIn(token));
+      } else {
+        await google.checkInstallation();
+        ready = true;
+      }
+    } catch (_) {
+      // Do not surface raw process errors.
+    }
+    if (!mounted) return;
+    setState(() {
+      _pending = null;
+      _ready = token.isCancelled ? null : ready;
+    });
+  }
+
+  Future<void> _copy() async {
+    final command = Platform.isWindows
+        ? r'$root = $env:USERPROFILE; $env:USERPROFILE = "$root\.stroom-gemini"; $env:HOME = $env:USERPROFILE; $env:NO_BROWSER = "true"; & "$root\.local\bin\node.exe" "$root\.stroom-gemini\node_modules\@google\gemini-cli\bundle\gemini.js"'
+        : r'HOME="$HOME/.stroom-gemini" NO_BROWSER=true "$HOME/.local/bin/node" "$HOME/.stroom-gemini/node_modules/@google/gemini-cli/bundle/gemini.js"';
+    try {
+      await Clipboard.setData(ClipboardData(text: command));
+    } catch (_) {
+      if (mounted) setState(() => _manualCommand = command);
+      return;
+    }
+    if (!mounted) return;
+    if (_manualCommand != null) setState(() => _manualCommand = null);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppLocalizations.of(context)?.llmCliCopied ?? '命令已复制'),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    if (kIsWeb ||
+        !(Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {
+      return Text(l?.llmCliDesktop ?? '本地 CLI 登录仅支持桌面端。');
+    }
+    final claude = widget.route == 'claude-cli';
+    final gemini = widget.route == 'gemini-cli';
+    final name = gemini ? 'Gemini' : 'Antigravity';
+    final busy = _pending != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(widget.guide),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            if (gemini)
+              FilledButton(
+                onPressed: busy ? null : _copy,
+                child: Text(l?.llmCliCopy ?? '复制登录命令'),
+              )
+            else if (busy && _login)
+              OutlinedButton(
+                onPressed: () => _pending?.cancel(),
+                child: Text(l?.llmCliCancel ?? '取消登录'),
+              )
+            else
+              FilledButton(
+                onPressed: busy ? null : () => _run(true),
+                child: Text(l?.llmCliLogin ?? '通过浏览器登录'),
+              ),
+            OutlinedButton(
+              onPressed: busy ? null : () => _run(false),
+              child: Text(
+                claude
+                    ? l?.llmClaudeCliCheck ?? '检查 Claude Code 登录状态'
+                    : l?.llmTestLocalCli(name) ?? '检查本地 $name CLI',
+              ),
+            ),
+            if (gemini)
+              TextButton(
+                onPressed: () => setState(() => _help = !_help),
+                child: Text(l?.llmCliHelp ?? '查看设置步骤'),
+              ),
+          ],
+        ),
+        if (busy) const LinearProgressIndicator(),
+        if (_ready != null || busy)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              busy
+                  ? _login
+                        ? l?.llmCliWaiting ?? '请在浏览器中完成登录…'
+                        : !claude
+                        ? l?.notificationSettingsChecking ?? '正在检查…'
+                        : l?.llmClaudeCliChecking ?? '正在检查 Claude Code 登录状态…'
+                  : !_ready!
+                  ? l?.llmCliFailed ?? '请检查官方程序安装位置和登录状态后重试。'
+                  : claude
+                  ? l?.llmClaudeCliReady ?? 'Claude Code 已登录。'
+                  : gemini
+                  ? l?.llmCliReady(name) ?? '$name CLI 已安装并可运行。'
+                  : l?.llmCliSuccess ?? '已登录。保存账号即可使用。',
+              style: _ready == false
+                  ? TextStyle(color: Theme.of(context).colorScheme.error)
+                  : null,
+            ),
+          ),
+        if (_manualCommand != null) ...[
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              l?.batchRunCopyFailed ?? '复制失败，请重试。',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+          SelectableText(_manualCommand!),
+        ],
+        if (_help)
+          Text(
+            l?.llmCliSteps ?? '安装 Node 24 和 Gemini CLI 0.74.0。打开新终端，粘贴命令，选择 Login with Google。',
+          ),
+      ],
+    );
+  }
+}

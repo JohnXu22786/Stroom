@@ -4,14 +4,15 @@
    `~/.local/bin/claude` (Windows uses `%USERPROFILE%\.local\bin\claude.exe`).
    Use a version that supports safe mode and restricted print mode. The flags
    were checked against 2.1.348. Use only a trusted installation and computer.
-2. Run `claude auth login` in a terminal. Complete the official sign-in in the
+2. Choose Anthropic → Claude Code CLI in Accounts and select **Sign in with browser**.
+   Alternatively run `claude auth login` in a terminal. Complete the official sign-in in the
    browser. The CLI controls the browser and stores the login. Stroom's browser
    preference does not apply.
-3. In Accounts, choose Anthropic → Claude Code CLI, name the account and save.
+3. Check the login, name the account and save.
    Reopen the account details to check the login. Add a model to a group and
    select it in Chat or a Task Flow. Try a short text prompt to verify inference.
    The login check alone does not confirm model entitlement or remaining quota.
-4. To reconnect, run `claude auth login` again. All entries use the current
+4. To reconnect, select **Sign in with browser** again. All entries use the current
    desktop CLI user, including after a change of login. Delete the Stroom entry
    to remove that route. Run `claude auth logout` to sign out of the CLI.
 

@@ -10,16 +10,49 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get llmClaudeCliGuide =>
+      'Install native Claude Code in ~/.local/bin. Sign in through your default browser, then save. Text only, shared with your local Claude account.';
+
+  @override
   String get llmAgyGuide =>
-      'Text only. Install official agy in ~/.local/bin. Run HOME=~/.stroom-agy ~/.local/bin/agy login --no-browser and open the link in your browser. Use a clean profile without plugins or keys. See docs/google-cli.md for Windows and setup.';
+      'Install agy in ~/.local/bin. Sign in through your default browser, then save. Text only, shared across Antigravity entries.';
 
   @override
   String get llmCodeAssistGuide =>
-      'Text only. Install Node in ~/.local/bin and Gemini CLI in ~/.stroom-gemini. Run HOME=~/.stroom-gemini NO_BROWSER=true ~/.local/bin/node ~/.stroom-gemini/node_modules/@google/gemini-cli/bundle/gemini.js and choose Google sign-in for Code Assist. See docs/google-cli.md for project and Windows setup.';
+      'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
-  String get llmClaudeCliGuide =>
-      'Install the official native Claude Code desktop CLI. Run claude auth login to sign in or reconnect. Text only. Uses the current local account. Run claude auth logout to sign out.';
+  String get llmCliLogin => 'Sign in with browser';
+
+  @override
+  String get llmCliWaiting => 'Complete sign-in in your browser…';
+
+  @override
+  String get llmCliDesktop =>
+      'Local CLI sign-in requires Windows, macOS or Linux.';
+
+  @override
+  String get llmCliHelp => 'Show setup steps';
+
+  @override
+  String get llmCliSteps =>
+      '1. Install Node 24 in ~/.local/bin and Gemini CLI 0.74.0 under ~/.stroom-gemini (see docs/google-cli.md).\n2. Open a fresh terminal (PowerShell on Windows) outside any project and paste the command.\n3. Choose Login with Google and follow the prompts. Close the terminal, check the CLI and save.';
+
+  @override
+  String get llmCliCopy => 'Copy login command';
+
+  @override
+  String get llmCliCopied => 'Command copied';
+
+  @override
+  String get llmCliFailed =>
+      'Check the official installation and login, then try again.';
+
+  @override
+  String get llmCliCancel => 'Cancel sign-in';
+
+  @override
+  String get llmCliSuccess => 'Signed in. Save the account to use it.';
 
   @override
   String get llmClaudeCliChecking => 'Checking Claude Code sign-in…';

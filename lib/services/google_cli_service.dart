@@ -29,6 +29,16 @@ class GoogleCliService {
     await _run(false);
   }
 
+  Future<bool> login(CancelToken cancel) async {
+    try {
+      await _run(true, login: true, cancel: cancel);
+      return !cancel.isCancelled && await signedIn(cancel);
+    } catch (_) {
+      // Never expose login output (including authorization URLs).
+      return false;
+    }
+  }
+
   Future<bool> signedIn([CancelToken? cancel]) async {
     try {
       await _run(true, cancel: cancel);
@@ -71,6 +81,7 @@ class GoogleCliService {
   Future<String> _run(
     bool agy, {
     String? model,
+    bool login = false,
     String? input,
     CancelToken? cancel,
     Future<void> Function()? onSent,
@@ -92,6 +103,7 @@ class GoogleCliService {
       await File('${dir.path}/.env').create();
       if (await File('$home/.env').exists()) throw _error();
       final profile = Directory('$home/.gemini');
+      if (login) await profile.create(recursive: true);
       if (!await profile.exists()) {
         throw _error(AiGatewayFailureKind.authenticationRequired);
       }
@@ -169,7 +181,7 @@ class GoogleCliService {
               ? '$bin/agy${windows ? ".exe" : ""}'
               : '$bin/node${windows ? ".exe" : ""}');
       if (input == null && agy) {
-        args.addAll(['login', '--status']);
+        args.addAll(['login', if (!login) '--status']);
       } else if (agy) {
         final agent = File('${profile.path}/config/agents/stroom.md');
         await agent.parent.create(recursive: true);
@@ -263,9 +275,21 @@ Answer the final turn of the supplied JSON conversation. Follow its system and d
         workingDirectory: dir.path,
         includeParentEnvironment: false,
         environment: {
+          if (login && Platform.isLinux) ...{
+            'PATH': '/usr/bin:/bin',
+            for (final key in [
+              'DISPLAY',
+              'WAYLAND_DISPLAY',
+              'XDG_RUNTIME_DIR',
+              'DBUS_SESSION_BUS_ADDRESS',
+              'XAUTHORITY',
+            ])
+              if (Platform.environment[key] != null)
+                key: Platform.environment[key]!,
+          },
           'HOME': home,
           'USERPROFILE': home,
-          'NO_BROWSER': 'true',
+          if (!login) 'NO_BROWSER': 'true',
           for (final key in [
             'SystemRoot',
             'TEMP',
@@ -280,7 +304,7 @@ Answer the final turn of the supplied JSON conversation. Follow its system and d
       void stop() =>
           child?.kill(windows ? ProcessSignal.sigterm : ProcessSignal.sigkill);
       timer = Timer(
-        input == null
+        input == null && !login
             ? const Duration(seconds: 15)
             : const Duration(minutes: 5),
         stop,
@@ -304,6 +328,11 @@ Answer the final turn of the supplied JSON conversation. Follow its system and d
         await onSent?.call();
       }
       await process.stdin.close();
+      if (login) {
+        await process.stdout.drain<void>();
+        if (await process.exitCode != 0) throw _error();
+        return '';
+      }
       final raw = await utf8.decoder.bind(process.stdout).join();
       if (await process.exitCode != 0) throw _error();
       if (input == null) return '';
