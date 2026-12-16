@@ -121,6 +121,18 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @llmSubscriptionGateway.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} subscription gateway'**
+  String llmSubscriptionGateway(Object name);
+
+  /// No description provided for @llmSubscriptionGatewayGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect the account in OmniRoute or CLIProxyAPI first. Enter its HTTPS /v1 URL and gateway key only. Never paste website cookies or account tokens. Save and refresh models. Bare model IDs do not confirm subscription access or quota. Check billing and disable paid fallback on the gateway.'**
+  String get llmSubscriptionGatewayGuide;
+
   /// No description provided for @llmClaudeCliGuide.
   ///
   /// In en, this message translates to:

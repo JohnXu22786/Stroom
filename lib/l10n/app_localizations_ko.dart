@@ -10,6 +10,15 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String llmSubscriptionGateway(Object name) {
+    return '$name 구독 게이트웨이';
+  }
+
+  @override
+  String get llmSubscriptionGatewayGuide =>
+      '먼저 OmniRoute 또는 CLIProxyAPI에서 계정을 연결하세요. HTTPS /v1 URL과 게이트웨이 키만 입력하세요. 쿠키나 계정 토큰을 붙여넣지 마세요. 저장 후 모델을 새로 고치세요. 접두사가 없는 ID로는 구독 여부나 할당량을 확인할 수 없습니다. 게이트웨이에서 요금을 확인하고 유료 경로로의 전환을 끄세요.';
+
+  @override
   String get llmClaudeCliGuide =>
       'Install native Claude Code in ~/.local/bin. Sign in through your default browser, then save. Text only, shared with your local Claude account.';
 

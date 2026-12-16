@@ -10,6 +10,15 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String llmSubscriptionGateway(Object name) {
+    return '$name subscription gateway';
+  }
+
+  @override
+  String get llmSubscriptionGatewayGuide =>
+      'Connect the account in OmniRoute or CLIProxyAPI first. Enter its HTTPS /v1 URL and gateway key only. Never paste website cookies or account tokens. Save and refresh models. Bare model IDs do not confirm subscription access or quota. Check billing and disable paid fallback on the gateway.';
+
+  @override
   String get llmClaudeCliGuide =>
       'Install native Claude Code in ~/.local/bin. Sign in through your default browser, then save. Text only, shared with your local Claude account.';
 

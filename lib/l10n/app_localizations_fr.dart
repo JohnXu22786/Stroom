@@ -10,6 +10,15 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String llmSubscriptionGateway(Object name) {
+    return 'Passerelle d’abonnement $name';
+  }
+
+  @override
+  String get llmSubscriptionGatewayGuide =>
+      'Connectez le compte dans OmniRoute ou CLIProxyAPI. Saisissez uniquement l’URL HTTPS /v1 et la clé de la passerelle. Ne collez aucun cookie ni jeton de compte. Enregistrez et actualisez les modèles. Les identifiants sans préfixe ne garantissent ni abonnement ni quota. Vérifiez la facturation et désactivez le relais payant sur la passerelle.';
+
+  @override
   String get llmClaudeCliGuide =>
       'Install native Claude Code in ~/.local/bin. Sign in through your default browser, then save. Text only, shared with your local Claude account.';
 

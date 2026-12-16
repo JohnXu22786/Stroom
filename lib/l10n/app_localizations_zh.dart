@@ -10,6 +10,15 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String llmSubscriptionGateway(Object name) {
+    return '$name 订阅网关';
+  }
+
+  @override
+  String get llmSubscriptionGatewayGuide =>
+      '请先在 OmniRoute 或 CLIProxyAPI 中连接账号。这里只填网关 HTTPS /v1 地址和网关密钥，切勿粘贴网站 Cookie 或账号令牌。保存后刷新模型。无前缀的模型 ID 不能证明订阅权限或额度。请在网关确认计费并关闭付费回退。';
+
+  @override
   String get llmClaudeCliGuide =>
       '请将原生 Claude Code 安装到 ~/.local/bin。通过默认浏览器登录后保存。仅支持文本，共用本机 Claude 账号。';
 

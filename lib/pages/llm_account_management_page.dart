@@ -1236,6 +1236,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         account,
         refreshRemote: true,
       );
+      final subscription = subscriptionGateways.contains(account.endpointConfig['providerPresetId']);
       final byUpstreamId = {
         for (final model in account.models) model.upstreamModelId: model,
       };
@@ -1261,7 +1262,8 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
                 'provider-preset-default';
             if (old != null) {
               for (final entry in old.config.entries) {
-                if (entry.key == 'catalogSource' ||
+                if ((subscription && entry.key == 'extensions') ||
+                    entry.key == 'catalogSource' ||
                     (oldUsesPresetProtocol &&
                         (entry.key == 'apiProtocolOverride' ||
                             entry.key == 'apiProtocolOverrideSource'))) {
@@ -1279,7 +1281,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
             );
           }(),
         for (final old in account.models)
-          if (!discoveredIds.contains(old.upstreamModelId)) old,
+          if (!subscription && !discoveredIds.contains(old.upstreamModelId)) old,
       ];
       await gateway.accountManagement.saveAccount(
         _copyAccount(account, models: refreshed),
@@ -4910,6 +4912,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         : null;
     if (llmAccountShortcutPresets.containsKey(_providerPresetId)) {
       _compatibleDefaultId = _providerPresetId;
+      if (subscriptionGateways.contains(_providerPresetId)) {
+        _discoveredModels = account?.models ?? const [];
+      }
     }
     final configuredProtocol = account?.endpointConfig['apiProtocol'];
     _apiProtocol =
@@ -5933,8 +5938,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       _apiProtocol = builtinDefaultApiProtocolForConnector(_connectorType);
       _compatibleDefaultId = connectorId;
       _providerPresetId = connectorId;
+      if (subscriptionGateways.contains(connectorId)) _models.clear();
       _endpoint.text = _needsGatewayUrl(context, connectorId) ? '' : defaults.url;
-      _suggestName(defaults.name);
+      _suggestName(_shortcutTitle(connectorId, AppLocalizations.of(context)));
       return;
     }
     if (connectorId.startsWith('custom-openai-endpoint')) {
@@ -6323,6 +6329,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final commandCodeModels = _commandCodeModels;
     final commandCodeProtocols = _commandCodeProtocolsForSelectedModel();
     final modelsReadOnly =
+        subscriptionGateways.contains(_providerPresetId) ||
         const {
           'cloudflare-ai',
           'agy-cli',
@@ -6560,7 +6567,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         '打开官方密钥控制台'),
                   ),
                 ),
-              if (_providerPresetId == 'omniroute')
+              if (subscriptionGateways.contains(_providerPresetId))
+                Text(l10n?.llmSubscriptionGatewayGuide ?? 'OmniRoute / CLIProxyAPI')
+              else if (_providerPresetId == 'omniroute')
                 Text(l10n?.llmAccountGuideOmniRoute ?? 'OmniRoute API key')
               else if (!_details && _authType == 'api_key' &&
                   _officialApiKeyUri == null)
@@ -7549,7 +7558,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     hintText:
                         AppLocalizations.of(context)?.llmAccountUiOnePer ??
                         '每行一个：模型 ID,streaming,vision,tools',
-                    helperText: _connectorType == 'cloudflare-ai'
+                    helperText: subscriptionGateways.contains(_providerPresetId)
+                        ? null
+                        : _connectorType == 'cloudflare-ai'
                         ? AppLocalizations.of(context)?.llmAccountUiModelID ??
                               '模型 ID 和上下文长度来自固定目录；其他能力保持未知。'
                         : _connectorType == 'kilocode'
@@ -7981,7 +7992,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         !(legacyCustom && _providerPresetId == null && endpoint.isEmpty)) {
       final uri = Uri.tryParse(endpoint);
       if (uri == null ||
-          (_providerPresetId == 'omniroute' && !isOmniRouteEndpoint(endpoint)) ||
+          (isGatewayPreset(_providerPresetId) && !isOmniRouteEndpoint(endpoint)) ||
           !const {'http', 'https'}.contains(uri.scheme) ||
           uri.host.isEmpty ||
           uri.userInfo.isNotEmpty ||
@@ -8184,9 +8195,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           .add(model);
     }
     final modelLines = <List<String>>[];
-    for (final line in _models.text.split('\n')) {
-      final parts = line.split(',').map((part) => part.trim()).toList();
-      if (parts.isNotEmpty && parts.first.isNotEmpty) modelLines.add(parts);
+    final subscription = subscriptionGateways.contains(_providerPresetId);
+    if (!subscription) {
+      for (final line in _models.text.split('\n')) {
+        final parts = line.split(',').map((part) => part.trim()).toList();
+        if (parts.isNotEmpty && parts.first.isNotEmpty) modelLines.add(parts);
+      }
     }
     if (_connectorType == 'cloudflare-ai') {
       try {
@@ -8797,7 +8811,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       status: _status,
       hasCredential: widget.hasCredential,
       endpointConfig: endpointConfig,
-      models: parsedModels,
+      models: subscription ? _discoveredModels : parsedModels,
       policy: widget.account?.policy,
       usageByWindow: widget.account?.usageByWindow,
       remainingQuota:
@@ -9952,12 +9966,14 @@ bool _isOpenRouterEndpoint(String endpoint) =>
     endpoint == _openRouterBase || endpoint == '$_openRouterBase/chat/completions';
 
 bool _needsGatewayUrl(BuildContext context, String id) =>
-    id == 'omniroute' &&
+    subscriptionGateways.contains(id) || id == 'omniroute' &&
     (kIsWeb ||
         const {TargetPlatform.android, TargetPlatform.iOS}
             .contains(Theme.of(context).platform));
 
 const _compatibleDefaults = {
+  'claude-gateway': (name: 'Claude', url: '', auth: 'api_key'),
+  'gemini-gateway': (name: 'Gemini', url: '', auth: 'api_key'),
   'omniroute': (
     name: 'OmniRoute Web Cookie',
     url: 'http://127.0.0.1:20128/v1/chat/completions',
@@ -9975,8 +9991,15 @@ const _compatibleDefaults = {
   ),
 };
 
+String _shortcutTitle(String id, AppLocalizations? l10n) {
+  final name = _compatibleDefaults[id]!.name;
+  return subscriptionGateways.contains(id)
+      ? l10n?.llmSubscriptionGateway(name) ?? '$name subscription gateway'
+      : name;
+}
+
 String? _featuredBrand(String id) => switch (id) {
-  'claude' || 'claude-cli' => 'Anthropic',
+  'claude-gateway' || 'claude' || 'claude-cli' => 'Anthropic',
   'bedrock' => 'AWS Bedrock',
   'azure-ai' || 'azure-openai' => 'Azure',
   'deepseek' => 'DeepSeek',
@@ -9984,7 +10007,7 @@ String? _featuredBrand(String id) => switch (id) {
   'volcengine-coding-plan' || 'byteplus' => 'Doubao/Volcengine',
   'fireworks' => 'Fireworks AI',
   'github' || 'ghe-copilot' => 'GitHub Copilot',
-  'agy-cli' || 'gemini-cli' || 'antigravity' || 'gemini' || 'gemini-interactions' || 'aistudio' ||
+  'gemini-gateway' || 'agy-cli' || 'gemini-cli' || 'antigravity' || 'gemini' || 'gemini-interactions' || 'aistudio' ||
   'vertex' || 'vertex-partner' => 'Google',
   'groq' => 'Groq',
   'huggingface' => 'Hugging Face',
@@ -10124,21 +10147,25 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
     for (final entry in _compatibleDefaults.entries) {
       final defaults = entry.value;
       final auth = defaults.auth;
-      final aliases = entry.key == 'omniroute'
-          ? '${omniRouteWebAliases.keys.join(' ')} ${omniRouteWebAliases.values.join(' ')} Google'
-          : '';
-      final text = '$aliases ${defaults.name} ${entry.key} ${defaults.url} $auth '
+      final name = _shortcutTitle(entry.key, l10n);
+      final aliases = switch (entry.key) {
+        'claude-gateway' => 'Anthropic Claude subscription gateway OmniRoute CLIProxyAPI cc cw claude-web Cookie',
+        'gemini-gateway' => 'Google Gemini subscription gateway OmniRoute CLIProxyAPI Antigravity agy gweb gemini-web Cookie',
+        'omniroute' => '${omniRouteWebAliases.keys.join(' ')} ${omniRouteWebAliases.values.join(' ')} Google',
+        _ => '',
+      };
+      final text = '$aliases $name ${entry.key} ${defaults.url} $auth '
           '${_connectorAuthLabel(auth, l10n: l10n)}';
       if (!text.toLowerCase().contains(query)) continue;
       add(
-        defaults.name,
+        name,
         entry.key,
         ListTile(
           key: ValueKey('llm_service_preset_${entry.key}'),
           leading: Icon(auth == 'none' ? Icons.computer : Icons.cloud_outlined),
           selected: widget.selectedId == entry.key,
           trailing: widget.selectedId == entry.key ? const Icon(Icons.check) : null,
-          title: ConstrainedText(defaults.name, maxLines: 1),
+          title: ConstrainedText(name, maxLines: 1),
           subtitle: _needsGatewayUrl(context, entry.key)
               ? null
               : ConstrainedText(Uri.parse(defaults.url).authority, maxLines: 1),
@@ -10684,7 +10711,7 @@ class _ConnectorBrandIcon extends StatelessWidget {
       'codex-app-server' ||
       'openai-api' ||
       'openai-compatibility' => 'assets/images/providers/openai.svg',
-      'claude' || 'claude-cli' => 'assets/images/providers/anthropic.svg',
+      'claude-gateway' || 'claude' || 'claude-cli' => 'assets/images/providers/anthropic.svg',
       'deepseek' => 'assets/images/providers/deepseek.svg',
       'kimi' ||
       'kimi-coding' ||
@@ -10696,7 +10723,7 @@ class _ConnectorBrandIcon extends StatelessWidget {
       'qwen-cloud' ||
       'qwen-cloud-token-plan' => 'assets/images/providers/alibaba_cloud.svg',
       'ollama' => 'assets/images/providers/ollama.svg',
-      'agy-cli' || 'gemini-cli' || 'antigravity' ||
+      'gemini-gateway' || 'agy-cli' || 'gemini-cli' || 'antigravity' ||
       'gemini' ||
       'gemini-interactions' ||
       'aistudio' ||

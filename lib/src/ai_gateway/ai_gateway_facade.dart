@@ -13,6 +13,7 @@ import '../../ai_gateway/ai_gateway_realtime_session.dart';
 import '../../models/llm_account.dart';
 import '../../services/llm_account_migration_service.dart';
 import '../../services/llm_connector_service.dart';
+import '../../services/llm_provider_preset_catalog.dart';
 import '../../services/devin_cli_acp_service.dart';
 import '../../services/auggie_cli_service.dart';
 import '../../services/codex_app_server_service.dart';
@@ -2565,7 +2566,7 @@ class _LlmGatewayModelDiscovery implements AiGatewayModelDiscovery {
   @override
   Future<void> testConnection(AiGatewayAccount account) async {
     if (account.connectorType == 'openai-compatibility' &&
-        account.endpointConfig['providerPresetId'] == 'omniroute') {
+        isGatewayPreset(account.endpointConfig['providerPresetId'])) {
       await discoverModels(account, refreshRemote: true);
       return;
     }

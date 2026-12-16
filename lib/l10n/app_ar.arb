@@ -1,4 +1,6 @@
 {
+  "llmSubscriptionGateway": "بوابة اشتراك {name}",
+  "llmSubscriptionGatewayGuide": "اربط الحساب أولاً في OmniRoute أو CLIProxyAPI. أدخل عنوان HTTPS /v1 ومفتاح البوابة فقط. لا تلصق ملفات تعريف الارتباط أو رموز الحساب. احفظ وحدّث النماذج. المعرّفات بلا بادئة لا تؤكد الاشتراك أو الحصة. تحقّق من الفوترة وعطّل التحويل المدفوع في البوابة.",
   "llmCodingPlan": "خطة البرمجة",
   "llmApiRegion": "منطقة API",
   "llmDomesticRegion": "الصين",
