@@ -1012,6 +1012,8 @@ class _CookieAuth {
 
   static Uri origin(LlmAccount account) {
     final config = account.endpointConfig;
+    // Web Fetch forbids an explicit Cookie header. A browser tab cannot
+    // grant this capability. Any Web relay needs its own server-side auth.
     final base = _https(config['baseUrl']);
     if (kIsWeb ||
         account.connectorType != 'openai-compatibility' ||

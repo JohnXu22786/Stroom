@@ -179,7 +179,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(launcher.calls, isEmpty);
     await tapConsole(tester);
-    await tester.tap(find.text('Continue'));
+    await tester.tap(find.text('Built-in browser'));
     await tester.pumpAndSettle();
     const keys = 'https://openrouter.ai/settings/keys';
     expect(launcher.calls, [
@@ -451,7 +451,6 @@ void main() {
     await tester.tap(saveAction());
     await tester.pumpAndSettle();
     await tester.tap(find.text('System browser'));
-    await tester.tap(find.text('Continue'));
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
     await tester.pump();
@@ -5510,6 +5509,7 @@ void main() {
   testWidgets('Trae offers token import and in-app SOLO sign-in', (
     tester,
   ) async {
+    SharedPreferences.setMockInitialValues({});
     final service = LlmAccountConnectorService(
       preferences: _MemoryPreferences(),
       credentialStore: _MemoryCredentialStore(),
@@ -5525,7 +5525,21 @@ void main() {
 
     await selectConnector(tester, 'trae');
 
-    expect(find.text('在 Stroom 内登录 Trae SOLO'), findsOneWidget);
+    final login = find.text('登录 Trae SOLO');
+    await tester.ensureVisible(login);
+    await tester.tap(login);
+    await tester.pumpAndSettle();
+    expect(find.text('Built-in browser'), findsOneWidget);
+    expect(find.text('System browser'), findsOneWidget);
+    expect(find.byType(CheckboxListTile), findsNothing);
+    expect(find.text('Continue'), findsNothing);
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+    await tester.tap(login);
+    await tester.pumpAndSettle();
+    expect(find.text('Choose sign-in browser'), findsOneWidget);
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
     expect(find.text('Trae Cloud-IDE-JWT'), findsOneWidget);
     expect(
       find.text(
@@ -6322,7 +6336,7 @@ void main() {
   testWidgets('reauthorizes Qoder OAuth when the admin client secret changes', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'stroom.oauth.browser.qoder': 'in-app'});
     final service = LlmAccountConnectorService(
       preferences: _MemoryPreferences(),
       credentialStore: _MemoryCredentialStore(),
@@ -6386,9 +6400,6 @@ void main() {
     // browser; this test only checks the OAuth configuration handoff.
     expect(find.text('Choose sign-in browser'), findsOneWidget);
     await tester.tap(find.text('System browser'));
-    await tester.ensureVisible(find.text('Set as default for this provider'));
-    await tester.tap(find.text('Set as default for this provider'));
-    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
     expect(oauthAuthorization.configurations, hasLength(1));
@@ -6400,7 +6411,7 @@ void main() {
       (await SharedPreferences.getInstance()).getString(
         'stroom.oauth.browser.qoder',
       ),
-      'system',
+      'in-app', // Old preferences are ignored and never updated.
     );
   });
 
@@ -7564,8 +7575,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Choose sign-in browser'), findsOneWidget);
       await tester.tap(find.text('System browser'));
-      await tester.ensureVisible(find.text('Continue'));
-      await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
 
       expect(authorization.authorizedAccounts, hasLength(1));

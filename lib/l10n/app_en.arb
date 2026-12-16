@@ -1,4 +1,6 @@
 {
+  "llmLoopbackUnavailable": "Web cannot receive the localhost callback. Sign in using the Stroom app.",
+  "llmEmbeddedUnavailable": "In-app sign-in is unavailable on this device.",
   "llmSubscriptionGateway": "{name} subscription gateway",
   "llmSubscriptionGatewayGuide": "Use a trusted server already connected to your account. Check billing there. Enter only the gateway key, never cookies or account tokens.",
   "llmGatewayKey": "Gateway key",
@@ -8496,10 +8498,8 @@
   "llmOAuthBrowserChoiceTitle": "Choose sign-in browser",
   "llmOAuthBrowserInApp": "Built-in browser",
   "llmOAuthBrowserSystem": "System browser",
-  "llmOAuthBrowserRemember": "Set as default for this provider",
   "llmGoogleOAuthBilling": "Requests are billed to your Google Cloud project. Personal subscriptions do not apply.",
   "llmGoogleOAuthSetup": "Google OAuth setup",
-  "llmOAuthBrowserContinue": "Continue",
   "llmOAuthGuideTitle": "Connect {provider}",
   "llmOAuthGuideStepOne": "Open the authorization page.",
   "llmOAuthGuideStepTwo": "Sign in and approve access on this same device. Keep Stroom open.",
