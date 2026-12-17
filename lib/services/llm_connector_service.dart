@@ -2140,6 +2140,9 @@ class LlmAccountConnectorService {
       }
       account = savedAccount;
     }
+    if (poeGrantExpired(account)) {
+      throw const LlmAccountConnectorException();
+    }
     if (account.authType == 'personal') {
       return (await _personalSession(account)).access.models;
     }
