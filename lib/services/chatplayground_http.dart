@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 
 import 'chatplayground_text.dart';
@@ -35,7 +37,14 @@ Future<String> sendChatPlayground({
     }
     Options options(ResponseType type) => Options(
       responseType: type,
-      headers: {'Authorization': 'Bearer $secret'},
+      contentType: type == ResponseType.stream
+          ? 'text/plain;charset=UTF-8'
+          : null,
+      headers: {
+        'Authorization': 'Bearer $secret',
+        'Origin': 'https://app.chatplayground.ai',
+        'Referer': 'https://app.chatplayground.ai/',
+      },
       followRedirects: false,
       validateStatus: (_) => true,
     );
@@ -68,7 +77,7 @@ Future<String> sendChatPlayground({
     if (current != secret) throw const LlmConnectorAuthenticationRequired();
     final reply = await client.post<ResponseBody>(
       '$base/chat/${endpoint.name}',
-      data: body,
+      data: jsonEncode(body),
       cancelToken: token,
       options: options(ResponseType.stream),
     );

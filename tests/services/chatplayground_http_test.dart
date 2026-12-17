@@ -1,10 +1,65 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/services/chatplayground_http.dart';
 import 'package:stroom/services/llm_connector_authentication.dart';
 import 'package:stroom/services/llm_connector_cancellation.dart';
 
+class _Wire implements HttpClientAdapter {
+  final bytes = <int>[];
+  @override
+  void close({bool force = false}) {}
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    if (options.method == 'GET')
+      return ResponseBody.fromString(
+        '[{"botId":"bot","modelName":"m","group":"chat"}]',
+        200,
+        headers: {
+          'content-type': ['application/json'],
+        },
+      );
+    await for (final chunk in requestStream!) {
+      bytes.addAll(chunk);
+    }
+    return ResponseBody.fromString(
+      '回复',
+      200,
+      headers: {
+        'content-type': ['text/plain;charset=UTF-8'],
+      },
+    );
+  }
+}
+
 void main() {
+  test('send plain UTF-8 JSON without double encoding', () async {
+    final wire = _Wire();
+    final client = Dio()..httpClientAdapter = wire;
+    addTearDown(client.close);
+    final reply = await sendChatPlayground(
+      client: client,
+      token: CancelToken(),
+      credential: () async => 'mock',
+      endpoint: ChatPlaygroundEndpoint.azure,
+      botId: 'bot',
+      model: 'm',
+      messages: [
+        {'role': 'user', 'content': '你好'},
+      ],
+    );
+    expect(reply, '回复');
+    expect(
+      jsonDecode(utf8.decode(wire.bytes))['messages'].single['content'],
+      '你好',
+    );
+  });
   for (final mode in [
     'azure',
     'lmsys',
@@ -90,7 +145,7 @@ void main() {
         botId: 'bot',
         model: 'm',
         messages: [
-          {'role': 'user', 'content': 'hello'},
+          {'role': 'user', 'content': '你好'},
         ],
       );
       if (mode == endpoint.name || mode == 'unknown') {
@@ -125,7 +180,10 @@ void main() {
       } else {
         expect(calls, hasLength(2));
         expect(calls.last.uri.path, '/api/chat/${endpoint.name}');
-        expect(calls.last.data['noSave'], true);
+        expect(calls.last.contentType, 'text/plain;charset=UTF-8');
+        final body = jsonDecode(calls.last.data as String) as Map;
+        expect(body['noSave'], true);
+        expect(body['messages'].single['content'], '你好');
       }
     });
   }
