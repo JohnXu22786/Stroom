@@ -7708,7 +7708,7 @@ void main() {
       // Let the real loopback listener bind outside the fake widget clock.
       await tester.runAsync(() async {
         http.runWithClient(button.onPressed!,
-            () => MockClient((request) async => http.Response(poe ? '{"api_key":"issued"}' : '{"key":"issued"}', 200)));
+            () => MockClient((request) async => http.Response(poe ? '{"api_key":"issued","api_key_expires_in":3600}' : '{"key":"issued"}', 200)));
         // The listener can only be launched after a frame builds its dialog.
         await Future<void>.delayed(Duration.zero);
       });
@@ -7741,6 +7741,22 @@ void main() {
       expect(account.endpointConfig.toString(), isNot(contains('issued')));
       expect(await service.readCredential(account.id), 'issued');
       expect(await service.listAccounts(), hasLength(1));
+      final expiry = account.endpointConfig['poeExpiresAt'];
+      if (poe) {
+        expect(DateTime.parse(expiry as String).isAfter(DateTime.now()), isTrue);
+        final stored = (await service.listAccounts()).single;
+        final expired = LlmAccount.fromMap({
+          ...stored.toMap(),
+          'endpointConfig': {...stored.endpointConfig, 'poeExpiresAt': '2000-01-01T00:00:00Z'},
+        });
+        await service.saveAccount(expired);
+        expect((await service.getAccount(account.id))!.status, LlmAccountStatus.needsAttention);
+        expect(await service.readCredential(account.id), isNull);
+        await service.saveAccount(stored, secret: 'renewed');
+        expect(await service.readCredential(account.id), 'renewed');
+      } else {
+        expect(expiry, isNull);
+      }
     });
   }
 

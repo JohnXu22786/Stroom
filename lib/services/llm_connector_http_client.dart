@@ -206,6 +206,9 @@ class LlmConnectorHttpClient {
             LlmConnectorRegistry.canonicalId(account.connectorType)) {
       throw const LlmConnectorHttpException();
     }
+    if (LlmAccountConnectorService.poeGrantExpired(storedAccount)) {
+      throw const LlmConnectorAuthenticationRequired();
+    }
     if (storedAccount.authType == 'personal' || account.authType == 'personal') {
       if (storedAccount.authType != account.authType ||
           storedAccount.credentialRef != account.credentialRef) {

@@ -88,6 +88,37 @@ class _PersonalFixture implements PersonalInferenceAdapter {
 }
 
 void main() {
+  test('expired Poe grants stop before HTTP submission', () async {
+    final accounts = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    final account = await accounts.saveAccount(
+      LlmAccount(
+        id: 'expired-poe',
+        connectorType: 'openai-compatibility',
+        displayName: 'Poe',
+        authType: 'api_key',
+        endpointConfig: const {
+          'providerPresetId': 'poe',
+          'baseUrl': 'https://api.poe.com/v1/chat/completions',
+          'poeExpiresAt': '2000-01-01T00:00:00Z',
+        },
+      ),
+      secret: 'expired',
+    );
+    final transport = _SseAdapter([]);
+    final client = LlmConnectorHttpClient(
+      accountService: accounts,
+      dio: Dio()..httpClientAdapter = transport,
+    );
+    await expectLater(
+      client.request(account: account, modelId: 'test', body: const {}),
+      throwsA(isA<LlmConnectorAuthenticationRequired>()),
+    );
+    expect(transport.requestCount, 0);
+  });
+
   for (final (id, protocol) in [
     ('claude', 'anthropic.messages'),
     ('gemini', 'google.gemini.generate_content'),

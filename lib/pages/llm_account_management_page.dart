@@ -7984,7 +7984,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       _authType == 'api_key' &&
       _endpoint.text.trim() == _poeEndpoint;
 
-  Future<String?> _signInToPoe() async {
+  Future<PoeGrant?> _signInToPoe() async {
     final generation = _credentialInputGeneration;
     bool current() =>
         mounted && _canSignInToPoe && generation == _credentialInputGeneration;
@@ -8925,22 +8925,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       endpointConfig.remove('projectId');
       endpointConfig.remove('projectIdAutoImported');
     }
-    final account = AiGatewayAccount(
-      id: id,
-      connectorType: _connectorType,
-      authType: _authType,
-      displayName: accountName,
-      status: _status,
-      hasCredential: widget.hasCredential,
-      endpointConfig: endpointConfig,
-      models: subscription ? _discoveredModels : parsedModels,
-      policy: widget.account?.policy,
-      usageByWindow: widget.account?.usageByWindow,
-      remainingQuota:
-          widget.account?.remainingQuota ??
-          const AiGatewayMetricObservation.unknown(),
-      quotaSignals: widget.account?.quotaSignals ?? const {},
-    );
+    final draftConnector = _connectorType;
+    final draftAuth = _authType;
+    final draftStatus = _status;
+    final draftModels = subscription ? _discoveredModels : parsedModels;
+    final draftAccount = widget.account;
+    final hadCredential = widget.hasCredential;
     var secret =
         _authType == 'none' ||
             _authType == 'relay' ||
@@ -9037,9 +9027,16 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           endpointConfig['modelsUrl'] != null) {
         throw StateError('Invalid Poe endpoint');
       }
-      final key = await _signInToPoe();
-      if (key == null || !mounted) return;
-      secret = key;
+      final grant = await _signInToPoe();
+      if (grant == null || !mounted) return;
+      secret = grant.key;
+      if (grant.expiresAt == null) {
+        endpointConfig.remove('poeExpiresAt');
+      } else {
+        endpointConfig['poeExpiresAt'] = grant.expiresAt!.toIso8601String();
+      }
+    } else if (secret.isNotEmpty || _providerPresetId != 'poe') {
+      endpointConfig.remove('poeExpiresAt');
     }
     if (openRouter) {
       if (_connectorType != 'openai-compatibility' || _authType != 'api_key' ||
@@ -9109,6 +9106,25 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }
     }
     if (!mounted) return;
+    final account = AiGatewayAccount(
+      id: id,
+      connectorType: draftConnector,
+      authType: draftAuth,
+      displayName: accountName,
+      status: endpointConfig['providerPresetId'] == 'poe' && secret.isNotEmpty &&
+              draftStatus == AiGatewayAccountStatus.needsAttention
+          ? AiGatewayAccountStatus.ready
+          : draftStatus,
+      hasCredential: hadCredential,
+      endpointConfig: endpointConfig,
+      models: draftModels,
+      policy: draftAccount?.policy,
+      usageByWindow: draftAccount?.usageByWindow,
+      remainingQuota:
+          draftAccount?.remainingQuota ??
+          const AiGatewayMetricObservation.unknown(),
+      quotaSignals: draftAccount?.quotaSignals ?? const {},
+    );
     final result = _AccountEditResult(
       account,
       secret,

@@ -1300,6 +1300,14 @@ class LlmAccountConnectorService {
              ),
            );
 
+  static bool poeGrantExpired(LlmAccount account) {
+    final expiry = account.endpointConfig['poeExpiresAt'];
+    if (expiry == null || account.connectorType != 'openai-compatibility' ||
+        account.endpointConfig['providerPresetId'] != 'poe') return false;
+    return expiry is! String ||
+        DateTime.tryParse(expiry)?.isAfter(DateTime.now()) != true;
+  }
+
   Future<List<LlmAccount>> listAccounts() async {
     final lease =
         await LlmAccountMigrationService.acquireCredentialTransaction();
@@ -1308,11 +1316,12 @@ class LlmAccountConnectorService {
       final accounts = records.map(LlmAccount.fromMap).toList();
       for (var index = 0; index < accounts.length; index++) {
         final account = accounts[index];
-        if (account.connectorType != 'qoder' ||
-            account.authType != 'oauth' ||
-            account.status == LlmAccountStatus.paused ||
-            account.status == LlmAccountStatus.needsAttention ||
-            !await _qoderOAuthNeedsReauthorization(account)) {
+        if (account.status == LlmAccountStatus.paused ||
+            account.status == LlmAccountStatus.needsAttention) continue;
+        final expiredQoder = account.connectorType == 'qoder' &&
+            account.authType == 'oauth' &&
+            await _qoderOAuthNeedsReauthorization(account);
+        if (!expiredQoder && !poeGrantExpired(account)) {
           continue;
         }
         accounts[index] = LlmAccount(
@@ -2030,6 +2039,7 @@ class LlmAccountConnectorService {
 
   Future<String?> readCredential(String accountId) async {
     final account = await getAccount(accountId);
+    if (account != null && poeGrantExpired(account)) return null;
     final reference = account?.credentialRef;
     if (reference == null ||
         reference.startsWith(_personalPrefix) ||
