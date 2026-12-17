@@ -12,6 +12,7 @@ import '../services/attachment_storage.dart';
 import '../services/conol_chat.dart';
 import '../services/huggingchat_client.dart';
 import '../services/yuanbao_chat.dart';
+import '../services/notrack_chat.dart';
 import 'anthropic_chat_provider.dart';
 import 'deepseek_fragment_stream.dart';
 import '../services/api_protocol_config.dart';
@@ -756,7 +757,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                     : protocolId,
                 nativeEvents: candidate.account.authType == 'personal' ||
                     (candidate.account.authType == 'cookie' &&
-                        const {conolBase, huggingChatBase, yuanbaoBase}.contains(candidate.account.endpointConfig['baseUrl'])),
+                        const {conolBase, huggingChatBase, yuanbaoBase, notrackBase}.contains(candidate.account.endpointConfig['baseUrl'])),
                 deepSeek: candidate.account.connectorType == 'deepseek',
                 returnedResponsesOutputItems: returnedResponsesOutputItems,
               );

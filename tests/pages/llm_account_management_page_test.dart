@@ -462,7 +462,8 @@ void main() {
   }
 
   for (final dark in [false, true]) {
-  for (final site in ['Conol', 'HuggingChat', 'Yuanbao']) {
+  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack']) {
+    final notrack = site == 'Notrack';
     final yuanbao = site == 'Yuanbao';
     final hugging = site == 'HuggingChat';
     testWidgets('$site preset saves a Cookie dark=$dark', (tester) async {
@@ -503,7 +504,8 @@ void main() {
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
       final saved = (await service.listAccounts()).single;
-      expect(saved.endpointConfig['baseUrl'], yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api');
+      expect(saved.endpointConfig['baseUrl'], notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api');
+      if (notrack) expect(saved.models.single.upstreamModelId,'notrack-c');
       if (yuanbao) expect(saved.models.single.upstreamModelId,'hunyuan');
       expect(saved.authType, 'cookie');
       expect(store.values[saved.credentialRef], 'sid=mock');

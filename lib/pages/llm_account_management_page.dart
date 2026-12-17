@@ -22,6 +22,7 @@ import '../services/llm_connector_service.dart';
 import '../services/conol_chat.dart';
 import '../services/huggingchat_client.dart';
 import '../services/yuanbao_chat.dart';
+import '../services/notrack_chat.dart';
 import '../services/zenmux_studio_request.dart';
 import '../services/llm_connector_model_catalog.dart';
 import '../services/cloudflare_workers_ai_connector.dart';
@@ -6273,14 +6274,15 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 });
                 return;
               }
-              if (value == 'yuanbao-web|cookie') {
+              if (value == 'yuanbao-web|cookie' || value == 'notrack-web|cookie') {
+                final notrack = value == 'notrack-web|cookie';
                 _handleConnectorSelection('custom-openai-endpoint|cookie');
                 setState(() {
                   _credential.clear();
-                  _models.text = 'hunyuan';
-                  _endpoint.text = yuanbaoBase;
+                  _models.text = notrack ? notrackModel : 'hunyuan';
+                  _endpoint.text = notrack ? notrackBase : yuanbaoBase;
                   _apiProtocol = 'openai.chat_completions';
-                  _suggestName('Yuanbao');
+                  _suggestName(notrack ? 'Notrack' : 'Yuanbao');
                   _step = _AccountStep.configure;
                 });
                 return;
@@ -8807,7 +8809,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }.contains(widget.account?.connectorType)) {
         modelConfig.remove('apiProtocolOverride');
       }
-      if (_authType == 'cookie' && (endpoint == zenMuxStudioBase || endpoint == yuanbaoBase)) {
+      if (_authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, notrackBase}.contains(endpoint)) {
         capabilities['chat'] ??= true;
         capabilities['streaming'] ??= true;
       }
@@ -10459,6 +10461,15 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
     }
 
     final select = widget.onChanged;
+    if (!kIsWeb && 'notrack notrack-web cookie'.contains(query)) {
+      add('Notrack', 'notrack-web', ListTile(
+        key: const ValueKey('llm_notrack_cookie'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('Notrack', maxLines: 1),
+        subtitle: const Text('Cookie · Notrack C'),
+        onTap: () => select('notrack-web|cookie'),
+      ));
+    }
     if (!kIsWeb && 'yuanbao yuanbao-web 腾讯元宝 cookie'.contains(query)) {
       add('Yuanbao', 'yuanbao-web', ListTile(
         key: const ValueKey('llm_yuanbao_cookie'),

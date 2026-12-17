@@ -9,6 +9,7 @@ import '../models/ai_stream_event.dart';
 import 'conol_chat.dart';
 import 'huggingchat_client.dart';
 import 'yuanbao_chat.dart';
+import 'notrack_chat.dart';
 import '../providers/huggingchat_stream.dart';
 import 'aws_bedrock_converse.dart';
 import 'aws_bedrock_event_stream.dart';
@@ -221,7 +222,7 @@ class LlmConnectorHttpClient {
       throw const LlmConnectorAuthenticationRequired();
     }
     final cookieBase = storedAccount.endpointConfig['baseUrl'];
-    if (storedAccount.authType == 'cookie' && const {conolBase, huggingChatBase, yuanbaoBase}.contains(cookieBase)) {
+    if (storedAccount.authType == 'cookie' && const {conolBase, huggingChatBase, yuanbaoBase, notrackBase}.contains(cookieBase)) {
       final saved = storedAccount;
       if (!stream || body is! Map || body['model'] != modelId ||
           !saved.models.any((m) => m.upstreamModelId == modelId)) {
@@ -231,6 +232,10 @@ class LlmConnectorHttpClient {
         throw const LlmConnectorHttpException();
       }
       final prompt = conolPrompt(body);
+      if (cookieBase == notrackBase &&
+          (modelId != notrackModel || prompt.length > 3800)) {
+        throw const LlmConnectorHttpException();
+      }
       final effort = body['reasoning_effort'];
       final token = cancelToken ?? CancelToken();
       Future<Map<String, String>> headers() async {
@@ -254,6 +259,8 @@ class LlmConnectorHttpClient {
           final replies = hugging != null
               ? sendHuggingChat(hugging, cleanup: hugging.cleanup,
                   model: modelId, text: prompt, cancelled: () => token.isCancelled)
+              : cookieBase == notrackBase
+              ? sendNotrack(client: _dio, headers: headers, token: token, prompt: prompt)
               : cookieBase == yuanbaoBase
               ? sendYuanbao(client: _dio, headers: headers, model: modelId,
                   prompt: prompt, token: token)

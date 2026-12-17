@@ -427,7 +427,8 @@ void main() {
     expect(current.models, isEmpty);
   });
 
-  for (final site in ['Conol', 'HuggingChat', 'Yuanbao']) {
+  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack']) {
+    final notrack = site == 'Notrack';
     final yuanbao = site == 'Yuanbao';
     final hugging = site == 'HuggingChat';
   test('$site Cookie refresh and Chat and Task Flow', () async {
@@ -440,6 +441,13 @@ void main() {
       captured.add(options);
       expect(options.headers['Cookie'], 'sid=mock');
       expect(options.followRedirects, isFalse);
+      if (notrack) {
+        expect(options.uri.toString(), 'https://notrack.ai/api/dispatch');
+        expect(options.data['model'], 'C');
+        expect(options.data['user_input'], contains('hello'));
+        expect(options.data['chat_id'], isNull);
+        return ResponseBody.fromString('data: {"type":"delta","chunk":"reply"}\n\ndata: {"type":"message","content":"reply"}\n\n', 200, headers: const {'content-type':['text/event-stream']});
+      }
       if (yuanbao) {
         expect(options.uri.origin, 'https://yuanbao.tencent.com');
         if (options.uri.path.endsWith('/create')) {
@@ -486,16 +494,16 @@ void main() {
     });
     accounts = LlmAccountConnectorService(preferences: preferences,
         credentialStore: _MemoryCredentials(),dio:dio);
-    final selected = yuanbao ? 'deepseek-r1' : 'model';
+    final selected = notrack ? 'notrack-c' : yuanbao ? 'deepseek-r1' : 'model';
     saved = await accounts.saveAccount(LlmAccount(
       id:'conol',displayName:'Conol',connectorType:'openai-compatibility',
       authType:'cookie',status:LlmAccountStatus.ready,
-      endpointConfig: {'baseUrl':yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api','apiProtocol':'openai.chat_completions'},
+      endpointConfig: {'baseUrl':notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api','apiProtocol':'openai.chat_completions'},
       models:[LlmUpstreamModel(id:'model-model',upstreamModelId:selected,displayName:selected,capabilities:const {'chat':true,'streaming':true})],
     ),secret:'sid=mock');
     final catalog = await accounts.discoverModels(saved,refreshRemote:true);
     expect(catalog.single.upstreamModelId,selected);
-    if (yuanbao) expect(captured,isEmpty);
+    if (yuanbao || notrack) expect(captured,isEmpty);
     await accounts.saveAccount(LlmAccount(
       id:saved.id,displayName:saved.displayName,connectorType:saved.connectorType,
       authType:saved.authType,status:saved.status,credentialRef:saved.credentialRef,
@@ -546,7 +554,12 @@ void main() {
       final events = await route.chatStream(const [{'role':'user','content':'hello'}]).toList();
       expect(events.map((e) => e.text).join(), 'reply');
     }
-    if (yuanbao) {
+    if (notrack) {
+      expect(captured,hasLength(2));
+      await expectLater(client.request(account:saved, modelId:selected, stream:true,
+          body:{'model':selected,'messages':[{'role':'user','content':'a' * 3801}]}),
+          throwsA(isA<LlmConnectorHttpException>()));
+    } else if (yuanbao) {
       expect(captured,hasLength(4));
     } else if (hugging) {
       final turns = captured.where((r) => r.uri.path == '/chat/conversation/0123456789abcdef01234567');
@@ -561,7 +574,12 @@ void main() {
     rotate = true;
     final pending = await client.request(account:saved, modelId:selected, stream:true,
         body:{'model':selected,'messages':[{'role':'user','content':'hello'}]});
+    if (notrack) await accounts.saveAccount(saved, secret: 'sid=new');
     await expectLater((pending.body as Stream).drain<void>(), throwsA(isA<LlmConnectorAuthenticationRequired>()));
+    if (notrack) {
+      expect(captured,hasLength(2));
+      return;
+    }
     if (hugging) expect(captured.last.method, 'GET');
     expect(captured.last.uri.path,yuanbao ? '/api/user/agent/conversation/create' : hugging ? '/chat/api/v2/conversations/0123456789abcdef01234567' : '/api/sessions/owned/model');
   });
