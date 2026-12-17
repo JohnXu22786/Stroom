@@ -6522,6 +6522,13 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   label: Text(l10n?.llmSignInProvider('Poe') ?? '登录 Poe'),
                 ),
               if (!_details && _authType == 'api_key' &&
+                  const {'console.anthropic.com', 'platform.deepseek.com',
+                    'aistudio.google.com'}.contains(_officialApiKeyUri?.host))
+                Text(
+                  l10n?.llmApiKeyBillingNotice ?? '此密钥使用 API 额度，可能产生费用。它无法用于登录个人聊天账号。',
+                  key: const ValueKey('llm_api_billing_notice'),
+                ),
+              if (!_details && _authType == 'api_key' &&
                   _officialApiKeyUri != null)
                 Align(
                   alignment: AlignmentDirectional.centerStart,
@@ -8033,6 +8040,15 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                       ),
                       TextField(
                         key: const ValueKey('poe_client_id'),
+                        autofocus: true,
+                        autocorrect: false,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (value) {
+                          if (value.trim().isNotEmpty &&
+                              ModalRoute.of(dialog)?.isCurrent == true) {
+                            Navigator.pop(dialog, value.trim());
+                          }
+                        },
                         onChanged: (value) =>
                             update(() => input = value.trim()),
                         decoration: InputDecoration(

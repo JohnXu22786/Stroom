@@ -454,6 +454,12 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
           for (final account in await _accountService.listAccounts())
             account.id: account,
         };
+        // Restored groups can predate validation at save time. Do not let
+        // filtering remove an unavailable personal route and pick a paid one.
+        if (group.members.length > 1 && group.members.any((member) =>
+            accounts[member.accountId]?.authType == 'personal')) {
+          throw LlmRoutingUnavailableException(const []);
+        }
         final eligibleMembers = <LlmModelGroupMember>[];
         for (final entry in group.members.indexed) {
           final member = entry.$2;

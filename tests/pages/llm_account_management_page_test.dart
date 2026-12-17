@@ -140,7 +140,8 @@ void main() {
     await expandDetails(tester);
   }
 
-  Future<_ConsoleLauncher> openEditor(WidgetTester tester) async {
+  Future<_ConsoleLauncher> openEditor(WidgetTester tester,
+      {Brightness brightness = Brightness.light}) async {
     final original = UrlLauncherPlatform.instance;
     addTearDown(() => UrlLauncherPlatform.instance = original);
     final launcher = _ConsoleLauncher();
@@ -151,7 +152,7 @@ void main() {
       credentialStore: _MemoryCredentialStore(),
     );
     await tester.pumpWidget(MaterialApp(
-      theme: ThemeData(platform: TargetPlatform.android),
+      theme: ThemeData(platform: TargetPlatform.android, brightness: brightness),
       locale: const Locale('en'),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -192,9 +193,12 @@ void main() {
     await tester.enterText(clientField, '   ');
     await tester.pump();
     expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(clientField, findsOneWidget);
     await tester.enterText(clientField, 'client');
     await tester.pump();
-    await tester.tap(find.text('Continue').last);
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(find.text('Choose sign-in browser'), findsOneWidget);
     await tester.tap(find.text('Cancel').last);
@@ -208,6 +212,22 @@ void main() {
     await selectCustom(tester);
     expect(login, findsNothing);
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('official key billing notice follows the selected provider in $brightness', (tester) async {
+      await openEditor(tester, brightness: brightness);
+      final notice = find.byKey(const ValueKey('llm_api_billing_notice'));
+      for (final id in ['claude', 'gemini', 'deepseek', 'glm-cn']) {
+        await openRoutes(tester, id);
+        final key = find.byKey(const ValueKey('llm_route_api_key'));
+        if (key.evaluate().isNotEmpty) {
+          await tester.tap(key);
+          await tester.pumpAndSettle();
+        }
+        expect(notice, id == 'glm-cn' ? findsNothing : findsOneWidget, reason: id);
+      }
+    });
+  }
 
   testWidgets('key console respects cancellation and retries failed tabs',
       (tester) async {

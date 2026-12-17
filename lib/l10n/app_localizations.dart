@@ -121,6 +121,12 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @llmApiKeyBillingNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'This key uses API quota and may incur charges. It does not sign you in to your personal chat account.'**
+  String get llmApiKeyBillingNotice;
+
   /// No description provided for @llmPoeClientId.
   ///
   /// In en, this message translates to:

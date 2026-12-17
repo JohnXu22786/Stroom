@@ -10,6 +10,9 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get llmApiKeyBillingNotice => '此密钥使用 API 额度，可能产生费用。它无法用于登录个人聊天账号。';
+
+  @override
   String get llmPoeClientId => 'Poe 客户端 ID';
 
   @override
@@ -13692,6 +13695,9 @@ class AppLocalizationsZh extends AppLocalizations {
 /// The translations for Chinese, as used in China (`zh_CN`).
 class AppLocalizationsZhCn extends AppLocalizationsZh {
   AppLocalizationsZhCn() : super('zh_CN');
+
+  @override
+  String get llmApiKeyBillingNotice => '此密钥使用 API 额度，可能产生费用。它无法用于登录个人聊天账号。';
 
   @override
   String get llmClaudeCliGuide =>

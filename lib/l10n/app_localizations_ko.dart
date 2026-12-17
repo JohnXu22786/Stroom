@@ -10,6 +10,10 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get llmApiKeyBillingNotice =>
+      '이 키는 API 할당량을 사용하며 요금이 발생할 수 있습니다. 개인 채팅 계정에 로그인할 수는 없습니다.';
+
+  @override
   String get llmPoeClientId => 'Poe Client ID';
 
   @override
@@ -14112,6 +14116,10 @@ class AppLocalizationsKo extends AppLocalizations {
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
 class AppLocalizationsKoKr extends AppLocalizationsKo {
   AppLocalizationsKoKr() : super('ko_KR');
+
+  @override
+  String get llmApiKeyBillingNotice =>
+      '이 키는 API 할당량을 사용하며 요금이 발생할 수 있습니다. 개인 채팅 계정에 로그인할 수는 없습니다.';
 
   @override
   String get galleryPermissionTitle => '사진 라이브러리 접근 권한 필요';

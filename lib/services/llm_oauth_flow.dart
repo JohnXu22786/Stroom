@@ -555,6 +555,41 @@ class LlmOAuthAuthorizationAttempt {
         _isQoder = isQoder,
         _isCline = isCline;
 
+  /// Only for installed app registrations that permit personal inference.
+  /// Web requires a registered web redirect and a separate CORS contract.
+  factory LlmOAuthAuthorizationAttempt.personal({
+    required Uri redirectUri,
+    required Uri endpoint,
+    required String clientId,
+    required String scope,
+  }) {
+    _validateLoopbackRedirect(redirectUri, '/auth/callback');
+    if (endpoint.scheme != 'https' || endpoint.host.isEmpty ||
+        endpoint.userInfo.isNotEmpty || endpoint.hasQuery || endpoint.hasFragment ||
+        clientId.trim().isEmpty || scope.trim().isEmpty) {
+      throw const LlmOAuthFlowException();
+    }
+    final state = _secureValue();
+    final verifier = _secureValue();
+    return LlmOAuthAuthorizationAttempt._(
+      redirectUri: redirectUri,
+      authorizationUri: endpoint.replace(queryParameters: {
+        'response_type': 'code',
+        'client_id': clientId,
+        'scope': scope,
+        'redirect_uri': redirectUri.toString(),
+        'state': state,
+        'code_challenge_method': 'S256',
+        'code_challenge': _challenge(verifier),
+      }),
+      existingClientId: clientId,
+      isOpenAiRegistration: false,
+      state: state,
+      nonce: '',
+      codeVerifier: verifier,
+    );
+  }
+
   factory LlmOAuthAuthorizationAttempt.openAiChatGpt({
     required Uri redirectUri,
     required String hostId,

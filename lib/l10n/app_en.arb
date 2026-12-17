@@ -1,4 +1,5 @@
 {
+  "llmApiKeyBillingNotice": "This key uses API quota and may incur charges. It does not sign you in to your personal chat account.",
   "llmPoeClientId": "Poe Client ID",
   "llmPoePoints": "Uses your Poe points. You can also enter a key manually.",
   "llmPoeClientHelp": "Choose Create client on Poe, then paste the Client ID below. No client secret is needed.",

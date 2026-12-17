@@ -1,4 +1,5 @@
 {
+  "llmApiKeyBillingNotice": "此密钥使用 API 额度，可能产生费用。它无法用于登录个人聊天账号。",
   "llmPoeClientId": "Poe 客户端 ID",
   "llmPoePoints": "使用你的 Poe 积分。也可以手动填写密钥。",
   "llmPoeClientHelp": "在 Poe 点击“Create client”，创建客户端后将 Client ID 粘贴到下方。无需填写客户端密钥。",

@@ -1,4 +1,5 @@
 {
+  "llmApiKeyBillingNotice": "Cette clé utilise le quota de l’API et peut entraîner des frais. Elle ne vous connecte pas à votre compte de chat personnel.",
   "@@locale": "fr_FR",
   "galleryPermissionTitle": "Accès à la photothèque requis",
   "galleryPermissionMessage": "Autorisez Stroom à accéder aux photos et aux vidéos dans les paramètres du système.",

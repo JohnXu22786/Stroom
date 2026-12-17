@@ -1,4 +1,5 @@
 {
+  "llmApiKeyBillingNotice": "Esta clave usa la cuota de la API y puede generar cargos. No inicia sesión en tu cuenta personal de chat.",
   "@@locale": "es_ES",
   "galleryPermissionTitle": "Se requiere acceso a la biblioteca de fotografías",
   "galleryPermissionMessage": "Permita que Stroom acceda a fotos y videos en la configuración del sistema.",

@@ -10,6 +10,10 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get llmApiKeyBillingNotice =>
+      'Cette clé utilise le quota de l’API et peut entraîner des frais. Elle ne vous connecte pas à votre compte de chat personnel.';
+
+  @override
   String get llmPoeClientId => 'Poe Client ID';
 
   @override
@@ -14800,6 +14804,10 @@ class AppLocalizationsFr extends AppLocalizations {
 /// The translations for French, as used in France (`fr_FR`).
 class AppLocalizationsFrFr extends AppLocalizationsFr {
   AppLocalizationsFrFr() : super('fr_FR');
+
+  @override
+  String get llmApiKeyBillingNotice =>
+      'Cette clé utilise le quota de l’API et peut entraîner des frais. Elle ne vous connecte pas à votre compte de chat personnel.';
 
   @override
   String get galleryPermissionTitle => 'Accès à la photothèque requis';

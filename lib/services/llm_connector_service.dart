@@ -966,6 +966,7 @@ abstract final class LlmConnectorRegistry {
     String connectorType,
     String authType,
   ) {
+    if (authType == 'personal') return _personalProviders.contains(connectorType);
     final connector = find(connectorType);
     if (connector == null || !connector.authTypes.contains(authType)) {
       return false;
@@ -1104,10 +1105,168 @@ class LlmConnectorObservation {
   }) : quotaSignals = Map.unmodifiable(quotaSignals);
 }
 
+const _personalPrefix = 'stroom.llm.personal.';
+const _personalProviders = {'claude', 'gemini', 'deepseek'};
+
+/// Implementations must check the provider's personal inference entitlement
+/// and submit only against that same quota. No production grant is assumed.
+abstract interface class PersonalInferenceAdapter {
+  String get provider;
+  Uri get authorizationEndpoint;
+  String get clientId;
+  String get scope;
+  Future<String> exchange(String code, String verifier, Uri redirect);
+  Future<PersonalAccess> inspect(String credential);
+  Future<Object> submit(
+    String credential,
+    String model,
+    Object? body, {
+    required bool stream,
+    required CancelToken? cancelToken,
+  });
+}
+
+class PersonalAccess {
+  final String subject;
+  final bool personalInference;
+  final DateTime expiresAt;
+  final List<LlmUpstreamModel> models;
+
+  const PersonalAccess({
+    required this.subject,
+    required this.personalInference,
+    required this.expiresAt,
+    required this.models,
+  });
+
+  void validate() {
+    if (!personalInference ||
+        subject.trim().isEmpty ||
+        models.isEmpty ||
+        !expiresAt.isAfter(DateTime.now())) {
+      throw const LlmAccountConnectorException();
+    }
+  }
+}
+
 /// Owns CRUD for M1 account records and their secure credential references.
 /// Credentials are committed to secure storage before ordinary preferences are
 /// updated. Mutations share the M1 transaction lease with migration and backup.
 class LlmAccountConnectorService {
+  final Map<String, PersonalInferenceAdapter> _personalAdapters;
+
+  Future<LlmAccount?> connectPersonal({
+    required String provider,
+    required String accountId,
+    required String displayName,
+    required Uri redirectUri,
+    required Future<Uri?> Function(Uri) open,
+    CancelToken? cancelToken,
+  }) async {
+    final adapter = _personalAdapters[provider];
+    if (!_personalProviders.contains(provider) || adapter == null) {
+      throw const LlmAccountConnectorException();
+    }
+    if (cancelToken?.isCancelled == true) return null;
+    final String credential;
+    final PersonalAccess access;
+    try {
+      final attempt = LlmOAuthAuthorizationAttempt.personal(
+        redirectUri: redirectUri,
+        endpoint: adapter.authorizationEndpoint,
+        clientId: adapter.clientId,
+        scope: adapter.scope,
+      );
+      final callback = await open(attempt.authorizationUri)
+          .timeout(const Duration(minutes: 5));
+      if (callback == null || cancelToken?.isCancelled == true) return null;
+      final result = attempt.consumeCallback(callback);
+      credential = await adapter.exchange(result.code, attempt.codeVerifier, redirectUri);
+      if (credential.trim().isEmpty) throw const LlmAccountConnectorException();
+      if (cancelToken?.isCancelled == true) return null;
+      access = await adapter.inspect(credential);
+      access.validate();
+      if (cancelToken?.isCancelled == true) return null;
+    } catch (_) {
+      throw const LlmAccountConnectorException();
+    }
+    return _saveAccount(
+      LlmAccount(
+        id: accountId,
+        connectorType: provider,
+        authType: 'personal',
+        displayName: displayName,
+        status: LlmAccountStatus.ready,
+        models: access.models,
+      ),
+      secret: jsonEncode({
+        'provider': provider,
+        'account': accountId,
+        'subject': access.subject,
+        'credential': credential,
+      }),
+    );
+  }
+
+  Future<
+    ({
+      PersonalAccess access,
+      String credential,
+      PersonalInferenceAdapter adapter,
+    })
+  >
+  _personalSession(LlmAccount account) async {
+    final adapter = _personalAdapters[account.connectorType];
+    final ref = account.credentialRef;
+    if (account.authType != 'personal' ||
+        adapter == null ||
+        ref == null ||
+        !ref.startsWith(_personalPrefix)) {
+      throw const LlmAccountConnectorException();
+    }
+    try {
+      final data = jsonDecode((await credentialStore.read(ref))!);
+      if (data['account'] != account.id ||
+          data['provider'] != account.connectorType) {
+        throw const LlmAccountConnectorException();
+      }
+      final credential = data['credential'] as String;
+      final access = await adapter.inspect(credential);
+      if (data['subject'] != access.subject ||
+          (await getAccount(account.id))?.credentialRef != ref) {
+        throw const LlmAccountConnectorException();
+      }
+      access.validate();
+      return (access: access, credential: credential, adapter: adapter);
+    } catch (_) {
+      throw const LlmAccountConnectorException();
+    }
+  }
+
+  Future<Object> submitPersonal(
+    LlmAccount account,
+    String model,
+    Object? body, {
+    required bool stream,
+    required CancelToken? cancelToken,
+    required Future<void> Function()? onRequestSent,
+  }) async {
+    final session = await _personalSession(account);
+    if (!session.access.models.any((m) => m.upstreamModelId == model)) {
+      throw const LlmAccountConnectorException();
+    }
+    if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
+    // Once handed off, the upstream may charge even if the reply is lost.
+    await onRequestSent?.call();
+    if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
+    return session.adapter.submit(
+      session.credential,
+      model,
+      body,
+      stream: stream,
+      cancelToken: cancelToken,
+    );
+  }
   static const _maxModelDiscoveryPages = 100;
 
   final LlmAccountPreferences preferences;
@@ -1121,13 +1280,15 @@ class LlmAccountConnectorService {
       _qoderCliOverride ?? QoderCliService(readCredential: readCredential);
 
   LlmAccountConnectorService({
+    List<PersonalInferenceAdapter> personalAdapters = const [],
     required this.preferences,
     required this.credentialStore,
     Dio? dio,
     QoderCliService? qoderCliService,
     AuggieCliService? auggieCliService,
     ZcodeCliService? zcodeCliService,
-  }) : _qoderCliOverride = qoderCliService,
+  }) : _personalAdapters = {for (final adapter in personalAdapters) adapter.provider: adapter},
+       _qoderCliOverride = qoderCliService,
        _auggieCli = auggieCliService ?? AuggieCliService(),
        _zcodeCli = zcodeCliService ?? ZcodeCliService(),
        _dio =
@@ -1801,6 +1962,10 @@ class LlmAccountConnectorService {
     LlmModelGroup group,
     Map<String, LlmAccount> accounts,
   ) {
+    if (group.members.length > 1 && group.members.any((member) =>
+        accounts[member.accountId]?.authType == 'personal')) {
+      throw const LlmAccountConnectorException();
+    }
     final seenMappings = <String>{};
     final endpointByLocalModel = <String, String>{};
     for (final member in group.members) {
@@ -1867,6 +2032,7 @@ class LlmAccountConnectorService {
     final account = await getAccount(accountId);
     final reference = account?.credentialRef;
     if (reference == null ||
+        reference.startsWith(_personalPrefix) ||
         reference.startsWith(_CookieAuth.prefix) ||
         reference.startsWith(_gatewayPrefix) ||
         account?.authType == 'cookie') {
@@ -1938,6 +2104,9 @@ class LlmAccountConnectorService {
         throw const LlmAccountConnectorException();
       }
       account = savedAccount;
+    }
+    if (account.authType == 'personal') {
+      return (await _personalSession(account)).access.models;
     }
     if (account.authType == 'cookie') {
       _CookieAuth.origin(account);
@@ -5666,7 +5835,8 @@ class LlmAccountConnectorService {
   }
 
   Future<String?> _readSecureValue(String reference) async {
-    if (reference.startsWith(_CookieAuth.prefix) ||
+    if (reference.startsWith(_personalPrefix) ||
+        reference.startsWith(_CookieAuth.prefix) ||
         reference.startsWith(_gatewayPrefix)) {
       throw const LlmAccountConnectorException();
     }
@@ -5739,7 +5909,14 @@ class LlmAccountConnectorService {
   /// Adds or updates an account. Pass [secret] to replace its secure value;
   /// omit it to retain the existing value. API/OAuth/service-account secrets
   /// never enter the account's endpoint configuration or preference record.
-  Future<LlmAccount> saveAccount(
+  Future<LlmAccount> saveAccount(LlmAccount account, {
+    String? secret, bool traeCallbackIssued = false,
+  }) {
+    if (account.authType == 'personal') throw const LlmAccountConnectorException();
+    return _saveAccount(account, secret: secret, traeCallbackIssued: traeCallbackIssued);
+  }
+
+  Future<LlmAccount> _saveAccount(
     LlmAccount account, {
     String? secret,
     bool traeCallbackIssued = false,
@@ -5868,6 +6045,20 @@ class LlmAccountConnectorService {
       }
       final previousReference = previous?['credentialRef'] as String?;
       if (previous != null &&
+          (account.authType == 'personal' || previous['authType'] == 'personal')) {
+        if (previous['authType'] != account.authType ||
+            previous['connectorType'] != account.connectorType ||
+            previousReference == null || !previousReference.startsWith(_personalPrefix) ||
+            secret == null) {
+          throw const LlmAccountConnectorException();
+        }
+        final old = jsonDecode((await credentialStore.read(previousReference))!);
+        if (old['account'] != account.id || old['provider'] != account.connectorType ||
+            old['subject'] != jsonDecode(secret)['subject']) {
+          throw const LlmAccountConnectorException();
+        }
+      }
+      if (previous != null &&
           (previous['authType'] != account.authType ||
               previous['connectorType'] != account.connectorType) &&
           _requiresSecret(account.authType) &&
@@ -5901,7 +6092,14 @@ class LlmAccountConnectorService {
       } else if (otherOwners.isNotEmpty && previousReference != reference) {
         throw const LlmAccountConnectorException();
       }
-      if (_isOmniRoute(account) ||
+      if (account.authType == 'personal') {
+        if (otherOwners.isNotEmpty) throw const LlmAccountConnectorException();
+        if (previousReference != null) {
+          credentialToDelete = previousReference;
+          rotatedCredential = await credentialStore.read(previousReference);
+        }
+        reference = '$_personalPrefix${const Uuid().v4()}';
+      } else if (_isOmniRoute(account) ||
           reference.startsWith(_gatewayPrefix) ||
           account.authType == 'cookie' || previous?['authType'] == 'cookie') {
         final binding = _isOmniRoute(account)
@@ -6453,6 +6651,7 @@ class LlmAccountConnectorService {
       jsonEncode({'version': 1, 'items': items});
 
   static bool _requiresSecret(String authType) =>
+      authType == 'personal' ||
       authType == 'cookie' ||
       authType == 'api_key' ||
       authType == 'oauth' ||
@@ -6470,7 +6669,8 @@ class LlmAccountConnectorService {
         connector == null ||
         connector.id !=
             LlmConnectorRegistry.canonicalId(account.connectorType) ||
-        !connector.authTypes.contains(account.authType)) {
+        !(account.authType == 'personal' && _personalProviders.contains(account.connectorType)) &&
+            !connector.authTypes.contains(account.authType)) {
       throw const LlmAccountConnectorException();
     }
     if ({'vertex', 'vertex-partner'}.contains(account.connectorType) &&

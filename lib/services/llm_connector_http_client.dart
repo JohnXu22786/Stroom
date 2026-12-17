@@ -206,6 +206,25 @@ class LlmConnectorHttpClient {
             LlmConnectorRegistry.canonicalId(account.connectorType)) {
       throw const LlmConnectorHttpException();
     }
+    if (storedAccount.authType == 'personal' || account.authType == 'personal') {
+      if (storedAccount.authType != account.authType ||
+          storedAccount.credentialRef != account.credentialRef) {
+        throw const LlmConnectorAuthenticationRequired();
+      }
+      try {
+        final result = await accountService.submitPersonal(
+          storedAccount, modelId, body,
+          stream: stream,
+          cancelToken: cancelToken,
+          onRequestSent: onRequestSent,
+        );
+        return LlmConnectorResponse(
+          statusCode: 200, body: result, observation: LlmConnectorObservation(),
+        );
+      } on LlmAccountConnectorException {
+        throw const LlmConnectorAuthenticationRequired();
+      }
+    }
     if (storedAccount.connectorType == 'aistudio' &&
         storedAccount.authType == 'relay') {
       throw const LlmConnectorAuthenticationRequired();

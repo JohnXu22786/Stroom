@@ -27,7 +27,262 @@ import 'package:stroom/services/llm_provider_preset_catalog.dart';
 import 'package:stroom/services/llm_routing_service.dart';
 import '../fixtures/vertex_service_account.dart';
 
+class _PersonalFixture implements PersonalInferenceAdapter {
+  _PersonalFixture(this.provider);
+  @override
+  final String provider;
+  @override
+  Uri get authorizationEndpoint => Uri.https('$provider.invalid', '/authorize');
+  @override
+  String get clientId => 'test-$provider';
+  @override
+  String get scope => 'fixture';
+  @override
+  Future<String> exchange(String code, String verifier, Uri redirect) async {
+    expect(code, 'test-code');
+    expect(verifier.length, greaterThanOrEqualTo(43));
+    expect(redirect.path, '/auth/callback');
+    return 'private-$provider';
+  }
+  bool entitled = true;
+  bool expired = false;
+  String subject = 'member';
+  int requests = 0;
+  @override
+  Future<PersonalAccess> inspect(String credential) async {
+    expect(credential, 'private-$provider');
+    return PersonalAccess(
+      subject: subject,
+      personalInference: entitled,
+      expiresAt: DateTime.now().toUtc().add(Duration(hours: expired ? -1 : 1)),
+      models: const [
+        LlmUpstreamModel(
+          id: 'local',
+          upstreamModelId: 'fixture-model',
+          displayName: 'Fixture',
+          capabilities: {'chat': true, 'streaming': true},
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<Object> submit(
+    String credential,
+    String model,
+    Object? body, {
+    required bool stream,
+    required CancelToken? cancelToken,
+  }) async {
+    expect(credential, 'private-$provider');
+    expect(model, 'fixture-model');
+    expect(stream, isTrue);
+    requests++;
+    final data = switch (provider) {
+      'claude' => 'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"reply"}}\n\ndata: {"type":"message_stop"}\n\n',
+      'gemini' => 'data: {"candidates":[{"content":{"parts":[{"text":"reply"}]},"finishReason":"STOP"}]}\n\n',
+      _ => 'data: {"p":"response/fragments","v":{"type":"ANSWER","content":"reply"}}\n\ndata: {"p":"response/status","v":"FINISHED"}\n\n',
+    };
+    return Stream<List<int>>.value(utf8.encode(data));
+  }
+}
+
 void main() {
+  for (final (id, protocol) in [
+    ('claude', 'anthropic.messages'),
+    ('gemini', 'google.gemini.generate_content'),
+    ('deepseek', 'openai.chat_completions'),
+  ]) {
+    test('personal grant for $id in Chat and Task Flow', () async {
+      const modelId = 'fixture-model';
+      final preferences = _MemoryPreferences();
+      final fixture = _PersonalFixture(id);
+      final accounts = LlmAccountConnectorService(
+        preferences: preferences,
+        credentialStore: _MemoryCredentialStore(),
+        personalAdapters: [fixture],
+      );
+      fixture.entitled = false;
+      final redirect = Uri.parse('http://127.0.0.1:31337/auth/callback');
+      Uri? previous;
+      Future<LlmAccount?> connect({bool replay = false, bool cancel = false}) =>
+          accounts.connectPersonal(
+            provider: id,
+            accountId: id,
+            displayName: id,
+            redirectUri: redirect,
+            open: (uri) async {
+              expect(uri.host, '$id.invalid');
+              expect(uri.queryParameters['code_challenge_method'], 'S256');
+              if (cancel) return null;
+              if (replay) return previous;
+              return previous = redirect.replace(queryParameters: {
+                'code': 'test-code',
+                'state': uri.queryParameters['state']!,
+              });
+            },
+          );
+      expect(await connect(cancel: true), isNull);
+      await expectLater(
+        connect(),
+        throwsA(isA<LlmAccountConnectorException>()),
+      );
+      expect(await accounts.getAccount(id), isNull);
+      fixture.entitled = true;
+      await expectLater(connect(replay: true), throwsA(isA<LlmAccountConnectorException>()));
+      final account = (await connect())!;
+      expect(await accounts.readCredential(id), isNull);
+      expect(preferences.values.toString(), isNot(contains('private-')));
+      expect(
+        (await accounts.discoverModels(
+          account,
+          refreshRemote: true,
+        )).single.upstreamModelId,
+        modelId,
+      );
+      final group = LlmModelGroup(
+        id: 'group',
+        displayName: id,
+        members: [
+          LlmModelGroupMember(
+            accountId: id,
+            localModelId: 'local',
+            upstreamModelId: modelId,
+          ),
+        ],
+      );
+      await accounts.saveModelGroup(group);
+      final transport = _SseAdapter([]);
+      final runtime = LlmChatRoutingRuntime(
+        accountService: accounts,
+        routingService: LlmRoutingService(
+          accountService: accounts,
+          stateStore: LlmRoutingStateStore(preferences: preferences),
+          concurrency: LlmConcurrencyReservations(),
+        ),
+        connectorClient: LlmConnectorHttpClient(
+          accountService: accounts,
+          dio: Dio()..httpClientAdapter = transport,
+        ),
+      );
+      final config = buildLlmModelGroupProviderConfigs(
+        accounts: [account],
+        groups: [group],
+      ).single;
+      final entries = ProviderEntriesState(
+        entries: [
+          ProviderEntry(id: id, type: 'llm', name: id, configs: [config]),
+        ],
+      );
+      final adapter = ChatAdapter(routingRuntime: Future.value(runtime))
+        ..configure(entries);
+      addTearDown(adapter.dispose);
+      final service = adapter.getOrCreateService(
+        'flow',
+        entriesState: entries,
+        modelReference: {
+          'configId': config.id,
+          'modelId': config.models.single.id,
+        },
+      );
+      final providers = [
+        LlmRoutedChatProvider(
+          runtime: Future.value(runtime),
+          groupId: group.id,
+          localModelId: 'local',
+          endpointType: protocol,
+        ),
+        // ignore: invalid_use_of_visible_for_testing_member
+        service!.provider!,
+      ];
+      const messages = [
+        {'role': 'user', 'content': 'hello'},
+      ];
+      for (final provider in providers) {
+        final events = await provider.chatStream(messages).toList();
+        expect(events.map((e) => e.text).join(), 'reply');
+      }
+      final paid = await accounts.saveAccount(
+        LlmAccount(
+          id: 'paid',
+          displayName: 'API',
+          connectorType: id,
+          authType: 'api_key',
+          status: LlmAccountStatus.ready,
+          models: account.models,
+        ),
+        secret: 'api-key',
+      );
+      final mixed = LlmModelGroup(
+        id: group.id,
+        displayName: id,
+        members: [
+          ...group.members,
+          LlmModelGroupMember(
+            accountId: paid.id,
+            localModelId: 'local',
+            upstreamModelId: modelId,
+          ),
+        ],
+      );
+      await expectLater(accounts.saveModelGroup(mixed),
+          throwsA(isA<LlmAccountConnectorException>()));
+      const groupKey = LlmAccountMigrationService.modelGroupsPreferenceKey;
+      final original = preferences.values[groupKey]!;
+      preferences.values[groupKey] = jsonEncode({
+        'version': 1,
+        'items': [mixed.toMap()],
+      });
+      await expectLater(providers.first.chatStream(messages).toList(),
+          throwsA(isA<AiGatewayRoutingException>()));
+      preferences.values[groupKey] = original;
+      fixture.entitled = false;
+      await expectLater(
+        providers.first.chatStream(messages).toList(),
+        throwsA(isA<AiGatewayExecutionException>()),
+      );
+      fixture.entitled = true;
+      fixture.expired = true;
+      await expectLater(
+        accounts.discoverModels(account),
+        throwsA(isA<LlmAccountConnectorException>()),
+      );
+      await expectLater(
+        connect(),
+        throwsA(isA<LlmAccountConnectorException>()),
+      );
+      fixture.expired = false;
+      fixture.subject = 'other';
+      await expectLater(
+        connect(),
+        throwsA(isA<LlmAccountConnectorException>()),
+      );
+      fixture.subject = 'member';
+      final renewed = (await connect())!;
+      expect(renewed.credentialRef, isNot(account.credentialRef));
+      expect(
+        await accounts.credentialStore.read(account.credentialRef!),
+        isNull,
+      );
+      final disabled = LlmAccountConnectorService(
+        preferences: preferences,
+        credentialStore: accounts.credentialStore,
+      );
+      await expectLater(
+        disabled.discoverModels(renewed),
+        throwsA(isA<LlmAccountConnectorException>()),
+      );
+      expect(fixture.requests, 2);
+      expect(transport.requestCount, 0);
+      await accounts.deleteAccount(id);
+      expect(
+        await accounts.credentialStore.read(renewed.credentialRef!),
+        isNull,
+      );
+      expect(await accounts.getAccount(id), isNull);
+    });
+  }
+
   test(
     'admits audited connector pairs exactly as their supplier protocols allow',
     () {
@@ -4545,7 +4800,7 @@ esac
           'modelId': config.models.single.id
         },
       );
-      for (final provider in [
+      final providers = [
         LlmRoutedChatProvider(
           runtime: Future.value(runtime),
           groupId: group.id,
@@ -4555,7 +4810,8 @@ esac
         ),
         // ignore: invalid_use_of_visible_for_testing_member
         service!.provider!,
-      ]) {
+      ];
+      for (final provider in providers) {
         final events = await provider.chatStream(const [
           {'role': 'user', 'content': 'hello'},
         ], tools: const [
@@ -4582,6 +4838,40 @@ esac
         expect(body['tools'].single['function']['name'], 'lookup');
       }
       expect(transport.requestCount, 2);
+      if (id == 'deepseek') {
+        const prompt = [
+          {'role': 'user', 'content': 'next'},
+        ];
+        transport.chunks
+          ..clear()
+          ..addAll([
+            'data: {"p":"response/fragments","v":{"type":"THINK","content":"why"}}\n\n',
+            'data: {"p":"response/fragments","v":{"type":"ANSWER",',
+            '"content":"yes"}}\n\n',
+            'data: {"p":"response/status","v":"FINISHED"}\n\n',
+          ]);
+        for (final provider in providers) {
+          final events = await provider.chatStream(prompt).toList();
+          expect(
+            events
+                .where((e) => e.text.isNotEmpty)
+                .map((e) => (e.text, e.isReasoning)),
+            [('why', true), ('yes', false)],
+          );
+        }
+        transport.chunks.removeLast();
+        for (final provider in providers) {
+          final partial = <String>[];
+          await expectLater(
+            provider
+                .chatStream(prompt)
+                .forEach((event) => partial.add(event.text)),
+            throwsA(isA<AiGatewayExecutionException>()),
+          );
+          expect(partial, ['why', 'yes']);
+        }
+        expect(transport.requestCount, 6);
+      }
     }
   });
 
