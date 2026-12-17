@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stroom/services/deepseek_chat_request.dart';
 import 'package:stroom/models/llm_account.dart';
 import 'package:stroom/models/ai_stream_event.dart';
 import 'package:stroom/models/chat_message.dart';
@@ -77,17 +78,76 @@ class _PersonalFixture implements PersonalInferenceAdapter {
     expect(credential, 'private-$provider');
     expect(model, 'fixture-model');
     expect(stream, isTrue);
-    requests++;
     final data = switch (provider) {
       'claude' => 'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"reply"}}\n\ndata: {"type":"message_stop"}\n\n',
       'gemini' => 'data: {"candidates":[{"content":{"parts":[{"text":"reply"}]},"finishReason":"STOP"}]}\n\n',
       _ => 'data: {"p":"response/fragments","v":{"type":"ANSWER","content":"reply"}}\n\ndata: {"p":"response/status","v":"FINISHED"}\n\n',
     };
+    if (provider == 'deepseek') {
+      final transport = _SseAdapter([data], captureBody: true);
+      final client = Dio()..httpClientAdapter = transport;
+      final response = await DeepSeekChatRequest.send(
+        authorizedClient: client,
+        body: body,
+        sessionId: 'session-$requests',
+        mode: DeepSeekChatMode.expert,
+        cancelToken: cancelToken,
+      );
+      expect(transport.requestCount, 1);
+      expect(transport.lastRequest!.followRedirects, isFalse);
+      expect(transport.lastRequest!.uri.host, 'chat.deepseek.com');
+      final payload = jsonDecode(transport.lastBody!);
+      expect(payload['chat_session_id'], 'session-$requests');
+      expect(payload['model_type'], 'expert');
+      expect(payload['prompt'], 'hello');
+      expect(payload.containsKey('messages'), isFalse);
+      requests++;
+      return response;
+    }
+    requests++;
     return Stream<List<int>>.value(utf8.encode(data));
   }
 }
 
 void main() {
+  test('DeepSeek rejects a login page without retrying', () async {
+    final transport = _SseAdapter(['<html/>'], contentType: 'text/html');
+    await expectLater(
+      DeepSeekChatRequest.send(
+        authorizedClient: Dio()..httpClientAdapter = transport,
+        body: const {
+          'messages': [
+            {'role': 'user', 'content': 'hello'},
+          ],
+        },
+        sessionId: 'test',
+        mode: DeepSeekChatMode.standard,
+        cancelToken: null,
+      ),
+      throwsFormatException,
+    );
+    expect(transport.requestCount, 1);
+  });
+
+  test('DeepSeek cancelled completion sends no HTTP request', () async {
+    final transport = _SseAdapter([]);
+    await expectLater(
+      DeepSeekChatRequest.send(
+        authorizedClient: Dio()..httpClientAdapter = transport,
+        body: const {
+          'messages': [
+            {'role': 'user', 'content': 'hello'},
+          ],
+        },
+        sessionId: 'test',
+        mode: DeepSeekChatMode.standard,
+        cancelToken: CancelToken()..cancel(),
+      ),
+      throwsA(isA<DioException>()),
+    );
+    expect(transport.requestCount, 0);
+  });
+
   test('expired Poe grants stop before HTTP submission', () async {
     final accounts = LlmAccountConnectorService(
       preferences: _MemoryPreferences(),
@@ -4909,7 +4969,9 @@ esac
         transport.chunks
           ..clear()
           ..addAll([
-            'data: {"p":"response/fragments","v":{"type":"THINK","content":"why"}}\n\n',
+            'data: {"p":"response","o":"BATCH","v":[{"p":"response",',
+            '"v":{"thinking_enabled":true}}]}\n\n',
+            'data: {"v":"why"}\n\n',
             'data: {"p":"response/fragments","v":{"type":"ANSWER",',
             '"content":"yes"}}\n\n',
             'data: {"p":"response/status","v":"FINISHED"}\n\n',
@@ -8121,7 +8183,11 @@ class _SseAdapter implements HttpClientAdapter {
   var requestCount = 0;
   RequestOptions? lastRequest;
 
-  _SseAdapter(this.chunks, {this.captureBody = false});
+  final String contentType;
+  _SseAdapter(this.chunks, {
+    this.captureBody = false,
+    this.contentType = 'text/event-stream',
+  });
 
   @override
   Future<ResponseBody> fetch(
@@ -8138,9 +8204,7 @@ class _SseAdapter implements HttpClientAdapter {
       Stream.fromIterable(
           chunks.map((chunk) => Uint8List.fromList(utf8.encode(chunk)))),
       200,
-      headers: const {
-        'content-type': ['text/event-stream']
-      },
+      headers: {'content-type': [contentType]},
     );
   }
 

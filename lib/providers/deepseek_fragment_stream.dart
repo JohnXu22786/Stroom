@@ -19,6 +19,17 @@ class DeepSeekFragmentStream {
       _acceptContent = true;
       _thinking = response['thinking_enabled'] == true;
       yield* _fragments(response['fragments']);
+    } else if (path == 'response' && value is List) {
+      for (final entry in value) {
+        if (entry case {
+          'p': 'response',
+          'v': {'thinking_enabled': bool mode},
+        }) {
+          _active = true;
+          _acceptContent = true;
+          _thinking = mode;
+        }
+      }
     } else if (path == 'response/fragments') {
       _active = true;
       yield* _fragments(value);
