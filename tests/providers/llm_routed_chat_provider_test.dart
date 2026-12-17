@@ -161,8 +161,12 @@ abstract class _PersonalFixture implements PersonalInferenceAdapter {
     expect(code, 'test-code');
     expect(verifier.length, greaterThanOrEqualTo(43));
     expect(redirect.path, '/auth/callback');
+    final delay = nextExchange;
+    nextExchange = null;
+    await delay?.call();
     return 'private-$provider';
   }
+  Future<void> Function()? nextExchange;
   Future<void> Function()? nextInspection;
   bool offline = false;
   bool reuseLocalId = false;
@@ -335,6 +339,45 @@ void main() {
     });
   }
   for (final provider in ['claude', 'gemini', 'deepseek', 'moonshot']) {
+    for (final stage in ['exchange', 'inspection']) {
+      test('$provider can retry after stalled $stage', () async {
+        final fixture = switch (provider) {
+          'deepseek' => _DeepSeekFixture(),
+          'moonshot' => _KimiFixture(),
+          _ => _LateDenial(provider),
+        };
+        final store = _MemoryCredentialStore();
+        final accounts = LlmAccountConnectorService(
+          preferences: _MemoryPreferences(), credentialStore: store,
+          personalAdapters: [fixture],
+        );
+        final redirect = Uri.parse('http://127.0.0.1:31337/auth/callback');
+        Future<LlmAccount?> connect() => accounts.connectPersonal(
+          provider: provider, accountId: provider, displayName: provider,
+          redirectUri: redirect,
+          open: (uri) async => redirect.replace(queryParameters: {
+            'code': 'test-code', 'state': uri.queryParameters['state']!,
+          }),
+        );
+        final release = Completer<void>();
+        if (stage == 'exchange') {
+          fixture.nextExchange = () => release.future;
+        } else {
+          fixture.nextInspection = () => release.future;
+        }
+        final stalled = runZoned(connect, zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, duration, callback) => parent.createTimer(
+            zone, duration == const Duration(seconds: 30) ? Duration.zero : duration, callback,
+          ),
+        ));
+        await expectLater(stalled, throwsA(isA<LlmAccountConnectorException>()));
+        expect(store.values, isEmpty);
+        final retry = (await connect())!;
+        release.complete();
+        await Future<void>.delayed(Duration.zero);
+        expect(store.values.keys.single, retry.credentialRef);
+      });
+    }
     test('$provider deletion during credential write invalidates renewal', () async {
       final fixture = switch (provider) {
         'deepseek' => _DeepSeekFixture()..entitled = true,
