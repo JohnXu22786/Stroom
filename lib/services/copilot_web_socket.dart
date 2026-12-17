@@ -98,8 +98,15 @@ Stream<AIStreamEvent> sendCopilotWeb({
       rethrow;
     }
     final channel = connection.channel;
-    await Future.any([channel.ready, cancelled])
-        .timeout(const Duration(seconds: 15));
+    try {
+      await Future.any([channel.ready, cancelled])
+          .timeout(const Duration(seconds: 15));
+    } catch (error) {
+      if (connection.handshakeStatusCode(error) == 401) {
+        throw const LlmConnectorAuthenticationRequired();
+      }
+      rethrow;
+    }
     if (cancelToken.isCancelled) throw cancelToken.cancelError!;
     channel.sink.add(message);
     final input = StreamController<String>();
@@ -122,6 +129,9 @@ Stream<AIStreamEvent> sendCopilotWeb({
     } finally {
       await subscription.cancel();
     }
+  } on LlmConnectorAuthenticationRequired {
+    if (cancelToken.isCancelled) throw cancelToken.cancelError!;
+    rethrow;
   } catch (_) {
     if (cancelToken.isCancelled) throw cancelToken.cancelError!;
     throw StateError('Copilot connection failed');
