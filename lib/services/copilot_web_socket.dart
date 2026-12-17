@@ -7,6 +7,65 @@ import '../ai_gateway/realtime_channel_unsupported.dart'
 import '../models/ai_stream_event.dart';
 import '../providers/copilot_web_turn.dart';
 
+import 'llm_connector_http_client.dart';
+
+/// Both transports share one caller-owned, authorized account session.
+Stream<AIStreamEvent> startCopilotWeb({
+  required Dio authorizedClient,
+  required Future<RealtimeChannelConnection> Function() open,
+  required String prompt,
+  required String model,
+  required CancelToken cancelToken,
+  String timeZone = 'UTC',
+}) async* {
+  if (cancelToken.isCancelled) throw const LlmConnectorRequestCancelled();
+  CopilotWebTurn.validate(prompt, model);
+  try {
+    final response = await authorizedClient.post<Object?>(
+      'https://copilot.microsoft.com/c/api/start',
+      data: {'timeZone': timeZone, 'startNewConversation': true},
+      cancelToken: cancelToken,
+      options: Options(
+        followRedirects: false,
+        validateStatus: (_) => true,
+        receiveTimeout: const Duration(seconds: 15),
+      ),
+    );
+    if (cancelToken.isCancelled) throw const LlmConnectorRequestCancelled();
+    if (response.statusCode == 401) {
+      throw const LlmConnectorAuthenticationRequired();
+    }
+    final data = response.data;
+    if (response.statusCode != 200 ||
+        data is! Map ||
+        data['error'] != null ||
+        data['challenge'] != null) {
+      throw const FormatException();
+    }
+    final id = data['currentConversationId'] ?? data['conversationId'];
+    if (id is! String ||
+        id.trim().isEmpty ||
+        id.length > 512 ||
+        id.trim() != id) {
+      throw const FormatException();
+    }
+    await for (final event in sendCopilotWeb(
+      open: open,
+      conversationId: id,
+      prompt: prompt,
+      model: model,
+      cancelToken: cancelToken,
+    )) {
+      yield event;
+    }
+  } on LlmConnectorAuthenticationRequired {
+    rethrow;
+  } catch (_) {
+    if (cancelToken.isCancelled) throw const LlmConnectorRequestCancelled();
+    throw StateError('Copilot conversation failed');
+  }
+}
+
 /// The adapter owns authorization. This turn owns one dedicated connection.
 Stream<AIStreamEvent> sendCopilotWeb({
   required Future<RealtimeChannelConnection> Function() open,

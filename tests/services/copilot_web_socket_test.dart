@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/ai_gateway/realtime_channel_unsupported.dart'
     if (dart.library.io) 'package:stroom/ai_gateway/realtime_channel_io.dart';
 import 'package:stroom/services/copilot_web_socket.dart';
+import 'package:stroom/services/llm_connector_http_client.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 class _Sink extends Fake implements WebSocketSink {
@@ -26,6 +27,101 @@ class _Channel extends Fake implements WebSocketChannel {
 }
 
 void main() {
+  for (final mode in [
+    'current',
+    'fallback',
+    'missing',
+    'cancel',
+    'redirect',
+    'challenge',
+    'unauthorized',
+    'invalid',
+  ]) {
+    test('Copilot session $mode', () async {
+      final token = CancelToken();
+      final socket = _Channel(Future.value());
+      final requests = <RequestOptions>[];
+      var opens = 0;
+      final dio = Dio()
+        ..interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (r, h) {
+              requests.add(r);
+              if (mode == 'cancel') token.cancel('private');
+              h.resolve(
+                Response(
+                  requestOptions: r,
+                  statusCode: mode == 'redirect'
+                      ? 302
+                      : mode == 'unauthorized'
+                      ? 401
+                      : 200,
+                  data: {
+                    if (mode != 'missing') 'conversationId': 'fallback',
+                    if (mode == 'current') 'currentConversationId': 'current',
+                    if (mode == 'challenge') 'challenge': 'private',
+                  },
+                ),
+              );
+            },
+          ),
+        );
+      final stream = startCopilotWeb(
+        authorizedClient: dio,
+        open: () async {
+          opens++;
+          return RealtimeChannelConnection(
+            channel: socket,
+            abort: () async {
+              unawaited(socket.input.close());
+            },
+            handshakeStatusCode: (_) => null,
+          );
+        },
+        prompt: 'private',
+        model: mode == 'invalid' ? 'unknown' : 'copilot',
+        cancelToken: token,
+      );
+      expect(requests, isEmpty);
+      final result = stream.toList();
+      if (mode == 'current' || mode == 'fallback') {
+        expect(
+          jsonDecode(
+            await socket.sink.sent.future.timeout(const Duration(seconds: 2)),
+          )['conversationId'],
+          mode,
+        );
+        socket.input
+          ..add('{"event":"appendText","text":"ok"}')
+          ..add('{"event":"done"}');
+        expect((await result).single.text, 'ok');
+        expect(opens, 1);
+      } else {
+        await expectLater(
+          result,
+          throwsA(
+            allOf(switch (mode) {
+              'cancel' => isA<LlmConnectorRequestCancelled>(),
+              'unauthorized' => isA<LlmConnectorAuthenticationRequired>(),
+              'invalid' => isA<FormatException>(),
+              _ => isA<StateError>(),
+            }, predicate((Object e) => !e.toString().contains('private'))),
+          ),
+        );
+        expect(opens, 0);
+      }
+      if (mode == 'invalid') {
+        expect(requests, isEmpty);
+      } else {
+        final req = requests.single;
+        expect(req.uri.toString(), 'https://copilot.microsoft.com/c/api/start');
+        expect(req.method, 'POST');
+        expect(req.followRedirects, isFalse);
+        expect(req.data, {'timeZone': 'UTC', 'startNewConversation': true});
+      }
+      dio.close(force: true);
+    });
+  }
   test('late socket closes without sending after cancellation', () async {
     final token = CancelToken();
     final opening = Completer<RealtimeChannelConnection>();
