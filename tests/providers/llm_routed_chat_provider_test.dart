@@ -136,6 +136,7 @@ class _PersonalFixture implements PersonalInferenceAdapter {
   }) async {
     expect(credential, 'private-$provider');
     expect(model, modelId);
+    if (body is Map && body.containsKey('model')) expect(body['model'], model);
     expect(stream, isTrue);
     if (provider == 'moonshot') {
       final client = Dio();
@@ -516,6 +517,17 @@ void main() {
         throwsA(isA<LlmAccountConnectorException>()),
       );
       fixture.subject = 'member';
+      var marked = false;
+      await expectLater(
+        accounts.submitPersonal(
+          account, modelId, const {'model': 'ungranted'},
+          stream: true, cancelToken: null,
+          onRequestSent: () async { marked = true; },
+        ),
+        throwsA(isA<InvalidPersonalRequest>()),
+      );
+      expect(marked, isFalse);
+      expect(fixture.requests, 2);
       Future<void> checkInvalidation(LlmAccount active, Future<void> Function() change) async {
         await expectLater(
           accounts.submitPersonal(
@@ -538,19 +550,20 @@ void main() {
         fixture.entitled = false;
       });
       fixture.entitled = true;
-      Future<Object> prepareTurn() => accounts.submitPersonal(
-        account,
-        modelId,
-        {
+      Future<Object> prepareTurn() {
+        final body = <String, dynamic>{
           'model': modelId,
           'messages': [
             {'role': 'user', 'content': 'hello'},
           ],
-        },
-        stream: true,
-        cancelToken: CancelToken(),
-        onRequestSent: null,
-      );
+        };
+        return accounts.submitPersonal(
+          account, modelId, body,
+          stream: true,
+          cancelToken: CancelToken(),
+          onRequestSent: () async { body['model'] = 'ungranted'; },
+        );
+      }
       {
         final revoked = await prepareTurn() as Stream;
         fixture.entitled = false;

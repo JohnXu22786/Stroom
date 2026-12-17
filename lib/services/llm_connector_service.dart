@@ -1268,6 +1268,14 @@ class LlmAccountConnectorService {
     required CancelToken? cancelToken,
     required Future<void> Function()? onRequestSent,
   }) async {
+    // Snapshot the model before any asynchronous grant checks or callbacks.
+    if (body is! Map<String, dynamic>) {
+      throw const InvalidPersonalRequest();
+    }
+    final payload = Map<String, dynamic>.of(body);
+    if (payload.containsKey('model') && payload['model'] != model) {
+      throw const InvalidPersonalRequest();
+    }
     final session = await _personalSession(account);
     if (!session.access.models.any((m) => m.upstreamModelId == model)) {
       throw const LlmAccountConnectorException();
@@ -1313,7 +1321,7 @@ class LlmAccountConnectorService {
     final result = await session.adapter.submit(
       session.credential,
       model,
-      body,
+      payload,
       stream: stream,
       cancelToken: cancelToken,
     );
@@ -9334,6 +9342,10 @@ class LlmNativeRequestBuilder {
 }
 
 /// Safe, content-free failure type for account storage and connector setup.
+class InvalidPersonalRequest implements Exception {
+  const InvalidPersonalRequest();
+}
+
 class LlmAccountConnectorException implements Exception {
   const LlmAccountConnectorException();
 

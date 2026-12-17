@@ -231,6 +231,8 @@ class LlmConnectorHttpClient {
         return LlmConnectorResponse(
           statusCode: 200, body: result, observation: LlmConnectorObservation(),
         );
+      } on InvalidPersonalRequest {
+        throw const LlmConnectorHttpException();
       } on LlmAccountConnectorException {
         throw const LlmConnectorAuthenticationRequired();
       }
