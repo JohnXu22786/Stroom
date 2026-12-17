@@ -45,6 +45,36 @@ class _Transport implements HttpClientAdapter {
 }
 
 void main() {
+  for (final early in [true, false]) {
+    test('Sanitize personal SSE cancellation early=$early', () async {
+      final token = CancelToken();
+      if (early) token.cancel('private');
+      final transport = _Transport(200, 'text/event-stream');
+      final stream = personalSse(
+        endpoint: Uri.https('grant.invalid', '/turn'),
+        openClient: () {
+          final client = Dio()..httpClientAdapter = transport;
+          client.interceptors.add(
+            InterceptorsWrapper(
+              onRequest: (r, h) {
+                token.cancel('private');
+                h.reject(token.cancelError!);
+              },
+            ),
+          );
+          return client;
+        },
+        body: {},
+        cancelToken: token,
+      );
+      await expectLater(
+        stream.drain<void>(),
+        throwsA(isA<LlmConnectorRequestCancelled>()),
+      );
+      expect(transport.requests, 0);
+      expect(transport.closed, !early);
+    });
+  }
   for (final status in [0, 200, 302, 401, 403, 500]) {
     test('Sanitize failure $status and close client', () async {
       final transport = _Transport(status, 'text/html');

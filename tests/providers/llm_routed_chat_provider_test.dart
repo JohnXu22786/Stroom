@@ -624,7 +624,7 @@ void main() {
         fixture.entitled = false;
       });
       fixture.entitled = true;
-      Future<Object> prepareTurn() {
+      Future<Object> prepareTurn([CancelToken? token]) {
         final body = <String, dynamic>{
           'model': modelId,
           'messages': [
@@ -634,11 +634,17 @@ void main() {
         return accounts.submitPersonal(
           account, modelId, body,
           stream: true,
-          cancelToken: CancelToken(),
+          cancelToken: token ?? CancelToken(),
           onRequestSent: () async { body['model'] = 'ungranted'; },
         );
       }
       {
+        final token = CancelToken();
+        final cancelled = await prepareTurn(token) as Stream;
+        token.cancel('private');
+        await expectLater(cancelled.drain<void>(),
+            throwsA(isA<LlmConnectorRequestCancelled>()));
+        expect(fixture.requests, 2);
         final revoked = await prepareTurn() as Stream;
         fixture.entitled = false;
         await expectLater(revoked.drain<void>(),

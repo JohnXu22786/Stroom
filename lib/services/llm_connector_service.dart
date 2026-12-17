@@ -33,6 +33,7 @@ import 'cursor_http2_transport.dart';
 import 'trae_solo_connector.dart';
 import 'zed_hosted_connector.dart';
 import 'conol_chat.dart';
+import 'llm_connector_cancellation.dart';
 import 'zenmux_studio_request.dart' show zenMuxStudioBase;
 import 'amazon_q_connector.dart';
 import 'azure_openai_endpoint.dart';
@@ -1281,12 +1282,12 @@ class LlmAccountConnectorService {
     if (!session.access.models.any((m) => m.upstreamModelId == model)) {
       throw const LlmAccountConnectorException();
     }
-    if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
+    if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
     // Once handed off, the upstream may charge even if the reply is lost.
     await onRequestSent?.call();
     Future<void> checkCurrent() async {
       final current = await getAccount(account.id);
-      if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
+      if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
       if (current == null ||
           current.credentialRef != account.credentialRef ||
           current.connectorType != account.connectorType ||
@@ -1299,7 +1300,7 @@ class LlmAccountConnectorService {
     }
 
     Future<void> revalidate() async {
-      if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
+      if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
       final latest = await _personalSession(account);
       if (!latest.access.models.any((m) => m.upstreamModelId == model)) {
         throw const LlmAccountConnectorException();

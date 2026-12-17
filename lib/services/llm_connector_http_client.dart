@@ -12,6 +12,8 @@ import 'aws_bedrock_event_stream.dart';
 import 'aws_credential_chain.dart';
 import 'aws_sigv4.dart';
 import 'llm_connector_service.dart';
+import 'llm_connector_cancellation.dart';
+export 'llm_connector_cancellation.dart';
 import 'zenmux_studio_request.dart';
 import 'llm_provider_preset_catalog.dart';
 import 'omniroute_transport.dart'
@@ -2151,11 +2153,4 @@ class LlmConnectorAuthenticationRequired implements Exception {
   @override
   String toString() =>
       'The provider account needs valid API credentials or OAuth authorization.';
-}
-
-class LlmConnectorRequestCancelled implements Exception {
-  const LlmConnectorRequestCancelled();
-
-  @override
-  String toString() => 'LLM connector request was cancelled.';
 }
