@@ -10,6 +10,7 @@ import 'aws_bedrock_event_stream.dart';
 import 'aws_credential_chain.dart';
 import 'aws_sigv4.dart';
 import 'llm_connector_service.dart';
+import 'zenmux_studio_request.dart';
 import 'llm_provider_preset_catalog.dart';
 import 'omniroute_transport.dart'
     if (dart.library.js_interop) 'omniroute_transport_web.dart';
@@ -205,6 +206,12 @@ class LlmConnectorHttpClient {
         LlmConnectorRegistry.canonicalId(storedAccount.connectorType) !=
             LlmConnectorRegistry.canonicalId(account.connectorType)) {
       throw const LlmConnectorHttpException();
+    }
+    if ((account.authType == 'cookie' || storedAccount.authType == 'cookie') &&
+        (storedAccount.authType != account.authType ||
+            storedAccount.credentialRef != account.credentialRef ||
+            storedAccount.endpointConfig['baseUrl'] != account.endpointConfig['baseUrl'])) {
+      throw const LlmConnectorAuthenticationRequired();
     }
     if (LlmAccountConnectorService.poeGrantExpired(storedAccount)) {
       throw const LlmConnectorAuthenticationRequired();
@@ -679,12 +686,26 @@ class LlmConnectorHttpClient {
                 isGatewayPreset(storedAccount.endpointConfig['providerPresetId'])
             ? omniRouteTransport(_dio)
             : _dio;
+        final studio = storedAccount.authType == 'cookie' &&
+            storedAccount.endpointConfig['baseUrl'] == zenMuxStudioBase;
+        if (studio && (prepared.uri.toString() != '$zenMuxStudioBase/messages' ||
+            storedAccount.endpointConfig['apiProtocol'] != 'anthropic.messages' ||
+            !storedAccount.models.any((m) => m.upstreamModelId == modelId) ||
+            !stream || prepared.body is! Map ||
+            (prepared.body as Map)['model'] != modelId)) {
+          throw const LlmConnectorHttpException();
+        }
+        final subscription = studio
+            ? zenMuxStudioRequest(prepared.headers['Cookie'] as String)
+            : null;
         final response = await transport.requestUri<Object?>(
-          prepared.uri,
+          subscription?.uri ?? prepared.uri,
           data: prepared.body,
           options: Options(
             method: prepared.method,
-            headers: prepared.headers,
+            headers: subscription == null ? prepared.headers : {
+              ...prepared.headers, ...subscription.headers,
+            },
             // Keep the response streamed until its status is known so an
             // oversized error body can be cancelled before Dio buffers it.
             responseType: ResponseType.stream,
@@ -712,7 +733,19 @@ class LlmConnectorHttpClient {
         markRequestSent();
         await waitForRequestSentMarker();
         final status = response.statusCode ?? 0;
-        if (storedAccount.authType == 'cookie') {
+        if (studio) {
+          // The Studio URI contains a session token. Do not forward arbitrary
+          // headers that can echo the request target.
+          final mime = response.headers.value('content-type')?.split(';').first.trim().toLowerCase();
+          response.headers.clear();
+          if (status >= 200 && status < 300) {
+            if (status != 200 || mime != 'text/event-stream') {
+              requestCancelToken.cancel();
+              throw const LlmConnectorHttpException();
+            }
+            response.headers.set('content-type', 'text/event-stream');
+          }
+        } else if (storedAccount.authType == 'cookie') {
           // Even successful responses can echo session URLs in metadata.
           for (final name in const [
             'set-cookie', 'cookie', 'location', 'content-location', 'link',

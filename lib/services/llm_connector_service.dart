@@ -6229,8 +6229,11 @@ class LlmAccountConnectorService {
             (binding == null || !reference.startsWith(binding))) {
           throw const LlmAccountConnectorException();
         }
+        // Previously routed turns must never inherit a replacement Cookie.
         if (secret != null &&
-            (binding == null || !reference.startsWith(binding))) {
+            (binding == null || !reference.startsWith(binding) ||
+                (account.authType == 'cookie' && previousReference != null &&
+                    await credentialStore.read(previousReference) != secret))) {
           if (previousReference != null && otherOwners.isEmpty) {
             credentialToDelete = previousReference;
             rotatedCredential = await credentialStore.read(previousReference);

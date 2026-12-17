@@ -404,6 +404,104 @@ void main() {
         endpointConfig: {'baseUrl': base, ...extra},
       );
 
+  test('ZenMux Studio Cookie dispatch uses the saved model', () async {
+    final preferences = _MemoryPreferences();
+    final captured = <RequestOptions>[];
+    final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
+      captured.add(options);
+      return ResponseBody.fromString(
+          'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"reply"}}\n\n'
+          'data: {"type":"message_delta","delta":{"stop_reason":"end_turn"}}\n\n'
+          'data: {"type":"message_stop"}\n\n', 200,
+          headers: {'content-type': ['text/event-stream'], 'x-debug-url': [options.uri.toString()]});
+    });
+    final credentials = _MemoryCredentials();
+    final accounts = LlmAccountConnectorService(
+      preferences: preferences, credentialStore: credentials, dio: dio,
+    );
+    final saved = await accounts.saveAccount(LlmAccount(
+      id: 'studio', connectorType: 'openai-compatibility', authType: 'cookie',
+      displayName: 'Studio', status: LlmAccountStatus.ready,
+      endpointConfig: const {
+        'baseUrl': 'https://zenmux.ai/api/anthropic/v1',
+        'apiProtocol': 'anthropic.messages',
+      },
+      models: [LlmUpstreamModel(id: 'model-model', upstreamModelId: 'model',
+          displayName: 'Studio', capabilities: {'chat': true, 'streaming': true})],
+    ), secret: 'session=mock; ctoken=private');
+    final client = LlmConnectorHttpClient(accountService: accounts, dio: dio);
+    Future<LlmConnectorResponse> dispatch(String model) => client.request(
+      account: saved, modelId: model, stream: true, nativeFormat: 'anthropic',
+      body: {'model': model, 'stream': true, 'messages': [{'role':'user','content':'hello'}]},
+    );
+    await expectLater(dispatch('unknown'), throwsA(isA<LlmConnectorHttpException>()));
+    expect(captured, isEmpty);
+    final response = await dispatch('model');
+    expect(response.headers.toString(), isNot(contains('private')));
+    await (response.body as Stream).drain<void>();
+    final sent = captured.single;
+    expect(sent.uri.path, '/api/anthropic/v1/messages');
+    expect(sent.uri.queryParameters['ctoken'], 'private');
+    expect(sent.headers['x-zenmux-apikey-source'], 'subscription');
+    final group =
+        LlmModelGroup(id: 'custom', displayName: 'Custom', members: const [
+      LlmModelGroupMember(
+          accountId: 'studio',
+          localModelId: 'model-model',
+          upstreamModelId: 'model'),
+    ]);
+    await accounts.saveModelGroup(group);
+    final config =
+        buildLlmModelGroupProviderConfigs(accounts: [saved], groups: [group])
+            .single;
+    final entries = ProviderEntriesState(entries: [
+      ProviderEntry(
+          id: 'custom', type: 'llm', name: 'Custom', configs: [config])
+    ]);
+    final runtime = LlmChatRoutingRuntime(
+      accountService: accounts,
+      routingService: LlmRoutingService(
+          accountService: accounts,
+          stateStore: LlmRoutingStateStore(preferences: preferences),
+          concurrency: LlmConcurrencyReservations()),
+      connectorClient: client,
+    );
+    final adapter = ChatAdapter(routingRuntime: Future.value(runtime))
+      ..configure(entries);
+    addTearDown(adapter.dispose);
+    expect(adapter.availableModels(entries), hasLength(1));
+    final service = adapter.getOrCreateService('task-flow-studio',
+        entriesState: entries,
+        modelReference: {
+          'configId': config.id,
+          'modelId': config.models.single.id
+        });
+    // ignore: invalid_use_of_visible_for_testing_member
+    final provider = service!.provider!;
+    for (final route in [
+      LlmRoutedChatProvider(runtime: Future.value(runtime),
+          groupId: group.id, localModelId: 'model-model', endpointType: 'anthropic.messages'),
+      provider,
+    ]) {
+      final events = await route.chatStream(const [{'role':'user','content':'hello'}]).toList();
+      expect(events.map((e) => e.text).join(), 'reply');
+      expect(captured.last.headers['x-zenmux-apikey-source'], 'subscription');
+      expect(captured.last.headers.containsKey('x-api-key'), isFalse);
+    }
+    expect(sent.followRedirects, isFalse);
+    credentials.failNextWriteAfterPersist = true;
+    await expectLater(accounts.saveAccount(saved, secret: 'ctoken=failed'), throwsA(anything));
+    expect(credentials.values.keys, [saved.credentialRef]);
+    expect(await accounts.readCookieCredential(saved), 'session=mock; ctoken=private');
+    final renewed = await accounts.saveAccount(saved, secret: 'ctoken=rotated');
+    expect(credentials.values.keys, [renewed.credentialRef]);
+    expect(renewed.credentialRef, isNot(saved.credentialRef));
+    await expectLater(dispatch('model'), throwsA(isA<LlmConnectorAuthenticationRequired>()));
+    await accounts.deleteAccount(saved.id);
+    await expectLater(dispatch('model'), throwsA(isA<LlmConnectorHttpException>()));
+    expect(captured, hasLength(3));
+  });
+
   test('custom cookie discovery and Chat and Task Flow transport', () async {
     final preferences = _MemoryPreferences();
     final captured = <RequestOptions>[];
