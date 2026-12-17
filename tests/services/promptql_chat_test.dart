@@ -1,0 +1,154 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:stroom/services/promptql_chat.dart';
+
+void main() {
+  test('malformed responses keep private payloads out of errors', () async {
+    final api = PromptQlChat(
+      MockClient((_) async => http.Response('private-response', 200)),
+      projectId: 'demo',
+    );
+    await expectLater(
+      api.models(),
+      throwsA(
+        isA<StateError>().having(
+          (e) => e.toString(),
+          'message',
+          isNot(contains('private-response')),
+        ),
+      ),
+    );
+  });
+
+  const model = {
+    'model_reference': 'alpha',
+    'id': 'config-a',
+    'display_label': 'Alpha',
+    'model_id': 'upstream',
+  };
+  final catalog = {
+    'llm_config': [model],
+  };
+  final start = {
+    'start_thread': {
+      'thread_id': 'thread-a',
+      'thread_events': [
+        {
+          'thread_event_id': '9007199254740993',
+          'event_data': {
+            'UserMessage': {
+              'final_response': {'message': 'ignore'},
+            },
+          },
+        },
+      ],
+    },
+  };
+  final events = {
+    'thread_events': [
+      {
+        'thread_event_id': '9007199254740994',
+        'event_data': {
+          'AgentMessage': {'progress': 'wait'},
+        },
+      },
+    ],
+  };
+  final answer = {
+    'thread_events': [
+      {
+        'thread_event_id': '9007199254740995',
+        'event_data': {
+          'AgentMessage': {
+            'output': [
+              {
+                'final_response': {'message': 'yes'},
+              },
+            ],
+          },
+        },
+      },
+    ],
+  };
+  late List<Map> calls;
+  PromptQlChat client(List<Object> responses) {
+    calls = [];
+    return PromptQlChat(
+      MockClient((request) async {
+        expect(request.url.host, 'data.prompt.ql.app');
+        expect(request.followRedirects, isFalse);
+        final body = jsonDecode(request.body) as Map;
+        calls.add(body);
+        final value = responses.removeAt(0);
+        return http.Response(
+          jsonEncode(
+            value is List
+                ? {'errors': value, 'data': catalog}
+                : {'data': value},
+          ),
+          200,
+        );
+      }),
+      projectId: 'project-a',
+      pollInterval: Duration.zero,
+      maxPolls: 2,
+    );
+  }
+
+  test('catalog selection and final answer preserve bigint cursors', () async {
+    final api = client([catalog, start, events, answer]);
+    final choice = (await api.models()).single;
+    expect(choice.label, 'Alpha');
+    expect(choice.reference, 'alpha');
+    expect(await api.complete(choice, 'hello'), 'yes');
+    expect(calls[1]['variables']['llmConfigId'], 'config-a');
+    expect(calls[1]['variables']['projectId'], 'project-a');
+    expect(calls[2]['variables']['after_event_id'], '9007199254740993');
+    expect(calls[3]['variables']['after_event_id'], '9007199254740994');
+    expect(
+      calls.where((c) => c['operationName'] == 'StartThreadWithModel'),
+      hasLength(1),
+    );
+  });
+  test('partial GraphQL errors invalidate the previous selection', () async {
+    final api = client([
+      catalog,
+      [
+        {'message': 'sensitive'},
+      ],
+    ]);
+    final choice = (await api.models()).single;
+    await expectLater(api.models(), throwsStateError);
+    await expectLater(api.complete(choice, 'hello'), throwsStateError);
+    expect(calls, hasLength(2));
+  });
+  test(
+    'cancellation stops polling and expired selections are isolated',
+    () async {
+      final api = client([catalog, start]);
+      final choice = (await api.models()).single;
+      await expectLater(
+        api.complete(choice, 'hello', cancelled: () => calls.length >= 2),
+        throwsStateError,
+      );
+      final other = client([catalog]);
+      await other.models();
+      await expectLater(other.complete(choice, 'hello'), throwsStateError);
+      expect(calls, hasLength(1));
+    },
+  );
+  test('missing final event times out without repeating submission', () async {
+    final api = client([
+      catalog,
+      start,
+      events,
+      {'thread_events': []},
+    ]);
+    final choice = (await api.models()).single;
+    await expectLater(api.complete(choice, 'hello'), throwsStateError);
+    expect(calls, hasLength(4));
+  });
+}
