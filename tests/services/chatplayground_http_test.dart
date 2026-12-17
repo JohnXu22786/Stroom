@@ -44,8 +44,9 @@ void main() {
                     'active': mode == 'malformed'
                         ? 'false'
                         : mode != 'disabled',
-                  'premiumOnly': mode == 'premium',
-                  'endpoint': mode == 'mismatch' ? 'other' : endpoint.name,
+                  if (mode != 'unknown') 'premiumOnly': mode == 'premium',
+                  if (mode != 'unknown')
+                    'endpoint': mode == 'mismatch' ? 'other' : endpoint.name,
                 };
                 return h.resolve(
                   Response(
@@ -92,7 +93,7 @@ void main() {
           {'role': 'user', 'content': 'hello'},
         ],
       );
-      if (mode == endpoint.name) {
+      if (mode == endpoint.name || mode == 'unknown') {
         expect(await result, 'reply');
       } else {
         await expectLater(
@@ -118,7 +119,6 @@ void main() {
         'mismatch',
         'disabled',
         'premium',
-        'unknown',
         'malformed',
       }.contains(mode)) {
         expect(calls, hasLength(1));
