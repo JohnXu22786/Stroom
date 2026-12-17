@@ -15,9 +15,60 @@ Future<RealtimeChannelConnection> openCopilotSocket(String token) {
   }
   return connectRealtimeChannel(
     Uri.parse('wss://copilot.microsoft.com/c/api/chat?api-version=2'),
-    {'Authorization': 'Bearer $token', 'Origin': 'https://copilot.microsoft.com'},
+    {
+      'Authorization': 'Bearer $token',
+      'Origin': 'https://copilot.microsoft.com',
+    },
     const Duration(seconds: 15),
     followRedirects: false,
+  );
+}
+
+Stream<AIStreamEvent> sendCopilotSession({
+  required Dio client,
+  required Future<String> Function() credential,
+  required String prompt,
+  required String model,
+  required CancelToken cancelToken,
+  Future<RealtimeChannelConnection> Function(String) connect =
+      openCopilotSocket,
+}) async* {
+  CopilotWebTurn.validate(prompt, model);
+  Future<String> read() async {
+    if (cancelToken.isCancelled) throw const LlmConnectorRequestCancelled();
+    final value =
+        await Future.any([
+          credential(),
+          cancelToken.whenCancel.then<String>(
+            (_) => throw const LlmConnectorRequestCancelled(),
+          ),
+        ]).timeout(
+          const Duration(seconds: 10),
+          onTimeout: () => throw const LlmConnectorAuthenticationRequired(),
+        );
+    if (cancelToken.isCancelled) throw const LlmConnectorRequestCancelled();
+    if (value.isEmpty || value.contains(RegExp(r'\s')))
+      throw const LlmConnectorAuthenticationRequired();
+    return value;
+  }
+
+  final bearer = await read();
+  Future<void> check() async {
+    if (await read() != bearer)
+      throw const LlmConnectorAuthenticationRequired();
+  }
+
+  yield* startCopilotWeb(
+    authorizedClient: client,
+    bearer: bearer,
+    open: () async {
+      await check();
+      return connect(bearer);
+    },
+    beforeSend: check,
+    prompt: prompt,
+    model: model,
+    cancelToken: cancelToken,
   );
 }
 
@@ -29,6 +80,8 @@ Stream<AIStreamEvent> startCopilotWeb({
   required String model,
   required CancelToken cancelToken,
   String timeZone = 'UTC',
+  String? bearer,
+  Future<void> Function()? beforeSend,
 }) async* {
   if (cancelToken.isCancelled) throw const LlmConnectorRequestCancelled();
   CopilotWebTurn.validate(prompt, model);
@@ -38,6 +91,7 @@ Stream<AIStreamEvent> startCopilotWeb({
       data: {'timeZone': timeZone, 'startNewConversation': true},
       cancelToken: cancelToken,
       options: Options(
+        headers: bearer == null ? null : {'Authorization': 'Bearer $bearer'},
         followRedirects: false,
         validateStatus: (_) => true,
         receiveTimeout: const Duration(seconds: 15),
@@ -64,6 +118,7 @@ Stream<AIStreamEvent> startCopilotWeb({
     await for (final event in sendCopilotWeb(
       open: open,
       conversationId: id,
+      beforeSend: beforeSend,
       prompt: prompt,
       model: model,
       cancelToken: cancelToken,
@@ -82,6 +137,7 @@ Stream<AIStreamEvent> startCopilotWeb({
 Stream<AIStreamEvent> sendCopilotWeb({
   required Future<RealtimeChannelConnection> Function() open,
   required String conversationId,
+  Future<void> Function()? beforeSend,
   required String prompt,
   required String model,
   required CancelToken cancelToken,
@@ -120,6 +176,11 @@ Stream<AIStreamEvent> sendCopilotWeb({
       rethrow;
     }
     if (cancelToken.isCancelled) throw cancelToken.cancelError!;
+    if (beforeSend != null) {
+      await Future.any([beforeSend(), cancelled])
+          .timeout(const Duration(seconds: 15));
+      if (cancelToken.isCancelled) throw cancelToken.cancelError!;
+    }
     channel.sink.add(message);
     final input = StreamController<String>();
     final subscription = channel.stream.cast<String>().listen(
