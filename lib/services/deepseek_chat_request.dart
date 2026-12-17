@@ -12,14 +12,18 @@ abstract final class DeepSeekChatRequest {
   static Future<Stream<List<int>>> send({
     required Dio authorizedClient,
     required Object? body,
-    required String sessionId,
+    String? sessionId,
     required DeepSeekChatMode mode,
     required CancelToken? cancelToken,
   }) async {
     if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
+    final payload = _payload(body, mode);
+    final id = sessionId ?? await _createSession(authorizedClient, cancelToken);
+    if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
+    if (id.trim().isEmpty) throw const FormatException('Missing session');
     final response = await authorizedClient.post<ResponseBody>(
       'https://chat.deepseek.com/api/v0/chat/completion',
-      data: build(body: body, sessionId: sessionId, mode: mode),
+      data: {...payload, 'chat_session_id': id},
       cancelToken: cancelToken,
       options: Options(
         followRedirects: false,
@@ -42,7 +46,38 @@ abstract final class DeepSeekChatRequest {
     required String sessionId,
     required DeepSeekChatMode mode,
   }) {
-    if (body is! Map || sessionId.trim().isEmpty || body['messages'] is! List) {
+    if (sessionId.trim().isEmpty) {
+      throw const FormatException('Missing session');
+    }
+    return {..._payload(body, mode), 'chat_session_id': sessionId};
+  }
+
+  static Future<String> _createSession(Dio client, CancelToken? token) async {
+    final response = await client.post<Object?>(
+      'https://chat.deepseek.com/api/v0/chat_session/create',
+      data: const <String, dynamic>{},
+      cancelToken: token,
+      options: Options(
+        followRedirects: false,
+        responseType: ResponseType.json,
+        validateStatus: (status) => status == 200,
+      ),
+    );
+    final root = response.data;
+    if (root is Map && (root['code'] ?? 0) == 0) {
+      final data = root['data'] ?? root;
+      if (data is Map && (data['biz_code'] ?? 0) == 0) {
+        if (data['biz_data'] case {'chat_session': {'id': final String id}}
+            when id.trim().isNotEmpty) {
+          return id;
+        }
+      }
+    }
+    throw const FormatException('Invalid DeepSeek session response');
+  }
+
+  static Map<String, dynamic> _payload(Object? body, DeepSeekChatMode mode) {
+    if (body is! Map || body['messages'] is! List) {
       throw const FormatException('Missing DeepSeek session or messages');
     }
     for (final key in ['tools', 'functions', 'ref_file_ids']) {
@@ -79,7 +114,6 @@ abstract final class DeepSeekChatRequest {
       throw const FormatException('Missing final user message');
     }
     return {
-      'chat_session_id': sessionId,
       'parent_message_id': null,
       'model_type': mode == DeepSeekChatMode.expert ? 'expert' : 'default',
       'prompt': [
