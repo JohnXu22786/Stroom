@@ -11,14 +11,10 @@ Stream<AIStreamEvent> sendSyntx({
   required Dio Function() openClient,
   required Future<String> Function() credential,
   required CancelToken token,
-  required String aiName,
   required String model,
   required String prompt,
 }) async* {
-  if (prompt.trim().isEmpty ||
-      prompt.length > 200000 ||
-      model.trim().isEmpty ||
-      aiName.trim().isEmpty) {
+  if (prompt.trim().isEmpty || prompt.length > 200000 || model.trim().isEmpty) {
     throw const FormatException('Invalid Syntx turn');
   }
   const base = 'https://api.syntx.ai/api/v1';
@@ -65,6 +61,37 @@ Stream<AIStreamEvent> sendSyntx({
       return response.data as Map;
     }
 
+    await active();
+    final catalog = await dio.get<Object?>(
+      '$base/llm/models?enabled_only=true&lang=en',
+      cancelToken: token,
+      options: Options(
+        followRedirects: false,
+        headers: {'Authorization': 'Bearer $secret'},
+        validateStatus: (_) => true,
+      ),
+    );
+    check();
+    if (catalog.statusCode == 401) {
+      throw const LlmConnectorAuthenticationRequired();
+    }
+    if (catalog.statusCode != 200) {
+      throw const FormatException();
+    }
+    final data = catalog.data;
+    final rows = data is Map ? data['models'] : data;
+    if (rows is! List) {
+      throw const FormatException();
+    }
+    final selected = rows.whereType<Map>().singleWhere(
+      (row) => row['id'] == model,
+    );
+    final aiName = selected['ai_name'];
+    if (aiName is! String ||
+        aiName.trim().isEmpty ||
+        selected['enabled'] == false) {
+      throw const FormatException();
+    }
     final chat = await post('chats', {'title': 'Stroom', 'scope': 'text'});
     final id = chat['uuid'];
     if (id is! String || id.trim().isEmpty) throw const FormatException();
