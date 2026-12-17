@@ -5,6 +5,7 @@ import '../services/sse_data_line.dart';
 
 /// Single-line JSON events from the corresponding OmniRoute d1ba822 executors.
 enum AccountSse {
+  adapta,
   innerAi,
   hyperAgent,
   twinMind,
@@ -35,6 +36,8 @@ enum AccountSse {
           throw StateError('Unrecognized Yuanbao stop reason');
         }
         final text = switch ((this, type)) {
+          (adapta, 'text-delta') when frame['id'] != 'quick-response' =>
+            frame['delta'],
           (innerAi, 'text') => frame['item'],
           (hyperAgent, 'text' || 'thinking') ||
           (twinMind, 'text_delta' || 'text_start') ||
@@ -48,6 +51,7 @@ enum AccountSse {
           yield AIStreamEvent(text, isReasoning: reasoning);
         }
         final terminal = switch (this) {
+          adapta => type == 'done' || type == 'end',
           innerAi => type == 'end_stream',
           hyperAgent => type == 'done',
           twinMind => false,
