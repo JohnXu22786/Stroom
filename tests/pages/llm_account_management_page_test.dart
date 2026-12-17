@@ -1732,6 +1732,42 @@ void main() {
   }
   }
 
+  for (final provider in ['claude', 'gemini', 'deepseek', 'moonshot']) {
+    testWidgets('personal picker saves $provider and its eligible model', (tester) async {
+      final original = UrlLauncherPlatform.instance;
+      addTearDown(() => UrlLauncherPlatform.instance = original);
+      UrlLauncherPlatform.instance = _ConsoleLauncher()..supported = true;
+      final prefs = _MemoryPreferences();
+      final service = LlmAccountConnectorService(
+        personalAdapters: [_AvailablePersonal(provider)],
+        preferences: prefs,
+        credentialStore: _MemoryCredentialStore(),
+      );
+      final gateway = _testGateway(service,
+          oauthAuthorization: _PickerAuthorization(service, provider));
+      await tester.pumpWidget(MaterialApp(
+        home: LlmAccountManagementPage(gateway: gateway),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('添加账号'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first,
+          provider == 'moonshot' ? 'kimi' : provider);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('llm_personal_$provider')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('System browser'));
+      await tester.pumpAndSettle();
+      final saved = (await service.listAccounts()).single;
+      expect(saved.connectorType, provider);
+      expect(saved.authType, 'personal');
+      expect(saved.models.single.upstreamModelId, 'allowed');
+      expect(saved.displayName, isNotEmpty);
+      expect(prefs.values.toString(), isNot(contains('private-grant')));
+      expect(find.byKey(ValueKey('llm_personal_$provider')), findsNothing);
+    });
+  }
+
   for (final provider in ['claude', 'moonshot']) {
     testWidgets('personal account recovery picker $provider cancels without saving', (tester) async {
       final original = UrlLauncherPlatform.instance;
@@ -11933,7 +11969,66 @@ class _DelayedModelDiscoveryService extends LlmAccountConnectorService {
   }
 }
 
+class _PickerAuthorization extends _RecordingOAuthAuthorization
+    implements PersonalGrantAvailability {
+  _PickerAuthorization(this.service, this.provider);
+  final LlmAccountConnectorService service;
+  final String provider;
+
+  @override
+  bool supportsPersonalGrant(String provider) => provider == this.provider;
+
+  @override
+  Future<AiGatewayAccount> authorize(
+    AiGatewayAccount account, {
+    Map<String, String> configuration = const {},
+    Future<bool> Function(
+      Uri authorizationUri,
+      Uri callbackUri,
+      Future<void> cancelSignal,
+    )? openInAppAuthorization,
+    Future<Uri?> Function(
+      Uri authorizationUri,
+      Future<Uri> callback,
+      Future<void> cancelSignal,
+    )? openExternalAuthorization,
+  }) async {
+    expect(openExternalAuthorization, isNotNull);
+    expect(account.connectorType, provider);
+    final target = Uri.parse('http://127.0.0.1:31337/auth/callback');
+    await service.connectPersonal(
+      provider: provider,
+      accountId: account.id,
+      displayName: account.displayName,
+      redirectUri: target,
+      open: (uri) async => target.replace(queryParameters: {
+        'state': uri.queryParameters['state']!,
+        'code': 'fixture-code',
+      }),
+    );
+    return (await _testGateway(service).accountManagement.listAccounts()).single;
+  }
+}
+
 class _AvailablePersonal extends Fake implements PersonalInferenceAdapter {
+  @override
+  Uri get authorizationEndpoint => Uri.https('$provider.invalid', '/authorize');
+  @override
+  String get clientId => 'picker';
+  @override
+  String get scope => 'fixture';
+  @override
+  Future<String> exchange(String code, String verifier, Uri redirect) async {
+    expect(code, 'fixture-code');
+    return 'private-grant';
+  }
+  @override
+  Future<PersonalAccess> inspect(String credential) async => PersonalAccess(
+    subject: 'member',
+    personalInference: credential == 'private-grant',
+    expiresAt: DateTime.now().add(const Duration(hours: 1)),
+    models: [LlmUpstreamModel(id: 'local', upstreamModelId: 'allowed', displayName: 'Allowed')],
+  );
   _AvailablePersonal(this.provider);
   @override
   final String provider;
