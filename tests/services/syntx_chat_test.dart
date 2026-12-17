@@ -4,6 +4,49 @@ import 'package:stroom/services/syntx_chat.dart';
 import 'package:stroom/services/llm_connector_http_client.dart';
 
 void main() {
+  for (final rotate in [true, false]) {
+    test(
+      'Syntx discovery filters ambiguous models and checks rotation $rotate',
+      () async {
+        var secret = 'mock';
+        final dio = Dio()
+          ..interceptors.add(
+            InterceptorsWrapper(
+              onRequest: (r, h) {
+                if (rotate) secret = 'new';
+                const row = {'id': 'one', 'ai_name': 'text'};
+                h.resolve(
+                  Response(
+                    requestOptions: r,
+                    statusCode: 200,
+                    data: [
+                      row,
+                      row,
+                      {...row, 'id': 'two', 'label': ' Two '},
+                      {...row, 'id': 'three'},
+                      {...row, 'id': 'four', 'enabled': 'false'},
+                    ],
+                  ),
+                );
+              },
+            ),
+          );
+        addTearDown(dio.close);
+        final result = listSyntxModels(dio, CancelToken(), () async => secret);
+        if (rotate) {
+          await expectLater(
+            result,
+            throwsA(isA<LlmConnectorAuthenticationRequired>()),
+          );
+        } else {
+          expect(await result, {
+            'two': (label: 'Two', aiName: 'text'),
+            'three': (label: 'three', aiName: 'text'),
+          });
+        }
+      },
+    );
+  }
   for (final mode in [
     'ok',
     'duplicate',
