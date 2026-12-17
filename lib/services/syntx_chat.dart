@@ -1,0 +1,130 @@
+import 'package:dio/dio.dart';
+
+import '../models/ai_stream_event.dart';
+import '../providers/account_sse.dart';
+import 'llm_connector_authentication.dart';
+import 'llm_connector_cancellation.dart';
+
+/// OmniRoute d1ba822 syntxExecute. Caller supplies a fresh, unauthenticated
+/// transport per turn and verifies the grant before each request.
+Stream<AIStreamEvent> sendSyntx({
+  required Dio Function() openClient,
+  required Future<String> Function() credential,
+  required CancelToken token,
+  required String aiName,
+  required String model,
+  required String prompt,
+}) async* {
+  if (prompt.trim().isEmpty ||
+      prompt.length > 200000 ||
+      model.trim().isEmpty ||
+      aiName.trim().isEmpty) {
+    throw const FormatException('Invalid Syntx turn');
+  }
+  const base = 'https://api.syntx.ai/api/v1';
+  Dio? client;
+  void check() {
+    if (token.isCancelled) throw const LlmConnectorRequestCancelled();
+  }
+
+  try {
+    check();
+    final secret = await credential();
+    if (secret.isEmpty || secret.contains(RegExp(r'\s'))) {
+      throw const LlmConnectorAuthenticationRequired();
+    }
+    check();
+    final dio = client = openClient();
+    Future<void> active() async {
+      check();
+      if (await credential() != secret) {
+        throw const LlmConnectorAuthenticationRequired();
+      }
+      check();
+    }
+
+    Future<Map> post(String path, Map<String, Object> data) async {
+      await active();
+      final response = await dio.post<Object?>(
+        '$base/$path',
+        data: data,
+        cancelToken: token,
+        options: Options(
+          followRedirects: false,
+          headers: {'Authorization': 'Bearer $secret'},
+          validateStatus: (_) => true,
+        ),
+      );
+      check();
+      if (response.statusCode == 401) {
+        throw const LlmConnectorAuthenticationRequired();
+      }
+      if (response.statusCode != 200 && response.statusCode != 201) {
+        throw const FormatException();
+      }
+      return response.data as Map;
+    }
+
+    final chat = await post('chats', {'title': 'Stroom', 'scope': 'text'});
+    final id = chat['uuid'];
+    if (id is! String || id.trim().isEmpty) throw const FormatException();
+    final job = await post(
+      'llm/generate?ai_name=${Uri.encodeQueryComponent(aiName)}',
+      {
+        'chat_uuid': id,
+        'text': prompt,
+        'model': model,
+        'thinking': false,
+        'plan': false,
+        'deep_research': false,
+        'tools': <String>[],
+      },
+    );
+    final raw = job['stream_url'] as String;
+    final uri = Uri.parse(raw);
+    if (!raw.startsWith('https://sse.syntx.ai/stream/') ||
+        uri.origin != 'https://sse.syntx.ai' ||
+        uri.hasFragment ||
+        !uri.path.startsWith('/stream/') ||
+        uri.path.length <= 8) {
+      throw const FormatException();
+    }
+    await active();
+    dio.close(force: true);
+    final reader = client = openClient();
+    if (identical(reader, dio)) throw const FormatException();
+    reader.options.headers.clear();
+    final response = await reader.getUri<ResponseBody>(
+      uri,
+      cancelToken: token,
+      options: Options(
+        followRedirects: false,
+        responseType: ResponseType.stream,
+        validateStatus: (s) => s == 200,
+        headers: {'Accept': 'text/event-stream', 'Cache-Control': 'no-cache'},
+      ),
+    );
+    check();
+    if (response.statusCode != 200 ||
+        response.headers
+                .value('content-type')
+                ?.split(';')
+                .first
+                .trim()
+                .toLowerCase() !=
+            'text/event-stream') {
+      throw const FormatException();
+    }
+    await for (final event in AccountSse.syntx.decode(response.data!.stream)) {
+      check();
+      yield event;
+    }
+  } on LlmConnectorAuthenticationRequired {
+    rethrow;
+  } catch (_) {
+    check();
+    throw StateError('Syntx turn failed');
+  } finally {
+    client?.close(force: true);
+  }
+}
