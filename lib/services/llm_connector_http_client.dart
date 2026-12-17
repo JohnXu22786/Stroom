@@ -713,8 +713,13 @@ class LlmConnectorHttpClient {
         await waitForRequestSentMarker();
         final status = response.statusCode ?? 0;
         if (storedAccount.authType == 'cookie') {
-          response.headers.removeAll('set-cookie');
-          response.headers.removeAll('cookie');
+          // Even successful responses can echo session URLs in metadata.
+          for (final name in const [
+            'set-cookie', 'cookie', 'location', 'content-location', 'link',
+            'refresh', 'referer',
+          ]) {
+            response.headers.removeAll(name);
+          }
         }
         if (status < 200 || status >= 300) {
           final failure = await _failureFromResponse(
