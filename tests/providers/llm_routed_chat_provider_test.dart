@@ -335,6 +335,38 @@ void main() {
     });
   }
   for (final provider in ['claude', 'gemini']) {
+    test('$provider deletion during credential write invalidates renewal', () async {
+      final fixture = _LateDenial(provider);
+      final store = _MemoryCredentialStore();
+      final accounts = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(), credentialStore: store,
+        personalAdapters: [fixture],
+      );
+      final redirect = Uri.parse('http://127.0.0.1:31337/auth/callback');
+      Future<LlmAccount?> connect() => accounts.connectPersonal(
+        provider: provider, accountId: provider, displayName: provider,
+        redirectUri: redirect,
+        open: (uri) async => redirect.replace(queryParameters: {
+          'code': 'test-code', 'state': uri.queryParameters['state']!,
+        }),
+      );
+      final first = (await connect())!;
+      final writing = Completer<void>();
+      final release = Completer<void>();
+      store.beforeWrite = () async {
+        store.beforeWrite = null;
+        writing.complete();
+        await release.future;
+      };
+      final renewal = connect();
+      await writing.future.timeout(const Duration(seconds: 3));
+      final deletion = accounts.deleteAccount(first.id);
+      release.complete();
+      await expectLater(renewal, throwsA(isA<LlmAccountConnectorException>()));
+      await deletion;
+      expect(await accounts.getAccount(first.id), isNull);
+      expect(store.values, isEmpty);
+    });
     test('$provider late turn denial leaves renewed grant ready', () async {
       final fixture = _LateDenial(provider);
       final accounts = LlmAccountConnectorService(
@@ -8632,8 +8664,11 @@ class _MemoryCredentialStore implements LlmCredentialStore {
   @override
   Future<String?> read(String reference) async => values[reference];
 
+  Future<void> Function()? beforeWrite;
+
   @override
   Future<void> write(String reference, String value) async {
+    await beforeWrite?.call();
     values[reference] = value;
   }
 }

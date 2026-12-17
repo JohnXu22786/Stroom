@@ -6470,6 +6470,9 @@ class LlmAccountConnectorService {
         oldCredential = await credentialStore.read(credentialToDelete);
       }
 
+      if (grantCurrent != null && !grantCurrent()) {
+        throw const LlmAccountConnectorException();
+      }
       final savedRecord = <String, dynamic>{...?previous, ...account.toMap()};
       if (previous != null) {
         // Keep an observed 401 out of the saved settings and replacement grant.
@@ -6551,6 +6554,9 @@ class LlmAccountConnectorService {
         if (await credentialStore.read(credentialToDelete) != null) {
           throw const LlmAccountConnectorException();
         }
+      }
+      if (grantCurrent != null && !grantCurrent()) {
+        throw const LlmAccountConnectorException();
       }
       if (credentialToDelete != null) _rejectedWebsiteCredentials.remove(credentialToDelete);
       return LlmAccount.fromMap(savedRecord);
