@@ -1,0 +1,183 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+
+class PromptQlModel {
+  final String reference;
+  final String label;
+  final String _configId;
+  PromptQlModel._(this.reference, this.label, this._configId);
+}
+
+/// One authenticated project per client. Protocol reference: OmniRoute d1ba822.
+/// The caller owns the authorized HTTP client and its lifetime. No browser
+/// session is imported and discovery never falls back to a static catalog.
+class PromptQlChat {
+  final http.Client _client;
+  final String projectId;
+  final Duration pollInterval;
+  final int maxPolls;
+  int _generation = 0;
+  List<PromptQlModel> _catalog = const [];
+  PromptQlChat(
+    this._client, {
+    required this.projectId,
+    this.pollInterval = const Duration(seconds: 1),
+    this.maxPolls = 90,
+  });
+
+  Future<Map> _request(
+    String name,
+    String query,
+    Map<String, Object> variables,
+  ) async {
+    final request =
+        http.Request(
+            'POST',
+            Uri.https(
+              'data.prompt.ql.app',
+              '/promptql/playground-v2-hge/v1/graphql',
+            ),
+          )
+          ..followRedirects = false
+          ..headers['content-type'] = 'application/json'
+          ..body = jsonEncode({
+            'operationName': name,
+            'query': query,
+            'variables': variables,
+          });
+    try {
+      final response = await _client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(const Duration(seconds: 30));
+      if (response.statusCode == 200) {
+        final body = jsonDecode(utf8.decode(response.bodyBytes));
+        if (body is Map && body['errors'] == null && body['data'] is Map) {
+          return body['data'] as Map;
+        }
+      }
+    } on Exception {
+      // Parser and transport exceptions can include private response fragments.
+      throw StateError('PromptQL request failed');
+    }
+    throw StateError('PromptQL request failed');
+  }
+
+  Future<List<PromptQlModel>> models() async {
+    final generation = ++_generation;
+    _catalog = const [];
+    final data = await _request('FetchLlmConfigs', '''query FetchLlmConfigs {
+      llm_config(where:{deleted_at:{_is_null:true}},order_by:{display_label:asc}) {
+        id model_reference display_label
+      }
+    }''', {});
+    final models = <PromptQlModel>[];
+    final seen = <String>{};
+    if (data['llm_config'] case List rows) {
+      for (final row in rows) {
+        if (row case {
+          'id': String id,
+          'model_reference': String reference,
+          'display_label': String label,
+        }) {
+          if (id.trim().isEmpty ||
+              reference.trim().isEmpty ||
+              !seen.add(reference)) {
+            throw StateError('Invalid PromptQL model');
+          }
+          models.add(PromptQlModel._(reference, label, id));
+        }
+      }
+    }
+    if (generation != _generation || models.isEmpty) {
+      throw StateError('PromptQL catalog unavailable');
+    }
+    return _catalog = List.unmodifiable(models);
+  }
+
+  Future<String> complete(
+    PromptQlModel model,
+    String text, {
+    bool Function()? cancelled,
+  }) async {
+    void check() {
+      if (cancelled?.call() == true || !_catalog.contains(model)) {
+        throw StateError('Inactive PromptQL selection');
+      }
+    }
+
+    check();
+    if (projectId.trim().isEmpty || text.trim().isEmpty) {
+      throw ArgumentError('Missing project or message');
+    }
+    final data = await _request(
+      'StartThreadWithModel',
+      r'''mutation StartThreadWithModel($message:String!,$projectId:String!,$llmConfigId:String!) {
+      start_thread(message:$message,projectId:$projectId,llmConfigId:$llmConfigId,timezone:"UTC",roomless:true){
+        thread_id thread_events {thread_event_id event_data}
+      }
+    }''',
+      {'message': text, 'projectId': projectId, 'llmConfigId': model._configId},
+    );
+    check();
+    if (data['start_thread'] case {
+      'thread_id': String thread,
+      'thread_events': List initial,
+    }) {
+      var cursor = BigInt.zero;
+      String? read(List rows) {
+        for (final row in rows) {
+          if (row is! Map) throw StateError('Invalid PromptQL event');
+          final id = BigInt.tryParse(row['thread_event_id'].toString());
+          if (id == null || id <= cursor) {
+            throw StateError('Invalid PromptQL cursor');
+          }
+          cursor = id;
+          if (row['event_data'] case {'AgentMessage': final agent}) {
+            final result = _answer(agent);
+            if (result != null) return result;
+          }
+        }
+        return null;
+      }
+
+      var result = read(initial);
+      for (var poll = 0; result == null && poll < maxPolls; poll++) {
+        await Future<void>.delayed(pollInterval);
+        check();
+        final batch = await _request(
+          'QueryThreadEvents',
+          r'''query QueryThreadEvents($thread_id:uuid!,$after_event_id:bigint!){
+          thread_events(where:{thread_id:{_eq:$thread_id},thread_event_id:{_gt:$after_event_id}},order_by:{thread_event_id:asc}){thread_event_id event_data}
+        }''',
+          {'thread_id': thread, 'after_event_id': cursor.toString()},
+        );
+        check();
+        if (batch['thread_events'] is! List) {
+          throw StateError('Invalid PromptQL batch');
+        }
+        result = read(batch['thread_events'] as List);
+      }
+      if (result != null) return result;
+    }
+    throw StateError('Incomplete PromptQL response');
+  }
+
+  static String? _answer(Object? node) {
+    if (node case {'final_response': {'message': String text}}
+        when text.trim().isNotEmpty) {
+      return text;
+    }
+    final children = node is Map
+        ? node.values
+        : node is List
+        ? node
+        : const [];
+    for (final child in children) {
+      final result = _answer(child);
+      if (result != null) return result;
+    }
+    return null;
+  }
+}
