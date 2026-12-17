@@ -341,7 +341,10 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         existingNames: names,
         personalProviders: {
           for (final entry in const {
-            'claude': 'Claude', 'gemini': 'Gemini', 'deepseek': 'DeepSeek',
+            'claude': 'Claude',
+            'gemini': 'Gemini',
+            'deepseek': 'DeepSeek',
+            'moonshot': 'Kimi',
           }.entries)
             if (_canAuthorizePersonal(gateway, entry.key)) entry.key: entry.value,
         },

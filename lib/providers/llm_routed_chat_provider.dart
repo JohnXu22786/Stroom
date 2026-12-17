@@ -751,6 +751,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                         protocolId == 'auggie.cli'
                     ? 'openai.chat_completions'
                     : protocolId,
+                personal: candidate.account.authType == 'personal',
                 deepSeek: candidate.account.connectorType == 'deepseek',
                 returnedResponsesOutputItems: returnedResponsesOutputItems,
               );
@@ -1332,11 +1333,13 @@ class LlmRoutedChatProvider extends BaseChatProvider {
     AiGatewayRouteProgress progress, {
     required AiGatewayFacade runtime,
     required String accountId,
+    required bool personal,
     required bool deepSeek,
     required String protocolId,
     required List<Map<String, dynamic>> returnedResponsesOutputItems,
   }) async {
     final body = response.body;
+    if (personal && body is Stream<AIStreamEvent>) return body;
     if (body is! Stream<List<int>>) {
       throw AiGatewayExecutionException(kind: AiGatewayFailureKind.request);
     }
