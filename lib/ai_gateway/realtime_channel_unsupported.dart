@@ -15,8 +15,9 @@ class RealtimeChannelConnection {
 Future<RealtimeChannelConnection> connectRealtimeChannel(
   Uri uri,
   Map<String, String> headers,
-  Duration connectTimeout,
-) =>
+  Duration connectTimeout, {
+  bool followRedirects = true,
+}) =>
     throw UnsupportedError(
       'Realtime API-key WebSocket authentication is unavailable on this platform.',
     );
