@@ -9,6 +9,18 @@ import '../providers/copilot_web_turn.dart';
 
 import 'llm_connector_http_client.dart';
 
+Future<RealtimeChannelConnection> openCopilotSocket(String token) {
+  if (token.isEmpty || token.contains(RegExp(r'\s'))) {
+    throw const LlmConnectorAuthenticationRequired();
+  }
+  return connectRealtimeChannel(
+    Uri.parse('wss://copilot.microsoft.com/c/api/chat?api-version=2'),
+    {'Authorization': 'Bearer $token', 'Origin': 'https://copilot.microsoft.com'},
+    const Duration(seconds: 15),
+    followRedirects: false,
+  );
+}
+
 /// Both transports share one caller-owned, authorized account session.
 Stream<AIStreamEvent> startCopilotWeb({
   required Dio authorizedClient,
