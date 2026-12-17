@@ -38,6 +38,8 @@ void main() {
     'cancel after create',
     'failure',
     'cleanup failure',
+    'outer rejection',
+    'business rejection',
   ]) {
     test('temporary session cleanup on $scenario', () async {
       final token = CancelToken();
@@ -78,6 +80,8 @@ void main() {
                         },
                       )
                     : {
+                        if (scenario == 'outer rejection') 'code': 1,
+                        if (scenario == 'business rejection') 'biz_code': 1,
                         'biz_data': {
                           'chat_session': {'id': 'owned'},
                         },
@@ -99,6 +103,11 @@ void main() {
         cancelToken: token,
       );
       expect(paths, isEmpty);
+      if (scenario.endsWith('rejection')) {
+        await expectLater(stream.drain<void>(), throwsFormatException);
+        expect(paths, ['/api/v0/chat_session/create']);
+        return;
+      }
       if (scenario == 'cancel after create') {
         await expectLater(
           stream.drain<void>(),
