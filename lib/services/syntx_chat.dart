@@ -87,6 +87,7 @@ Future<Map<String, ({String label, String aiName})>> listSyntxModels(
 /// transport per turn and verifies the grant before each request.
 Stream<AIStreamEvent> sendSyntx({
   required Dio Function() openClient,
+  HttpClientAdapter Function()? openStreamTransport,
   required Future<String> Function() credential,
   required CancelToken token,
   required String model,
@@ -173,9 +174,11 @@ Stream<AIStreamEvent> sendSyntx({
     }
     await active();
     dio.close(force: true);
-    final reader = client = openClient();
-    if (identical(reader, dio)) throw const FormatException();
-    reader.options.headers.clear();
+    // Keep API interceptors and default query parameters off the SSE host.
+    final reader = client = Dio();
+    if (openStreamTransport != null) {
+      reader.httpClientAdapter = openStreamTransport();
+    }
     final response = await reader.getUri<ResponseBody>(
       uri,
       cancelToken: token,
