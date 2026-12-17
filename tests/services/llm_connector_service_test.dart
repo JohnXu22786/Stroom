@@ -457,6 +457,8 @@ void main() {
       models:[LlmUpstreamModel(id:'model-model',upstreamModelId:selected,displayName:selected,capabilities:const {'chat':true,'streaming':true})],
     ),secret:'mock');
     final calls = <RequestOptions>[];
+    var advertised = selected;
+    var reject = false;
     final client = LlmConnectorHttpClient(accountService:accounts,syntxTransport:()=>_FunctionalAdapter((r) async {
       calls.add(r);
       if(r.uri.host=='sse.syntx.ai'){
@@ -465,8 +467,9 @@ void main() {
       }
       expect(r.uri.origin,'https://api.syntx.ai');
       expect(r.headers['Authorization'],'Bearer mock');
+      if (reject) return ResponseBody.fromString('private', 401);
       final data = switch(r.uri.path){
-        '/api/v1/llm/models'=>[{'id':'model','ai_name':'text'}],
+        '/api/v1/llm/models'=>[{'id':advertised,'ai_name':'text'}],
         '/api/v1/chats'=>{'uuid':'chat'},
         '/api/v1/llm/generate'=>{'stream_url':'https://sse.syntx.ai/stream/example'},
         _=>throw StateError('unexpected path'),
@@ -517,6 +520,26 @@ void main() {
       expect(events.map((e) => e.text).join(), 'reply');
     }
     expect(calls,hasLength(8));
+    advertised = 'replacement';
+    calls.clear();
+    final stale = await client.request(
+      account: saved, modelId: selected, stream: true,
+      body: const {'model': selected, 'messages': [{'role': 'user', 'content': 'hello'}]},
+    );
+    await expectLater((stale.body as Stream).drain<void>(),
+        throwsA(isA<LlmConnectorHttpException>()));
+    expect(calls.single.uri.path, '/api/v1/llm/models');
+    expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.ready);
+    reject = true;
+    calls.clear();
+    final denied = await client.request(
+      account: saved, modelId: selected, stream: true,
+      body: const {'model': selected, 'messages': [{'role': 'user', 'content': 'hello'}]},
+    );
+    await expectLater((denied.body as Stream).drain<void>(),
+        throwsA(isA<LlmConnectorAuthenticationRequired>()));
+    expect(calls.single.uri.path, '/api/v1/llm/models');
+    expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.needsAttention);
   });
 
   test('Syntx isolates session tokens and discovers selected models', () async {
