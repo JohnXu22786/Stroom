@@ -3,6 +3,75 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/services/deepseek_chat_request.dart';
 
 void main() {
+  for (final scenario in ['done', 'cancel', 'failure', 'cleanup failure']) {
+    test('temporary session cleanup on $scenario', () async {
+      final client = Dio();
+      final paths = <String>[];
+      client.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (request, handler) {
+            paths.add(request.uri.path);
+            final path = request.uri.path;
+            if (path.endsWith('/delete')) {
+              expect(request.data, {'chat_session_id': 'owned'});
+              expect(request.followRedirects, isFalse);
+              if (scenario == 'cleanup failure') {
+                return handler.reject(DioException(requestOptions: request));
+              }
+            }
+            if (path.endsWith('/completion') && scenario == 'failure') {
+              return handler.reject(DioException(requestOptions: request));
+            }
+            handler.resolve(
+              Response(
+                requestOptions: request,
+                statusCode: 200,
+                headers: Headers.fromMap({
+                  'content-type': ['text/event-stream'],
+                }),
+                data: path.endsWith('/completion')
+                    ? ResponseBody.fromString(
+                        'data: hello',
+                        200,
+                        headers: const {
+                          'content-type': ['text/event-stream'],
+                        },
+                      )
+                    : {
+                        'biz_data': {
+                          'chat_session': {'id': 'owned'},
+                        },
+                      },
+              ),
+            );
+          },
+        ),
+      );
+      final stream = DeepSeekChatRequest.temporary(
+        authorizedClient: client,
+        body: {
+          'messages': [
+            {'role': 'user', 'content': 'hello'},
+          ],
+        },
+        mode: DeepSeekChatMode.standard,
+        cancelToken: null,
+      );
+      expect(paths, isEmpty);
+      if (scenario == 'failure') {
+        await expectLater(stream.toList(), throwsA(isA<DioException>()));
+      } else if (scenario == 'cancel') {
+        expect(await stream.first, isNotEmpty);
+      } else {
+        expect(await stream.toList(), isNotEmpty);
+      }
+      expect(paths, [
+        '/api/v0/chat_session/create',
+        '/api/v0/chat/completion',
+        '/api/v0/chat_session/delete',
+      ]);
+    });
+  }
   for (final scenario in [
     'invalid input',
     'rejected',

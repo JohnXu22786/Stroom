@@ -7,6 +7,39 @@ enum DeepSeekChatMode { standard, expert }
 /// Text-only completion for a fresh, provider-issued session. Callers supply
 /// the full conversation. Authorization remains the transport's responsibility.
 abstract final class DeepSeekChatRequest {
+  /// Lazily owns one new session. Never deletes a caller-supplied session.
+  static Stream<List<int>> temporary({
+    required Dio authorizedClient,
+    required Object? body,
+    required DeepSeekChatMode mode,
+    required CancelToken? cancelToken,
+  }) async* {
+    if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
+    final payload = _payload(body, mode);
+    final id = await _createSession(authorizedClient, cancelToken);
+    try {
+      yield* await _submit(authorizedClient, payload, id, cancelToken);
+    } finally {
+      final cleanup = CancelToken();
+      try {
+        await authorizedClient
+            .post<Object?>(
+              'https://chat.deepseek.com/api/v0/chat_session/delete',
+              data: {'chat_session_id': id},
+              cancelToken: cleanup,
+              options: Options(followRedirects: false),
+            )
+            .then<void>((_) {})
+            .timeout(
+              const Duration(seconds: 5),
+              onTimeout: () => cleanup.cancel(),
+            );
+      } on Exception {
+        // Best effort. Preserve the original stream or submission failure.
+      }
+    }
+  }
+
   /// The caller owns the account-scoped client and session. Never follow a
   /// redirect with an authorized request or replay a partial completion.
   static Future<Stream<List<int>>> send({
@@ -19,6 +52,15 @@ abstract final class DeepSeekChatRequest {
     if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
     final payload = _payload(body, mode);
     final id = sessionId ?? await _createSession(authorizedClient, cancelToken);
+    return _submit(authorizedClient, payload, id, cancelToken);
+  }
+
+  static Future<Stream<List<int>>> _submit(
+    Dio authorizedClient,
+    Map<String, dynamic> payload,
+    String id,
+    CancelToken? cancelToken,
+  ) async {
     if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
     if (id.trim().isEmpty) throw const FormatException('Missing session');
     final response = await authorizedClient.post<ResponseBody>(
