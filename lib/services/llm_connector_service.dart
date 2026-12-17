@@ -1162,7 +1162,8 @@ class PersonalAccess {
 class LlmAccountConnectorService {
   final Map<String, Object> _pendingPersonal = {};
   // Observed grant state is scoped to this service and credential generation.
-  final Map<String, String> _personalAttention = {};
+  int _inspectionSequence = 0;
+  final Map<String, ({String ref, int sequence, bool denied})> _observations = {};
   final Map<String, PersonalInferenceAdapter> _personalAdapters;
 
   bool supportsPersonalGrant(String provider) =>
@@ -1255,18 +1256,23 @@ class LlmAccountConnectorService {
         throw const LlmAccountConnectorException();
       }
       final credential = data['credential'] as String;
+      final sequence = ++_inspectionSequence;
       final access = await adapter.inspect(credential);
       if (data['subject'] != access.subject ||
           (await getAccount(account.id))?.credentialRef != ref) {
         throw const LlmAccountConnectorException();
       }
-      if (!access.personalInference || !access.expiresAt.isAfter(DateTime.now())) {
-        _personalAttention[account.id] = ref;
+      final denied = !access.personalInference ||
+          !access.expiresAt.isAfter(DateTime.now());
+      if (!denied) access.validate();
+      final latest = _observations[account.id];
+      if (latest != null && latest.ref == ref && latest.sequence > sequence) {
+        // Parallel successful turns may proceed, but a newer denial wins.
+        if (latest.denied) throw const LlmAccountConnectorException();
+      } else {
+        _observations[account.id] = (ref: ref, sequence: sequence, denied: denied);
       }
-      access.validate();
-      if (_personalAttention[account.id] == ref) {
-        _personalAttention.remove(account.id);
-      }
+      if (denied) throw const LlmAccountConnectorException();
       return (access: access, credential: credential, adapter: adapter);
     } catch (_) {
       throw const LlmAccountConnectorException();
@@ -1396,10 +1402,12 @@ class LlmAccountConnectorService {
         final expiredQoder = account.connectorType == 'qoder' &&
             account.authType == 'oauth' &&
             await _qoderOAuthNeedsReauthorization(account);
+        final observed = _observations[account.id];
         final unavailablePersonal = account.authType == 'personal' &&
             (!_personalAdapters.containsKey(account.connectorType) ||
                 account.credentialRef == null ||
-                _personalAttention[account.id] == account.credentialRef);
+                (observed != null && observed.denied &&
+                    observed.ref == account.credentialRef));
         if (!unavailablePersonal && !expiredQoder && !poeGrantExpired(account)) {
           continue;
         }
@@ -6556,6 +6564,7 @@ class LlmAccountConnectorService {
   /// last member so callers can decide how to repair the group.
   Future<void> deleteAccount(String accountId) async {
     _pendingPersonal.remove(accountId);
+    _observations.remove(accountId);
     ZedHostedApiClient.clearAccountTokenCache(accountId);
     final lease =
         await LlmAccountMigrationService.acquireCredentialTransaction();

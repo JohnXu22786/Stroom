@@ -146,6 +146,7 @@ abstract class _PersonalFixture implements PersonalInferenceAdapter {
     expect(redirect.path, '/auth/callback');
     return 'private-$provider';
   }
+  Future<void> Function()? nextInspection;
   bool offline = false;
   bool reuseLocalId = false;
   String? refreshedModel;
@@ -157,7 +158,7 @@ abstract class _PersonalFixture implements PersonalInferenceAdapter {
   Future<PersonalAccess> inspect(String credential) async {
     expect(credential, 'private-$provider');
     if (offline) throw StateError('network unavailable');
-    return PersonalAccess(
+    final result = PersonalAccess(
       subject: subject,
       personalInference: entitled,
       expiresAt: DateTime.now().toUtc().add(Duration(hours: expired ? -1 : 1)),
@@ -170,6 +171,10 @@ abstract class _PersonalFixture implements PersonalInferenceAdapter {
         ),
       ],
     );
+    final delay = nextInspection;
+    nextInspection = null;
+    await delay?.call();
+    return result;
   }
 
 }
@@ -585,7 +590,20 @@ void main() {
           throwsA(isA<LlmAccountConnectorException>()));
       expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
       fixture.offline = false;
+      final inspecting = Completer<void>();
+      final release = Completer<void>();
+      fixture.nextInspection = () {
+        inspecting.complete();
+        return release.future;
+      };
+      final earlier = accounts.discoverModels(account);
+      await inspecting.future;
       fixture.expired = true;
+      await expectLater(accounts.discoverModels(account),
+          throwsA(isA<LlmAccountConnectorException>()));
+      release.complete();
+      await expectLater(earlier, throwsA(isA<LlmAccountConnectorException>()));
+      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.needsAttention);
       await expectLater(
         accounts.discoverModels(account),
         throwsA(isA<LlmAccountConnectorException>()),
@@ -595,7 +613,19 @@ void main() {
         throwsA(isA<LlmAccountConnectorException>()),
       );
       expect((await accounts.getAccount(id))!.status, LlmAccountStatus.needsAttention);
+      final expiring = Completer<void>();
+      final finishExpired = Completer<void>();
+      fixture.nextInspection = () {
+        expiring.complete();
+        return finishExpired.future;
+      };
+      final oldDenial = accounts.discoverModels(account);
+      await expiring.future;
       fixture.expired = false;
+      await accounts.discoverModels(account);
+      finishExpired.complete();
+      await expectLater(oldDenial, throwsA(isA<LlmAccountConnectorException>()));
+      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
       fixture.subject = 'other';
       await expectLater(
         connect(),
