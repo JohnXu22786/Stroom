@@ -122,6 +122,47 @@ void main() {
       dio.close(force: true);
     });
   }
+  for (final status in [401, 403, 503]) {
+    test('Copilot handshake $status closes before sending', () async {
+      final ready = Completer<void>();
+      final socket = _Channel(ready.future);
+      final opened = Completer<void>();
+      var closed = 0;
+      final result = sendCopilotWeb(
+        open: () async {
+          opened.complete();
+          return RealtimeChannelConnection(
+            channel: socket,
+            abort: () async {
+              closed++;
+            },
+            handshakeStatusCode: (_) => status,
+          );
+        },
+        conversationId: 'owned',
+        prompt: 'hello',
+        model: 'copilot',
+        cancelToken: CancelToken(),
+      ).drain<void>();
+      await opened.future;
+      await Future<void>.delayed(Duration.zero);
+      ready.completeError(StateError('private'));
+      await expectLater(
+        result,
+        throwsA(
+          status == 401
+              ? isA<LlmConnectorAuthenticationRequired>()
+              : isA<StateError>().having(
+                  (e) => e.toString(),
+                  'error',
+                  isNot(contains('private')),
+                ),
+        ),
+      );
+      expect(closed, 1);
+      expect(socket.sink.sent.isCompleted, isFalse);
+    });
+  }
   test('late socket closes without sending after cancellation', () async {
     final token = CancelToken();
     final opening = Completer<RealtimeChannelConnection>();
