@@ -1288,13 +1288,27 @@ class LlmAccountConnectorService {
       session.access.validate();
     }
 
+    Future<void> revalidate() async {
+      if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
+      final latest = await _personalSession(account);
+      if (!latest.access.models.any((m) => m.upstreamModelId == model)) {
+        throw const LlmAccountConnectorException();
+      }
+      await checkCurrent();
+      latest.access.validate();
+    }
+
     // A lazy transport may not start its request until the first listener.
     Stream<T> guarded<T>(Stream<T> source) async* {
-      await checkCurrent();
+      await revalidate();
       yield* source;
     }
 
-    await checkCurrent();
+    if (onRequestSent != null) {
+      await revalidate();
+    } else {
+      await checkCurrent();
+    }
     final result = await session.adapter.submit(
       session.credential,
       model,

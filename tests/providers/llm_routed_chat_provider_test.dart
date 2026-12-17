@@ -510,7 +510,11 @@ void main() {
         );
         expect(fixture.requests, 2);
       }
-      final pending = fixture.tools ? null : await accounts.submitPersonal(
+      await checkInvalidation(account, () async {
+        fixture.entitled = false;
+      });
+      fixture.entitled = true;
+      Future<Object> prepareTurn() => accounts.submitPersonal(
         account,
         modelId,
         {
@@ -523,6 +527,15 @@ void main() {
         cancelToken: CancelToken(),
         onRequestSent: null,
       );
+      if (!fixture.tools) {
+        final revoked = await prepareTurn() as Stream;
+        fixture.entitled = false;
+        await expectLater(revoked.drain<void>(),
+            throwsA(isA<LlmAccountConnectorException>()));
+        expect(fixture.requests, 2);
+        fixture.entitled = true;
+      }
+      final pending = fixture.tools ? null : await prepareTurn();
       await checkInvalidation(account, () async {
         await connect();
       });
