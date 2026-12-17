@@ -121,6 +121,12 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @llmPersonalUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal sign-in is unavailable in this version. An API key cannot renew this account.'**
+  String get llmPersonalUnavailable;
+
   /// No description provided for @llmApiKeyBillingNotice.
   ///
   /// In en, this message translates to:

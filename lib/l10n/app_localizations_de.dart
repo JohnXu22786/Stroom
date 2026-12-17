@@ -10,6 +10,10 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get llmPersonalUnavailable =>
+      'Die persönliche Anmeldung ist in dieser Version nicht verfügbar. Ein API-Schlüssel kann diesen Zugang nicht erneuern.';
+
+  @override
   String get llmApiKeyBillingNotice =>
       'Dieser Schlüssel nutzt das API-Kontingent und kann Kosten verursachen. Er meldet dich nicht bei deinem persönlichen Chatkonto an.';
 
@@ -14732,6 +14736,10 @@ class AppLocalizationsDe extends AppLocalizations {
 /// The translations for German, as used in Germany (`de_DE`).
 class AppLocalizationsDeDe extends AppLocalizationsDe {
   AppLocalizationsDeDe() : super('de_DE');
+
+  @override
+  String get llmPersonalUnavailable =>
+      'Die persönliche Anmeldung ist in dieser Version nicht verfügbar. Ein API-Schlüssel kann diesen Zugang nicht erneuern.';
 
   @override
   String get llmApiKeyBillingNotice =>

@@ -1,4 +1,5 @@
 {
+  "llmPersonalUnavailable": "O login pessoal não está disponível nesta versão. Uma chave de API não pode renovar este acesso.",
   "llmApiKeyBillingNotice": "Esta chave usa a cota da API e pode gerar cobranças. Ela não conecta você à sua conta pessoal de chat.",
   "llmSubscriptionGateway": "Gateway de assinatura do {name}",
   "llmSubscriptionGatewayGuide": "Conecte a conta no OmniRoute ou CLIProxyAPI. Insira apenas a URL HTTPS /v1 e a chave do gateway. Não cole cookies ou tokens da conta. Salve e atualize os modelos. IDs sem prefixo não garantem assinatura nem cota. Confira a cobrança e desative as rotas alternativas pagas no gateway.",
