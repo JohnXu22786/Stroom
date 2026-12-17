@@ -2174,7 +2174,11 @@ class LlmAccountConnectorService {
       throw const LlmAccountConnectorException();
     }
     if (account.authType == 'personal') {
-      return (await _personalSession(account)).access.models;
+      final access = (await _personalSession(account)).access;
+      if (refreshRemote) {
+        return (await _saveAccount(account, catalogGrant: access)).models;
+      }
+      return access.models;
     }
     if (account.authType == 'cookie') {
       _CookieAuth.origin(account);
@@ -5989,6 +5993,7 @@ class LlmAccountConnectorService {
 
   Future<LlmAccount> _saveAccount(
     LlmAccount account, {
+    PersonalAccess? catalogGrant,
     bool Function()? grantCurrent,
     String? secret,
     bool traeCallbackIssued = false,
@@ -6072,10 +6077,15 @@ class LlmAccountConnectorService {
               previous['connectorType'] != account.connectorType) {
             throw const LlmAccountConnectorException();
           }
+          catalogGrant?.validate();
           account = LlmAccount.fromMap({
             ...previous,
-            'status': account.status.name,
-            'policy': account.policy.toMap(),
+            if (catalogGrant != null)
+              'models': catalogGrant.models.map((model) => model.toMap()).toList()
+            else ...{
+              'status': account.status.name,
+              'policy': account.policy.toMap(),
+            },
           });
         } else if (previous != null) {
           account = LlmAccount.fromMap({
@@ -6107,6 +6117,18 @@ class LlmAccountConnectorService {
               knownModelIds: savedAuggieModelIds,
             );
           } on AuggieCliException {
+            throw const LlmAccountConnectorException();
+          }
+        }
+      }
+      if (previous != null && account.authType == 'personal') {
+        final existing = {
+          for (final model in LlmAccount.fromMap(previous).models)
+            model.id: model.upstreamModelId,
+        };
+        for (final model in account.models) {
+          if (existing.containsKey(model.id) &&
+              existing[model.id] != model.upstreamModelId) {
             throw const LlmAccountConnectorException();
           }
         }

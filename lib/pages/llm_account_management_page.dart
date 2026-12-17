@@ -1324,9 +1324,12 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         for (final old in account.models)
           if (!subscription && !discoveredIds.contains(old.upstreamModelId)) old,
       ];
-      await gateway.accountManagement.saveAccount(
-        _copyAccount(account, models: refreshed),
-      );
+      // Personal discovery already committed the verified catalog atomically.
+      if (account.authType != 'personal') {
+        await gateway.accountManagement.saveAccount(
+          _copyAccount(account, models: refreshed),
+        );
+      }
       await _reload();
       onChanged();
       if (mounted) {
