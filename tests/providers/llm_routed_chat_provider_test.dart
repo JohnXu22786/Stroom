@@ -212,6 +212,21 @@ class _FailingSseFixture extends _SseFixture {
   }
 }
 
+class _LateDenial extends _SseFixture {
+  _LateDenial(super.provider);
+  final sent = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  Dio openPersonalClient(String credential) => Dio()
+    ..interceptors.add(InterceptorsWrapper(onRequest: (request, handler) async {
+      sent.complete();
+      await release.future;
+      handler.reject(DioException(requestOptions: request,
+          response: Response(requestOptions: request, statusCode: 401)));
+    }));
+}
+
 class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
   _SseFixture(super.provider);
 
@@ -311,6 +326,37 @@ void main() {
       expect((await accounts.getAccount(account.id))!.status, status == 500
           ? LlmAccountStatus.ready : LlmAccountStatus.needsAttention);
       expect(fixture.requests, 1);
+    });
+  }
+  for (final provider in ['claude', 'gemini']) {
+    test('$provider late turn denial leaves renewed grant ready', () async {
+      final fixture = _LateDenial(provider);
+      final accounts = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(), credentialStore: _MemoryCredentialStore(),
+        personalAdapters: [fixture],
+      );
+      final redirect = Uri.parse('http://127.0.0.1:31337/auth/callback');
+      Future<LlmAccount?> connect() => accounts.connectPersonal(
+        provider: provider, accountId: provider, displayName: provider,
+        redirectUri: redirect,
+        open: (uri) async => redirect.replace(queryParameters: {
+          'code': 'test-code', 'state': uri.queryParameters['state']!,
+        }),
+      );
+      final first = (await connect())!;
+      final stream = await accounts.submitPersonal(first, fixture.modelId, <String,dynamic>{
+        'messages': [{'role':'user','content':'hello'}],
+      }, stream: true, cancelToken: CancelToken(), onRequestSent: null) as Stream;
+      final failure = expectLater(stream.drain<void>(),
+          throwsA(isA<LlmConnectorAuthenticationRequired>()));
+      await fixture.sent.future.timeout(const Duration(seconds: 3));
+      final renewed = (await connect())!;
+      expect(renewed.credentialRef, isNot(first.credentialRef));
+      fixture.release.complete();
+      await failure;
+      final saved = (await accounts.getAccount(provider))!;
+      expect(saved.credentialRef, renewed.credentialRef);
+      expect(saved.status, LlmAccountStatus.ready);
     });
   }
   for (final operation in ['create', 'completion', 'delete']) {
