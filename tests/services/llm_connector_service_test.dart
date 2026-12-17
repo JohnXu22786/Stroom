@@ -431,7 +431,12 @@ void main() {
           '{"data":[{"id":"model"}],"choices":[{"message":{"role":"assistant","content":"reply"}}]}',
           200,
           headers: const {
-            'content-type': ['application/json']
+            'content-type': ['application/json'],
+            'location': ['https://custom.example/?ctoken=private'],
+            'content-location': ['/?ctoken=private'],
+            'link': ['</?ctoken=private>'],
+            'set-cookie': ['session=private'],
+            'x-ratelimit-remaining': ['42'],
           },
         );
       });
@@ -505,11 +510,13 @@ void main() {
         ]),
         'reply');
     for (final format in ['responses', 'anthropic']) {
-      await client.request(
+      final response = await client.request(
           account: saved,
           modelId: 'model',
           body: const {},
           nativeFormat: format);
+      expect(response.headers.toString(), isNot(contains('private')));
+      expect(response.headers['x-ratelimit-remaining'], ['42']);
     }
     final messages = await accounts
         .saveAccount(customCookie({'apiProtocol': 'anthropic.messages'}));
