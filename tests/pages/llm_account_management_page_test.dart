@@ -423,6 +423,61 @@ void main() {
     await selectConnector(tester, 'openai-compatibility', 'cookie');
   }
 
+  for (final dark in [false, true]) {
+    testWidgets('ZenMux Studio preset saves a Cookie dark=$dark', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 740));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final store = _MemoryCredentialStore();
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(), credentialStore: store,
+      );
+      await tester.pumpWidget(MaterialApp(
+        theme: dark ? ThemeData.dark() : ThemeData.light(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5)),
+          child: child!,
+        ),
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('添加账号'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'zenmux studio');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('llm_zenmux_studio')));
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = FakeViewPadding(bottom: 240 * tester.view.devicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      final models = find.byKey(const ValueKey('llm_zenmux_models'));
+      await tester.ensureVisible(models);
+      await tester.enterText(models, 'studio-model');
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(tester.widget<TextField>(models).controller!.text, 'studio-model');
+      expect(tester.getCenter(models).dy, lessThan(500));
+      FocusManager.instance.primaryFocus?.unfocus();
+      tester.view.resetViewInsets();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.enterText(cookieField, 'sid=mock');
+      await tester.tap(saveAction());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(await service.listAccounts(), isEmpty);
+      await tester.enterText(cookieField, 'sid=mock; ctoken=fixture');
+      await tester.tap(saveAction());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      final saved = (await service.listAccounts()).single;
+      expect(saved.authType, 'cookie');
+      expect(saved.endpointConfig['baseUrl'], 'https://zenmux.ai/api/anthropic/v1');
+      expect(saved.endpointConfig['apiProtocol'], 'anthropic.messages');
+      expect(saved.models.single.upstreamModelId, 'studio-model');
+      expect(saved.models.single.capabilities['chat'], isTrue);
+      expect(store.values[saved.credentialRef], 'sid=mock; ctoken=fixture');
+    });
+  }
+
   testWidgets('Cookie rejects unsafe destinations and clears on preset change',
       (tester) async {
     final store = _MemoryCredentialStore();

@@ -434,6 +434,8 @@ void main() {
       account: saved, modelId: model, stream: true, nativeFormat: 'anthropic',
       body: {'model': model, 'stream': true, 'messages': [{'role':'user','content':'hello'}]},
     );
+    final catalog = await accounts.discoverModels(saved, refreshRemote: true);
+    expect(catalog.single.upstreamModelId, 'model');
     await expectLater(dispatch('unknown'), throwsA(isA<LlmConnectorHttpException>()));
     expect(captured, isEmpty);
     final response = await dispatch('model');

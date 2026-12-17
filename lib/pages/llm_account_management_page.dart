@@ -19,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_localizations.dart';
 import '../ai_gateway/ai_gateway.dart';
 import '../services/llm_connector_service.dart';
+import '../services/zenmux_studio_request.dart';
 import '../services/llm_connector_model_catalog.dart';
 import '../services/cloudflare_workers_ai_connector.dart';
 import '../services/llm_provider_preset_catalog.dart';
@@ -6251,6 +6252,18 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 : () => setState(() => _step = _AccountStep.configure),
             onChanged: (value) {
               FocusScope.of(context).unfocus();
+              if (value == 'zenmux-free|cookie') {
+                _handleConnectorSelection('custom-openai-endpoint|cookie');
+                setState(() {
+                  _credential.clear();
+                  _models.clear();
+                  _endpoint.text = zenMuxStudioBase;
+                  _apiProtocol = 'anthropic.messages';
+                  _suggestName('ZenMux Studio');
+                  _step = _AccountStep.configure;
+                });
+                return;
+              }
               final route = value.split('|');
               if (route.last == 'personal') {
                 unawaited(_addPersonal(route.first));
@@ -7562,6 +7575,17 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     ),
                   ),
                 ),
+              if (!_details && cookie && _endpoint.text.trim() == zenMuxStudioBase)
+                TextField(
+                  key: const ValueKey('llm_zenmux_models'),
+                  controller: _models,
+                  maxLines: 3,
+                  minLines: 1,
+                  decoration: InputDecoration(
+                    labelText: l10n?.llmAccountUiUpstreamModels ?? '上游模型与能力',
+                    hintText: 'deepseek/deepseek-chat',
+                  ),
+                ),
               if (!_details) options,
               if (widget.account != null)
                 ListTile(
@@ -8745,6 +8769,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }.contains(widget.account?.connectorType)) {
         modelConfig.remove('apiProtocolOverride');
       }
+      if (_authType == 'cookie' && endpoint == zenMuxStudioBase) {
+        capabilities['chat'] ??= true;
+        capabilities['streaming'] ??= true;
+      }
       parsedModels.add(
         AiGatewayUpstreamModel(
           id: existing?.id ?? newModelId,
@@ -9162,7 +9190,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     }
     if (_authType == 'cookie' &&
         (secret.isNotEmpty || !widget.hasCredential || credentialIdentityChanged) &&
-        !LlmConnectorRegistry.acceptsCookieValue(secret)) {
+        (!LlmConnectorRegistry.acceptsCookieValue(secret) ||
+            (_endpoint.text.trim() == zenMuxStudioBase &&
+                !secret.split(';').any((s) => s.trim().startsWith('ctoken='))))) {
       setState(() => _credentialInputError =
           AppLocalizations.of(context)?.llmAccountGuideCookieInvalid ??
               '请输入有效的 Cookie 值。');
@@ -10391,6 +10421,15 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
     }
 
     final select = widget.onChanged;
+    if (!kIsWeb && 'zenmux studio zenmux-free cookie'.contains(query)) {
+      add('ZenMux Studio', 'zenmux-free', ListTile(
+        key: const ValueKey('llm_zenmux_studio'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('ZenMux Studio', maxLines: 1),
+        subtitle: const Text('Cookie (ctoken)'),
+        onTap: () => select('zenmux-free|cookie'),
+      ));
+    }
     for (final entry in widget.personalProviders.entries) {
       final name = '${entry.value} OAuth';
       if (!'$name personal subscription'.toLowerCase().contains(query)) continue;
