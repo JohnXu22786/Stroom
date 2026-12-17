@@ -12,14 +12,16 @@ Stream<AIStreamEvent> decodeConol(Stream<List<int>> bytes) async* {
     await for (final raw
         in utf8.decoder.bind(bytes).transform(const LineSplitter())) {
       var line = raw.trim();
-      if (line.isEmpty || line.startsWith(':') || line.startsWith('event:'))
+      if (line.isEmpty || line.startsWith(':') || line.startsWith('event:')) {
         continue;
+      }
       if (line.startsWith('data:')) line = line.substring(5).trim();
       if (line.startsWith('message\t')) line = line.substring(8);
       if (line.isEmpty) continue;
       final frame = line == '[DONE]' ? {'type': 'done'} : jsonDecode(line);
-      if (frame is! Map || frame['error'] != null || frame['type'] == 'error')
+      if (frame is! Map || frame['error'] != null || frame['type'] == 'error') {
         break;
+      }
       final stages = frame['stages'];
       if (stages is List) {
         for (final stage in stages.whereType<Map>()) {
@@ -60,8 +62,9 @@ String? _assistant(Object? entries) {
 
 String _text(Object? value) {
   if (value is String) return value;
-  if (value is List)
+  if (value is List) {
     return value.map(_text).where((s) => s.isNotEmpty).join('\n');
+  }
   if (value is Map &&
       !const {'image', 'image_url', 'input_image'}.contains(value['type'])) {
     return _text(value['text'] ?? value['content']);
