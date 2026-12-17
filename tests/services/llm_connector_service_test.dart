@@ -427,7 +427,9 @@ void main() {
     expect(current.models, isEmpty);
   });
 
-  test('Conol Cookie refresh and Chat and Task Flow', () async {
+  for (final site in ['Conol', 'HuggingChat']) {
+    final hugging = site == 'HuggingChat';
+  test('$site Cookie refresh and Chat and Task Flow', () async {
     final preferences = _MemoryPreferences();
     final captured = <RequestOptions>[];
     late LlmAccountConnectorService accounts;
@@ -437,6 +439,21 @@ void main() {
       captured.add(options);
       expect(options.headers['Cookie'], 'sid=mock');
       expect(options.followRedirects, isFalse);
+      if (hugging) {
+        expect(options.uri.origin, 'https://huggingface.co');
+        final path = options.uri.path;
+        if (rotate && path.endsWith('/threads')) {
+          await accounts.saveAccount(saved, secret: 'sid=new');
+        }
+        final payload = switch (path) {
+          '/chat/api/v2/models' => {'json':[{'id':'model','displayName':'Demo'}]},
+          '/chat/conversation' => {'conversationId':'threads'},
+          '/chat/api/v2/conversations/threads' => {'json':{'rootMessageId':'root','model':'model'}},
+          '/chat/conversation/threads' => {'type':'finalAnswer','text':'reply'},
+          _ => throw StateError('unexpected endpoint'),
+        };
+        return ResponseBody.fromString(jsonEncode(payload),200);
+      }
       expect(options.uri.origin, 'https://conol.ai');
       if (options.method == 'GET' && options.uri.path.endsWith('/messages')) {
         return ResponseBody.fromString('{"type":"assistant","text":"reply"}\n[DONE]\n', 200,
@@ -458,7 +475,7 @@ void main() {
     saved = await accounts.saveAccount(LlmAccount(
       id:'conol',displayName:'Conol',connectorType:'openai-compatibility',
       authType:'cookie',status:LlmAccountStatus.ready,
-      endpointConfig:const {'baseUrl':'https://conol.ai/api','apiProtocol':'openai.chat_completions'},
+      endpointConfig: {'baseUrl':hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api','apiProtocol':'openai.chat_completions'},
       models:[_upstreamModel('model')],
     ),secret:'sid=mock');
     final catalog = await accounts.discoverModels(saved,refreshRemote:true);
@@ -513,13 +530,21 @@ void main() {
       final events = await route.chatStream(const [{'role':'user','content':'hello'}]).toList();
       expect(events.map((e) => e.text).join(), 'reply');
     }
-    expect(captured.where((r)=>r.uri.path.endsWith('/messages')),hasLength(4));
+    if (hugging) {
+      final turns = captured.where((r) => r.uri.path == '/chat/conversation/threads');
+      expect(turns, hasLength(2));
+      expect(turns.first.contentType, startsWith('multipart/form-data'));
+      expect(utf8.decode(turns.first.data), contains('hello'));
+    } else {
+      expect(captured.where((r)=>r.uri.path.endsWith('/messages')),hasLength(4));
+    }
     rotate = true;
     final pending = await client.request(account:saved, modelId:'model', stream:true,
         body:const {'model':'model','messages':[{'role':'user','content':'hello'}]});
     await expectLater((pending.body as Stream).drain<void>(), throwsA(isA<LlmConnectorAuthenticationRequired>()));
-    expect(captured.last.uri.path,'/api/sessions/owned/model');
+    expect(captured.last.uri.path,hugging ? '/chat/api/v2/conversations/threads' : '/api/sessions/owned/model');
   });
+  }
 
   test('ZenMux Studio Cookie dispatch uses the saved model', () async {
     final preferences = _MemoryPreferences();
