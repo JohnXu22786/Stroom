@@ -1253,10 +1253,13 @@ class LlmAccountConnectorService {
             .timeout(const Duration(minutes: 5));
         if (callback == null || !current()) return null;
         final result = attempt.consumeCallback(callback);
-        credential = await adapter.exchange(result.code, attempt.codeVerifier, redirectUri);
+        const stepTimeout = Duration(seconds: 30);
+        credential = await adapter
+            .exchange(result.code, attempt.codeVerifier, redirectUri)
+            .timeout(stepTimeout);
         if (credential.trim().isEmpty) throw const LlmAccountConnectorException();
         if (!current()) return null;
-        access = await adapter.inspect(credential);
+        access = await adapter.inspect(credential).timeout(stepTimeout);
         access.validate();
         if (!current()) return null;
       } catch (_) {
