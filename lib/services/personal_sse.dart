@@ -105,6 +105,10 @@ Stream<List<int>> personalSse({
     if (cancelToken?.isCancelled == true) {
       throw const LlmConnectorRequestCancelled();
     }
+    final status = error.response?.statusCode;
+    if (status == 401 || status == 403) {
+      throw const LlmConnectorAuthenticationRequired();
+    }
     throw StateError('Personal transport failed: ${error.type.name}');
   } catch (_) {
     if (cancelToken?.isCancelled == true) {
