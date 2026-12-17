@@ -32,8 +32,15 @@ void main() {
       expect(requests, 0);
     });
   }
-  for (final scenario in ['done', 'cancel', 'failure', 'cleanup failure']) {
+  for (final scenario in [
+    'done',
+    'cancel',
+    'cancel after create',
+    'failure',
+    'cleanup failure',
+  ]) {
     test('temporary session cleanup on $scenario', () async {
+      final token = CancelToken();
       final client = Dio();
       final paths = <String>[];
       client.interceptors.add(
@@ -41,7 +48,11 @@ void main() {
           onRequest: (request, handler) {
             paths.add(request.uri.path);
             final path = request.uri.path;
+            if (path.endsWith('/create') && scenario == 'cancel after create') {
+              token.cancel();
+            }
             if (path.endsWith('/delete')) {
+              expect(request.cancelToken, isNot(same(token)));
               expect(request.data, {'chat_session_id': 'owned'});
               expect(request.followRedirects, isFalse);
               if (scenario == 'cleanup failure') {
@@ -85,10 +96,21 @@ void main() {
             {'role': 'user', 'content': 'hello'},
           ],
         },
-        cancelToken: null,
+        cancelToken: token,
       );
       expect(paths, isEmpty);
-      if (scenario == 'failure') {
+      if (scenario == 'cancel after create') {
+        await expectLater(
+          stream.drain<void>(),
+          throwsA(
+            isA<DioException>().having(
+              (e) => e.type,
+              'type',
+              DioExceptionType.cancel,
+            ),
+          ),
+        );
+      } else if (scenario == 'failure') {
         await expectLater(stream.toList(), throwsA(isA<DioException>()));
       } else if (scenario == 'cancel') {
         expect(await stream.first, isNotEmpty);
@@ -97,7 +119,7 @@ void main() {
       }
       expect(paths, [
         '/api/v0/chat_session/create',
-        '/api/v0/chat/completion',
+        if (scenario != 'cancel after create') '/api/v0/chat/completion',
         '/api/v0/chat_session/delete',
       ]);
     });
