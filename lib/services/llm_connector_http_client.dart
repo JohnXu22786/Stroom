@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import '../models/llm_account.dart';
+import '../models/ai_stream_event.dart';
+import 'conol_chat.dart';
 import 'aws_bedrock_converse.dart';
 import 'aws_bedrock_event_stream.dart';
 import 'aws_credential_chain.dart';
@@ -212,6 +214,50 @@ class LlmConnectorHttpClient {
             storedAccount.credentialRef != account.credentialRef ||
             storedAccount.endpointConfig['baseUrl'] != account.endpointConfig['baseUrl'])) {
       throw const LlmConnectorAuthenticationRequired();
+    }
+    if (storedAccount.authType == 'cookie' && storedAccount.endpointConfig['baseUrl'] == conolBase) {
+      final saved = storedAccount;
+      if (!stream || body is! Map || body['model'] != modelId ||
+          !saved.models.any((m) => m.upstreamModelId == modelId)) {
+        throw const LlmConnectorHttpException();
+      }
+      final prompt = conolPrompt(body);
+      final effort = body['reasoning_effort'];
+      final token = cancelToken ?? CancelToken();
+      Future<Map<String, String>> headers() async {
+        final active = await accountService.getAccount(saved.id);
+        if (active == null || active.authType != 'cookie' ||
+            active.endpointConfig['baseUrl'] != conolBase ||
+            active.credentialRef != saved.credentialRef ||
+            active.status == LlmAccountStatus.paused ||
+            active.status == LlmAccountStatus.needsAttention ||
+            !active.models.any((m) => m.upstreamModelId == modelId)) {
+          throw const LlmConnectorAuthenticationRequired();
+        }
+        return {'Cookie': await accountService.readCookieCredential(active)};
+      }
+      Stream<AIStreamEvent> events() async* {
+        if (token.isCancelled) throw const LlmConnectorRequestCancelled();
+        await onRequestSent?.call();
+        try {
+          await for (final event in sendConol(
+            authorizedClient: _dio, headers: headers, prompt: prompt,
+            model: modelId, effort: effort == 'none' ? null : effort as String?,
+            cancelToken: token,
+          )) {
+            yield event;
+          }
+        } on LlmConnectorAuthenticationRequired {
+          rethrow;
+        } on DioException catch (error) {
+          if (token.isCancelled) throw const LlmConnectorRequestCancelled();
+          if (error.response?.statusCode == 401) throw const LlmConnectorAuthenticationRequired();
+          throw const LlmConnectorHttpException();
+        } catch (_) {
+          throw const LlmConnectorHttpException();
+        }
+      }
+      return LlmConnectorResponse(statusCode: 200, body: events(), observation: LlmConnectorObservation());
     }
     if (LlmAccountConnectorService.poeGrantExpired(storedAccount)) {
       throw const LlmConnectorAuthenticationRequired();

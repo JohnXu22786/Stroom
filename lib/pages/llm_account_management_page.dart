@@ -6252,6 +6252,18 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 : () => setState(() => _step = _AccountStep.configure),
             onChanged: (value) {
               FocusScope.of(context).unfocus();
+              if (value == 'conol-web|cookie') {
+                _handleConnectorSelection('custom-openai-endpoint|cookie');
+                setState(() {
+                  _credential.clear();
+                  _models.clear();
+                  _endpoint.text = 'https://conol.ai/api';
+                  _apiProtocol = 'openai.chat_completions';
+                  _suggestName('Conol');
+                  _step = _AccountStep.configure;
+                });
+                return;
+              }
               if (value == 'zenmux-free|cookie') {
                 _handleConnectorSelection('custom-openai-endpoint|cookie');
                 setState(() {
@@ -10421,6 +10433,15 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
     }
 
     final select = widget.onChanged;
+    if (!kIsWeb && 'conol conol-web cookie'.contains(query)) {
+      add('Conol', 'conol-web', ListTile(
+        key: const ValueKey('llm_conol_cookie'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('Conol', maxLines: 1),
+        subtitle: const Text('Cookie'),
+        onTap: () => select('conol-web|cookie'),
+      ));
+    }
     if (!kIsWeb && 'zenmux studio zenmux-free cookie'.contains(query)) {
       add('ZenMux Studio', 'zenmux-free', ListTile(
         key: const ValueKey('llm_zenmux_studio'),

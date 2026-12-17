@@ -9,6 +9,7 @@ import '../models/chat_message.dart';
 import '../models/ai_stream_event.dart';
 import '../ai_gateway/ai_gateway.dart';
 import '../services/attachment_storage.dart';
+import '../services/conol_chat.dart';
 import 'anthropic_chat_provider.dart';
 import 'deepseek_fragment_stream.dart';
 import '../services/api_protocol_config.dart';
@@ -751,7 +752,9 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                         protocolId == 'auggie.cli'
                     ? 'openai.chat_completions'
                     : protocolId,
-                personal: candidate.account.authType == 'personal',
+                nativeEvents: candidate.account.authType == 'personal' ||
+                    (candidate.account.authType == 'cookie' &&
+                        candidate.account.endpointConfig['baseUrl'] == conolBase),
                 deepSeek: candidate.account.connectorType == 'deepseek',
                 returnedResponsesOutputItems: returnedResponsesOutputItems,
               );
@@ -1333,13 +1336,13 @@ class LlmRoutedChatProvider extends BaseChatProvider {
     AiGatewayRouteProgress progress, {
     required AiGatewayFacade runtime,
     required String accountId,
-    required bool personal,
+    required bool nativeEvents,
     required bool deepSeek,
     required String protocolId,
     required List<Map<String, dynamic>> returnedResponsesOutputItems,
   }) async {
     final body = response.body;
-    if (personal && body is Stream<AIStreamEvent>) return body;
+    if (nativeEvents && body is Stream<AIStreamEvent>) return body;
     if (body is! Stream<List<int>>) {
       throw AiGatewayExecutionException(kind: AiGatewayFailureKind.request);
     }

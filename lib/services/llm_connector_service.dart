@@ -32,6 +32,7 @@ import 'cursor_connect_rpc.dart';
 import 'cursor_http2_transport.dart';
 import 'trae_solo_connector.dart';
 import 'zed_hosted_connector.dart';
+import 'conol_chat.dart';
 import 'zenmux_studio_request.dart' show zenMuxStudioBase;
 import 'amazon_q_connector.dart';
 import 'azure_openai_endpoint.dart';
@@ -2191,6 +2192,20 @@ class LlmAccountConnectorService {
     }
     if (account.authType == 'cookie') {
       _CookieAuth.origin(account);
+      if (account.endpointConfig['baseUrl'] == conolBase) {
+        if (!refreshRemote && account.models.isNotEmpty) return account.models;
+        try {
+          final catalog = await discoverConolModels(_dio, CancelToken(),
+              headers: () async => {'Cookie': await readCookieCredential(account)});
+          return [for (final id in catalog.keys) LlmUpstreamModel(
+            id: account.models.where((m) => m.upstreamModelId == id).firstOrNull?.id ?? 'model-$id',
+            upstreamModelId: id, displayName: id,
+            capabilities: const {'chat': true, 'streaming': true},
+          )];
+        } catch (_) {
+          throw const LlmAccountConnectorException();
+        }
+      }
       // The developer catalog cannot establish Studio model access.
       if (account.endpointConfig['baseUrl'] == zenMuxStudioBase) {
         return account.models;

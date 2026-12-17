@@ -3,6 +3,118 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/services/conol_chat.dart';
 
 void main() {
+  for (final mode in [
+    'ok',
+    'unknown',
+    'effort',
+    'preset rejected',
+    'model rejected',
+    'effort rejected',
+    'downgrade',
+    'empty',
+  ]) {
+    test('Conol model selection $mode', () async {
+      final calls = <RequestOptions>[];
+      final client = Dio()
+        ..interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (r, h) {
+              calls.add(r);
+              const headers = {
+                'content-type': ['application/x-ndjson'],
+              };
+              final data = switch (calls.length) {
+                1 => {
+                  'agentServers': [
+                    {
+                      'capabilities': {
+                        'defaultAgent': 'chosen',
+                        'agents': [
+                          {
+                            'name': 'other',
+                            'models': ['hidden'],
+                          },
+                          {
+                            'name': 'chosen',
+                            'models': [
+                              if (mode != 'empty')
+                                {
+                                  'modelId': 'model',
+                                  'efforts': ['low'],
+                                },
+                            ],
+                          },
+                        ],
+                      },
+                    },
+                  ],
+                },
+                2 => {'sessionId': 's'},
+                3 => {'ok': mode != 'preset rejected'},
+                4 => {
+                  'ok': mode != 'model rejected',
+                  'modelDowngraded': mode == 'downgrade',
+                },
+                5 => {'ok': mode != 'effort rejected'},
+                6 => {'ok': true},
+                _ => ResponseBody.fromString(
+                  '{"type":"assistant","text":"reply"}\n[DONE]\n',
+                  200,
+                  headers: headers,
+                ),
+              };
+              h.resolve(
+                Response(
+                  requestOptions: r,
+                  statusCode: 200,
+                  data: data,
+                  headers: Headers.fromMap(headers),
+                ),
+              );
+            },
+          ),
+        );
+      final response = sendConol(
+        authorizedClient: client,
+        prompt: 'hello',
+        cancelToken: CancelToken(),
+        model: mode == 'unknown' ? 'hidden' : 'model',
+        effort: mode == 'effort' ? 'high' : 'low',
+      ).single;
+      if (mode == 'ok') {
+        expect((await response).text, 'reply');
+        expect(calls.skip(2).take(3).map((r) => r.data), [
+          {'modelPreset': 'pro', 'hasImageHistory': false},
+          {'agentModel': 'model', 'agentEffort': null},
+          {'agentEffort': 'low'},
+        ]);
+        expect(
+          calls
+              .skip(2)
+              .take(3)
+              .every(
+                (r) =>
+                    r.uri.path == '/api/sessions/s/model' && r.method == 'POST',
+              ),
+          isTrue,
+        );
+      } else {
+        await expectLater(response, throwsStateError);
+        expect(
+          calls,
+          hasLength(switch (mode) {
+            'preset rejected' => 3,
+            'model rejected' || 'downgrade' => 4,
+            'effort rejected' => 5,
+            _ => 1,
+          }),
+        );
+        expect(calls.any((r) => r.uri.path.endsWith('/messages')), isFalse);
+      }
+      expect(calls.first.uri.toString(), 'https://conol.ai/api/agent-servers');
+      expect(calls.every((r) => !r.followRedirects), isTrue);
+    });
+  }
   for (final mode in ['ok', 'bad id', 'cancel', 'html', 'empty']) {
     test('Conol new session $mode', () async {
       final token = CancelToken();
