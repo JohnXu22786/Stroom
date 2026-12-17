@@ -32,6 +32,7 @@ import 'cursor_connect_rpc.dart';
 import 'cursor_http2_transport.dart';
 import 'trae_solo_connector.dart';
 import 'zed_hosted_connector.dart';
+import 'zenmux_studio_request.dart' show zenMuxStudioBase;
 import 'amazon_q_connector.dart';
 import 'azure_openai_endpoint.dart';
 import 'clova_studio_protocol.dart';
@@ -2182,6 +2183,10 @@ class LlmAccountConnectorService {
     }
     if (account.authType == 'cookie') {
       _CookieAuth.origin(account);
+      // The developer catalog cannot establish Studio model access.
+      if (account.endpointConfig['baseUrl'] == zenMuxStudioBase) {
+        return account.models;
+      }
     } else if (account.credentialRef?.startsWith(_CookieAuth.prefix) == true) {
       throw const LlmAccountConnectorException();
     }
