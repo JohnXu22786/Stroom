@@ -350,34 +350,43 @@ abstract final class AiGatewayProtocolStreamBridge {
             candidateIndex++) {
           final candidate = _objectMap(candidates[candidateIndex]);
           final parts = _objectMap(candidate['content'])['parts'];
-          if (parts is! List) continue;
-          for (var partIndex = 0; partIndex < parts.length; partIndex++) {
-            final rawPart = parts[partIndex];
-            final part = _objectMap(rawPart);
-            if (part['text'] is String) {
-              mapped.add(
-                create(
-                  part['thought'] == true
-                      ? AiGatewayProtocolStreamEventKind.reasoningDelta
-                      : AiGatewayProtocolStreamEventKind.textDelta,
-                  delta: part['text'] as String,
-                  toolCallIndex: candidateIndex,
-                ),
-              );
-              continue;
+          if (parts is List) {
+            for (var partIndex = 0; partIndex < parts.length; partIndex++) {
+              final rawPart = parts[partIndex];
+              final part = _objectMap(rawPart);
+              if (part['text'] is String) {
+                mapped.add(
+                  create(
+                    part['thought'] == true
+                        ? AiGatewayProtocolStreamEventKind.reasoningDelta
+                        : AiGatewayProtocolStreamEventKind.textDelta,
+                    delta: part['text'] as String,
+                    toolCallIndex: candidateIndex,
+                  ),
+                );
+                continue;
+              }
+              final functionCall = _objectMap(part['functionCall']);
+              if (functionCall.isNotEmpty) {
+                mapped.add(
+                  create(
+                    AiGatewayProtocolStreamEventKind.toolCallDelta,
+                    toolName: _stringValue(functionCall['name']),
+                    delta: jsonEncode(functionCall['args'] ?? const {}),
+                    toolCallIndex: candidateIndex * 1000 + partIndex,
+                    thoughtSignature: _stringValue(part['thoughtSignature']),
+                  ),
+                );
+              }
             }
-            final functionCall = _objectMap(part['functionCall']);
-            if (functionCall.isNotEmpty) {
-              mapped.add(
-                create(
-                  AiGatewayProtocolStreamEventKind.toolCallDelta,
-                  toolName: _stringValue(functionCall['name']),
-                  delta: jsonEncode(functionCall['args'] ?? const {}),
-                  toolCallIndex: candidateIndex * 1000 + partIndex,
-                  thoughtSignature: _stringValue(part['thoughtSignature']),
-                ),
-              );
-            }
+          }
+          // Gemini includes candidate completion metadata on the same frame as
+          // the final content delta. Preserve that boundary for consumers that
+          // need to distinguish a partial candidate from a completed turn.
+          if (_stringValue(candidate['finishReason']) != null) {
+            mapped.add(
+              create(AiGatewayProtocolStreamEventKind.lifecycle),
+            );
           }
         }
         if (mapped.isNotEmpty) {
