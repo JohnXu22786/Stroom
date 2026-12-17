@@ -513,7 +513,8 @@ void main() {
     });
   }
 
-    testWidgets('Syntx stores a session token dark=$dark', (tester) async {
+    for (final site in ['Syntx', 'TwinMind']) {
+    testWidgets('$site stores a session token dark=$dark', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 740));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final store = _MemoryCredentialStore();
@@ -532,18 +533,19 @@ void main() {
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField).first, 'syntx');
+      await tester.enterText(find.byType(TextField).first, site.toLowerCase());
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Syntx').first);
+      await tester.tap(find.text(site).first);
       await tester.pumpAndSettle();
       await tester.enterText(find.byWidgetPredicate((w) => w is TextField && w.obscureText), 'mock');
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
       final saved = (await service.listAccounts()).single;
-      expect(saved.connectorType, 'syntx');
+      expect(saved.connectorType, site.toLowerCase());
       expect(saved.authType, 'session_token');
       expect(store.values[saved.credentialRef], 'mock');
     });
+    }
 
     testWidgets('ZenMux Studio preset saves a Cookie dark=$dark', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 740));
