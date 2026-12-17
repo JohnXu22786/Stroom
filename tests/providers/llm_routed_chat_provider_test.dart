@@ -179,8 +179,51 @@ void main() {
     expect(transport.requestCount, 0);
   });
 
-  test('expired Poe grants stop before HTTP submission', () async {
+  test('Poe refresh and chat use the renewed points grant', () async {
+    final dio = Dio();
+    final requests = <(String, String?)>[];
+    dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
+      requests.add((request.uri.toString(), request.headers['Authorization'] as String?));
+      handler.resolve(Response(requestOptions: request, statusCode: 200, data: {
+        'data': [{'id': 'fixture-poe'}],
+        'choices': [],
+      }));
+    }));
     final accounts = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+      dio: dio,
+    );
+    final client = LlmConnectorHttpClient(accountService: accounts, dio: dio);
+    for (final secret in ['first', 'renewed']) {
+      final account = await accounts.saveAccount(
+        LlmAccount(
+          id: 'points',
+          connectorType: 'openai-compatibility',
+          displayName: 'Poe',
+          authType: 'api_key',
+          endpointConfig: const {
+            'providerPresetId': 'poe',
+            'baseUrl': 'https://api.poe.com/v1/chat/completions',
+            'poeExpiresAt': '2099-01-01T00:00:00Z',
+          },
+        ),
+        secret: secret,
+      );
+      final models = await accounts.discoverModels(account, refreshRemote: true);
+      await client.request(account: account, modelId: models.single.upstreamModelId, body: const {});
+      expect(requests, [
+        ('https://api.poe.com/v1/models', 'Bearer $secret'),
+        ('https://api.poe.com/v1/chat/completions', 'Bearer $secret'),
+      ]);
+      requests.clear();
+    }
+  });
+
+  test('expired Poe grants stop before HTTP submission', () async {
+    final transport = _SseAdapter([]);
+    final accounts = LlmAccountConnectorService(
+      dio: Dio()..httpClientAdapter = transport,
       preferences: _MemoryPreferences(),
       credentialStore: _MemoryCredentialStore(),
     );
@@ -198,7 +241,11 @@ void main() {
       ),
       secret: 'expired',
     );
-    final transport = _SseAdapter([]);
+    await expectLater(
+      accounts.discoverModels(account, refreshRemote: true),
+      throwsA(isA<LlmAccountConnectorException>()),
+    );
+    expect(transport.requestCount, 0);
     final client = LlmConnectorHttpClient(
       accountService: accounts,
       dio: Dio()..httpClientAdapter = transport,
