@@ -513,6 +513,38 @@ void main() {
     });
   }
 
+    testWidgets('Syntx stores a session token dark=$dark', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 740));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final store = _MemoryCredentialStore();
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(), credentialStore: store,
+      );
+      await tester.pumpWidget(MaterialApp(
+        theme: dark ? ThemeData.dark() : ThemeData.light(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5)),
+          child: child!,
+        ),
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('添加账号'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField).first, 'syntx');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Syntx').first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byWidgetPredicate((w) => w is TextField && w.obscureText), 'mock');
+      await tester.tap(saveAction());
+      await tester.pumpAndSettle();
+      final saved = (await service.listAccounts()).single;
+      expect(saved.connectorType, 'syntx');
+      expect(saved.authType, 'session_token');
+      expect(store.values[saved.credentialRef], 'mock');
+    });
+
     testWidgets('ZenMux Studio preset saves a Cookie dark=$dark', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 740));
       addTearDown(() => tester.binding.setSurfaceSize(null));

@@ -448,6 +448,112 @@ void main() {
     }
   });
 
+  test('Syntx Chat and Task Flow keep authorization on API origin', () async {
+    final preferences = _MemoryPreferences();
+    final accounts = LlmAccountConnectorService(preferences: preferences, credentialStore: _MemoryCredentials());
+    const selected = 'model';
+    final saved = await accounts.saveAccount(LlmAccount(
+      id:'syntx',displayName:'Syntx',connectorType:'syntx',authType:'session_token',status:LlmAccountStatus.ready,
+      models:[LlmUpstreamModel(id:'model-model',upstreamModelId:selected,displayName:selected,capabilities:const {'chat':true,'streaming':true})],
+    ),secret:'mock');
+    final calls = <RequestOptions>[];
+    final client = LlmConnectorHttpClient(accountService:accounts,syntxTransport:()=>_FunctionalAdapter((r) async {
+      calls.add(r);
+      if(r.uri.host=='sse.syntx.ai'){
+        expect(r.headers.containsKey('Authorization'),isFalse);
+        return ResponseBody.fromString('data: {"type":"content","content":"reply"}\n\ndata: [DONE]\n\n',200,headers:const {'content-type':['text/event-stream']});
+      }
+      expect(r.uri.origin,'https://api.syntx.ai');
+      expect(r.headers['Authorization'],'Bearer mock');
+      final data = switch(r.uri.path){
+        '/api/v1/llm/models'=>[{'id':'model','ai_name':'text'}],
+        '/api/v1/chats'=>{'uuid':'chat'},
+        '/api/v1/llm/generate'=>{'stream_url':'https://sse.syntx.ai/stream/example'},
+        _=>throw StateError('unexpected path'),
+      };
+      return ResponseBody.fromString(jsonEncode(data),200,headers:const {'content-type':['application/json']});
+    }));
+    final group =
+        LlmModelGroup(id: 'custom', displayName: 'Custom', members: [
+      LlmModelGroupMember(
+          accountId: 'syntx',
+          localModelId: 'model-model',
+          upstreamModelId: selected),
+    ]);
+    await accounts.saveModelGroup(group);
+    final config =
+        buildLlmModelGroupProviderConfigs(accounts: [saved], groups: [group])
+            .single;
+    final entries = ProviderEntriesState(entries: [
+      ProviderEntry(
+          id: 'custom', type: 'llm', name: 'Custom', configs: [config])
+    ]);
+    final runtime = LlmChatRoutingRuntime(
+      accountService: accounts,
+      routingService: LlmRoutingService(
+          accountService: accounts,
+          stateStore: LlmRoutingStateStore(preferences: preferences),
+          concurrency: LlmConcurrencyReservations()),
+      connectorClient: client,
+    );
+    final adapter = ChatAdapter(routingRuntime: Future.value(runtime))
+      ..configure(entries);
+    addTearDown(adapter.dispose);
+    expect(adapter.availableModels(entries), hasLength(1));
+    final service = adapter.getOrCreateService('task-flow-syntx',
+        entriesState: entries,
+        modelReference: {
+          'configId': config.id,
+          'modelId': config.models.single.id
+        });
+    // ignore: invalid_use_of_visible_for_testing_member
+    final provider = service!.provider!;
+    for (final route in [
+      LlmRoutedChatProvider(runtime: Future.value(runtime),
+          groupId: group.id, localModelId: 'model-model', endpointType: 'openai.chat_completions'),
+      provider,
+    ]) {
+      final events = await route.chatStream(const [{'role':'user','content':'hello'}]).toList();
+      expect(events.map((e) => e.text).join(), 'reply');
+    }
+    expect(calls,hasLength(8));
+  });
+
+  test('Syntx isolates session tokens and discovers selected models', () async {
+    var denied = false;
+    final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
+      if (denied) return ResponseBody.fromString('private', 401);
+      expect(options.uri.origin, 'https://api.syntx.ai');
+      expect(options.headers['Authorization'], 'Bearer mock');
+      return ResponseBody.fromString('{"models":[{"id":"demo","ai_name":"text","label":"Demo"}]}', 200,
+          headers: {'content-type':['application/json']});
+    });
+    final accounts = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio,
+    );
+    final saved = await accounts.saveAccount(LlmAccount(
+      id: 'syntx', displayName: 'Syntx', connectorType: 'syntx',
+      authType: 'session_token', status: LlmAccountStatus.ready,
+      models: [_upstreamModel('demo')],
+    ), secret: 'mock');
+    expect(await accounts.readCredential(saved.id), isNull);
+    final models = await accounts.discoverModels(saved, refreshRemote: true);
+    expect(models.single.displayName, 'Demo');
+    expect(models.single.id, saved.models.single.id);
+    denied = true;
+    await expectLater(accounts.discoverModels(saved, refreshRemote: true),
+        throwsA(isA<LlmAccountConnectorException>()));
+    final rejected = (await accounts.getAccount(saved.id))!;
+    expect(rejected.status, LlmAccountStatus.needsAttention);
+    final next = await accounts.saveAccount(rejected, secret: 'new');
+    expect(next.credentialRef, isNot(saved.credentialRef));
+    expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.ready);
+    await expectLater(accounts.readSyntxCredential(saved), throwsA(isA<LlmAccountConnectorException>()));
+    expect(await accounts.readSyntxCredential(next), 'new');
+    await accounts.deleteAccount(next.id);
+    expect(await accounts.credentialStore.read(next.credentialRef!), isNull);
+  });
+
   test('Website Cookie rejection follows the affected credential', () async {
     var status = 503;
     final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {

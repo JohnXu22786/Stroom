@@ -118,6 +118,7 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
           'cline',
           'clinepass',
           'trae',
+          'syntx',
           'cloudflare-ai',
           'kilocode',
           'vertex-partner',
@@ -757,6 +758,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                     ? 'openai.chat_completions'
                     : protocolId,
                 nativeEvents: candidate.account.authType == 'personal' ||
+                    candidate.account.connectorType == 'syntx' ||
                     (candidate.account.authType == 'cookie' &&
                         const {conolBase, huggingChatBase, yuanbaoBase, notrackBase, innerAiBase}.contains(candidate.account.endpointConfig['baseUrl'])),
                 deepSeek: candidate.account.connectorType == 'deepseek',
