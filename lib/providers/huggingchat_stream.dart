@@ -74,6 +74,15 @@ Stream<AIStreamEvent> sendHuggingChat(
       final body = result is Map && result.containsKey('json')
           ? result['json']
           : result;
+      if (field == 'rootMessageId' && body is Map) {
+        final models = [
+          for (final key in ['model', 'modelId'])
+            if (body.containsKey(key)) body[key],
+        ];
+        if (models.isEmpty || models.any((value) => value != model)) {
+          throw StateError('Unexpected HuggingChat conversation model');
+        }
+      }
       final id = body is Map ? body[field] : null;
       if (id is String && RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(id)) return id;
     } on FormatException {

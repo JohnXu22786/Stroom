@@ -7,6 +7,34 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/providers/huggingchat_stream.dart';
 
 void main() {
+  for (final fields in [
+    {},
+    {'model': 'other'},
+    {'modelId': 'other', 'model': 'demo'},
+  ]) {
+    test(
+      'HuggingChat prevents submission for unconfirmed model $fields',
+      () async {
+        var calls = 0;
+        final client = MockClient(
+          (_) async => http.Response(
+            ++calls == 1
+                ? '{"conversationId":"thread"}'
+                : jsonEncode({
+                    'json': {'rootMessageId': 'root', ...fields},
+                  }),
+            200,
+          ),
+        );
+        await expectLater(
+          sendHuggingChat(client, model: 'demo', text: 'private').toList(),
+          throwsStateError,
+        );
+        expect(calls, 2);
+      },
+    );
+  }
+
   test('list HuggingChat public model identifiers', () async {
     final requests = <http.Request>[];
     final models = await listHuggingChatModels(
@@ -48,7 +76,7 @@ void main() {
       (_) async => http.Response(
         ++calls == 1
             ? '{"conversationId":"thread"}'
-            : '{"rootMessageId":"root"}',
+            : '{"rootMessageId":"root","model":"demo"}',
         200,
       ),
     );
@@ -75,7 +103,10 @@ void main() {
             return http.Response('{"conversationId":"thread"}', 201);
           case '/chat/api/v2/conversations/thread':
             expect(request.method, 'GET');
-            return http.Response('{"json":{"rootMessageId":"root"}}', 200);
+            return http.Response(
+              '{"json":{"rootMessageId":"root","model":"demo"}}',
+              200,
+            );
           case '/chat/conversation/thread':
             expect(request.body, contains('name="data"'));
             expect(request.body, contains('"inputs":"hello"'));
