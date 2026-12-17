@@ -48,6 +48,8 @@ class _PersonalFixture implements PersonalInferenceAdapter {
     expect(redirect.path, '/auth/callback');
     return 'private-$provider';
   }
+  bool reuseLocalId = false;
+  String? refreshedModel;
   bool entitled = true;
   bool expired = false;
   String subject = 'member';
@@ -61,8 +63,8 @@ class _PersonalFixture implements PersonalInferenceAdapter {
       expiresAt: DateTime.now().toUtc().add(Duration(hours: expired ? -1 : 1)),
       models: [
         LlmUpstreamModel(
-          id: 'local',
-          upstreamModelId: modelId,
+          id: reuseLocalId ? 'local' : refreshedModel ?? 'local',
+          upstreamModelId: refreshedModel ?? modelId,
           displayName: 'Fixture',
           capabilities: {'chat': true, 'streaming': true, 'tools': tools},
         ),
@@ -553,6 +555,20 @@ void main() {
         await accounts.credentialStore.read(account.credentialRef!),
         isNull,
       );
+      fixture.refreshedModel = 'replacement';
+      fixture.reuseLocalId = true;
+      await expectLater(accounts.discoverModels(renewed, refreshRemote: true),
+          throwsA(isA<LlmAccountConnectorException>()));
+      expect((await accounts.getAccount(id))!.models.single.upstreamModelId,
+          modelId);
+      fixture.reuseLocalId = false;
+      await accounts.discoverModels(renewed, refreshRemote: true);
+      expect((await accounts.getAccount(id))!.models.single.upstreamModelId,
+          'replacement');
+      fixture.refreshedModel = null;
+      await accounts.discoverModels(renewed, refreshRemote: true);
+      expect((await accounts.getAccount(id))!.models.single.upstreamModelId,
+          modelId);
       final disabled = LlmAccountConnectorService(
         preferences: preferences,
         credentialStore: accounts.credentialStore,
