@@ -334,9 +334,13 @@ void main() {
       expect(fixture.requests, 1);
     });
   }
-  for (final provider in ['claude', 'gemini']) {
+  for (final provider in ['claude', 'gemini', 'deepseek', 'moonshot']) {
     test('$provider deletion during credential write invalidates renewal', () async {
-      final fixture = _LateDenial(provider);
+      final fixture = switch (provider) {
+        'deepseek' => _DeepSeekFixture()..entitled = true,
+        'moonshot' => _KimiFixture()..entitled = true,
+        _ => _LateDenial(provider),
+      };
       final store = _MemoryCredentialStore();
       final accounts = LlmAccountConnectorService(
         preferences: _MemoryPreferences(), credentialStore: store,
@@ -367,6 +371,8 @@ void main() {
       expect(await accounts.getAccount(first.id), isNull);
       expect(store.values, isEmpty);
     });
+  }
+  for (final provider in ['claude', 'gemini']) {
     test('$provider late turn denial leaves renewed grant ready', () async {
       final fixture = _LateDenial(provider);
       final accounts = LlmAccountConnectorService(
