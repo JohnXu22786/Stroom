@@ -10,6 +10,10 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get llmApiKeyBillingNotice =>
+      'This key uses API quota and may incur charges. It does not sign you in to your personal chat account.';
+
+  @override
   String get llmPoeClientId => 'Poe Client ID';
 
   @override
@@ -14523,6 +14527,10 @@ class AppLocalizationsEn extends AppLocalizations {
 /// The translations for English, as used in the United States (`en_US`).
 class AppLocalizationsEnUs extends AppLocalizationsEn {
   AppLocalizationsEnUs() : super('en_US');
+
+  @override
+  String get llmApiKeyBillingNotice =>
+      'This key uses API quota and may incur charges. It does not sign you in to your personal chat account.';
 
   @override
   String get llmClaudeCliGuide =>

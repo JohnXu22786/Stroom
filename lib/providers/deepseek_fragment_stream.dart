@@ -23,6 +23,7 @@ class DeepSeekFragmentStream {
       _active = true;
       yield* _fragments(value);
     } else if (path == 'response/status') {
+      _active = true;
       if (value == 'FINISHED') {
         _finished = true;
       } else if (value == 'FAILED' || value == 'ERROR') {

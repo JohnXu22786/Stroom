@@ -1,4 +1,5 @@
 {
+  "llmApiKeyBillingNotice": "このキーは API の利用枠を使用し、料金が発生する場合があります。個人のチャットアカウントにはログインできません。",
   "@@locale": "ja_JP",
   "galleryPermissionTitle": "写真ライブラリへのアクセスが必要です",
   "galleryPermissionMessage": "システム設定で Stroom が写真やビデオにアクセスできるようにします。",

@@ -10,6 +10,10 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get llmApiKeyBillingNotice =>
+      'يستخدم هذا المفتاح حصة واجهة API وقد تترتب عليه رسوم. لا يتيح تسجيل الدخول إلى حساب الدردشة الشخصي.';
+
+  @override
   String get llmPoeClientId => 'Poe Client ID';
 
   @override
@@ -14643,6 +14647,10 @@ class AppLocalizationsAr extends AppLocalizations {
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
 class AppLocalizationsArSa extends AppLocalizationsAr {
   AppLocalizationsArSa() : super('ar_SA');
+
+  @override
+  String get llmApiKeyBillingNotice =>
+      'يستخدم هذا المفتاح حصة واجهة API وقد تترتب عليه رسوم. لا يتيح تسجيل الدخول إلى حساب الدردشة الشخصي.';
 
   @override
   String get galleryPermissionTitle => 'يلزم السماح بالوصول إلى مكتبة الصور';

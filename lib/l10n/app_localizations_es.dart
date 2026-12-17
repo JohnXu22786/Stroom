@@ -10,6 +10,10 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get llmApiKeyBillingNotice =>
+      'Esta clave usa la cuota de la API y puede generar cargos. No inicia sesión en tu cuenta personal de chat.';
+
+  @override
   String get llmPoeClientId => 'Poe Client ID';
 
   @override
@@ -14755,6 +14759,10 @@ class AppLocalizationsEs extends AppLocalizations {
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
 class AppLocalizationsEsEs extends AppLocalizationsEs {
   AppLocalizationsEsEs() : super('es_ES');
+
+  @override
+  String get llmApiKeyBillingNotice =>
+      'Esta clave usa la cuota de la API y puede generar cargos. No inicia sesión en tu cuenta personal de chat.';
 
   @override
   String get galleryPermissionTitle =>

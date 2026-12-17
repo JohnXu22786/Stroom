@@ -1,4 +1,5 @@
 {
+  "llmApiKeyBillingNotice": "This key uses API quota and may incur charges. It does not sign you in to your personal chat account.",
   "llmClaudeCliGuide": "Install native Claude Code in ~/.local/bin. Sign in through your default browser, then save. Text only, shared with your local Claude account.",
   "llmAgyGuide": "Install agy in ~/.local/bin. Sign in through your default browser, then save. Text only, shared across Antigravity entries.",
   "llmCodeAssistGuide": "Code Assist requires interactive Google sign-in in a desktop terminal. Text only.",

@@ -1,4 +1,5 @@
 {
+  "llmApiKeyBillingNotice": "Dieser Schlüssel nutzt das API-Kontingent und kann Kosten verursachen. Er meldet dich nicht bei deinem persönlichen Chatkonto an.",
   "@@locale": "de_DE",
   "galleryPermissionTitle": "Zugriff auf die Fotomediathek erforderlich",
   "galleryPermissionMessage": "Erlaube Stroom in den Systemeinstellungen den Zugriff auf Fotos und Videos.",

@@ -1,4 +1,5 @@
 {
+  "llmApiKeyBillingNotice": "이 키는 API 할당량을 사용하며 요금이 발생할 수 있습니다. 개인 채팅 계정에 로그인할 수는 없습니다.",
   "@@locale": "ko_KR",
   "galleryPermissionTitle": "사진 라이브러리 접근 권한 필요",
   "galleryPermissionMessage": "시스템 설정에서 Stroom이 사진과 동영상에 접근하도록 허용해 주세요.",

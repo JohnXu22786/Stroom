@@ -66,6 +66,11 @@ void main() {
     expect(events.map((e) => e.text), ['a', 'b', 'c', 'd', 'e']);
     expect(events.map((e) => e.isReasoning), [true, true, false, false, false]);
   });
+  test('DeepSeek detects interruption before the first fragment', () {
+    final stream = DeepSeekFragmentStream();
+    expect(stream.read({'p': 'response/status', 'v': 'WIP'}), isEmpty);
+    expect(stream.close, throwsStateError);
+  });
   test('DeepSeek fails truncated streams but leaves ordinary chat alone', () {
     final stream = DeepSeekFragmentStream();
     expect(stream.read({'choices': []}), isEmpty);

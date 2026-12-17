@@ -1,4 +1,5 @@
 {
+  "llmApiKeyBillingNotice": "此密钥使用 API 额度，可能产生费用。它无法用于登录个人聊天账号。",
   "llmClaudeCliGuide": "请将原生 Claude Code 安装到 ~/.local/bin。通过默认浏览器登录后保存。仅支持文本，共用本机 Claude 账号。",
   "llmAgyGuide": "请将 agy 安装到 ~/.local/bin。通过默认浏览器登录后保存。仅支持文本，所有 Antigravity 条目共用此登录。",
   "llmCodeAssistGuide": "Code Assist 需要在桌面终端中通过 Google 登录。仅支持文本。",
