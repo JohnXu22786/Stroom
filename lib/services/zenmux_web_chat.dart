@@ -1,13 +1,13 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
-import 'package:uuid/uuid.dart';
 
 import '../models/ai_stream_event.dart';
 import '../providers/anthropic_chat_provider.dart';
 import 'llm_connector_http_client.dart';
 import 'llm_connector_service.dart';
 import 'sse_data_line.dart';
+import 'zenmux_studio_request.dart';
 
 /// Text-only website subscription transport. Account eligibility must be
 /// supplied by the caller, never inferred from a developer API model list.
@@ -26,20 +26,12 @@ Stream<AIStreamEvent> sendZenMuxWeb({
       prompt.trim().isEmpty) {
     throw const LlmAccountConnectorException();
   }
-  final token = cookie
-      .split(';')
-      .map((s) => s.trim())
-      .where((s) => s.startsWith('ctoken='))
-      .firstOrNull;
-  if (token == null) throw const LlmAccountConnectorException();
-  final uri = Uri.https('zenmux.ai', '/api/anthropic/v1/messages', {
-    'ctoken': token.substring(7),
-  });
+  final studio = zenMuxStudioRequest(cookie);
   final request = CancelToken();
   cancelToken.whenCancel.then((_) => request.cancel());
   try {
     final response = await client.postUri<ResponseBody>(
-      uri,
+      studio.uri,
       data: {
         'model': model,
         'stream': true,
@@ -57,14 +49,7 @@ Stream<AIStreamEvent> sendZenMuxWeb({
       options: Options(
         followRedirects: false,
         responseType: ResponseType.stream,
-        headers: {
-          'Cookie': cookie,
-          'Accept': 'text/event-stream',
-          'anthropic-version': '2023-06-01',
-          'chat-request-id': const Uuid().v4().replaceAll('-', ''),
-          'x-zenmux-apikey-source': 'subscription',
-          'x-zenmux-accept-processing': 'true, true',
-        },
+        headers: {'Cookie': cookie, ...studio.headers},
       ),
     );
     final stream = response.data?.stream;
