@@ -33,6 +33,8 @@ import 'cursor_http2_transport.dart';
 import 'trae_solo_connector.dart';
 import 'zed_hosted_connector.dart';
 import 'conol_chat.dart';
+import 'huggingchat_client.dart';
+import '../providers/huggingchat_stream.dart';
 import 'llm_connector_cancellation.dart';
 import 'zenmux_studio_request.dart' show zenMuxStudioBase;
 import 'amazon_q_connector.dart';
@@ -2193,20 +2195,24 @@ class LlmAccountConnectorService {
     }
     if (account.authType == 'cookie') {
       _CookieAuth.origin(account);
-      if (account.endpointConfig['baseUrl'] == conolBase) {
+      final base = account.endpointConfig['baseUrl'];
+      if (base == conolBase || base == huggingChatBase) {
         if (!refreshRemote && account.models.isNotEmpty) return account.models;
         try {
-          final catalog = await discoverConolModels(_dio, CancelToken(),
-              headers: () async => {'Cookie': await readCookieCredential(account)});
+          Future<Map<String, String>> headers() async => {'Cookie': await readCookieCredential(account)};
+          final catalog = base == huggingChatBase
+              ? await listHuggingChatModels(HuggingChatClient(_dio, CancelToken(), headers))
+              : (await discoverConolModels(_dio, CancelToken(), headers: headers))
+                  .map((id, _) => MapEntry(id, id));
           final current = await getAccount(account.id);
           if (current == null || current.authType != 'cookie' ||
-              current.endpointConfig['baseUrl'] != conolBase ||
+              current.endpointConfig['baseUrl'] != base ||
               current.credentialRef != account.credentialRef) {
             throw const LlmAccountConnectorException();
           }
           return [for (final id in catalog.keys) LlmUpstreamModel(
             id: account.models.where((m) => m.upstreamModelId == id).firstOrNull?.id ?? 'model-$id',
-            upstreamModelId: id, displayName: id,
+            upstreamModelId: id, displayName: catalog[id]!,
             capabilities: const {'chat': true, 'streaming': true},
           )];
         } catch (_) {

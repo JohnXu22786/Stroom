@@ -7,6 +7,8 @@ import 'package:dio/dio.dart';
 import '../models/llm_account.dart';
 import '../models/ai_stream_event.dart';
 import 'conol_chat.dart';
+import 'huggingchat_client.dart';
+import '../providers/huggingchat_stream.dart';
 import 'aws_bedrock_converse.dart';
 import 'aws_bedrock_event_stream.dart';
 import 'aws_credential_chain.dart';
@@ -217,7 +219,8 @@ class LlmConnectorHttpClient {
             storedAccount.endpointConfig['baseUrl'] != account.endpointConfig['baseUrl'])) {
       throw const LlmConnectorAuthenticationRequired();
     }
-    if (storedAccount.authType == 'cookie' && storedAccount.endpointConfig['baseUrl'] == conolBase) {
+    final cookieBase = storedAccount.endpointConfig['baseUrl'];
+    if (storedAccount.authType == 'cookie' && (cookieBase == conolBase || cookieBase == huggingChatBase)) {
       final saved = storedAccount;
       if (!stream || body is! Map || body['model'] != modelId ||
           !saved.models.any((m) => m.upstreamModelId == modelId)) {
@@ -229,7 +232,7 @@ class LlmConnectorHttpClient {
       Future<Map<String, String>> headers() async {
         final active = await accountService.getAccount(saved.id);
         if (active == null || active.authType != 'cookie' ||
-            active.endpointConfig['baseUrl'] != conolBase ||
+            active.endpointConfig['baseUrl'] != cookieBase ||
             active.credentialRef != saved.credentialRef ||
             active.status == LlmAccountStatus.paused ||
             active.status == LlmAccountStatus.needsAttention ||
@@ -242,11 +245,15 @@ class LlmConnectorHttpClient {
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();
         await onRequestSent?.call();
         try {
-          await for (final event in sendConol(
+          final replies = cookieBase == huggingChatBase
+              ? sendHuggingChat(HuggingChatClient(_dio, token, headers),
+                  model: modelId, text: prompt, cancelled: () => token.isCancelled)
+              : sendConol(
             authorizedClient: _dio, headers: headers, prompt: prompt,
             model: modelId, effort: effort == 'none' ? null : effort as String?,
             cancelToken: token,
-          )) {
+          );
+          await for (final event in replies) {
             yield event;
           }
         } on LlmConnectorAuthenticationRequired {
@@ -256,6 +263,7 @@ class LlmConnectorHttpClient {
           if (error.response?.statusCode == 401) throw const LlmConnectorAuthenticationRequired();
           throw const LlmConnectorHttpException();
         } catch (_) {
+          if (token.isCancelled) throw const LlmConnectorRequestCancelled();
           throw const LlmConnectorHttpException();
         }
       }

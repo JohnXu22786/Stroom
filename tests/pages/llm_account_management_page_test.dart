@@ -462,7 +462,9 @@ void main() {
   }
 
   for (final dark in [false, true]) {
-    testWidgets('Conol preset saves a Cookie dark=$dark', (tester) async {
+  for (final site in ['Conol', 'HuggingChat']) {
+    final hugging = site == 'HuggingChat';
+    testWidgets('$site preset saves a Cookie dark=$dark', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 740));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final store = _MemoryCredentialStore();
@@ -480,18 +482,19 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).first, 'conol');
+      await tester.enterText(find.byType(TextField).first, site.toLowerCase());
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('llm_conol_cookie')));
+      await tester.tap(find.byKey(ValueKey('llm_${site.toLowerCase()}_cookie')));
       await tester.pumpAndSettle();
       await tester.enterText(cookieField, 'sid=mock');
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
       final saved = (await service.listAccounts()).single;
-      expect(saved.endpointConfig['baseUrl'], 'https://conol.ai/api');
+      expect(saved.endpointConfig['baseUrl'], hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api');
       expect(saved.authType, 'cookie');
       expect(store.values[saved.credentialRef], 'sid=mock');
     });
+  }
 
     testWidgets('ZenMux Studio preset saves a Cookie dark=$dark', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 740));

@@ -20,6 +20,7 @@ import '../l10n/app_localizations.dart';
 import '../ai_gateway/ai_gateway.dart';
 import '../services/llm_connector_service.dart';
 import '../services/conol_chat.dart';
+import '../services/huggingchat_client.dart';
 import '../services/zenmux_studio_request.dart';
 import '../services/llm_connector_model_catalog.dart';
 import '../services/cloudflare_workers_ai_connector.dart';
@@ -1280,8 +1281,8 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         refreshRemote: true,
       );
       final subscription = subscriptionGateways.contains(account.endpointConfig['providerPresetId']);
-      final conol = account.authType == 'cookie' &&
-          account.endpointConfig['baseUrl'] == conolBase;
+      final websiteCatalog = account.authType == 'cookie' &&
+          const {conolBase, huggingChatBase}.contains(account.endpointConfig['baseUrl']);
       final byUpstreamId = {
         for (final model in account.models) model.upstreamModelId: model,
       };
@@ -1295,7 +1296,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
             final capabilities = Map<String, dynamic>.from(item.capabilities);
             if (old != null) {
               for (final entry in old.capabilities.entries) {
-                if (conol && (entry.key == 'chat' || entry.key == 'streaming')) {
+                if (websiteCatalog && (entry.key == 'chat' || entry.key == 'streaming')) {
                   continue;
                 }
                 if (entry.key != 'supportedApiProtocols' &&
@@ -1329,7 +1330,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
             );
           }(),
         for (final old in account.models)
-          if (!subscription && !conol && !discoveredIds.contains(old.upstreamModelId)) old,
+          if (!subscription && !websiteCatalog && !discoveredIds.contains(old.upstreamModelId)) old,
       ];
       // Personal discovery already committed the verified catalog atomically.
       if (account.authType != 'personal') {
@@ -6258,14 +6259,15 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 : () => setState(() => _step = _AccountStep.configure),
             onChanged: (value) {
               FocusScope.of(context).unfocus();
-              if (value == 'conol-web|cookie') {
+              if (value == 'conol-web|cookie' || value == 'huggingchat|cookie') {
+                final hugging = value == 'huggingchat|cookie';
                 _handleConnectorSelection('custom-openai-endpoint|cookie');
                 setState(() {
                   _credential.clear();
                   _models.clear();
-                  _endpoint.text = conolBase;
+                  _endpoint.text = hugging ? huggingChatBase : conolBase;
                   _apiProtocol = 'openai.chat_completions';
-                  _suggestName('Conol');
+                  _suggestName(hugging ? 'HuggingChat' : 'Conol');
                   _step = _AccountStep.configure;
                 });
                 return;
@@ -10439,6 +10441,15 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
     }
 
     final select = widget.onChanged;
+    if (!kIsWeb && 'huggingchat hugging face cookie'.contains(query)) {
+      add('HuggingChat', 'huggingchat', ListTile(
+        key: const ValueKey('llm_huggingchat_cookie'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('HuggingChat', maxLines: 1),
+        subtitle: const Text('Cookie'),
+        onTap: () => select('huggingchat|cookie'),
+      ));
+    }
     if (!kIsWeb && 'conol conol-web cookie'.contains(query)) {
       add('Conol', 'conol-web', ListTile(
         key: const ValueKey('llm_conol_cookie'),
