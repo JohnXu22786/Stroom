@@ -5,12 +5,18 @@ import '../models/ai_stream_event.dart';
 /// Conol can revise the entire preview. Emit only the authoritative answer
 /// when the done event arrives, even if the HTTP connection stays open.
 Stream<AIStreamEvent> decodeConol(Stream<List<int>> bytes) async* {
+  var remaining = 16 * 1024 * 1024;
+  final bounded = bytes.map((chunk) {
+    remaining -= chunk.length;
+    if (remaining < 0) throw StateError('Conol response too large');
+    return chunk;
+  });
   final deltas = StringBuffer();
   String? answer;
   String? preview;
   try {
     await for (final raw
-        in utf8.decoder.bind(bytes).transform(const LineSplitter())) {
+        in utf8.decoder.bind(bounded).transform(const LineSplitter())) {
       var line = raw.trim();
       if (line.isEmpty || line.startsWith(':') || line.startsWith('event:')) {
         continue;
