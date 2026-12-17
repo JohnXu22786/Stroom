@@ -10602,11 +10602,11 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
           : groups[_selectedVendor]!;
       final prioritizeGateways = _isWebOrPhone(context);
       options.sort((a, b) {
-        if ((a.id == query) != (b.id == query)) {
-          return a.id == query ? -1 : 1;
-        }
         if (prioritizeGateways && isGatewayPreset(a.id) != isGatewayPreset(b.id)) {
           return isGatewayPreset(a.id) ? -1 : 1;
+        }
+        if ((a.id == query) != (b.id == query)) {
+          return a.id == query ? -1 : 1;
         }
         final order = _comparePickerText(a.name, b.name);
         return order != 0 ? order : a.id.compareTo(b.id);
