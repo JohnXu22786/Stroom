@@ -58,8 +58,8 @@ Future<String> sendChatPlayground({
     );
     if (bot['modelName'] != model ||
         bot['group'] != 'chat' ||
-        bot['active'] != true ||
-        bot['premiumOnly'] != false ||
+        (bot.containsKey('active') && bot['active'] != true) ||
+        (bot.containsKey('premiumOnly') && bot['premiumOnly'] != false) ||
         (bot.containsKey('endpoint') && bot['endpoint'] != endpoint.name)) {
       throw const FormatException();
     }
