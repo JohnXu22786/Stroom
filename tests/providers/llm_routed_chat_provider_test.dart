@@ -501,6 +501,25 @@ void main() {
       expect(transport.requestCount, 0);
       final visible = (await runtime.accountManagement.listAccounts())
           .singleWhere((item) => item.id == id);
+      const key = LlmAccountMigrationService.accountsPreferenceKey;
+      final envelope = jsonDecode(preferences.values[key]!) as Map;
+      final record = (envelope['items'] as List).singleWhere((item) => item['id'] == id);
+      record['remainingQuota'] =
+          LlmMetricObservation.reported(
+        42,
+        unit: 'credits',
+        source: 'test.connector',
+        observedAt: DateTime.now().toUtc(),
+      ).toMap();
+      preferences.values[key] = jsonEncode(envelope);
+      final beforePause = (await accounts.getAccount(id))!;
+      final paused = await accounts.saveAccount(LlmAccount.fromMap({
+        ...beforePause.toMap(),
+        'status': 'paused',
+        'policy': LlmRoutingPolicy(concurrencyLimit: 2).toMap(),
+      }));
+      expect(paused.credentialRef, beforePause.credentialRef);
+      expect(paused.status, LlmAccountStatus.paused);
       final reconnected = await runtime.oauthAuthorization.authorize(
         visible,
         openExternalAuthorization: (uri, callback, cancel) async {
@@ -515,6 +534,15 @@ void main() {
       );
       expect(reconnected.authType, 'personal');
       expect(reconnected.id, id);
+      final afterRenewal = (await accounts.getAccount(id))!;
+      expect(afterRenewal.status, LlmAccountStatus.paused);
+      expect(afterRenewal.policy.concurrencyLimit, 2);
+      expect(afterRenewal.remainingQuota.value, 42);
+      expect(afterRenewal.credentialRef, isNot(paused.credentialRef));
+      await expectLater(
+        accounts.saveAccount(paused),
+        throwsA(isA<LlmAccountConnectorException>()),
+      );
       expect(await accounts.readCredential(id), isNull);
       final removed = await accounts.connectPersonal(
         provider: id,

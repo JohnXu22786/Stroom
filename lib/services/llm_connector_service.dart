@@ -5953,7 +5953,10 @@ class LlmAccountConnectorService {
   Future<LlmAccount> saveAccount(LlmAccount account, {
     String? secret, bool traeCallbackIssued = false,
   }) {
-    if (account.authType == 'personal') throw const LlmAccountConnectorException();
+    if (account.authType == 'personal' &&
+        (secret != null || account.credentialRef == null)) {
+      throw const LlmAccountConnectorException();
+    }
     return _saveAccount(account, secret: secret, traeCallbackIssued: traeCallbackIssued);
   }
 
@@ -6035,6 +6038,26 @@ class LlmAccountConnectorService {
         (record) => record['id'] == account.id,
       );
       final previous = index < 0 ? null : currentRecords[index];
+      if (account.authType == 'personal') {
+        if (secret == null) {
+          if (previous == null || previous['credentialRef'] != account.credentialRef ||
+              previous['authType'] != 'personal' ||
+              previous['connectorType'] != account.connectorType) {
+            throw const LlmAccountConnectorException();
+          }
+          account = LlmAccount.fromMap({
+            ...previous,
+            'status': account.status.name,
+            'policy': account.policy.toMap(),
+          });
+        } else if (previous != null) {
+          account = LlmAccount.fromMap({
+            ...account.toMap(),
+            'policy': previous['policy'],
+            if (previous['status'] == 'paused') 'status': 'paused',
+          });
+        }
+      }
       if (previous != null &&
           _isOmniRoute(account) &&
           subscriptionGateways.contains(account.endpointConfig['providerPresetId'])) {
@@ -6093,13 +6116,12 @@ class LlmAccountConnectorService {
           (account.authType == 'personal' || previous['authType'] == 'personal')) {
         if (previous['authType'] != account.authType ||
             previous['connectorType'] != account.connectorType ||
-            previousReference == null || !previousReference.startsWith(_personalPrefix) ||
-            secret == null) {
+            previousReference == null || !previousReference.startsWith(_personalPrefix)) {
           throw const LlmAccountConnectorException();
         }
         final old = jsonDecode((await credentialStore.read(previousReference))!);
         if (old['account'] != account.id || old['provider'] != account.connectorType ||
-            old['subject'] != jsonDecode(secret)['subject']) {
+            (secret != null && old['subject'] != jsonDecode(secret)['subject'])) {
           throw const LlmAccountConnectorException();
         }
       }
@@ -6139,11 +6161,13 @@ class LlmAccountConnectorService {
       }
       if (account.authType == 'personal') {
         if (otherOwners.isNotEmpty) throw const LlmAccountConnectorException();
-        if (previousReference != null) {
-          credentialToDelete = previousReference;
-          rotatedCredential = await credentialStore.read(previousReference);
+        if (secret != null) {
+          if (previousReference != null) {
+            credentialToDelete = previousReference;
+            rotatedCredential = await credentialStore.read(previousReference);
+          }
+          reference = '$_personalPrefix${const Uuid().v4()}';
         }
-        reference = '$_personalPrefix${const Uuid().v4()}';
       } else if (_isOmniRoute(account) ||
           reference.startsWith(_gatewayPrefix) ||
           account.authType == 'cookie' || previous?['authType'] == 'cookie') {
@@ -6215,7 +6239,8 @@ class LlmAccountConnectorService {
             previous['connectorType'] != account.connectorType ||
             previous['authType'] != account.authType ||
             endpointConfigChanged ||
-            credentialValueChanged;
+            // Personal renewal already verified the same provider and subject.
+            (credentialValueChanged && account.authType != 'personal');
         if (connectionIdentityChanged) {
           // Provider quota belongs to the old connection and must not affect
           // routing or the account UI after its connector changes.
