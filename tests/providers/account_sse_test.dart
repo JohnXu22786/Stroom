@@ -37,7 +37,68 @@ void main() {
       expect(events.single.text, 'answer');
     },
   );
+  test('MaxAI splits inline reasoning across events', () async {
+    final events = await AccountSse.maxAi
+        .decode(
+          wire([
+            for (final text in ['<th', 'ink>why</thi', 'nk>ok'])
+              jsonEncode({
+                'data_key': 'text',
+                'need_merge': true,
+                'text': text,
+              }),
+            '[DONE]',
+          ]),
+        )
+        .toList();
+    expect(events.map((e) => (e.text, e.isReasoning)), [
+      ('why', true),
+      ('ok', false),
+    ]);
+  });
+  test('Notrack rejects a mismatched final message', () async {
+    await expectLater(
+      AccountSse.notrack.decode(
+        wire([
+          '{"type":"delta","chunk":"a"}',
+          '{"type":"message","content":"b"}',
+        ]),
+      ),
+      emitsError(isA<StateError>()),
+    );
+  });
+  test('Reject malformed deltas and unfinished reasoning', () async {
+    await expectLater(
+      AccountSse.maxAi.decode(
+        wire([
+          '{"data_key":"text","need_merge":true,"text":"<think>private"}',
+          '[DONE]',
+        ]),
+      ),
+      emitsError(isA<StateError>()),
+    );
+    await expectLater(
+      AccountSse.notrack.decode(
+        wire([
+          '{"type":"delta","chunk":1}',
+          '{"type":"message","content":"partial"}',
+        ]),
+      ),
+      emitsError(isA<StateError>()),
+    );
+  });
   for (final (route, answer, stop) in [
+    (AccountSse.syntx, '{"type":"content","content":"中文"}', '[DONE]'),
+    (
+      AccountSse.maxAi,
+      '{"data_key":"text","need_merge":true,"text":"中文"}',
+      '[DONE]',
+    ),
+    (
+      AccountSse.notrack,
+      '{"type":"delta","chunk":"中文"}',
+      '{"type":"message","content":"中文"}',
+    ),
     (
       AccountSse.adapta,
       '{"type":"text-delta","delta":"中文"}',
