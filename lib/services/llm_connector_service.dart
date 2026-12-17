@@ -1153,6 +1153,7 @@ class PersonalAccess {
 /// Credentials are committed to secure storage before ordinary preferences are
 /// updated. Mutations share the M1 transaction lease with migration and backup.
 class LlmAccountConnectorService {
+  final Map<String, Object> _pendingPersonal = {};
   final Map<String, PersonalInferenceAdapter> _personalAdapters;
 
   Future<LlmAccount?> connectPersonal({
@@ -1168,44 +1169,55 @@ class LlmAccountConnectorService {
       throw const LlmAccountConnectorException();
     }
     if (cancelToken?.isCancelled == true) return null;
-    final String credential;
-    final PersonalAccess access;
+    final ticket = Object();
+    _pendingPersonal[accountId] = ticket;
+    bool current() => _pendingPersonal[accountId] == ticket &&
+        cancelToken?.isCancelled != true;
     try {
-      final attempt = LlmOAuthAuthorizationAttempt.personal(
-        redirectUri: redirectUri,
-        endpoint: adapter.authorizationEndpoint,
-        clientId: adapter.clientId,
-        scope: adapter.scope,
+      final String credential;
+      final PersonalAccess access;
+      try {
+        final attempt = LlmOAuthAuthorizationAttempt.personal(
+          redirectUri: redirectUri,
+          endpoint: adapter.authorizationEndpoint,
+          clientId: adapter.clientId,
+          scope: adapter.scope,
+        );
+        final callback = await open(attempt.authorizationUri)
+            .timeout(const Duration(minutes: 5));
+        if (callback == null || !current()) return null;
+        final result = attempt.consumeCallback(callback);
+        credential = await adapter.exchange(result.code, attempt.codeVerifier, redirectUri);
+        if (credential.trim().isEmpty) throw const LlmAccountConnectorException();
+        if (!current()) return null;
+        access = await adapter.inspect(credential);
+        access.validate();
+        if (!current()) return null;
+      } catch (_) {
+        throw const LlmAccountConnectorException();
+      }
+      return await _saveAccount(
+        LlmAccount(
+          id: accountId,
+          connectorType: provider,
+          authType: 'personal',
+          displayName: displayName,
+          status: LlmAccountStatus.ready,
+          models: access.models,
+        ),
+        grantCurrent: current,
+        secret: jsonEncode({
+          'provider': provider,
+          'account': accountId,
+          'subject': access.subject,
+          'credential': credential,
+        }),
       );
-      final callback = await open(attempt.authorizationUri)
-          .timeout(const Duration(minutes: 5));
-      if (callback == null || cancelToken?.isCancelled == true) return null;
-      final result = attempt.consumeCallback(callback);
-      credential = await adapter.exchange(result.code, attempt.codeVerifier, redirectUri);
-      if (credential.trim().isEmpty) throw const LlmAccountConnectorException();
-      if (cancelToken?.isCancelled == true) return null;
-      access = await adapter.inspect(credential);
-      access.validate();
-      if (cancelToken?.isCancelled == true) return null;
-    } catch (_) {
-      throw const LlmAccountConnectorException();
+    } finally {
+      if (_pendingPersonal[accountId] == ticket) {
+        _pendingPersonal.remove(accountId);
+      }
     }
-    return _saveAccount(
-      LlmAccount(
-        id: accountId,
-        connectorType: provider,
-        authType: 'personal',
-        displayName: displayName,
-        status: LlmAccountStatus.ready,
-        models: access.models,
-      ),
-      secret: jsonEncode({
-        'provider': provider,
-        'account': accountId,
-        'subject': access.subject,
-        'credential': credential,
-      }),
-    );
   }
 
   Future<
@@ -5928,6 +5940,7 @@ class LlmAccountConnectorService {
 
   Future<LlmAccount> _saveAccount(
     LlmAccount account, {
+    bool Function()? grantCurrent,
     String? secret,
     bool traeCallbackIssued = false,
   }) async {
@@ -5946,6 +5959,9 @@ class LlmAccountConnectorService {
     var modelGroupsChanged = false;
     List<Map<String, dynamic>>? updatedModelGroups;
     try {
+      if (grantCurrent != null && !grantCurrent()) {
+        throw const LlmAccountConnectorException();
+      }
       account = _canonicalAccount(account);
       if (secret != null && account.connectorType == 'trae') {
         final credential = TraeSoloCredential.fromPastedValue(secret);
@@ -6391,6 +6407,7 @@ class LlmAccountConnectorService {
   /// Stable model-group IDs are retained even when the removed account was the
   /// last member so callers can decide how to repair the group.
   Future<void> deleteAccount(String accountId) async {
+    _pendingPersonal.remove(accountId);
     ZedHostedApiClient.clearAccountTokenCache(accountId);
     final lease =
         await LlmAccountMigrationService.acquireCredentialTransaction();
