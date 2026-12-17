@@ -1,0 +1,56 @@
+import 'dart:convert';
+
+import '../models/ai_stream_event.dart';
+
+/// Only the terminal record for this turn can supersede preliminary patches.
+Stream<AIStreamEvent> decodeNotionWeb(
+  Stream<List<int>> bytes, {
+  required String assistantId,
+}) async* {
+  if (assistantId.trim().isEmpty) throw ArgumentError('Missing assistant ID');
+  var budget = 16 * 1024 * 1024;
+  final bounded = bytes.map((chunk) {
+    budget -= chunk.length;
+    if (budget < 0) throw StateError('Oversized Notion response');
+    return chunk;
+  });
+  try {
+    await for (final line
+        in bounded.transform(utf8.decoder).transform(const LineSplitter())) {
+      if (line.trim().isEmpty) continue;
+      final frame = jsonDecode(line);
+      if (frame is! Map || frame['error'] != null || frame['type'] == 'error') {
+        throw StateError('Notion generation failed');
+      }
+      if (frame['type'] != 'record-map' && frame['recordMap'] == null) continue;
+      final record = frame['recordMap'] ?? frame;
+      final messages = record is Map ? record['thread_message'] : null;
+      final message = messages is Map ? messages[assistantId] : null;
+      if (message == null) continue;
+      final wrapper = message is Map ? message['value'] : null;
+      final inner = wrapper is Map ? wrapper['value'] : null;
+      final step = inner is Map ? inner['step'] : null;
+      if (step is! Map) break;
+      final value = step['value'];
+      final answer = StringBuffer();
+      if (step['type'] == 'markdown-chat' && value is String) {
+        answer.write(value);
+      } else if (step['type'] == 'agent-inference' && value is List) {
+        for (final part in value) {
+          if (part is! Map || part['type'] != 'text') continue;
+          if (part['content'] is! String) {
+            throw StateError('Invalid Notion text');
+          }
+          answer.write(part['content']);
+        }
+      }
+      final text = answer.toString();
+      if (text.trim().isEmpty) break;
+      yield AIStreamEvent(text);
+      return;
+    }
+  } on FormatException {
+    throw StateError('Malformed Notion response');
+  }
+  throw StateError('Incomplete Notion response');
+}

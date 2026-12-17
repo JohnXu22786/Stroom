@@ -1,0 +1,63 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:stroom/providers/notion_web_stream.dart';
+
+void main() {
+  Map message(String type, Object value) => {
+    'value': {
+      'value': {
+        'step': {'type': type, 'value': value},
+      },
+    },
+  };
+  String record(Map messages) => jsonEncode({
+    'recordMap': {'thread_message': messages},
+  });
+  final old = message('markdown-chat', 'old answer');
+  Stream<List<int>> wire(String raw) =>
+      Stream.fromIterable(utf8.encode(raw).map((b) => [b]));
+  test('Notion filters patches, other messages and tools', () async {
+    final current = message('agent-inference', [
+      {'type': 'text', 'content': '你'},
+      {'type': 'tool', 'content': 'secret'},
+      {'type': 'text', 'content': '好'},
+    ]);
+    final result = await decodeNotionWeb(
+      wire(
+        [
+          '{"type":"patch"}',
+          record({'old': old, 'new': current}),
+        ].join('\n'),
+      ),
+      assistantId: 'new',
+    ).single;
+    expect(result.text, '你好');
+  });
+  test('Notion reads markdown after unrelated records', () async {
+    final result = await decodeNotionWeb(
+      wire(
+        [
+          record({'old': old}),
+          record({'new': message('markdown-chat', 'done')}),
+        ].join('\n'),
+      ),
+      assistantId: 'new',
+    ).single;
+    expect(result.text, 'done');
+  });
+  for (final e in {
+    'other': record({'old': old}),
+    'patch': '{"type":"patch"}',
+    'error': '{"error":"secret"}',
+    'malformed': '{bad',
+    'tool': record({'new': message('tool', 'secret')}),
+  }.entries) {
+    test('Notion rejects ${e.key}', () async {
+      await expectLater(
+        decodeNotionWeb(wire(e.value), assistantId: 'new'),
+        emitsError(isA<StateError>()),
+      );
+    });
+  }
+}
