@@ -99,15 +99,15 @@ void main() {
   }
 
   test('catalog selection and final answer preserve bigint cursors', () async {
-    final api = client([catalog, start, events, answer]);
+    final api = client([catalog, catalog, start, events, answer]);
     final choice = (await api.models()).single;
     expect(choice.label, 'Alpha');
     expect(choice.reference, 'alpha');
     expect(await api.complete(choice, 'hello'), 'yes');
-    expect(calls[1]['variables']['llmConfigId'], 'config-a');
-    expect(calls[1]['variables']['projectId'], 'project-a');
-    expect(calls[2]['variables']['after_event_id'], '9007199254740993');
-    expect(calls[3]['variables']['after_event_id'], '9007199254740994');
+    expect(calls[2]['variables']['llmConfigId'], 'config-a');
+    expect(calls[2]['variables']['projectId'], 'project-a');
+    expect(calls[3]['variables']['after_event_id'], '9007199254740993');
+    expect(calls[4]['variables']['after_event_id'], '9007199254740994');
     expect(
       calls.where((c) => c['operationName'] == 'StartThreadWithModel'),
       hasLength(1),
@@ -128,10 +128,10 @@ void main() {
   test(
     'cancellation stops polling and expired selections are isolated',
     () async {
-      final api = client([catalog, start]);
+      final api = client([catalog, catalog, start]);
       final choice = (await api.models()).single;
       await expectLater(
-        api.complete(choice, 'hello', cancelled: () => calls.length >= 2),
+        api.complete(choice, 'hello', cancelled: () => calls.length >= 3),
         throwsStateError,
       );
       final other = client([catalog]);
@@ -140,8 +140,61 @@ void main() {
       expect(calls, hasLength(1));
     },
   );
+  for (final change in [
+    {'id': 'new'},
+    {'model_reference': 'other'},
+    <String, String>{},
+  ]) {
+    test('no thread after model change or cancellation $change', () async {
+      final api = client([
+        catalog,
+        {
+          'llm_config': [
+            {...model, ...change},
+          ],
+        },
+      ]);
+      final choice = (await api.models()).single;
+      await expectLater(
+        api.complete(
+          choice,
+          'hello',
+          cancelled: () => change.isEmpty && calls.length == 2,
+        ),
+        throwsStateError,
+      );
+      expect(calls.map((c) => c['operationName']), [
+        'FetchLlmConfigs',
+        'FetchLlmConfigs',
+      ]);
+    });
+  }
+  test(
+    'parallel preflight checks preserve the same project selection',
+    () async {
+      final done = {
+        'start_thread': {'thread_id': 'one', ...answer},
+      };
+      final api = client([catalog, catalog, catalog, done, done]);
+      final choice = (await api.models()).single;
+      expect(
+        await Future.wait([
+          api.complete(choice, 'first'),
+          api.complete(choice, 'second'),
+        ]),
+        ['yes', 'yes'],
+      );
+      expect(
+        calls
+            .where((c) => c['operationName'] == 'StartThreadWithModel')
+            .map((c) => c['variables']['message']),
+        unorderedEquals(['first', 'second']),
+      );
+    },
+  );
   test('missing final event times out without repeating submission', () async {
     final api = client([
+      catalog,
       catalog,
       start,
       events,
@@ -149,6 +202,6 @@ void main() {
     ]);
     final choice = (await api.models()).single;
     await expectLater(api.complete(choice, 'hello'), throwsStateError);
-    expect(calls, hasLength(4));
+    expect(calls, hasLength(5));
   });
 }
