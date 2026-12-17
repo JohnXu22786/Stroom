@@ -21,7 +21,28 @@ void main() {
       throwsStateError,
     );
   });
+  test(
+    'Adapta skips quick previews and ignores intermediate text-end',
+    () async {
+      final events = await AccountSse.adapta
+          .decode(
+            wire([
+              '{"type":"text-delta","id":"quick-response","delta":"preview"}',
+              '{"type":"text-end"}',
+              '{"type":"text-delta","delta":"answer"}',
+              '{"type":"end"}',
+            ]),
+          )
+          .toList();
+      expect(events.single.text, 'answer');
+    },
+  );
   for (final (route, answer, stop) in [
+    (
+      AccountSse.adapta,
+      '{"type":"text-delta","delta":"中文"}',
+      '{"type":"done"}',
+    ),
     (
       AccountSse.innerAi,
       '{"type":"text","item":"中文"}',
