@@ -56,12 +56,12 @@ class _PersonalFixture implements PersonalInferenceAdapter {
       subject: subject,
       personalInference: entitled,
       expiresAt: DateTime.now().toUtc().add(Duration(hours: expired ? -1 : 1)),
-      models: const [
+      models: [
         LlmUpstreamModel(
           id: 'local',
           upstreamModelId: 'fixture-model',
           displayName: 'Fixture',
-          capabilities: {'chat': true, 'streaming': true},
+          capabilities: {'chat': true, 'streaming': true, 'tools': provider != 'deepseek'},
         ),
       ],
     );
@@ -79,8 +79,8 @@ class _PersonalFixture implements PersonalInferenceAdapter {
     expect(model, 'fixture-model');
     expect(stream, isTrue);
     final data = switch (provider) {
-      'claude' => 'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"reply"}}\n\ndata: {"type":"message_stop"}\n\n',
-      'gemini' => 'data: {"candidates":[{"content":{"parts":[{"text":"reply"}]},"finishReason":"STOP"}]}\n\n',
+      'claude' => 'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"reply"}}\n\ndata: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"t","name":"lookup","input":{"q":"demo"}}}\n\ndata: {"type":"content_block_stop","index":1}\n\ndata: {"type":"message_delta","delta":{"stop_reason":"tool_use"}}\n\ndata: {"type":"message_stop"}\n\n',
+      'gemini' => 'data: {"candidates":[{"content":{"parts":[{"text":"reply"},{"functionCall":{"name":"lookup","args":{"q":"demo"}}}]},"finishReason":"STOP"}]}\n\n',
       _ => 'data: {"p":"response/fragments","v":{"type":"ANSWER","content":"reply"}}\n\ndata: {"p":"response/status","v":"FINISHED"}\n\n',
     };
     if (provider == 'deepseek') {
@@ -104,8 +104,27 @@ class _PersonalFixture implements PersonalInferenceAdapter {
       requests++;
       return response;
     }
+    final transport = _SseAdapter([data], captureBody: true);
+    final client = Dio()..httpClientAdapter = transport;
+    final response = await client.post<ResponseBody>(
+      'https://$provider.invalid/fixture-model',
+      data: body,
+      cancelToken: cancelToken,
+      options: Options(responseType: ResponseType.stream),
+    );
+    final payload = jsonDecode(transport.lastBody!);
+    final tool = payload['tools'].single;
+    if (provider == 'claude') {
+      expect(payload['model'], model);
+      expect(tool['name'], 'lookup');
+      expect(tool['input_schema']['type'], 'object');
+    } else {
+      final declaration = tool['functionDeclarations'].single;
+      expect(declaration['name'], 'lookup');
+      expect(declaration['parameters']['type'], 'object');
+    }
     requests++;
-    return Stream<List<int>>.value(utf8.encode(data));
+    return response.data!.stream.cast<List<int>>();
   }
 }
 
@@ -310,8 +329,20 @@ void main() {
         {'role': 'user', 'content': 'hello'},
       ];
       for (final provider in providers) {
-        final events = await provider.chatStream(messages).toList();
+        final events = await provider.chatStream(messages, tools: id == 'deepseek' ? null : const [
+          {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
+        ]).toList();
         expect(events.map((e) => e.text).join(), 'reply');
+        if (id != 'deepseek') {
+          final call = events.expand((event) => event.toolCalls ?? const <Map<String,dynamic>>[]).single;
+          if (id == 'claude') {
+            expect(call['name'], 'lookup');
+            expect(call['input'], {'q': 'demo'});
+          } else {
+            expect(call['function']['name'], 'lookup');
+            expect(jsonDecode(call['function']['arguments']), {'q': 'demo'});
+          }
+        }
       }
       final paid = await accounts.saveAccount(
         LlmAccount(
