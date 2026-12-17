@@ -7,6 +7,37 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/providers/huggingchat_stream.dart';
 
 void main() {
+  for (final id in ['0123456789abcdef01234567', 'unknown']) {
+    test('HuggingChat cancellation cleanup $id', () async {
+      var created = false;
+      final removed = <String>[];
+      final client = MockClient((_) async {
+        created = true;
+        return http.Response(jsonEncode({'conversationId': id}), 201);
+      });
+      await expectLater(
+        sendHuggingChat(
+          client,
+          model: 'demo',
+          text: 'hello',
+          cancelled: () => created,
+          cleanup: (thread) async {
+            removed.add(thread);
+            throw StateError('private');
+          },
+        ).toList(),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            'HuggingChat cancelled',
+          ),
+        ),
+      );
+      expect(removed, id == 'unknown' ? [] : [id]);
+    });
+  }
+
   for (final fields in [
     {},
     {'model': 'other'},

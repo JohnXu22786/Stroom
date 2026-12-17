@@ -245,8 +245,10 @@ class LlmConnectorHttpClient {
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();
         await onRequestSent?.call();
         try {
-          final replies = cookieBase == huggingChatBase
-              ? sendHuggingChat(HuggingChatClient(_dio, token, headers),
+          final hugging = cookieBase == huggingChatBase
+              ? HuggingChatClient(_dio, token, headers) : null;
+          final replies = hugging != null
+              ? sendHuggingChat(hugging, cleanup: hugging.cleanup,
                   model: modelId, text: prompt, cancelled: () => token.isCancelled)
               : sendConol(
             authorizedClient: _dio, headers: headers, prompt: prompt,

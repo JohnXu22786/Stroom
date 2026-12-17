@@ -52,6 +52,7 @@ Stream<AIStreamEvent> sendHuggingChat(
   required String model,
   required String text,
   bool Function()? cancelled,
+  Future<void> Function(String thread)? cleanup,
 }) async* {
   if (model.trim().isEmpty || text.trim().isEmpty) {
     throw ArgumentError('Missing model or input');
@@ -97,15 +98,26 @@ Stream<AIStreamEvent> sendHuggingChat(
       ..body = jsonEncode({'model': model}),
     'conversationId',
   );
-  final root = await identifier(
-    http.Request('GET', endpoint('api/v2/conversations/$thread')),
-    'rootMessageId',
-  );
-  final message = http.MultipartRequest(
-    'POST',
-    endpoint('conversation/$thread'),
-  )..fields['data'] = jsonEncode({'inputs': text, 'id': root});
-  yield* decodeHuggingChat(await send(message));
+  try {
+    final root = await identifier(
+      http.Request('GET', endpoint('api/v2/conversations/$thread')),
+      'rootMessageId',
+    );
+    final message = http.MultipartRequest(
+      'POST',
+      endpoint('conversation/$thread'),
+    )..fields['data'] = jsonEncode({'inputs': text, 'id': root});
+    yield* decodeHuggingChat(await send(message));
+  } finally {
+    // Only the ID returned by this turn's creation request is eligible.
+    if (cleanup != null && RegExp(r'^[0-9a-fA-F]{24}$').hasMatch(thread)) {
+      try {
+        await cleanup(thread);
+      } catch (_) {
+        // Cleanup must not replace the answer or trigger a duplicate turn.
+      }
+    }
+  }
 }
 
 /// HuggingChat MessageUpdate JSONL, OmniRoute d1ba822 huggingchat.ts.
