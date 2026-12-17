@@ -31,7 +31,12 @@ import '../fixtures/vertex_service_account.dart';
 
 class _PersonalFixture implements PersonalInferenceAdapter {
   _PersonalFixture(this.provider);
-  String get modelId => provider == 'moonshot' ? 'k3' : 'fixture-model';
+  static const deepSeekModes = {'mock-expert': DeepSeekChatMode.expert};
+  String get modelId => switch (provider) {
+    'moonshot' => 'k3',
+    'deepseek' => deepSeekModes.keys.single,
+    _ => 'fixture-model',
+  };
   bool get tools => provider == 'claude' || provider == 'gemini';
   @override
   final String provider;
@@ -143,10 +148,11 @@ class _PersonalFixture implements PersonalInferenceAdapter {
         expect(options.uri.path, '/api/v0/chat/completion');
         handler.next(options);
       }));
-      return DeepSeekChatRequest.temporary(
+      return DeepSeekChatRequest.granted(
         authorizedClient: client,
         body: body,
-        mode: DeepSeekChatMode.expert,
+        model: model,
+        eligibleModes: deepSeekModes,
         cancelToken: cancelToken,
       );
     }

@@ -3,6 +3,35 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/services/deepseek_chat_request.dart';
 
 void main() {
+  for (final model in ['other-expert', 'removed']) {
+    test('No DeepSeek session for $model', () async {
+      final client = Dio();
+      var requests = 0;
+      client.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (request, handler) {
+            requests++;
+            handler.reject(DioException(requestOptions: request));
+          },
+        ),
+      );
+      final modes = {'removed': DeepSeekChatMode.expert};
+      final stream = DeepSeekChatRequest.granted(
+        authorizedClient: client,
+        model: model,
+        eligibleModes: modes,
+        body: {
+          'messages': [
+            {'role': 'user', 'content': 'hello'},
+          ],
+        },
+        cancelToken: null,
+      );
+      if (model == 'removed') modes.clear();
+      await expectLater(stream.drain<void>(), throwsStateError);
+      expect(requests, 0);
+    });
+  }
   for (final scenario in ['done', 'cancel', 'failure', 'cleanup failure']) {
     test('temporary session cleanup on $scenario', () async {
       final client = Dio();
@@ -47,14 +76,15 @@ void main() {
           },
         ),
       );
-      final stream = DeepSeekChatRequest.temporary(
+      final stream = DeepSeekChatRequest.granted(
+        model: 'standard',
+        eligibleModes: const {'standard': DeepSeekChatMode.standard},
         authorizedClient: client,
         body: {
           'messages': [
             {'role': 'user', 'content': 'hello'},
           ],
         },
-        mode: DeepSeekChatMode.standard,
         cancelToken: null,
       );
       expect(paths, isEmpty);

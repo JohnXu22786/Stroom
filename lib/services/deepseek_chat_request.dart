@@ -7,6 +7,27 @@ enum DeepSeekChatMode { standard, expert }
 /// Text-only completion for a fresh, provider-issued session. Callers supply
 /// the full conversation. Authorization remains the transport's responsibility.
 abstract final class DeepSeekChatRequest {
+  /// Resolve only IDs returned by this account's current grant. Recheck on
+  /// subscription so removal before the first request prevents session creation.
+  static Stream<List<int>> granted({
+    required Dio authorizedClient,
+    required String model,
+    required Map<String, DeepSeekChatMode> eligibleModes,
+    required Object? body,
+    required CancelToken? cancelToken,
+  }) async* {
+    final mode = eligibleModes[model];
+    if (mode == null || model.trim().isEmpty) {
+      throw StateError('DeepSeek model unavailable');
+    }
+    yield* temporary(
+      authorizedClient: authorizedClient,
+      body: body,
+      mode: mode,
+      cancelToken: cancelToken,
+    );
+  }
+
   /// Lazily owns one new session. Never deletes a caller-supplied session.
   static Stream<List<int>> temporary({
     required Dio authorizedClient,
