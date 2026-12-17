@@ -239,7 +239,7 @@ class LlmConnectorHttpClient {
       }
       final prompt = conolPrompt(body);
       final token = cancelToken ?? CancelToken();
-      Future<String> credential() async {
+      Future<LlmAccount> checkedSession() async {
         final current = await accountService.getAccount(saved.id);
         if (current == null || current.credentialRef != saved.credentialRef ||
             current.status == LlmAccountStatus.paused ||
@@ -247,7 +247,12 @@ class LlmConnectorHttpClient {
             !current.models.any((m) => m.upstreamModelId == modelId)) {
           throw const LlmConnectorHttpException();
         }
-        return accountService.readWebsiteSession(current);
+        return current;
+      }
+      Future<String> credential() async {
+        final secret = await accountService.readWebsiteSession(await checkedSession());
+        await checkedSession();
+        return secret;
       }
       Stream<AIStreamEvent> events() async* {
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();
@@ -298,7 +303,7 @@ class LlmConnectorHttpClient {
       }
       final effort = body['reasoning_effort'];
       final token = cancelToken ?? CancelToken();
-      Future<Map<String, String>> headers() async {
+      Future<LlmAccount> checkedCookie() async {
         final active = await accountService.getAccount(saved.id);
         if (active == null || active.authType != 'cookie' ||
             active.endpointConfig['baseUrl'] != cookieBase ||
@@ -308,7 +313,12 @@ class LlmConnectorHttpClient {
             !active.models.any((m) => m.upstreamModelId == modelId)) {
           throw const LlmConnectorAuthenticationRequired();
         }
-        return {'Cookie': await accountService.readCookieCredential(active)};
+        return active;
+      }
+      Future<Map<String, String>> headers() async {
+        final cookie = await accountService.readCookieCredential(await checkedCookie());
+        await checkedCookie();
+        return {'Cookie': cookie};
       }
       Stream<AIStreamEvent> events() async* {
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();
@@ -828,6 +838,17 @@ class LlmConnectorHttpClient {
             : _dio;
         final studio = storedAccount.authType == 'cookie' &&
             storedAccount.endpointConfig['baseUrl'] == zenMuxStudioBase;
+        if (studio) {
+          final latest = await accountService.getAccount(storedAccount.id);
+          if (latest == null || latest.status != LlmAccountStatus.ready ||
+              latest.credentialRef != storedAccount.credentialRef ||
+              latest.authType != 'cookie' ||
+              latest.endpointConfig['baseUrl'] != zenMuxStudioBase ||
+              latest.endpointConfig['apiProtocol'] != 'anthropic.messages' ||
+              !latest.models.any((m) => m.upstreamModelId == modelId)) {
+            throw const LlmConnectorHttpException();
+          }
+        }
         if (studio && (prepared.uri.toString() != '$zenMuxStudioBase/messages' ||
             storedAccount.endpointConfig['apiProtocol'] != 'anthropic.messages' ||
             !storedAccount.models.any((m) => m.upstreamModelId == modelId) ||

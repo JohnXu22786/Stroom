@@ -945,6 +945,13 @@ void main() {
     await expectLater(accounts.saveAccount(saved, secret: 'ctoken=failed'), throwsA(anything));
     expect(credentials.values.keys, [saved.credentialRef]);
     expect(await accounts.readCookieCredential(saved), 'session=mock; ctoken=private');
+    credentials.afterRead = () async {
+      await accounts.saveAccount(LlmAccount.fromMap({
+        ...saved.toMap(), 'status': LlmAccountStatus.paused.name,
+      }));
+    };
+    await expectLater(dispatch('model'), throwsA(isA<LlmConnectorHttpException>()));
+    expect(captured, hasLength(3));
     final renewed = await accounts.saveAccount(saved, secret: 'ctoken=rotated');
     expect(credentials.values.keys, [renewed.credentialRef]);
     expect(renewed.credentialRef, isNot(saved.credentialRef));
@@ -14944,7 +14951,15 @@ class _MemoryCredentials implements LlmCredentialStore {
   }
 
   @override
-  Future<String?> read(String reference) async => values[reference];
+  Future<String?> read(String reference) async {
+    final value = values[reference];
+    final hook = afterRead;
+    afterRead = null;
+    await hook?.call();
+    return value;
+  }
+
+  Future<void> Function()? afterRead;
 
   @override
   Future<void> write(String reference, String secret) async {
