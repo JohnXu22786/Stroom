@@ -8,6 +8,7 @@ import 'package:googleapis_auth/googleapis_auth.dart'
     show ServiceAccountCredentials;
 import 'package:uuid/uuid.dart';
 
+import '../models/ai_stream_event.dart';
 import '../models/llm_account.dart';
 import 'api_protocol_config.dart';
 import 'aws_bedrock_converse.dart';
@@ -1273,25 +1274,37 @@ class LlmAccountConnectorService {
     if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
     // Once handed off, the upstream may charge even if the reply is lost.
     await onRequestSent?.call();
-    // Renewal or deletion may have completed during the asynchronous hook.
-    final current = await getAccount(account.id);
-    if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
-    if (current == null ||
-        current.credentialRef != account.credentialRef ||
-        current.connectorType != account.connectorType ||
-        current.authType != 'personal' ||
-        current.status == LlmAccountStatus.paused ||
-        current.status == LlmAccountStatus.needsAttention) {
-      throw const LlmAccountConnectorException();
+    Future<void> checkCurrent() async {
+      final current = await getAccount(account.id);
+      if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
+      if (current == null ||
+          current.credentialRef != account.credentialRef ||
+          current.connectorType != account.connectorType ||
+          current.authType != 'personal' ||
+          current.status == LlmAccountStatus.paused ||
+          current.status == LlmAccountStatus.needsAttention) {
+        throw const LlmAccountConnectorException();
+      }
+      session.access.validate();
     }
-    session.access.validate();
-    return session.adapter.submit(
+
+    // A lazy transport may not start its request until the first listener.
+    Stream<T> guarded<T>(Stream<T> source) async* {
+      await checkCurrent();
+      yield* source;
+    }
+
+    await checkCurrent();
+    final result = await session.adapter.submit(
       session.credential,
       model,
       body,
       stream: stream,
       cancelToken: cancelToken,
     );
+    if (result is Stream<List<int>>) return guarded<List<int>>(result);
+    if (result is Stream<AIStreamEvent>) return guarded<AIStreamEvent>(result);
+    return result;
   }
   static const _maxModelDiscoveryPages = 100;
 

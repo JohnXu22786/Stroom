@@ -510,9 +510,27 @@ void main() {
         );
         expect(fixture.requests, 2);
       }
+      final pending = fixture.tools ? null : await accounts.submitPersonal(
+        account,
+        modelId,
+        {
+          'model': modelId,
+          'messages': [
+            {'role': 'user', 'content': 'hello'},
+          ],
+        },
+        stream: true,
+        cancelToken: CancelToken(),
+        onRequestSent: null,
+      );
       await checkInvalidation(account, () async {
         await connect();
       });
+      if (pending is Stream) {
+        await expectLater(pending.drain<void>(),
+            throwsA(isA<LlmAccountConnectorException>()));
+        expect(fixture.requests, 2);
+      }
       await checkInvalidation((await accounts.getAccount(id))!, () async {
         await accounts.deleteAccount(id);
       });
