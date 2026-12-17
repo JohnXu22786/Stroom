@@ -4,6 +4,10 @@ import 'dart:typed_data';
 
 import '../models/ai_stream_event.dart';
 
+class KimiUnauthenticated implements Exception {
+  const KimiUnauthenticated();
+}
+
 /// Uncompressed Connect JSON. A clean HTTP EOF cannot replace EndStream.
 Stream<AIStreamEvent> decodeKimiWeb(Stream<List<int>> bytes) async* {
   final header = Uint8List(5);
@@ -37,6 +41,12 @@ Stream<AIStreamEvent> decodeKimiWeb(Stream<List<int>> bytes) async* {
         throw StateError('Invalid Kimi message');
       }
       payload = null;
+      if (header.first == 2 &&
+          frame is Map &&
+          frame['error'] is Map &&
+          frame['error']['code'] == 'unauthenticated') {
+        throw const KimiUnauthenticated();
+      }
       if (frame is! Map || frame['error'] != null) {
         throw StateError('Kimi request failed');
       }

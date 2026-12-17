@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/services/deepseek_chat_request.dart';
 import 'package:stroom/services/deepseek_personal_adapter.dart';
 import 'package:stroom/services/personal_sse.dart';
-import 'package:stroom/services/kimi_web_chat.dart';
+import 'package:stroom/services/kimi_personal_adapter.dart';
 import 'package:stroom/models/llm_account.dart';
 import 'package:stroom/models/ai_stream_event.dart';
 import 'package:stroom/models/chat_message.dart';
@@ -30,6 +30,50 @@ import 'package:stroom/services/llm_model_group_provider.dart';
 import 'package:stroom/services/llm_provider_preset_catalog.dart';
 import 'package:stroom/services/llm_routing_service.dart';
 import '../fixtures/vertex_service_account.dart';
+
+class _KimiFixture extends _PersonalFixture with KimiPersonalAdapter {
+  _KimiFixture({this.status}) : super('moonshot');
+  final int? status;
+  @override
+  Dio openKimiClient(String credential) {
+    expect(credential, 'private-moonshot');
+    final client = Dio();
+    client.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
+      requests++;
+      expect(request.uri.host, 'www.kimi.ai');
+      if (status == 200) {
+        final payload = utf8.encode(jsonEncode({
+          'error': {'code': 'unauthenticated', 'message': credential},
+        }));
+        const headers = {'content-type': ['application/connect+json']};
+        return handler.resolve(Response<ResponseBody>(
+          requestOptions: request, statusCode: 200,
+          headers: Headers.fromMap(headers),
+          data: ResponseBody.fromBytes([2,0,0,0,payload.length,...payload], 200, headers: headers),
+        ));
+      }
+      if (status != null) {
+        return handler.reject(DioException(
+          requestOptions: request, message: credential,
+          response: Response(requestOptions: request, statusCode: status),
+        ));
+      }
+      final data = request.data as Uint8List;
+      final json = jsonDecode(utf8.decode(data.sublist(5)));
+      expect(json['message']['blocks'][0]['text']['content'], 'hello');
+      final reply = utf8.encode('{"op":"set","mask":"block.text","block":{"text":{"content":"reply"}}}');
+      const headers = {'content-type': ['application/connect+json']};
+      handler.resolve(Response(
+        requestOptions: request, statusCode: 200,
+        headers: Headers.fromMap(headers),
+        data: ResponseBody.fromBytes([
+          0,0,0,0,reply.length,...reply,2,0,0,0,2,123,125,
+        ], 200, headers: headers),
+      ));
+    }));
+    return client;
+  }
+}
 
 class _DeepSeekFixture extends _PersonalFixture with DeepSeekPersonalAdapter {
   _DeepSeekFixture() : super('deepseek');
@@ -138,30 +182,7 @@ class _PersonalFixture implements PersonalInferenceAdapter {
     expect(model, modelId);
     if (body is Map && body.containsKey('model')) expect(body['model'], model);
     expect(stream, isTrue);
-    if (provider == 'moonshot') {
-      final client = Dio();
-      client.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
-        requests++;
-        expect(request.uri.host, 'www.kimi.ai');
-        final data = request.data as Uint8List;
-        final json = jsonDecode(utf8.decode(data.sublist(5)));
-        expect(json['message']['blocks'][0]['text']['content'], 'hello');
-        final reply = utf8.encode('{"op":"set","mask":"block.text","block":{"text":{"content":"reply"}}}');
-        const headers = {'content-type': ['application/connect+json']};
-        handler.resolve(Response(
-          requestOptions: request, statusCode: 200,
-          headers: Headers.fromMap(headers),
-          data: ResponseBody.fromBytes([
-            0,0,0,0,reply.length,...reply,2,0,0,0,2,123,125,
-          ], 200, headers: headers),
-        ));
-      }));
-      return KimiWebChat.send(
-        authorizedClient: client,
-        body: body as Map<String, dynamic>,
-        cancelToken: cancelToken ?? CancelToken(),
-      );
-    }
+
     final data = switch (provider) {
       'claude' => 'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"reply"}}\n\ndata: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"t","name":"lookup","input":{"q":"demo"}}}\n\ndata: {"type":"content_block_stop","index":1}\n\ndata: {"type":"message_delta","delta":{"stop_reason":"tool_use"}}\n\ndata: {"type":"message_stop"}\n\n',
       'gemini' => 'data: {"candidates":[{"content":{"parts":[{"text":"reply"},{"functionCall":{"name":"lookup","args":{"q":"demo"}}}]},"finishReason":"STOP"}]}\n\n',
@@ -198,6 +219,24 @@ class _PersonalFixture implements PersonalInferenceAdapter {
 }
 
 void main() {
+  for (final status in [200, 401, 403, 500, null]) {
+    test('Kimi grant handles ${status ?? "cancellation"} without replay', () async {
+      final adapter = _KimiFixture(status: status);
+      final token = CancelToken();
+      final result = await adapter.submit('private-moonshot', 'k3', const {
+        'messages': [{'role': 'user', 'content': 'hello'}],
+      }, stream: true, cancelToken: token) as Stream;
+      if (status == null) token.cancel();
+      final matcher = switch (status) {
+        null => isA<LlmConnectorRequestCancelled>(),
+        200 || 401 => isA<LlmConnectorAuthenticationRequired>(),
+        _ => isA<StateError>(),
+      };
+      await expectLater(result.drain<void>(), throwsA(allOf(matcher,
+          predicate((e) => !e.toString().contains('private-moonshot')))));
+      expect(adapter.requests, status == null ? 0 : 1);
+    });
+  }
   test('DeepSeek rejects a login page without retrying', () async {
     final transport = _SseAdapter(['<html/>'], contentType: 'text/html');
     await expectLater(
@@ -322,7 +361,11 @@ void main() {
   ]) {
     test('personal grant for $id in Chat and Task Flow', () async {
       final preferences = _MemoryPreferences();
-      final fixture = id == 'deepseek' ? _DeepSeekFixture() : _PersonalFixture(id);
+      final fixture = switch (id) {
+        'deepseek' => _DeepSeekFixture(),
+        'moonshot' => _KimiFixture(),
+        _ => _PersonalFixture(id),
+      };
       final modelId = fixture.modelId;
       final accounts = LlmAccountConnectorService(
         preferences: preferences,
