@@ -19,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/app_localizations.dart';
 import '../ai_gateway/ai_gateway.dart';
 import '../services/llm_connector_service.dart';
+import '../services/conol_chat.dart';
 import '../services/zenmux_studio_request.dart';
 import '../services/llm_connector_model_catalog.dart';
 import '../services/cloudflare_workers_ai_connector.dart';
@@ -1279,6 +1280,8 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         refreshRemote: true,
       );
       final subscription = subscriptionGateways.contains(account.endpointConfig['providerPresetId']);
+      final conol = account.authType == 'cookie' &&
+          account.endpointConfig['baseUrl'] == conolBase;
       final byUpstreamId = {
         for (final model in account.models) model.upstreamModelId: model,
       };
@@ -1292,6 +1295,9 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
             final capabilities = Map<String, dynamic>.from(item.capabilities);
             if (old != null) {
               for (final entry in old.capabilities.entries) {
+                if (conol && (entry.key == 'chat' || entry.key == 'streaming')) {
+                  continue;
+                }
                 if (entry.key != 'supportedApiProtocols' &&
                     entry.key != 'contextLength') {
                   capabilities[entry.key] = entry.value;
@@ -1323,7 +1329,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
             );
           }(),
         for (final old in account.models)
-          if (!subscription && !discoveredIds.contains(old.upstreamModelId)) old,
+          if (!subscription && !conol && !discoveredIds.contains(old.upstreamModelId)) old,
       ];
       // Personal discovery already committed the verified catalog atomically.
       if (account.authType != 'personal') {
@@ -6257,7 +6263,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 setState(() {
                   _credential.clear();
                   _models.clear();
-                  _endpoint.text = 'https://conol.ai/api';
+                  _endpoint.text = conolBase;
                   _apiProtocol = 'openai.chat_completions';
                   _suggestName('Conol');
                   _step = _AccountStep.configure;
