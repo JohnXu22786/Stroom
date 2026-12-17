@@ -1,0 +1,94 @@
+import 'package:dio/dio.dart';
+
+/// Request fields observed in OmniRoute d1ba822, deepseek-web.ts.
+/// Only the grant adapter can resolve the selected model into a permitted mode.
+enum DeepSeekChatMode { standard, expert }
+
+/// Text-only completion for a fresh, provider-issued session. Callers supply
+/// the full conversation. Authorization remains the transport's responsibility.
+abstract final class DeepSeekChatRequest {
+  /// The caller owns the account-scoped client and session. Never follow a
+  /// redirect with an authorized request or replay a partial completion.
+  static Future<Stream<List<int>>> send({
+    required Dio authorizedClient,
+    required Object? body,
+    required String sessionId,
+    required DeepSeekChatMode mode,
+    required CancelToken? cancelToken,
+  }) async {
+    if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
+    final response = await authorizedClient.post<ResponseBody>(
+      'https://chat.deepseek.com/api/v0/chat/completion',
+      data: build(body: body, sessionId: sessionId, mode: mode),
+      cancelToken: cancelToken,
+      options: Options(
+        followRedirects: false,
+        responseType: ResponseType.stream,
+        headers: const {'Accept': 'text/event-stream'},
+        validateStatus: (status) => status == 200,
+      ),
+    );
+    final stream = response.data?.stream;
+    final type = response.headers.value('content-type')?.split(';').first;
+    if (stream == null || type?.trim().toLowerCase() != 'text/event-stream') {
+      await stream?.listen(null).cancel();
+      throw const FormatException('Expected a DeepSeek event stream');
+    }
+    return stream.cast<List<int>>();
+  }
+
+  static Map<String, dynamic> build({
+    required Object? body,
+    required String sessionId,
+    required DeepSeekChatMode mode,
+  }) {
+    if (body is! Map || sessionId.trim().isEmpty || body['messages'] is! List) {
+      throw const FormatException('Missing DeepSeek session or messages');
+    }
+    for (final key in ['tools', 'functions', 'ref_file_ids']) {
+      final value = body[key];
+      if (value != null && (value is! List || value.isNotEmpty)) {
+        throw const FormatException('Expected a text-only conversation');
+      }
+    }
+    final system = <String>[];
+    final turns = <String>[];
+    String? lastUser;
+    for (final message in body['messages'] as List) {
+      if (message is! Map ||
+          message['content'] is! String ||
+          message['tool_calls'] != null ||
+          message['function_call'] != null) {
+        throw const FormatException('Unsupported DeepSeek message');
+      }
+      final text = message['content'] as String;
+      switch (message['role']) {
+        case 'system' when turns.isEmpty:
+          system.add(text);
+        case 'user':
+          lastUser = text;
+          turns.add('User: $text');
+        case 'assistant' when turns.isNotEmpty:
+          lastUser = null;
+          turns.add('Assistant: $text');
+        default:
+          throw const FormatException('Unsupported DeepSeek role');
+      }
+    }
+    if (lastUser == null || lastUser.trim().isEmpty) {
+      throw const FormatException('Missing final user message');
+    }
+    return {
+      'chat_session_id': sessionId,
+      'parent_message_id': null,
+      'model_type': mode == DeepSeekChatMode.expert ? 'expert' : 'default',
+      'prompt': [
+        ...system,
+        if (turns.length == 1) lastUser else ...turns,
+      ].join('\n\n'),
+      'ref_file_ids': const <String>[],
+      'thinking_enabled': body['thinking_enabled'] == true,
+      'search_enabled': body['search_enabled'] == true,
+    };
+  }
+}

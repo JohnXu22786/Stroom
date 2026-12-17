@@ -1,8 +1,73 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stroom/services/deepseek_chat_request.dart';
 import 'package:stroom/providers/anthropic_chat_provider.dart';
 import 'package:stroom/providers/deepseek_fragment_stream.dart';
 
 void main() {
+  test(
+    'DeepSeek text requests retain history and reject unsupported input',
+    () {
+      Map<String, dynamic> build(List messages) => DeepSeekChatRequest.build(
+        body: {'messages': messages, 'thinking_enabled': true},
+        sessionId: 'fresh',
+        mode: DeepSeekChatMode.standard,
+      );
+      final request = build([
+        {'role': 'system', 'content': 'brief'},
+        {'role': 'user', 'content': 'one'},
+        {'role': 'assistant', 'content': 'two'},
+        {'role': 'user', 'content': 'three'},
+      ]);
+      expect(
+        request['prompt'],
+        'brief\n\nUser: one\n\nAssistant: two\n\nUser: three',
+      );
+      expect(request['thinking_enabled'], true);
+      expect(request['model_type'], 'default');
+      expect(request['search_enabled'], false);
+      expect(request['ref_file_ids'], isEmpty);
+      for (final messages in [
+        [],
+        [
+          {'role': 'tool', 'content': 'output'},
+        ],
+        [
+          {
+            'role': 'user',
+            'content': [
+              {'type': 'image_url'},
+            ],
+          },
+        ],
+      ]) {
+        expect(() => build(messages), throwsFormatException);
+      }
+    },
+  );
+  test('DeepSeek batch mode changes classify following deltas', () {
+    final stream = DeepSeekFragmentStream();
+    for (final thinking in [true, false]) {
+      expect(
+        stream.read({
+          'p': 'response',
+          'o': 'BATCH',
+          'v': [
+            {
+              'p': 'response',
+              'v': {'thinking_enabled': thinking},
+            },
+            {'p': 'search_status', 'v': 'searching'},
+          ],
+        }),
+        isEmpty,
+      );
+      final delta = stream.read({'v': 'part'}).single;
+      expect(delta.isReasoning, thinking);
+      expect(delta.text, 'part');
+    }
+    expect(stream.close, throwsStateError);
+  });
+
   test('Claude keeps initial text, thinking signatures and tool arguments', () {
     final acc = AnthropicStreamAccumulator();
     start(int index, Map<String, dynamic> block) => processAnthropicStreamData({
