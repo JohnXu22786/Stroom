@@ -27,6 +27,85 @@ class _Channel extends Fake implements WebSocketChannel {
 }
 
 void main() {
+  test('cancel while reading Copilot credential', () async {
+    final token = CancelToken();
+    final client = Dio();
+    addTearDown(client.close);
+    final started = Completer<void>();
+    final release = Completer<String>();
+    final pending = sendCopilotSession(
+      client: client,
+      credential: () {
+        started.complete();
+        return release.future;
+      },
+      prompt: 'test',
+      model: 'copilot',
+      cancelToken: token,
+      connect: (_) => fail('unexpected socket'),
+    ).toList();
+    await started.future;
+    token.cancel();
+    await expectLater(pending, throwsA(isA<LlmConnectorRequestCancelled>()));
+    release.complete('late');
+  });
+  for (final rotate in [0, 2, 3]) {
+    test('Copilot credential rotation at read $rotate', () async {
+      final socket = _Channel(Future.value());
+      final client = Dio()
+        ..interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (r, h) {
+              expect(r.headers['Authorization'], 'Bearer mock');
+              h.resolve(
+                Response(
+                  requestOptions: r,
+                  statusCode: 200,
+                  data: {'conversationId': 'owned'},
+                ),
+              );
+            },
+          ),
+        );
+      addTearDown(client.close);
+      var reads = 0, opens = 0, closes = 0;
+      final result = sendCopilotSession(
+        client: client,
+        credential: () async => ++reads == rotate ? 'changed' : 'mock',
+        prompt: 'private',
+        model: 'copilot',
+        cancelToken: CancelToken(),
+        connect: (token) async {
+          expect(token, 'mock');
+          opens++;
+          return RealtimeChannelConnection(
+            channel: socket,
+            abort: () async {
+              closes++;
+              unawaited(socket.input.close());
+            },
+            handshakeStatusCode: (_) => null,
+          );
+        },
+      ).toList();
+      if (rotate == 0) {
+        await socket.sink.sent.future.timeout(const Duration(seconds: 2));
+        socket.input
+          ..add('{"event":"appendText","text":"ok"}')
+          ..add('{"event":"done"}');
+        expect((await result).single.text, 'ok');
+      } else {
+        await expectLater(
+          result,
+          throwsA(isA<LlmConnectorAuthenticationRequired>()),
+        );
+        expect(socket.sink.sent.isCompleted, isFalse);
+      }
+      expect(opens, rotate == 2 ? 0 : 1);
+      expect(closes, opens);
+    });
+  }
+
   for (final mode in [
     'current',
     'fallback',
