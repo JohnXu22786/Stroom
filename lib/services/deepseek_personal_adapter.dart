@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import 'deepseek_chat_request.dart';
 import 'llm_connector_service.dart';
+import 'llm_connector_http_client.dart';
 
 /// Personal submission only. Registration, exchange and model entitlements
 /// belong to the provider grant implementation.
@@ -37,13 +38,25 @@ mixin DeepSeekPersonalAdapter on PersonalInferenceAdapter {
     }
     final client = openDeepSeekClient(credential, cancelToken);
     try {
-      yield* DeepSeekChatRequest.granted(
+      await for (final bytes in DeepSeekChatRequest.granted(
         authorizedClient: client,
         body: body,
         model: model,
         eligibleModes: modes,
         cancelToken: cancelToken,
-      );
+      )) {
+        yield bytes;
+      }
+    } on DioException catch (error) {
+      if (CancelToken.isCancel(error)) {
+        throw const LlmConnectorRequestCancelled();
+      }
+      if (error.response?.statusCode == 401) {
+        throw const LlmConnectorAuthenticationRequired();
+      }
+      throw StateError('DeepSeek transport failed');
+    } on Exception {
+      throw StateError('DeepSeek response failed');
     } finally {
       client.close(force: true);
     }
