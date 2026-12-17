@@ -1284,7 +1284,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         refreshRemote: true,
       );
       final subscription = subscriptionGateways.contains(account.endpointConfig['providerPresetId']);
-      final websiteCatalog = account.connectorType == 'syntx' || account.authType == 'cookie' &&
+      final websiteCatalog = const {'syntx', 'twinmind'}.contains(account.connectorType) || account.authType == 'cookie' &&
           const {conolBase, huggingChatBase, innerAiBase}.contains(account.endpointConfig['baseUrl']);
       final byUpstreamId = {
         for (final model in account.models) model.upstreamModelId: model,

@@ -12,6 +12,7 @@ import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
 import 'inner_ai_chat.dart';
 import 'syntx_chat.dart';
+import 'twinmind_chat.dart';
 import '../providers/huggingchat_stream.dart';
 import 'aws_bedrock_converse.dart';
 import 'aws_bedrock_event_stream.dart';
@@ -227,7 +228,7 @@ class LlmConnectorHttpClient {
             storedAccount.endpointConfig['baseUrl'] != account.endpointConfig['baseUrl'])) {
       throw const LlmConnectorAuthenticationRequired();
     }
-    if (storedAccount.connectorType == 'syntx') {
+    if (const {'syntx', 'twinmind'}.contains(storedAccount.connectorType)) {
       final saved = storedAccount;
       if (account.credentialRef != saved.credentialRef ||
           account.authType != 'session_token' || saved.authType != account.authType) {
@@ -246,13 +247,20 @@ class LlmConnectorHttpClient {
             !current.models.any((m) => m.upstreamModelId == modelId)) {
           throw const LlmConnectorHttpException();
         }
-        return accountService.readSyntxCredential(current);
+        return accountService.readWebsiteSession(current);
       }
       Stream<AIStreamEvent> events() async* {
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();
         await credential();
         await onRequestSent?.call();
         try {
+          if (saved.connectorType == 'twinmind') {
+            await for (final event in sendTwinMind(client: _dio, token: token,
+                credential: credential, model: modelId, prompt: prompt)) {
+              yield event;
+            }
+            return;
+          }
           await for (final event in sendSyntx(openClient: () {
             final client = Dio(BaseOptions(connectTimeout: const Duration(seconds: 10),
                 receiveTimeout: const Duration(seconds: 60)));
@@ -263,7 +271,7 @@ class LlmConnectorHttpClient {
             yield event;
           }
         } on LlmConnectorAuthenticationRequired {
-          if (!token.isCancelled) accountService.noteRejectedSyntx(saved);
+          if (!token.isCancelled) accountService.noteRejectedWebsiteSession(saved);
           rethrow;
         } on LlmConnectorRequestCancelled {
           rethrow;

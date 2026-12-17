@@ -448,19 +448,33 @@ void main() {
     }
   });
 
-  test('Syntx Chat and Task Flow keep authorization on API origin', () async {
+  for (final site in ['syntx', 'twinmind']) {
+    final twin = site == 'twinmind';
+    final catalogPath = twin ? '/api/v3/chat/models' : '/api/v1/llm/models';
+  test('$site Chat and Task Flow restrict authorization to API origins', () async {
     final preferences = _MemoryPreferences();
     final accounts = LlmAccountConnectorService(preferences: preferences, credentialStore: _MemoryCredentials());
     const selected = 'model';
     final saved = await accounts.saveAccount(LlmAccount(
-      id:'syntx',displayName:'Syntx',connectorType:'syntx',authType:'session_token',status:LlmAccountStatus.ready,
+      id:site,displayName:site,connectorType:site,authType:'session_token',status:LlmAccountStatus.ready,
       models:[LlmUpstreamModel(id:'model-model',upstreamModelId:selected,displayName:selected,capabilities:const {'chat':true,'streaming':true})],
     ),secret:'mock');
     final calls = <RequestOptions>[];
     var advertised = selected;
     var reject = false;
-    final client = LlmConnectorHttpClient(accountService:accounts,syntxTransport:()=>_FunctionalAdapter((r) async {
+    _FunctionalAdapter transport() => _FunctionalAdapter((r) async {
       calls.add(r);
+      if (twin) {
+        expect(r.headers['Authorization'], 'Bearer mock');
+        if (r.method == 'GET') {
+          expect(r.uri.origin, 'https://api.twinmind.com');
+          return ResponseBody.fromString(jsonEncode({'default_model': {'id': advertised}}), reject ? 401 : 200,
+              headers: const {'content-type':['application/json']});
+        }
+        expect(r.uri.origin, 'https://api2.twinmind.com');
+        return ResponseBody.fromString('data: {"type":"text_delta","content":"reply"}\n\ndata: [DONE]\n\n',200,
+            headers: const {'content-type':['text/event-stream']});
+      }
       if(r.uri.host=='sse.syntx.ai'){
         expect(r.headers.containsKey('Authorization'),isFalse);
         return ResponseBody.fromString('data: {"type":"content","content":"reply"}\n\ndata: [DONE]\n\n',200,headers:const {'content-type':['text/event-stream']});
@@ -475,11 +489,13 @@ void main() {
         _=>throw StateError('unexpected path'),
       };
       return ResponseBody.fromString(jsonEncode(data),200,headers:const {'content-type':['application/json']});
-    }));
+    });
+    final client = LlmConnectorHttpClient(accountService: accounts,
+        dio: Dio()..httpClientAdapter = transport(), syntxTransport: transport);
     final group =
         LlmModelGroup(id: 'custom', displayName: 'Custom', members: [
       LlmModelGroupMember(
-          accountId: 'syntx',
+          accountId: site,
           localModelId: 'model-model',
           upstreamModelId: selected),
     ]);
@@ -503,7 +519,7 @@ void main() {
       ..configure(entries);
     addTearDown(adapter.dispose);
     expect(adapter.availableModels(entries), hasLength(1));
-    final service = adapter.getOrCreateService('task-flow-syntx',
+    final service = adapter.getOrCreateService('task-flow-$site',
         entriesState: entries,
         modelReference: {
           'configId': config.id,
@@ -519,7 +535,7 @@ void main() {
       final events = await route.chatStream(const [{'role':'user','content':'hello'}]).toList();
       expect(events.map((e) => e.text).join(), 'reply');
     }
-    expect(calls,hasLength(8));
+    expect(calls,hasLength(twin ? 4 : 8));
     advertised = 'replacement';
     calls.clear();
     final stale = await client.request(
@@ -528,7 +544,7 @@ void main() {
     );
     await expectLater((stale.body as Stream).drain<void>(),
         throwsA(isA<LlmConnectorHttpException>()));
-    expect(calls.single.uri.path, '/api/v1/llm/models');
+    expect(calls.single.uri.path, catalogPath);
     expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.ready);
     reject = true;
     calls.clear();
@@ -538,8 +554,38 @@ void main() {
     );
     await expectLater((denied.body as Stream).drain<void>(),
         throwsA(isA<LlmConnectorAuthenticationRequired>()));
-    expect(calls.single.uri.path, '/api/v1/llm/models');
+    expect(calls.single.uri.path, catalogPath);
     expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.needsAttention);
+  });
+  }
+
+  test('TwinMind session cannot be reused for Syntx or another account', () async {
+    final dio = Dio()..httpClientAdapter = _FunctionalAdapter((r) async {
+      expect(r.uri.toString(), 'https://api.twinmind.com/api/v3/chat/models');
+      expect(r.headers['Authorization'], 'Bearer initial');
+      return ResponseBody.fromString('{"default_model":{"name":"text","display_name":"Text"}}',
+          200, headers: const {'content-type': ['application/json']});
+    });
+    final accounts = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio,
+    );
+    final first = await accounts.saveAccount(LlmAccount(
+      id: 'site', displayName: 'TwinMind', connectorType: 'twinmind',
+      authType: 'session_token', status: LlmAccountStatus.ready,
+    ), secret: 'initial');
+    final models = await accounts.discoverModels(first, refreshRemote: true);
+    expect(models.single.displayName, 'Text');
+    expect(await accounts.readCredential(first.id), isNull);
+    for (final patch in [{'connectorType': 'syntx'}, {'id': 'other'}]) {
+      final forged = LlmAccount.fromMap({...first.toMap(), ...patch});
+      await expectLater(accounts.readWebsiteSession(forged),
+          throwsA(isA<LlmAccountConnectorException>()));
+    }
+    final next = await accounts.saveAccount(first, secret: 'renewed');
+    expect(await accounts.credentialStore.read(first.credentialRef!), isNull);
+    expect(await accounts.readWebsiteSession(next), 'renewed');
+    await accounts.deleteAccount(next.id);
+    expect(await accounts.credentialStore.read(next.credentialRef!), isNull);
   });
 
   test('Syntx isolates session tokens and discovers selected models', () async {
@@ -571,8 +617,8 @@ void main() {
     final next = await accounts.saveAccount(rejected, secret: 'new');
     expect(next.credentialRef, isNot(saved.credentialRef));
     expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.ready);
-    await expectLater(accounts.readSyntxCredential(saved), throwsA(isA<LlmAccountConnectorException>()));
-    expect(await accounts.readSyntxCredential(next), 'new');
+    await expectLater(accounts.readWebsiteSession(saved), throwsA(isA<LlmAccountConnectorException>()));
+    expect(await accounts.readWebsiteSession(next), 'new');
     await accounts.deleteAccount(next.id);
     expect(await accounts.credentialStore.read(next.credentialRef!), isNull);
   });
