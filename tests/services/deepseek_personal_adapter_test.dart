@@ -19,7 +19,32 @@ class _Adapter extends _Grant with DeepSeekPersonalAdapter {
   };
 }
 
+class _BrokenAdapter extends _Adapter {
+  @override
+  Dio openDeepSeekClient(String credential, CancelToken? cancelToken) =>
+      throw StateError(credential);
+}
+
 void main() {
+  test('DeepSeek client setup protects credentials', () async {
+    final stream = await _BrokenAdapter().submit(
+      'private',
+      'model',
+      {},
+      stream: true,
+      cancelToken: null,
+    ) as Stream;
+    await expectLater(
+      stream.drain<void>(),
+      throwsA(
+        isA<StateError>().having(
+          (e) => e.message,
+          'message',
+          isNot(contains('private')),
+        ),
+      ),
+    );
+  });
   for (final stage in ['create', 'completion']) {
     for (final status in [401, 403, 500]) {
       test('DeepSeek $stage rejects $status without replay', () async {

@@ -65,7 +65,9 @@ Stream<List<int>> personalSse({
       endpoint.hasFragment) {
     throw StateError('Invalid personal endpoint');
   }
-  if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
+  if (cancelToken?.isCancelled == true) {
+    throw const LlmConnectorRequestCancelled();
+  }
   Dio? client;
   try {
     client = openClient();
@@ -100,10 +102,14 @@ Stream<List<int>> personalSse({
   } on LlmConnectorAuthenticationRequired {
     rethrow;
   } on DioException catch (error) {
-    if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
+    if (cancelToken?.isCancelled == true) {
+      throw const LlmConnectorRequestCancelled();
+    }
     throw StateError('Personal transport failed: ${error.type.name}');
   } catch (_) {
-    if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
+    if (cancelToken?.isCancelled == true) {
+      throw const LlmConnectorRequestCancelled();
+    }
     throw StateError('Personal stream failed');
   } finally {
     client?.close(force: true);

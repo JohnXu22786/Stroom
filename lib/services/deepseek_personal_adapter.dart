@@ -31,13 +31,16 @@ mixin DeepSeekPersonalAdapter on PersonalInferenceAdapter {
     Object? body,
     CancelToken? cancelToken,
   ) async* {
-    if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
-    final modes = deepSeekModesFor(credential);
-    if (!modes.containsKey(model)) {
-      throw StateError('DeepSeek model unavailable');
+    if (cancelToken?.isCancelled == true) {
+      throw const LlmConnectorRequestCancelled();
     }
-    final client = openDeepSeekClient(credential, cancelToken);
+    Dio? client;
     try {
+      final modes = deepSeekModesFor(credential);
+      if (!modes.containsKey(model)) {
+        throw StateError('DeepSeek model unavailable');
+      }
+      client = openDeepSeekClient(credential, cancelToken);
       await for (final bytes in DeepSeekChatRequest.granted(
         authorizedClient: client,
         body: body,
@@ -55,10 +58,13 @@ mixin DeepSeekPersonalAdapter on PersonalInferenceAdapter {
         throw const LlmConnectorAuthenticationRequired();
       }
       throw StateError('DeepSeek transport failed');
-    } on Exception {
+    } catch (_) {
+      if (cancelToken?.isCancelled == true) {
+        throw const LlmConnectorRequestCancelled();
+      }
       throw StateError('DeepSeek response failed');
     } finally {
-      client.close(force: true);
+      client?.close(force: true);
     }
   }
 }
