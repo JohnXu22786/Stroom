@@ -67,6 +67,12 @@ class PromptQlChat {
   Future<List<PromptQlModel>> models() async {
     final generation = ++_generation;
     _catalog = const [];
+    final models = await _fetchModels();
+    if (generation != _generation) throw StateError('Stale PromptQL catalog');
+    return _catalog = models;
+  }
+
+  Future<List<PromptQlModel>> _fetchModels() async {
     final data = await _request('FetchLlmConfigs', '''query FetchLlmConfigs {
       llm_config(where:{deleted_at:{_is_null:true}},order_by:{display_label:asc}) {
         id model_reference display_label
@@ -90,10 +96,10 @@ class PromptQlChat {
         }
       }
     }
-    if (generation != _generation || models.isEmpty) {
+    if (models.isEmpty) {
       throw StateError('PromptQL catalog unavailable');
     }
-    return _catalog = List.unmodifiable(models);
+    return List.unmodifiable(models);
   }
 
   Future<String> complete(
@@ -110,6 +116,14 @@ class PromptQlChat {
     check();
     if (projectId.trim().isEmpty || text.trim().isEmpty) {
       throw ArgumentError('Missing project or message');
+    }
+    // Keep parallel turns independent. Only explicit refresh replaces selections.
+    final current = await _fetchModels();
+    check();
+    if (!current.any(
+      (m) => m.reference == model.reference && m._configId == model._configId,
+    )) {
+      throw StateError('PromptQL model changed');
     }
     final data = await _request(
       'StartThreadWithModel',
