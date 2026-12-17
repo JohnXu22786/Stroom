@@ -1283,8 +1283,6 @@ class LlmAccountConnectorService {
       throw const LlmAccountConnectorException();
     }
     if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
-    // Once handed off, the upstream may charge even if the reply is lost.
-    await onRequestSent?.call();
     Future<void> checkCurrent() async {
       final current = await getAccount(account.id);
       if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
@@ -1292,6 +1290,7 @@ class LlmAccountConnectorService {
           current.credentialRef != account.credentialRef ||
           current.connectorType != account.connectorType ||
           current.authType != 'personal' ||
+          !current.models.any((m) => m.upstreamModelId == model) ||
           current.status == LlmAccountStatus.paused ||
           current.status == LlmAccountStatus.needsAttention) {
         throw const LlmAccountConnectorException();
@@ -1315,10 +1314,11 @@ class LlmAccountConnectorService {
       yield* source;
     }
 
+    await checkCurrent();
     if (onRequestSent != null) {
+      // Once handed off, the upstream may charge even if the reply is lost.
+      await onRequestSent();
       await revalidate();
-    } else {
-      await checkCurrent();
     }
     final result = await session.adapter.submit(
       session.credential,
