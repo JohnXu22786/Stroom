@@ -7,6 +7,41 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/providers/huggingchat_stream.dart';
 
 void main() {
+  test('list HuggingChat public model identifiers', () async {
+    final requests = <http.Request>[];
+    final models = await listHuggingChatModels(
+      MockClient((r) async {
+        requests.add(r);
+        return http.Response.bytes(
+          utf8.encode(
+            '{"json":[{"id":"org/model","displayName":"中文"},{"id":"fallback"}]}',
+          ),
+          200,
+        );
+      }),
+    );
+    expect(
+      requests.single.url.toString(),
+      'https://huggingface.co/chat/api/v2/models',
+    );
+    expect(requests.single.followRedirects, isFalse);
+    expect(models, {'org/model': '中文', 'fallback': 'fallback'});
+  });
+  for (final body in [
+    '{"json":[]}',
+    '{"json":[{"id":"a"},{"id":"a"}]}',
+    '{"json":[{}]}',
+    'private',
+  ]) {
+    test('invalid HuggingChat catalog $body', () async {
+      await expectLater(
+        listHuggingChatModels(
+          MockClient((_) async => http.Response(body, 200)),
+        ),
+        throwsStateError,
+      );
+    });
+  }
   test('cancellation after root lookup prevents message submission', () async {
     var calls = 0;
     final client = MockClient(
@@ -40,7 +75,7 @@ void main() {
             return http.Response('{"conversationId":"thread"}', 201);
           case '/chat/api/v2/conversations/thread':
             expect(request.method, 'GET');
-            return http.Response('{"rootMessageId":"root"}', 200);
+            return http.Response('{"json":{"rootMessageId":"root"}}', 200);
           case '/chat/conversation/thread':
             expect(request.body, contains('name="data"'));
             expect(request.body, contains('"inputs":"hello"'));

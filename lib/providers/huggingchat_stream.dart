@@ -4,6 +4,48 @@ import 'package:http/http.dart' as http;
 
 import '../models/ai_stream_event.dart';
 
+/// Public listing only. A listed model does not establish account access.
+Future<Map<String, String>> listHuggingChatModels(http.Client client) async {
+  try {
+    final request = http.Request(
+      'GET',
+      Uri.https('huggingface.co', '/chat/api/v2/models'),
+    )..followRedirects = false;
+    final response = await client.send(request);
+    if (response.statusCode != 200) {
+      await response.stream.listen(null).cancel();
+      throw const FormatException();
+    }
+    final bytes = <int>[];
+    await for (final chunk in response.stream) {
+      if (bytes.length + chunk.length > 8 * 1024 * 1024) {
+        throw const FormatException();
+      }
+      bytes.addAll(chunk);
+    }
+    final data = jsonDecode(utf8.decode(bytes));
+    final items = data is Map ? data['json'] : null;
+    if (items is! List || items.isEmpty) {
+      throw const FormatException();
+    }
+    final models = <String, String>{};
+    for (final item in items) {
+      final id = item is Map ? item['id'] : null;
+      if (id is! String ||
+          id.trim().isEmpty ||
+          id.trim() != id ||
+          models.containsKey(id)) {
+        throw const FormatException();
+      }
+      final name = item['displayName'];
+      models[id] = name is String && name.trim().isNotEmpty ? name : id;
+    }
+    return models;
+  } catch (_) {
+    throw StateError('HuggingChat catalog unavailable');
+  }
+}
+
 /// Caller owns the account-scoped client and selects an entitled model.
 Stream<AIStreamEvent> sendHuggingChat(
   http.Client client, {
@@ -29,7 +71,10 @@ Stream<AIStreamEvent> sendHuggingChat(
     final bytes = await send(request);
     try {
       final result = jsonDecode(await bytes.bytesToString());
-      final id = result is Map ? result[field] : null;
+      final body = result is Map && result.containsKey('json')
+          ? result['json']
+          : result;
+      final id = body is Map ? body[field] : null;
       if (id is String && RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(id)) return id;
     } on FormatException {
       throw StateError('Invalid HuggingChat metadata');
