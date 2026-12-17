@@ -1156,6 +1156,9 @@ class LlmAccountConnectorService {
   final Map<String, Object> _pendingPersonal = {};
   final Map<String, PersonalInferenceAdapter> _personalAdapters;
 
+  bool supportsPersonalGrant(String provider) =>
+      _personalProviders.contains(provider) && _personalAdapters.containsKey(provider);
+
   Future<LlmAccount?> connectPersonal({
     required String provider,
     required String accountId,

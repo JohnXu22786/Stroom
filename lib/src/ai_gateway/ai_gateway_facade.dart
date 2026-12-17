@@ -603,7 +603,12 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
   }
 }
 
-class _LlmGatewayOAuthAuthorization implements AiGatewayOAuthAuthorization {
+class _LlmGatewayOAuthAuthorization
+    implements AiGatewayOAuthAuthorization, PersonalGrantAvailability {
+  @override
+  bool supportsPersonalGrant(String provider) =>
+      !kIsWeb && _accounts.supportsPersonalGrant(provider);
+
   static const _hostIdPreferenceKey = 'stroom.llm.oauth.openai.host_id';
 
   final LlmAccountConnectorService _accounts;
@@ -642,14 +647,50 @@ class _LlmGatewayOAuthAuthorization implements AiGatewayOAuthAuthorization {
       Future<void> cancelSignal,
     )? openExternalAuthorization,
   }) async {
-    if (account.authType != 'oauth' ||
-        !LlmOAuthProviderPolicy.forProvider(account.connectorType).supported) {
+    final personal = account.authType == 'personal';
+    if (!personal &&
+        (account.authType != 'oauth' ||
+            !LlmOAuthProviderPolicy.forProvider(account.connectorType).supported)) {
       throw const AiGatewayOAuthException();
     }
     LlmOAuthLoopback? listener;
     ZedHostedAuthorizationAttempt? zedAttempt;
     Completer<void>? cancelBrowser;
     try {
+      if (personal) {
+        if (!supportsPersonalGrant(account.connectorType)) {
+          throw const AiGatewayOAuthException();
+        }
+        final loopback = await LlmOAuthLoopback.bind('/auth/callback');
+        listener = loopback;
+        final closed = Completer<void>();
+        cancelBrowser = closed;
+        final saved = await _accounts.connectPersonal(
+          provider: account.connectorType,
+          accountId: account.id,
+          displayName: account.displayName,
+          redirectUri: loopback.redirectUri,
+          open: (uri) async {
+            final callback = loopback.nextCallback().timeout(
+              const Duration(minutes: 5),
+            );
+            callback.ignore();
+            if (openInAppAuthorization != null &&
+                canUseInAppOAuthBrowser(account.connectorType)) {
+              return Future.any<Uri?>([
+                callback,
+                openInAppAuthorization(uri, loopback.redirectUri, closed.future)
+                    .then<Uri?>((ok) async => ok ? await callback : null),
+              ]);
+            }
+            if (openExternalAuthorization == null) return null;
+            return openExternalAuthorization(uri, callback, closed.future);
+          },
+        );
+        if (saved == null) throw const AiGatewayOAuthException();
+        await loopback.respond(accepted: true);
+        return _gatewayAccount(saved);
+      }
       final isOpenAi = account.connectorType == 'codex';
       final isGemini = account.connectorType == 'gemini' ||
           account.connectorType == 'aistudio';

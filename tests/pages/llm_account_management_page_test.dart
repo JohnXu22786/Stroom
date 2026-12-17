@@ -1678,14 +1678,16 @@ void main() {
     }
   });
 
+  for (final available in [false, true]) {
   for (final dark in [true, false]) {
-    testWidgets('personal account recovery stays separate from API keys dark=$dark', (tester) async {
+    testWidgets('personal account recovery stays separate from API keys dark=$dark available=$available', (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(360, 740);
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final prefs = _MemoryPreferences();
       final service = LlmAccountConnectorService(
+        personalAdapters: [if (available) _AvailableClaude()],
         preferences: prefs,
         credentialStore: _MemoryCredentialStore(),
       );
@@ -1697,7 +1699,7 @@ void main() {
       prefs.values.updateAll((_, data) => data.replaceAll('"api_key"', '"personal"'));
       final restored = (await service.listAccounts()).single;
       expect(restored.authType, 'personal');
-      expect(restored.status, LlmAccountStatus.needsAttention);
+      if (!available) expect(restored.status, LlmAccountStatus.needsAttention);
       await tester.pumpWidget(MaterialApp(
         locale: const Locale('en'),
         supportedLocales: AppLocalizations.supportedLocales,
@@ -1712,11 +1714,49 @@ void main() {
       await tester.pumpAndSettle();
       await _openManagementDetail(tester, 'Restored Claude');
       expect(find.text('OAuth'), findsWidgets);
-      expect(find.textContaining('Personal sign-in is unavailable'), findsWidgets);
+      if (available) {
+        final original = UrlLauncherPlatform.instance;
+        addTearDown(() => UrlLauncherPlatform.instance = original);
+        UrlLauncherPlatform.instance = _ConsoleLauncher()..supported = true;
+        final button = find.text('Reauthorize');
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(find.text('System browser'), findsOneWidget);
+      } else {
+        expect(find.textContaining('Personal sign-in is unavailable'), findsWidgets);
+      }
       expect(find.text('Update API credentials'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }
+  }
+
+  testWidgets('personal account recovery picker cancels without saving', (tester) async {
+    final original = UrlLauncherPlatform.instance;
+    addTearDown(() => UrlLauncherPlatform.instance = original);
+    UrlLauncherPlatform.instance = _ConsoleLauncher()..supported = true;
+    final service = LlmAccountConnectorService(
+      personalAdapters: [_AvailableClaude()],
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: LlmAccountManagementPage(gateway: _testGateway(service)),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'claude');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('llm_personal_claude')));
+    await tester.pumpAndSettle();
+    expect(find.text('System browser'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(await service.listAccounts(), isEmpty);
+    expect(find.byKey(const ValueKey('llm_personal_claude')), findsOneWidget);
+  });
 
   testWidgets('picker distinguishes legacy Codex keys from subscriptions', (
     tester,
@@ -11888,6 +11928,11 @@ class _DelayedModelDiscoveryService extends LlmAccountConnectorService {
     if (!discoveryStarted.isCompleted) discoveryStarted.complete();
     return discoveredModels.future;
   }
+}
+
+class _AvailableClaude extends Fake implements PersonalInferenceAdapter {
+  @override
+  String get provider => 'claude';
 }
 
 class _MemoryPreferences implements LlmAccountPreferences {
