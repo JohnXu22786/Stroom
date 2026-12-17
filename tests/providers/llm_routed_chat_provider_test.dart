@@ -124,24 +124,29 @@ class _PersonalFixture implements PersonalInferenceAdapter {
             data: {'data': {'biz_data': {'chat_session': {'id': 'session-$requests'}}}}));
         }
         expect(created, 1);
+        expect(options.followRedirects, isFalse);
+        expect(options.uri.origin, 'https://chat.deepseek.com');
+        if (options.uri.path == '/api/v0/chat_session/delete') {
+          expect(options.cancelToken, isNot(same(cancelToken)));
+          expect(options.data, {'chat_session_id': 'session-$requests'});
+          expect(transport.requestCount, 1);
+          final payload = jsonDecode(transport.lastBody!);
+          expect(payload['chat_session_id'], 'session-$requests');
+          expect(payload['model_type'], 'expert');
+          expect(payload['prompt'], 'hello');
+          expect(payload.containsKey('messages'), isFalse);
+          requests++;
+          return handler.resolve(Response(requestOptions: options, statusCode: 200));
+        }
+        expect(options.uri.path, '/api/v0/chat/completion');
         handler.next(options);
       }));
-      final response = await DeepSeekChatRequest.send(
+      return DeepSeekChatRequest.temporary(
         authorizedClient: client,
         body: body,
         mode: DeepSeekChatMode.expert,
         cancelToken: cancelToken,
       );
-      expect(transport.requestCount, 1);
-      expect(transport.lastRequest!.followRedirects, isFalse);
-      expect(transport.lastRequest!.uri.host, 'chat.deepseek.com');
-      final payload = jsonDecode(transport.lastBody!);
-      expect(payload['chat_session_id'], 'session-$requests');
-      expect(payload['model_type'], 'expert');
-      expect(payload['prompt'], 'hello');
-      expect(payload.containsKey('messages'), isFalse);
-      requests++;
-      return response;
     }
     final transport = _SseAdapter([data], captureBody: true);
     final client = Dio()..httpClientAdapter = transport;
