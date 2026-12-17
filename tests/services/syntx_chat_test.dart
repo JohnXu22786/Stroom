@@ -6,6 +6,10 @@ import 'package:stroom/services/llm_connector_http_client.dart';
 void main() {
   for (final mode in [
     'ok',
+    'duplicate',
+    'missing',
+    'removed',
+    'disabled',
     'host',
     'path',
     'redirect',
@@ -26,6 +30,25 @@ void main() {
               onRequest: (r, h) {
                 calls.add(r);
                 expect(r.followRedirects, isFalse);
+                if (r.uri.path == '/api/v1/llm/models') {
+                  expect(r.headers['Authorization'], 'Bearer mock');
+                  expect(r.uri.queryParameters['enabled_only'], 'true');
+                  final row = {
+                    'id': mode == 'removed' ? 'other' : 'demo',
+                    if (mode != 'missing') 'ai_name': 'text',
+                    'enabled': mode != 'disabled',
+                  };
+                  h.resolve(
+                    Response(
+                      requestOptions: r,
+                      statusCode: 200,
+                      data: {
+                        'models': [row, if (mode == 'duplicate') row],
+                      },
+                    ),
+                  );
+                  return;
+                }
                 if (r.method == 'GET') {
                   expect(r.headers.containsKey('Authorization'), isFalse);
                   expect(r.uri.toString(), 'https://sse.syntx.ai/stream/demo');
@@ -48,7 +71,7 @@ void main() {
                 }
                 expect(r.uri.origin, 'https://api.syntx.ai');
                 expect(r.headers['Authorization'], 'Bearer mock');
-                if (calls.length == 1) {
+                if (calls.length == 2) {
                   if (mode == 'rotate') secret = 'other';
                   if (mode == 'cancel') token.cancel();
                   h.resolve(
@@ -89,7 +112,6 @@ void main() {
         openClient: open,
         credential: () async => secret,
         token: token,
-        aiName: 'text',
         model: 'demo',
         prompt: 'hello',
       ).toList();
@@ -108,8 +130,9 @@ void main() {
       expect(
         calls,
         hasLength(switch (mode) {
-          'ok' => 3,
-          'host' || 'path' => 2,
+          'ok' => 4,
+          'host' || 'path' => 3,
+          'rotate' || '401' || 'redirect' || 'cancel' => 2,
           _ => 1,
         }),
       );
