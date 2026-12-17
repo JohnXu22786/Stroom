@@ -121,6 +121,24 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @llmPoeClientId.
+  ///
+  /// In en, this message translates to:
+  /// **'Poe Client ID'**
+  String get llmPoeClientId;
+
+  /// No description provided for @llmPoePoints.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses your Poe points. You can also enter a key manually.'**
+  String get llmPoePoints;
+
+  /// No description provided for @llmPoeClientHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Create client on Poe, then paste the Client ID below. No client secret is needed.'**
+  String get llmPoeClientHelp;
+
   /// No description provided for @llmLoopbackUnavailable.
   ///
   /// In en, this message translates to:

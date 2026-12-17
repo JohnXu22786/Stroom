@@ -1,4 +1,7 @@
 {
+  "llmPoeClientId": "Poe Client ID",
+  "llmPoePoints": "Uses your Poe points. You can also enter a key manually.",
+  "llmPoeClientHelp": "Choose Create client on Poe, then paste the Client ID below. No client secret is needed.",
   "llmLoopbackUnavailable": "Web cannot receive the localhost callback. Sign in using the Stroom app.",
   "llmEmbeddedUnavailable": "In-app sign-in is unavailable on this device.",
   "llmSubscriptionGateway": "{name} subscription gateway",

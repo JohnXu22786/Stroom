@@ -170,6 +170,45 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('Poe points sign-in can be cancelled before browser launch', (tester) async {
+    if (const String.fromEnvironment('POE_CLIENT_ID') != '') return;
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final launcher = (await openEditor(tester))..supported = true;
+    await searchPicker(tester, 'poe');
+    await tester.tap(find.byKey(const ValueKey('llm_service_preset_poe')));
+    await tester.pumpAndSettle();
+    final login = find.byKey(const ValueKey('llm_poe_sign_in'));
+    await tester.ensureVisible(login);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.tap(login);
+    await tester.pumpAndSettle();
+    expect(find.text('poe.com/api/clients'), findsOneWidget);
+    final clientField = find.byKey(const ValueKey('poe_client_id'));
+    final submit = find.widgetWithText(FilledButton, 'Continue');
+    await tester.enterText(clientField, '   ');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    await tester.enterText(clientField, 'client');
+    await tester.pump();
+    await tester.tap(find.text('Continue').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Choose sign-in browser'), findsOneWidget);
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+    expect(launcher.calls, isEmpty);
+    expect(login, findsOneWidget);
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+    await tester.pumpAndSettle();
+    await selectCustom(tester);
+    expect(login, findsNothing);
+  });
+
   testWidgets('key console respects cancellation and retries failed tabs',
       (tester) async {
     final launcher = (await openEditor(tester))..supported = true;
@@ -7594,80 +7633,96 @@ void main() {
     },
   );
 
-  testWidgets('OpenRouter browser grant saves the selected models and secure key', (tester) async {
-    final service = LlmAccountConnectorService(
-      preferences: _MemoryPreferences(),
-      credentialStore: _MemoryCredentialStore(),
-    );
-    final saved = <AiGatewayAccount>[];
-    await tester.pumpWidget(MaterialApp(
-      theme: ThemeData(platform: TargetPlatform.linux),
-      home: LlmAccountManagementPage(
-        gateway: _testGateway(service),
-        onAccountSaved: (account) async => saved.add(account),
-      ),
-    ));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('添加账号'));
-    await tester.pumpAndSettle();
-    await selectPreset(tester, 'openrouter');
-    await tester.enterText(
-      find.byWidgetPredicate((w) => w is TextField && w.minLines == 3 && w.maxLines == 7),
-      'openai/test,streaming',
-    );
-    const channel = MethodChannel('plugins.flutter.io/url_launcher');
-    Uri? callback;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method == 'launch') {
-        final url = Uri.parse(call.arguments['url'] as String);
-        expect(url.host, 'openrouter.ai');
-        callback = Uri.parse(url.queryParameters['callback_url']!);
+  for (final preset in ['openrouter', 'poe']) {
+    testWidgets('$preset browser grant saves the selected models and secure key', (tester) async {
+      final poe = preset == 'poe';
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
+      );
+      final saved = <AiGatewayAccount>[];
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.linux),
+        home: LlmAccountManagementPage(
+          gateway: _testGateway(service),
+          onAccountSaved: (account) async => saved.add(account),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('添加账号'));
+      await tester.pumpAndSettle();
+      await selectPreset(tester, preset);
+      await tester.enterText(
+        find.byWidgetPredicate((w) => w is TextField && w.minLines == 3 && w.maxLines == 7),
+        'openai/test,streaming',
+      );
+      if (poe) {
+        await tester.tap(find.byKey(const ValueKey('llm_account_details')));
+        await tester.pumpAndSettle();
       }
-      return true;
-    });
-    addTearDown(() => tester.binding.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, null));
-    final button = tester.widget<OutlinedButton>(
-      find.byKey(const ValueKey('llm_openrouter_login')),
-    );
-    Future<void> pumpUntil(bool Function() ready) async {
-      for (var i = 0; i < 200 && !ready(); i++) {
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
-        await tester.pump(const Duration(milliseconds: 100));
+      String? state;
+      const channel = MethodChannel('plugins.flutter.io/url_launcher');
+      Uri? callback;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'launch') {
+          final url = Uri.parse(call.arguments['url'] as String);
+          expect(url.host, poe ? 'poe.com' : 'openrouter.ai');
+          state = url.queryParameters['state'];
+          callback = Uri.parse(url.queryParameters[poe ? 'redirect_uri' : 'callback_url']!);
+        }
+        return true;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null));
+      final button = tester.widget<OutlinedButton>(
+        find.byKey(ValueKey(poe ? 'llm_poe_sign_in' : 'llm_openrouter_login')),
+      );
+      Future<void> pumpUntil(bool Function() ready) async {
+        for (var i = 0; i < 200 && !ready(); i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(ready(), isTrue);
       }
-      expect(ready(), isTrue);
-    }
 
-    // Let the real loopback listener bind outside the fake widget clock.
-    await tester.runAsync(() async {
-      http.runWithClient(button.onPressed!,
-          () => MockClient((request) async => http.Response('{"key":"issued"}', 200)));
-      // The listener can only be launched after a frame builds its dialog.
-      await Future<void>.delayed(Duration.zero);
-    });
-    await pumpUntil(() => callback != null);
-    await tester.runAsync(() async {
-      final socket = await Socket.connect(InternetAddress.loopbackIPv4, callback!.port);
-      socket.write('GET ${callback!.path}?code=sample HTTP/1.1\r\nHost: localhost:${callback!.port}\r\nConnection: close\r\n\r\n');
-      await socket.flush();
-      try {
-        final response = await utf8.decoder.bind(socket).join().timeout(const Duration(seconds: 5));
-        expect(response, contains('200 OK'));
-      } finally {
-        socket.destroy();
+      // Let the real loopback listener bind outside the fake widget clock.
+      await tester.runAsync(() async {
+        http.runWithClient(button.onPressed!,
+            () => MockClient((request) async => http.Response(poe ? '{"api_key":"issued"}' : '{"key":"issued"}', 200)));
+        // The listener can only be launched after a frame builds its dialog.
+        await Future<void>.delayed(Duration.zero);
+      });
+      if (poe && const String.fromEnvironment('POE_CLIENT_ID') == '') {
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byKey(const ValueKey('poe_client_id')), 'client');
+        await tester.pump();
+        await tester.tap(find.text('继续').last);
+        await tester.pump();
       }
+      await pumpUntil(() => callback != null);
+      await tester.runAsync(() async {
+        final socket = await Socket.connect(InternetAddress.loopbackIPv4, callback!.port);
+        socket.write('GET ${callback!.path}?code=sample${poe ? '&state=$state' : ''} HTTP/1.1\r\nHost: localhost:${callback!.port}\r\nConnection: close\r\n\r\n');
+        await socket.flush();
+        try {
+          final response = await utf8.decoder.bind(socket).join().timeout(const Duration(seconds: 5));
+          expect(response, contains('200 OK'));
+        } finally {
+          socket.destroy();
+        }
+      });
+      await tester.pump();
+      await pumpUntil(() => saved.isNotEmpty);
+      await tester.pumpAndSettle();
+      final account = saved.single;
+      expect(account.models.single.upstreamModelId, 'openai/test');
+      expect(account.endpointConfig['providerPresetId'], preset);
+      expect(account.endpointConfig['baseUrl'], poe ? 'https://api.poe.com/v1/chat/completions' : 'https://openrouter.ai/api/v1');
+      expect(account.endpointConfig.toString(), isNot(contains('issued')));
+      expect(await service.readCredential(account.id), 'issued');
+      expect(await service.listAccounts(), hasLength(1));
     });
-    await tester.pump();
-    await pumpUntil(() => saved.isNotEmpty);
-    await tester.pumpAndSettle();
-    final account = saved.single;
-    expect(account.models.single.upstreamModelId, 'openai/test');
-    expect(account.endpointConfig['providerPresetId'], 'openrouter');
-    expect(account.endpointConfig['baseUrl'], 'https://openrouter.ai/api/v1');
-    expect(account.endpointConfig.toString(), isNot(contains('issued')));
-    expect(await service.readCredential(account.id), 'issued');
-    expect(await service.listAccounts(), hasLength(1));
-  });
+  }
 
   testWidgets('Cursor polling failure returns to the editor for retry', (tester) async {
     final service = LlmAccountConnectorService(

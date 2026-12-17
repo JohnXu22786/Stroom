@@ -35,6 +35,7 @@ import '../services/zcode_cli_service.dart';
 import '../services/llm_oauth_flow.dart';
 import '../services/account_browser.dart';
 import '../services/openrouter_auth.dart';
+import '../services/poe_auth.dart';
 import '../services/llm_oauth_loopback.dart';
 import '../services/zed_keychain_import.dart';
 import '../services/trae_solo_connector.dart';
@@ -2257,7 +2258,7 @@ class _ExternalOAuthGuideDialogState<T> extends State<_ExternalOAuthGuideDialog<
   void _finish(T? result) {
     if (_finished || !mounted) return;
     if (_route?.isCurrent != true) {
-      if (widget.connectorType == 'OpenRouter' && _route?.isActive == true) {
+      if (const {'OpenRouter', 'Poe'}.contains(widget.connectorType) && _route?.isActive == true) {
         // Release the grant without dismissing an unrelated overlay.
         _finished = true;
         Navigator.of(context).removeRoute(_route!, result);
@@ -6512,6 +6513,14 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         '使用 ChatGPT 订阅额度。请在浏览器中登录并授权，保持 Stroom 打开。'
                     : l10n?.llmOAuthGuideStepTwo ??
                         '请在此设备上登录并授权，保持 Stroom 打开。'),
+              // Web cannot listen on localhost. Keep manual key entry there.
+              if (!_details && _canSignInToPoe)
+                OutlinedButton.icon(
+                  key: const ValueKey('llm_poe_sign_in'),
+                  onPressed: _saving ? null : () => _saveSafely(poe: true),
+                  icon: const Icon(Icons.login),
+                  label: Text(l10n?.llmSignInProvider('Poe') ?? '登录 Poe'),
+                ),
               if (!_details && _authType == 'api_key' &&
                   _officialApiKeyUri != null)
                 Align(
@@ -6523,7 +6532,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         '打开官方密钥控制台'),
                   ),
                 ),
-              if (subscriptionGateways.contains(_providerPresetId))
+              if (!_details && _canSignInToPoe)
+                Text(l10n?.llmPoePoints ?? '使用你的 Poe 积分。也可以手动填写密钥。')
+              else if (subscriptionGateways.contains(_providerPresetId))
                 Text(l10n?.llmSubscriptionGatewayGuide ?? 'OmniRoute / CLIProxyAPI')
               else if (_providerPresetId == 'omniroute')
                 Text(l10n?.llmAccountGuideOmniRoute ?? 'OmniRoute API key')
@@ -7847,7 +7858,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     }
   }
 
-  Future<void> _saveSafely({bool reconnectOAuth = false, bool openRouter = false}) async {
+  Future<void> _saveSafely({bool reconnectOAuth = false, bool openRouter = false, bool poe = false}) async {
     if (_saving) return;
     FocusScope.of(context).unfocus();
     setState(() {
@@ -7855,7 +7866,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       _error = null;
     });
     try {
-      await _save(reconnectOAuth: reconnectOAuth, openRouter: openRouter);
+      await _save(reconnectOAuth: reconnectOAuth, openRouter: openRouter, poe: poe);
     } catch (_) {
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
@@ -7957,7 +7968,120 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     });
   }
 
-  Future<void> _save({bool reconnectOAuth = false, bool openRouter = false}) async {
+  static const _poeEndpoint = 'https://api.poe.com/v1/chat/completions';
+
+  bool get _canSignInToPoe =>
+      !kIsWeb &&
+      _connectorType == 'openai-compatibility' &&
+      _providerPresetId == 'poe' &&
+      _authType == 'api_key' &&
+      _endpoint.text.trim() == _poeEndpoint;
+
+  Future<String?> _signInToPoe() async {
+    final generation = _credentialInputGeneration;
+    bool current() =>
+        mounted && _canSignInToPoe && generation == _credentialInputGeneration;
+    var clientId = const String.fromEnvironment('POE_CLIENT_ID').trim();
+    if (clientId.isEmpty) {
+      var input = '';
+      clientId =
+          await showDialog<String>(
+            context: context,
+            builder: (dialog) => StatefulBuilder(
+              builder: (dialog, update) {
+                final l10n = AppLocalizations.of(dialog);
+                return AlertDialog(
+                  scrollable: true,
+                  title: Text(l10n?.llmSignInProvider('Poe') ?? '登录 Poe'),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        l10n?.llmPoeClientHelp ?? '创建 Poe 客户端后，粘贴客户端 ID。无需密钥。',
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          try {
+                            final opened = await launchUrl(
+                              Uri.https('poe.com', '/api/clients'),
+                              mode: LaunchMode.externalApplication,
+                            );
+                            if (opened) return;
+                          } catch (_) {
+                            // Keep the selectable address available on launch failure.
+                          }
+                          if (!dialog.mounted) return;
+                          await showDialog<void>(
+                            context: dialog,
+                            builder: (context) => AlertDialog(
+                              content: const SelectableText(
+                                'https://poe.com/api/clients',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(context),
+                                  child: Text(
+                                    MaterialLocalizations.of(context)
+                                        .closeButtonLabel,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                        child: const Text('poe.com/api/clients'),
+                      ),
+                      TextField(
+                        key: const ValueKey('poe_client_id'),
+                        onChanged: (value) =>
+                            update(() => input = value.trim()),
+                        decoration: InputDecoration(
+                          label: ConstrainedText(
+                            l10n?.llmPoeClientId ?? 'Poe 客户端 ID',
+                            maxLines: 1,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialog),
+                      child: Text(l10n?.cancel ?? '取消'),
+                    ),
+                    FilledButton(
+                      onPressed: input.isEmpty
+                          ? null
+                          : () => Navigator.pop(dialog, input),
+                      child: Text(l10n?.browserContinue ?? '继续'),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ) ??
+          '';
+    }
+    if (!mounted || !current() || clientId.isEmpty) return null;
+    final browser = await _loginBrowser(context, 'poe');
+    if (!current() || browser == null) return null;
+    final key = await PoeAuth.authorize(clientId, (url, callback) async {
+      if (!mounted || !current()) return null;
+      return showDialog<Uri>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _ExternalOAuthGuideDialog<Uri>(
+          connectorType: 'Poe',
+          authorizationUri: url,
+          callback: callback,
+          browser: browser,
+        ),
+      );
+    });
+    return current() ? key : null;
+  }
+
+  Future<void> _save({bool reconnectOAuth = false, bool openRouter = false, bool poe = false}) async {
     _checkDraftOrigin();
     // Existing custom accounts can clear legacy host and API base aliases.
     final legacyCustom = widget.account?.connectorType == 'openai-compatibility' &&
@@ -8891,6 +9015,15 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
             '请提供 Google OAuth Desktop client ID 和对应的 client secret。',
       );
       return;
+    }
+    if (poe) {
+      if (!_canSignInToPoe || endpointConfig['baseUrl'] != _poeEndpoint ||
+          endpointConfig['modelsUrl'] != null) {
+        throw StateError('Invalid Poe endpoint');
+      }
+      final key = await _signInToPoe();
+      if (key == null || !mounted) return;
+      secret = key;
     }
     if (openRouter) {
       if (_connectorType != 'openai-compatibility' || _authType != 'api_key' ||

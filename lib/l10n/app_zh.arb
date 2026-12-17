@@ -1,4 +1,7 @@
 {
+  "llmPoeClientId": "Poe 客户端 ID",
+  "llmPoePoints": "使用你的 Poe 积分。也可以手动填写密钥。",
+  "llmPoeClientHelp": "在 Poe 点击“Create client”，创建客户端后将 Client ID 粘贴到下方。无需填写客户端密钥。",
   "llmLoopbackUnavailable": "网页版无法接收本机登录回调，请使用客户端登录。",
   "llmEmbeddedUnavailable": "此设备无法通过应用内浏览器登录。",
   "llmSubscriptionGateway": "{name} 订阅网关",
