@@ -6,6 +6,8 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/services/deepseek_chat_request.dart';
+import 'package:stroom/services/deepseek_personal_adapter.dart';
+import 'package:stroom/services/personal_sse.dart';
 import 'package:stroom/services/kimi_web_chat.dart';
 import 'package:stroom/models/llm_account.dart';
 import 'package:stroom/models/ai_stream_event.dart';
@@ -28,6 +30,53 @@ import 'package:stroom/services/llm_model_group_provider.dart';
 import 'package:stroom/services/llm_provider_preset_catalog.dart';
 import 'package:stroom/services/llm_routing_service.dart';
 import '../fixtures/vertex_service_account.dart';
+
+class _DeepSeekFixture extends _PersonalFixture with DeepSeekPersonalAdapter {
+  _DeepSeekFixture() : super('deepseek');
+
+  @override
+  Map<String, DeepSeekChatMode> deepSeekModesFor(String credential) {
+    expect(credential, 'private-deepseek');
+    return _PersonalFixture.deepSeekModes;
+  }
+
+  @override
+  Dio openDeepSeekClient(String credential, CancelToken? cancelToken) {
+    expect(credential, 'private-deepseek');
+    const data = 'data: {"p":"response/fragments","v":{"type":"ANSWER","content":"reply"}}\n\ndata: {"p":"response/status","v":"FINISHED"}\n\n';
+    final transport = _SseAdapter([data], captureBody: true);
+    final client = Dio()..httpClientAdapter = transport;
+    var created = 0;
+    client.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+      if (options.uri.path == '/api/v0/chat_session/create') {
+        expect(options.uri.origin, 'https://chat.deepseek.com');
+        expect(options.followRedirects, isFalse);
+        expect(options.data, isEmpty);
+        created++;
+        return handler.resolve(Response(requestOptions: options, statusCode: 200,
+          data: {'data': {'biz_data': {'chat_session': {'id': 'session-$requests'}}}}));
+      }
+      expect(created, 1);
+      expect(options.followRedirects, isFalse);
+      expect(options.uri.origin, 'https://chat.deepseek.com');
+      if (options.uri.path == '/api/v0/chat_session/delete') {
+        expect(options.cancelToken, isNot(same(cancelToken)));
+        expect(options.data, {'chat_session_id': 'session-$requests'});
+        expect(transport.requestCount, 1);
+        final payload = jsonDecode(transport.lastBody!);
+        expect(payload['chat_session_id'], 'session-$requests');
+        expect(payload['model_type'], 'expert');
+        expect(payload['prompt'], 'hello');
+        expect(payload.containsKey('messages'), isFalse);
+        requests++;
+        return handler.resolve(Response(requestOptions: options, statusCode: 200));
+      }
+      expect(options.uri.path, '/api/v0/chat/completion');
+      handler.next(options);
+    }));
+    return client;
+  }
+}
 
 class _PersonalFixture implements PersonalInferenceAdapter {
   _PersonalFixture(this.provider);
@@ -115,68 +164,35 @@ class _PersonalFixture implements PersonalInferenceAdapter {
     final data = switch (provider) {
       'claude' => 'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"reply"}}\n\ndata: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"t","name":"lookup","input":{"q":"demo"}}}\n\ndata: {"type":"content_block_stop","index":1}\n\ndata: {"type":"message_delta","delta":{"stop_reason":"tool_use"}}\n\ndata: {"type":"message_stop"}\n\n',
       'gemini' => 'data: {"candidates":[{"content":{"parts":[{"text":"reply"},{"functionCall":{"name":"lookup","args":{"q":"demo"}}}]},"finishReason":"STOP"}]}\n\n',
-      _ => 'data: {"p":"response/fragments","v":{"type":"ANSWER","content":"reply"}}\n\ndata: {"p":"response/status","v":"FINISHED"}\n\n',
+      _ => throw StateError('Unexpected fixture'),
     };
-    if (provider == 'deepseek') {
-      final transport = _SseAdapter([data], captureBody: true);
-      final client = Dio()..httpClientAdapter = transport;
-      var created = 0;
-      client.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
-        if (options.uri.path == '/api/v0/chat_session/create') {
-          expect(options.uri.origin, 'https://chat.deepseek.com');
-          expect(options.followRedirects, isFalse);
-          expect(options.data, isEmpty);
-          created++;
-          return handler.resolve(Response(requestOptions: options, statusCode: 200,
-            data: {'data': {'biz_data': {'chat_session': {'id': 'session-$requests'}}}}));
-        }
-        expect(created, 1);
-        expect(options.followRedirects, isFalse);
-        expect(options.uri.origin, 'https://chat.deepseek.com');
-        if (options.uri.path == '/api/v0/chat_session/delete') {
-          expect(options.cancelToken, isNot(same(cancelToken)));
-          expect(options.data, {'chat_session_id': 'session-$requests'});
-          expect(transport.requestCount, 1);
-          final payload = jsonDecode(transport.lastBody!);
-          expect(payload['chat_session_id'], 'session-$requests');
-          expect(payload['model_type'], 'expert');
-          expect(payload['prompt'], 'hello');
-          expect(payload.containsKey('messages'), isFalse);
-          requests++;
-          return handler.resolve(Response(requestOptions: options, statusCode: 200));
-        }
-        expect(options.uri.path, '/api/v0/chat/completion');
-        handler.next(options);
-      }));
-      return DeepSeekChatRequest.granted(
-        authorizedClient: client,
-        body: body,
-        model: model,
-        eligibleModes: deepSeekModes,
-        cancelToken: cancelToken,
-      );
-    }
     final transport = _SseAdapter([data], captureBody: true);
-    final client = Dio()..httpClientAdapter = transport;
-    final response = await client.post<ResponseBody>(
-      'https://$provider.invalid/fixture-model',
-      data: body,
+    return personalSse(
+      endpoint: Uri.https('$provider.invalid', '/$model'),
+      body: body,
       cancelToken: cancelToken,
-      options: Options(responseType: ResponseType.stream),
+      openClient: () {
+        final client = Dio()..httpClientAdapter = transport;
+        client.interceptors.add(InterceptorsWrapper(onResponse: (response, handler) {
+          expect(response.requestOptions.followRedirects, isFalse);
+          expect(response.requestOptions.uri.host, '$provider.invalid');
+          final payload = jsonDecode(transport.lastBody!);
+          final tool = payload['tools'].single;
+          if (provider == 'claude') {
+            expect(payload['model'], model);
+            expect(tool['name'], 'lookup');
+            expect(tool['input_schema']['type'], 'object');
+          } else {
+            final declaration = tool['functionDeclarations'].single;
+            expect(declaration['name'], 'lookup');
+            expect(declaration['parameters']['type'], 'object');
+          }
+          requests++;
+          handler.next(response);
+        }));
+        return client;
+      },
     );
-    final payload = jsonDecode(transport.lastBody!);
-    final tool = payload['tools'].single;
-    if (provider == 'claude') {
-      expect(payload['model'], model);
-      expect(tool['name'], 'lookup');
-      expect(tool['input_schema']['type'], 'object');
-    } else {
-      final declaration = tool['functionDeclarations'].single;
-      expect(declaration['name'], 'lookup');
-      expect(declaration['parameters']['type'], 'object');
-    }
-    requests++;
-    return response.data!.stream.cast<List<int>>();
   }
 }
 
@@ -305,7 +321,7 @@ void main() {
   ]) {
     test('personal grant for $id in Chat and Task Flow', () async {
       final preferences = _MemoryPreferences();
-      final fixture = _PersonalFixture(id);
+      final fixture = id == 'deepseek' ? _DeepSeekFixture() : _PersonalFixture(id);
       final modelId = fixture.modelId;
       final accounts = LlmAccountConnectorService(
         preferences: preferences,
@@ -535,7 +551,7 @@ void main() {
         cancelToken: CancelToken(),
         onRequestSent: null,
       );
-      if (!fixture.tools) {
+      {
         final revoked = await prepareTurn() as Stream;
         fixture.entitled = false;
         await expectLater(revoked.drain<void>(),
@@ -543,7 +559,7 @@ void main() {
         expect(fixture.requests, 2);
         fixture.entitled = true;
       }
-      final pending = fixture.tools ? null : await prepareTurn();
+      final pending = await prepareTurn();
       await checkInvalidation(account, () async {
         await connect();
       });
