@@ -534,6 +534,11 @@ abstract interface class AiGatewayLocalCliAuthentication {
   Future<void> logout(AiGatewayAccount account);
 }
 
+/// Optional capability for registered personal inference grants.
+abstract interface class PersonalGrantAvailability {
+  bool supportsPersonalGrant(String provider);
+}
+
 /// Performs provider browser OAuth without exposing token material through the
 /// public Gateway. Implementations commit tokens directly to secure storage.
 abstract interface class AiGatewayOAuthAuthorization {

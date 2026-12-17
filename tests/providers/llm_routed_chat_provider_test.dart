@@ -499,6 +499,23 @@ void main() {
       );
       expect(fixture.requests, 2);
       expect(transport.requestCount, 0);
+      final visible = (await runtime.accountManagement.listAccounts())
+          .singleWhere((item) => item.id == id);
+      final reconnected = await runtime.oauthAuthorization.authorize(
+        visible,
+        openExternalAuthorization: (uri, callback, cancel) async {
+          final target = Uri.parse(uri.queryParameters['redirect_uri']!);
+          expect(target.path, '/auth/callback');
+          callback.ignore();
+          return target.replace(queryParameters: {
+            'code': 'test-code',
+            'state': uri.queryParameters['state']!,
+          });
+        },
+      );
+      expect(reconnected.authType, 'personal');
+      expect(reconnected.id, id);
+      expect(await accounts.readCredential(id), isNull);
       final removed = await accounts.connectPersonal(
         provider: id,
         accountId: id,

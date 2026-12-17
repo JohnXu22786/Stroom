@@ -299,6 +299,12 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       }
     }
     return _ManagementData(
+      personalProviders: {
+        for (final account in gatewayAccounts)
+          if (account.authType == 'personal' &&
+              _canAuthorizePersonal(gateway, account.connectorType))
+            account.connectorType,
+      },
       accounts: gatewayAccounts,
       groups: results[1] as List<AiGatewayModelGroup>,
       providerCatalog: gateway.providerCatalog,
@@ -333,6 +339,12 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       useSafeArea: false,
       builder: (_) => _AccountEditorDialog(
         existingNames: names,
+        personalProviders: {
+          for (final entry in const {
+            'claude': 'Claude', 'gemini': 'Gemini', 'deepseek': 'DeepSeek',
+          }.entries)
+            if (_canAuthorizePersonal(gateway, entry.key)) entry.key: entry.value,
+        },
         onSave: (result) => _saveAccountResult(gateway, result),
         providerCatalog: gateway.providerCatalog,
         modelDiscovery: gateway.modelDiscovery,
@@ -388,13 +400,32 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
     AiGatewayAccount account, {
     VoidCallback? onChanged,
   }) async {
-    if (account.authType == 'personal') {
-      _showError(AppLocalizations.of(context)?.llmPersonalUnavailable ??
-          '当前版本暂不支持个人账号登录。API 密钥无法续期此账号。');
-      return false;
-    }
     final gateway = await _gatewayFuture;
     if (!mounted) return false;
+    if (account.authType == 'personal') {
+      final l10n = AppLocalizations.of(context);
+      if (!_canAuthorizePersonal(gateway, account.connectorType)) {
+        _showError(l10n?.llmPersonalUnavailable ??
+            '当前版本暂不支持个人账号登录。API 密钥无法续期此账号。');
+        return false;
+      }
+      try {
+        final saved = await _saveAccountResult(
+          gateway,
+          _AccountEditResult(account, '', requiresOAuthAuthorization: true),
+        );
+        if (saved == null || !mounted) return false;
+        await _afterSave(saved);
+        onChanged?.call();
+        return true;
+      } on AiGatewayOAuthException {
+        if (mounted) {
+          _showError(l10n?.llmProviderAuthorizationFailed(account.displayName) ??
+              '授权失败');
+        }
+        return false;
+      }
+    }
     final saved = await showDialog<AiGatewayAccount>(
       context: context,
       useSafeArea: false,
@@ -1806,6 +1837,8 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
                 .firstOrNull ??
             account;
         return _AccountCard(
+          personalUnavailable: current.authType == 'personal' &&
+              !detailData.personalProviders.contains(current.connectorType),
           account: current,
           providerCatalog: detailData.providerCatalog,
           recentError: _recentRequestErrorForAccount(
@@ -2991,7 +3024,14 @@ class _DeviceAuthorizationDialogState
   }
 }
 
+bool _canAuthorizePersonal(AiGatewayFacade gateway, String provider) {
+  final auth = gateway.oauthAuthorization;
+  return !kIsWeb && auth is PersonalGrantAvailability &&
+      (auth as PersonalGrantAvailability).supportsPersonalGrant(provider);
+}
+
 class _ManagementData {
+  final Set<String> personalProviders;
   final List<AiGatewayAccount> accounts;
   final List<AiGatewayModelGroup> groups;
   final AiGatewayProviderCatalog providerCatalog;
@@ -3000,6 +3040,7 @@ class _ManagementData {
   final bool runtimeUsageAvailable;
 
   const _ManagementData({
+    required this.personalProviders,
     required this.accounts,
     required this.groups,
     required this.providerCatalog,
@@ -3478,8 +3519,9 @@ class _AccountModelRow extends StatelessWidget {
 }
 
 String _accountActionLabel(AiGatewayAccount account, AppLocalizations? l10n) {
-  if (account.status == AiGatewayAccountStatus.needsAttention &&
-      account.authType == 'oauth') {
+  if (account.authType == 'personal' ||
+      (account.status == AiGatewayAccountStatus.needsAttention &&
+          account.authType == 'oauth')) {
     return l10n?.llmReauthorize ?? '重新授权';
   }
   if (account.status == AiGatewayAccountStatus.needsAttention &&
@@ -3871,6 +3913,7 @@ class _GroupMemberDetailPage extends StatelessWidget {
 }
 
 class _AccountCard extends StatelessWidget {
+  final bool personalUnavailable;
   final AiGatewayAccount account;
   final AiGatewayProviderCatalog providerCatalog;
   final String? recentError;
@@ -3885,6 +3928,7 @@ class _AccountCard extends StatelessWidget {
   final VoidCallback onTogglePaused;
 
   const _AccountCard({
+    required this.personalUnavailable,
     required this.account,
     required this.providerCatalog,
     required this.recentError,
@@ -3988,7 +4032,7 @@ class _AccountCard extends StatelessWidget {
         _DetailSection(
           icon: Icons.link,
           title: l10n?.llmConnectionStatusLabel ?? '连接状态',
-          trailing: account.authType == 'personal'
+          trailing: personalUnavailable
               ? null
               : FilledButton.tonalIcon(
                   onPressed: onEdit,
@@ -3999,7 +4043,7 @@ class _AccountCard extends StatelessWidget {
             _StatusSummary(
               icon: _statusIcon(account.status),
               label: _statusLabel(account.status, l10n),
-              description: account.authType == 'personal'
+              description: personalUnavailable
                   ? l10n?.llmPersonalUnavailable ??
                       '当前版本暂不支持个人账号登录。API 密钥无法续期此账号。'
                   : _connectionExplanation(account.status, l10n),
@@ -4772,6 +4816,7 @@ class _AccountEditResult {
 }
 
 class _AccountEditorDialog extends StatefulWidget {
+  final Map<String, String> personalProviders;
   final AiGatewayAccount? account;
   final Set<String> existingNames;
   final Future<AiGatewayAccount?> Function(_AccountEditResult) onSave;
@@ -4780,6 +4825,7 @@ class _AccountEditorDialog extends StatefulWidget {
   final AiGatewayModelDiscovery modelDiscovery;
 
   const _AccountEditorDialog({
+    this.personalProviders = const {},
     this.account,
     this.existingNames = const {},
     required this.onSave,
@@ -5156,6 +5202,34 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   bool _saving = false;
   late bool _details = widget.account != null;
   bool _nameEdited = false;
+
+  Future<void> _addPersonal(String provider) async {
+    if (_saving) return;
+    final name = widget.personalProviders[provider]!;
+    _suggestName('$name OAuth');
+    _saving = true;
+    try {
+      final saved = await widget.onSave(_AccountEditResult(
+        AiGatewayAccount(
+          id: const Uuid().v4(),
+          displayName: _name.text,
+          connectorType: provider,
+          authType: 'personal',
+          status: AiGatewayAccountStatus.unknown,
+        ),
+        '',
+        requiresOAuthAuthorization: true,
+      ));
+      if (mounted && saved != null) Navigator.pop(context, saved);
+    } on AiGatewayOAuthException {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(AppLocalizations.of(context)?.llmProviderAuthorizationFailed(name) ?? '授权失败'),
+      ));
+    } finally {
+      _saving = false;
+    }
+  }
 
   void _suggestName(String value) {
     if (_nameEdited || widget.account != null) return;
@@ -6161,6 +6235,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final content = configuring
         ? _configuration(context)
         : _ConnectorPicker(
+            personalProviders: widget.personalProviders,
             providers: widget.providerCatalog.providers.toList(),
             selectedId: _step == _AccountStep.choose ? '' : selectedId,
             selectedAuth: _authType,
@@ -6171,6 +6246,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
             onChanged: (value) {
               FocusScope.of(context).unfocus();
               final route = value.split('|');
+              if (route.last == 'personal') {
+                unawaited(_addPersonal(route.first));
+                return;
+              }
               final id = route.first == 'custom-openai-endpoint'
                   ? 'openai-compatibility'
                   : route.first;
@@ -10187,6 +10266,7 @@ String? _featuredBrand(String id) => switch (id) {
 };
 
 class _ConnectorPicker extends StatefulWidget {
+  final Map<String, String> personalProviders;
   final List<AiGatewayProviderDefinition> providers;
   final String selectedId;
   final String selectedAuth;
@@ -10195,6 +10275,7 @@ class _ConnectorPicker extends StatefulWidget {
   final VoidCallback onCancel;
 
   const _ConnectorPicker({
+    this.personalProviders = const {},
     required this.providers,
     required this.selectedId,
     required this.selectedAuth,
@@ -10304,6 +10385,17 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
     }
 
     final select = widget.onChanged;
+    for (final entry in widget.personalProviders.entries) {
+      final name = '${entry.value} OAuth';
+      if (!'$name personal subscription'.toLowerCase().contains(query)) continue;
+      add(name, entry.key, ListTile(
+        key: ValueKey('llm_personal_${entry.key}'),
+        leading: _ConnectorBrandIcon(providerId: entry.key, size: 30),
+        title: ConstrainedText(name, maxLines: 1),
+        subtitle: Text(l10n?.llmCliLogin ?? '使用浏览器登录'),
+        onTap: () => select('${entry.key}|personal'),
+      ));
+    }
 
     for (final entry in _compatibleDefaults.entries) {
       final defaults = entry.value;
