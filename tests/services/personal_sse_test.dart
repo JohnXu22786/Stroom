@@ -75,6 +75,44 @@ void main() {
       expect(transport.closed, !early);
     });
   }
+  for (final status in [401, 403, 503]) {
+    test('Personal SSE interceptor rejection $status', () async {
+      final transport = _Transport(status, 'text/html');
+      final client = Dio()..httpClientAdapter = transport;
+      client.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (request, handler) {
+            handler.reject(
+              DioException(
+                requestOptions: request,
+                message: 'private',
+                response: Response(requestOptions: request, statusCode: status),
+              ),
+            );
+          },
+        ),
+      );
+      final result = personalSse(
+        endpoint: Uri.https('grant.invalid', '/turn'),
+        openClient: () => client,
+        body: {},
+        cancelToken: null,
+      );
+      await expectLater(
+        result.drain<void>(),
+        throwsA(
+          allOf(
+            status == 503
+                ? isA<StateError>()
+                : isA<LlmConnectorAuthenticationRequired>(),
+            predicate((Object e) => !e.toString().contains('private')),
+          ),
+        ),
+      );
+      expect(transport.closed, isTrue);
+      expect(transport.requests, 0);
+    });
+  }
   for (final status in [0, 200, 302, 401, 403, 500]) {
     test('Sanitize failure $status and close client', () async {
       final transport = _Transport(status, 'text/html');
