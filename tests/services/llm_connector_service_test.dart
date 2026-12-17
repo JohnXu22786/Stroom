@@ -427,7 +427,8 @@ void main() {
     expect(current.models, isEmpty);
   });
 
-  for (final site in ['Conol', 'HuggingChat']) {
+  for (final site in ['Conol', 'HuggingChat', 'Yuanbao']) {
+    final yuanbao = site == 'Yuanbao';
     final hugging = site == 'HuggingChat';
   test('$site Cookie refresh and Chat and Task Flow', () async {
     final preferences = _MemoryPreferences();
@@ -439,6 +440,16 @@ void main() {
       captured.add(options);
       expect(options.headers['Cookie'], 'sid=mock');
       expect(options.followRedirects, isFalse);
+      if (yuanbao) {
+        expect(options.uri.origin, 'https://yuanbao.tencent.com');
+        if (options.uri.path.endsWith('/create')) {
+          if (rotate) await accounts.saveAccount(saved, secret: 'sid=new');
+          return ResponseBody.fromString('{"id":"owned"}', 200, headers: const {'content-type':['application/json']});
+        }
+        expect(options.uri.path, '/api/chat/owned');
+        expect(options.data['chatModelId'], 'deep_seek');
+        return ResponseBody.fromString('data: {"type":"text","msg":"reply","stopReason":"stop"}\n\n', 200, headers: const {'content-type':['text/event-stream']});
+      }
       if (hugging) {
         expect(options.uri.origin, 'https://huggingface.co');
         final path = options.uri.path;
@@ -475,14 +486,16 @@ void main() {
     });
     accounts = LlmAccountConnectorService(preferences: preferences,
         credentialStore: _MemoryCredentials(),dio:dio);
+    final selected = yuanbao ? 'deepseek-r1' : 'model';
     saved = await accounts.saveAccount(LlmAccount(
       id:'conol',displayName:'Conol',connectorType:'openai-compatibility',
       authType:'cookie',status:LlmAccountStatus.ready,
-      endpointConfig: {'baseUrl':hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api','apiProtocol':'openai.chat_completions'},
-      models:[_upstreamModel('model')],
+      endpointConfig: {'baseUrl':yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api','apiProtocol':'openai.chat_completions'},
+      models:[LlmUpstreamModel(id:'model-model',upstreamModelId:selected,displayName:selected,capabilities:const {'chat':true,'streaming':true})],
     ),secret:'sid=mock');
     final catalog = await accounts.discoverModels(saved,refreshRemote:true);
-    expect(catalog.single.upstreamModelId,'model');
+    expect(catalog.single.upstreamModelId,selected);
+    if (yuanbao) expect(captured,isEmpty);
     await accounts.saveAccount(LlmAccount(
       id:saved.id,displayName:saved.displayName,connectorType:saved.connectorType,
       authType:saved.authType,status:saved.status,credentialRef:saved.credentialRef,
@@ -491,11 +504,11 @@ void main() {
     saved = (await accounts.getAccount(saved.id))!;
     final client = LlmConnectorHttpClient(accountService:accounts,dio:dio);
     final group =
-        LlmModelGroup(id: 'custom', displayName: 'Custom', members: const [
+        LlmModelGroup(id: 'custom', displayName: 'Custom', members: [
       LlmModelGroupMember(
           accountId: 'conol',
           localModelId: 'model-model',
-          upstreamModelId: 'model'),
+          upstreamModelId: selected),
     ]);
     await accounts.saveModelGroup(group);
     final config =
@@ -533,7 +546,9 @@ void main() {
       final events = await route.chatStream(const [{'role':'user','content':'hello'}]).toList();
       expect(events.map((e) => e.text).join(), 'reply');
     }
-    if (hugging) {
+    if (yuanbao) {
+      expect(captured,hasLength(4));
+    } else if (hugging) {
       final turns = captured.where((r) => r.uri.path == '/chat/conversation/0123456789abcdef01234567');
       expect(turns, hasLength(2));
       expect(captured.where((r) => r.method == 'DELETE').map((r) => r.uri.path),
@@ -544,11 +559,11 @@ void main() {
       expect(captured.where((r)=>r.uri.path.endsWith('/messages')),hasLength(4));
     }
     rotate = true;
-    final pending = await client.request(account:saved, modelId:'model', stream:true,
-        body:const {'model':'model','messages':[{'role':'user','content':'hello'}]});
+    final pending = await client.request(account:saved, modelId:selected, stream:true,
+        body:{'model':selected,'messages':[{'role':'user','content':'hello'}]});
     await expectLater((pending.body as Stream).drain<void>(), throwsA(isA<LlmConnectorAuthenticationRequired>()));
     if (hugging) expect(captured.last.method, 'GET');
-    expect(captured.last.uri.path,hugging ? '/chat/api/v2/conversations/0123456789abcdef01234567' : '/api/sessions/owned/model');
+    expect(captured.last.uri.path,yuanbao ? '/api/user/agent/conversation/create' : hugging ? '/chat/api/v2/conversations/0123456789abcdef01234567' : '/api/sessions/owned/model');
   });
   }
 
