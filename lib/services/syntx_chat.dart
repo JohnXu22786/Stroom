@@ -5,6 +5,84 @@ import '../providers/account_sse.dart';
 import 'llm_connector_authentication.dart';
 import 'llm_connector_cancellation.dart';
 
+const _base = 'https://api.syntx.ai/api/v1';
+
+/// Caller owns the account-scoped client. Never cache a grant across accounts.
+Future<Map<String, ({String label, String aiName})>> listSyntxModels(
+  Dio dio,
+  CancelToken token,
+  Future<String> Function() credential,
+) async {
+  void check() {
+    if (token.isCancelled) throw const LlmConnectorRequestCancelled();
+  }
+
+  try {
+    check();
+    final secret = await credential();
+    check();
+    if (secret.isEmpty || secret.contains(RegExp(r'\s'))) {
+      throw const LlmConnectorAuthenticationRequired();
+    }
+    final catalog = await dio.get<Object?>(
+      '$_base/llm/models?enabled_only=true&lang=en',
+      cancelToken: token,
+      options: Options(
+        followRedirects: false,
+        headers: {'Authorization': 'Bearer $secret'},
+        validateStatus: (_) => true,
+      ),
+    );
+    check();
+    if (catalog.statusCode == 401) {
+      throw const LlmConnectorAuthenticationRequired();
+    }
+    if (catalog.statusCode != 200) {
+      throw const FormatException();
+    }
+    final data = catalog.data;
+    final rows = data is Map ? data['models'] : data;
+    if (rows is! List) {
+      throw const FormatException();
+    }
+
+    if (await credential() != secret) {
+      throw const LlmConnectorAuthenticationRequired();
+    }
+    check();
+    final seen = <String>{};
+    final result = <String, ({String label, String aiName})>{};
+    for (final row in rows.whereType<Map>()) {
+      final id = row['id'], family = row['ai_name'], label = row['label'];
+      if (id is! String || id.isEmpty || id.trim() != id) {
+        continue;
+      }
+      if (!seen.add(id)) {
+        result.remove(id);
+        continue;
+      }
+      if ((row.containsKey('enabled') && row['enabled'] != true) ||
+          family is! String ||
+          family.trim().isEmpty) {
+        continue;
+      }
+      result[id] = (
+        label: label is String && label.trim().isNotEmpty ? label.trim() : id,
+        aiName: family.trim(),
+      );
+    }
+    if (result.isEmpty) {
+      throw const FormatException();
+    }
+    return Map.unmodifiable(result);
+  } on LlmConnectorAuthenticationRequired {
+    rethrow;
+  } catch (_) {
+    check();
+    throw StateError('Syntx catalog unavailable');
+  }
+}
+
 /// OmniRoute d1ba822 syntxExecute. Caller supplies a fresh, unauthenticated
 /// transport per turn and verifies the grant before each request.
 Stream<AIStreamEvent> sendSyntx({
@@ -17,7 +95,7 @@ Stream<AIStreamEvent> sendSyntx({
   if (prompt.trim().isEmpty || prompt.length > 200000 || model.trim().isEmpty) {
     throw const FormatException('Invalid Syntx turn');
   }
-  const base = 'https://api.syntx.ai/api/v1';
+
   Dio? client;
   void check() {
     if (token.isCancelled) throw const LlmConnectorRequestCancelled();
@@ -42,7 +120,7 @@ Stream<AIStreamEvent> sendSyntx({
     Future<Map> post(String path, Map<String, Object> data) async {
       await active();
       final response = await dio.post<Object?>(
-        '$base/$path',
+        '$_base/$path',
         data: data,
         cancelToken: token,
         options: Options(
@@ -61,35 +139,12 @@ Stream<AIStreamEvent> sendSyntx({
       return response.data as Map;
     }
 
-    await active();
-    final catalog = await dio.get<Object?>(
-      '$base/llm/models?enabled_only=true&lang=en',
-      cancelToken: token,
-      options: Options(
-        followRedirects: false,
-        headers: {'Authorization': 'Bearer $secret'},
-        validateStatus: (_) => true,
-      ),
-    );
-    check();
-    if (catalog.statusCode == 401) {
-      throw const LlmConnectorAuthenticationRequired();
-    }
-    if (catalog.statusCode != 200) {
-      throw const FormatException();
-    }
-    final data = catalog.data;
-    final rows = data is Map ? data['models'] : data;
-    if (rows is! List) {
-      throw const FormatException();
-    }
-    final selected = rows.whereType<Map>().singleWhere(
-      (row) => row['id'] == model,
-    );
-    final aiName = selected['ai_name'];
-    if (aiName is! String ||
-        aiName.trim().isEmpty ||
-        selected['enabled'] == false) {
+    final models = await listSyntxModels(dio, token, () async {
+      await active();
+      return secret;
+    });
+    final aiName = models[model]?.aiName;
+    if (aiName == null) {
       throw const FormatException();
     }
     final chat = await post('chats', {'title': 'Stroom', 'scope': 'text'});
