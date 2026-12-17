@@ -146,6 +146,7 @@ abstract class _PersonalFixture implements PersonalInferenceAdapter {
     expect(redirect.path, '/auth/callback');
     return 'private-$provider';
   }
+  bool offline = false;
   bool reuseLocalId = false;
   String? refreshedModel;
   bool entitled = true;
@@ -155,6 +156,7 @@ abstract class _PersonalFixture implements PersonalInferenceAdapter {
   @override
   Future<PersonalAccess> inspect(String credential) async {
     expect(credential, 'private-$provider');
+    if (offline) throw StateError('network unavailable');
     return PersonalAccess(
       subject: subject,
       personalInference: entitled,
@@ -574,7 +576,15 @@ void main() {
         providers.first.chatStream(messages).toList(),
         throwsA(isA<AiGatewayExecutionException>()),
       );
+      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.needsAttention);
       fixture.entitled = true;
+      await accounts.discoverModels(account);
+      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
+      fixture.offline = true;
+      await expectLater(accounts.discoverModels(account),
+          throwsA(isA<LlmAccountConnectorException>()));
+      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
+      fixture.offline = false;
       fixture.expired = true;
       await expectLater(
         accounts.discoverModels(account),
@@ -584,6 +594,7 @@ void main() {
         connect(),
         throwsA(isA<LlmAccountConnectorException>()),
       );
+      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.needsAttention);
       fixture.expired = false;
       fixture.subject = 'other';
       await expectLater(

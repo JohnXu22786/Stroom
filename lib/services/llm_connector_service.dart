@@ -1160,6 +1160,8 @@ class PersonalAccess {
 /// updated. Mutations share the M1 transaction lease with migration and backup.
 class LlmAccountConnectorService {
   final Map<String, Object> _pendingPersonal = {};
+  // Observed grant state is scoped to this service and credential generation.
+  final Map<String, String> _personalAttention = {};
   final Map<String, PersonalInferenceAdapter> _personalAdapters;
 
   bool supportsPersonalGrant(String provider) =>
@@ -1257,7 +1259,13 @@ class LlmAccountConnectorService {
           (await getAccount(account.id))?.credentialRef != ref) {
         throw const LlmAccountConnectorException();
       }
+      if (!access.personalInference || !access.expiresAt.isAfter(DateTime.now())) {
+        _personalAttention[account.id] = ref;
+      }
       access.validate();
+      if (_personalAttention[account.id] == ref) {
+        _personalAttention.remove(account.id);
+      }
       return (access: access, credential: credential, adapter: adapter);
     } catch (_) {
       throw const LlmAccountConnectorException();
@@ -1388,7 +1396,9 @@ class LlmAccountConnectorService {
             account.authType == 'oauth' &&
             await _qoderOAuthNeedsReauthorization(account);
         final unavailablePersonal = account.authType == 'personal' &&
-            !_personalAdapters.containsKey(account.connectorType);
+            (!_personalAdapters.containsKey(account.connectorType) ||
+                account.credentialRef == null ||
+                _personalAttention[account.id] == account.credentialRef);
         if (!unavailablePersonal && !expiredQoder && !poeGrantExpired(account)) {
           continue;
         }
