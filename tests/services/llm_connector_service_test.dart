@@ -427,10 +427,17 @@ void main() {
     expect(current.models, isEmpty);
   });
 
-  test('Website Cookie discovery rejection preserves paused accounts', () async {
+  for (final resolved in [false, true]) {
+  test('Website Cookie discovery rejection preserves paused accounts resolved=$resolved', () async {
     final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
       return ResponseBody.fromString('private', 401);
     });
+    if (resolved) {
+      dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
+        handler.resolve(Response<ResponseBody>(requestOptions: request,
+            statusCode: 401, data: ResponseBody.fromString('private', 401)));
+      }));
+    }
     final accounts = LlmAccountConnectorService(
       preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio,
     );
@@ -447,6 +454,7 @@ void main() {
           state == LlmAccountStatus.paused ? state : LlmAccountStatus.needsAttention);
     }
   });
+  }
 
   for (final site in ['syntx', 'twinmind']) {
     final twin = site == 'twinmind';

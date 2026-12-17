@@ -51,7 +51,13 @@ class HuggingChatClient extends http.BaseClient {
               status != null && status >= 200 && status < 300,
         ),
       );
-      return http.StreamedResponse(response.data!.stream, response.statusCode!);
+      // An interceptor can resolve a response without running validateStatus.
+      final status = response.statusCode;
+      if (status == null || status < 200 || status >= 300) {
+        await response.data?.stream.listen(null).cancel();
+        throw DioException(requestOptions: response.requestOptions, response: response);
+      }
+      return http.StreamedResponse(response.data!.stream, status);
     } on DioException catch (error) {
       if (error.response?.statusCode == 401) onUnauthorized?.call();
       rethrow;
