@@ -388,6 +388,11 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
     AiGatewayAccount account, {
     VoidCallback? onChanged,
   }) async {
+    if (account.authType == 'personal') {
+      _showError(AppLocalizations.of(context)?.llmPersonalUnavailable ??
+          '当前版本暂不支持个人账号登录。API 密钥无法续期此账号。');
+      return false;
+    }
     final gateway = await _gatewayFuture;
     if (!mounted) return false;
     final saved = await showDialog<AiGatewayAccount>(
@@ -3983,16 +3988,21 @@ class _AccountCard extends StatelessWidget {
         _DetailSection(
           icon: Icons.link,
           title: l10n?.llmConnectionStatusLabel ?? '连接状态',
-          trailing: FilledButton.tonalIcon(
-            onPressed: onEdit,
-            icon: const Icon(Icons.edit_outlined, size: 18),
-            label: Text(_accountActionLabel(account, l10n)),
-          ),
+          trailing: account.authType == 'personal'
+              ? null
+              : FilledButton.tonalIcon(
+                  onPressed: onEdit,
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: Text(_accountActionLabel(account, l10n)),
+                ),
           children: [
             _StatusSummary(
               icon: _statusIcon(account.status),
               label: _statusLabel(account.status, l10n),
-              description: _connectionExplanation(account.status, l10n),
+              description: account.authType == 'personal'
+                  ? l10n?.llmPersonalUnavailable ??
+                      '当前版本暂不支持个人账号登录。API 密钥无法续期此账号。'
+                  : _connectionExplanation(account.status, l10n),
               status: account.status,
             ),
             _KeyValueRow(
@@ -4554,6 +4564,7 @@ String _authLabel(
       _ => 'API Key',
     },
     'pat' => 'Personal Access Token',
+    'personal' => 'OAuth',
     'oauth' => l10n?.llmAccountUiSubscribeTo ?? '订阅 OAuth',
     'setup_token' => 'Setup Token',
     'service_account' => l10n?.llmAccountUiGoogleService ?? 'Google 服务账号',
@@ -4576,6 +4587,7 @@ String _authSourceLabel(
 ) {
   final provider = connector?.displayName ?? account.connectorType;
   return switch (account.authType) {
+    'personal' => '$provider OAuth',
     'oauth' =>
       account.connectorType == 'vertex'
           ? '$provider ${l10n?.llmAccountUiLegacyOAuth ?? '旧版 OAuth（不支持）'}; ${l10n?.llmAccountUiPleaseSelect ?? '请选择受支持的认证方式后再保存此账号。'}'

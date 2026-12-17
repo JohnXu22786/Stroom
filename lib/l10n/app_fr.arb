@@ -1,4 +1,5 @@
 {
+  "llmPersonalUnavailable": "La connexion personnelle est indisponible dans cette version. Une clé API ne peut pas renouveler cet accès.",
   "llmApiKeyBillingNotice": "Cette clé utilise le quota de l’API et peut entraîner des frais. Elle ne vous connecte pas à votre compte de chat personnel.",
   "llmSubscriptionGateway": "Passerelle d’abonnement {name}",
   "llmSubscriptionGatewayGuide": "Connectez le compte dans OmniRoute ou CLIProxyAPI. Saisissez uniquement l’URL HTTPS /v1 et la clé de la passerelle. Ne collez aucun cookie ni jeton de compte. Enregistrez et actualisez les modèles. Les identifiants sans préfixe ne garantissent ni abonnement ni quota. Vérifiez la facturation et désactivez le relais payant sur la passerelle.",

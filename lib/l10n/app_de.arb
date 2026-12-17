@@ -1,4 +1,5 @@
 {
+  "llmPersonalUnavailable": "Die persönliche Anmeldung ist in dieser Version nicht verfügbar. Ein API-Schlüssel kann diesen Zugang nicht erneuern.",
   "llmApiKeyBillingNotice": "Dieser Schlüssel nutzt das API-Kontingent und kann Kosten verursachen. Er meldet dich nicht bei deinem persönlichen Chatkonto an.",
   "llmSubscriptionGateway": "{name}-Abogateway",
   "llmSubscriptionGatewayGuide": "Verbinde zuerst das Konto in OmniRoute oder CLIProxyAPI. Gib nur die HTTPS-URL mit /v1 und den Gateway-Schlüssel ein. Keine Cookies oder Kontotokens einfügen. Speichere und aktualisiere die Modelle. IDs ohne Präfix bestätigen weder Abo noch Kontingent. Prüfe die Abrechnung und deaktiviere kostenpflichtige Ausweichrouten am Gateway.",

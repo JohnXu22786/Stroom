@@ -10,6 +10,10 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get llmPersonalUnavailable =>
+      'El inicio de sesión personal no está disponible en esta versión. Una clave de API no puede renovar este acceso.';
+
+  @override
   String get llmApiKeyBillingNotice =>
       'Esta clave usa la cuota de la API y puede generar cargos. No inicia sesión en tu cuenta personal de chat.';
 
@@ -14759,6 +14763,10 @@ class AppLocalizationsEs extends AppLocalizations {
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
 class AppLocalizationsEsEs extends AppLocalizationsEs {
   AppLocalizationsEsEs() : super('es_ES');
+
+  @override
+  String get llmPersonalUnavailable =>
+      'El inicio de sesión personal no está disponible en esta versión. Una clave de API no puede renovar este acceso.';
 
   @override
   String get llmApiKeyBillingNotice =>

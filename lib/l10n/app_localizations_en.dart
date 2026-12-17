@@ -10,6 +10,10 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get llmPersonalUnavailable =>
+      'Personal sign-in is unavailable in this version. An API key cannot renew this account.';
+
+  @override
   String get llmApiKeyBillingNotice =>
       'This key uses API quota and may incur charges. It does not sign you in to your personal chat account.';
 
@@ -14527,6 +14531,10 @@ class AppLocalizationsEn extends AppLocalizations {
 /// The translations for English, as used in the United States (`en_US`).
 class AppLocalizationsEnUs extends AppLocalizationsEn {
   AppLocalizationsEnUs() : super('en_US');
+
+  @override
+  String get llmPersonalUnavailable =>
+      'Personal sign-in is unavailable in this version. An API key cannot renew this account.';
 
   @override
   String get llmApiKeyBillingNotice =>

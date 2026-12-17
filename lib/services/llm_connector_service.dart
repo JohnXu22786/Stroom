@@ -1333,7 +1333,9 @@ class LlmAccountConnectorService {
         final expiredQoder = account.connectorType == 'qoder' &&
             account.authType == 'oauth' &&
             await _qoderOAuthNeedsReauthorization(account);
-        if (!expiredQoder && !poeGrantExpired(account)) {
+        final unavailablePersonal = account.authType == 'personal' &&
+            !_personalAdapters.containsKey(account.connectorType);
+        if (!unavailablePersonal && !expiredQoder && !poeGrantExpired(account)) {
           continue;
         }
         accounts[index] = LlmAccount(

@@ -1678,6 +1678,46 @@ void main() {
     }
   });
 
+  for (final dark in [true, false]) {
+    testWidgets('personal account recovery stays separate from API keys dark=$dark', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 740);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final prefs = _MemoryPreferences();
+      final service = LlmAccountConnectorService(
+        preferences: prefs,
+        credentialStore: _MemoryCredentialStore(),
+      );
+      await service.saveAccount(
+        LlmAccount(id: 'restored', connectorType: 'claude',
+          authType: 'api_key', displayName: 'Restored Claude'),
+        secret: 'mock',
+      );
+      prefs.values.updateAll((_, data) => data.replaceAll('"api_key"', '"personal"'));
+      final restored = (await service.listAccounts()).single;
+      expect(restored.authType, 'personal');
+      expect(restored.status, LlmAccountStatus.needsAttention);
+      await tester.pumpWidget(MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        theme: dark ? ThemeData.dark() : ThemeData.light(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5)),
+          child: child!,
+        ),
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ));
+      await tester.pumpAndSettle();
+      await _openManagementDetail(tester, 'Restored Claude');
+      expect(find.text('OAuth'), findsWidgets);
+      expect(find.textContaining('Personal sign-in is unavailable'), findsWidgets);
+      expect(find.text('Update API credentials'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('picker distinguishes legacy Codex keys from subscriptions', (
     tester,
   ) async {

@@ -1,4 +1,5 @@
 {
+  "llmPersonalUnavailable": "El inicio de sesión personal no está disponible en esta versión. Una clave de API no puede renovar este acceso.",
   "llmApiKeyBillingNotice": "Esta clave usa la cuota de la API y puede generar cargos. No inicia sesión en tu cuenta personal de chat.",
   "llmSubscriptionGateway": "Pasarela de suscripción de {name}",
   "llmSubscriptionGatewayGuide": "Conecta la cuenta en OmniRoute o CLIProxyAPI. Introduce solo la URL HTTPS /v1 y la clave de la pasarela. No pegues cookies ni tokens de cuenta. Guarda y actualiza los modelos. Los ID sin prefijo no garantizan suscripción ni cuota. Comprueba la facturación y desactiva las rutas de respaldo de pago en la pasarela.",
