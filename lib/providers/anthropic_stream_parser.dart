@@ -41,16 +41,24 @@ List<AIStreamEvent> processAnthropicStreamData(
       final block = data['content_block'] as Map<String, dynamic>?;
       if (block == null) break;
       final blockType = block['type'];
-      if (blockType == 'tool_use') {
+      if (blockType == 'text' && block['text'] is String &&
+          (block['text'] as String).isNotEmpty) {
+        events.add(AIStreamEvent(block['text'] as String));
+      } else if (blockType == 'tool_use') {
         final index = data['index'] as int? ?? 0;
         acc._toolCalls[index] = {
           'id': block['id'] as String? ?? '',
           'name': block['name'] as String? ?? '',
+          if (block['input'] is Map) 'initialInput': block['input'],
         };
         acc._toolInputBuffers.remove(index);
       } else if (blockType == 'thinking') {
         // thinking 块开始：新签名槽位
-        acc.thinkingSignatures.add('');
+        acc.thinkingSignatures.add(block['signature'] as String? ?? '');
+        final thought = block['thinking'];
+        if (thought is String && thought.isNotEmpty) {
+          events.add(AIStreamEvent(thought, isReasoning: true));
+        }
       }
 
     case 'content_block_delta':
@@ -126,7 +134,7 @@ AIStreamEvent? buildToolCallEvent(AnthropicStreamAccumulator acc) {
         input = <String, dynamic>{};
       }
     } else {
-      input = <String, dynamic>{};
+      input = e.value['initialInput'] ?? <String, dynamic>{};
     }
     return {
       'id': e.value['id'] as String? ?? 'toolu_${e.key}',
