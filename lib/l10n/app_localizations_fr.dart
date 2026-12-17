@@ -10,6 +10,17 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get llmPoeClientId => 'Poe Client ID';
+
+  @override
+  String get llmPoePoints =>
+      'Uses your Poe points. You can also enter a key manually.';
+
+  @override
+  String get llmPoeClientHelp =>
+      'Choose Create client on Poe, then paste the Client ID below. No client secret is needed.';
+
+  @override
   String get llmLoopbackUnavailable =>
       'Web cannot receive the localhost callback. Sign in using the Stroom app.';
 

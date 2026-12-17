@@ -74,7 +74,7 @@ class PoeAuth {
     final verifier = _verifier;
     final params = callback.queryParametersAll;
     if (verifier == null) throw StateError('Authorization already used');
-    if (callback.replace(query: '').toString() != _callback.toString() ||
+    if (callback.toString().split('?').first != _callback.toString() ||
         callback.hasFragment ||
         params.length != 2 ||
         params['code']?.length != 1 ||
@@ -84,25 +84,29 @@ class PoeAuth {
       throw const FormatException('Invalid Poe callback');
     }
     _verifier = null;
+    final request = http.Request('POST', Uri.https('api.poe.com', '/token'))
+      ..followRedirects = false
+      ..bodyFields = {
+        'grant_type': 'authorization_code',
+        'client_id': authorizationUri.queryParameters['client_id']!,
+        'code': params['code']!.single,
+        'redirect_uri': _callback.toString(),
+        'code_verifier': verifier,
+      };
     final response = await client
-        .post(
-          Uri.https('api.poe.com', '/token'),
-          headers: const {'Content-Type': 'application/x-www-form-urlencoded'},
-          body: {
-            'grant_type': 'authorization_code',
-            'client_id': authorizationUri.queryParameters['client_id']!,
-            'code': params['code']!.single,
-            'redirect_uri': _callback.toString(),
-            'code_verifier': verifier,
-          },
-        )
+        .send(request)
+        .then(http.Response.fromStream)
         .timeout(const Duration(seconds: 30));
     if (response.statusCode == 200) {
       try {
         final data = jsonDecode(response.body);
         if (data is Map && data['api_key'] is String) {
           final key = (data['api_key'] as String).trim();
-          if (key.isNotEmpty) return key;
+          final lifetime = data['api_key_expires_in'];
+          if (key.isNotEmpty &&
+              !key.contains(RegExp(r'\s')) &&
+              (lifetime == null || (lifetime is num && lifetime > 0)))
+            return key;
         }
       } on FormatException {
         // Keep the response body out of the public error.

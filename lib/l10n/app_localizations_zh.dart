@@ -10,6 +10,16 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get llmPoeClientId => 'Poe 客户端 ID';
+
+  @override
+  String get llmPoePoints => '使用你的 Poe 积分。也可以手动填写密钥。';
+
+  @override
+  String get llmPoeClientHelp =>
+      '在 Poe 点击“Create client”，创建客户端后将 Client ID 粘贴到下方。无需填写客户端密钥。';
+
+  @override
   String get llmLoopbackUnavailable => '网页版无法接收本机登录回调，请使用客户端登录。';
 
   @override
