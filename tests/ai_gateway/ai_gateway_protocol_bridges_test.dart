@@ -2790,6 +2790,47 @@ void main() {
             'usageMetadata': {'totalTokenCount': 7},
           },
         );
+        final geminiFinalFrame = AiGatewayProtocolStreamBridge.mapEvents(
+          'google.gemini.generate_content',
+          {
+            'candidates': [
+              {
+                'content': {
+                  'parts': [
+                    {'text': 'final answer'},
+                  ],
+                },
+                'finishReason': 'STOP',
+              },
+            ],
+            'usageMetadata': {'totalTokenCount': 3},
+          },
+        );
+        expect(
+          geminiFinalFrame.map((event) => event.kind),
+          [
+            AiGatewayProtocolStreamEventKind.textDelta,
+            AiGatewayProtocolStreamEventKind.lifecycle,
+            AiGatewayProtocolStreamEventKind.usage,
+          ],
+        );
+        final geminiMetadataOnlyFinalFrame =
+            AiGatewayProtocolStreamBridge.mapEvents(
+          'google.gemini.generate_content',
+          {
+            'candidates': [
+              {'finishReason': 'STOP'},
+            ],
+            'usageMetadata': {'totalTokenCount': 3},
+          },
+        );
+        expect(
+          geminiMetadataOnlyFinalFrame.map((event) => event.kind),
+          [
+            AiGatewayProtocolStreamEventKind.lifecycle,
+            AiGatewayProtocolStreamEventKind.usage,
+          ],
+        );
         final ollamaFrame = AiGatewayProtocolStreamBridge.mapEvents(
           'ollama.chat',
           {
