@@ -1168,6 +1168,13 @@ class PersonalAccess {
 class LlmAccountConnectorService {
   final Map<String, Object> _pendingPersonal = {};
   // Observed grant state is scoped to this service and credential generation.
+  final _rejectedCookies = <String>{};
+
+  void noteRejectedCookie(LlmAccount account) {
+    final ref = account.credentialRef;
+    if (account.authType == 'cookie' && ref != null) _rejectedCookies.add(ref);
+  }
+
   int _inspectionSequence = 0;
   final Map<String, ({String ref, int sequence, bool denied})> _observations = {};
   final Map<String, PersonalInferenceAdapter> _personalAdapters;
@@ -1414,7 +1421,9 @@ class LlmAccountConnectorService {
                 account.credentialRef == null ||
                 (observed != null && observed.denied &&
                     observed.ref == account.credentialRef));
-        if (!unavailablePersonal && !expiredQoder && !poeGrantExpired(account)) {
+        final rejected = account.authType == 'cookie' &&
+            _rejectedCookies.contains(account.credentialRef);
+        if (!rejected && !unavailablePersonal && !expiredQoder && !poeGrantExpired(account)) {
           continue;
         }
         accounts[index] = LlmAccount(
@@ -2229,7 +2238,8 @@ class LlmAccountConnectorService {
               ? {for (final id in await InnerAiChat(_dio, CancelToken(),
                     () async => innerAiToken(await readCookieCredential(account))!).models()) id: id}
               : base == huggingChatBase
-              ? await listHuggingChatModels(HuggingChatClient(_dio, CancelToken(), headers))
+              ? await listHuggingChatModels(HuggingChatClient(_dio, CancelToken(), headers,
+                    onUnauthorized: () => noteRejectedCookie(account)))
               : (await discoverConolModels(_dio, CancelToken(), headers: headers))
                   .map((id, _) => MapEntry(id, id));
           final current = await getAccount(account.id);
@@ -2243,6 +2253,9 @@ class LlmAccountConnectorService {
             upstreamModelId: id, displayName: catalog[id]!,
             capabilities: const {'chat': true, 'streaming': true},
           )];
+        } on DioException catch (error) {
+          if (error.response?.statusCode == 401) noteRejectedCookie(account);
+          throw const LlmAccountConnectorException();
         } catch (_) {
           throw const LlmAccountConnectorException();
         }
@@ -6353,6 +6366,12 @@ class LlmAccountConnectorService {
 
       final savedRecord = <String, dynamic>{...?previous, ...account.toMap()};
       if (previous != null) {
+        // Keep an observed 401 out of the saved settings and replacement grant.
+        if (account.authType == 'cookie' &&
+            account.status == LlmAccountStatus.needsAttention &&
+            _rejectedCookies.contains(account.credentialRef)) {
+          savedRecord['status'] = previous['status'];
+        }
         final endpointConfigChanged =
             jsonEncode(previous['endpointConfig'] ?? const {}) !=
             jsonEncode(account.endpointConfig);
@@ -6427,6 +6446,7 @@ class LlmAccountConnectorService {
           throw const LlmAccountConnectorException();
         }
       }
+      if (credentialToDelete != null) _rejectedCookies.remove(credentialToDelete);
       return LlmAccount.fromMap(savedRecord);
     } catch (_) {
       if (modelGroupsWriteAttempted) {

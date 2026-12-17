@@ -280,7 +280,10 @@ class LlmConnectorHttpClient {
           rethrow;
         } on DioException catch (error) {
           if (token.isCancelled) throw const LlmConnectorRequestCancelled();
-          if (error.response?.statusCode == 401) throw const LlmConnectorAuthenticationRequired();
+          if (error.response?.statusCode == 401) {
+            accountService.noteRejectedCookie(saved);
+            throw const LlmConnectorAuthenticationRequired();
+          }
           throw const LlmConnectorHttpException();
         } catch (_) {
           if (token.isCancelled) throw const LlmConnectorRequestCancelled();
@@ -833,6 +836,7 @@ class LlmConnectorHttpClient {
           }
         }
         if (status < 200 || status >= 300) {
+          if (status == 401 && studio) accountService.noteRejectedCookie(storedAccount);
           final failure = await _failureFromResponse(
             status,
             response.headers.map,

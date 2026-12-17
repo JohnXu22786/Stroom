@@ -427,6 +427,58 @@ void main() {
     expect(current.models, isEmpty);
   });
 
+  test('Website Cookie discovery rejection preserves paused accounts', () async {
+    final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
+      return ResponseBody.fromString('private', 401);
+    });
+    final accounts = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio,
+    );
+    for (final state in [LlmAccountStatus.ready, LlmAccountStatus.paused]) {
+      final saved = await accounts.saveAccount(LlmAccount(
+        id: state.name, displayName: 'HuggingChat', connectorType: 'openai-compatibility',
+        authType: 'cookie', status: state,
+        endpointConfig: const {'baseUrl': 'https://huggingface.co/chat'},
+        models: [_upstreamModel('model')],
+      ), secret: 'sid=mock');
+      await expectLater(accounts.discoverModels(saved, refreshRemote: true),
+          throwsA(isA<LlmAccountConnectorException>()));
+      expect((await accounts.getAccount(saved.id))!.status,
+          state == LlmAccountStatus.paused ? state : LlmAccountStatus.needsAttention);
+    }
+  });
+
+  test('Website Cookie rejection follows the affected credential', () async {
+    var status = 503;
+    final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
+      return ResponseBody.fromString('private', status);
+    });
+    final accounts = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio,
+    );
+    final saved = await accounts.saveAccount(LlmAccount(
+      id: 'site', displayName: 'Notrack', connectorType: 'openai-compatibility',
+      authType: 'cookie', status: LlmAccountStatus.ready,
+      endpointConfig: const {'baseUrl': 'https://notrack.ai/api'},
+      models: [_upstreamModel('notrack-c')],
+    ), secret: 'sid=mock');
+    final client = LlmConnectorHttpClient(accountService: accounts, dio: dio);
+    Future<void> send() async {
+      final response = await client.request(account: saved, modelId: 'notrack-c',
+        stream: true, body: const {'model':'notrack-c', 'messages':[{'role':'user','content':'hello'}]});
+      await (response.body as Stream).drain<void>();
+    }
+    await expectLater(send(), throwsA(isA<LlmConnectorHttpException>()));
+    expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.ready);
+    status = 401;
+    await expectLater(send(), throwsA(isA<LlmConnectorAuthenticationRequired>()));
+    final denied = (await accounts.getAccount(saved.id))!;
+    expect(denied.status, LlmAccountStatus.needsAttention);
+    await accounts.saveAccount(denied, secret: 'sid=new');
+    accounts.noteRejectedCookie(saved); // Delayed 401 for the old credential.
+    expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.ready);
+  });
+
   test('InnerAI rejects a single-origin Cookie on the same platform host', () async {
     final accounts = LlmAccountConnectorService(
       preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(),
