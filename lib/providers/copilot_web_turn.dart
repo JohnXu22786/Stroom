@@ -11,7 +11,7 @@ class CopilotWebTurn {
   }
   final String conversationId;
 
-  String encode(String prompt, String model) {
+  static String validate(String prompt, String model) {
     if (prompt.trim().isEmpty) throw const FormatException('Empty prompt');
     final mode = switch (model) {
       'copilot-chat' || 'copilot-study' || 'copilot' => 'chat',
@@ -19,6 +19,11 @@ class CopilotWebTurn {
       'copilot-smart' || 'copilot-gpt5' => 'smart',
       _ => throw const FormatException('Unknown Copilot model'),
     };
+    return mode;
+  }
+
+  String encode(String prompt, String model) {
+    final mode = validate(prompt, model);
     return jsonEncode({
       'event': 'send',
       'conversationId': conversationId,
