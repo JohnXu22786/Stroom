@@ -1,7 +1,36 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/services/syntx_chat.dart';
 import 'package:stroom/services/llm_connector_http_client.dart';
+
+class _Reader implements HttpClientAdapter {
+  _Reader(this.calls);
+  final List<RequestOptions> calls;
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions r,
+    Stream<Uint8List>? body,
+    Future<void>? cancel,
+  ) async {
+    calls.add(r);
+    expect(r.uri.toString(), 'https://sse.syntx.ai/stream/demo');
+    expect(r.followRedirects, isFalse);
+    expect(r.headers.containsKey('Authorization'), isFalse);
+    expect(r.headers.containsKey('Cookie'), isFalse);
+    return ResponseBody.fromString(
+      'data: {"type":"content","content":"hi"}\n\ndata: [DONE]\n\n',
+      200,
+      headers: {
+        'content-type': ['text/event-stream'],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
 
 void main() {
   for (final rotate in [true, false]) {
@@ -92,26 +121,6 @@ void main() {
                   );
                   return;
                 }
-                if (r.method == 'GET') {
-                  expect(r.headers.containsKey('Authorization'), isFalse);
-                  expect(r.uri.toString(), 'https://sse.syntx.ai/stream/demo');
-                  const headers = {
-                    'content-type': ['text/event-stream'],
-                  };
-                  h.resolve(
-                    Response<ResponseBody>(
-                      requestOptions: r,
-                      statusCode: 200,
-                      headers: Headers.fromMap(headers),
-                      data: ResponseBody.fromString(
-                        'data: {"type":"content","content":"hi"}\n\ndata: [DONE]\n\n',
-                        200,
-                        headers: headers,
-                      ),
-                    ),
-                  );
-                  return;
-                }
                 expect(r.uri.origin, 'https://api.syntx.ai');
                 expect(r.headers['Authorization'], 'Bearer mock');
                 if (calls.length == 2) {
@@ -153,6 +162,7 @@ void main() {
 
       final events = sendSyntx(
         openClient: open,
+        openStreamTransport: () => _Reader(calls),
         credential: () async => secret,
         token: token,
         model: 'demo',
@@ -179,7 +189,7 @@ void main() {
           _ => 1,
         }),
       );
-      expect(clients, mode == 'ok' ? 2 : 1);
+      expect(clients, 1);
     });
   }
 }
