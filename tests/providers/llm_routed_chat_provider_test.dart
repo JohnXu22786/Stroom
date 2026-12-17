@@ -161,7 +161,27 @@ void main() {
       expect(await accounts.getAccount(id), isNull);
       fixture.entitled = true;
       await expectLater(connect(replay: true), throwsA(isA<LlmAccountConnectorException>()));
+      final delayed = Completer<void>();
+      final opened = Completer<void>();
+      final stale = accounts.connectPersonal(
+        provider: id,
+        accountId: id,
+        displayName: 'stale',
+        redirectUri: redirect,
+        open: (uri) async {
+          opened.complete();
+          await delayed.future;
+          return redirect.replace(queryParameters: {
+            'code': 'test-code',
+            'state': uri.queryParameters['state']!,
+          });
+        },
+      );
+      await opened.future;
       final account = (await connect())!;
+      delayed.complete();
+      expect(await stale, isNull);
+      expect((await accounts.getAccount(id))!.credentialRef, account.credentialRef);
       expect(await accounts.readCredential(id), isNull);
       expect(preferences.values.toString(), isNot(contains('private-')));
       expect(
@@ -305,7 +325,20 @@ void main() {
       );
       expect(fixture.requests, 2);
       expect(transport.requestCount, 0);
-      await accounts.deleteAccount(id);
+      final removed = await accounts.connectPersonal(
+        provider: id,
+        accountId: id,
+        displayName: id,
+        redirectUri: redirect,
+        open: (uri) async {
+          await accounts.deleteAccount(id);
+          return redirect.replace(queryParameters: {
+            'code': 'test-code',
+            'state': uri.queryParameters['state']!,
+          });
+        },
+      );
+      expect(removed, isNull);
       expect(
         await accounts.credentialStore.read(renewed.credentialRef!),
         isNull,
