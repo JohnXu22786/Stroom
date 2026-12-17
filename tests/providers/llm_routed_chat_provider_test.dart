@@ -218,12 +218,14 @@ class _FailingSseFixture extends _SseFixture {
 
 class _LateDenial extends _SseFixture {
   _LateDenial(super.provider);
+  Object? captured;
   final sent = Completer<void>();
   final release = Completer<void>();
 
   @override
   Dio openPersonalClient(String credential) => Dio()
     ..interceptors.add(InterceptorsWrapper(onRequest: (request, handler) async {
+      captured = request.data;
       sent.complete();
       await release.future;
       handler.reject(DioException(requestOptions: request,
@@ -348,9 +350,12 @@ void main() {
         }),
       );
       final first = (await connect())!;
+      final message = {'role': 'user', 'content': 'hello'};
       final stream = await accounts.submitPersonal(first, fixture.modelId, <String,dynamic>{
-        'messages': [{'role':'user','content':'hello'}],
-      }, stream: true, cancelToken: CancelToken(), onRequestSent: null) as Stream;
+        'messages': [message],
+      }, stream: true, cancelToken: CancelToken(), onRequestSent: () async {
+        message['content'] = 'changed while authorizing';
+      }) as Stream;
       final failure = expectLater(stream.drain<void>(),
           throwsA(isA<LlmConnectorAuthenticationRequired>()));
       await fixture.sent.future.timeout(const Duration(seconds: 3));
@@ -358,6 +363,7 @@ void main() {
       expect(renewed.credentialRef, isNot(first.credentialRef));
       fixture.release.complete();
       await failure;
+      expect((fixture.captured as Map)['messages'], [{'role': 'user', 'content': 'hello'}]);
       final saved = (await accounts.getAccount(provider))!;
       expect(saved.credentialRef, renewed.credentialRef);
       expect(saved.status, LlmAccountStatus.ready);
@@ -756,6 +762,14 @@ void main() {
       await expectLater(
         accounts.submitPersonal(
           account, modelId, const {'model': 'ungranted'},
+          stream: true, cancelToken: null,
+          onRequestSent: () async { marked = true; },
+        ),
+        throwsA(isA<InvalidPersonalRequest>()),
+      );
+      await expectLater(
+        accounts.submitPersonal(
+          account, modelId, {'messages': [Object()]},
           stream: true, cancelToken: null,
           onRequestSent: () async { marked = true; },
         ),

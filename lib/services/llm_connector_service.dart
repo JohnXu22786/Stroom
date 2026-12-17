@@ -1325,11 +1325,16 @@ class LlmAccountConnectorService {
     required CancelToken? cancelToken,
     required Future<void> Function()? onRequestSent,
   }) async {
-    // Snapshot the model before any asynchronous grant checks or callbacks.
+    // Detach nested messages and tool arguments before any grant checks.
     if (body is! Map<String, dynamic>) {
       throw const InvalidPersonalRequest();
     }
-    final payload = Map<String, dynamic>.of(body);
+    final Map<String, dynamic> payload;
+    try {
+      payload = jsonDecode(jsonEncode(body)) as Map<String, dynamic>;
+    } on JsonUnsupportedObjectError {
+      throw const InvalidPersonalRequest();
+    }
     if (payload.containsKey('model') && payload['model'] != model) {
       throw const InvalidPersonalRequest();
     }
