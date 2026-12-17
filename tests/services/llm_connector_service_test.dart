@@ -442,14 +442,17 @@ void main() {
       if (hugging) {
         expect(options.uri.origin, 'https://huggingface.co');
         final path = options.uri.path;
-        if (rotate && path.endsWith('/threads')) {
+        if (rotate && path.endsWith('/0123456789abcdef01234567')) {
           await accounts.saveAccount(saved, secret: 'sid=new');
+        }
+        if (options.method == 'DELETE') {
+          return ResponseBody.fromString('{}', 200);
         }
         final payload = switch (path) {
           '/chat/api/v2/models' => {'json':[{'id':'model','displayName':'Demo'}]},
-          '/chat/conversation' => {'conversationId':'threads'},
-          '/chat/api/v2/conversations/threads' => {'json':{'rootMessageId':'root','model':'model'}},
-          '/chat/conversation/threads' => {'type':'finalAnswer','text':'reply'},
+          '/chat/conversation' => {'conversationId':'0123456789abcdef01234567'},
+          '/chat/api/v2/conversations/0123456789abcdef01234567' => {'json':{'rootMessageId':'root','model':'model'}},
+          '/chat/conversation/0123456789abcdef01234567' => {'type':'finalAnswer','text':'reply'},
           _ => throw StateError('unexpected endpoint'),
         };
         return ResponseBody.fromString(jsonEncode(payload),200);
@@ -531,8 +534,10 @@ void main() {
       expect(events.map((e) => e.text).join(), 'reply');
     }
     if (hugging) {
-      final turns = captured.where((r) => r.uri.path == '/chat/conversation/threads');
+      final turns = captured.where((r) => r.uri.path == '/chat/conversation/0123456789abcdef01234567');
       expect(turns, hasLength(2));
+      expect(captured.where((r) => r.method == 'DELETE').map((r) => r.uri.path),
+          List.filled(2, '/chat/api/v2/conversations/0123456789abcdef01234567'));
       expect(turns.first.contentType, startsWith('multipart/form-data'));
       expect(utf8.decode(turns.first.data), contains('hello'));
     } else {
@@ -542,7 +547,8 @@ void main() {
     final pending = await client.request(account:saved, modelId:'model', stream:true,
         body:const {'model':'model','messages':[{'role':'user','content':'hello'}]});
     await expectLater((pending.body as Stream).drain<void>(), throwsA(isA<LlmConnectorAuthenticationRequired>()));
-    expect(captured.last.uri.path,hugging ? '/chat/api/v2/conversations/threads' : '/api/sessions/owned/model');
+    if (hugging) expect(captured.last.method, 'GET');
+    expect(captured.last.uri.path,hugging ? '/chat/api/v2/conversations/0123456789abcdef01234567' : '/api/sessions/owned/model');
   });
   }
 

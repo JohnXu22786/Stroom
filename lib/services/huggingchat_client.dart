@@ -10,6 +10,26 @@ class HuggingChatClient extends http.BaseClient {
   final CancelToken token;
   final Future<Map<String, String>> Function() headers;
 
+  Future<void> cleanup(String thread) async {
+    if (!RegExp(r'^[0-9a-fA-F]{24}$').hasMatch(thread)) return;
+    final cleanupToken = CancelToken();
+    try {
+      await _delete(thread, cleanupToken).timeout(const Duration(seconds: 5));
+    } finally {
+      cleanupToken.cancel();
+    }
+  }
+
+  Future<void> _delete(String thread, CancelToken cleanupToken) async {
+    final current = await headers();
+    if (cleanupToken.isCancelled) return;
+    await dio.delete<void>(
+      '$huggingChatBase/api/v2/conversations/$thread',
+      options: Options(headers: current, followRedirects: false),
+      cancelToken: cleanupToken,
+    );
+  }
+
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     if (!request.url.toString().startsWith('$huggingChatBase/')) {
