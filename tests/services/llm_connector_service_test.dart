@@ -427,7 +427,25 @@ void main() {
     expect(current.models, isEmpty);
   });
 
-  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack']) {
+  test('InnerAI rejects a single-origin Cookie on the same platform host', () async {
+    final accounts = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(),
+    );
+    LlmAccount account(String path, [String? ref]) => LlmAccount(
+      id: 'inner', displayName: 'Inner.ai', connectorType: 'openai-compatibility',
+      authType: 'cookie', status: LlmAccountStatus.ready, credentialRef: ref,
+      endpointConfig: {'baseUrl': 'https://platformapi.innerai.com/$path'},
+      models: [_upstreamModel('model')],
+    );
+    final original = await accounts.saveAccount(account('other'), secret: 'token=mock');
+    final expanded = account('api/v1', original.credentialRef);
+    await expectLater(accounts.readCookieCredential(expanded),
+        throwsA(isA<LlmAccountConnectorException>()));
+    expect(await accounts.readCookieCredential(original), 'token=mock');
+  });
+
+  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack', 'InnerAI']) {
+    final inner = site == 'InnerAI';
     final notrack = site == 'Notrack';
     final yuanbao = site == 'Yuanbao';
     final hugging = site == 'HuggingChat';
@@ -439,8 +457,22 @@ void main() {
     var rotate = false;
     final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
       captured.add(options);
-      expect(options.headers['Cookie'], 'sid=mock');
+      expect(options.headers['Cookie'], inner ? 'token=mock' : 'sid=mock');
       expect(options.followRedirects, isFalse);
+      if (inner) {
+        expect(options.headers['USER-TOKEN'],'mock');
+        const jsonHeaders = {'content-type':['application/json']};
+        if (options.uri.path.endsWith('/profile')) {
+          return ResponseBody.fromString('{"email":"user@example.invalid"}',200,headers:jsonHeaders);
+        }
+        if (options.uri.path.endsWith('/ai_models')) {
+          if (rotate) await accounts.saveAccount(saved, secret:'token=new');
+          return ResponseBody.fromString('[{"id":"demo","llm_model":"model","enable":true,"visible":true,"ai_model_categories":[{"name":"text"}]}]',200,headers:jsonHeaders);
+        }
+        expect(options.uri.toString(),'https://chatapi.innerai.com/chat');
+        expect(options.data['message'],contains('hello'));
+        return ResponseBody.fromString('data: {"type":"text","item":"reply"}\n\ndata: {"type":"end_stream","item":"end"}\n\n',200,headers:const {'content-type':['text/event-stream']});
+      }
       if (notrack) {
         expect(options.uri.toString(), 'https://notrack.ai/api/dispatch');
         expect(options.data['model'], 'C');
@@ -498,9 +530,9 @@ void main() {
     saved = await accounts.saveAccount(LlmAccount(
       id:'conol',displayName:'Conol',connectorType:'openai-compatibility',
       authType:'cookie',status:LlmAccountStatus.ready,
-      endpointConfig: {'baseUrl':notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api','apiProtocol':'openai.chat_completions'},
+      endpointConfig: {'baseUrl':inner ? 'https://platformapi.innerai.com/api/v1' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api','apiProtocol':'openai.chat_completions'},
       models:[LlmUpstreamModel(id:'model-model',upstreamModelId:selected,displayName:selected,capabilities:const {'chat':true,'streaming':true})],
-    ),secret:'sid=mock');
+    ),secret:inner ? 'token=mock' : 'sid=mock');
     final catalog = await accounts.discoverModels(saved,refreshRemote:true);
     expect(catalog.single.upstreamModelId,selected);
     if (yuanbao || notrack) expect(captured,isEmpty);
@@ -554,7 +586,9 @@ void main() {
       final events = await route.chatStream(const [{'role':'user','content':'hello'}]).toList();
       expect(events.map((e) => e.text).join(), 'reply');
     }
-    if (notrack) {
+    if (inner) {
+      expect(captured.where((r)=>r.uri.path=='/chat'),hasLength(2));
+    } else if (notrack) {
       expect(captured,hasLength(2));
       await expectLater(client.request(account:saved, modelId:selected, stream:true,
           body:{'model':selected,'messages':[{'role':'user','content':'a' * 3801}]}),
@@ -581,7 +615,7 @@ void main() {
       return;
     }
     if (hugging) expect(captured.last.method, 'GET');
-    expect(captured.last.uri.path,yuanbao ? '/api/user/agent/conversation/create' : hugging ? '/chat/api/v2/conversations/0123456789abcdef01234567' : '/api/sessions/owned/model');
+    expect(captured.last.uri.path,inner ? '/api/v1/ai_models' : yuanbao ? '/api/user/agent/conversation/create' : hugging ? '/chat/api/v2/conversations/0123456789abcdef01234567' : '/api/sessions/owned/model');
   });
   }
 

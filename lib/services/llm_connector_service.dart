@@ -36,6 +36,7 @@ import 'conol_chat.dart';
 import 'huggingchat_client.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
+import 'inner_ai_chat.dart';
 import '../providers/huggingchat_stream.dart';
 import 'llm_connector_cancellation.dart';
 import 'zenmux_studio_request.dart' show zenMuxStudioBase;
@@ -1067,7 +1068,11 @@ class _CookieAuth {
   }
 
   static String referencePrefix(LlmAccount account) {
-    final binding = jsonEncode([account.id, origin(account).origin]);
+    final binding = jsonEncode([
+      account.id, origin(account).origin,
+      // Existing single-origin credentials cannot authorize the chat host.
+      if (account.endpointConfig['baseUrl'] == innerAiBase) innerAiChatOrigin,
+    ]);
     return '$prefix${crypto.sha256.convert(utf8.encode(binding))}.';
   }
 
@@ -2216,11 +2221,14 @@ class LlmAccountConnectorService {
     if (account.authType == 'cookie') {
       _CookieAuth.origin(account);
       final base = account.endpointConfig['baseUrl'];
-      if (base == conolBase || base == huggingChatBase) {
+      if (base == conolBase || base == huggingChatBase || base == innerAiBase) {
         if (!refreshRemote && account.models.isNotEmpty) return account.models;
         try {
           Future<Map<String, String>> headers() async => {'Cookie': await readCookieCredential(account)};
-          final catalog = base == huggingChatBase
+          final catalog = base == innerAiBase
+              ? {for (final id in await InnerAiChat(_dio, CancelToken(),
+                    () async => innerAiToken(await readCookieCredential(account))!).models()) id: id}
+              : base == huggingChatBase
               ? await listHuggingChatModels(HuggingChatClient(_dio, CancelToken(), headers))
               : (await discoverConolModels(_dio, CancelToken(), headers: headers))
                   .map((id, _) => MapEntry(id, id));

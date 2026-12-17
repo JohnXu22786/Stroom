@@ -23,6 +23,7 @@ import '../services/conol_chat.dart';
 import '../services/huggingchat_client.dart';
 import '../services/yuanbao_chat.dart';
 import '../services/notrack_chat.dart';
+import '../services/inner_ai_chat.dart';
 import '../services/zenmux_studio_request.dart';
 import '../services/llm_connector_model_catalog.dart';
 import '../services/cloudflare_workers_ai_connector.dart';
@@ -1284,7 +1285,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       );
       final subscription = subscriptionGateways.contains(account.endpointConfig['providerPresetId']);
       final websiteCatalog = account.authType == 'cookie' &&
-          const {conolBase, huggingChatBase}.contains(account.endpointConfig['baseUrl']);
+          const {conolBase, huggingChatBase, innerAiBase}.contains(account.endpointConfig['baseUrl']);
       final byUpstreamId = {
         for (final model in account.models) model.upstreamModelId: model,
       };
@@ -6261,15 +6262,16 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 : () => setState(() => _step = _AccountStep.configure),
             onChanged: (value) {
               FocusScope.of(context).unfocus();
-              if (value == 'conol-web|cookie' || value == 'huggingchat|cookie') {
+              if (const {'conol-web|cookie', 'huggingchat|cookie', 'inner-ai|cookie'}.contains(value)) {
+                final inner = value == 'inner-ai|cookie';
                 final hugging = value == 'huggingchat|cookie';
                 _handleConnectorSelection('custom-openai-endpoint|cookie');
                 setState(() {
                   _credential.clear();
                   _models.clear();
-                  _endpoint.text = hugging ? huggingChatBase : conolBase;
+                  _endpoint.text = inner ? innerAiBase : hugging ? huggingChatBase : conolBase;
                   _apiProtocol = 'openai.chat_completions';
-                  _suggestName(hugging ? 'HuggingChat' : 'Conol');
+                  _suggestName(inner ? 'Inner.ai' : hugging ? 'HuggingChat' : 'Conol');
                   _step = _AccountStep.configure;
                 });
                 return;
@@ -9231,6 +9233,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     if (_authType == 'cookie' &&
         (secret.isNotEmpty || !widget.hasCredential || credentialIdentityChanged) &&
         (!LlmConnectorRegistry.acceptsCookieValue(secret) ||
+            (_endpoint.text.trim() == innerAiBase && innerAiToken(secret) == null) ||
             (_endpoint.text.trim() == zenMuxStudioBase &&
                 !secret.split(';').any((s) => s.trim().startsWith('ctoken='))))) {
       setState(() => _credentialInputError =
@@ -10461,6 +10464,15 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
     }
 
     final select = widget.onChanged;
+    if (!kIsWeb && 'inner.ai innerai inner-ai cookie'.contains(query)) {
+      add('Inner.ai', 'inner-ai', ListTile(
+        key: const ValueKey('llm_innerai_cookie'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('Inner.ai', maxLines: 1),
+        subtitle: const Text('token=… · platformapi.innerai.com · chatapi.innerai.com'),
+        onTap: () => select('inner-ai|cookie'),
+      ));
+    }
     if (!kIsWeb && 'notrack notrack-web cookie'.contains(query)) {
       add('Notrack', 'notrack-web', ListTile(
         key: const ValueKey('llm_notrack_cookie'),
