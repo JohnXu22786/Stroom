@@ -544,6 +544,7 @@ void main() {
       expect(events.map((e) => e.text).join(), 'reply');
     }
     expect(calls,hasLength(twin ? 4 : 8));
+    await _pauseDuringRead(accounts, client, saved, selected, calls);
     advertised = 'replacement';
     calls.clear();
     final stale = await client.request(
@@ -778,6 +779,7 @@ void main() {
     ));
     saved = (await accounts.getAccount(saved.id))!;
     final client = LlmConnectorHttpClient(accountService:accounts,dio:dio);
+    await _pauseDuringRead(accounts, client, saved, selected, captured);
     final group =
         LlmModelGroup(id: 'custom', displayName: 'Custom', members: [
       LlmModelGroupMember(
@@ -14939,6 +14941,26 @@ class _MemoryPreferences implements LlmAccountPreferences {
     values[key] = value;
     return true;
   }
+}
+
+Future<void> _pauseDuringRead(LlmAccountConnectorService accounts,
+    LlmConnectorHttpClient client, LlmAccount saved, String selected,
+    List<RequestOptions> requests) async {
+  final count = requests.length;
+  (accounts.credentialStore as _MemoryCredentials).afterRead = () async {
+    await accounts.saveAccount(LlmAccount.fromMap({
+      ...saved.toMap(), 'status': LlmAccountStatus.paused.name,
+    }));
+  };
+  final response = await client.request(
+    account: saved, modelId: selected, stream: true,
+    body: {'model': selected, 'messages': [{'role': 'user', 'content': 'hello'}]},
+  );
+  await expectLater((response.body as Stream).drain<void>(),
+      throwsA(anyOf(isA<LlmConnectorHttpException>(), isA<LlmConnectorAuthenticationRequired>())));
+  expect(requests, hasLength(count));
+  expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.paused);
+  await accounts.saveAccount(saved);
 }
 
 class _MemoryCredentials implements LlmCredentialStore {
