@@ -76,7 +76,9 @@ class _KimiFixture extends _PersonalFixture with KimiPersonalAdapter {
 }
 
 class _DeepSeekFixture extends _PersonalFixture with DeepSeekPersonalAdapter {
-  _DeepSeekFixture() : super('deepseek');
+  _DeepSeekFixture({this.reject}) : super('deepseek');
+  final String? reject;
+  final operations = <String>[];
 
   @override
   Map<String, DeepSeekChatMode> deepSeekModesFor(String credential) {
@@ -92,6 +94,14 @@ class _DeepSeekFixture extends _PersonalFixture with DeepSeekPersonalAdapter {
     final client = Dio()..httpClientAdapter = transport;
     var created = 0;
     client.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+      final operation = options.uri.pathSegments.last;
+      operations.add(operation);
+      if (operation == reject) {
+        return handler.reject(DioException(
+          requestOptions: options, message: credential,
+          response: Response(requestOptions: options, statusCode: 401),
+        ));
+      }
       if (options.uri.path == '/api/v0/chat_session/create') {
         expect(options.uri.origin, 'https://chat.deepseek.com');
         expect(options.followRedirects, isFalse);
@@ -106,6 +116,9 @@ class _DeepSeekFixture extends _PersonalFixture with DeepSeekPersonalAdapter {
       if (options.uri.path == '/api/v0/chat_session/delete') {
         expect(options.cancelToken, isNot(same(cancelToken)));
         expect(options.data, {'chat_session_id': 'session-$requests'});
+        if (reject == 'completion') {
+          return handler.resolve(Response(requestOptions: options, statusCode: 200));
+        }
         expect(transport.requestCount, 1);
         final payload = jsonDecode(transport.lastBody!);
         expect(payload['chat_session_id'], 'session-$requests');
@@ -298,6 +311,36 @@ void main() {
       expect((await accounts.getAccount(account.id))!.status, status == 500
           ? LlmAccountStatus.ready : LlmAccountStatus.needsAttention);
       expect(fixture.requests, 1);
+    });
+  }
+  for (final operation in ['create', 'completion', 'delete']) {
+    test('DeepSeek 401 during $operation preserves ownership and reply', () async {
+      final fixture = _DeepSeekFixture(reject: operation)..entitled = true;
+      final accounts = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(), credentialStore: _MemoryCredentialStore(),
+        personalAdapters: [fixture],
+      );
+      final redirect = Uri.parse('http://127.0.0.1:31337/auth/callback');
+      final account = (await accounts.connectPersonal(
+        provider: 'deepseek', accountId: 'deepseek', displayName: 'DeepSeek',
+        redirectUri: redirect,
+        open: (uri) async => redirect.replace(queryParameters: {
+          'code': 'test-code', 'state': uri.queryParameters['state']!,
+        }),
+      ))!;
+      final response = await accounts.submitPersonal(account, fixture.modelId, const {
+        'messages': [{'role':'user','content':'hello'}],
+      }, stream: true, cancelToken: CancelToken(), onRequestSent: null) as Stream<List<int>>;
+      final reply = response.transform(utf8.decoder).join();
+      if (operation == 'delete') {
+        expect(await reply, contains('reply'));
+      } else {
+        await expectLater(reply, throwsA(isA<LlmConnectorAuthenticationRequired>()));
+      }
+      expect(fixture.operations, operation == 'create'
+          ? ['create'] : ['create', 'completion', 'delete']);
+      expect((await accounts.getAccount(account.id))!.status, operation == 'delete'
+          ? LlmAccountStatus.ready : LlmAccountStatus.needsAttention);
     });
   }
   test('DeepSeek rejects a login page without retrying', () async {
