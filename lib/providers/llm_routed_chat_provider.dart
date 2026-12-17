@@ -10,6 +10,7 @@ import '../models/ai_stream_event.dart';
 import '../ai_gateway/ai_gateway.dart';
 import '../services/attachment_storage.dart';
 import 'anthropic_chat_provider.dart';
+import 'deepseek_fragment_stream.dart';
 import '../services/api_protocol_config.dart';
 import '../services/llm_provider_preset_catalog.dart';
 import 'chat_api_provider.dart';
@@ -750,6 +751,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                         protocolId == 'auggie.cli'
                     ? 'openai.chat_completions'
                     : protocolId,
+                deepSeek: candidate.account.connectorType == 'deepseek',
                 returnedResponsesOutputItems: returnedResponsesOutputItems,
               );
               final returnedReasoning = StringBuffer();
@@ -1330,6 +1332,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
     AiGatewayRouteProgress progress, {
     required AiGatewayFacade runtime,
     required String accountId,
+    required bool deepSeek,
     required String protocolId,
     required List<Map<String, dynamic>> returnedResponsesOutputItems,
   }) async {
@@ -1343,6 +1346,9 @@ class LlmRoutedChatProvider extends BaseChatProvider {
     final seenResponseMediaIds = <String>{};
     final responseAudioByItem = <String, _BufferedStreamAudio>{};
     final chatCompletionAudio = <int, _BufferedStreamAudio>{};
+    final fragments = deepSeek && protocolId == 'openai.chat_completions'
+        ? DeepSeekFragmentStream()
+        : null;
     final anthropicAccumulator = AnthropicStreamAccumulator();
     final protocolStreamState = AiGatewayProtocolStreamState();
     final parsedEvents = StreamController<AIStreamEvent>();
@@ -1625,6 +1631,11 @@ class LlmRoutedChatProvider extends BaseChatProvider {
               final apiError = data['error'];
               if (apiError is Map) throw _streamRequestError(apiError);
               OpenAICompatibleChatProvider.throwIfApiError(data);
+              if (fragments != null) {
+                for (final event in fragments.read(data)) {
+                  parsedEvents.add(orderedEvent(event));
+                }
+              }
               final chunkUsage = OpenAICompatibleChatProvider.normalizeUsage(
                 data['usage'],
               );
@@ -1691,6 +1702,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
             rethrow;
           }
         }
+        fragments?.close();
         await flushAudio();
         final connectorObservation = await response.completedObservation;
         final usageObservation = connectorObservation == null
