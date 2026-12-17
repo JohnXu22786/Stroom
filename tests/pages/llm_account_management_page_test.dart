@@ -424,6 +424,37 @@ void main() {
   }
 
   for (final dark in [false, true]) {
+    testWidgets('Conol preset saves a Cookie dark=$dark', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 740));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final store = _MemoryCredentialStore();
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(), credentialStore: store,
+      );
+      await tester.pumpWidget(MaterialApp(
+        theme: dark ? ThemeData.dark() : ThemeData.light(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5)),
+          child: child!,
+        ),
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('添加账号'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'conol');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('llm_conol_cookie')));
+      await tester.pumpAndSettle();
+      await tester.enterText(cookieField, 'sid=mock');
+      await tester.tap(saveAction());
+      await tester.pumpAndSettle();
+      final saved = (await service.listAccounts()).single;
+      expect(saved.endpointConfig['baseUrl'], 'https://conol.ai/api');
+      expect(saved.authType, 'cookie');
+      expect(store.values[saved.credentialRef], 'sid=mock');
+    });
+
     testWidgets('ZenMux Studio preset saves a Cookie dark=$dark', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 740));
       addTearDown(() => tester.binding.setSurfaceSize(null));

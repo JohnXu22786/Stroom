@@ -404,6 +404,100 @@ void main() {
         endpointConfig: {'baseUrl': base, ...extra},
       );
 
+  test('Conol Cookie refresh and Chat and Task Flow', () async {
+    final preferences = _MemoryPreferences();
+    final captured = <RequestOptions>[];
+    late LlmAccountConnectorService accounts;
+    late LlmAccount saved;
+    var rotate = false;
+    final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
+      captured.add(options);
+      expect(options.headers['Cookie'], 'sid=mock');
+      expect(options.followRedirects, isFalse);
+      expect(options.uri.origin, 'https://conol.ai');
+      if (options.method == 'GET' && options.uri.path.endsWith('/messages')) {
+        return ResponseBody.fromString('{"type":"assistant","text":"reply"}\n[DONE]\n', 200,
+            headers: const {'content-type':['application/x-ndjson']});
+      }
+      if (rotate && options.uri.path.endsWith('/model')) {
+        await accounts.saveAccount(saved, secret: 'sid=new');
+      }
+      final data = switch (options.uri.path) {
+        '/api/agent-servers' => [{'models':['model']}],
+        '/api/sessions' => {'sessionId':'owned'},
+        _ => {'ok':true},
+      };
+      return ResponseBody.fromString(jsonEncode(data),200,
+          headers: const {'content-type':['application/json']});
+    });
+    accounts = LlmAccountConnectorService(preferences: preferences,
+        credentialStore: _MemoryCredentials(),dio:dio);
+    saved = await accounts.saveAccount(LlmAccount(
+      id:'conol',displayName:'Conol',connectorType:'openai-compatibility',
+      authType:'cookie',status:LlmAccountStatus.ready,
+      endpointConfig:const {'baseUrl':'https://conol.ai/api','apiProtocol':'openai.chat_completions'},
+      models:[_upstreamModel('model')],
+    ),secret:'sid=mock');
+    final catalog = await accounts.discoverModels(saved,refreshRemote:true);
+    expect(catalog.single.upstreamModelId,'model');
+    await accounts.saveAccount(LlmAccount(
+      id:saved.id,displayName:saved.displayName,connectorType:saved.connectorType,
+      authType:saved.authType,status:saved.status,credentialRef:saved.credentialRef,
+      endpointConfig:saved.endpointConfig,models:catalog,
+    ));
+    saved = (await accounts.getAccount(saved.id))!;
+    final client = LlmConnectorHttpClient(accountService:accounts,dio:dio);
+    final group =
+        LlmModelGroup(id: 'custom', displayName: 'Custom', members: const [
+      LlmModelGroupMember(
+          accountId: 'conol',
+          localModelId: 'model-model',
+          upstreamModelId: 'model'),
+    ]);
+    await accounts.saveModelGroup(group);
+    final config =
+        buildLlmModelGroupProviderConfigs(accounts: [saved], groups: [group])
+            .single;
+    final entries = ProviderEntriesState(entries: [
+      ProviderEntry(
+          id: 'custom', type: 'llm', name: 'Custom', configs: [config])
+    ]);
+    final runtime = LlmChatRoutingRuntime(
+      accountService: accounts,
+      routingService: LlmRoutingService(
+          accountService: accounts,
+          stateStore: LlmRoutingStateStore(preferences: preferences),
+          concurrency: LlmConcurrencyReservations()),
+      connectorClient: client,
+    );
+    final adapter = ChatAdapter(routingRuntime: Future.value(runtime))
+      ..configure(entries);
+    addTearDown(adapter.dispose);
+    expect(adapter.availableModels(entries), hasLength(1));
+    final service = adapter.getOrCreateService('task-flow-conol',
+        entriesState: entries,
+        modelReference: {
+          'configId': config.id,
+          'modelId': config.models.single.id
+        });
+    // ignore: invalid_use_of_visible_for_testing_member
+    final provider = service!.provider!;
+    for (final route in [
+      LlmRoutedChatProvider(runtime: Future.value(runtime),
+          groupId: group.id, localModelId: 'model-model', endpointType: 'openai.chat_completions'),
+      provider,
+    ]) {
+      final events = await route.chatStream(const [{'role':'user','content':'hello'}]).toList();
+      expect(events.map((e) => e.text).join(), 'reply');
+    }
+    expect(captured.where((r)=>r.uri.path.endsWith('/messages')),hasLength(4));
+    rotate = true;
+    final pending = await client.request(account:saved, modelId:'model', stream:true,
+        body:const {'model':'model','messages':[{'role':'user','content':'hello'}]});
+    await expectLater((pending.body as Stream).drain<void>(), throwsA(isA<LlmConnectorAuthenticationRequired>()));
+    expect(captured.last.uri.path,'/api/sessions/owned/model');
+  });
+
   test('ZenMux Studio Cookie dispatch uses the saved model', () async {
     final preferences = _MemoryPreferences();
     final captured = <RequestOptions>[];
