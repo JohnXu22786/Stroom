@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/services/deepseek_chat_request.dart';
+import 'package:stroom/services/kimi_web_chat.dart';
 import 'package:stroom/models/llm_account.dart';
 import 'package:stroom/models/ai_stream_event.dart';
 import 'package:stroom/models/chat_message.dart';
@@ -30,6 +31,8 @@ import '../fixtures/vertex_service_account.dart';
 
 class _PersonalFixture implements PersonalInferenceAdapter {
   _PersonalFixture(this.provider);
+  String get modelId => provider == 'moonshot' ? 'k3' : 'fixture-model';
+  bool get tools => provider == 'claude' || provider == 'gemini';
   @override
   final String provider;
   @override
@@ -59,9 +62,9 @@ class _PersonalFixture implements PersonalInferenceAdapter {
       models: [
         LlmUpstreamModel(
           id: 'local',
-          upstreamModelId: 'fixture-model',
+          upstreamModelId: modelId,
           displayName: 'Fixture',
-          capabilities: {'chat': true, 'streaming': true, 'tools': provider != 'deepseek'},
+          capabilities: {'chat': true, 'streaming': true, 'tools': tools},
         ),
       ],
     );
@@ -76,8 +79,32 @@ class _PersonalFixture implements PersonalInferenceAdapter {
     required CancelToken? cancelToken,
   }) async {
     expect(credential, 'private-$provider');
-    expect(model, 'fixture-model');
+    expect(model, modelId);
     expect(stream, isTrue);
+    if (provider == 'moonshot') {
+      final client = Dio();
+      client.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
+        requests++;
+        expect(request.uri.host, 'www.kimi.ai');
+        final data = request.data as Uint8List;
+        final json = jsonDecode(utf8.decode(data.sublist(5)));
+        expect(json['message']['blocks'][0]['text']['content'], 'hello');
+        final reply = utf8.encode('{"op":"set","mask":"block.text","block":{"text":{"content":"reply"}}}');
+        const headers = {'content-type': ['application/connect+json']};
+        handler.resolve(Response(
+          requestOptions: request, statusCode: 200,
+          headers: Headers.fromMap(headers),
+          data: ResponseBody.fromBytes([
+            0,0,0,0,reply.length,...reply,2,0,0,0,2,123,125,
+          ], 200, headers: headers),
+        ));
+      }));
+      return KimiWebChat.send(
+        authorizedClient: client,
+        body: body as Map<String, dynamic>,
+        cancelToken: cancelToken ?? CancelToken(),
+      );
+    }
     final data = switch (provider) {
       'claude' => 'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"reply"}}\n\ndata: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"t","name":"lookup","input":{"q":"demo"}}}\n\ndata: {"type":"content_block_stop","index":1}\n\ndata: {"type":"message_delta","delta":{"stop_reason":"tool_use"}}\n\ndata: {"type":"message_stop"}\n\n',
       'gemini' => 'data: {"candidates":[{"content":{"parts":[{"text":"reply"},{"functionCall":{"name":"lookup","args":{"q":"demo"}}}]},"finishReason":"STOP"}]}\n\n',
@@ -261,11 +288,12 @@ void main() {
     ('claude', 'anthropic.messages'),
     ('gemini', 'google.gemini.generate_content'),
     ('deepseek', 'openai.chat_completions'),
+    ('moonshot', 'openai.chat_completions'),
   ]) {
     test('personal grant for $id in Chat and Task Flow', () async {
-      const modelId = 'fixture-model';
       final preferences = _MemoryPreferences();
       final fixture = _PersonalFixture(id);
+      final modelId = fixture.modelId;
       final accounts = LlmAccountConnectorService(
         preferences: preferences,
         credentialStore: _MemoryCredentialStore(),
@@ -388,11 +416,11 @@ void main() {
         {'role': 'user', 'content': 'hello'},
       ];
       for (final provider in providers) {
-        final events = await provider.chatStream(messages, tools: id == 'deepseek' ? null : const [
+        final events = await provider.chatStream(messages, tools: !fixture.tools ? null : const [
           {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
         ]).toList();
         expect(events.map((e) => e.text).join(), 'reply');
-        if (id != 'deepseek') {
+        if (fixture.tools) {
           final call = events.expand((event) => event.toolCalls ?? const <Map<String,dynamic>>[]).single;
           if (id == 'claude') {
             expect(call['name'], 'lookup');

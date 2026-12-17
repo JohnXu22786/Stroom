@@ -1106,7 +1106,7 @@ class LlmConnectorObservation {
 }
 
 const _personalPrefix = 'stroom.llm.personal.';
-const _personalProviders = {'claude', 'gemini', 'deepseek'};
+const _personalProviders = {'claude', 'gemini', 'deepseek', 'moonshot'};
 
 /// Implementations must check the provider's personal inference entitlement
 /// and submit only against that same quota. No production grant is assumed.

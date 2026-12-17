@@ -1687,7 +1687,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       final prefs = _MemoryPreferences();
       final service = LlmAccountConnectorService(
-        personalAdapters: [if (available) _AvailableClaude()],
+        personalAdapters: [if (available) _AvailablePersonal('claude')],
         preferences: prefs,
         credentialStore: _MemoryCredentialStore(),
       );
@@ -1732,31 +1732,34 @@ void main() {
   }
   }
 
-  testWidgets('personal account recovery picker cancels without saving', (tester) async {
-    final original = UrlLauncherPlatform.instance;
-    addTearDown(() => UrlLauncherPlatform.instance = original);
-    UrlLauncherPlatform.instance = _ConsoleLauncher()..supported = true;
-    final service = LlmAccountConnectorService(
-      personalAdapters: [_AvailableClaude()],
-      preferences: _MemoryPreferences(),
-      credentialStore: _MemoryCredentialStore(),
-    );
-    await tester.pumpWidget(MaterialApp(
-      home: LlmAccountManagementPage(gateway: _testGateway(service)),
-    ));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('添加账号'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, 'claude');
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('llm_personal_claude')));
-    await tester.pumpAndSettle();
-    expect(find.text('System browser'), findsOneWidget);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(await service.listAccounts(), isEmpty);
-    expect(find.byKey(const ValueKey('llm_personal_claude')), findsOneWidget);
-  });
+  for (final provider in ['claude', 'moonshot']) {
+    testWidgets('personal account recovery picker $provider cancels without saving', (tester) async {
+      final original = UrlLauncherPlatform.instance;
+      addTearDown(() => UrlLauncherPlatform.instance = original);
+      UrlLauncherPlatform.instance = _ConsoleLauncher()..supported = true;
+      final service = LlmAccountConnectorService(
+        personalAdapters: [_AvailablePersonal(provider)],
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
+      );
+      await tester.pumpWidget(MaterialApp(
+        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('添加账号'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, provider == 'moonshot' ? 'kimi' : 'claude');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('llm_personal_gemini')), findsNothing);
+      await tester.tap(find.byKey(ValueKey('llm_personal_$provider')));
+      await tester.pumpAndSettle();
+      expect(find.text('System browser'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(await service.listAccounts(), isEmpty);
+      expect(find.byKey(ValueKey('llm_personal_$provider')), findsOneWidget);
+    });
+  }
 
   testWidgets('picker distinguishes legacy Codex keys from subscriptions', (
     tester,
@@ -11930,9 +11933,10 @@ class _DelayedModelDiscoveryService extends LlmAccountConnectorService {
   }
 }
 
-class _AvailableClaude extends Fake implements PersonalInferenceAdapter {
+class _AvailablePersonal extends Fake implements PersonalInferenceAdapter {
+  _AvailablePersonal(this.provider);
   @override
-  String get provider => 'claude';
+  final String provider;
 }
 
 class _MemoryPreferences implements LlmAccountPreferences {
