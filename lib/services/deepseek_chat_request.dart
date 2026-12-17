@@ -37,7 +37,22 @@ abstract final class DeepSeekChatRequest {
   }) async* {
     if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
     final payload = _payload(body, mode);
-    final id = await _createSession(authorizedClient, cancelToken);
+    // Let an in-flight create return its owned ID even if the user cancels.
+    // Sharing the turn token here can discard the response before cleanup.
+    final creation = CancelToken();
+    final String id;
+    try {
+      id = await _createSession(authorizedClient, creation).timeout(
+        const Duration(seconds: 5),
+        onTimeout: () {
+          creation.cancel();
+          throw StateError('DeepSeek session creation timed out');
+        },
+      );
+    } catch (_) {
+      if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
+      rethrow;
+    }
     try {
       yield* await _submit(authorizedClient, payload, id, cancelToken);
     } finally {
