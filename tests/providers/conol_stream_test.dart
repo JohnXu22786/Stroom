@@ -1,10 +1,28 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/providers/conol_stream.dart';
 
 void main() {
+  test('Conol bounds cumulative bytes before line splitting', () async {
+    final bytes = Stream.fromIterable([
+      [58],
+      Uint8List(16 * 1024 * 1024),
+    ]);
+    await expectLater(
+      decodeConol(bytes).single,
+      throwsA(
+        isA<StateError>().having(
+          (e) => e.message,
+          'message',
+          contains('too large'),
+        ),
+      ),
+    );
+  });
+
   Stream<List<int>> split(String text) =>
       Stream.fromIterable(utf8.encode(text).map((v) => [v]));
 
