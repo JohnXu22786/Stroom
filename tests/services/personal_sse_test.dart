@@ -1,0 +1,100 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:stroom/services/llm_connector_http_client.dart';
+import 'package:stroom/services/personal_sse.dart';
+
+class _Transport implements HttpClientAdapter {
+  _Transport(this.status, this.mime);
+  final int status;
+  final String mime;
+  int requests = 0;
+  bool closed = false;
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? data,
+    Future<void>? cancel,
+  ) async {
+    requests++;
+    expect(options.followRedirects, isFalse);
+    if (status == 0) {
+      return ResponseBody(
+        Stream.error(Exception('private')),
+        200,
+        headers: {
+          'content-type': ['text/event-stream'],
+        },
+      );
+    }
+    return ResponseBody.fromString(
+      'private',
+      status,
+      headers: {
+        'content-type': [mime],
+        'location': ['https://other.invalid/private'],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {
+    closed = true;
+  }
+}
+
+void main() {
+  for (final status in [0, 200, 302, 401, 403, 500]) {
+    test('Sanitize failure $status and close client', () async {
+      final transport = _Transport(status, 'text/html');
+      final stream = personalSse(
+        endpoint: Uri.https('grant.invalid', '/turn'),
+        openClient: () => Dio()..httpClientAdapter = transport,
+        body: {},
+        cancelToken: null,
+      );
+      expect(transport.requests, 0);
+      await expectLater(
+        stream.drain<void>(),
+        throwsA(
+          allOf(
+            status == 401 || status == 403
+                ? isA<LlmConnectorAuthenticationRequired>()
+                : isA<StateError>(),
+            predicate((Object e) => !e.toString().contains('private')),
+          ),
+        ),
+      );
+      expect(transport.requests, 1);
+      expect(transport.closed, isTrue);
+    });
+  }
+  test('Personal response releases client on early completion', () async {
+    final transport = _Transport(200, 'text/event-stream; charset=utf-8');
+    await personalSse(
+      endpoint: Uri.https('grant.invalid', '/turn'),
+      openClient: () => Dio()..httpClientAdapter = transport,
+      body: {},
+      cancelToken: null,
+    ).first;
+    expect(transport.closed, isTrue);
+  });
+  for (final endpoint in [
+    'http://grant.invalid',
+    'https://id@grant.invalid',
+    'https://grant.invalid/#secret',
+  ]) {
+    test('Invalid personal endpoint $endpoint', () async {
+      await expectLater(
+        personalSse(
+          endpoint: Uri.parse(endpoint),
+          openClient: () => fail('opened'),
+          body: {},
+          cancelToken: null,
+        ).drain<void>(),
+        throwsStateError,
+      );
+    });
+  }
+}
