@@ -6,6 +6,12 @@ import 'package:http/http.dart' as http;
 
 import 'llm_oauth_loopback.dart';
 
+class PoeGrant {
+  final String key;
+  final DateTime? expiresAt;
+  const PoeGrant(this.key, this.expiresAt);
+}
+
 /// Creates a Poe API key using Poe's documented Sign in with Poe flow.
 /// The returned key belongs in OS secure storage.
 class PoeAuth {
@@ -40,7 +46,7 @@ class PoeAuth {
     });
   }
 
-  static Future<String?> authorize(
+  static Future<PoeGrant?> authorize(
     String clientId,
     Future<Uri?> Function(Uri url, Future<Uri> callback) open, {
     Duration timeout = const Duration(minutes: 5),
@@ -58,7 +64,7 @@ class PoeAuth {
       ).timeout(timeout);
       if (result == null) return null;
       client = http.Client();
-      final key = await attempt.exchange(result, client);
+      final key = await attempt.exchangeGrant(result, client);
       await listener.respond(accepted: true);
       return key;
     } catch (_) {
@@ -70,7 +76,10 @@ class PoeAuth {
     }
   }
 
-  Future<String> exchange(Uri callback, http.Client client) async {
+  Future<String> exchange(Uri callback, http.Client client) async =>
+      (await exchangeGrant(callback, client)).key;
+
+  Future<PoeGrant> exchangeGrant(Uri callback, http.Client client) async {
     final verifier = _verifier;
     final params = callback.queryParametersAll;
     if (verifier == null) throw StateError('Authorization already used');
@@ -93,6 +102,7 @@ class PoeAuth {
         'redirect_uri': _callback.toString(),
         'code_verifier': verifier,
       };
+    final started = DateTime.now().toUtc();
     final response = await client
         .send(request)
         .then(http.Response.fromStream)
@@ -105,8 +115,15 @@ class PoeAuth {
           final lifetime = data['api_key_expires_in'];
           if (key.isNotEmpty &&
               !key.contains(RegExp(r'\s')) &&
-              (lifetime == null || (lifetime is num && lifetime > 0)))
-            return key;
+              (lifetime == null ||
+                  (lifetime is num && lifetime >= 1 && lifetime <= 253402300799))) {
+            final expiry = lifetime == null
+                ? null
+                : started.add(Duration(seconds: (lifetime as num).floor()));
+            if (expiry == null || expiry.isAfter(DateTime.now())) {
+              return PoeGrant(key, expiry);
+            }
+          }
         }
       } on FormatException {
         // Keep the response body out of the public error.
