@@ -122,7 +122,7 @@ class _DeepSeekFixture extends _PersonalFixture with DeepSeekPersonalAdapter {
   }
 }
 
-class _PersonalFixture implements PersonalInferenceAdapter {
+abstract class _PersonalFixture implements PersonalInferenceAdapter {
   _PersonalFixture(this.provider);
   static const deepSeekModes = {'mock-expert': DeepSeekChatMode.expert};
   String get modelId => switch (provider) {
@@ -170,55 +170,86 @@ class _PersonalFixture implements PersonalInferenceAdapter {
     );
   }
 
+}
+
+class _FailingSseFixture extends _SseFixture {
+  _FailingSseFixture(super.provider, this.failEndpoint);
+  final bool failEndpoint;
+  int resolved = 0;
+  int opened = 0;
+
   @override
-  Future<Object> submit(
-    String credential,
-    String model,
-    Object? body, {
-    required bool stream,
-    required CancelToken? cancelToken,
-  }) async {
+  Uri personalEndpoint(String credential, String model) {
+    resolved++;
+    if (failEndpoint) throw StateError(credential);
+    return super.personalEndpoint(credential, model);
+  }
+
+  @override
+  Dio openPersonalClient(String credential) {
+    opened++;
+    throw StateError(credential);
+  }
+}
+
+class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
+  _SseFixture(super.provider);
+
+  @override
+  Uri personalEndpoint(String credential, String model) {
     expect(credential, 'private-$provider');
     expect(model, modelId);
-    if (body is Map && body.containsKey('model')) expect(body['model'], model);
-    expect(stream, isTrue);
+    return Uri.https('$provider.invalid', '/$model');
+  }
 
+  @override
+  Dio openPersonalClient(String credential) {
+    expect(credential, 'private-$provider');
+    final model = modelId;
     final data = switch (provider) {
       'claude' => 'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"reply"}}\n\ndata: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"t","name":"lookup","input":{"q":"demo"}}}\n\ndata: {"type":"content_block_stop","index":1}\n\ndata: {"type":"message_delta","delta":{"stop_reason":"tool_use"}}\n\ndata: {"type":"message_stop"}\n\n',
       'gemini' => 'data: {"candidates":[{"content":{"parts":[{"text":"reply"},{"functionCall":{"name":"lookup","args":{"q":"demo"}}}]},"finishReason":"STOP"}]}\n\n',
       _ => throw StateError('Unexpected fixture'),
     };
     final transport = _SseAdapter([data], captureBody: true);
-    return personalSse(
-      endpoint: Uri.https('$provider.invalid', '/$model'),
-      body: body,
-      cancelToken: cancelToken,
-      openClient: () {
-        final client = Dio()..httpClientAdapter = transport;
-        client.interceptors.add(InterceptorsWrapper(onResponse: (response, handler) {
-          expect(response.requestOptions.followRedirects, isFalse);
-          expect(response.requestOptions.uri.host, '$provider.invalid');
-          final payload = jsonDecode(transport.lastBody!);
-          final tool = payload['tools'].single;
-          if (provider == 'claude') {
-            expect(payload['model'], model);
-            expect(tool['name'], 'lookup');
-            expect(tool['input_schema']['type'], 'object');
-          } else {
-            final declaration = tool['functionDeclarations'].single;
-            expect(declaration['name'], 'lookup');
-            expect(declaration['parameters']['type'], 'object');
-          }
-          requests++;
-          handler.next(response);
-        }));
-        return client;
-      },
-    );
+    final client = Dio()..httpClientAdapter = transport;
+    client.interceptors.add(InterceptorsWrapper(onResponse: (response, handler) {
+      expect(response.requestOptions.followRedirects, isFalse);
+      expect(response.requestOptions.uri.host, '$provider.invalid');
+      final payload = jsonDecode(transport.lastBody!);
+      final tool = payload['tools'].single;
+      if (provider == 'claude') {
+        expect(payload['model'], model);
+        expect(tool['name'], 'lookup');
+        expect(tool['input_schema']['type'], 'object');
+      } else {
+        final declaration = tool['functionDeclarations'].single;
+        expect(declaration['name'], 'lookup');
+        expect(declaration['parameters']['type'], 'object');
+      }
+      requests++;
+      handler.next(response);
+    }));
+    return client;
   }
 }
 
 void main() {
+  for (final id in ['claude', 'gemini']) {
+    for (final failEndpoint in [true, false]) {
+      test('$id protects grant setup errors, endpoint=$failEndpoint', () async {
+        final fixture = _FailingSseFixture(id, failEndpoint);
+        final stream = await fixture.submit('private-$id', fixture.modelId,
+            const <String, dynamic>{}, stream: true, cancelToken: null) as Stream;
+        expect(fixture.resolved, 0);
+        await expectLater(stream.drain<void>(), throwsA(isA<StateError>().having(
+          (e) => e.toString(), 'message', isNot(contains('private-$id')),
+        )));
+        expect(fixture.resolved, 1);
+        expect(fixture.opened, failEndpoint ? 0 : 1);
+      });
+    }
+  }
   for (final status in [200, 401, 403, 500, null]) {
     test('Kimi grant handles ${status ?? "cancellation"} without replay', () async {
       final adapter = _KimiFixture(status: status);
@@ -364,7 +395,7 @@ void main() {
       final fixture = switch (id) {
         'deepseek' => _DeepSeekFixture(),
         'moonshot' => _KimiFixture(),
-        _ => _PersonalFixture(id),
+        _ => _SseFixture(id),
       };
       final modelId = fixture.modelId;
       final accounts = LlmAccountConnectorService(
