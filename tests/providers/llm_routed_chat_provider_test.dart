@@ -275,6 +275,31 @@ void main() {
       expect(adapter.requests, status == null ? 0 : 1);
     });
   }
+  for (final status in [200, 401, 500]) {
+    test('personal stream rejection updates account for $status', () async {
+      final fixture = _KimiFixture(status: status)..entitled = true;
+      final accounts = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(), credentialStore: _MemoryCredentialStore(),
+        personalAdapters: [fixture],
+      );
+      final redirect = Uri.parse('http://127.0.0.1:31337/auth/callback');
+      final account = (await accounts.connectPersonal(
+        provider: 'moonshot', accountId: 'moonshot', displayName: 'Kimi',
+        redirectUri: redirect,
+        open: (uri) async => redirect.replace(queryParameters: {
+          'code': 'test-code', 'state': uri.queryParameters['state']!,
+        }),
+      ))!;
+      final response = await accounts.submitPersonal(account, 'k3', const {
+        'model': 'k3', 'messages': [{'role':'user','content':'hello'}],
+      }, stream: true, cancelToken: CancelToken(), onRequestSent: null) as Stream;
+      await expectLater(response.drain<void>(), throwsA(status == 500
+          ? isA<StateError>() : isA<LlmConnectorAuthenticationRequired>()));
+      expect((await accounts.getAccount(account.id))!.status, status == 500
+          ? LlmAccountStatus.ready : LlmAccountStatus.needsAttention);
+      expect(fixture.requests, 1);
+    });
+  }
   test('DeepSeek rejects a login page without retrying', () async {
     final transport = _SseAdapter(['<html/>'], contentType: 'text/html');
     await expectLater(

@@ -38,6 +38,7 @@ import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
 import 'inner_ai_chat.dart';
 import '../providers/huggingchat_stream.dart';
+import 'llm_connector_authentication.dart';
 import 'llm_connector_cancellation.dart';
 import 'zenmux_studio_request.dart' show zenMuxStudioBase;
 import 'amazon_q_connector.dart';
@@ -1338,10 +1339,22 @@ class LlmAccountConnectorService {
       latest.access.validate();
     }
 
+    void rejected(int sequence) {
+      final ref = account.credentialRef;
+      final latest = _observations[account.id];
+      if (ref == null || latest == null || latest.ref != ref ||
+          latest.sequence > sequence || cancelToken?.isCancelled == true) return;
+      _observations[account.id] = (ref: ref, sequence: sequence, denied: true);
+    }
+
     // A lazy transport may not start its request until the first listener.
     Stream<T> guarded<T>(Stream<T> source) async* {
       await revalidate();
-      yield* source;
+      final sequence = ++_inspectionSequence;
+      yield* source.handleError((Object error, StackTrace stack) {
+        if (error is LlmConnectorAuthenticationRequired) rejected(sequence);
+        Error.throwWithStackTrace(error, stack);
+      });
     }
 
     await checkCurrent();
@@ -1350,13 +1363,20 @@ class LlmAccountConnectorService {
       await onRequestSent();
       await revalidate();
     }
-    final result = await session.adapter.submit(
-      session.credential,
-      model,
-      payload,
-      stream: stream,
-      cancelToken: cancelToken,
-    );
+    final sequence = ++_inspectionSequence;
+    final Object result;
+    try {
+      result = await session.adapter.submit(
+        session.credential,
+        model,
+        payload,
+        stream: stream,
+        cancelToken: cancelToken,
+      );
+    } on LlmConnectorAuthenticationRequired {
+      rejected(sequence);
+      rethrow;
+    }
     if (result is Stream<List<int>>) return guarded<List<int>>(result);
     if (result is Stream<AIStreamEvent>) return guarded<AIStreamEvent>(result);
     return result;
