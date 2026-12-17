@@ -5,7 +5,8 @@ const huggingChatBase = 'https://huggingface.co/chat';
 
 /// Adapt http multipart requests to the account transport, without redirects.
 class HuggingChatClient extends http.BaseClient {
-  HuggingChatClient(this.dio, this.token, this.headers);
+  HuggingChatClient(this.dio, this.token, this.headers, {this.onUnauthorized});
+  final void Function()? onUnauthorized;
   final Dio dio;
   final CancelToken token;
   final Future<Map<String, String>> Function() headers;
@@ -36,19 +37,24 @@ class HuggingChatClient extends http.BaseClient {
       throw const FormatException('Invalid HuggingChat destination');
     }
     final bytes = await request.finalize().toBytes();
-    final response = await dio.requestUri<ResponseBody>(
-      request.url,
-      data: bytes.isEmpty ? null : bytes,
-      cancelToken: token,
-      options: Options(
-        method: request.method,
-        followRedirects: false,
-        responseType: ResponseType.stream,
-        headers: {...request.headers, ...await headers()},
-        validateStatus: (status) =>
-            status != null && status >= 200 && status < 300,
-      ),
-    );
-    return http.StreamedResponse(response.data!.stream, response.statusCode!);
+    try {
+      final response = await dio.requestUri<ResponseBody>(
+        request.url,
+        data: bytes.isEmpty ? null : bytes,
+        cancelToken: token,
+        options: Options(
+          method: request.method,
+          followRedirects: false,
+          responseType: ResponseType.stream,
+          headers: {...request.headers, ...await headers()},
+          validateStatus: (status) =>
+              status != null && status >= 200 && status < 300,
+        ),
+      );
+      return http.StreamedResponse(response.data!.stream, response.statusCode!);
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 401) onUnauthorized?.call();
+      rethrow;
+    }
   }
 }
