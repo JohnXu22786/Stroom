@@ -670,6 +670,13 @@ void main() {
         await accounts.credentialStore.read(account.credentialRef!),
         isNull,
       );
+      final staleTurn = await accounts.submitPersonal(
+        renewed, modelId, <String, dynamic>{
+          'model': modelId,
+          'messages': [{'role': 'user', 'content': 'hello'}],
+        },
+        stream: true, cancelToken: null, onRequestSent: null,
+      ) as Stream;
       fixture.refreshedModel = 'replacement';
       fixture.reuseLocalId = true;
       await expectLater(accounts.discoverModels(renewed, refreshRemote: true),
@@ -681,6 +688,12 @@ void main() {
       expect((await accounts.getAccount(id))!.models.single.upstreamModelId,
           'replacement');
       fixture.refreshedModel = null;
+      await checkInvalidation(renewed, () async { marked = true; });
+      expect(marked, isFalse);
+      // A later entitlement probe cannot restore a removed catalog entry.
+      await expectLater(staleTurn.drain<void>(),
+          throwsA(isA<LlmAccountConnectorException>()));
+      expect(fixture.requests, 2);
       await accounts.discoverModels(renewed, refreshRemote: true);
       expect((await accounts.getAccount(id))!.models.single.upstreamModelId,
           modelId);
