@@ -462,7 +462,8 @@ void main() {
   }
 
   for (final dark in [false, true]) {
-  for (final site in ['Conol', 'HuggingChat']) {
+  for (final site in ['Conol', 'HuggingChat', 'Yuanbao']) {
+    final yuanbao = site == 'Yuanbao';
     final hugging = site == 'HuggingChat';
     testWidgets('$site preset saves a Cookie dark=$dark', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 740));
@@ -487,10 +488,23 @@ void main() {
       await tester.tap(find.byKey(ValueKey('llm_${site.toLowerCase()}_cookie')));
       await tester.pumpAndSettle();
       await tester.enterText(cookieField, 'sid=mock');
+      if (yuanbao) {
+        final field = find.byKey(const ValueKey('llm_yuanbao_models'));
+        expect(tester.widget<TextField>(field).controller!.text, 'hunyuan');
+        await tester.enterText(field, 'unknown');
+        await tester.tap(saveAction());
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(store.values, isEmpty);
+        expect(find.textContaining('deepseek-r1-search'), findsOneWidget);
+        await tester.enterText(field, 'hunyuan');
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pump(const Duration(milliseconds: 350));
+      }
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
       final saved = (await service.listAccounts()).single;
-      expect(saved.endpointConfig['baseUrl'], hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api');
+      expect(saved.endpointConfig['baseUrl'], yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api');
+      if (yuanbao) expect(saved.models.single.upstreamModelId,'hunyuan');
       expect(saved.authType, 'cookie');
       expect(store.values[saved.credentialRef], 'sid=mock');
     });

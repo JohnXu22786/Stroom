@@ -21,6 +21,7 @@ import '../ai_gateway/ai_gateway.dart';
 import '../services/llm_connector_service.dart';
 import '../services/conol_chat.dart';
 import '../services/huggingchat_client.dart';
+import '../services/yuanbao_chat.dart';
 import '../services/zenmux_studio_request.dart';
 import '../services/llm_connector_model_catalog.dart';
 import '../services/cloudflare_workers_ai_connector.dart';
@@ -6272,6 +6273,18 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 });
                 return;
               }
+              if (value == 'yuanbao-web|cookie') {
+                _handleConnectorSelection('custom-openai-endpoint|cookie');
+                setState(() {
+                  _credential.clear();
+                  _models.text = 'hunyuan';
+                  _endpoint.text = yuanbaoBase;
+                  _apiProtocol = 'openai.chat_completions';
+                  _suggestName('Yuanbao');
+                  _step = _AccountStep.configure;
+                });
+                return;
+              }
               if (value == 'zenmux-free|cookie') {
                 _handleConnectorSelection('custom-openai-endpoint|cookie');
                 setState(() {
@@ -7595,15 +7608,15 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     ),
                   ),
                 ),
-              if (!_details && cookie && _endpoint.text.trim() == zenMuxStudioBase)
+              if (!_details && cookie && const {zenMuxStudioBase, yuanbaoBase}.contains(_endpoint.text.trim()))
                 TextField(
-                  key: const ValueKey('llm_zenmux_models'),
+                  key: ValueKey(_endpoint.text.trim() == yuanbaoBase ? 'llm_yuanbao_models' : 'llm_zenmux_models'),
                   controller: _models,
                   maxLines: 3,
                   minLines: 1,
                   decoration: InputDecoration(
                     labelText: l10n?.llmAccountUiUpstreamModels ?? '上游模型与能力',
-                    hintText: 'deepseek/deepseek-chat',
+                    hintText: _endpoint.text.trim() == yuanbaoBase ? 'hunyuan\ndeepseek-r1' : 'deepseek/deepseek-chat',
                   ),
                 ),
               if (!_details) options,
@@ -8465,6 +8478,11 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         if (parts.isNotEmpty && parts.first.isNotEmpty) modelLines.add(parts);
       }
     }
+    if (_authType == 'cookie' && _endpoint.text.trim() == yuanbaoBase &&
+        (modelLines.isEmpty || modelLines.any((line) => !supportsYuanbao(line.first)))) {
+      setState(() => _error = 'Yuanbao · ${yuanbaoModelIds.join(', ')}');
+      return;
+    }
     if (_connectorType == 'cloudflare-ai') {
       try {
         CloudflareWorkersAiConnector.buildChatCompletionsUri(
@@ -8789,7 +8807,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }.contains(widget.account?.connectorType)) {
         modelConfig.remove('apiProtocolOverride');
       }
-      if (_authType == 'cookie' && endpoint == zenMuxStudioBase) {
+      if (_authType == 'cookie' && (endpoint == zenMuxStudioBase || endpoint == yuanbaoBase)) {
         capabilities['chat'] ??= true;
         capabilities['streaming'] ??= true;
       }
@@ -10441,6 +10459,15 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
     }
 
     final select = widget.onChanged;
+    if (!kIsWeb && 'yuanbao yuanbao-web 腾讯元宝 cookie'.contains(query)) {
+      add('Yuanbao', 'yuanbao-web', ListTile(
+        key: const ValueKey('llm_yuanbao_cookie'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('Yuanbao', maxLines: 1),
+        subtitle: const Text('Cookie'),
+        onTap: () => select('yuanbao-web|cookie'),
+      ));
+    }
     if (!kIsWeb && 'huggingchat hugging face cookie'.contains(query)) {
       add('HuggingChat', 'huggingchat', ListTile(
         key: const ValueKey('llm_huggingchat_cookie'),

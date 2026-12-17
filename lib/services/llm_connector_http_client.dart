@@ -8,6 +8,7 @@ import '../models/llm_account.dart';
 import '../models/ai_stream_event.dart';
 import 'conol_chat.dart';
 import 'huggingchat_client.dart';
+import 'yuanbao_chat.dart';
 import '../providers/huggingchat_stream.dart';
 import 'aws_bedrock_converse.dart';
 import 'aws_bedrock_event_stream.dart';
@@ -220,10 +221,13 @@ class LlmConnectorHttpClient {
       throw const LlmConnectorAuthenticationRequired();
     }
     final cookieBase = storedAccount.endpointConfig['baseUrl'];
-    if (storedAccount.authType == 'cookie' && (cookieBase == conolBase || cookieBase == huggingChatBase)) {
+    if (storedAccount.authType == 'cookie' && const {conolBase, huggingChatBase, yuanbaoBase}.contains(cookieBase)) {
       final saved = storedAccount;
       if (!stream || body is! Map || body['model'] != modelId ||
           !saved.models.any((m) => m.upstreamModelId == modelId)) {
+        throw const LlmConnectorHttpException();
+      }
+      if (cookieBase == yuanbaoBase && !supportsYuanbao(modelId)) {
         throw const LlmConnectorHttpException();
       }
       final prompt = conolPrompt(body);
@@ -250,6 +254,9 @@ class LlmConnectorHttpClient {
           final replies = hugging != null
               ? sendHuggingChat(hugging, cleanup: hugging.cleanup,
                   model: modelId, text: prompt, cancelled: () => token.isCancelled)
+              : cookieBase == yuanbaoBase
+              ? sendYuanbao(client: _dio, headers: headers, model: modelId,
+                  prompt: prompt, token: token)
               : sendConol(
             authorizedClient: _dio, headers: headers, prompt: prompt,
             model: modelId, effort: effort == 'none' ? null : effort as String?,

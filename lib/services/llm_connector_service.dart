@@ -34,6 +34,7 @@ import 'trae_solo_connector.dart';
 import 'zed_hosted_connector.dart';
 import 'conol_chat.dart';
 import 'huggingchat_client.dart';
+import 'yuanbao_chat.dart';
 import '../providers/huggingchat_stream.dart';
 import 'llm_connector_cancellation.dart';
 import 'zenmux_studio_request.dart' show zenMuxStudioBase;
@@ -2230,7 +2231,7 @@ class LlmAccountConnectorService {
         }
       }
       // The developer catalog cannot establish Studio model access.
-      if (account.endpointConfig['baseUrl'] == zenMuxStudioBase) {
+      if (base == zenMuxStudioBase || base == yuanbaoBase) {
         return account.models;
       }
     } else if (account.credentialRef?.startsWith(_CookieAuth.prefix) == true) {
