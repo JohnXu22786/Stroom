@@ -1270,7 +1270,18 @@ class LlmAccountConnectorService {
     if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
     // Once handed off, the upstream may charge even if the reply is lost.
     await onRequestSent?.call();
+    // Renewal or deletion may have completed during the asynchronous hook.
+    final current = await getAccount(account.id);
     if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
+    if (current == null ||
+        current.credentialRef != account.credentialRef ||
+        current.connectorType != account.connectorType ||
+        current.authType != 'personal' ||
+        current.status == LlmAccountStatus.paused ||
+        current.status == LlmAccountStatus.needsAttention) {
+      throw const LlmAccountConnectorException();
+    }
+    session.access.validate();
     return session.adapter.submit(
       session.credential,
       model,

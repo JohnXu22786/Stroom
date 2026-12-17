@@ -369,6 +369,30 @@ void main() {
         throwsA(isA<LlmAccountConnectorException>()),
       );
       fixture.subject = 'member';
+      Future<void> checkInvalidation(LlmAccount active, Future<void> Function() change) async {
+        await expectLater(
+          accounts.submitPersonal(
+            active,
+            modelId,
+            const {
+              'messages': [
+                {'role': 'user', 'content': 'hello'},
+              ],
+            },
+            stream: true,
+            cancelToken: null,
+            onRequestSent: change,
+          ),
+          throwsA(isA<LlmAccountConnectorException>()),
+        );
+        expect(fixture.requests, 2);
+      }
+      await checkInvalidation(account, () async {
+        await connect();
+      });
+      await checkInvalidation((await accounts.getAccount(id))!, () async {
+        await accounts.deleteAccount(id);
+      });
       final renewed = (await connect())!;
       expect(renewed.credentialRef, isNot(account.credentialRef));
       expect(
