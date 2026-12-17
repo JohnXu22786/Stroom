@@ -76,7 +76,8 @@ class _KimiFixture extends _PersonalFixture with KimiPersonalAdapter {
 }
 
 class _DeepSeekFixture extends _PersonalFixture with DeepSeekPersonalAdapter {
-  _DeepSeekFixture({this.reject}) : super('deepseek');
+  final bool resolved;
+  _DeepSeekFixture({this.reject, this.resolved = false}) : super('deepseek');
   final String? reject;
   final operations = <String>[];
 
@@ -97,6 +98,9 @@ class _DeepSeekFixture extends _PersonalFixture with DeepSeekPersonalAdapter {
       final operation = options.uri.pathSegments.last;
       operations.add(operation);
       if (operation == reject) {
+        if (resolved) {
+          return handler.resolve(Response(requestOptions: options, statusCode: 401));
+        }
         return handler.reject(DioException(
           requestOptions: options, message: credential,
           response: Response(requestOptions: options, statusCode: 401),
@@ -360,8 +364,9 @@ void main() {
     });
   }
   for (final operation in ['create', 'completion', 'delete']) {
-    test('DeepSeek 401 during $operation preserves ownership and reply', () async {
-      final fixture = _DeepSeekFixture(reject: operation)..entitled = true;
+    for (final resolved in [false, true]) {
+    test('DeepSeek 401 during $operation preserves ownership and reply resolved=$resolved', () async {
+      final fixture = _DeepSeekFixture(reject: operation, resolved: resolved)..entitled = true;
       final accounts = LlmAccountConnectorService(
         preferences: _MemoryPreferences(), credentialStore: _MemoryCredentialStore(),
         personalAdapters: [fixture],
@@ -388,6 +393,7 @@ void main() {
       expect((await accounts.getAccount(account.id))!.status, operation == 'delete'
           ? LlmAccountStatus.ready : LlmAccountStatus.needsAttention);
     });
+    }
   }
   test('DeepSeek rejects a login page without retrying', () async {
     final transport = _SseAdapter(['<html/>'], contentType: 'text/html');

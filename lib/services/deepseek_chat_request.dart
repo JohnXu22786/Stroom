@@ -111,6 +111,13 @@ abstract final class DeepSeekChatRequest {
       ),
     );
     final stream = response.data?.stream;
+    if (response.statusCode != 200) {
+      await stream?.listen(null).cancel();
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+      );
+    }
     final type = response.headers.value('content-type')?.split(';').first;
     if (stream == null || type?.trim().toLowerCase() != 'text/event-stream') {
       await stream?.listen(null).cancel();
@@ -141,6 +148,13 @@ abstract final class DeepSeekChatRequest {
         validateStatus: (status) => status == 200,
       ),
     );
+    // Interceptors can resolve responses without running validateStatus.
+    if (response.statusCode != 200) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+      );
+    }
     final root = response.data;
     if (root is Map && (root['code'] ?? 0) == 0) {
       final data = root['data'] ?? root;
