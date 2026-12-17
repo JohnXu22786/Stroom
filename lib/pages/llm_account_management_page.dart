@@ -35,6 +35,7 @@ import '../services/zcode_cli_service.dart';
 import '../services/llm_oauth_flow.dart';
 import '../services/account_browser.dart';
 import '../services/openrouter_auth.dart';
+import '../services/poe_auth.dart';
 import '../services/llm_oauth_loopback.dart';
 import '../services/zed_keychain_import.dart';
 import '../services/trae_solo_connector.dart';
@@ -6512,6 +6513,13 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         '使用 ChatGPT 订阅额度。请在浏览器中登录并授权，保持 Stroom 打开。'
                     : l10n?.llmOAuthGuideStepTwo ??
                         '请在此设备上登录并授权，保持 Stroom 打开。'),
+              if (!_details && !kIsWeb && _connectorType == 'openai-compatibility' &&
+                  _providerPresetId == 'poe' && _authType == 'api_key')
+                TextButton(
+                  key: const ValueKey('llm_poe_sign_in'),
+                  onPressed: _signInToPoe,
+                  child: const Text('Sign in to Poe points'),
+                ),
               if (!_details && _authType == 'api_key' &&
                   _officialApiKeyUri != null)
                 Align(
@@ -7955,6 +7963,37 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       node.requestFocus();
       Scrollable.ensureVisible(node.context!);
     });
+  }
+
+  Future<void> _signInToPoe() async {
+    if (kIsWeb || _providerPresetId != 'poe' ||
+        _endpoint.text.trim() != 'https://api.poe.com/v1/chat/completions') return;
+    var clientId = const String.fromEnvironment('POE_CLIENT_ID').trim();
+    if (clientId.isEmpty) {
+      final input = TextEditingController();
+      clientId = (await showDialog<String>(context: context, builder: (context) =>
+          AlertDialog(title: const Text('Poe OAuth client ID'),
+            content: TextField(controller: input, decoration: const InputDecoration(
+              helperText: 'Create one at poe.com/api/clients; no client secret is needed.')),
+            actions: [TextButton(onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel')), FilledButton(onPressed: () =>
+                Navigator.pop(context, input.text.trim()), child: const Text('Continue'))])) ?? '').trim();
+      input.dispose();
+    }
+    if (clientId.isEmpty || !mounted) return;
+    final browser = await _loginBrowser(context, 'poe');
+    if (!mounted || browser == null) return;
+    try {
+      final key = await PoeAuth.authorize(clientId, (url, callback) async {
+        if (!mounted) return null;
+        return showDialog<Uri>(context: context, barrierDismissible: false,
+          builder: (_) => _ExternalOAuthGuideDialog(connectorType: 'Poe',
+            authorizationUri: url, callback: callback, browser: browser));
+      });
+      if (key != null && mounted) setState(() => _credential.text = key);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Poe sign in failed. Please try again.');
+    }
   }
 
   Future<void> _save({bool reconnectOAuth = false, bool openRouter = false}) async {
