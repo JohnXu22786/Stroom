@@ -86,10 +86,22 @@ class _PersonalFixture implements PersonalInferenceAdapter {
     if (provider == 'deepseek') {
       final transport = _SseAdapter([data], captureBody: true);
       final client = Dio()..httpClientAdapter = transport;
+      var created = 0;
+      client.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+        if (options.uri.path == '/api/v0/chat_session/create') {
+          expect(options.uri.origin, 'https://chat.deepseek.com');
+          expect(options.followRedirects, isFalse);
+          expect(options.data, isEmpty);
+          created++;
+          return handler.resolve(Response(requestOptions: options, statusCode: 200,
+            data: {'data': {'biz_data': {'chat_session': {'id': 'session-$requests'}}}}));
+        }
+        expect(created, 1);
+        handler.next(options);
+      }));
       final response = await DeepSeekChatRequest.send(
         authorizedClient: client,
         body: body,
-        sessionId: 'session-$requests',
         mode: DeepSeekChatMode.expert,
         cancelToken: cancelToken,
       );
