@@ -253,13 +253,15 @@ class LlmConnectorHttpClient {
         await credential();
         await onRequestSent?.call();
         try {
-          yield* sendSyntx(openClient: () {
+          await for (final event in sendSyntx(openClient: () {
             final client = Dio(BaseOptions(connectTimeout: const Duration(seconds: 10),
                 receiveTimeout: const Duration(seconds: 60)));
             if (syntxTransport != null) client.httpClientAdapter = syntxTransport!();
             return client;
           }, openStreamTransport: syntxTransport, credential: credential,
-              token: token, model: modelId, prompt: prompt);
+              token: token, model: modelId, prompt: prompt)) {
+            yield event;
+          }
         } on LlmConnectorAuthenticationRequired {
           if (!token.isCancelled) accountService.noteRejectedSyntx(saved);
           rethrow;
