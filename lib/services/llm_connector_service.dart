@@ -37,6 +37,7 @@ import 'huggingchat_client.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
 import 'inner_ai_chat.dart';
+import 'syntx_chat.dart';
 import '../providers/huggingchat_stream.dart';
 import 'llm_connector_authentication.dart';
 import 'llm_connector_cancellation.dart';
@@ -597,6 +598,12 @@ abstract final class LlmConnectorRegistry {
       quotaAvailability: LlmQuotaAvailability.requestUsageOnly,
     ),
     LlmConnectorDefinition(
+      id: 'syntx',
+      displayName: 'Syntx',
+      protocol: LlmNativeProtocol.openAIChatCompletions,
+      authTypes: {'session_token'},
+    ),
+    LlmConnectorDefinition(
       id: 'trae',
       displayName: 'Trae SOLO',
       protocol: LlmNativeProtocol.openAIChatCompletions,
@@ -941,7 +948,7 @@ abstract final class LlmConnectorRegistry {
         'devin-cli-agentic' => 'devin.acp',
         'auggie' => 'auggie.cli',
         'cursor' => 'cursor.agent_connect_rpc',
-        'trae' => 'openai',
+        'trae' || 'syntx' => 'openai',
         'bedrock' => 'openai',
         'openai-compatibility' ||
         'openai-api' ||
@@ -997,6 +1004,16 @@ abstract final class LlmConnectorRegistry {
       _ => true,
     };
   }
+}
+
+const _syntxPrefix = 'stroom.llm.syntx.';
+String _syntxBinding(LlmAccount account) {
+  if (account.connectorType != 'syntx' || account.authType != 'session_token' ||
+      account.endpointConfig.isNotEmpty) {
+    throw const LlmAccountConnectorException();
+  }
+  final binding = jsonEncode([account.id, 'https://api.syntx.ai']);
+  return '$_syntxPrefix${crypto.sha256.convert(utf8.encode(binding))}.';
 }
 
 const _gatewayPrefix = 'stroom.llm.omniroute.';
@@ -1169,11 +1186,18 @@ class PersonalAccess {
 class LlmAccountConnectorService {
   final Map<String, Object> _pendingPersonal = {};
   // Observed grant state is scoped to this service and credential generation.
-  final _rejectedCookies = <String>{};
+  final _rejectedWebsiteCredentials = <String>{};
+
+  void noteRejectedSyntx(LlmAccount account) {
+    final ref = account.credentialRef;
+    if (ref != null && ref.startsWith(_syntxBinding(account))) {
+      _rejectedWebsiteCredentials.add(ref);
+    }
+  }
 
   void noteRejectedCookie(LlmAccount account) {
     final ref = account.credentialRef;
-    if (account.authType == 'cookie' && ref != null) _rejectedCookies.add(ref);
+    if (account.authType == 'cookie' && ref != null) _rejectedWebsiteCredentials.add(ref);
   }
 
   int _inspectionSequence = 0;
@@ -1441,8 +1465,8 @@ class LlmAccountConnectorService {
                 account.credentialRef == null ||
                 (observed != null && observed.denied &&
                     observed.ref == account.credentialRef));
-        final rejected = account.authType == 'cookie' &&
-            _rejectedCookies.contains(account.credentialRef);
+        final rejected = (account.authType == 'cookie' || account.connectorType == 'syntx') &&
+            _rejectedWebsiteCredentials.contains(account.credentialRef);
         if (!rejected && !unavailablePersonal && !expiredQoder && !poeGrantExpired(account)) {
           continue;
         }
@@ -2145,6 +2169,22 @@ class LlmAccountConnectorService {
 
   // Keep the request and credential on the same account snapshot even if
   // the user changes the gateway origin while a request is being prepared.
+  Future<String> readSyntxCredential(LlmAccount account) async {
+    final ref = account.credentialRef;
+    if (ref == null || !ref.startsWith(_syntxBinding(account))) {
+      throw const LlmAccountConnectorException();
+    }
+    final current = await getAccount(account.id);
+    if (current == null || current.credentialRef != ref ||
+        _syntxBinding(current) != _syntxBinding(account)) {
+      throw const LlmAccountConnectorException();
+    }
+    final value = await credentialStore.read(ref);
+    if (value == null) throw const LlmAccountConnectorException();
+    _validateCredential(account, value);
+    return value;
+  }
+
   Future<String?> readRequestCredential(LlmAccount account) async {
     if (account.authType == 'cookie') return readCookieCredential(account);
     if (!_isOmniRoute(account)) return readCredential(account.id);
@@ -2167,6 +2207,7 @@ class LlmAccountConnectorService {
         reference.startsWith(_personalPrefix) ||
         reference.startsWith(_CookieAuth.prefix) ||
         reference.startsWith(_gatewayPrefix) ||
+        reference.startsWith(_syntxPrefix) ||
         account?.authType == 'cookie') {
       return null;
     }
@@ -2246,6 +2287,24 @@ class LlmAccountConnectorService {
         return (await _saveAccount(account, catalogGrant: access)).models;
       }
       return access.models;
+    }
+    if (account.connectorType == 'syntx') {
+      _syntxBinding(account);
+      if (!refreshRemote && account.models.isNotEmpty) return account.models;
+      try {
+        final models = await listSyntxModels(_dio, CancelToken(),
+            () => readSyntxCredential(account));
+        return [for (final entry in models.entries) LlmUpstreamModel(
+          id: account.models.where((m) => m.upstreamModelId == entry.key).firstOrNull?.id ?? 'model-${entry.key}',
+          upstreamModelId: entry.key, displayName: entry.value.label,
+          capabilities: const {'chat': true, 'streaming': true},
+        )];
+      } on LlmConnectorAuthenticationRequired {
+        noteRejectedSyntx(account);
+        throw const LlmAccountConnectorException();
+      } catch (_) {
+        throw const LlmAccountConnectorException();
+      }
     }
     if (account.authType == 'cookie') {
       _CookieAuth.origin(account);
@@ -6011,6 +6070,7 @@ class LlmAccountConnectorService {
   Future<String?> _readSecureValue(String reference) async {
     if (reference.startsWith(_personalPrefix) ||
         reference.startsWith(_CookieAuth.prefix) ||
+        reference.startsWith(_syntxPrefix) ||
         reference.startsWith(_gatewayPrefix)) {
       throw const LlmAccountConnectorException();
     }
@@ -6319,10 +6379,13 @@ class LlmAccountConnectorService {
           }
           reference = '$_personalPrefix${const Uuid().v4()}';
         }
-      } else if (_isOmniRoute(account) ||
+      } else if (account.connectorType == 'syntx' || reference.startsWith(_syntxPrefix) ||
+          _isOmniRoute(account) ||
           reference.startsWith(_gatewayPrefix) ||
           account.authType == 'cookie' || previous?['authType'] == 'cookie') {
-        final binding = _isOmniRoute(account)
+        final binding = account.connectorType == 'syntx'
+            ? _syntxBinding(account)
+            : _isOmniRoute(account)
             ? _gatewayBinding(account)
             : account.authType == 'cookie'
             ? _CookieAuth.referencePrefix(account)
@@ -6334,7 +6397,7 @@ class LlmAccountConnectorService {
         // Previously routed turns must never inherit a replacement Cookie.
         if (secret != null &&
             (binding == null || !reference.startsWith(binding) ||
-                (account.authType == 'cookie' && previousReference != null &&
+                ((account.authType == 'cookie' || account.connectorType == 'syntx') && previousReference != null &&
                     await credentialStore.read(previousReference) != secret))) {
           if (previousReference != null && otherOwners.isEmpty) {
             credentialToDelete = previousReference;
@@ -6387,9 +6450,9 @@ class LlmAccountConnectorService {
       final savedRecord = <String, dynamic>{...?previous, ...account.toMap()};
       if (previous != null) {
         // Keep an observed 401 out of the saved settings and replacement grant.
-        if (account.authType == 'cookie' &&
+        if ((account.authType == 'cookie' || account.connectorType == 'syntx') &&
             account.status == LlmAccountStatus.needsAttention &&
-            _rejectedCookies.contains(account.credentialRef)) {
+            _rejectedWebsiteCredentials.contains(account.credentialRef)) {
           savedRecord['status'] = previous['status'];
         }
         final endpointConfigChanged =
@@ -6466,7 +6529,7 @@ class LlmAccountConnectorService {
           throw const LlmAccountConnectorException();
         }
       }
-      if (credentialToDelete != null) _rejectedCookies.remove(credentialToDelete);
+      if (credentialToDelete != null) _rejectedWebsiteCredentials.remove(credentialToDelete);
       return LlmAccount.fromMap(savedRecord);
     } catch (_) {
       if (modelGroupsWriteAttempted) {
@@ -6895,6 +6958,7 @@ class LlmAccountConnectorService {
       authType == 'aws_credentials';
 
   static void _validateAccount(LlmAccount account) {
+    if (account.connectorType == 'syntx') _syntxBinding(account);
     if (account.authType == 'cookie') _CookieAuth.origin(account);
     final connector = LlmConnectorRegistry.find(account.connectorType);
     if (account.id.trim().isEmpty ||
@@ -7017,6 +7081,12 @@ class LlmAccountConnectorService {
   }
 
   static void _validateCredential(LlmAccount account, String secret) {
+    if (account.connectorType == 'syntx') {
+      if (!RegExp(r'^[a-zA-Z0-9._~-]+$').hasMatch(secret)) {
+        throw const LlmAccountConnectorException();
+      }
+      return;
+    }
     if (account.authType == 'cookie') {
       _CookieAuth.value(secret);
       return;

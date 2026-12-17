@@ -11,6 +11,7 @@ import 'huggingchat_client.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
 import 'inner_ai_chat.dart';
+import 'syntx_chat.dart';
 import '../providers/huggingchat_stream.dart';
 import 'aws_bedrock_converse.dart';
 import 'aws_bedrock_event_stream.dart';
@@ -64,12 +65,14 @@ class LlmConnectorResponse {
 class LlmConnectorHttpClient {
   final LlmAccountConnectorService accountService;
   final Dio _dio;
+  final HttpClientAdapter Function()? syntxTransport;
   final LlmNativeRequestBuilder _requestBuilder;
   final AgentRouterClaudeVersionResolver _agentRouterVersionResolver;
   late final ZedHostedApiClient _zedHostedApi = ZedHostedApiClient(dio: _dio);
 
   LlmConnectorHttpClient({
     required this.accountService,
+    this.syntxTransport,
     Dio? dio,
     LlmNativeRequestBuilder? requestBuilder,
     AgentRouterClaudeVersionResolver? agentRouterVersionResolver,
@@ -223,6 +226,50 @@ class LlmConnectorHttpClient {
             storedAccount.credentialRef != account.credentialRef ||
             storedAccount.endpointConfig['baseUrl'] != account.endpointConfig['baseUrl'])) {
       throw const LlmConnectorAuthenticationRequired();
+    }
+    if (storedAccount.connectorType == 'syntx') {
+      final saved = storedAccount;
+      if (account.credentialRef != saved.credentialRef ||
+          account.authType != 'session_token' || saved.authType != account.authType) {
+        throw const LlmConnectorAuthenticationRequired();
+      }
+      if (!stream || body is! Map || body['model'] != modelId) {
+        throw const LlmConnectorHttpException();
+      }
+      final prompt = conolPrompt(body);
+      final token = cancelToken ?? CancelToken();
+      Future<String> credential() async {
+        final current = await accountService.getAccount(saved.id);
+        if (current == null || current.credentialRef != saved.credentialRef ||
+            current.status == LlmAccountStatus.paused ||
+            current.status == LlmAccountStatus.needsAttention ||
+            !current.models.any((m) => m.upstreamModelId == modelId)) {
+          throw const LlmConnectorHttpException();
+        }
+        return accountService.readSyntxCredential(current);
+      }
+      Stream<AIStreamEvent> events() async* {
+        if (token.isCancelled) throw const LlmConnectorRequestCancelled();
+        await credential();
+        await onRequestSent?.call();
+        try {
+          yield* sendSyntx(openClient: () {
+            final client = Dio(BaseOptions(connectTimeout: const Duration(seconds: 10),
+                receiveTimeout: const Duration(seconds: 60)));
+            if (syntxTransport != null) client.httpClientAdapter = syntxTransport!();
+            return client;
+          }, openStreamTransport: syntxTransport, credential: credential,
+              token: token, model: modelId, prompt: prompt);
+        } on LlmConnectorAuthenticationRequired {
+          if (!token.isCancelled) accountService.noteRejectedSyntx(saved);
+          rethrow;
+        } on LlmConnectorRequestCancelled {
+          rethrow;
+        } catch (_) {
+          throw const LlmConnectorHttpException();
+        }
+      }
+      return LlmConnectorResponse(statusCode: 200, body: events(), observation: LlmConnectorObservation());
     }
     final cookieBase = storedAccount.endpointConfig['baseUrl'];
     if (storedAccount.authType == 'cookie' && const {conolBase, huggingChatBase, yuanbaoBase, notrackBase, innerAiBase}.contains(cookieBase)) {
