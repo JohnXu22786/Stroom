@@ -404,6 +404,29 @@ void main() {
         endpointConfig: {'baseUrl': base, ...extra},
       );
 
+  test('Conol discards catalog after Cookie rotation', () async {
+    late LlmAccountConnectorService accounts;
+    late LlmAccount saved;
+    final dio = Dio()..httpClientAdapter = _FunctionalAdapter((request) async {
+      await accounts.saveAccount(saved, secret: 'sid=replaced');
+      return ResponseBody.fromString('[{"models":["stale"]}]', 200,
+          headers: const {'content-type': ['application/json']});
+    });
+    accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentials(), dio: dio);
+    saved = await accounts.saveAccount(LlmAccount(
+      id: 'conol', displayName: 'Conol', connectorType: 'openai-compatibility',
+      authType: 'cookie', status: LlmAccountStatus.ready,
+      endpointConfig: const {'baseUrl': 'https://conol.ai/api'},
+      models: const [],
+    ), secret: 'sid=initial');
+    await expectLater(accounts.discoverModels(saved, refreshRemote: true),
+        throwsA(isA<LlmAccountConnectorException>()));
+    final current = (await accounts.getAccount(saved.id))!;
+    expect(await accounts.readCookieCredential(current), 'sid=replaced');
+    expect(current.models, isEmpty);
+  });
+
   test('Conol Cookie refresh and Chat and Task Flow', () async {
     final preferences = _MemoryPreferences();
     final captured = <RequestOptions>[];

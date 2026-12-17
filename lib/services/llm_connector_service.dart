@@ -2198,6 +2198,12 @@ class LlmAccountConnectorService {
         try {
           final catalog = await discoverConolModels(_dio, CancelToken(),
               headers: () async => {'Cookie': await readCookieCredential(account)});
+          final current = await getAccount(account.id);
+          if (current == null || current.authType != 'cookie' ||
+              current.endpointConfig['baseUrl'] != conolBase ||
+              current.credentialRef != account.credentialRef) {
+            throw const LlmAccountConnectorException();
+          }
           return [for (final id in catalog.keys) LlmUpstreamModel(
             id: account.models.where((m) => m.upstreamModelId == id).firstOrNull?.id ?? 'model-$id',
             upstreamModelId: id, displayName: id,
