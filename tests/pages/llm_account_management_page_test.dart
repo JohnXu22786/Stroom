@@ -351,6 +351,44 @@ void main() {
         (tester) => checkGatewayForm(tester, preset, platform));
   }
 
+  testWidgets('Conol refresh removes revoked models and restores text capabilities', (tester) async {
+    final service = _DelayedModelDiscoveryService();
+    await service.saveAccount(
+      LlmAccount(
+        id: 'gateway',
+        connectorType: 'openai-compatibility',
+        authType: 'cookie',
+        displayName: 'Gateway account',
+        endpointConfig: const {
+          'baseUrl': 'https://conol.ai/api',
+        },
+        models: const [
+          LlmUpstreamModel(id: 'revoked', upstreamModelId: 'claude-old', displayName: 'Old'),
+          LlmUpstreamModel(id: 'kept', upstreamModelId: 'claude-sonnet', displayName: 'Custom',
+              capabilities: {'chat': false, 'streaming': false}),
+        ],
+      ),
+      secret: 'sid=mock',
+    );
+    service.discoveredModels.complete(const [
+      LlmUpstreamModel(id: 'new', upstreamModelId: 'claude-sonnet', displayName: 'Sonnet',
+          capabilities: {'chat': true, 'streaming': true}),
+    ]);
+    await tester.pumpWidget(MaterialApp(
+      home: LlmAccountManagementPage(gateway: _testGateway(service)),
+    ));
+    await tester.pumpAndSettle();
+    await _openManagementDetail(tester, 'Gateway account');
+    final refresh = find.text('刷新目录').first;
+    await tester.ensureVisible(refresh);
+    await tester.tap(refresh);
+    await tester.pumpAndSettle();
+    final model = (await service.listAccounts()).single.models.single;
+    expect(model.id, 'kept');
+    expect(model.displayName, 'Custom');    expect(model.capabilities['chat'], isTrue);
+    expect(model.capabilities['streaming'], isTrue);
+  });
+
   testWidgets('OmniRoute refresh drops revoked models and updates owner', (tester) async {
     final service = _DelayedModelDiscoveryService();
     await service.saveAccount(
