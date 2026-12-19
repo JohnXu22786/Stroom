@@ -458,23 +458,34 @@ void main() {
   });
   }
 
-  for (final site in ['syntx', 'twinmind', 'copilot-web']) {
+  for (final site in ['syntx', 'twinmind', 'copilot-web', 'chatplayground']) {
+    final playground = site == 'chatplayground';
     final copilot = site == 'copilot-web';
     final twin = site == 'twinmind';
-    final catalogPath = copilot ? '/c/api/start' : twin ? '/api/v3/chat/models' : '/api/v1/llm/models';
+    final catalogPath = playground ? '/api/models' : copilot ? '/c/api/start' : twin ? '/api/v3/chat/models' : '/api/v1/llm/models';
   test('$site Chat and Task Flow restrict authorization to API origins', () async {
     final preferences = _MemoryPreferences();
-    final accounts = LlmAccountConnectorService(preferences: preferences, credentialStore: _MemoryCredentials());
-    final selected = copilot ? 'copilot-chat' : 'model';
+    final dio = Dio();
+    final accounts = LlmAccountConnectorService(preferences: preferences, credentialStore: _MemoryCredentials(), dio: dio);
+    final selected = playground ? base64Url.encode(utf8.encode(jsonEncode(['bot','model','azure']))) : copilot ? 'copilot-chat' : 'model';
     final saved = await accounts.saveAccount(LlmAccount(
       id:site,displayName:site,connectorType:site,authType:'session_token',status:LlmAccountStatus.ready,
       models:[LlmUpstreamModel(id:'model-model',upstreamModelId:selected,displayName:selected,capabilities:const {'chat':true,'streaming':true})],
     ),secret:'mock');
     final calls = <RequestOptions>[];
-    var advertised = selected;
+    var advertised = playground ? 'model' : selected;
     var reject = false;
     _FunctionalAdapter transport() => _FunctionalAdapter((r) async {
       calls.add(r);
+      if (playground) {
+        expect(r.uri.origin, 'https://app.chatplayground.ai');
+        expect(r.headers['Authorization'], 'Bearer mock');
+        if (r.method == 'GET') {
+          return ResponseBody.fromString(jsonEncode([{'botId':'bot','group':'chat','modelName':'model',if (advertised != 'replacement') 'endpoint':'azure'}]), reject ? 401 : 200, headers: const {'content-type':['application/json']});
+        }
+        expect(r.uri.path, '/api/chat/azure');
+        return ResponseBody.fromString('reply',200,headers:const {'content-type':['text/plain']});
+      }
       if (copilot) {
         expect(r.uri.toString(), 'https://copilot.microsoft.com/c/api/start');
         expect(r.headers['Authorization'], 'Bearer mock');
@@ -507,6 +518,21 @@ void main() {
       };
       return ResponseBody.fromString(jsonEncode(data),200,headers:const {'content-type':['application/json']});
     });
+    dio.httpClientAdapter = transport();
+    if (playground) {
+      final catalog = await accounts.discoverModels(saved, refreshRemote: true);
+      expect(catalog.single.upstreamModelId, selected);
+      expect(catalog.single.displayName, 'model · bot (azure)');
+      expect(await accounts.readCredential(saved.id), isNull);
+      for (final patch in [{'connectorType': 'copilot-web'}, {'id': 'other'}]) {
+        final forged = LlmAccount.fromMap({...saved.toMap(), ...patch});
+        await expectLater(accounts.readWebsiteSession(forged),
+            throwsA(isA<LlmAccountConnectorException>()));
+      }
+      expect(catalog.single.id, 'model-model');
+      expect(calls.single.uri.path, catalogPath);
+      calls.clear();
+    }
     final client = LlmConnectorHttpClient(accountService: accounts,
         copilotSocket: (token) async {
           expect(token, 'mock');
@@ -558,7 +584,7 @@ void main() {
       final events = await route.chatStream(const [{'role':'user','content':'hello'}]).toList();
       expect(events.map((e) => e.text).join(), 'reply');
     }
-    expect(calls,hasLength(copilot ? 2 : twin ? 4 : 8));
+    expect(calls,hasLength(copilot ? 2 : twin || playground ? 4 : 8));
     await _pauseDuringRead(accounts, client, saved, selected, calls);
     if (copilot) {
       final modes = await accounts.discoverModels(saved, refreshRemote: true);

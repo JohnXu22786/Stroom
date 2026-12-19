@@ -39,6 +39,7 @@ import 'notrack_chat.dart';
 import 'inner_ai_chat.dart';
 import 'syntx_chat.dart';
 import 'twinmind_catalog.dart';
+import 'chatplayground_http.dart';
 import '../providers/huggingchat_stream.dart';
 import 'llm_connector_authentication.dart';
 import 'llm_connector_cancellation.dart';
@@ -599,6 +600,12 @@ abstract final class LlmConnectorRegistry {
       quotaAvailability: LlmQuotaAvailability.requestUsageOnly,
     ),
     if (!kIsWeb) LlmConnectorDefinition(
+      id: 'chatplayground',
+      displayName: 'ChatPlayground',
+      protocol: LlmNativeProtocol.openAIChatCompletions,
+      authTypes: {'session_token'},
+    ),
+    if (!kIsWeb) LlmConnectorDefinition(
       id: 'copilot-web',
       displayName: 'Microsoft Copilot Web',
       protocol: LlmNativeProtocol.openAIChatCompletions,
@@ -961,7 +968,7 @@ abstract final class LlmConnectorRegistry {
         'devin-cli-agentic' => 'devin.acp',
         'auggie' => 'auggie.cli',
         'cursor' => 'cursor.agent_connect_rpc',
-        'trae' || 'syntx' || 'twinmind' || 'copilot-web' => 'openai',
+        'trae' || 'syntx' || 'twinmind' || 'copilot-web' || 'chatplayground' => 'openai',
         'bedrock' => 'openai',
         'openai-compatibility' ||
         'openai-api' ||
@@ -1022,14 +1029,20 @@ abstract final class LlmConnectorRegistry {
 const _syntxPrefix = 'stroom.llm.syntx.';
 const _twinMindPrefix = 'stroom.llm.twinmind.';
 const _personalStepTimeout = Duration(seconds: 30);
+const _playgroundPrefix = 'stroom.llm.chatplayground.';
 const _copilotWebPrefix = 'stroom.llm.copilot-web.';
-const _websiteSessions = {'syntx', 'twinmind', 'copilot-web'};
+const _websiteSessions = {'syntx', 'twinmind', 'copilot-web', 'chatplayground'};
 bool _websiteSessionReference(String ref) =>
-    ref.startsWith(_syntxPrefix) || ref.startsWith(_twinMindPrefix) || ref.startsWith(_copilotWebPrefix);
+    ref.startsWith(_syntxPrefix) || ref.startsWith(_twinMindPrefix) || ref.startsWith(_copilotWebPrefix) || ref.startsWith(_playgroundPrefix);
 String _websiteSessionBinding(LlmAccount account) {
   if (!_websiteSessions.contains(account.connectorType) || account.authType != 'session_token' ||
       account.endpointConfig.isNotEmpty) {
     throw const LlmAccountConnectorException();
+  }
+  if (account.connectorType == 'chatplayground') {
+    if (kIsWeb) throw const LlmAccountConnectorException();
+    final scope = jsonEncode([account.id, 'https://app.chatplayground.ai']);
+    return '$_playgroundPrefix${crypto.sha256.convert(utf8.encode(scope))}.';
   }
   if (account.connectorType == 'copilot-web') {
     if (kIsWeb) throw const LlmAccountConnectorException();
@@ -2335,7 +2348,10 @@ class LlmAccountConnectorService {
       if (!refreshRemote && account.models.isNotEmpty) return account.models;
       try {
         Future<String> credential() => readWebsiteSession(account);
-        final models = account.connectorType == 'copilot-web'
+        final models = account.connectorType == 'chatplayground'
+            ? (await listChatPlaygroundModels(client: _dio, token: CancelToken(), credential: credential))
+                .map((id, bot) => MapEntry(chatPlaygroundRoute(id, bot), '${bot.model} · $id (${bot.endpoint.name})'))
+            : account.connectorType == 'copilot-web'
             ? const {'copilot-chat': 'Chat', 'copilot-think': 'Think', 'copilot-smart': 'Smart'}
             : account.connectorType == 'twinmind'
             ? await listTwinMindModels(_dio, CancelToken(), credential)
