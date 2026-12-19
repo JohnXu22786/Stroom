@@ -260,7 +260,8 @@ class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
   static const streamFailures = {
     'scalar-error': 'data: {"error":"failed"}\n\n',
     'array-frame': 'data: []\n\n',
-    'object-error': 'data: {"error":{"message":"failed"}}\n\n',
+    'type-error': 'data: {"error":{"type":"private-demo"}}\n\n',
+    'object-error': 'data: {"error":{"message":"private-demo","code":"private-demo"}}\n\n',
     'broken-json': 'data: {broken\n\n',
   };
 
@@ -1024,7 +1025,10 @@ void main() {
                 await expectLater(provider.chatStream(messages, tools: const [
                   {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
                 ]).forEach((event) => calls.addAll(event.toolCalls ?? const [])),
-                    throwsA(isA<AiGatewayExecutionException>()));
+                    throwsA(isA<AiGatewayExecutionException>().having(
+                      (e) => e.code, 'code', isNot('private-demo'),
+                    )));
+                expect(jsonEncode(provider.lastResponseData), isNot(contains('private-demo')));
                 expect(calls, isEmpty);
                 expectedRequests++;
               }

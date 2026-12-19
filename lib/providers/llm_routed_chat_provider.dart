@@ -1499,8 +1499,14 @@ class LlmRoutedChatProvider extends BaseChatProvider {
               continue;
             }
             final data = Map<String, dynamic>.from(decoded);
-            _lastResponseData = data;
             final frameError = data['error'];
+            // Personal error fields may echo credentials, including in code.
+            if (personal && (frameError is Map || (claude && data['type'] == 'error'))) {
+              throw _streamRequestError(null);
+            }
+            if (!personal || (frameError == null && data['type'] != 'error')) {
+              _lastResponseData = data;
+            }
             if ((claude || gemini) && frameError != null && frameError is! Map &&
                 frameError != false && frameError != 0 && frameError != '') {
               throw StateError('Personal response failed');
@@ -1693,7 +1699,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                 : const <Attachment>[];
             if (media.isNotEmpty) queueMedia(media);
             if (protocolId == 'anthropic.messages') {
-              if (data['type'] == 'error' || (claude && frameError is Map)) {
+              if (data['type'] == 'error') {
                 throw _streamRequestError(data['error']);
               }
               if (data['type'] == 'message_start') {
