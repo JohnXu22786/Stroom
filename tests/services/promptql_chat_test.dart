@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:stroom/services/promptql_chat.dart';
+import 'package:stroom/services/llm_connector_authentication.dart';
 
 void main() {
   test('malformed responses keep private payloads out of errors', () async {
@@ -73,6 +74,107 @@ void main() {
       },
     ],
   };
+  String credential([Map<String, Object?> changes = const {}]) {
+    final payload = utf8.encode(
+      jsonEncode({
+        'iss': 'enrich-token',
+        'exp': 4102444800,
+        'https://promptql.hasura.io': {'x-hasura-project-id': 'project-a'},
+        ...changes,
+      }),
+    );
+    return 'mock.${base64Url.encode(payload).replaceAll('=', '')}.mock';
+  }
+
+  test(
+    'Playground sends the project token only to fixed GraphQL requests',
+    () async {
+      final token = credential();
+      var starts = 0;
+      final responses = [catalog, catalog, start, events, answer];
+      final api = PromptQlChat.playground(
+        MockClient((request) async {
+          expect(
+            request.url.toString(),
+            'https://data.prompt.ql.app/promptql/playground-v2-hge/v1/graphql',
+          );
+          expect(request.followRedirects, isFalse);
+          expect(request.headers['authorization'], 'Bearer $token');
+          final body = jsonDecode(request.body);
+          if (body['operationName'] == 'StartThreadWithModel') {
+            starts++;
+            expect(body['variables']['projectId'], 'project-a');
+          }
+          return http.Response(
+            jsonEncode({'data': responses.removeAt(0)}),
+            200,
+          );
+        }),
+        token,
+      );
+      expect(await api.complete((await api.models()).single, 'hello'), 'yes');
+      expect(responses, isEmpty);
+      expect(starts, 1);
+    },
+  );
+  test('Playground rejects malformed, expired, DDN and mismatched project metadata', () {
+    for (final token in [
+      'private',
+      'mock.x.mock',
+      credential({'exp': 1}),
+      credential({'iss': 'https://auth.pro.ql.app'}),
+      credential({'project_id': 'other'}),
+      credential({'https://promptql.hasura.io': null}),
+    ]) {
+      expect(
+        () => PromptQlChat.projectFor(token),
+        throwsA(isA<LlmConnectorAuthenticationRequired>()),
+      );
+    }
+  });
+  test(
+    'Playground maps unauthorized replies to reauthorization without replay',
+    () async {
+      var calls = 0;
+      final api = PromptQlChat.playground(
+        MockClient((_) async {
+          calls++;
+          return http.Response('private', 401);
+        }),
+        credential(),
+      );
+      await expectLater(
+        api.models(),
+        throwsA(isA<LlmConnectorAuthenticationRequired>()),
+      );
+      expect(calls, 1);
+    },
+  );
+  test('route identity includes project and model configuration', () async {
+    Future<String> route(String project, String config) async {
+      final api = PromptQlChat(
+        MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'data': {
+                'llm_config': [
+                  {...model, 'id': config},
+                ],
+              },
+            }),
+            200,
+          ),
+        ),
+        projectId: project,
+      );
+      return (await api.models()).single.routeId;
+    }
+
+    final original = await route('a', 'one');
+    expect(await route('a', 'one'), original);
+    expect(await route('b', 'one'), isNot(original));
+    expect(await route('a', 'two'), isNot(original));
+  });
   late List<Map> calls;
   PromptQlChat client(List<Object> responses) {
     calls = [];

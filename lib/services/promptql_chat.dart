@@ -2,11 +2,17 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'llm_connector_authentication.dart';
+
 class PromptQlModel {
   final String reference;
   final String label;
   final String _configId;
-  PromptQlModel._(this.reference, this.label, this._configId);
+  final String routeId;
+  PromptQlModel._(this.reference, this.label, this._configId, String project)
+    : routeId = base64Url.encode(
+        utf8.encode(jsonEncode([project, reference, _configId])),
+      );
 }
 
 /// One authenticated project per client. Protocol reference: OmniRoute d1ba822.
@@ -14,6 +20,44 @@ class PromptQlModel {
 /// session is imported and discovery never falls back to a static catalog.
 class PromptQlChat {
   final http.Client _client;
+  final String? _token;
+
+  /// Local scope checks only. The playground validates the credential.
+  static String projectFor(String token) {
+    try {
+      if (token.length <= 16384 &&
+          RegExp(r'^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$')
+              .hasMatch(token)) {
+        final body = jsonDecode(
+          utf8.decode(
+            base64Url.decode(base64Url.normalize(token.split('.')[1])),
+          ),
+        );
+        if (body case {
+          'iss': 'enrich-token',
+          'exp': int exp,
+          'https://promptql.hasura.io': {'x-hasura-project-id': String id},
+        }) {
+          if (exp > DateTime.now().millisecondsSinceEpoch ~/ 1000 + 30 &&
+              id.isNotEmpty &&
+              id == id.trim() &&
+              (!body.containsKey('project_id') || body['project_id'] == id) &&
+              (!body.containsKey('projectId') || body['projectId'] == id)) {
+            return id;
+          }
+        }
+      }
+    } on FormatException {
+      // Keep parser excerpts out of user-facing errors.
+    }
+    throw const LlmConnectorAuthenticationRequired();
+  }
+
+  PromptQlChat.playground(this._client, String token)
+    : _token = token,
+      projectId = projectFor(token),
+      pollInterval = const Duration(seconds: 1),
+      maxPolls = 90;
   final String projectId;
   final Duration pollInterval;
   final int maxPolls;
@@ -24,7 +68,7 @@ class PromptQlChat {
     required this.projectId,
     this.pollInterval = const Duration(seconds: 1),
     this.maxPolls = 90,
-  });
+  }) : _token = null;
 
   Future<Map> _request(
     String name,
@@ -46,17 +90,29 @@ class PromptQlChat {
             'query': query,
             'variables': variables,
           });
+    final token = _token;
+    if (token != null) {
+      if (projectFor(token) != projectId) {
+        throw const LlmConnectorAuthenticationRequired();
+      }
+      request.headers['authorization'] = 'Bearer $token';
+    }
     try {
       final response = await _client
           .send(request)
           .then(http.Response.fromStream)
           .timeout(const Duration(seconds: 30));
+      if (response.statusCode == 401) {
+        throw const LlmConnectorAuthenticationRequired();
+      }
       if (response.statusCode == 200) {
         final body = jsonDecode(utf8.decode(response.bodyBytes));
         if (body is Map && body['errors'] == null && body['data'] is Map) {
           return body['data'] as Map;
         }
       }
+    } on LlmConnectorAuthenticationRequired {
+      rethrow;
     } on Exception {
       // Parser and transport exceptions can include private response fragments.
       throw StateError('PromptQL request failed');
@@ -92,7 +148,7 @@ class PromptQlChat {
               !seen.add(reference)) {
             throw StateError('Invalid PromptQL model');
           }
-          models.add(PromptQlModel._(reference, label, id));
+          models.add(PromptQlModel._(reference, label, id, projectId));
         }
       }
     }
