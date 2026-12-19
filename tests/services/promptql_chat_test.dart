@@ -192,6 +192,7 @@ void main() {
                 : {'data': value},
           ),
           200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }),
       projectId: 'project-a',
@@ -200,6 +201,49 @@ void main() {
     );
   }
 
+  for (final scenario in ['tag', 'priority', 'empty', 'duplicate', 'partial']) {
+    test('PromptQL response_text $scenario', () async {
+      final tagged = switch (scenario) {
+        'empty' => '<final_response> </final_response>',
+        'duplicate' => '<final_response>a</final_response><final_response>b</final_response>',
+        'partial' => '<final_response>unfinished',
+        _ => 'private <FINAL_RESPONSE> 你好\nworld </FINAL_RESPONSE> private',
+      };
+      final api = client([
+        catalog,
+        catalog,
+        start,
+        {
+          'thread_events': [
+            {
+              'thread_event_id': '9007199254740994',
+              'event_data': {
+                'AgentMessage': {
+                  'output': [
+                    {'response_text': tagged},
+                    if (scenario == 'priority')
+                      {
+                        'final_response': {'message': 'preferred'},
+                      },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      ]);
+      final result = api.complete((await api.models()).single, 'hello');
+      if (scenario == 'tag' || scenario == 'priority') {
+        expect(
+          await result,
+          scenario == 'priority' ? 'preferred' : '你好\nworld',
+        );
+      } else {
+        await expectLater(result, throwsStateError);
+      }
+      expect(calls, hasLength(4));
+    });
+  }
   test('allow an ordered progress event after the answer', () async {
     final api = client([
       catalog,

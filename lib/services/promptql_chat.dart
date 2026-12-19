@@ -238,19 +238,41 @@ class PromptQlChat {
   }
 
   static String? _answer(Object? node) {
-    if (node case {'final_response': {'message': String text}}
-        when text.trim().isNotEmpty) {
-      return text;
+    final candidates = <String>[];
+    String? structured(Object? value) {
+      if (value case {'final_response': {'message': String text}}
+          when text.trim().isNotEmpty) {
+        return text;
+      }
+      if (value case {'response_text': String raw}) candidates.add(raw);
+      final children = value is Map
+          ? value.values
+          : value is List
+          ? value
+          : const [];
+      for (final child in children) {
+        final result = structured(child);
+        if (result != null) return result;
+      }
+      return null;
     }
-    final children = node is Map
-        ? node.values
-        : node is List
-        ? node
-        : const [];
-    for (final child in children) {
-      final result = _answer(child);
-      if (result != null) return result;
+
+    final message = structured(node);
+    if (message != null) return message;
+    final tag = RegExp(r'</?final_response>', caseSensitive: false);
+    String? answer;
+    for (final raw in candidates) {
+      final tags = tag.allMatches(raw).take(3).toList();
+      if (tags.isEmpty) continue;
+      if (answer != null ||
+          tags.length != 2 ||
+          raw[tags.first.start + 1] == '/' ||
+          raw[tags.last.start + 1] != '/') {
+        throw StateError('Invalid PromptQL response tags');
+      }
+      answer = raw.substring(tags.first.end, tags.last.start).trim();
+      if (answer.isEmpty) throw StateError('Empty PromptQL response');
     }
-    return null;
+    return answer;
   }
 }
