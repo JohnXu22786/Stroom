@@ -7671,6 +7671,37 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   minLines: 1,
                   decoration: InputDecoration(
                     labelText: l10n?.llmAccountUiUpstreamModels ?? '上游模型与能力',
+                    suffixIcon: cookie && _endpoint.text.trim() == yuanbaoBase
+                        ? PopupMenuButton<String>(
+                            key: const ValueKey('yuanbao_model_picker'),
+                            tooltip: l10n?.llmAccountUiUpstreamModels ?? '上游模型与能力',
+                            icon: const Icon(Icons.playlist_add_check),
+                            itemBuilder: (context) {
+                              final selected = _models.text.split('\n')
+                                  .map((line) => line.split(',').first.trim()).toSet();
+                              return [
+                                for (final id in yuanbaoModelIds)
+                                  CheckedPopupMenuItem<String>(
+                                    value: id,
+                                    checked: selected.contains(id),
+                                    child: Text(id),
+                                  ),
+                              ];
+                            },
+                            onSelected: (id) {
+                              final lines = _models.text.split('\n');
+                              final index = lines.indexWhere(
+                                (line) => line.split(',').first.trim() == id,
+                              );
+                              if (index < 0) {
+                                lines.add(id);
+                              } else {
+                                lines.removeAt(index);
+                              }
+                              _models.text = lines.where((line) => line.trim().isNotEmpty).join('\n');
+                            },
+                          )
+                        : null,
                     hintText: const {'uc', 'venice-web'}.contains(_connectorType) || const {vercelBase,t3Base}.contains(_endpoint.text.trim()) ? null : _endpoint.text.trim() == yuanbaoBase ? 'hunyuan\ndeepseek-r1' : 'deepseek/deepseek-chat',
                   ),
                 ),
