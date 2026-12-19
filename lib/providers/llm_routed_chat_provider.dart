@@ -1371,6 +1371,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
     final seenResponseMediaIds = <String>{};
     final responseAudioByItem = <String, _BufferedStreamAudio>{};
     final chatCompletionAudio = <int, _BufferedStreamAudio>{};
+    var hasDeepSeekAnswer = false;
     final fragments = deepSeek && protocolId == 'openai.chat_completions'
         ? DeepSeekFragmentStream()
         : null;
@@ -1701,6 +1702,9 @@ class LlmRoutedChatProvider extends BaseChatProvider {
               OpenAICompatibleChatProvider.throwIfApiError(data);
               if (fragments != null) {
                 for (final event in fragments.read(data)) {
+                  if (!event.isReasoning && event.text.trim().isNotEmpty) {
+                    hasDeepSeekAnswer = true;
+                  }
                   parsedEvents.add(orderedEvent(event));
                 }
               }
@@ -1778,6 +1782,9 @@ class LlmRoutedChatProvider extends BaseChatProvider {
           throw StateError('Incomplete personal response');
         }
         fragments?.close();
+        if (personal && deepSeek && !hasDeepSeekAnswer) {
+          throw StateError('Missing DeepSeek answer');
+        }
         await flushAudio();
         final connectorObservation = await response.completedObservation;
         final usageObservation = connectorObservation == null
