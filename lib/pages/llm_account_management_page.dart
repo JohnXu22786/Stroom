@@ -23,6 +23,7 @@ import '../services/conol_chat.dart';
 import '../services/huggingchat_client.dart';
 import '../services/yuanbao_chat.dart';
 import '../services/notrack_chat.dart';
+import '../services/grok_web_chat.dart';
 import '../services/perplexity_web_chat.dart';
 import '../services/t3_endpoint.dart';
 import '../services/inner_ai_chat.dart';
@@ -6296,6 +6297,18 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 });
                 return;
               }
+              if (value == 'grok-web|cookie') {
+                _handleConnectorSelection('custom-openai-endpoint|cookie');
+                setState(() {
+                  _credential.clear();
+                  _models.text = grokModes.join('\n');
+                  _endpoint.text = grokBase;
+                  _apiProtocol = 'openai.chat_completions';
+                  _suggestName('Grok');
+                  _step = _AccountStep.configure;
+                });
+                return;
+              }
               if (value == 'perplexity-web|cookie' || value == 't3-web|cookie' || value == 'yuanbao-web|cookie' || value == 'notrack-web|cookie') {
                 final perplexity = value == 'perplexity-web|cookie';
                 final t3 = value == 't3-web|cookie';
@@ -8837,7 +8850,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }.contains(widget.account?.connectorType)) {
         modelConfig.remove('apiProtocolOverride');
       }
-      if (_connectorType == 'uc' || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, notrackBase, perplexityBase, t3Base}.contains(endpoint)) {
+      if (_connectorType == 'uc' || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, notrackBase, grokBase, perplexityBase, t3Base}.contains(endpoint)) {
         capabilities['chat'] ??= true;
         capabilities['streaming'] ??= true;
       }
@@ -10506,6 +10519,15 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         title: const ConstrainedText('T3', maxLines: 1),
         subtitle: const Text('Cookie · t3.chat'),
         onTap: () => select('t3-web|cookie'),
+      ));
+    }
+    if (!kIsWeb && 'grok grok-web cookie'.contains(query)) {
+      add('Grok', 'grok-web', ListTile(
+        key: const ValueKey('llm_grok_cookie'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('Grok', maxLines: 1),
+        subtitle: const Text('Cookie · Fast / Expert / Heavy'),
+        onTap: () => select('grok-web|cookie'),
       ));
     }
     if (!kIsWeb && 'perplexity perplexity-web cookie sonar'.contains(query)) {

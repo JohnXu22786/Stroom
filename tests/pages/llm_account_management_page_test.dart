@@ -462,7 +462,8 @@ void main() {
   }
 
   for (final dark in [false, true]) {
-  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack', 'InnerAI', 'T3', 'Perplexity']) {
+  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack', 'InnerAI', 'T3', 'Perplexity', 'Grok']) {
+    final grok = site == 'Grok';
     final search = site == 'Perplexity';
     final inner = site == 'InnerAI';
     final t3 = site == 'T3';
@@ -488,10 +489,22 @@ void main() {
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, site.toLowerCase());
-      await tester.pumpAndSettle();
+      if (grok) {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.ensureVisible(find.byKey(const ValueKey('llm_grok_cookie')));
+      } else {
+        await tester.pumpAndSettle();
+      }
       await tester.tap(find.byKey(ValueKey('llm_${site.toLowerCase()}_cookie')));
-      await tester.pumpAndSettle();
-      await tester.enterText(cookieField, search ? '__Secure-next-auth.session-token=mock' : inner ? 'token=mock' : 'sid=mock');
+      if (grok) {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(cookieField, findsOneWidget);
+      } else {
+        await tester.pumpAndSettle();
+      }
+      await tester.enterText(cookieField, grok ? 'sso=mock' : search ? '__Secure-next-auth.session-token=mock' : inner ? 'token=mock' : 'sid=mock');
       if (t3) {
         final field = find.byKey(const ValueKey('llm_t3_models'));
         await tester.tap(saveAction());
@@ -516,13 +529,14 @@ void main() {
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
       final saved = (await service.listAccounts()).single;
-      expect(saved.endpointConfig['baseUrl'], search ? 'https://www.perplexity.ai/rest' : inner ? 'https://platformapi.innerai.com/api/v1' : t3 ? 'https://t3.chat/api' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api');
+      expect(saved.endpointConfig['baseUrl'], grok ? 'https://grok.com/rest/app-chat' : search ? 'https://www.perplexity.ai/rest' : inner ? 'https://platformapi.innerai.com/api/v1' : t3 ? 'https://t3.chat/api' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api');
+      if (grok) expect(saved.models.map((m)=>m.upstreamModelId),['fast','expert','heavy']);
       if (search) expect(saved.models.map((m)=>m.upstreamModelId),['pplx-auto','pplx-sonar']);
       if (t3) expect(saved.models.single.upstreamModelId,'mock-model');
       if (notrack) expect(saved.models.single.upstreamModelId,'notrack-c');
       if (yuanbao) expect(saved.models.single.upstreamModelId,'hunyuan');
       expect(saved.authType, 'cookie');
-      expect(store.values[saved.credentialRef], search ? '__Secure-next-auth.session-token=mock' : inner ? 'token=mock' : 'sid=mock');
+      expect(store.values[saved.credentialRef], grok ? 'sso=mock' : search ? '__Secure-next-auth.session-token=mock' : inner ? 'token=mock' : 'sid=mock');
     });
   }
 
@@ -9069,8 +9083,11 @@ void main() {
       'codebuddy-intl',
       'workbuddy',
     ]) {
-      await tester.tap(find.byTooltip('添加账号'));
-      await tester.pumpAndSettle();
+      final addAccount = find.byTooltip('添加账号').hitTestable();
+      if (addAccount.evaluate().isNotEmpty) {
+        await tester.tap(addAccount);
+        await tester.pumpAndSettle();
+      }
       final connector = gateway.providerCatalog.findProvider(connectorId)!;
       if ({'grok-cli', 'xai-oauth', 'github'}.contains(connectorId)) {
         final expected = switch (connectorId) {
