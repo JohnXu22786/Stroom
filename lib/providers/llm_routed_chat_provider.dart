@@ -1493,6 +1493,13 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                 (data['candidates'] as List).isNotEmpty)) {
               throw StateError('Unexpected content after personal response');
             }
+            if (claude && data['type'] == 'content_block_start') {
+              final block = data['content_block'];
+              if (block is Map && block['type'] == 'tool_use' &&
+                  block.containsKey('input') && block['input'] is! Map) {
+                throw StateError('Invalid Claude tool input');
+              }
+            }
             if (claude && data['type'] == 'message_stop') completed = true;
             if (gemini && data['candidates'] is List) {
               final candidates = data['candidates'] as List;
@@ -1781,7 +1788,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
           if (signature.isNotEmpty) {
             parsedEvents.add(AIStreamEvent('', thinkingSignature: signature));
           }
-          final toolEvent = buildToolCallEvent(anthropicAccumulator);
+          final toolEvent = buildToolCallEvent(anthropicAccumulator, requireObjectInput: claude);
           if (toolEvent != null) parsedEvents.add(toolEvent);
         } else {
           final toolEvent = _buildOpenAIToolCallEvent(toolsByIndex);

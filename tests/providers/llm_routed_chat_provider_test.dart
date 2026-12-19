@@ -248,6 +248,7 @@ class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
   bool errorEvent = false;
   bool truncated = false;
   bool replay = false;
+  String? invalidInput;
 
   @override
   Uri personalEndpoint(String credential, String model) {
@@ -266,7 +267,12 @@ class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
       _ => throw StateError('Unexpected fixture'),
     };
     final transport = _SseAdapter([if (errorEvent) 'event: error\ndata: {}\n\n',
-      if (truncated)
+      if (invalidInput == 'initial')
+        data.replaceFirst('"input":{"q":"demo"}', '"input":[]')
+      else if (invalidInput != null)
+        data.replaceFirst('data: {"type":"content_block_stop"',
+          'data: ${jsonEncode({'type':'content_block_delta','index':1,'delta':{'type':'input_json_delta','partial_json':invalidInput}})}\n\ndata: {"type":"content_block_stop"')
+      else if (truncated)
         data.replaceFirst('data: {"type":"message_stop"}', '').replaceFirst(',"finishReason":"STOP"', '')
       else data,
       if (replay) data,
@@ -958,6 +964,16 @@ void main() {
         }
         fixture.truncated = false;
         fixture.replay = false;
+        if (id == 'claude') {
+          for (final input in ['{', '[]', 'null', 'initial']) {
+            fixture.invalidInput = input;
+            await expectLater(providers.first.chatStream(messages, tools: const [
+              {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
+            ]).toList(), throwsA(isA<AiGatewayExecutionException>()));
+            expectedRequests++;
+          }
+          fixture.invalidInput = null;
+        }
       }
       if (fixture is _DeepSeekFixture) {
         for (final frame in ['{broken', '[]', '{}\n\nevent: stream_error\ndata: {}']) {

@@ -122,7 +122,9 @@ List<AIStreamEvent> processAnthropicStreamData(
 /// 仅在 `stop_reason == "tool_use"` 且存在累计工具块时产出
 /// （避免中断时把残缺累计块当作有效工具调用）。提取为静态方法
 /// 便于直接测试 chatStream 末尾的产出逻辑。
-AIStreamEvent? buildToolCallEvent(AnthropicStreamAccumulator acc) {
+AIStreamEvent? buildToolCallEvent(AnthropicStreamAccumulator acc, {
+  bool requireObjectInput = false,
+}) {
   if (acc.stopReason != 'tool_use' || acc._toolCalls.isEmpty) return null;
   final toolCalls = acc._toolCalls.entries.map((e) {
     final inputJson = (acc._toolInputBuffers[e.key]?.toString() ?? '').trim();
@@ -131,10 +133,14 @@ AIStreamEvent? buildToolCallEvent(AnthropicStreamAccumulator acc) {
       try {
         input = jsonDecode(inputJson);
       } catch (_) {
+        if (requireObjectInput) throw StateError('Invalid Claude tool input');
         input = <String, dynamic>{};
       }
     } else {
       input = e.value['initialInput'] ?? <String, dynamic>{};
+    }
+    if (requireObjectInput && input is! Map) {
+      throw StateError('Invalid Claude tool input');
     }
     return {
       'id': e.value['id'] as String? ?? 'toolu_${e.key}',
