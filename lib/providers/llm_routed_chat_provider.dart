@@ -1493,11 +1493,17 @@ class LlmRoutedChatProvider extends BaseChatProvider {
           try {
             final decoded = jsonDecode(payload);
             if (decoded is! Map) {
+              if (claude || gemini) throw StateError('Invalid personal frame');
               if (nativeEvents && deepSeek) throw StateError('Invalid DeepSeek frame');
               continue;
             }
             final data = Map<String, dynamic>.from(decoded);
             _lastResponseData = data;
+            final frameError = data['error'];
+            if ((claude || gemini) && frameError != null && frameError is! Map &&
+                frameError != false && frameError != 0 && frameError != '') {
+              throw StateError('Personal response failed');
+            }
             if (completed && (claude || data['candidates'] is List &&
                 (data['candidates'] as List).isNotEmpty)) {
               throw StateError('Unexpected content after personal response');
@@ -1686,7 +1692,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                 : const <Attachment>[];
             if (media.isNotEmpty) queueMedia(media);
             if (protocolId == 'anthropic.messages') {
-              if (data['type'] == 'error') {
+              if (data['type'] == 'error' || (claude && frameError is Map)) {
                 throw _streamRequestError(data['error']);
               }
               if (data['type'] == 'message_start') {
@@ -1782,6 +1788,9 @@ class LlmRoutedChatProvider extends BaseChatProvider {
               }
             }
           } catch (error) {
+            if ((claude || gemini) && (error is FormatException || error is TypeError)) {
+              throw StateError('Invalid personal frame');
+            }
             if (nativeEvents && deepSeek &&
                 (error is FormatException || error is TypeError)) {
               throw StateError('Invalid DeepSeek frame');

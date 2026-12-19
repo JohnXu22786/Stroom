@@ -274,7 +274,12 @@ class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
       _ => throw StateError('Unexpected fixture'),
     };
     final transport = _SseAdapter([if (errorEvent) 'event: error\ndata: {}\n\n',
-      if (invalidInput == 'text-only')
+      if (invalidInput == 'scalar-error') 'data: {"error":"failed"}\n\n',
+      if (invalidInput == 'array-frame') 'data: []\n\n',
+      if (invalidInput == 'object-error') 'data: {"error":{"message":"failed"}}\n\n',
+      if (invalidInput == 'broken-json') 'data: {broken\n\n',
+      if (const {'scalar-error', 'array-frame', 'broken-json', 'object-error'}.contains(invalidInput)) data
+      else if (invalidInput == 'text-only')
         provider == 'claude'
             ? '${data.split('\n\n').first}\n\ndata: {"type":"message_stop"}\n\n'
             : 'data: {"candidates":[{"content":{"parts":[{"text":"reply"}]},"finishReason":"STOP"}]}\n\n'
@@ -994,6 +999,18 @@ void main() {
           final invalidInputs = id == 'claude'
               ? ['{', '[]', 'null', 'initial', '  ', 'non-string']
               : ['null', '[]', '"{}"'];
+          for (final frame in ['scalar-error', 'array-frame', 'broken-json', 'object-error']) {
+            fixture.invalidInput = frame;
+            for (final provider in providers) {
+              final calls = <dynamic>[];
+              await expectLater(provider.chatStream(messages, tools: const [
+                {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
+              ]).forEach((event) => calls.addAll(event.toolCalls ?? const [])),
+                  throwsA(isA<AiGatewayExecutionException>()));
+              expect(calls, isEmpty);
+              expectedRequests++;
+            }
+          }
           for (final input in [...invalidInputs, 'empty-answer', 'missing-name', 'blank-name', 'numeric-name']) {
             fixture.invalidInput = input;
             await expectLater(providers.first.chatStream(messages, tools: const [
