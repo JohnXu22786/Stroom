@@ -10,6 +10,14 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get llmWebCookieHint =>
+      'تمنع المتصفحات تطبيقات الويب من ضبط ترويسة Cookie. أضف الحساب في تطبيق الهاتف أو سطح المكتب.';
+
+  @override
+  String get llmNotionRetention =>
+      'تُحفظ محادثة جديدة في مساحة عمل Notion مع كل رسالة.';
+
+  @override
   String get llmPersonalSubscription => 'اشتراك شخصي';
 
   @override
@@ -14654,6 +14662,14 @@ class AppLocalizationsAr extends AppLocalizations {
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
 class AppLocalizationsArSa extends AppLocalizationsAr {
   AppLocalizationsArSa() : super('ar_SA');
+
+  @override
+  String get llmWebCookieHint =>
+      'تمنع المتصفحات تطبيقات الويب من ضبط ترويسة Cookie. أضف الحساب في تطبيق الهاتف أو سطح المكتب.';
+
+  @override
+  String get llmNotionRetention =>
+      'تُحفظ محادثة جديدة في مساحة عمل Notion مع كل رسالة.';
 
   @override
   String get llmPersonalSubscription => 'اشتراك شخصي';

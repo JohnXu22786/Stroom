@@ -1,4 +1,6 @@
 {
+  "llmWebCookieHint": "Browsers prevent web apps from setting the Cookie header. Add this account in the mobile or desktop app.",
+  "llmNotionRetention": "Each message saves a new conversation in your Notion workspace.",
   "llmPersonalSubscription": "Personal subscription",
   "llmPersonalUnavailable": "Personal sign-in is unavailable in this version. An API key cannot renew this account.",
   "llmApiKeyBillingNotice": "This key uses API quota and may incur charges. It does not sign you in to your personal chat account.",

@@ -10,6 +10,12 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get llmWebCookieHint => '浏览器不允许网页手动设置 Cookie 请求头。请在手机或桌面应用中添加账号。';
+
+  @override
+  String get llmNotionRetention => '每次发送都会在 Notion 工作区保存一个新对话。';
+
+  @override
   String get llmPersonalSubscription => '个人订阅';
 
   @override
@@ -13701,6 +13707,12 @@ class AppLocalizationsZh extends AppLocalizations {
 /// The translations for Chinese, as used in China (`zh_CN`).
 class AppLocalizationsZhCn extends AppLocalizationsZh {
   AppLocalizationsZhCn() : super('zh_CN');
+
+  @override
+  String get llmWebCookieHint => '浏览器不允许网页手动设置 Cookie 请求头。请在手机或桌面应用中添加账号。';
+
+  @override
+  String get llmNotionRetention => '每次发送都会在 Notion 工作区保存一个新对话。';
 
   @override
   String get llmPersonalSubscription => '个人订阅';

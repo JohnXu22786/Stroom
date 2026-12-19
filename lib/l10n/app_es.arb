@@ -1,4 +1,6 @@
 {
+  "llmWebCookieHint": "El navegador impide que las aplicaciones web definan el encabezado Cookie. Añade la cuenta en la aplicación móvil o de escritorio.",
+  "llmNotionRetention": "Cada mensaje guarda una conversación nueva en tu espacio de Notion.",
   "llmPersonalSubscription": "Suscripción personal",
   "llmPersonalUnavailable": "El inicio de sesión personal no está disponible en esta versión. Una clave de API no puede renovar este acceso.",
   "llmApiKeyBillingNotice": "Esta clave usa la cuota de la API y puede generar cargos. No inicia sesión en tu cuenta personal de chat.",

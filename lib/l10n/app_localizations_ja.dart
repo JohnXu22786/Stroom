@@ -10,6 +10,13 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get llmWebCookieHint =>
+      'ブラウザーではウェブアプリが Cookie ヘッダーを設定できません。モバイル版またはデスクトップ版でアカウントを追加してください。';
+
+  @override
+  String get llmNotionRetention => '送信するたびに Notion ワークスペースに新しい会話が保存されます。';
+
+  @override
   String get llmPersonalSubscription => '個人向けサブスクリプション';
 
   @override
@@ -14148,6 +14155,13 @@ class AppLocalizationsJa extends AppLocalizations {
 /// The translations for Japanese, as used in Japan (`ja_JP`).
 class AppLocalizationsJaJp extends AppLocalizationsJa {
   AppLocalizationsJaJp() : super('ja_JP');
+
+  @override
+  String get llmWebCookieHint =>
+      'ブラウザーではウェブアプリが Cookie ヘッダーを設定できません。モバイル版またはデスクトップ版でアカウントを追加してください。';
+
+  @override
+  String get llmNotionRetention => '送信するたびに Notion ワークスペースに新しい会話が保存されます。';
 
   @override
   String get llmPersonalSubscription => '個人向けサブスクリプション';

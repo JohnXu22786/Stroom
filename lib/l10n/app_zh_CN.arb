@@ -1,4 +1,6 @@
 {
+  "llmWebCookieHint": "浏览器不允许网页手动设置 Cookie 请求头。请在手机或桌面应用中添加账号。",
+  "llmNotionRetention": "每次发送都会在 Notion 工作区保存一个新对话。",
   "llmPersonalSubscription": "个人订阅",
   "llmPersonalUnavailable": "当前版本暂不支持个人账号登录。API 密钥无法续期此账号。",
   "llmApiKeyBillingNotice": "此密钥使用 API 额度，可能产生费用。它无法用于登录个人聊天账号。",

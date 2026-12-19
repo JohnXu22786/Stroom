@@ -10,6 +10,13 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get llmWebCookieHint =>
+      '브라우저에서는 웹 앱이 Cookie 헤더를 설정할 수 없습니다. 모바일 또는 데스크톱 앱에서 계정을 추가하세요.';
+
+  @override
+  String get llmNotionRetention => '메시지를 보낼 때마다 Notion 워크스페이스에 새 대화가 저장됩니다.';
+
+  @override
   String get llmPersonalSubscription => '개인 구독';
 
   @override
@@ -14123,6 +14130,13 @@ class AppLocalizationsKo extends AppLocalizations {
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
 class AppLocalizationsKoKr extends AppLocalizationsKo {
   AppLocalizationsKoKr() : super('ko_KR');
+
+  @override
+  String get llmWebCookieHint =>
+      '브라우저에서는 웹 앱이 Cookie 헤더를 설정할 수 없습니다. 모바일 또는 데스크톱 앱에서 계정을 추가하세요.';
+
+  @override
+  String get llmNotionRetention => '메시지를 보낼 때마다 Notion 워크스페이스에 새 대화가 저장됩니다.';
 
   @override
   String get llmPersonalSubscription => '개인 구독';

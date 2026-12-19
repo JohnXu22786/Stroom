@@ -1,4 +1,6 @@
 {
+  "llmWebCookieHint": "Browser erlauben Web-Apps nicht, den Cookie-Header zu setzen. Füge das Konto in der Mobil- oder Desktop-App hinzu.",
+  "llmNotionRetention": "Jede Nachricht speichert eine neue Unterhaltung in deinem Notion-Workspace.",
   "llmPersonalSubscription": "Persönliches Abonnement",
   "llmPersonalUnavailable": "Die persönliche Anmeldung ist in dieser Version nicht verfügbar. Ein API-Schlüssel kann diesen Zugang nicht erneuern.",
   "llmApiKeyBillingNotice": "Dieser Schlüssel nutzt das API-Kontingent und kann Kosten verursachen. Er meldet dich nicht bei deinem persönlichen Chatkonto an.",

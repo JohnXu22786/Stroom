@@ -1,4 +1,6 @@
 {
+  "llmWebCookieHint": "Le navigateur empêche les applications web de définir l’en-tête Cookie. Ajoutez ce compte dans l’application mobile ou de bureau.",
+  "llmNotionRetention": "Chaque message enregistre une nouvelle conversation dans votre espace Notion.",
   "llmPersonalSubscription": "Abonnement personnel",
   "llmPersonalUnavailable": "La connexion personnelle est indisponible dans cette version. Une clé API ne peut pas renouveler cet accès.",
   "llmApiKeyBillingNotice": "Cette clé utilise le quota de l’API et peut entraîner des frais. Elle ne vous connecte pas à votre compte de chat personnel.",

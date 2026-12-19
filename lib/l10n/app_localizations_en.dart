@@ -10,6 +10,14 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get llmWebCookieHint =>
+      'Browsers prevent web apps from setting the Cookie header. Add this account in the mobile or desktop app.';
+
+  @override
+  String get llmNotionRetention =>
+      'Each message saves a new conversation in your Notion workspace.';
+
+  @override
   String get llmPersonalSubscription => 'Personal subscription';
 
   @override
@@ -14534,6 +14542,14 @@ class AppLocalizationsEn extends AppLocalizations {
 /// The translations for English, as used in the United States (`en_US`).
 class AppLocalizationsEnUs extends AppLocalizationsEn {
   AppLocalizationsEnUs() : super('en_US');
+
+  @override
+  String get llmWebCookieHint =>
+      'Browsers prevent web apps from setting the Cookie header. Add this account in the mobile or desktop app.';
+
+  @override
+  String get llmNotionRetention =>
+      'Each message saves a new conversation in your Notion workspace.';
 
   @override
   String get llmPersonalSubscription => 'Personal subscription';

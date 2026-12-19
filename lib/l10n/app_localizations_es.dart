@@ -10,6 +10,14 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get llmWebCookieHint =>
+      'El navegador impide que las aplicaciones web definan el encabezado Cookie. Añade la cuenta en la aplicación móvil o de escritorio.';
+
+  @override
+  String get llmNotionRetention =>
+      'Cada mensaje guarda una conversación nueva en tu espacio de Notion.';
+
+  @override
   String get llmPersonalSubscription => 'Suscripción personal';
 
   @override
@@ -14766,6 +14774,14 @@ class AppLocalizationsEs extends AppLocalizations {
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
 class AppLocalizationsEsEs extends AppLocalizationsEs {
   AppLocalizationsEsEs() : super('es_ES');
+
+  @override
+  String get llmWebCookieHint =>
+      'El navegador impide que las aplicaciones web definan el encabezado Cookie. Añade la cuenta en la aplicación móvil o de escritorio.';
+
+  @override
+  String get llmNotionRetention =>
+      'Cada mensaje guarda una conversación nueva en tu espacio de Notion.';
 
   @override
   String get llmPersonalSubscription => 'Suscripción personal';

@@ -10,6 +10,14 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get llmWebCookieHint =>
+      'Browser erlauben Web-Apps nicht, den Cookie-Header zu setzen. Füge das Konto in der Mobil- oder Desktop-App hinzu.';
+
+  @override
+  String get llmNotionRetention =>
+      'Jede Nachricht speichert eine neue Unterhaltung in deinem Notion-Workspace.';
+
+  @override
   String get llmPersonalSubscription => 'Persönliches Abonnement';
 
   @override
@@ -14739,6 +14747,14 @@ class AppLocalizationsDe extends AppLocalizations {
 /// The translations for German, as used in Germany (`de_DE`).
 class AppLocalizationsDeDe extends AppLocalizationsDe {
   AppLocalizationsDeDe() : super('de_DE');
+
+  @override
+  String get llmWebCookieHint =>
+      'Browser erlauben Web-Apps nicht, den Cookie-Header zu setzen. Füge das Konto in der Mobil- oder Desktop-App hinzu.';
+
+  @override
+  String get llmNotionRetention =>
+      'Jede Nachricht speichert eine neue Unterhaltung in deinem Notion-Workspace.';
 
   @override
   String get llmPersonalSubscription => 'Persönliches Abonnement';
