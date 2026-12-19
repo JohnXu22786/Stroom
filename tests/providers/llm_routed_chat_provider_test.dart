@@ -518,6 +518,35 @@ void main() {
         expect(store.values.keys.single, retry.credentialRef);
       });
     }
+    test('$provider denied renewal preserves the original grant', () async {
+      final fixture = switch (provider) {
+        'deepseek' => _DeepSeekFixture()..entitled = true,
+        'moonshot' => _KimiFixture()..entitled = true,
+        _ => _LateDenial(provider),
+      };
+      final store = _MemoryCredentialStore();
+      final accounts = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(), credentialStore: store,
+        personalAdapters: [fixture],
+      );
+      final redirect = Uri.parse('http://127.0.0.1:31337/auth/callback');
+      Future<LlmAccount?> connect() => accounts.connectPersonal(
+        provider: provider, accountId: provider, displayName: provider,
+        redirectUri: redirect,
+        open: (uri) async => redirect.replace(queryParameters: {
+          'code': 'test-code', 'state': uri.queryParameters['state']!,
+        }),
+      );
+      final first = (await connect())!;
+      final snapshot = Map.of(store.values);
+      fixture.entitled = false;
+      await expectLater(connect(), throwsA(isA<LlmAccountConnectorException>()));
+      expect(store.values, snapshot);
+      expect((await accounts.getAccount(provider))!.credentialRef, first.credentialRef);
+      fixture.entitled = true;
+      final models = await accounts.discoverModels(first, refreshRemote: true);
+      expect(models.single.upstreamModelId, fixture.modelId);
+    });
     test('$provider deletion during credential write invalidates renewal', () async {
       final fixture = switch (provider) {
         'deepseek' => _DeepSeekFixture()..entitled = true,
