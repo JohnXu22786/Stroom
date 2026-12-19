@@ -11,6 +11,87 @@ void main() {
       Stream.fromIterable(utf8.encode(lines.join('\r\n\r\n')).map((b) => [b]));
   String patch(String changes) =>
       'data: {"blocks":[{"intended_usage":"ask_text","diff_block":{"field":"markdown_block","patches":[$changes]}}]}';
+  String workflow(Map block) =>
+      'data: ${jsonEncode({
+        'blocks': [
+          {'intended_usage': 'workflow_root', ...block},
+        ],
+      })}';
+  Map item(String variant, String text) => {
+    'payload': {
+      'text_payload': {
+        'variant': variant,
+        'chunks': [text],
+        'text': 'old',
+      },
+    },
+  };
+  String update(String path, Object value) => workflow({
+    'diff_block': {
+      'field': 'workflow_block',
+      'patches': [
+        {'op': 'add', 'path': path, 'value': value},
+      ],
+    },
+  });
+  final seed = workflow({
+    'workflow_block': {
+      'steps': [
+        {
+          'items': [item('status', 'private'), item('answer', 'a')],
+        },
+      ],
+    },
+  });
+  const prefix = '/steps/0/items/1/payload/text_payload';
+  test('workflow orders interleaved answers and filters progress', () async {
+    final result = await decodePerplexityWeb(
+      wire([
+        initial,
+        seed,
+        update('/steps/1', {
+          'items': [item('answer', '界')],
+        }),
+        update('/steps/0/items/0/payload/text_payload/text', 'private'),
+        update('$prefix/chunks/1', '世'),
+        end,
+      ]),
+    ).single;
+    expect(result.text, 'a世界');
+  });
+  test('workflow preserves chunks over lagging terminal text', () async {
+    final result = await decodePerplexityWeb(
+      wire([seed, update('$prefix/text', 'old'), end]),
+    ).single;
+    expect(result.text, 'a');
+  });
+  test('workflow fills empty answer items with terminal text', () async {
+    final result = await decodePerplexityWeb(
+      wire([
+        seed,
+        update('/steps/0/items/1', item('answer', '')),
+        update('$prefix/text', 'new'),
+        update('/steps/0/items/2', item('answer', '!')),
+        end,
+      ]),
+    ).single;
+    expect(result.text, 'new!');
+  });
+  test(
+    'workflow rejects missing chunks, missing terminal and status-only replies',
+    () async {
+      for (final lines in [
+        [seed, update('$prefix/chunks/9', 'gap'), end],
+        [seed],
+        [seed, update('/steps/0/items/1', item('status', 'private')), end],
+      ]) {
+        await expectLater(
+          decodePerplexityWeb(wire(lines)).toList(),
+          throwsStateError,
+        );
+      }
+    },
+  );
   test('Perplexity applies replacement and indexed patches', () async {
     final events = await decodePerplexityWeb(
       wire([
