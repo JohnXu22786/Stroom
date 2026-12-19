@@ -23,6 +23,7 @@ import '../services/conol_chat.dart';
 import '../services/huggingchat_client.dart';
 import '../services/yuanbao_chat.dart';
 import '../services/notrack_chat.dart';
+import '../services/dola_web_chat.dart';
 import '../services/grok_web_chat.dart';
 import '../services/perplexity_web_chat.dart';
 import '../services/t3_endpoint.dart';
@@ -6297,6 +6298,18 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 });
                 return;
               }
+              if (value == 'dola-web|cookie') {
+                _handleConnectorSelection('custom-openai-endpoint|cookie');
+                setState(() {
+                  _credential.clear();
+                  _models.text = dolaModels.join('\n');
+                  _endpoint.text = dolaBase;
+                  _apiProtocol = 'openai.chat_completions';
+                  _suggestName('Dola');
+                  _step = _AccountStep.configure;
+                });
+                return;
+              }
               if (value == 'grok-web|cookie') {
                 _handleConnectorSelection('custom-openai-endpoint|cookie');
                 setState(() {
@@ -7465,6 +7478,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   !(_authType == 'oauth' &&
                   (oauthLimitation != null || _connectorType == 'qoder'))) ...[
                 const SizedBox(height: 8),
+                if (cookie && _endpoint.text.trim() == dolaBase)
+                  const Text('sessionid=…; ttwid=…; s_v_web_id=…; device_id=…'),
                 TextField(
                   controller: _credential,
                   focusNode: _credentialFocus,
@@ -8850,7 +8865,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }.contains(widget.account?.connectorType)) {
         modelConfig.remove('apiProtocolOverride');
       }
-      if (_connectorType == 'uc' || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, notrackBase, grokBase, perplexityBase, t3Base}.contains(endpoint)) {
+      if (_connectorType == 'uc' || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, notrackBase, dolaBase, grokBase, perplexityBase, t3Base}.contains(endpoint)) {
         capabilities['chat'] ??= true;
         capabilities['streaming'] ??= true;
       }
@@ -10510,6 +10525,15 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         title: const ConstrainedText('Inner.ai', maxLines: 1),
         subtitle: const Text('token=… · platformapi.innerai.com · chatapi.innerai.com'),
         onTap: () => select('inner-ai|cookie'),
+      ));
+    }
+    if (!kIsWeb && 'dola dola-web cookie'.contains(query)) {
+      add('Dola', 'dola-web', ListTile(
+        key: const ValueKey('llm_dola_cookie'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('Dola', maxLines: 1),
+        subtitle: const Text('Cookie · Speed / Deep Think'),
+        onTap: () => select('dola-web|cookie'),
       ));
     }
     if (!kIsWeb && 't3 t3-web cookie'.contains(query)) {

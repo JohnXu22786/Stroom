@@ -7,6 +7,23 @@ import 'llm_connector_authentication.dart';
 import 'llm_connector_cancellation.dart';
 
 const dolaBase = 'https://www.dola.com/chat';
+const dolaModels = {'dola-speed', 'dola-deep-think'};
+({String cookie, String deviceId})? dolaSession(String secret) {
+  final pairs = secret.split(RegExp(r'; ?'));
+  final ids = pairs.where((pair) => pair.startsWith('device_id=')).toList();
+  if (ids.length != 1) {
+    return null;
+  }
+  final id = ids.single.substring('device_id='.length);
+  pairs.remove(ids.single);
+  final cookie = pairs.join('; ');
+  if (!RegExp(r'^[0-9]{1,32}$').hasMatch(id) ||
+      dolaFingerprint(cookie) == null) {
+    return null;
+  }
+  return (cookie: cookie, deviceId: id);
+}
+
 String? dolaFingerprint(String session) {
   if (session.length > 8192) {
     return null;

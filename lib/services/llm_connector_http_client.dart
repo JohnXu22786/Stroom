@@ -10,6 +10,7 @@ import 'conol_chat.dart';
 import 'huggingchat_client.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
+import 'dola_web_chat.dart';
 import 'grok_web_chat.dart';
 import 'perplexity_web_chat.dart';
 import 't3_endpoint.dart';
@@ -335,7 +336,7 @@ class LlmConnectorHttpClient {
       return LlmConnectorResponse(statusCode: 200, body: events(), observation: LlmConnectorObservation());
     }
     final cookieBase = storedAccount.endpointConfig['baseUrl'];
-    if (storedAccount.authType == 'cookie' && const {conolBase, huggingChatBase, yuanbaoBase, notrackBase, innerAiBase, grokBase, perplexityBase, t3Base}.contains(cookieBase)) {
+    if (storedAccount.authType == 'cookie' && const {conolBase, huggingChatBase, yuanbaoBase, notrackBase, innerAiBase, dolaBase, grokBase, perplexityBase, t3Base}.contains(cookieBase)) {
       final saved = storedAccount;
       if (!stream || body is! Map || body['model'] != modelId ||
           !saved.models.any((m) => m.upstreamModelId == modelId)) {
@@ -349,6 +350,9 @@ class LlmConnectorHttpClient {
         for (final m in body['messages'] as List)
           <String,String>{'role': m['role'] as String, 'content': m['content'] as String},
       ] : null;
+      if (cookieBase == dolaBase && !dolaModels.contains(modelId)) {
+        throw const LlmConnectorHttpException();
+      }
       if (cookieBase == grokBase && !grokModes.contains(modelId)) {
         throw const LlmConnectorHttpException();
       }
@@ -382,6 +386,20 @@ class LlmConnectorHttpClient {
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();
         await onRequestSent?.call();
         try {
+          if (cookieBase == dolaBase) {
+            final session = dolaSession((await headers())['Cookie']!);
+            if (session == null) throw const LlmConnectorAuthenticationRequired();
+            await for (final event in sendDolaWeb(client: _dio, token: token,
+                model: modelId, query: prompt, deviceId: session.deviceId,
+                onUnauthorized: () => accountService.noteRejectedCookie(saved),
+                cookie: () async {
+                  await checkedCookie();
+                  return session.cookie;
+                })) {
+              yield event;
+            }
+            return;
+          }
           final hugging = cookieBase == huggingChatBase
               ? HuggingChatClient(_dio, token, headers) : null;
           final replies = hugging != null
