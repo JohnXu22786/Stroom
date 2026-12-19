@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../models/ai_stream_event.dart';
+import '../providers/account_sse.dart';
 import '../providers/t3_web_stream.dart';
 import 'llm_connector_service.dart';
 import 'llm_connector_authentication.dart';
@@ -8,6 +9,7 @@ import 'llm_connector_cancellation.dart';
 
 /// The caller supplies an account-scoped client and an eligible model.
 Stream<AIStreamEvent> sendT3Web({
+  bool vercelV0 = false,
   required Dio client,
   required CancelToken token,
   required Future<String> Function() cookie,
@@ -41,7 +43,14 @@ Stream<AIStreamEvent> sendT3Web({
       if (!LlmConnectorRegistry.acceptsCookieValue(session)) {
         throw const LlmConnectorAuthenticationRequired();
       }
-      const origin = 'https://t3.chat';
+      final origin = vercelV0 ? 'https://v0.dev' : 'https://t3.chat';
+      final accepted = vercelV0
+          ? const {'text/event-stream'}
+          : const {
+              'application/x-tss-framed',
+              'application/x-ndjson',
+              'application/json',
+            };
       final response = await client.post<ResponseBody>(
         '$origin/api/chat',
         data: {'model': model, 'messages': history, 'stream': true},
@@ -55,7 +64,7 @@ Stream<AIStreamEvent> sendT3Web({
             'Cookie': session,
             'Origin': origin,
             'Referer': '$origin/',
-            'Accept': 'application/x-tss-framed, application/x-ndjson, application/json',
+            'Accept': accepted.join(', '),
           },
         ),
       );
@@ -65,11 +74,9 @@ Stream<AIStreamEvent> sendT3Web({
           response.statusCode != 200 ||
           type == null ||
           type.length != 1 ||
-          !const {
-            'application/x-tss-framed',
-            'application/x-ndjson',
-            'application/json',
-          }.contains(type.single.split(';').first.trim().toLowerCase())) {
+          !accepted.contains(
+            type.single.split(';').first.trim().toLowerCase(),
+          )) {
         await stream?.listen(null).cancel();
         check();
         if (response.statusCode == 401) {
@@ -78,7 +85,10 @@ Stream<AIStreamEvent> sendT3Web({
         }
         throw const FormatException();
       }
-      await for (final event in decodeT3Web(stream!)) {
+      final events = vercelV0
+          ? AccountSse.vercelV0.decode(stream!)
+          : decodeT3Web(stream!);
+      await for (final event in events) {
         check();
         yield event;
       }
@@ -91,7 +101,7 @@ Stream<AIStreamEvent> sendT3Web({
         onUnauthorized?.call();
         throw const LlmConnectorAuthenticationRequired();
       }
-      throw StateError('T3 chat failed');
+      throw StateError(vercelV0 ? 'v0 chat failed' : 'T3 chat failed');
     }
   }
 

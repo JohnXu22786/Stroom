@@ -770,7 +770,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                 nativeEvents: candidate.account.authType == 'personal' ||
                     const {'syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web', 'venice-web', 'uc'}.contains(candidate.account.connectorType) ||
                     (candidate.account.authType == 'cookie' &&
-                        const {conolBase, huggingChatBase, yuanbaoBase, notrackBase, innerAiBase, dolaBase, grokBase, perplexityBase, t3Base}.contains(candidate.account.endpointConfig['baseUrl'])),
+                        const {conolBase, huggingChatBase, yuanbaoBase, notrackBase, innerAiBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(candidate.account.endpointConfig['baseUrl'])),
                 deepSeek: candidate.account.connectorType == 'deepseek',
                 returnedResponsesOutputItems: returnedResponsesOutputItems,
               );

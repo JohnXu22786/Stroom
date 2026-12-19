@@ -12,6 +12,7 @@ enum AccountSse {
   innerAi,
   hyperAgent,
   twinMind,
+  vercelV0,
   yuanbao;
 
   Stream<AIStreamEvent> decode(Stream<List<int>> bytes) async* {
@@ -53,7 +54,13 @@ enum AccountSse {
             }
           }
           if (answered &&
-              const {hyperAgent, twinMind, syntx, maxAi}.contains(this)) {
+              const {
+                hyperAgent,
+                twinMind,
+                syntx,
+                maxAi,
+                vercelV0,
+              }.contains(this)) {
             return;
           }
           break;
@@ -71,6 +78,32 @@ enum AccountSse {
             frame['need_merge'] == true) {
           if (frame['text'] is! String) throw StateError('Invalid MaxAI text');
           buffer.write(frame['text']);
+        }
+        if (this == vercelV0) {
+          final choices = frame['choices'];
+          if (choices is List && choices.isEmpty && frame['usage'] is Map)
+            continue;
+          if (choices is! List ||
+              choices.length != 1 ||
+              choices.single is! Map) {
+            throw StateError('Invalid v0 response');
+          }
+          final choice = choices.single as Map;
+          final delta = choice['delta'];
+          if (delta is! Map ||
+              delta['tool_calls'] != null ||
+              choice['error'] != null ||
+              !const {null, 'stop'}.contains(choice['finish_reason'])) {
+            throw StateError('Incomplete v0 response');
+          }
+          for (final key in ['reasoning_content', 'content']) {
+            final value = delta[key];
+            if (value == null || value == '') continue;
+            if (value is! String) throw StateError('Invalid v0 delta');
+            answered |= key == 'content' && value.trim().isNotEmpty;
+            yield AIStreamEvent(value, isReasoning: key == 'reasoning_content');
+          }
+          continue;
         }
         if (this == notrack) {
           if (type == 'delta') {
@@ -115,7 +148,7 @@ enum AccountSse {
           adapta => type == 'done' || type == 'end',
           innerAi => type == 'end_stream',
           hyperAgent => type == 'done',
-          twinMind || syntx || maxAi || notrack => false,
+          twinMind || syntx || maxAi || notrack || vercelV0 => false,
           yuanbao => stop == 'stop',
         };
         if (terminal) {

@@ -6322,17 +6322,18 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 });
                 return;
               }
-              if (value == 'perplexity-web|cookie' || value == 't3-web|cookie' || value == 'yuanbao-web|cookie' || value == 'notrack-web|cookie') {
+              if (value == 'v0-web|cookie' || value == 'perplexity-web|cookie' || value == 't3-web|cookie' || value == 'yuanbao-web|cookie' || value == 'notrack-web|cookie') {
                 final perplexity = value == 'perplexity-web|cookie';
+                final v0 = value == 'v0-web|cookie';
                 final t3 = value == 't3-web|cookie';
                   final notrack = value == 'notrack-web|cookie';
                 _handleConnectorSelection('custom-openai-endpoint|cookie');
                 setState(() {
                   _credential.clear();
-                  _models.text = perplexity ? perplexityModels.keys.join('\n') : t3 ? '' : notrack ? notrackModel : 'hunyuan';
-                  _endpoint.text = perplexity ? perplexityBase : t3 ? t3Base : notrack ? notrackBase : yuanbaoBase;
+                  _models.text = perplexity ? perplexityModels.keys.join('\n') : v0 || t3 ? '' : notrack ? notrackModel : 'hunyuan';
+                  _endpoint.text = perplexity ? perplexityBase : v0 ? vercelBase : t3 ? t3Base : notrack ? notrackBase : yuanbaoBase;
                   _apiProtocol = 'openai.chat_completions';
-                  _suggestName(perplexity ? 'Perplexity' : t3 ? 'T3' : notrack ? 'Notrack' : 'Yuanbao');
+                  _suggestName(perplexity ? 'Perplexity' : v0 ? 'v0' : t3 ? 'T3' : notrack ? 'Notrack' : 'Yuanbao');
                   _step = _AccountStep.configure;
                 });
                 return;
@@ -7662,15 +7663,15 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     ),
                   ),
                 ),
-              if (!_details && (const {'uc', 'venice-web'}.contains(_connectorType) || cookie && const {zenMuxStudioBase, yuanbaoBase, t3Base}.contains(_endpoint.text.trim())))
+              if (!_details && (const {'uc', 'venice-web'}.contains(_connectorType) || cookie && const {zenMuxStudioBase, yuanbaoBase, vercelBase, t3Base}.contains(_endpoint.text.trim())))
                 TextField(
-                  key: ValueKey(_connectorType == 'venice-web' ? 'llm_venice_models' : _connectorType == 'uc' ? 'llm_uc_models' : _endpoint.text.trim() == t3Base ? 'llm_t3_models' : _endpoint.text.trim() == yuanbaoBase ? 'llm_yuanbao_models' : 'llm_zenmux_models'),
+                  key: ValueKey(_connectorType == 'venice-web' ? 'llm_venice_models' : _connectorType == 'uc' ? 'llm_uc_models' : _endpoint.text.trim() == vercelBase ? 'llm_v0_models' : _endpoint.text.trim() == t3Base ? 'llm_t3_models' : _endpoint.text.trim() == yuanbaoBase ? 'llm_yuanbao_models' : 'llm_zenmux_models'),
                   controller: _models,
                   maxLines: 3,
                   minLines: 1,
                   decoration: InputDecoration(
                     labelText: l10n?.llmAccountUiUpstreamModels ?? '上游模型与能力',
-                    hintText: const {'uc', 'venice-web'}.contains(_connectorType) || _endpoint.text.trim() == t3Base ? null : _endpoint.text.trim() == yuanbaoBase ? 'hunyuan\ndeepseek-r1' : 'deepseek/deepseek-chat',
+                    hintText: const {'uc', 'venice-web'}.contains(_connectorType) || const {vercelBase,t3Base}.contains(_endpoint.text.trim()) ? null : _endpoint.text.trim() == yuanbaoBase ? 'hunyuan\ndeepseek-r1' : 'deepseek/deepseek-chat',
                   ),
                 ),
               if (!_details) options,
@@ -8532,7 +8533,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         if (parts.isNotEmpty && parts.first.isNotEmpty) modelLines.add(parts);
       }
     }
-    if ((const {'uc', 'venice-web'}.contains(_connectorType) || _authType == 'cookie' && _endpoint.text.trim() == t3Base) && modelLines.isEmpty) {
+    if ((const {'uc', 'venice-web'}.contains(_connectorType) || _authType == 'cookie' && const {vercelBase,t3Base}.contains(_endpoint.text.trim())) && modelLines.isEmpty) {
       setState(() => _error = AppLocalizations.of(context)?.llmAccountUiUpstreamModels ?? '上游模型与能力');
       return;
     }
@@ -8865,7 +8866,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }.contains(widget.account?.connectorType)) {
         modelConfig.remove('apiProtocolOverride');
       }
-      if (const {'uc', 'venice-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, notrackBase, dolaBase, grokBase, perplexityBase, t3Base}.contains(endpoint)) {
+      if (const {'uc', 'venice-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, notrackBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
         capabilities['chat'] ??= true;
         capabilities['streaming'] ??= true;
       }
@@ -10534,6 +10535,15 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         title: const ConstrainedText('Dola', maxLines: 1),
         subtitle: const Text('Cookie · Speed / Deep Think'),
         onTap: () => select('dola-web|cookie'),
+      ));
+    }
+    if (!kIsWeb && 'v0 v0-web vercel cookie'.contains(query)) {
+      add('v0', 'v0-web', ListTile(
+        key: const ValueKey('llm_v0_cookie'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('v0', maxLines: 1),
+        subtitle: const Text('Cookie · v0.dev'),
+        onTap: () => select('v0-web|cookie'),
       ));
     }
     if (!kIsWeb && 't3 t3-web cookie'.contains(query)) {

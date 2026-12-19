@@ -345,7 +345,7 @@ class LlmConnectorHttpClient {
       return LlmConnectorResponse(statusCode: 200, body: events(), observation: LlmConnectorObservation());
     }
     final cookieBase = storedAccount.endpointConfig['baseUrl'];
-    if (storedAccount.authType == 'cookie' && const {conolBase, huggingChatBase, yuanbaoBase, notrackBase, innerAiBase, dolaBase, grokBase, perplexityBase, t3Base}.contains(cookieBase)) {
+    if (storedAccount.authType == 'cookie' && const {conolBase, huggingChatBase, yuanbaoBase, notrackBase, innerAiBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(cookieBase)) {
       final saved = storedAccount;
       if (!stream || body is! Map || body['model'] != modelId ||
           !saved.models.any((m) => m.upstreamModelId == modelId)) {
@@ -355,7 +355,7 @@ class LlmConnectorHttpClient {
         throw const LlmConnectorHttpException();
       }
       final prompt = conolPrompt(body);
-      final t3Messages = cookieBase == t3Base ? [
+      final t3Messages = const {t3Base, vercelBase}.contains(cookieBase) ? [
         for (final m in body['messages'] as List)
           <String,String>{'role': m['role'] as String, 'content': m['content'] as String},
       ] : null;
@@ -418,7 +418,7 @@ class LlmConnectorHttpClient {
               ? InnerAiChat(_dio, token, () async => innerAiToken((await headers())['Cookie']!)!)
                   .send(modelId, prompt)
               : t3Messages != null
-              ? sendT3Web(client: _dio, token: token, model: modelId, messages: t3Messages,
+              ? sendT3Web(vercelV0: cookieBase == vercelBase, client: _dio, token: token, model: modelId, messages: t3Messages,
                   onUnauthorized: () => accountService.noteRejectedCookie(saved),
                   cookie: () async => (await headers())['Cookie']!)
               : cookieBase == grokBase

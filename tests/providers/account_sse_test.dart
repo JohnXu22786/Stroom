@@ -11,6 +11,30 @@ void main() {
         )
         .map((b) => [b]),
   );
+  const v0 =
+      '{"choices":[{"delta":{"reasoning_content":"思考","content":"正文"}}]}';
+  test('v0 separates reasoning and answer across byte splits', () async {
+    final events = await AccountSse.vercelV0
+        .decode(wire([v0, '[DONE]']))
+        .toList();
+    expect(events.map((e) => (e.text, e.isReasoning)), [
+      ('思考', true),
+      ('正文', false),
+    ]);
+  });
+  for (final (i, frames) in [
+    [v0],
+    ['[DONE]'],
+    [v0, '{"error":"failed"}', '[DONE]'],
+    [v0, '{"choices":[{"delta":{},"finish_reason":"length"}]}', '[DONE]'],
+  ].indexed) {
+    test('v0 rejects failed or partial output $i', () async {
+      await expectLater(
+        AccountSse.vercelV0.decode(wire(frames)).toList(),
+        throwsStateError,
+      );
+    });
+  }
   test('Yuanbao rejects unrecognized stop reasons', () async {
     await expectLater(
       AccountSse.yuanbao

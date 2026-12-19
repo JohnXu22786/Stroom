@@ -462,13 +462,14 @@ void main() {
   }
 
   for (final dark in [false, true]) {
-  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack', 'InnerAI', 'T3', 'Perplexity', 'Grok', 'Dola']) {
+  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack', 'InnerAI', 'T3', 'v0', 'Perplexity', 'Grok', 'Dola']) {
     final dola = site == 'Dola';
     const dolaSecret = 'sessionid=mock; ttwid=mock; s_v_web_id=mock; device_id=123';
     final grok = site == 'Grok';
     final search = site == 'Perplexity';
     final inner = site == 'InnerAI';
-    final t3 = site == 'T3';
+    final v0 = site == 'v0';
+    final t3 = site == 'T3' || v0;
     final notrack = site == 'Notrack';
     final yuanbao = site == 'Yuanbao';
     final hugging = site == 'HuggingChat';
@@ -491,15 +492,15 @@ void main() {
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, site.toLowerCase());
-      if (grok) {
+      if (grok || v0) {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
-        await tester.ensureVisible(find.byKey(const ValueKey('llm_grok_cookie')));
+        await tester.ensureVisible(find.byKey(ValueKey(v0 ? 'llm_v0_cookie' : 'llm_grok_cookie')));
       } else {
         await tester.pumpAndSettle();
       }
       await tester.tap(find.byKey(ValueKey('llm_${site.toLowerCase()}_cookie')));
-      if (grok) {
+      if (grok || v0) {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         expect(cookieField, findsOneWidget);
@@ -508,7 +509,7 @@ void main() {
       }
       await tester.enterText(cookieField, dola ? dolaSecret : grok ? 'sso=mock' : search ? '__Secure-next-auth.session-token=mock' : inner ? 'token=mock' : 'sid=mock');
       if (t3) {
-        final field = find.byKey(const ValueKey('llm_t3_models'));
+        final field = find.byKey(ValueKey(v0 ? 'llm_v0_models' : 'llm_t3_models'));
         await tester.tap(saveAction());
         await tester.pump(const Duration(milliseconds: 350));
         expect(store.values,isEmpty);
@@ -531,7 +532,7 @@ void main() {
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
       final saved = (await service.listAccounts()).single;
-      expect(saved.endpointConfig['baseUrl'], dola ? 'https://www.dola.com/chat' : grok ? 'https://grok.com/rest/app-chat' : search ? 'https://www.perplexity.ai/rest' : inner ? 'https://platformapi.innerai.com/api/v1' : t3 ? 'https://t3.chat/api' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api');
+      expect(saved.endpointConfig['baseUrl'], dola ? 'https://www.dola.com/chat' : grok ? 'https://grok.com/rest/app-chat' : search ? 'https://www.perplexity.ai/rest' : inner ? 'https://platformapi.innerai.com/api/v1' : v0 ? 'https://v0.dev/api' : t3 ? 'https://t3.chat/api' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api');
       if (dola) expect(saved.models.map((m)=>m.upstreamModelId),['dola-speed','dola-deep-think']);
       if (grok) expect(saved.models.map((m)=>m.upstreamModelId),['fast','expert','heavy']);
       if (search) expect(saved.models.map((m)=>m.upstreamModelId),['pplx-auto','pplx-sonar']);
