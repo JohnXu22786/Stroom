@@ -529,6 +529,19 @@ void main() {
         await tester.pump(const Duration(milliseconds: 350));
         expect(store.values,isEmpty);
         await tester.enterText(field, 'mock-model\n  mock-model  \n');
+        if (v0) {
+          FocusManager.instance.primaryFocus?.unfocus();
+          await tester.pump(const Duration(milliseconds: 400));
+          final picker = find.byKey(const ValueKey('v0_model_picker'));
+          await Scrollable.ensureVisible(tester.element(picker), alignment: 0.5);
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.tap(picker.hitTestable());
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 450));
+          await tester.tap(find.widgetWithText(CheckedPopupMenuItem<String>, 'v0-1.5-lg').hitTestable());
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 450));
+        }
         FocusManager.instance.primaryFocus?.unfocus();
         await tester.pump(const Duration(milliseconds: 350));
       }
@@ -577,7 +590,7 @@ void main() {
       if (dola) expect(saved.models.map((m)=>m.upstreamModelId),['dola-speed','dola-deep-think']);
       if (grok) expect(saved.models.map((m)=>m.upstreamModelId),['fast','expert','heavy']);
       if (search) expect(saved.models.map((m)=>m.upstreamModelId),['pplx-auto','pplx-sonar']);
-      if (t3) expect(saved.models.single.upstreamModelId,'mock-model');
+      if (t3) expect(saved.models.map((m) => m.upstreamModelId), ['mock-model', if (v0) 'v0-1.5-lg']);
       if (notrack) expect(saved.models.single.upstreamModelId,'notrack-c');
       if (yuanbao) expect(saved.models.single.upstreamModelId,'hunyuan');
       expect(saved.authType, 'cookie');
@@ -613,16 +626,15 @@ void main() {
       await tester.pumpAndSettle();
       final secret = id=='promptql'?'mock.eyJpc3MiOiJlbnJpY2gtdG9rZW4iLCJleHAiOjQxMDI0NDQ4MDAsImh0dHBzOi8vcHJvbXB0cWwuaGFzdXJhLmlvIjp7IngtaGFzdXJhLXByb2plY3QtaWQiOiJwcm9qZWN0In19.mock':id=='venice-web'?'mock.eyJzdWIiOiJ1c2VyX21vY2siLCJleHAiOjQxMDI0NDQ4MDB9.mock':id=='uc'?'mock.eyJ1aWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJleHAiOjQxMDI0NDQ4MDB9.mock':'mock';
       await tester.enterText(find.byWidgetPredicate((w) => w is TextField && w.obscureText), secret);
-      if(id=='venice-web') {await tester.enterText(find.byKey(const ValueKey('llm_venice_models')), 'model');}
-      if (id == 'kimi-web') {
-        final picker = find.byKey(const ValueKey('kimi_model_picker'));
+      if (id == 'kimi-web' || id == 'venice-web') {
+        final picker = find.byKey(ValueKey(id == 'kimi-web' ? 'kimi_model_picker' : 'venice_model_picker'));
         FocusManager.instance.primaryFocus?.unfocus();
         await tester.pumpAndSettle();
         await Scrollable.ensureVisible(tester.element(picker), alignment: 0.5);
         await tester.pumpAndSettle();
         await tester.tap(picker);
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(CheckedPopupMenuItem<String>, 'k3'));
+        await tester.tap(find.widgetWithText(CheckedPopupMenuItem<String>, id == 'kimi-web' ? 'k3' : 'venice-uncensored'));
         await tester.pumpAndSettle();
       }
       if(id=='uc') {await tester.enterText(find.byKey(const ValueKey('llm_uc_models')), 'model');}
@@ -633,7 +645,8 @@ void main() {
       expect(saved.connectorType, id);
       expect(saved.authType, 'session_token');
       expect(store.values[saved.credentialRef], secret);
-      if(id=='uc'||id=='venice-web') {expect(saved.models.single.upstreamModelId,'model');}
+      if (id == 'uc') expect(saved.models.single.upstreamModelId, 'model');
+      if (id == 'venice-web') expect(saved.models.single.upstreamModelId, 'venice-uncensored');
     });
     }
 

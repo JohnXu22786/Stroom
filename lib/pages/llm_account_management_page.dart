@@ -6518,6 +6518,13 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final custom = _connectorType == 'openai-compatibility' &&
         (_providerPresetId == null || llmAccountShortcutPresets.containsKey(_providerPresetId));
     final cookie = _authType == 'cookie';
+    final modelMenu = switch (_connectorType) {
+      'kimi-web' => ('kimi', kimiWebModelIds),
+      'venice-web' => ('venice', const {'venice-uncensored'}),
+      _ when cookie && _endpoint.text.trim() == yuanbaoBase => ('yuanbao', yuanbaoModelIds),
+      _ when cookie && _endpoint.text.trim() == vercelBase => ('v0', const {'v0-1.5-lg'}),
+      _ => null,
+    };
     final lmStudio = _providerPresetId == 'lmstudio';
     final urlGuide = cookie
         ? l10n?.llmAccountGuideCookieUrl ?? '请输入 HTTPS API 基础地址。'
@@ -7690,16 +7697,16 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   minLines: 1,
                   decoration: InputDecoration(
                     labelText: l10n?.llmAccountUiUpstreamModels ?? '上游模型与能力',
-                    suffixIcon: _connectorType == 'kimi-web' || cookie && _endpoint.text.trim() == yuanbaoBase
+                    suffixIcon: modelMenu != null
                         ? PopupMenuButton<String>(
-                            key: ValueKey(_connectorType == 'kimi-web' ? 'kimi_model_picker' : 'yuanbao_model_picker'),
+                            key: ValueKey('${modelMenu.$1}_model_picker'),
                             tooltip: l10n?.llmAccountUiUpstreamModels ?? '上游模型与能力',
                             icon: const Icon(Icons.playlist_add_check),
                             itemBuilder: (context) {
                               final selected = _models.text.split('\n')
                                   .map((line) => line.split(',').first.trim()).toSet();
                               return [
-                                for (final id in _connectorType == 'kimi-web' ? kimiWebModelIds : yuanbaoModelIds)
+                                for (final id in modelMenu.$2)
                                   CheckedPopupMenuItem<String>(
                                     value: id,
                                     checked: selected.contains(id),
