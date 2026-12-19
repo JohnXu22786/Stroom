@@ -529,16 +529,19 @@ void main() {
         await tester.pump(const Duration(milliseconds: 350));
         expect(store.values,isEmpty);
         await tester.enterText(field, 'mock-model\n  mock-model  \n');
-        if (v0) {
+        {
           FocusManager.instance.primaryFocus?.unfocus();
           await tester.pump(const Duration(milliseconds: 400));
-          final picker = find.byKey(const ValueKey('v0_model_picker'));
+          final picker = find.byKey(ValueKey(v0 ? 'v0_model_picker' : 't3_model_picker'));
           await Scrollable.ensureVisible(tester.element(picker), alignment: 0.5);
           await tester.pump(const Duration(milliseconds: 400));
           await tester.tap(picker.hitTestable());
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 450));
-          await tester.tap(find.widgetWithText(CheckedPopupMenuItem<String>, 'v0-1.5-lg').hitTestable());
+          final item = find.widgetWithText(CheckedPopupMenuItem<String>, v0 ? 'v0-1.5-lg' : 'kimi-k2');
+          await tester.ensureVisible(item);
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.tap(item.hitTestable());
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 450));
         }
@@ -590,7 +593,7 @@ void main() {
       if (dola) expect(saved.models.map((m)=>m.upstreamModelId),['dola-speed','dola-deep-think']);
       if (grok) expect(saved.models.map((m)=>m.upstreamModelId),['fast','expert','heavy']);
       if (search) expect(saved.models.map((m)=>m.upstreamModelId),['pplx-auto','pplx-sonar']);
-      if (t3) expect(saved.models.map((m) => m.upstreamModelId), ['mock-model', if (v0) 'v0-1.5-lg']);
+      if (t3) expect(saved.models.map((m) => m.upstreamModelId), ['mock-model', v0 ? 'v0-1.5-lg' : 'kimi-k2']);
       if (notrack) expect(saved.models.single.upstreamModelId,'notrack-c');
       if (yuanbao) expect(saved.models.single.upstreamModelId,'hunyuan');
       expect(saved.authType, 'cookie');
