@@ -32,7 +32,7 @@ Line links below are source locations at this inventory baseline. Refresh them a
 
 ### PopupMenuButton
 
-After the baseline, the Yuanbao and Kimi Web account editors added a shared checked model menu beside the manual model field.
+Yuanbao, Kimi Web, Venice Web and v0 share a checked model menu beside the manual model field.
 
 | Screen / component | Source call sites |
 |---|---|
