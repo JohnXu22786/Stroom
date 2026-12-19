@@ -17,6 +17,31 @@ void main() {
   final old = message('markdown-chat', 'old answer');
   Stream<List<int>> wire(String raw) =>
       Stream.fromIterable(utf8.encode(raw).map((b) => [b]));
+  final single = record({
+    'm1': message('agent-inference', [
+      {'type': 'text', 'content': 'reply'},
+    ]),
+  });
+  test('fresh thread accepts one terminal message at EOF', () async {
+    expect((await decodeFreshNotionThread(wire(single)).single).text, 'reply');
+  });
+  for (final input in [
+    record({'m1': old, 'm2': old}),
+    '$single\n$single',
+    '$single\n{"type":"error"}',
+    record({'': old}),
+    record({}),
+  ].indexed) {
+    test(
+      'fresh thread rejects ambiguous or failed record ${input.$1}',
+      () async {
+        await expectLater(
+          decodeFreshNotionThread(wire(input.$2)),
+          emitsError(isA<StateError>()),
+        );
+      },
+    );
+  }
   for (final location in ['root', 's', 'data.s']) {
     test(
       'Notion stops on $location failures before a matching record',
@@ -62,8 +87,9 @@ void main() {
         },
         if (location == 'after text') {'type': 'error', 'message': 'private'},
       ]);
-      if (location == 'step')
+      if (location == 'step') {
         current['value']['value']['step']['error'] = 'private';
+      }
       await expectLater(
         decodeNotionWeb(wire(record({'new': current})), assistantId: 'new'),
         emitsError(

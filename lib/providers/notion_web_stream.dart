@@ -26,6 +26,18 @@ Stream<AIStreamEvent> decodeNotionWeb(
   required String assistantId,
 }) async* {
   if (assistantId.trim().isEmpty) throw ArgumentError('Missing assistant ID');
+  yield* _decode(bytes, assistantId);
+}
+
+/// Only for a newly created thread with no prior messages or retries.
+Stream<AIStreamEvent> decodeFreshNotionThread(Stream<List<int>> bytes) =>
+    _decode(bytes, null);
+
+Stream<AIStreamEvent> _decode(
+  Stream<List<int>> bytes,
+  String? assistantId,
+) async* {
+  String? pending;
   var budget = 16 * 1024 * 1024;
   final bounded = bytes.map((chunk) {
     budget -= chunk.length;
@@ -46,7 +58,16 @@ Stream<AIStreamEvent> decodeNotionWeb(
       if (frame['type'] != 'record-map' && frame['recordMap'] == null) continue;
       final record = frame['recordMap'] ?? frame;
       final messages = record is Map ? record['thread_message'] : null;
-      final message = messages is Map ? messages[assistantId] : null;
+      if (assistantId == null &&
+          (pending != null ||
+              messages is! Map ||
+              messages.length != 1 ||
+              (messages.keys.single as String).trim().isEmpty)) {
+        throw StateError('Ambiguous Notion response');
+      }
+      final message = messages is Map
+          ? messages[assistantId ?? messages.keys.single]
+          : null;
       if (message == null) continue;
       final wrapper = message is Map ? message['value'] : null;
       final inner = wrapper is Map ? wrapper['value'] : null;
@@ -69,11 +90,19 @@ Stream<AIStreamEvent> decodeNotionWeb(
       }
       final text = answer.toString();
       if (text.trim().isEmpty) break;
+      if (assistantId == null) {
+        pending = text;
+        continue;
+      }
       yield AIStreamEvent(text);
       return;
     }
   } on FormatException {
     throw StateError('Malformed Notion response');
+  }
+  if (pending != null) {
+    yield AIStreamEvent(pending);
+    return;
   }
   throw StateError('Incomplete Notion response');
 }
