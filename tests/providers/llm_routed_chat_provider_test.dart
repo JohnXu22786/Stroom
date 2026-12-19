@@ -333,6 +333,7 @@ class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
         expect(declaration['name'], 'lookup');
         expect(declaration['parameters']['type'], 'object');
       }
+      if (invalidInput == 'http-limit') response.statusCode = 429;
       requests++;
       handler.next(response);
     }));
@@ -1189,6 +1190,19 @@ void main() {
         expect(fixture.operations.skip(before), ['create', 'completion', 'delete']);
         expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
         fixture.corruptFrame = null;
+      }
+      if (fixture is _SseFixture) {
+        fixture.invalidInput = 'http-limit';
+        final before = fixture.requests;
+        for (final route in providers) {
+          await expectLater(route.chatStream(messages, tools: const [
+            {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
+          ]).toList(), throwsA(isA<AiGatewayRoutingException>()));
+        }
+        expect(fixture.requests, before + 1);
+        expectedRequests++;
+        expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
+        fixture.invalidInput = null;
       }
       final snapshot = Completer<void>();
       final finishOldCatalog = Completer<void>();

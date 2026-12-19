@@ -12,6 +12,7 @@ import '../ai_gateway/ai_gateway.dart';
 import '../services/attachment_storage.dart';
 import '../services/conol_chat.dart';
 import '../services/deepseek_chat_request.dart' show DeepSeekRateLimited;
+import '../services/personal_sse.dart' show PersonalRateLimited;
 import '../services/huggingchat_client.dart';
 import '../services/yuanbao_chat.dart';
 import '../services/notrack_chat.dart';
@@ -2830,6 +2831,12 @@ class LlmRoutedChatProvider extends BaseChatProvider {
   }
 
   static Object _safeError(Object error) {
+    if (error is PersonalRateLimited) {
+      return AiGatewayExecutionException(
+        kind: AiGatewayFailureKind.request,
+        statusCode: 429,
+      );
+    }
     if (error is DeepSeekRateLimited) {
       return AiGatewayExecutionException(
         kind: AiGatewayFailureKind.request,
