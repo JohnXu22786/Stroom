@@ -1034,6 +1034,11 @@ void main() {
         fixture.corruptFrame = null;
         for (final provider in providers) {
           for (final (options, expected) in <(Map<String, dynamic>, (bool, bool))>[
+            ({'thinking': {'type': 'enabled'}}, (true, false)),
+            ({'thinking': {'type': 'disabled'}, 'reasoning_effort': 'max'}, (false, false)),
+            ({'reasoning': {'effort': 'max'}}, (true, false)),
+            ({'reasoning': {'effort': 'none'}}, (false, false)),
+            ({'reasoning_effort': 'max'}, (true, false)),
             ({'thinking': true, 'search': true}, (true, true)),
             ({'reasoning_effort': 'high', 'web_search': true}, (true, true)),
             ({'reasoning_effort': 'none', 'search': 'true'}, (false, false)),
