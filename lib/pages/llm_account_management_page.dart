@@ -10768,7 +10768,11 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
       final aliases = switch (entry.key) {
         'claude-gateway' => 'Anthropic Claude subscription gateway OmniRoute CLIProxyAPI cc cw claude-web Cookie',
         'gemini-gateway' => 'Google Gemini subscription gateway OmniRoute CLIProxyAPI Antigravity agy gweb gemini-web Cookie',
-        'omniroute' => '${omniRouteWebAliases.keys.join(' ')} ${omniRouteWebAliases.values.join(' ')} Google',
+        'omniroute' => [
+          'Google',
+          for (final route in omniRouteWebAliases.entries)
+            if (route.key != 'tencent-aistudio-web') ...[route.key, route.value],
+        ].join(' '),
         _ => '',
       };
       final text = '$aliases $name ${entry.key} ${defaults.url} $auth '
