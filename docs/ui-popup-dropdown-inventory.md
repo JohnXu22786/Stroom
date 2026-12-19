@@ -32,7 +32,7 @@ Line links below are source locations at this inventory baseline. Refresh them a
 
 ### PopupMenuButton
 
-Yuanbao, Kimi Web, Venice Web, T3 and v0 share a checked model menu beside the manual model field.
+Yuanbao, Kimi Web, Venice Web, T3, v0, UC and ZenMux Studio share a checked model menu beside the manual model field.
 
 | Screen / component | Source call sites |
 |---|---|
