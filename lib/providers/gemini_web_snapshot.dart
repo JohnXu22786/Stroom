@@ -1,10 +1,31 @@
 import 'dart:convert';
+import 'dart:typed_data';
+
+const _limit = 8 * 1024 * 1024;
+
+Future<String> readGeminiWebSnapshot(
+  Stream<List<int>> bytes, {
+  Duration idle = const Duration(seconds: 60),
+}) async {
+  final buffer = BytesBuilder();
+  try {
+    await for (final chunk in bytes.where((b) => b.isNotEmpty).timeout(idle)) {
+      if (chunk.length > _limit - buffer.length) {
+        throw const FormatException();
+      }
+      buffer.add(chunk);
+    }
+    return geminiWebSnapshot(utf8.decode(buffer.takeBytes()));
+  } on Exception {
+    throw const FormatException('Invalid Gemini website stream');
+  }
+}
 
 /// Offline decoder for cumulative Gemini website snapshots. A snapshot alone
 /// cannot establish successful completion of the upstream conversation.
 String geminiWebSnapshot(String raw) {
   const invalid = FormatException('Invalid Gemini website snapshot');
-  if (raw.length > 8 * 1024 * 1024) throw invalid;
+  if (raw.length > _limit) throw invalid;
   String? latest;
   var started = false;
   var pending = false;
