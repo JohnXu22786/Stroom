@@ -94,7 +94,9 @@ class _DeepSeekFixture extends _PersonalFixture with DeepSeekPersonalAdapter {
     expect(credential, 'private-deepseek');
     const data = 'data: {"p":"response/fragments","v":{"type":"ANSWER","content":"reply"}}\n\ndata: {"p":"response/status","v":"FINISHED"}\n\n';
     final frame = corruptFrame;
-    final transport = _SseAdapter([
+    final transport = frame == 'json-limit'
+        ? _SseAdapter(['{"code":40002}'], contentType: 'application/json', captureBody: true)
+        : _SseAdapter([
       frame == 'blank' ? data.replaceFirst('reply', '  ') :
       frame == 'truncated' ? data.substring(0, data.lastIndexOf('data:')) :
       frame == 'empty' ? '' :
@@ -841,7 +843,8 @@ void main() {
     ('deepseek', 'openai.chat_completions'),
     ('moonshot', 'openai.chat_completions'),
   ]) {
-    test('personal grant for $id in Chat and Task Flow', () async {
+    for (final jsonLimit in [false, if (id == 'deepseek') true])
+    test('personal grant for $id in Chat and Task Flow${jsonLimit ? ' JSON throttle' : ''}', () async {
       final preferences = _MemoryPreferences();
       final fixture = switch (id) {
         'deepseek' => _DeepSeekFixture(),
@@ -1173,15 +1176,18 @@ void main() {
       expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
       if (fixture is _DeepSeekFixture) {
         final before = fixture.operations.length;
-        fixture.corruptFrame = '{}\n\nevent: hint\ndata: {"type":"error","finish_reason":"rate_limit_reached"}';
+        fixture.corruptFrame = jsonLimit ? 'json-limit' : '{}\n\nevent: hint\ndata: {"type":"error","finish_reason":"rate_limit_reached"}';
         await expectLater(providers.first.chatStream(messages).toList(),
-            throwsA(isA<AiGatewayExecutionException>().having(
+            throwsA(jsonLimit ? isA<AiGatewayRoutingException>().having(
+              (e) => e.decisions.map((d) => d.reason), 'reasons', contains('request_rateLimited'),
+            ) : isA<AiGatewayExecutionException>().having(
               (e) => e.code, 'code', 'rate_limit_reached',
             )));
         expectedRequests++;
         await expectLater(providers.last.chatStream(messages).toList(),
             throwsA(isA<AiGatewayRoutingException>()));
         expect(fixture.operations.skip(before), ['create', 'completion', 'delete']);
+        expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
         fixture.corruptFrame = null;
       }
       final snapshot = Completer<void>();
