@@ -2830,6 +2830,12 @@ class LlmRoutedChatProvider extends BaseChatProvider {
   }
 
   static Object _safeError(Object error) {
+    if (error is DeepSeekRateLimited) {
+      return AiGatewayExecutionException(
+        kind: AiGatewayFailureKind.request,
+        code: 'rate_limit_reached',
+      );
+    }
     if (error is UnsupportedError) {
       return AiGatewayExecutionException(
         kind: AiGatewayFailureKind.request,

@@ -1062,7 +1062,7 @@ void main() {
         }
       }
       if (fixture is _DeepSeekFixture) {
-        for (final frame in ['blank', 'truncated', 'empty', 'status-only', 'thinking-only', '{}\n\nevent: hint\ndata: {"type":"error","finish_reason":"rate_limit_reached"}', '{"error":"failed"}', '{"error":true}', '{broken', '[]', '{}\n\nevent: stream_error\ndata: {}']) {
+        for (final frame in ['blank', 'truncated', 'empty', 'status-only', 'thinking-only', '{"type":"error"}', '{"error":"failed"}', '{"error":true}', '{broken', '[]', '{}\n\nevent: stream_error\ndata: {}']) {
           fixture.corruptFrame = frame;
           for (final provider in providers) {
             final before = fixture.operations.length;
@@ -1171,6 +1171,19 @@ void main() {
       releaseRejection.complete();
       await expectLater(delayedRejection, throwsA(isA<LlmAccountConnectorException>()));
       expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
+      if (fixture is _DeepSeekFixture) {
+        final before = fixture.operations.length;
+        fixture.corruptFrame = '{}\n\nevent: hint\ndata: {"type":"error","finish_reason":"rate_limit_reached"}';
+        await expectLater(providers.first.chatStream(messages).toList(),
+            throwsA(isA<AiGatewayExecutionException>().having(
+              (e) => e.code, 'code', 'rate_limit_reached',
+            )));
+        expectedRequests++;
+        await expectLater(providers.last.chatStream(messages).toList(),
+            throwsA(isA<AiGatewayRoutingException>()));
+        expect(fixture.operations.skip(before), ['create', 'completion', 'delete']);
+        fixture.corruptFrame = null;
+      }
       final snapshot = Completer<void>();
       final finishOldCatalog = Completer<void>();
       fixture.nextInspection = () {
