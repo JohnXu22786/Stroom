@@ -481,6 +481,7 @@ void main() {
       models:[LlmUpstreamModel(id:'model-model',upstreamModelId:selected,displayName:selected,capabilities:const {'chat':true,'streaming':true,'tools':true,'vision':true})],
     ),secret:pq?pqToken:venice?veniceToken:uc?'mock.eyJ1aWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJleHAiOjQxMDI0NDQ4MDB9.mock':'mock');
     final calls = <RequestOptions>[];
+    Completer<void>? firstPlaygroundText;
     var advertised = pq || playground ? 'model' : selected;
     var reject = false;
     _FunctionalAdapter transport() => _FunctionalAdapter((r) async {
@@ -519,6 +520,16 @@ void main() {
           return ResponseBody.fromString(jsonEncode([{'botId':'bot','group':'chat','modelName':'model',if (advertised != 'replacement') 'endpoint':'azure'}]), reject ? 401 : 200, headers: const {'content-type':['application/json']});
         }
         expect(r.uri.path, '/api/chat/azure');
+        final gate = firstPlaygroundText;
+        if (gate != null) {
+          expect(jsonDecode(r.data as String)['stream'], isTrue);
+          Stream<Uint8List> chunks() async* {
+            yield utf8.encode('rep');
+            await gate.future.timeout(const Duration(seconds: 3));
+            yield utf8.encode('ly');
+          }
+          return ResponseBody(chunks(), 200, headers: const {'content-type': ['text/plain']});
+        }
         return ResponseBody.fromString('reply',200,headers:const {'content-type':['text/plain']});
       }
       if (copilot) {
@@ -638,7 +649,12 @@ void main() {
           groupId: group.id, localModelId: 'model-model', endpointType: 'openai.chat_completions'),
       provider,
     ]) {
-      final events = await route.chatStream(const [{'role':'user','content':'hello'}]).toList();
+      if (playground) firstPlaygroundText = Completer<void>();
+      final events = await route.chatStream(const [{'role':'user','content':'hello'}]).map((event) {
+        if (playground && event.text == 'rep') firstPlaygroundText!.complete();
+        return event;
+      }).toList();
+      firstPlaygroundText = null;
       expect(events.map((e) => e.text).join(), 'reply');
     }
     expect(calls,hasLength(pq ? 6 : kimi || venice || uc || adapta || copilot ? 2 : twin || playground ? 4 : 8));

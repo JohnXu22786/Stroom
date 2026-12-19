@@ -13,7 +13,7 @@ typedef ChatPlaygroundBot = ({String model, ChatPlaygroundEndpoint endpoint});
 String chatPlaygroundRoute(String id, ChatPlaygroundBot bot) => base64Url
     .encode(utf8.encode(jsonEncode([id, bot.model, bot.endpoint.name])));
 
-Future<String> sendChatPlaygroundRoute({
+Stream<String> sendChatPlaygroundRoute({
   required Dio client,
   required CancelToken token,
   required Future<String> Function() credential,
@@ -24,7 +24,7 @@ Future<String> sendChatPlaygroundRoute({
   if (parts is! List || parts.length != 3 || parts.any((p) => p is! String)) {
     throw const FormatException();
   }
-  return sendChatPlayground(
+  return _streamChatPlayground(
     client: client,
     token: token,
     credential: credential,
@@ -90,7 +90,28 @@ Future<String> sendChatPlayground({
   required String model,
   required List<Map<String, String>> messages,
   bool requireExplicitEndpoint = false,
-}) async {
+}) => _streamChatPlayground(
+  client: client,
+  token: token,
+  credential: credential,
+  endpoint: endpoint,
+  botId: botId,
+  model: model,
+  messages: messages,
+  requireExplicitEndpoint: requireExplicitEndpoint,
+  streaming: false,
+).join();
+Stream<String> _streamChatPlayground({
+  required Dio client,
+  required CancelToken token,
+  required Future<String> Function() credential,
+  required ChatPlaygroundEndpoint endpoint,
+  required String botId,
+  required String model,
+  required List<Map<String, String>> messages,
+  bool requireExplicitEndpoint = false,
+  bool streaming = true,
+}) async* {
   if (token.isCancelled) throw const LlmConnectorRequestCancelled();
   final body = chatPlaygroundRequest(
     botId: botId,
@@ -98,7 +119,8 @@ Future<String> sendChatPlayground({
     messages: messages,
   );
   final selected = (model: model, endpoint: endpoint);
-  return _withCatalog(client, token, credential, (
+  body['stream'] = streaming;
+  final chunks = await _withCatalog(client, token, credential, (
     bots,
     options,
     validate,
@@ -125,13 +147,18 @@ Future<String> sendChatPlayground({
       validate(reply.statusCode);
       throw const FormatException();
     }
-    final text = await chatPlaygroundText(
-      stream!,
-      chatId: body['chatId']! as String,
-    );
-    check();
-    return text;
+    return chatPlaygroundChunks(stream!, chatId: body['chatId']! as String);
   }, verified: requireExplicitEndpoint ? const {} : {botId: selected});
+  try {
+    await for (final text in chunks) {
+      if (token.isCancelled) throw const LlmConnectorRequestCancelled();
+      yield text;
+    }
+    if (token.isCancelled) throw const LlmConnectorRequestCancelled();
+  } catch (_) {
+    if (token.isCancelled) throw const LlmConnectorRequestCancelled();
+    throw StateError('ChatPlayground request failed');
+  }
 }
 
 const _base = 'https://app.chatplayground.ai/api';

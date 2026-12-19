@@ -349,9 +349,10 @@ class LlmConnectorHttpClient {
             return;
           }
           if (messages != null) {
-            final text = await sendChatPlaygroundRoute(client: _dio, token: token,
-                credential: credential, route: modelId, messages: messages);
-            yield AIStreamEvent(text);
+            await for (final text in sendChatPlaygroundRoute(client: _dio, token: token,
+                credential: credential, route: modelId, messages: messages)) {
+              yield AIStreamEvent(text);
+            }
             return;
           }
           if (saved.connectorType == 'copilot-web') {
