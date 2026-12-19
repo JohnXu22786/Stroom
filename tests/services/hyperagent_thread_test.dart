@@ -14,6 +14,8 @@ void main() {
     'claude-sonnet-5',
     'bare',
     'path',
+    'createError',
+    'patchError',
     'rotate',
     'cancel',
     'redirect',
@@ -44,7 +46,12 @@ void main() {
                           _ => 200,
                         },
                   data: creating
-                      ? {'id': mode == 'path' ? '../evil' : 'thread'}
+                      ? {
+                          'id': mode == 'path' ? '../evil' : 'thread',
+                          if (mode == 'createError') 'error': 'failed',
+                        }
+                      : mode == 'patchError'
+                      ? {'error': 'failed'}
                       : mode == 'mismatch'
                       ? {'defaultSubagentModel': 'wrong'}
                       : r.data,
@@ -88,7 +95,7 @@ void main() {
       }
       expect(calls.length, switch (mode) {
         'bare' => 0,
-        'path' || 'rotate' || 'cancel' || 'redirect' => 1,
+        'createError' || 'path' || 'rotate' || 'cancel' || 'redirect' => 1,
         _ => 2,
       });
       for (final r in calls) {
