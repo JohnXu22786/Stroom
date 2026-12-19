@@ -1033,6 +1033,18 @@ void main() {
         }
         fixture.corruptFrame = null;
         for (final provider in providers) {
+          for (final (options, expected) in <(Map<String, dynamic>, (bool, bool))>[
+            ({'thinking': true, 'search': true}, (true, true)),
+            ({'reasoning_effort': 'high', 'web_search': true}, (true, true)),
+            ({'reasoning_effort': 'none', 'search': 'true'}, (false, false)),
+            ({'thinking_enabled': false, 'thinking': true,
+              'search_enabled': false, 'web_search': true}, (false, false)),
+          ]) {
+            final before = fixture.flags.length;
+            await provider.chatStream(messages, extraParams: options).toList();
+            expect(fixture.flags.skip(before).single, expected, reason: '$options');
+            expectedRequests++;
+          }
           for (final thinking in [true, false]) {
             for (final search in [true, false]) {
               final before = fixture.flags.length;
