@@ -23,6 +23,7 @@ import '../services/conol_chat.dart';
 import '../services/huggingchat_client.dart';
 import '../services/yuanbao_chat.dart';
 import '../services/notrack_chat.dart';
+import '../services/t3_endpoint.dart';
 import '../services/inner_ai_chat.dart';
 import '../services/zenmux_studio_request.dart';
 import '../services/llm_connector_model_catalog.dart';
@@ -6276,15 +6277,16 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 });
                 return;
               }
-              if (value == 'yuanbao-web|cookie' || value == 'notrack-web|cookie') {
-                final notrack = value == 'notrack-web|cookie';
+              if (value == 't3-web|cookie' || value == 'yuanbao-web|cookie' || value == 'notrack-web|cookie') {
+                final t3 = value == 't3-web|cookie';
+                  final notrack = value == 'notrack-web|cookie';
                 _handleConnectorSelection('custom-openai-endpoint|cookie');
                 setState(() {
                   _credential.clear();
-                  _models.text = notrack ? notrackModel : 'hunyuan';
-                  _endpoint.text = notrack ? notrackBase : yuanbaoBase;
+                  _models.text = t3 ? '' : notrack ? notrackModel : 'hunyuan';
+                  _endpoint.text = t3 ? t3Base : notrack ? notrackBase : yuanbaoBase;
                   _apiProtocol = 'openai.chat_completions';
-                  _suggestName(notrack ? 'Notrack' : 'Yuanbao');
+                  _suggestName(t3 ? 'T3' : notrack ? 'Notrack' : 'Yuanbao');
                   _step = _AccountStep.configure;
                 });
                 return;
@@ -7612,15 +7614,15 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     ),
                   ),
                 ),
-              if (!_details && cookie && const {zenMuxStudioBase, yuanbaoBase}.contains(_endpoint.text.trim()))
+              if (!_details && cookie && const {zenMuxStudioBase, yuanbaoBase, t3Base}.contains(_endpoint.text.trim()))
                 TextField(
-                  key: ValueKey(_endpoint.text.trim() == yuanbaoBase ? 'llm_yuanbao_models' : 'llm_zenmux_models'),
+                  key: ValueKey(_endpoint.text.trim() == t3Base ? 'llm_t3_models' : _endpoint.text.trim() == yuanbaoBase ? 'llm_yuanbao_models' : 'llm_zenmux_models'),
                   controller: _models,
                   maxLines: 3,
                   minLines: 1,
                   decoration: InputDecoration(
                     labelText: l10n?.llmAccountUiUpstreamModels ?? '上游模型与能力',
-                    hintText: _endpoint.text.trim() == yuanbaoBase ? 'hunyuan\ndeepseek-r1' : 'deepseek/deepseek-chat',
+                    hintText: _endpoint.text.trim() == t3Base ? null : _endpoint.text.trim() == yuanbaoBase ? 'hunyuan\ndeepseek-r1' : 'deepseek/deepseek-chat',
                   ),
                 ),
               if (!_details) options,
@@ -8482,6 +8484,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         if (parts.isNotEmpty && parts.first.isNotEmpty) modelLines.add(parts);
       }
     }
+    if (_authType == 'cookie' && _endpoint.text.trim() == t3Base && modelLines.isEmpty) {
+      setState(() => _error = AppLocalizations.of(context)?.llmAccountUiUpstreamModels ?? '上游模型与能力');
+      return;
+    }
     if (_authType == 'cookie' && _endpoint.text.trim() == yuanbaoBase &&
         (modelLines.isEmpty || modelLines.any((line) => !supportsYuanbao(line.first)))) {
       setState(() => _error = 'Yuanbao · ${yuanbaoModelIds.join(', ')}');
@@ -8811,7 +8817,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }.contains(widget.account?.connectorType)) {
         modelConfig.remove('apiProtocolOverride');
       }
-      if (_authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, notrackBase}.contains(endpoint)) {
+      if (_authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, notrackBase, t3Base}.contains(endpoint)) {
         capabilities['chat'] ??= true;
         capabilities['streaming'] ??= true;
       }
@@ -10471,6 +10477,15 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         title: const ConstrainedText('Inner.ai', maxLines: 1),
         subtitle: const Text('token=… · platformapi.innerai.com · chatapi.innerai.com'),
         onTap: () => select('inner-ai|cookie'),
+      ));
+    }
+    if (!kIsWeb && 't3 t3-web cookie'.contains(query)) {
+      add('T3', 't3-web', ListTile(
+        key: const ValueKey('llm_t3_cookie'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('T3', maxLines: 1),
+        subtitle: const Text('Cookie · t3.chat'),
+        onTap: () => select('t3-web|cookie'),
       ));
     }
     if (!kIsWeb && 'notrack notrack-web cookie'.contains(query)) {

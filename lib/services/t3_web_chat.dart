@@ -12,6 +12,7 @@ Stream<AIStreamEvent> sendT3Web({
   required CancelToken token,
   required Future<String> Function() cookie,
   required String model,
+  void Function()? onUnauthorized,
   required List<Map<String, String>> messages,
 }) {
   if (model.trim().isEmpty ||
@@ -72,6 +73,7 @@ Stream<AIStreamEvent> sendT3Web({
         await stream?.listen(null).cancel();
         check();
         if (response.statusCode == 401) {
+          onUnauthorized?.call();
           throw const LlmConnectorAuthenticationRequired();
         }
         throw const FormatException();
@@ -86,6 +88,7 @@ Stream<AIStreamEvent> sendT3Web({
     } catch (e) {
       check();
       if (e is DioException && e.response?.statusCode == 401) {
+        onUnauthorized?.call();
         throw const LlmConnectorAuthenticationRequired();
       }
       throw StateError('T3 chat failed');

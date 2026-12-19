@@ -462,8 +462,9 @@ void main() {
   }
 
   for (final dark in [false, true]) {
-  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack', 'InnerAI']) {
+  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack', 'InnerAI', 'T3']) {
     final inner = site == 'InnerAI';
+    final t3 = site == 'T3';
     final notrack = site == 'Notrack';
     final yuanbao = site == 'Yuanbao';
     final hugging = site == 'HuggingChat';
@@ -490,6 +491,15 @@ void main() {
       await tester.tap(find.byKey(ValueKey('llm_${site.toLowerCase()}_cookie')));
       await tester.pumpAndSettle();
       await tester.enterText(cookieField, inner ? 'token=mock' : 'sid=mock');
+      if (t3) {
+        final field = find.byKey(const ValueKey('llm_t3_models'));
+        await tester.tap(saveAction());
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(store.values,isEmpty);
+        await tester.enterText(field, 'mock-model');
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pump(const Duration(milliseconds: 350));
+      }
       if (yuanbao) {
         final field = find.byKey(const ValueKey('llm_yuanbao_models'));
         expect(tester.widget<TextField>(field).controller!.text, 'hunyuan');
@@ -505,7 +515,8 @@ void main() {
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
       final saved = (await service.listAccounts()).single;
-      expect(saved.endpointConfig['baseUrl'], inner ? 'https://platformapi.innerai.com/api/v1' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api');
+      expect(saved.endpointConfig['baseUrl'], inner ? 'https://platformapi.innerai.com/api/v1' : t3 ? 'https://t3.chat/api' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api');
+      if (t3) expect(saved.models.single.upstreamModelId,'mock-model');
       if (notrack) expect(saved.models.single.upstreamModelId,'notrack-c');
       if (yuanbao) expect(saved.models.single.upstreamModelId,'hunyuan');
       expect(saved.authType, 'cookie');
