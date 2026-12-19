@@ -285,10 +285,16 @@ class LlmConnectorHttpClient {
         await onRequestSent?.call();
         try {
           if (saved.connectorType == 'promptql') {
-            final text = await sendPromptQl(_dio, session, token, () async {
-              await checkedSession();
+            final String text;
+            try {
+              text = await sendPromptQl(_dio, session, token, () async {
+                await checkedSession();
+                if (token.isCancelled) throw const LlmConnectorRequestCancelled();
+              }, modelId, prompt);
+            } catch (_) {
               if (token.isCancelled) throw const LlmConnectorRequestCancelled();
-            }, modelId, prompt);
+              rethrow;
+            }
             yield AIStreamEvent(text);
             return;
           }
