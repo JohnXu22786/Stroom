@@ -703,7 +703,16 @@ void main() {
           throwsA(isA<LlmConnectorAuthenticationRequired>()));
       expect(sent, isFalse);
       expect(calls, isEmpty);
-      expect((await accounts.getAccount(fresh.id))!.status, LlmAccountStatus.needsAttention);
+      final attention = (await accounts.getAccount(fresh.id))!;
+      expect(attention.status, LlmAccountStatus.needsAttention);
+      final renewed = await accounts.saveAccount(attention, secret: secret);
+      expect(renewed.status, LlmAccountStatus.ready);
+      expect(renewed.credentialRef, isNot(fresh.credentialRef));
+      expect(store.values.containsKey(fresh.credentialRef), isFalse);
+      accounts.noteRejectedWebsiteSession(attention);
+      expect((await accounts.getAccount(fresh.id))!.status, LlmAccountStatus.ready);
+      expect(await accounts.readWebsiteSession(renewed), secret);
+      expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.needsAttention);
     }
   });
   }
