@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 
 import '../models/ai_stream_event.dart';
 import '../models/llm_account.dart';
+import 'llm_output_modalities.dart';
 import 'api_protocol_config.dart';
 import 'aws_bedrock_converse.dart';
 import 'aws_credential_chain.dart';
@@ -1489,7 +1490,11 @@ class LlmAccountConnectorService {
       final value = payload[key];
       return value != null && (value is! List || value.isNotEmpty);
     });
-    final media = <String>{};
+    final output = requestedOutputModalities(payload);
+    final media = <String>{
+      if (output.any(const {'image', 'video'}.contains)) 'vision',
+      if (output.contains('audio')) 'audio',
+    };
     void inspectInput(Object? part) {
       if (part is List) {
         for (final child in part) {
