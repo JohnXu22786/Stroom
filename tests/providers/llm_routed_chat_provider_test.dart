@@ -123,9 +123,9 @@ class _DeepSeekFixture extends _PersonalFixture with DeepSeekPersonalAdapter {
         expect(options.uri.origin, 'https://chat.deepseek.com');
         expect(options.followRedirects, isFalse);
         expect(options.data, isEmpty);
-        if (frame == 'create-limit') {
+        if (frame == 'create-limit' || frame == 'create-auth') {
           return handler.resolve(Response(requestOptions: options, statusCode: 200,
-              data: {'code': 40002}));
+              data: {'code': frame == 'create-auth' ? 40003 : 40002}));
         }
         created++;
         return handler.resolve(Response(requestOptions: options, statusCode: 200,
@@ -1185,6 +1185,19 @@ void main() {
       expect((await accounts.getAccount(id))!.status, LlmAccountStatus.needsAttention);
       await accounts.discoverModels(account);
       expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
+      if (fixture is _DeepSeekFixture && createLimit) {
+        final before = fixture.operations.length;
+        fixture.corruptFrame = 'create-auth';
+        await expectLater(providers.first.chatStream(messages).toList(),
+            throwsA(isA<AiGatewayExecutionException>()));
+        expect((await accounts.getAccount(id))!.status, LlmAccountStatus.needsAttention);
+        await expectLater(providers.last.chatStream(messages).toList(),
+            throwsA(isA<AiGatewayRoutingException>()));
+        expect(fixture.operations.skip(before), ['create']);
+        fixture.corruptFrame = null;
+        await accounts.discoverModels(account);
+        expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
+      }
       final startedRejection = Completer<void>();
       final releaseRejection = Completer<void>();
       fixture.nextInspection = () async {
