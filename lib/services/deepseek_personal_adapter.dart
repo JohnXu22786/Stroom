@@ -50,6 +50,16 @@ mixin DeepSeekPersonalAdapter on PersonalInferenceAdapter {
       )) {
         yield bytes;
       }
+    } on DeepSeekRateLimited {
+      if (cancelToken?.isCancelled == true) {
+        throw const LlmConnectorRequestCancelled();
+      }
+      rethrow;
+    } on LlmConnectorAuthenticationRequired {
+      if (cancelToken?.isCancelled == true) {
+        throw const LlmConnectorRequestCancelled();
+      }
+      rethrow;
     } on DioException catch (error) {
       if (CancelToken.isCancel(error)) {
         throw const LlmConnectorRequestCancelled();

@@ -45,6 +45,80 @@ void main() {
       ),
     );
   });
+  for (final (label, payload) in [
+    ('expired', '{"code":40003,"msg":"private"}'),
+    ('limited', '{"code":40002}'),
+    ('nested', '{"data":{"code":40003}}'),
+    ('string', '{"code":"40003"}'),
+    ('malformed', '{"code":40003'),
+    ('oversized', '{"code":40003,"msg":"${'x' * 70000}"}'),
+  ]) {
+    test('DeepSeek completion JSON $label cleans up once', () async {
+      final adapter = _Adapter();
+      final paths = <String>[];
+      adapter.client.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (req, handler) {
+            final path = req.uri.pathSegments.last;
+            paths.add(path);
+            if (path == 'completion') {
+              handler.resolve(
+                Response<ResponseBody>(
+                  requestOptions: req,
+                  statusCode: 200,
+                  headers: Headers.fromMap({
+                    'content-type': ['application/json; charset=utf-8'],
+                  }),
+                  data: ResponseBody.fromString(payload, 200),
+                ),
+              );
+              return;
+            }
+            handler.resolve(
+              Response(
+                requestOptions: req,
+                statusCode: 200,
+                data: {
+                  'biz_data': {
+                    'chat_session': {'id': 'session'},
+                  },
+                },
+              ),
+            );
+          },
+        ),
+      );
+      final stream = await adapter.submit(
+        'private',
+        'model',
+        {
+          'messages': [
+            {'role': 'user', 'content': 'private'},
+          ],
+        },
+        stream: true,
+        cancelToken: null,
+      ) as Stream;
+      await expectLater(
+        stream.drain<void>(),
+        throwsA(
+          allOf(
+            switch (label) {
+              'expired' => isA<LlmConnectorAuthenticationRequired>(),
+              'limited' => isA<DeepSeekRateLimited>(),
+              _ => isA<StateError>().having(
+                (e) => e.message,
+                'message',
+                'DeepSeek response failed',
+              ),
+            },
+            predicate((Object error) => !error.toString().contains('private')),
+          ),
+        ),
+      );
+      expect(paths, ['create', 'completion', 'delete']);
+    });
+  }
   for (final stage in ['create', 'completion']) {
     for (final status in [401, 403, 500]) {
       test('DeepSeek $stage rejects $status without replay', () async {
