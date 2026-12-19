@@ -339,7 +339,7 @@ void main() {
     });
   }
   for (final provider in ['claude', 'gemini', 'deepseek', 'moonshot']) {
-    for (final stage in ['exchange', 'inspection']) {
+    for (final stage in ['exchange', 'inspection', 'refresh', 'submit']) {
       test('$provider can retry after stalled $stage', () async {
         final fixture = switch (provider) {
           'deepseek' => _DeepSeekFixture(),
@@ -359,18 +359,36 @@ void main() {
             'code': 'test-code', 'state': uri.queryParameters['state']!,
           }),
         );
+        final existing = stage == 'refresh' || stage == 'submit' ? (await connect())! : null;
+        var sent = false;
+        Future<Object?> attempt() async {
+          if (existing == null) return connect();
+          if (stage == 'refresh') return accounts.discoverModels(existing, refreshRemote: true);
+          return accounts.submitPersonal(existing, existing.models.first.upstreamModelId,
+              <String, dynamic>{}, stream: true, cancelToken: null,
+              onRequestSent: () async { sent = true; });
+        }
         final release = Completer<void>();
         if (stage == 'exchange') {
           fixture.nextExchange = () => release.future;
         } else {
           fixture.nextInspection = () => release.future;
         }
-        final stalled = runZoned(connect, zoneSpecification: ZoneSpecification(
+        final stalled = runZoned(attempt, zoneSpecification: ZoneSpecification(
           createTimer: (self, parent, zone, duration, callback) => parent.createTimer(
             zone, duration == const Duration(seconds: 30) ? Duration.zero : duration, callback,
           ),
         ));
         await expectLater(stalled, throwsA(isA<LlmAccountConnectorException>()));
+        if (existing != null) {
+          expect(await accounts.discoverModels(existing, refreshRemote: true), isNotEmpty);
+          release.complete();
+          await Future<void>.delayed(Duration.zero);
+          expect(sent, isFalse);
+          expect(store.values.keys.single, existing.credentialRef);
+          expect((await accounts.getAccount(provider))!.status, LlmAccountStatus.ready);
+          return;
+        }
         expect(store.values, isEmpty);
         final retry = (await connect())!;
         release.complete();

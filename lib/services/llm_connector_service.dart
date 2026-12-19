@@ -1021,6 +1021,7 @@ abstract final class LlmConnectorRegistry {
 
 const _syntxPrefix = 'stroom.llm.syntx.';
 const _twinMindPrefix = 'stroom.llm.twinmind.';
+const _personalStepTimeout = Duration(seconds: 30);
 const _copilotWebPrefix = 'stroom.llm.copilot-web.';
 const _websiteSessions = {'syntx', 'twinmind', 'copilot-web'};
 bool _websiteSessionReference(String ref) =>
@@ -1265,13 +1266,12 @@ class LlmAccountConnectorService {
             .timeout(const Duration(minutes: 5));
         if (callback == null || !current()) return null;
         final result = attempt.consumeCallback(callback);
-        const stepTimeout = Duration(seconds: 30);
         credential = await adapter
             .exchange(result.code, attempt.codeVerifier, redirectUri)
-            .timeout(stepTimeout);
+            .timeout(_personalStepTimeout);
         if (credential.trim().isEmpty) throw const LlmAccountConnectorException();
         if (!current()) return null;
-        access = await adapter.inspect(credential).timeout(stepTimeout);
+        access = await adapter.inspect(credential).timeout(_personalStepTimeout);
         access.validate();
         if (!current()) return null;
       } catch (_) {
@@ -1325,7 +1325,7 @@ class LlmAccountConnectorService {
       }
       final credential = data['credential'] as String;
       final sequence = ++_inspectionSequence;
-      final access = await adapter.inspect(credential);
+      final access = await adapter.inspect(credential).timeout(_personalStepTimeout);
       if (data['subject'] != access.subject ||
           (await getAccount(account.id))?.credentialRef != ref) {
         throw const LlmAccountConnectorException();
