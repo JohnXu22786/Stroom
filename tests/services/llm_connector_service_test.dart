@@ -861,6 +861,9 @@ void main() {
     ),secret:dola ? dolaSecret : grok ? 'sso=mock' : search ? '__Secure-next-auth.session-token.0=mo; __Secure-next-auth.session-token.1=ck' : inner ? 'token=mock' : 'sid=mock');
     final catalog = await accounts.discoverModels(saved,refreshRemote:true);
     expect(catalog.single.upstreamModelId,selected);
+    if (dola) {
+      expect(await accounts.readRequestCredential(saved), 'sessionid=mock; ttwid=mock; s_v_web_id=mock');
+    }
     if (search) {
       await expectLater(accounts.saveAccount(saved, secret:'__Secure-next-auth.session-token.0=mock'),
           throwsA(isA<LlmAccountConnectorException>()));

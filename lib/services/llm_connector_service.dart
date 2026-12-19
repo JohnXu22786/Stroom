@@ -2276,7 +2276,18 @@ class LlmAccountConnectorService {
   }
 
   Future<String?> readRequestCredential(LlmAccount account) async {
-    if (account.authType == 'cookie') return readCookieCredential(account);
+    if (account.authType == 'cookie') {
+      final raw = await readCookieCredential(account);
+      if (_CookieAuth.origin(account).origin == Uri.parse(dolaBase).origin) {
+        // Same-origin endpoint edits can retain a preset's secure reference.
+        final session = dolaSession(raw);
+        if (session != null) return session.cookie;
+        if (account.endpointConfig['baseUrl'] == dolaBase) {
+          throw const LlmAccountConnectorException();
+        }
+      }
+      return raw;
+    }
     if (!_isOmniRoute(account)) return readCredential(account.id);
     final ref = account.credentialRef;
     if (ref == null || !ref.startsWith(_gatewayBinding(account))) {
