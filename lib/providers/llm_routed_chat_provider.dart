@@ -1541,8 +1541,13 @@ class LlmRoutedChatProvider extends BaseChatProvider {
             if (claude && data['type'] == 'message_stop') completed = true;
             if (gemini && data['candidates'] is List) {
               final candidates = data['candidates'] as List;
-              if (candidates.isNotEmpty && candidates.first is Map) {
-                final reason = candidates.first['finishReason'];
+              if (candidates.isNotEmpty) {
+                final first = candidates.first;
+                if (first is! Map ||
+                    (first.containsKey('index') && first['index'] != 0)) {
+                  throw StateError('Unexpected Gemini candidate');
+                }
+                final reason = first['finishReason'];
                 if (reason != null && reason != 'STOP') {
                   throw StateError('Unsuccessful Gemini response');
                 }

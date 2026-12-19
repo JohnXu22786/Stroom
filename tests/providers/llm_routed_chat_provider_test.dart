@@ -259,6 +259,10 @@ class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
   bool replay = false;
   String? invalidInput;
   bool lateFailure = false;
+  static const candidateFailures = {
+    'other-index': 'data: {"candidates":[{"index":1,"content":{"parts":[{"functionCall":{"name":"lookup","args":{}}}]}}]}\n\n',
+    'missing-first': 'data: {"candidates":[null,{"content":{"parts":[{"text":"other"}]}}]}\n\n',
+  };
   static const streamFailures = {
     'scalar-error': 'data: {"error":"failed"}\n\n',
     'array-frame': 'data: []\n\n',
@@ -283,7 +287,7 @@ class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
       'gemini' => 'data: {"candidates":[{"content":{"parts":[{"text":"reply"},{"functionCall":{"name":"lookup","args":{"q":"demo"}}}]},"finishReason":"STOP"}]}\n\n',
       _ => throw StateError('Unexpected fixture'),
     };
-    final failure = invalidInput == null ? null : streamFailures[invalidInput];
+    final failure = invalidInput == null ? null : streamFailures[invalidInput] ?? candidateFailures[invalidInput];
     final transport = _SseAdapter([
       if (invalidInput == 'stream-limit')
         provider == 'claude'
@@ -1033,7 +1037,8 @@ void main() {
               : ['null', '[]', '"{}"'];
           for (final late in [false, true]) {
             fixture.lateFailure = late;
-            for (final frame in _SseFixture.streamFailures.keys) {
+            for (final frame in [..._SseFixture.streamFailures.keys,
+                if (id == 'gemini') ..._SseFixture.candidateFailures.keys]) {
               fixture.invalidInput = frame;
               for (final provider in providers) {
                 final calls = <dynamic>[];
