@@ -1540,6 +1540,11 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                 geminiContentPartsHandled = true;
                 for (final rawPart in parts.whereType<Map>()) {
                   final part = Map<String, dynamic>.from(rawPart);
+                  final call = part['functionCall'];
+                  if (gemini && call is Map && call.containsKey('args') &&
+                      call['args'] is! Map) {
+                    throw StateError('Invalid Gemini tool input');
+                  }
                   if (part['text'] is String) {
                     parsedEvents.add(
                       AIStreamEvent(

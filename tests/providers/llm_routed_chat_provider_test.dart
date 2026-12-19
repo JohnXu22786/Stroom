@@ -267,7 +267,11 @@ class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
       _ => throw StateError('Unexpected fixture'),
     };
     final transport = _SseAdapter([if (errorEvent) 'event: error\ndata: {}\n\n',
-      if (invalidInput == 'initial')
+      if (invalidInput == 'omitted')
+        data.replaceFirst(',"args":{"q":"demo"}', '')
+      else if (provider == 'gemini' && invalidInput != null)
+        data.replaceFirst('"args":{"q":"demo"}', '"args":$invalidInput')
+      else if (invalidInput == 'initial')
         data.replaceFirst('"input":{"q":"demo"}', '"input":[]')
       else if (invalidInput != null)
         data.replaceFirst('data: {"type":"content_block_stop"',
@@ -964,12 +968,24 @@ void main() {
         }
         fixture.truncated = false;
         fixture.replay = false;
-        if (id == 'claude') {
-          for (final input in ['{', '[]', 'null', 'initial']) {
+        {
+          final invalidInputs = id == 'claude'
+              ? ['{', '[]', 'null', 'initial']
+              : ['null', '[]', '"{}"'];
+          for (final input in invalidInputs) {
             fixture.invalidInput = input;
             await expectLater(providers.first.chatStream(messages, tools: const [
               {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
             ]).toList(), throwsA(isA<AiGatewayExecutionException>()));
+            expectedRequests++;
+          }
+          if (id == 'gemini') {
+            fixture.invalidInput = 'omitted';
+            final events = await providers.first.chatStream(messages, tools: const [
+              {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
+            ]).toList();
+            final call = events.expand((event) => event.toolCalls ?? const <Map<String,dynamic>>[]).single;
+            expect(jsonDecode(call['function']['arguments']), isEmpty);
             expectedRequests++;
           }
           fixture.invalidInput = null;
