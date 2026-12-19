@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 
 import '../providers/notion_web_stream.dart';
@@ -5,13 +8,16 @@ import 'notion_web_turn.dart';
 import 'llm_connector_authentication.dart';
 import 'llm_connector_cancellation.dart';
 
+String notionRouteId(String spaceId, String userId, String model) =>
+    'notion-${sha256.convert(utf8.encode(jsonEncode([spaceId, userId, model])))}';
+
 /// One workspace-visible thread. No retries after an uncertain submission.
 Future<String> sendFreshNotionThread({
   required Dio client,
   required String cookie,
   required String spaceId,
   required String userId,
-  required String model,
+  required String routeId,
   required Set<String> grantedModels,
   required String text,
   required CancelToken token,
@@ -27,6 +33,10 @@ Future<String> sendFreshNotionThread({
       !RegExp(r'^token_v2=[!#-+\--:<-\[\]-~]+$').hasMatch(fields.single)) {
     throw const LlmConnectorAuthenticationRequired();
   }
+  final model = grantedModels.singleWhere(
+    (id) => notionRouteId(spaceId, userId, id) == routeId,
+    orElse: () => throw StateError('Unavailable Notion route'),
+  );
   final body = notionWebTurn(
     spaceId: spaceId,
     userId: userId,
