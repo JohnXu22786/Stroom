@@ -38,10 +38,13 @@ void main() {
     'cancel after create',
     'failure',
     'cleanup failure',
+    'create timeout',
+    'cleanup timeout',
     'outer rejection',
     'business rejection',
   ]) {
     test('temporary session cleanup on $scenario', () async {
+      CancelToken? stalled;
       final token = CancelToken();
       final client = Dio();
       final paths = <String>[];
@@ -50,6 +53,11 @@ void main() {
           onRequest: (request, handler) {
             paths.add(request.uri.path);
             final path = request.uri.path;
+            if ((scenario == 'create timeout' && path.endsWith('/create')) ||
+                (scenario == 'cleanup timeout' && path.endsWith('/delete'))) {
+              stalled = request.cancelToken;
+              return;
+            }
             if (path.endsWith('/create') && scenario == 'cancel after create') {
               token.cancel();
             }
@@ -103,6 +111,19 @@ void main() {
         cancelToken: token,
       );
       expect(paths, isEmpty);
+      if (scenario.endsWith('timeout')) {
+        final result = stream.toList();
+        if (scenario == 'create timeout') {
+          await expectLater(result, throwsStateError);
+          expect(paths, ['/api/v0/chat_session/create']);
+        } else {
+          expect(await result, isNotEmpty);
+          expect(paths.last, '/api/v0/chat_session/delete');
+        }
+        expect(stalled?.isCancelled, isTrue);
+        expect(token.isCancelled, isFalse);
+        return;
+      }
       if (scenario.endsWith('rejection')) {
         await expectLater(stream.drain<void>(), throwsFormatException);
         expect(paths, ['/api/v0/chat_session/create']);
