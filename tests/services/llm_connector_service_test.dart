@@ -746,6 +746,35 @@ void main() {
     expect(await accounts.credentialStore.read(next.credentialRef!), isNull);
   });
 
+  for (final stage in ['storage', 'catalog']) {
+    test('Syntx rejects rotation during $stage', () async {
+      final store = _MemoryCredentials();
+      late LlmAccountConnectorService accounts;
+      late LlmAccount saved;
+      late LlmAccount renewed;
+      Future<void> rotate() async {
+        renewed = await accounts.saveAccount(saved, secret: 'renewed');
+      }
+      final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
+        await rotate();
+        return ResponseBody.fromString('{"models":[{"id":"demo","ai_name":"text","label":"Demo"}]}', 200,
+            headers: {'content-type': ['application/json']});
+      });
+      accounts = LlmAccountConnectorService(
+          preferences: _MemoryPreferences(), credentialStore: store, dio: dio);
+      saved = await accounts.saveAccount(LlmAccount(
+        id: 'syntx', displayName: 'Syntx', connectorType: 'syntx',
+        authType: 'session_token', status: LlmAccountStatus.ready,
+        models: [_upstreamModel('demo')],
+      ), secret: 'mock');
+      if (stage == 'storage') store.afterRead = rotate;
+      await expectLater(stage == 'storage' ? accounts.readWebsiteSession(saved)
+          : accounts.discoverModels(saved, refreshRemote: true),
+          throwsA(isA<LlmAccountConnectorException>()));
+      expect(await accounts.readWebsiteSession(renewed), 'renewed');
+    });
+  }
+
   test('Syntx isolates session tokens and discovers selected models', () async {
     var denied = false;
     final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
@@ -1185,7 +1214,13 @@ void main() {
     };
     await expectLater(dispatch('model'), throwsA(isA<LlmConnectorHttpException>()));
     expect(captured, hasLength(3));
-    final renewed = await accounts.saveAccount(saved, secret: 'ctoken=rotated');
+    late LlmAccount renewed;
+    credentials.afterRead = () async {
+      renewed = await accounts.saveAccount(saved, secret: 'ctoken=rotated');
+    };
+    await expectLater(accounts.readCookieCredential(saved),
+        throwsA(isA<LlmAccountConnectorException>()));
+    expect(await accounts.readCookieCredential(renewed), 'ctoken=rotated');
     expect(credentials.values.keys, [renewed.credentialRef]);
     expect(renewed.credentialRef, isNot(saved.credentialRef));
     await expectLater(dispatch('model'), throwsA(isA<LlmConnectorAuthenticationRequired>()));
