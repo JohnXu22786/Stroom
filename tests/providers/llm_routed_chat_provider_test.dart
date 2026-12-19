@@ -339,6 +339,40 @@ void main() {
     });
   }
   for (final provider in ['claude', 'gemini', 'deepseek', 'moonshot']) {
+    test('$provider can remove one grant after restart without an adapter', () async {
+      final fixture = switch (provider) {
+        'deepseek' => _DeepSeekFixture(),
+        'moonshot' => _KimiFixture(),
+        _ => _LateDenial(provider),
+      };
+      final store = _MemoryCredentialStore();
+      final preferences = _MemoryPreferences();
+      final accounts = LlmAccountConnectorService(
+        preferences: preferences, credentialStore: store,
+        personalAdapters: [fixture],
+      );
+      final redirect = Uri.parse('http://127.0.0.1:31337/auth/callback');
+      Future<LlmAccount?> connect(String id) => accounts.connectPersonal(
+        provider: provider, accountId: id, displayName: provider,
+        redirectUri: redirect,
+        open: (uri) async => redirect.replace(queryParameters: {
+          'code': 'test-code', 'state': uri.queryParameters['state']!,
+        }),
+      );
+      final removed = (await connect('removed'))!;
+      final retained = (await connect('retained'))!;
+      final before = await store.read(retained.credentialRef!);
+      expect(before, isNotNull);
+      final restarted = LlmAccountConnectorService(
+        preferences: preferences, credentialStore: store,
+      );
+      expect((await restarted.getAccount(removed.id))!.status, LlmAccountStatus.needsAttention);
+      await restarted.deleteAccount(removed.id);
+      expect(await restarted.getAccount(removed.id), isNull);
+      expect(await store.read(removed.credentialRef!), isNull);
+      expect(await store.read(retained.credentialRef!), before);
+      expect((await accounts.getAccount(retained.id))!.status, LlmAccountStatus.ready);
+    });
     for (final stage in ['exchange', 'inspection', 'refresh', 'submit', 'cancel']) {
       test('$provider can retry after stalled $stage', () async {
         final fixture = switch (provider) {
