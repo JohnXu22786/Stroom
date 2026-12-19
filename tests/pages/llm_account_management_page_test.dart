@@ -513,7 +513,7 @@ void main() {
     });
   }
 
-    for (final site in ['Syntx', 'TwinMind']) {
+    for (final site in ['Syntx', 'TwinMind', 'Microsoft Copilot Web']) {
     testWidgets('$site stores a session token dark=$dark', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 740));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -534,14 +534,16 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byType(TextField).first, site.toLowerCase());
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(site).first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final id = site == 'Microsoft Copilot Web' ? 'copilot-web' : site.toLowerCase();
+      await tester.tap(find.byKey(ValueKey('llm_connector_choice_$id')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byWidgetPredicate((w) => w is TextField && w.obscureText), 'mock');
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
       final saved = (await service.listAccounts()).single;
-      expect(saved.connectorType, site.toLowerCase());
+      expect(saved.connectorType, id);
       expect(saved.authType, 'session_token');
       expect(store.values[saved.credentialRef], 'mock');
     });

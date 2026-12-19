@@ -9,6 +9,8 @@ import '../providers/copilot_web_turn.dart';
 
 import 'llm_connector_http_client.dart';
 
+typedef CopilotSocketOpener = Future<RealtimeChannelConnection> Function(String);
+
 Future<RealtimeChannelConnection> openCopilotSocket(String token) {
   if (token.isEmpty || token.contains(RegExp(r'\s'))) {
     throw const LlmConnectorAuthenticationRequired();

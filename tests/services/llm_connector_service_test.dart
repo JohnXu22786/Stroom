@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:stroom/ai_gateway/realtime_channel_io.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -456,13 +458,14 @@ void main() {
   });
   }
 
-  for (final site in ['syntx', 'twinmind']) {
+  for (final site in ['syntx', 'twinmind', 'copilot-web']) {
+    final copilot = site == 'copilot-web';
     final twin = site == 'twinmind';
-    final catalogPath = twin ? '/api/v3/chat/models' : '/api/v1/llm/models';
+    final catalogPath = copilot ? '/c/api/start' : twin ? '/api/v3/chat/models' : '/api/v1/llm/models';
   test('$site Chat and Task Flow restrict authorization to API origins', () async {
     final preferences = _MemoryPreferences();
     final accounts = LlmAccountConnectorService(preferences: preferences, credentialStore: _MemoryCredentials());
-    const selected = 'model';
+    final selected = copilot ? 'copilot-chat' : 'model';
     final saved = await accounts.saveAccount(LlmAccount(
       id:site,displayName:site,connectorType:site,authType:'session_token',status:LlmAccountStatus.ready,
       models:[LlmUpstreamModel(id:'model-model',upstreamModelId:selected,displayName:selected,capabilities:const {'chat':true,'streaming':true})],
@@ -472,6 +475,12 @@ void main() {
     var reject = false;
     _FunctionalAdapter transport() => _FunctionalAdapter((r) async {
       calls.add(r);
+      if (copilot) {
+        expect(r.uri.toString(), 'https://copilot.microsoft.com/c/api/start');
+        expect(r.headers['Authorization'], 'Bearer mock');
+        return ResponseBody.fromString('{"conversationId":"owned"}', reject ? 401 : 200,
+            headers: const {'content-type':['application/json']});
+      }
       if (twin) {
         expect(r.headers['Authorization'], 'Bearer mock');
         if (r.method == 'GET') {
@@ -499,6 +508,12 @@ void main() {
       return ResponseBody.fromString(jsonEncode(data),200,headers:const {'content-type':['application/json']});
     });
     final client = LlmConnectorHttpClient(accountService: accounts,
+        copilotSocket: (token) async {
+          expect(token, 'mock');
+          final socket = _ReplySocket();
+          return RealtimeChannelConnection(channel: socket, abort: () async {},
+              handshakeStatusCode: (_) => null);
+        },
         dio: Dio()..httpClientAdapter = transport(), syntxTransport: transport);
     final group =
         LlmModelGroup(id: 'custom', displayName: 'Custom', members: [
@@ -543,23 +558,28 @@ void main() {
       final events = await route.chatStream(const [{'role':'user','content':'hello'}]).toList();
       expect(events.map((e) => e.text).join(), 'reply');
     }
-    expect(calls,hasLength(twin ? 4 : 8));
+    expect(calls,hasLength(copilot ? 2 : twin ? 4 : 8));
     await _pauseDuringRead(accounts, client, saved, selected, calls);
+    if (copilot) {
+      final modes = await accounts.discoverModels(saved, refreshRemote: true);
+      expect(modes.map((m) => m.upstreamModelId), ['copilot-chat','copilot-think','copilot-smart']);
+    } else {
     advertised = 'replacement';
     calls.clear();
     final stale = await client.request(
       account: saved, modelId: selected, stream: true,
-      body: const {'model': selected, 'messages': [{'role': 'user', 'content': 'hello'}]},
+      body: {'model': selected, 'messages': [{'role': 'user', 'content': 'hello'}]},
     );
     await expectLater((stale.body as Stream).drain<void>(),
         throwsA(isA<LlmConnectorHttpException>()));
     expect(calls.single.uri.path, catalogPath);
     expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.ready);
+    }
     reject = true;
     calls.clear();
     final denied = await client.request(
       account: saved, modelId: selected, stream: true,
-      body: const {'model': selected, 'messages': [{'role': 'user', 'content': 'hello'}]},
+      body: {'model': selected, 'messages': [{'role': 'user', 'content': 'hello'}]},
     );
     await expectLater((denied.body as Stream).drain<void>(),
         throwsA(isA<LlmConnectorAuthenticationRequired>()));
@@ -14961,6 +14981,22 @@ Future<void> _pauseDuringRead(LlmAccountConnectorService accounts,
   expect(requests, hasLength(count));
   expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.paused);
   await accounts.saveAccount(saved);
+}
+
+class _ReplySocket extends Fake implements WebSocketChannel {
+  @override
+  Future<void> get ready => Future.value();
+  @override
+  final sink = _ReplySink();
+  @override
+  Stream<String> get stream => Stream.fromIterable([
+    '{"event":"appendText","text":"reply"}', '{"event":"done"}',
+  ]);
+}
+
+class _ReplySink extends Fake implements WebSocketSink {
+  @override
+  void add(dynamic data) => expect(jsonDecode(data)['conversationId'], 'owned');
 }
 
 class _MemoryCredentials implements LlmCredentialStore {
