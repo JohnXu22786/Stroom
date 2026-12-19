@@ -1308,7 +1308,12 @@ class LlmAccountConnectorService {
       PersonalInferenceAdapter adapter,
     })
   >
-  _personalSession(LlmAccount account) async {
+  _personalSession(LlmAccount account, {CancelToken? cancelToken}) async {
+    Future<T> pending<T>(Future<T> work) => cancelToken == null ? work : Future.any<T>([
+      work,
+      cancelToken.whenCancel.then<T>((_) => throw const LlmConnectorRequestCancelled()),
+    ]);
+    if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
     final adapter = _personalAdapters[account.connectorType];
     final ref = account.credentialRef;
     if (account.authType != 'personal' ||
@@ -1318,18 +1323,19 @@ class LlmAccountConnectorService {
       throw const LlmAccountConnectorException();
     }
     try {
-      final data = jsonDecode((await credentialStore.read(ref))!);
+      final data = jsonDecode((await pending(credentialStore.read(ref)))!);
       if (data['account'] != account.id ||
           data['provider'] != account.connectorType) {
         throw const LlmAccountConnectorException();
       }
       final credential = data['credential'] as String;
       final sequence = ++_inspectionSequence;
-      final access = await adapter.inspect(credential).timeout(_personalStepTimeout);
+      final access = await pending(adapter.inspect(credential)).timeout(_personalStepTimeout);
       if (data['subject'] != access.subject ||
-          (await getAccount(account.id))?.credentialRef != ref) {
+          (await pending(getAccount(account.id)))?.credentialRef != ref) {
         throw const LlmAccountConnectorException();
       }
+      if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
       final denied = !access.personalInference ||
           !access.expiresAt.isAfter(DateTime.now());
       if (!denied) access.validate();
@@ -1343,6 +1349,7 @@ class LlmAccountConnectorService {
       if (denied) throw const LlmAccountConnectorException();
       return (access: access, credential: credential, adapter: adapter);
     } catch (_) {
+      if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
       throw const LlmAccountConnectorException();
     }
   }
@@ -1368,7 +1375,7 @@ class LlmAccountConnectorService {
     if (payload.containsKey('model') && payload['model'] != model) {
       throw const InvalidPersonalRequest();
     }
-    final session = await _personalSession(account);
+    final session = await _personalSession(account, cancelToken: cancelToken);
     if (!session.access.models.any((m) => m.upstreamModelId == model)) {
       throw const LlmAccountConnectorException();
     }
@@ -1390,7 +1397,7 @@ class LlmAccountConnectorService {
 
     Future<void> revalidate() async {
       if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
-      final latest = await _personalSession(account);
+      final latest = await _personalSession(account, cancelToken: cancelToken);
       if (!latest.access.models.any((m) => m.upstreamModelId == model)) {
         throw const LlmAccountConnectorException();
       }

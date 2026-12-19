@@ -339,7 +339,7 @@ void main() {
     });
   }
   for (final provider in ['claude', 'gemini', 'deepseek', 'moonshot']) {
-    for (final stage in ['exchange', 'inspection', 'refresh', 'submit']) {
+    for (final stage in ['exchange', 'inspection', 'refresh', 'submit', 'cancel']) {
       test('$provider can retry after stalled $stage', () async {
         final fixture = switch (provider) {
           'deepseek' => _DeepSeekFixture(),
@@ -359,6 +359,30 @@ void main() {
             'code': 'test-code', 'state': uri.queryParameters['state']!,
           }),
         );
+        if (stage == 'cancel') {
+          final saved = (await connect())!;
+          final started = Completer<void>();
+          final release = Completer<void>();
+          fixture.nextInspection = () {
+            started.complete();
+            return release.future;
+          };
+          fixture.expired = true;
+          final token = CancelToken();
+          final result = accounts.submitPersonal(saved, saved.models.first.upstreamModelId,
+              <String, dynamic>{}, stream: true, cancelToken: token,
+              onRequestSent: () async => fail('sent after cancellation'));
+          await started.future;
+          token.cancel();
+          await expectLater(result.timeout(const Duration(seconds: 2)),
+              throwsA(isA<LlmConnectorRequestCancelled>()));
+          release.complete();
+          await Future<void>.delayed(Duration.zero);
+          expect((await accounts.getAccount(provider))!.status, LlmAccountStatus.ready);
+          fixture.expired = false;
+          expect(await accounts.discoverModels(saved, refreshRemote: true), isNotEmpty);
+          return;
+        }
         final existing = stage == 'refresh' || stage == 'submit' ? (await connect())! : null;
         var sent = false;
         Future<Object?> attempt() async {
