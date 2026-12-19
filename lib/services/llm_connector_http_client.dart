@@ -12,6 +12,7 @@ import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
 import 't3_endpoint.dart';
 import 't3_web_chat.dart';
+import 'adapta_chat.dart';
 import 'inner_ai_chat.dart';
 import 'syntx_chat.dart';
 import 'twinmind_chat.dart';
@@ -234,7 +235,7 @@ class LlmConnectorHttpClient {
             storedAccount.endpointConfig['baseUrl'] != account.endpointConfig['baseUrl'])) {
       throw const LlmConnectorAuthenticationRequired();
     }
-    if (const {'syntx', 'twinmind', 'copilot-web', 'chatplayground'}.contains(storedAccount.connectorType)) {
+    if (const {'syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web'}.contains(storedAccount.connectorType)) {
       final saved = storedAccount;
       if (account.credentialRef != saved.credentialRef ||
           account.authType != 'session_token' || saved.authType != account.authType) {
@@ -244,7 +245,7 @@ class LlmConnectorHttpClient {
         throw const LlmConnectorHttpException();
       }
       final prompt = conolPrompt(body);
-      final messages = saved.connectorType == 'chatplayground' ? [
+      final messages = const {'chatplayground', 'adapta-web'}.contains(saved.connectorType) ? [
         for (final m in body['messages'] as List)
           <String,String>{'role': m['role'] as String, 'content': m['content'] as String},
       ] : null;
@@ -269,6 +270,13 @@ class LlmConnectorHttpClient {
         await credential();
         await onRequestSent?.call();
         try {
+          if (saved.connectorType == 'adapta-web') {
+            await for (final event in sendAdapta(client: _dio, token: token,
+                sessionToken: credential, model: modelId, messages: messages!)) {
+              yield event;
+            }
+            return;
+          }
           if (messages != null) {
             final text = await sendChatPlaygroundRoute(client: _dio, token: token,
                 credential: credential, route: modelId, messages: messages);

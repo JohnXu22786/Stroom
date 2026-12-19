@@ -458,16 +458,17 @@ void main() {
   });
   }
 
-  for (final site in ['syntx', 'twinmind', 'copilot-web', 'chatplayground']) {
+  for (final site in ['syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web']) {
+    final adapta = site == 'adapta-web';
     final playground = site == 'chatplayground';
     final copilot = site == 'copilot-web';
     final twin = site == 'twinmind';
-    final catalogPath = playground ? '/api/models' : copilot ? '/c/api/start' : twin ? '/api/v3/chat/models' : '/api/v1/llm/models';
+    final catalogPath = adapta ? '/api/chat/stream/v1' : playground ? '/api/models' : copilot ? '/c/api/start' : twin ? '/api/v3/chat/models' : '/api/v1/llm/models';
   test('$site Chat and Task Flow restrict authorization to API origins', () async {
     final preferences = _MemoryPreferences();
     final dio = Dio();
     final accounts = LlmAccountConnectorService(preferences: preferences, credentialStore: _MemoryCredentials(), dio: dio);
-    final selected = playground ? base64Url.encode(utf8.encode(jsonEncode(['bot','model','azure']))) : copilot ? 'copilot-chat' : 'model';
+    final selected = adapta ? 'adapta-one' : playground ? base64Url.encode(utf8.encode(jsonEncode(['bot','model','azure']))) : copilot ? 'copilot-chat' : 'model';
     final saved = await accounts.saveAccount(LlmAccount(
       id:site,displayName:site,connectorType:site,authType:'session_token',status:LlmAccountStatus.ready,
       models:[LlmUpstreamModel(id:'model-model',upstreamModelId:selected,displayName:selected,capabilities:const {'chat':true,'streaming':true})],
@@ -477,6 +478,11 @@ void main() {
     var reject = false;
     _FunctionalAdapter transport() => _FunctionalAdapter((r) async {
       calls.add(r);
+      if (adapta) {
+        expect(r.uri.toString(), 'https://agent.adapta.one/api/chat/stream/v1');
+        expect(r.headers['Authorization'], 'Bearer mock');
+        return ResponseBody.fromString('data: {"type":"text-delta","delta":"reply"}\n\ndata: {"type":"done"}\n\n',reject ? 401 : 200,headers:const {'content-type':['text/event-stream']});
+      }
       if (playground) {
         expect(r.uri.origin, 'https://app.chatplayground.ai');
         expect(r.headers['Authorization'], 'Bearer mock');
@@ -519,10 +525,10 @@ void main() {
       return ResponseBody.fromString(jsonEncode(data),200,headers:const {'content-type':['application/json']});
     });
     dio.httpClientAdapter = transport();
-    if (playground) {
+    if (adapta || playground) {
       final catalog = await accounts.discoverModels(saved, refreshRemote: true);
       expect(catalog.single.upstreamModelId, selected);
-      expect(catalog.single.displayName, 'model · bot (azure)');
+      expect(catalog.single.displayName, adapta ? 'Adapta One' : 'model · bot (azure)');
       expect(await accounts.readCredential(saved.id), isNull);
       for (final patch in [{'connectorType': 'copilot-web'}, {'id': 'other'}]) {
         final forged = LlmAccount.fromMap({...saved.toMap(), ...patch});
@@ -530,7 +536,7 @@ void main() {
             throwsA(isA<LlmAccountConnectorException>()));
       }
       expect(catalog.single.id, 'model-model');
-      expect(calls.single.uri.path, catalogPath);
+      if (adapta) { expect(calls,isEmpty); } else { expect(calls.single.uri.path, catalogPath); }
       calls.clear();
     }
     final client = LlmConnectorHttpClient(accountService: accounts,
@@ -584,12 +590,12 @@ void main() {
       final events = await route.chatStream(const [{'role':'user','content':'hello'}]).toList();
       expect(events.map((e) => e.text).join(), 'reply');
     }
-    expect(calls,hasLength(copilot ? 2 : twin || playground ? 4 : 8));
+    expect(calls,hasLength(adapta || copilot ? 2 : twin || playground ? 4 : 8));
     await _pauseDuringRead(accounts, client, saved, selected, calls);
     if (copilot) {
       final modes = await accounts.discoverModels(saved, refreshRemote: true);
       expect(modes.map((m) => m.upstreamModelId), ['copilot-chat','copilot-think','copilot-smart']);
-    } else {
+    } else if (!adapta) {
     advertised = 'replacement';
     calls.clear();
     final stale = await client.request(

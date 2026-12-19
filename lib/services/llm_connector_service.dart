@@ -601,6 +601,12 @@ abstract final class LlmConnectorRegistry {
       quotaAvailability: LlmQuotaAvailability.requestUsageOnly,
     ),
     if (!kIsWeb) LlmConnectorDefinition(
+      id: 'adapta-web',
+      displayName: 'Adapta',
+      protocol: LlmNativeProtocol.openAIChatCompletions,
+      authTypes: {'session_token'},
+    ),
+    if (!kIsWeb) LlmConnectorDefinition(
       id: 'chatplayground',
       displayName: 'ChatPlayground',
       protocol: LlmNativeProtocol.openAIChatCompletions,
@@ -969,7 +975,7 @@ abstract final class LlmConnectorRegistry {
         'devin-cli-agentic' => 'devin.acp',
         'auggie' => 'auggie.cli',
         'cursor' => 'cursor.agent_connect_rpc',
-        'trae' || 'syntx' || 'twinmind' || 'copilot-web' || 'chatplayground' => 'openai',
+        'trae' || 'syntx' || 'twinmind' || 'copilot-web' || 'chatplayground' || 'adapta-web' => 'openai',
         'bedrock' => 'openai',
         'openai-compatibility' ||
         'openai-api' ||
@@ -1030,15 +1036,21 @@ abstract final class LlmConnectorRegistry {
 const _syntxPrefix = 'stroom.llm.syntx.';
 const _twinMindPrefix = 'stroom.llm.twinmind.';
 const _personalStepTimeout = Duration(seconds: 30);
+const _adaptaPrefix = 'stroom.llm.adapta.';
 const _playgroundPrefix = 'stroom.llm.chatplayground.';
 const _copilotWebPrefix = 'stroom.llm.copilot-web.';
-const _websiteSessions = {'syntx', 'twinmind', 'copilot-web', 'chatplayground'};
+const _websiteSessions = {'syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web'};
 bool _websiteSessionReference(String ref) =>
-    ref.startsWith(_syntxPrefix) || ref.startsWith(_twinMindPrefix) || ref.startsWith(_copilotWebPrefix) || ref.startsWith(_playgroundPrefix);
+    ref.startsWith(_syntxPrefix) || ref.startsWith(_twinMindPrefix) || ref.startsWith(_copilotWebPrefix) || ref.startsWith(_playgroundPrefix) || ref.startsWith(_adaptaPrefix);
 String _websiteSessionBinding(LlmAccount account) {
   if (!_websiteSessions.contains(account.connectorType) || account.authType != 'session_token' ||
       account.endpointConfig.isNotEmpty) {
     throw const LlmAccountConnectorException();
+  }
+  if (account.connectorType == 'adapta-web') {
+    if (kIsWeb) throw const LlmAccountConnectorException();
+    final scope = jsonEncode([account.id, 'https://agent.adapta.one']);
+    return '$_adaptaPrefix${crypto.sha256.convert(utf8.encode(scope))}.';
   }
   if (account.connectorType == 'chatplayground') {
     if (kIsWeb) throw const LlmAccountConnectorException();
@@ -2355,7 +2367,9 @@ class LlmAccountConnectorService {
       if (!refreshRemote && account.models.isNotEmpty) return account.models;
       try {
         Future<String> credential() => readWebsiteSession(account);
-        final models = account.connectorType == 'chatplayground'
+        final models = account.connectorType == 'adapta-web'
+            ? const {'adapta-one': 'Adapta One'}
+            : account.connectorType == 'chatplayground'
             ? (await listChatPlaygroundModels(client: _dio, token: CancelToken(), credential: credential))
                 .map((id, bot) => MapEntry(chatPlaygroundRoute(id, bot), '${bot.model} · $id (${bot.endpoint.name})'))
             : account.connectorType == 'copilot-web'

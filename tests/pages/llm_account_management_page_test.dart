@@ -524,7 +524,7 @@ void main() {
     });
   }
 
-    for (final site in ['Syntx', 'TwinMind', 'Microsoft Copilot Web', 'ChatPlayground']) {
+    for (final site in ['Syntx', 'TwinMind', 'Microsoft Copilot Web', 'ChatPlayground', 'Adapta']) {
     testWidgets('$site stores a session token dark=$dark', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 740));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -547,7 +547,7 @@ void main() {
       await tester.enterText(find.byType(TextField).first, site.toLowerCase());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      final id = site == 'Microsoft Copilot Web' ? 'copilot-web' : site.toLowerCase();
+      final id = site == 'Adapta' ? 'adapta-web' : site == 'Microsoft Copilot Web' ? 'copilot-web' : site.toLowerCase();
       await tester.tap(find.byKey(ValueKey('llm_connector_choice_$id')));
       await tester.pumpAndSettle();
       await tester.enterText(find.byWidgetPredicate((w) => w is TextField && w.obscureText), 'mock');
