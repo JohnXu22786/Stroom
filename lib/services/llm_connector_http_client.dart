@@ -13,6 +13,10 @@ import 'notrack_chat.dart';
 import 't3_endpoint.dart';
 import 't3_web_chat.dart';
 import 'adapta_chat.dart';
+import 'uc_persona_socket.dart';
+import 'uc_session.dart';
+import '../ai_gateway/realtime_channel_unsupported.dart'
+    if (dart.library.io) '../ai_gateway/realtime_channel_io.dart';
 import 'inner_ai_chat.dart';
 import 'syntx_chat.dart';
 import 'twinmind_chat.dart';
@@ -71,6 +75,7 @@ class LlmConnectorResponse {
 class LlmConnectorHttpClient {
   final LlmAccountConnectorService accountService;
   final Dio _dio;
+  final Future<RealtimeChannelConnection> Function(Uri,Map<String,String>,Duration,{bool followRedirects}) ucSocket;
   final CopilotSocketOpener copilotSocket;
   final HttpClientAdapter Function()? syntxTransport;
   final LlmNativeRequestBuilder _requestBuilder;
@@ -80,6 +85,7 @@ class LlmConnectorHttpClient {
   LlmConnectorHttpClient({
     required this.accountService,
     this.syntxTransport,
+    this.ucSocket = connectRealtimeChannel,
     this.copilotSocket = openCopilotSocket,
     Dio? dio,
     LlmNativeRequestBuilder? requestBuilder,
@@ -235,7 +241,7 @@ class LlmConnectorHttpClient {
             storedAccount.endpointConfig['baseUrl'] != account.endpointConfig['baseUrl'])) {
       throw const LlmConnectorAuthenticationRequired();
     }
-    if (const {'syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web'}.contains(storedAccount.connectorType)) {
+    if (const {'syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web', 'uc'}.contains(storedAccount.connectorType)) {
       final saved = storedAccount;
       if (account.credentialRef != saved.credentialRef ||
           account.authType != 'session_token' || saved.authType != account.authType) {
@@ -245,7 +251,7 @@ class LlmConnectorHttpClient {
         throw const LlmConnectorHttpException();
       }
       final prompt = conolPrompt(body);
-      final messages = const {'chatplayground', 'adapta-web'}.contains(saved.connectorType) ? [
+      final messages = const {'chatplayground', 'adapta-web', 'uc'}.contains(saved.connectorType) ? [
         for (final m in body['messages'] as List)
           <String,String>{'role': m['role'] as String, 'content': m['content'] as String},
       ] : null;
@@ -267,9 +273,17 @@ class LlmConnectorHttpClient {
       }
       Stream<AIStreamEvent> events() async* {
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();
-        await credential();
+        final session = await credential();
         await onRequestSent?.call();
         try {
+          if (saved.connectorType == 'uc') {
+            await for (final event in sendUcPersona(uid: ucSessionUid(session),
+                model: modelId, grantedModels: saved.models.map((m)=>m.upstreamModelId).toSet(),
+                messages: messages!, credential: credential, cancelToken: token, connect: ucSocket)) {
+              yield event;
+            }
+            return;
+          }
           if (saved.connectorType == 'adapta-web') {
             await for (final event in sendAdapta(client: _dio, token: token,
                 sessionToken: credential, model: modelId, messages: messages!)) {
