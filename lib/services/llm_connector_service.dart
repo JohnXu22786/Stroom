@@ -357,6 +357,9 @@ class LlmConnectorDefinition {
 /// The aliases intentionally include the three Kimi identifiers registered by
 /// the source. There is no Gemini CLI authenticator in that snapshot.
 abstract final class LlmConnectorRegistry {
+  static bool isTextOnlyWebsiteSession(String connectorType) =>
+      _websiteSessions.contains(connectorType);
+
   static bool acceptsCookieEndpoint(String endpoint) {
     try {
       _CookieAuth._https(endpoint);
