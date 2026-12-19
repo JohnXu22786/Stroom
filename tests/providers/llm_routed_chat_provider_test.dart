@@ -1305,6 +1305,30 @@ void main() {
       await expectLater(accounts.discoverModels(account),
           throwsA(isA<LlmAccountConnectorException>()));
       expect((await accounts.getAccount(id))!.status, LlmAccountStatus.needsAttention);
+      for (final latestMatches in [true, false]) {
+        final started = Completer<void>();
+        final release = Completer<void>();
+        fixture.nextInspection = () {
+          started.complete();
+          return release.future;
+        };
+        final stale = accounts.discoverModels(account);
+        await started.future;
+        fixture.subject = latestMatches ? 'member' : 'other';
+        try {
+          if (latestMatches) {
+            await accounts.discoverModels(account);
+          } else {
+            await expectLater(accounts.discoverModels(account),
+                throwsA(isA<LlmAccountConnectorException>()));
+          }
+        } finally {
+          release.complete();
+        }
+        await expectLater(stale, throwsA(isA<LlmAccountConnectorException>()));
+        expect((await accounts.getAccount(id))!.status,
+            latestMatches ? LlmAccountStatus.ready : LlmAccountStatus.needsAttention);
+      }
       fixture.subject = 'member';
       await accounts.discoverModels(account);
       expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
