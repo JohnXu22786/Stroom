@@ -9,6 +9,33 @@ import 'package:stroom/services/llm_connector_cancellation.dart';
 void main() {
   const space = '00000000-0000-4000-8000-000000000001';
   const user = '00000000-0000-4000-8000-000000000002';
+  for (final invalid in [
+    'space_id=$user; notion_user_id=$user',
+    'space_id=$space; notion_user_id=$space',
+    'space_id=$space; space_id=$space',
+    'space_id=$space',
+  ]) {
+    test('reject mismatched identity $invalid', () async {
+      final client = Dio();
+      client.interceptors.add(
+        InterceptorsWrapper(onRequest: (r, h) => fail('unexpected request')),
+      );
+      await expectLater(
+        sendFreshNotionThread(
+          client: client,
+          cookie: 'token_v2=mock; $invalid',
+          spaceId: space,
+          userId: user,
+          model: 'mock',
+          grantedModels: {'mock'},
+          text: 'hello',
+          token: CancelToken(),
+        ),
+        throwsA(isA<LlmConnectorAuthenticationRequired>()),
+      );
+      client.close();
+    });
+  }
   for (final scenario in [
     'ok',
     '401',
@@ -65,7 +92,7 @@ void main() {
         client: dio,
         cookie: scenario == 'invalid'
             ? 'token_v2=mock; extra=x'
-            : 'token_v2=mock',
+            : 'token_v2=mock; space_id=$space; notion_user_id=$user',
         spaceId: space,
         userId: user,
         model: 'mock',
