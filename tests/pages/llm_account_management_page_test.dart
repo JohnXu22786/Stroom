@@ -358,7 +358,8 @@ void main() {
         (tester) => checkGatewayForm(tester, preset, platform));
   }
 
-  testWidgets('Conol refresh removes revoked models and restores text capabilities', (tester) async {
+  for (final site in ['Conol', 'Notion']) {
+  testWidgets('$site refresh removes revoked models and restores text capabilities', (tester) async {
     final service = _DelayedModelDiscoveryService();
     await service.saveAccount(
       LlmAccount(
@@ -366,8 +367,8 @@ void main() {
         connectorType: 'openai-compatibility',
         authType: 'cookie',
         displayName: 'Gateway account',
-        endpointConfig: const {
-          'baseUrl': 'https://conol.ai/api',
+        endpointConfig: {
+          'baseUrl': site == 'Notion' ? 'https://app.notion.com/api/v3' : 'https://conol.ai/api',
         },
         models: const [
           LlmUpstreamModel(id: 'revoked', upstreamModelId: 'claude-old', displayName: 'Old'),
@@ -375,7 +376,7 @@ void main() {
               capabilities: {'chat': false, 'streaming': false}),
         ],
       ),
-      secret: 'sid=mock',
+      secret: site == 'Notion' ? 'token_v2=mock; space_id=00000000-0000-4000-8000-000000000001; notion_user_id=00000000-0000-4000-8000-000000000002' : 'sid=mock',
     );
     service.discoveredModels.complete(const [
       LlmUpstreamModel(id: 'new', upstreamModelId: 'claude-sonnet', displayName: 'Sonnet',
@@ -395,6 +396,7 @@ void main() {
     expect(model.displayName, 'Custom');    expect(model.capabilities['chat'], isTrue);
     expect(model.capabilities['streaming'], isTrue);
   });
+  }
 
   testWidgets('OmniRoute refresh drops revoked models and updates owner', (tester) async {
     final service = _DelayedModelDiscoveryService();
