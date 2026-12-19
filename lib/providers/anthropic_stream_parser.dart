@@ -129,7 +129,8 @@ AIStreamEvent? buildToolCallEvent(AnthropicStreamAccumulator acc, {
   final toolCalls = acc._toolCalls.entries.map((e) {
     final inputJson = (acc._toolInputBuffers[e.key]?.toString() ?? '').trim();
     Object? input;
-    if (inputJson.isNotEmpty) {
+    if (inputJson.isNotEmpty ||
+        (requireObjectInput && acc._toolInputBuffers.containsKey(e.key))) {
       try {
         input = jsonDecode(inputJson);
       } catch (_) {

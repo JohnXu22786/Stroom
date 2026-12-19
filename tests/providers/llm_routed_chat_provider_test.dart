@@ -277,7 +277,7 @@ class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
         data.replaceFirst('"input":{"q":"demo"}', '"input":[]')
       else if (invalidInput != null)
         data.replaceFirst('data: {"type":"content_block_stop"',
-          'data: ${jsonEncode({'type':'content_block_delta','index':1,'delta':{'type':'input_json_delta','partial_json':invalidInput}})}\n\ndata: {"type":"content_block_stop"')
+          'data: ${jsonEncode({'type':'content_block_delta','index':1,'delta':{'type':'input_json_delta','partial_json':invalidInput == 'non-string' ? 42 : invalidInput}})}\n\ndata: {"type":"content_block_stop"')
       else if (truncated)
         data.replaceFirst('data: {"type":"message_stop"}', '').replaceFirst(',"finishReason":"STOP"', '')
       else data,
@@ -972,7 +972,7 @@ void main() {
         fixture.replay = false;
         {
           final invalidInputs = id == 'claude'
-              ? ['{', '[]', 'null', 'initial']
+              ? ['{', '[]', 'null', 'initial', '  ', 'non-string']
               : ['null', '[]', '"{}"'];
           for (final input in invalidInputs) {
             fixture.invalidInput = input;
@@ -981,13 +981,14 @@ void main() {
             ]).toList(), throwsA(isA<AiGatewayExecutionException>()));
             expectedRequests++;
           }
-          if (id == 'gemini') {
-            fixture.invalidInput = 'omitted';
+          if (id == 'gemini' || id == 'claude') {
+            fixture.invalidInput = id == 'gemini' ? 'omitted' : '  {}  ';
             final events = await providers.first.chatStream(messages, tools: const [
               {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
             ]).toList();
             final call = events.expand((event) => event.toolCalls ?? const <Map<String,dynamic>>[]).single;
-            expect(jsonDecode(call['function']['arguments']), isEmpty);
+            final args = id == 'claude' ? call['input'] : jsonDecode(call['function']['arguments']);
+            expect(args, <String, dynamic>{});
             expectedRequests++;
           }
           fixture.invalidInput = null;
