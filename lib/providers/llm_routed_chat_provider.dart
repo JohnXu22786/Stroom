@@ -10,6 +10,7 @@ import '../models/chat_message.dart';
 import '../models/ai_stream_event.dart';
 import '../ai_gateway/ai_gateway.dart';
 import '../services/attachment_storage.dart';
+import '../services/llm_output_modalities.dart';
 import '../services/conol_chat.dart';
 import '../services/deepseek_chat_request.dart' show DeepSeekRateLimited;
 import '../services/personal_sse.dart' show PersonalRateLimited;
@@ -1149,7 +1150,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
     Map<String, dynamic>? extraParams,
   }) {
     final required = <String>{};
-    final outputModalities = _requestedOutputModalities(extraParams);
+    final outputModalities = requestedOutputModalities(extraParams);
     if (_effectiveTools(tools, extraParams).isNotEmpty) required.add('tools');
     if (_containsContentType(messages, const {
           'image',
@@ -1178,34 +1179,6 @@ class LlmRoutedChatProvider extends BaseChatProvider {
       required.add('audio');
     }
     return required;
-  }
-
-  static Set<String> _requestedOutputModalities(
-    Map<String, dynamic>? extraParams,
-  ) {
-    final modalities = <String>{};
-    void addFrom(Map? options) {
-      if (options == null) return;
-      for (final key in const {
-        'modalities',
-        'output_modalities',
-        'outputModalities',
-        'response_modalities',
-        'responseModalities',
-      }) {
-        final value = options[key];
-        final values = value is Iterable ? value : [value];
-        for (final item in values) {
-          if (item is String) modalities.add(item.toLowerCase());
-        }
-      }
-      if (options['audio'] is Map) modalities.add('audio');
-    }
-
-    addFrom(extraParams);
-    final generationConfig = extraParams?['generationConfig'];
-    if (generationConfig is Map) addFrom(generationConfig);
-    return modalities;
   }
 
   static List<Map<String, dynamic>> _effectiveTools(

@@ -1365,6 +1365,18 @@ void main() {
           expect(fixture.audioRevoked, isTrue);
           expect(fixture.requests, before);
           fixture.audioRevoked = false;
+          for (final output in ['IMAGE', 'AUDIO']) {
+            await expectLater(accounts.submitPersonal(account, modelId, {
+              'contents': [{'parts': [{'text': 'hello'}]}],
+              'generationConfig': {'responseModalities': ['TEXT', output]},
+            }, stream: true, cancelToken: null, onRequestSent: () async {
+              fixture.audioRevoked = output == 'AUDIO';
+              fixture.visionRevoked = output == 'IMAGE';
+            }), throwsA(isA<LlmAccountConnectorException>()));
+            expect(fixture.audioRevoked || fixture.visionRevoked, isTrue);
+            expect(fixture.requests, before);
+            fixture.audioRevoked = fixture.visionRevoked = false;
+          }
         }
         for (final key in ['tools', 'functions']) {
           await expectLater(accounts.submitPersonal(account, modelId, {
