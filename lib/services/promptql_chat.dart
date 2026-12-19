@@ -197,6 +197,7 @@ class PromptQlChat {
     }) {
       var cursor = BigInt.zero;
       String? read(List rows) {
+        String? answer;
         for (final row in rows) {
           if (row is! Map) throw StateError('Invalid PromptQL event');
           final id = BigInt.tryParse(row['thread_event_id'].toString());
@@ -206,10 +207,12 @@ class PromptQlChat {
           cursor = id;
           if (row['event_data'] case {'AgentMessage': final agent}) {
             final result = _answer(agent);
-            if (result != null) return result;
+            if (result == null) continue;
+            if (answer != null) throw StateError('Ambiguous PromptQL response');
+            answer = result;
           }
         }
-        return null;
+        return answer;
       }
 
       var result = read(initial);

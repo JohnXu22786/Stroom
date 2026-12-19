@@ -200,6 +200,43 @@ void main() {
     );
   }
 
+  test('allow an ordered progress event after the answer', () async {
+    final api = client([
+      catalog,
+      catalog,
+      start,
+      {
+        'thread_events': [
+          answer['thread_events']!.single,
+          {
+            ...events['thread_events']!.single,
+            'thread_event_id': '9007199254740996',
+          },
+        ],
+      },
+    ]);
+    expect(await api.complete((await api.models()).single, 'hello'), 'yes');
+    expect(calls, hasLength(4));
+  });
+  for (final suffix in ['4', '5', '6']) {
+    test('reject invalid event after final answer ending in $suffix', () async {
+      final first = answer['thread_events']!.single;
+      final api = client([
+        catalog,
+        catalog,
+        start,
+        {
+          'thread_events': [
+            first,
+            {...first, 'thread_event_id': '900719925474099$suffix'},
+          ],
+        },
+      ]);
+      final choice = (await api.models()).single;
+      await expectLater(api.complete(choice, 'hello'), throwsStateError);
+      expect(calls, hasLength(4));
+    });
+  }
   test('catalog selection and final answer preserve bigint cursors', () async {
     final api = client([catalog, catalog, start, events, answer]);
     final choice = (await api.models()).single;
