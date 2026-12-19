@@ -62,7 +62,11 @@ Future<String> prepareHyperAgentThread({
           response.statusCode != (method == 'POST' ? 201 : 204)) {
         throw const FormatException();
       }
-      return response.data;
+      final payload = response.data;
+      if (payload is Map && payload['error'] != null) {
+        throw const FormatException();
+      }
+      return payload;
     }
 
     final created = await request('POST', base, {});
@@ -81,9 +85,6 @@ Future<String> prepareHyperAgentThread({
         if (result.containsKey(field.key) && result[field.key] != field.value) {
           throw const FormatException();
         }
-      }
-      if (result['error'] != null) {
-        throw const FormatException();
       }
     } else if (result != null && result != '') {
       throw const FormatException();
