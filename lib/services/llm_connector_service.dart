@@ -34,6 +34,7 @@ import 'trae_solo_connector.dart';
 import 'zed_hosted_connector.dart';
 import 'conol_chat.dart';
 import 'huggingchat_client.dart';
+import 'kimi_web_chat.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
 import 'dola_web_chat.dart';
@@ -606,6 +607,12 @@ abstract final class LlmConnectorRegistry {
       quotaAvailability: LlmQuotaAvailability.requestUsageOnly,
     ),
     if (!kIsWeb) LlmConnectorDefinition(
+      id: 'kimi-web',
+      displayName: 'Kimi Web',
+      protocol: LlmNativeProtocol.openAIChatCompletions,
+      authTypes: {'session_token'},
+    ),
+    if (!kIsWeb) LlmConnectorDefinition(
       id: 'venice-web',
       displayName: 'Venice Web',
       protocol: LlmNativeProtocol.openAIChatCompletions,
@@ -992,7 +999,7 @@ abstract final class LlmConnectorRegistry {
         'devin-cli-agentic' => 'devin.acp',
         'auggie' => 'auggie.cli',
         'cursor' => 'cursor.agent_connect_rpc',
-        'trae' || 'syntx' || 'twinmind' || 'copilot-web' || 'chatplayground' || 'adapta-web' || 'venice-web' || 'uc' => 'openai',
+        'trae' || 'syntx' || 'twinmind' || 'copilot-web' || 'chatplayground' || 'adapta-web' || 'venice-web' || 'kimi-web' || 'uc' => 'openai',
         'bedrock' => 'openai',
         'openai-compatibility' ||
         'openai-api' ||
@@ -1053,18 +1060,24 @@ abstract final class LlmConnectorRegistry {
 const _syntxPrefix = 'stroom.llm.syntx.';
 const _twinMindPrefix = 'stroom.llm.twinmind.';
 const _personalStepTimeout = Duration(seconds: 30);
+const _kimiWebPrefix = 'stroom.llm.kimi-web.';
 const _venicePrefix = 'stroom.llm.venice-web.';
 const _ucPrefix = 'stroom.llm.uc.';
 const _adaptaPrefix = 'stroom.llm.adapta.';
 const _playgroundPrefix = 'stroom.llm.chatplayground.';
 const _copilotWebPrefix = 'stroom.llm.copilot-web.';
-const _websiteSessions = {'syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web', 'venice-web', 'uc'};
+const _websiteSessions = {'syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web', 'venice-web', 'kimi-web', 'uc'};
 bool _websiteSessionReference(String ref) =>
-    ref.startsWith(_syntxPrefix) || ref.startsWith(_twinMindPrefix) || ref.startsWith(_copilotWebPrefix) || ref.startsWith(_playgroundPrefix) || ref.startsWith(_adaptaPrefix) || ref.startsWith(_venicePrefix) || ref.startsWith(_ucPrefix);
+    ref.startsWith(_syntxPrefix) || ref.startsWith(_twinMindPrefix) || ref.startsWith(_copilotWebPrefix) || ref.startsWith(_playgroundPrefix) || ref.startsWith(_adaptaPrefix) || ref.startsWith(_kimiWebPrefix) || ref.startsWith(_venicePrefix) || ref.startsWith(_ucPrefix);
 String _websiteSessionBinding(LlmAccount account) {
   if (!_websiteSessions.contains(account.connectorType) || account.authType != 'session_token' ||
       account.endpointConfig.isNotEmpty) {
     throw const LlmAccountConnectorException();
+  }
+  if (account.connectorType == 'kimi-web') {
+    if (kIsWeb) throw const LlmAccountConnectorException();
+    final scope = jsonEncode([account.id, 'https://www.kimi.ai']);
+    return '$_kimiWebPrefix${crypto.sha256.convert(utf8.encode(scope))}.';
   }
   if (account.connectorType == 'venice-web') {
     if (kIsWeb) throw const LlmAccountConnectorException();
@@ -2431,7 +2444,7 @@ class LlmAccountConnectorService {
     }
     if (_websiteSessions.contains(account.connectorType)) {
       _websiteSessionBinding(account);
-      if (account.connectorType == 'uc' || account.connectorType == 'venice-web') return account.models;
+      if (const {'uc', 'venice-web', 'kimi-web'}.contains(account.connectorType)) return account.models;
       if (!refreshRemote && account.models.isNotEmpty) return account.models;
       try {
         Future<String> credential() => readWebsiteSession(account);
@@ -7129,6 +7142,10 @@ class LlmAccountConnectorService {
       authType == 'aws_credentials';
 
   static void _validateAccount(LlmAccount account) {
+    if (account.connectorType == 'kimi-web' && (account.models.isEmpty ||
+        account.models.any((m) => !kimiWebModelIds.contains(m.upstreamModelId)))) {
+      throw const LlmAccountConnectorException();
+    }
     if (_websiteSessions.contains(account.connectorType)) _websiteSessionBinding(account);
     if (account.authType == 'cookie') _CookieAuth.origin(account);
     final connector = LlmConnectorRegistry.find(account.connectorType);
