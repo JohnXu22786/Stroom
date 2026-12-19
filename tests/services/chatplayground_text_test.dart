@@ -1,9 +1,40 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/services/chatplayground_text.dart';
 
 void main() {
+  test('preserves fragmented whitespace between text chunks', () async {
+    final chunks = [
+      'first',
+      ...List.filled(4096, ' '),
+      '\n',
+      'next',
+      'CHAT_ID:id',
+      '  ',
+    ];
+    expect(
+      await chatPlaygroundText(
+        Stream.fromIterable(chunks.map(utf8.encode)),
+        chatId: 'id',
+      ),
+      'first' + ' ' * 4096 + '\nnext',
+    );
+  });
+  test('emit before EOF and cancel the source', () async {
+    final source = StreamController<List<int>>();
+    source.add(utf8.encode('CHAT_ID:bot\nfirst 中'));
+    expect(
+      await chatPlaygroundChunks(
+        source.stream,
+        chatId: 'bot',
+      ).first.timeout(const Duration(seconds: 2)),
+      'first 中',
+    );
+    expect(source.hasListener, isFalse);
+    await source.close();
+  });
   test('snapshot history and isolate submissions', () {
     final last = {'role': 'user', 'content': '文' * 15000};
     Map request() => chatPlaygroundRequest(

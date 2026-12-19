@@ -47,34 +47,65 @@ Map<String, Object?> chatPlaygroundRequest({
 Future<String> chatPlaygroundText(
   Stream<List<int>> bytes, {
   required String chatId,
-}) async {
+}) => chatPlaygroundChunks(bytes, chatId: chatId).join();
+
+Stream<String> chatPlaygroundChunks(
+  Stream<List<int>> bytes, {
+  required String chatId,
+}) async* {
   if (!RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(chatId)) {
     throw const FormatException();
   }
-  var remaining = 16 * 1024 * 1024;
-  final text = await utf8.decoder
-      .bind(
-        bytes.map((chunk) {
-          remaining -= chunk.length;
-          if (remaining < 0) {
-            throw const FormatException();
-          }
-          return chunk;
-        }),
-      )
-      .join();
   final marker = 'CHAT_ID:$chatId';
-  var result = text.trim();
-  if (result.startsWith(marker) &&
-      (result.length == marker.length ||
-          !RegExp(r'[a-zA-Z0-9_-]').hasMatch(result[marker.length]))) {
-    result = result.substring(marker.length).trimLeft();
+  var remaining = 16 * 1024 * 1024;
+  var pending = '';
+  final spaces = StringBuffer();
+  var prefix = true;
+  var emitted = false;
+  final bounded = bytes.map((chunk) {
+    remaining -= chunk.length;
+    if (remaining < 0) throw const FormatException();
+    return chunk;
+  });
+  await for (final chunk in utf8.decoder.bind(bounded)) {
+    if (chunk.trim().isEmpty) {
+      if (emitted || pending.isNotEmpty) spaces.write(chunk);
+      continue;
+    }
+    pending += spaces.isEmpty ? chunk : '$spaces$chunk';
+    spaces.clear();
+    if (!emitted) pending = pending.trimLeft();
+    if (prefix) {
+      if (marker.startsWith(pending)) continue;
+      if (pending.startsWith(marker) &&
+          !RegExp(r'[a-zA-Z0-9_-]').hasMatch(pending[marker.length])) {
+        pending = pending.substring(marker.length).trimLeft();
+      }
+      prefix = false;
+    }
+    // Hold trailing whitespace and any possible split closing marker.
+    final text = pending.trimRight();
+    var keep = 0;
+    for (var n = marker.length; n > 0; n--) {
+      if (text.endsWith(marker.substring(0, n))) {
+        keep = n;
+        break;
+      }
+    }
+    final ready = text.substring(0, text.length - keep).trimRight();
+    if (ready.isNotEmpty) {
+      emitted = true;
+      pending = pending.substring(ready.length);
+      yield ready;
+    }
   }
-  if (result.endsWith(marker)) {
-    result = result.substring(0, result.length - marker.length).trimRight();
+  var tail = pending.trimRight();
+  if (tail.endsWith(marker)) {
+    tail = tail.substring(0, tail.length - marker.length).trimRight();
   }
-  if (result.isEmpty) {
+  if (tail.isNotEmpty) {
+    yield tail;
+  } else if (!emitted) {
     throw const FormatException();
   }
-  return result;
 }
