@@ -36,6 +36,7 @@ import 'conol_chat.dart';
 import 'huggingchat_client.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
+import 't3_endpoint.dart';
 import 'inner_ai_chat.dart';
 import 'syntx_chat.dart';
 import 'twinmind_catalog.dart';
@@ -2403,7 +2404,7 @@ class LlmAccountConnectorService {
         }
       }
       // The developer catalog cannot establish Studio model access.
-      if (base == zenMuxStudioBase || base == yuanbaoBase || base == notrackBase) {
+      if (base == zenMuxStudioBase || base == yuanbaoBase || base == notrackBase || base == t3Base) {
         return account.models;
       }
     } else if (account.credentialRef?.startsWith(_CookieAuth.prefix) == true) {
