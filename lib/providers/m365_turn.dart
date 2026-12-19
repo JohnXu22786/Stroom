@@ -2,7 +2,35 @@ import 'dart:convert';
 
 import '../models/ai_stream_event.dart';
 
-/// Text WebSocket payloads after the SignalR handshake, one invocation per socket.
+/// Runs on a dedicated, already connected socket. Its owner handles cancellation
+/// and closes the socket. The invocation callback must check current authority.
+Stream<AIStreamEvent> startM365Turn({
+  required Stream<String> incoming,
+  required void Function(String) send,
+  required void Function() invoke,
+  Duration timeout = const Duration(seconds: 15),
+}) {
+  Stream<Map<String, dynamic>> records() async* {
+    var ready = false;
+    send('{"protocol":"json","version":1}\x1e');
+    await for (final record in m365Frames(incoming.timeout(timeout))) {
+      if (!ready) {
+        if (record.isNotEmpty) throw StateError('M365 handshake failed');
+        ready = true;
+        send('{"type":6}\x1e');
+        invoke();
+      } else {
+        if (record.isEmpty) throw StateError('Repeated M365 handshake');
+        yield record;
+      }
+    }
+    if (!ready) throw StateError('Missing M365 handshake');
+  }
+
+  return decodeM365Turn(records());
+}
+
+/// Text WebSocket payloads, one invocation per socket.
 Stream<Map<String, dynamic>> m365Frames(Stream<String> chunks) async* {
   final buffer = StringBuffer();
   await for (final chunk in chunks) {
