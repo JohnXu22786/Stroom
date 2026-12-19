@@ -156,9 +156,10 @@ abstract final class DeepSeekChatRequest {
       );
     }
     final root = response.data;
-    if (root is Map && (root['code'] ?? 0) == 0) {
-      final data = root['data'] ?? root;
-      if (data is Map && (data['biz_code'] ?? 0) == 0) {
+    if (root is Map && (!root.containsKey('code') || root['code'] == 0)) {
+      final data = root.containsKey('data') ? root['data'] : root;
+      if (data is Map &&
+          (!data.containsKey('biz_code') || data['biz_code'] == 0)) {
         if (data['biz_data'] case {'chat_session': {'id': final String id}}
             when id.trim().isNotEmpty) {
           return id;

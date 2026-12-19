@@ -40,6 +40,9 @@ void main() {
     'cleanup failure',
     'create timeout',
     'cleanup timeout',
+    'null outer rejection',
+    'null business rejection',
+    'null data rejection',
     'outer rejection',
     'business rejection',
   ]) {
@@ -88,6 +91,10 @@ void main() {
                         },
                       )
                     : {
+                        if (scenario == 'null outer rejection') 'code': null,
+                        if (scenario == 'null business rejection')
+                          'biz_code': null,
+                        if (scenario == 'null data rejection') 'data': null,
                         if (scenario == 'outer rejection') 'code': 1,
                         if (scenario == 'business rejection') 'biz_code': 1,
                         'biz_data': {
