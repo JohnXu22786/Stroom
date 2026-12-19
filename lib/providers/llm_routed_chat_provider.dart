@@ -1478,7 +1478,10 @@ class LlmRoutedChatProvider extends BaseChatProvider {
           if (trimmedPayload == '[DONE]') break;
           try {
             final decoded = jsonDecode(payload);
-            if (decoded is! Map) continue;
+            if (decoded is! Map) {
+              if (nativeEvents && deepSeek) throw StateError('Invalid DeepSeek frame');
+              continue;
+            }
             final data = Map<String, dynamic>.from(decoded);
             _lastResponseData = data;
             if (protocolId == kClovaStudioProtocolId) {
@@ -1717,6 +1720,10 @@ class LlmRoutedChatProvider extends BaseChatProvider {
               }
             }
           } catch (error) {
+            if (nativeEvents && deepSeek &&
+                (error is FormatException || error is TypeError)) {
+              throw StateError('Invalid DeepSeek frame');
+            }
             if (protocolId != 'anthropic.messages' &&
                 (error is FormatException || error is TypeError)) {
               continue;

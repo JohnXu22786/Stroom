@@ -77,6 +77,7 @@ class _KimiFixture extends _PersonalFixture with KimiPersonalAdapter {
 
 class _DeepSeekFixture extends _PersonalFixture with DeepSeekPersonalAdapter {
   final bool resolved;
+  String? corruptFrame;
   _DeepSeekFixture({this.reject, this.resolved = false}) : super('deepseek');
   final String? reject;
   final operations = <String>[];
@@ -91,7 +92,11 @@ class _DeepSeekFixture extends _PersonalFixture with DeepSeekPersonalAdapter {
   Dio openDeepSeekClient(String credential, CancelToken? cancelToken) {
     expect(credential, 'private-deepseek');
     const data = 'data: {"p":"response/fragments","v":{"type":"ANSWER","content":"reply"}}\n\ndata: {"p":"response/status","v":"FINISHED"}\n\n';
-    final transport = _SseAdapter([data], captureBody: true);
+    final frame = corruptFrame;
+    final transport = _SseAdapter([
+      frame == null ? data : data.replaceFirst('data: {"p":"response/status"',
+          'data: $frame\n\ndata: {"p":"response/status"'),
+    ], captureBody: true);
     final client = Dio()..httpClientAdapter = transport;
     var created = 0;
     client.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
@@ -919,6 +924,20 @@ void main() {
           }
         }
       }
+      var expectedRequests = 2;
+      if (fixture is _DeepSeekFixture) {
+        for (final frame in ['{broken', '[]']) {
+          fixture.corruptFrame = frame;
+          for (final provider in providers) {
+            final before = fixture.operations.length;
+            await expectLater(provider.chatStream(messages).toList(),
+                throwsA(isA<AiGatewayExecutionException>()));
+            expect(fixture.operations.skip(before), ['create', 'completion', 'delete']);
+            expectedRequests++;
+          }
+        }
+        fixture.corruptFrame = null;
+      }
       final paid = await accounts.saveAccount(
         LlmAccount(
           id: 'paid',
@@ -1052,7 +1071,7 @@ void main() {
         throwsA(isA<InvalidPersonalRequest>()),
       );
       expect(marked, isFalse);
-      expect(fixture.requests, 2);
+      expect(fixture.requests, expectedRequests);
       Future<void> checkInvalidation(LlmAccount active, Future<void> Function() change) async {
         await expectLater(
           accounts.submitPersonal(
@@ -1069,7 +1088,7 @@ void main() {
           ),
           throwsA(isA<LlmAccountConnectorException>()),
         );
-        expect(fixture.requests, 2);
+        expect(fixture.requests, expectedRequests);
       }
       await checkInvalidation(account, () async {
         fixture.entitled = false;
@@ -1095,12 +1114,12 @@ void main() {
         token.cancel('private');
         await expectLater(cancelled.drain<void>(),
             throwsA(isA<LlmConnectorRequestCancelled>()));
-        expect(fixture.requests, 2);
+        expect(fixture.requests, expectedRequests);
         final revoked = await prepareTurn() as Stream;
         fixture.entitled = false;
         await expectLater(revoked.drain<void>(),
             throwsA(isA<LlmAccountConnectorException>()));
-        expect(fixture.requests, 2);
+        expect(fixture.requests, expectedRequests);
         fixture.entitled = true;
       }
       final pending = await prepareTurn();
@@ -1110,7 +1129,7 @@ void main() {
       if (pending is Stream) {
         await expectLater(pending.drain<void>(),
             throwsA(isA<LlmAccountConnectorException>()));
-        expect(fixture.requests, 2);
+        expect(fixture.requests, expectedRequests);
       }
       await checkInvalidation((await accounts.getAccount(id))!, () async {
         await accounts.deleteAccount(id);
@@ -1144,7 +1163,7 @@ void main() {
       // A later entitlement probe cannot restore a removed catalog entry.
       await expectLater(staleTurn.drain<void>(),
           throwsA(isA<LlmAccountConnectorException>()));
-      expect(fixture.requests, 2);
+      expect(fixture.requests, expectedRequests);
       await accounts.discoverModels(renewed, refreshRemote: true);
       expect((await accounts.getAccount(id))!.models.single.upstreamModelId,
           modelId);
@@ -1156,7 +1175,7 @@ void main() {
         disabled.discoverModels(renewed),
         throwsA(isA<LlmAccountConnectorException>()),
       );
-      expect(fixture.requests, 2);
+      expect(fixture.requests, expectedRequests);
       expect(transport.requestCount, 0);
       final visible = (await runtime.accountManagement.listAccounts())
           .singleWhere((item) => item.id == id);
