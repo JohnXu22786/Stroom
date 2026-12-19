@@ -10,6 +10,9 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get llmPersonalSubscription => 'Abonnement personnel';
+
+  @override
   String get llmPersonalUnavailable =>
       'La connexion personnelle est indisponible dans cette version. Une clé API ne peut pas renouveler cet accès.';
 
@@ -14808,6 +14811,9 @@ class AppLocalizationsFr extends AppLocalizations {
 /// The translations for French, as used in France (`fr_FR`).
 class AppLocalizationsFrFr extends AppLocalizationsFr {
   AppLocalizationsFrFr() : super('fr_FR');
+
+  @override
+  String get llmPersonalSubscription => 'Abonnement personnel';
 
   @override
   String get llmPersonalUnavailable =>

@@ -1,4 +1,5 @@
 {
+  "llmPersonalSubscription": "个人订阅",
   "llmPersonalUnavailable": "当前版本暂不支持个人账号登录。API 密钥无法续期此账号。",
   "llmApiKeyBillingNotice": "此密钥使用 API 额度，可能产生费用。它无法用于登录个人聊天账号。",
   "llmPoeClientId": "Poe 客户端 ID",

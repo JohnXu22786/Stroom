@@ -10,6 +10,9 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get llmPersonalSubscription => 'Suscripción personal';
+
+  @override
   String get llmPersonalUnavailable =>
       'El inicio de sesión personal no está disponible en esta versión. Una clave de API no puede renovar este acceso.';
 
@@ -14763,6 +14766,9 @@ class AppLocalizationsEs extends AppLocalizations {
 /// The translations for Spanish Castilian, as used in Spain (`es_ES`).
 class AppLocalizationsEsEs extends AppLocalizationsEs {
   AppLocalizationsEsEs() : super('es_ES');
+
+  @override
+  String get llmPersonalSubscription => 'Suscripción personal';
 
   @override
   String get llmPersonalUnavailable =>

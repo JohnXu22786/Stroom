@@ -121,6 +121,12 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @llmPersonalSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal subscription'**
+  String get llmPersonalSubscription;
+
   /// No description provided for @llmPersonalUnavailable.
   ///
   /// In en, this message translates to:

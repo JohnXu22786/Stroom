@@ -10,6 +10,9 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get llmPersonalSubscription => '個人向けサブスクリプション';
+
+  @override
   String get llmPersonalUnavailable =>
       'このバージョンでは個人アカウントにログインできません。API キーでは再認証できません。';
 
@@ -14145,6 +14148,9 @@ class AppLocalizationsJa extends AppLocalizations {
 /// The translations for Japanese, as used in Japan (`ja_JP`).
 class AppLocalizationsJaJp extends AppLocalizationsJa {
   AppLocalizationsJaJp() : super('ja_JP');
+
+  @override
+  String get llmPersonalSubscription => '個人向けサブスクリプション';
 
   @override
   String get llmPersonalUnavailable =>

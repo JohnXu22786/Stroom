@@ -1955,6 +1955,44 @@ void main() {
   }
   }
 
+  for (final german in [false, true]) {
+    testWidgets('personal subscription search german=$german', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 740));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final service = LlmAccountConnectorService(
+        personalAdapters: [_AvailablePersonal('claude')],
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
+      );
+      final gateway = _testGateway(service,
+          oauthAuthorization: _PickerAuthorization(service, 'claude'));
+      await tester.pumpWidget(MaterialApp(
+        locale: Locale(german ? 'de' : 'en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        theme: german ? ThemeData.dark() : ThemeData.light(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5)),
+          child: child!,
+        ),
+        home: LlmAccountManagementPage(gateway: gateway),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.tap(find.byTooltip(german ? 'Konto hinzufügen' : 'Add account'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      final label = german ? 'Persönliches Abonnement' : 'Personal subscription';
+      await tester.enterText(find.byType(TextField).first, label.toLowerCase());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      final tile = find.byKey(const ValueKey('llm_personal_claude'));
+      expect(tile.hitTestable(), findsOneWidget);
+      expect(find.descendant(of: tile, matching: find.textContaining(label)), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final provider in ['claude', 'gemini', 'deepseek', 'moonshot']) {
     testWidgets('closing picker cancels pending $provider login', (tester) async {
       final original = UrlLauncherPlatform.instance;
@@ -2011,8 +2049,9 @@ void main() {
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first,
-          provider == 'moonshot' ? 'kimi' : provider);
+          '个人订阅');
       await tester.pumpAndSettle();
+      expect(find.text('个人订阅 · 使用浏览器登录'), findsOneWidget);
       await tester.tap(find.byKey(ValueKey('llm_personal_$provider')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('System browser'));

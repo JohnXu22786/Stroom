@@ -1,4 +1,5 @@
 {
+  "llmPersonalSubscription": "Assinatura pessoal",
   "llmPersonalUnavailable": "O login pessoal não está disponível nesta versão. Uma chave de API não pode renovar este acesso.",
   "llmApiKeyBillingNotice": "Esta chave usa a cota da API e pode gerar cobranças. Ela não conecta você à sua conta pessoal de chat.",
   "@@locale": "pt_BR",
