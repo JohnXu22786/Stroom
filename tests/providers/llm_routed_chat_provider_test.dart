@@ -165,6 +165,8 @@ abstract class _PersonalFixture implements PersonalInferenceAdapter {
     'deepseek' => deepSeekModes.keys.single,
     _ => 'fixture-model',
   };
+  bool audioRevoked = false;
+  bool visionRevoked = false;
   bool toolsRevoked = false;
   bool get tools => !toolsRevoked && (provider == 'claude' || provider == 'gemini');
   @override
@@ -207,7 +209,10 @@ abstract class _PersonalFixture implements PersonalInferenceAdapter {
           id: reuseLocalId ? 'local' : refreshedModel ?? 'local',
           upstreamModelId: refreshedModel ?? modelId,
           displayName: 'Fixture',
-          capabilities: {'chat': true, 'streaming': true, 'tools': tools},
+          capabilities: {'chat': true, 'streaming': true, 'tools': tools,
+            if (provider == 'gemini') 'audio': !audioRevoked,
+            if (provider == 'claude' || provider == 'gemini') 'vision': !visionRevoked,
+          },
         ),
       ],
     );
@@ -1334,6 +1339,33 @@ void main() {
       expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
       if (fixture.tools) {
         final before = fixture.requests;
+        final image = id == 'claude' ? {
+          'messages': [{'role': 'user', 'content': [{'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/png', 'data': 'AA=='}}]}],
+        } : {
+          'contents': [{'role': 'user', 'parts': [{'inlineData': {'mimeType': 'image/png', 'data': 'AA=='}}]}],
+        };
+        await expectLater(accounts.submitPersonal(account, modelId, image,
+            stream: true, cancelToken: null, onRequestSent: () async {
+          fixture.visionRevoked = true;
+        }), throwsA(isA<LlmAccountConnectorException>()));
+        expect(fixture.visionRevoked, isTrue);
+        expect(fixture.requests, before);
+        fixture.visionRevoked = false;
+        if (id == 'gemini') {
+          await expectLater(accounts.submitPersonal(account, modelId, const {
+            'contents': [
+              {'role': 'user', 'parts': [
+                {'inlineData': {'mimeType': 'image/png', 'data': 'AA=='}},
+                {'file_data': {'mime_type': 'audio/wav', 'file_uri': 'mock'}},
+              ]},
+            ],
+          }, stream: true, cancelToken: null, onRequestSent: () async {
+            fixture.audioRevoked = true;
+          }), throwsA(isA<LlmAccountConnectorException>()));
+          expect(fixture.audioRevoked, isTrue);
+          expect(fixture.requests, before);
+          fixture.audioRevoked = false;
+        }
         for (final key in ['tools', 'functions']) {
           await expectLater(accounts.submitPersonal(account, modelId, {
             key: [{'name': 'lookup'}],

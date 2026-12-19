@@ -1489,8 +1489,43 @@ class LlmAccountConnectorService {
       final value = payload[key];
       return value != null && (value is! List || value.isNotEmpty);
     });
+    final media = <String>{};
+    void inspectInput(Object? part) {
+      if (part is List) {
+        for (final child in part) {
+          inspectInput(child);
+        }
+      }
+      if (part is! Map) return;
+      if (const {
+        'image', 'image_url', 'input_image', 'output_image', 'video_url',
+        'video_frame', 'input_video', 'file', 'input_file', 'document',
+      }.contains(part['type'])) {
+        media.add('vision');
+      }
+      if (const {
+        'input_audio', 'output_audio', 'audio', 'audio_url',
+        'audio_transcription', 'text_audio',
+      }.contains(part['type'])) {
+        media.add('audio');
+      }
+      for (final key in ['inlineData', 'inline_data', 'fileData', 'file_data']) {
+        final data = part[key];
+        if (data is Map) {
+          final mime = data['mimeType'] ?? data['mime_type'];
+          media.add(mime is String && mime.toLowerCase().startsWith('audio/')
+              ? 'audio' : 'vision');
+        }
+      }
+      inspectInput(part['content']);
+      inspectInput(part['parts']);
+    }
+    for (final key in ['messages', 'contents', 'input']) {
+      inspectInput(payload[key]);
+    }
     bool eligible(LlmUpstreamModel candidate) =>
         candidate.upstreamModelId == model &&
+        media.every((key) => candidate.capabilities[key] == true) &&
         (!requiresTools || candidate.capabilities['tools'] == true);
     if (!session.access.models.any(eligible)) {
       throw const LlmAccountConnectorException();
