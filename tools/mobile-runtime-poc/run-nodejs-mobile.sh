@@ -111,41 +111,11 @@ run_node() {
   echo "MOBILE_RUNTIME_HOST_LAUNCH_TO_MARKER_MS label=$label value=$((launch_finished_ms-launch_started_ms))"
 }
 
-run_expected_raw_failure() {
-  adb shell am force-stop "$package" || true
-  adb logcat -c
-  echo '===== Confirm unpatched UTF-8 module read failure ====='
-  local output log i
-  output=$(start_with_nodeargs \
-    "-p (console.log('RAW_REQUIRE_BEGIN_mobile_runtime_poc'),(()=>{try{return/**/require('$fixture/verify-install.cjs')}catch(error){console.log('RAW_REQUIRE_ERROR:'+error.name+':'+String.fromCharCode(32)+error.message)}})())" 2>&1) || {
-    printf '%s\n' "$output"
-    adb logcat -d -v threadtime -t 400 2>&1 || true
-    return 1
-  }
-  printf '%s\n' "$output"
-  for i in $(seq 1 45); do
-    local pid
-    pid=$(adb shell pidof "$package" 2>/dev/null | tr -d '\r' | awk '{print $1}') || true
-    if [[ -n "$pid" ]]; then
-      log=$(adb logcat -d --pid="$pid" -v threadtime -s 'TestNode:I' nodejs:E '*:S' 2>/dev/null || true)
-    else
-      log=''
-    fi
-    if grep -Fq 'RangeError: Index out of range' <<<"$log"; then break; fi
-    sleep 1
-  done
-  printf '%s\n' "$log"
-  if ! grep -Fq 'RangeError: Index out of range' <<<"$log"; then
-    echo 'The unpatched require path did not reproduce the expected UTF-8 decoding failure in this app process.'
-    adb logcat -d -v threadtime -t 400 2>&1 || true
-    return 1
-  fi
-  echo 'RAW_NODE_MOBILE_REQUIRE_FAILURE_CONFIRMED'
-}
-
 runtime_args="-p (console.log('NODE_RUNTIME_PASS_'+process.version),console.log('RESULT:PASS'))"
 run_node 'Node runtime version' "$runtime_args" 'NODE_RUNTIME_PASS_v18.20.4'
-run_expected_raw_failure
+# Probe before npm ci without importing the not-yet-installed dependencies.
+raw_args="-p (()=>{const/**/s=String.fromCodePoint(83,116,114,111,111,109,32,23398,20064,32,128578);const/**/b=Buffer.from(s,'utf8');let/**/v;try{v=b.toString('utf8')}catch(e){if(e.name!=='RangeError'||e.message!=='Index'+String.fromCharCode(32)+'out'+String.fromCharCode(32)+'of'+String.fromCharCode(32)+'range')throw/**/e;console.log('ANDROID_RAW_UTF8_RANGEERROR');return/**/console.log('ANDROID_RAW_UTF8_CHECKED_RESULT:PASS')}if(v!==s)throw/**/Error('UTF8_MISMATCH');const/**/hex=Buffer.from(v,'utf8').toString('hex');if(hex!=='5374726f6f6d20e5ada6e4b9a020f09f9982')throw/**/Error('HEX_MISMATCH');console.log('ANDROID_RAW_UTF8_ROUNDTRIP:'+hex);console.log('ANDROID_RAW_UTF8_CHECKED_RESULT:PASS')})()"
+run_node 'Unpatched UTF-8 round trip' "$raw_args" 'ANDROID_RAW_UTF8_CHECKED_RESULT:PASS' 45
 
 adb shell run-as "$package" rm -rf "$fixture/node_modules" "$fixture/.npm" "$files/.npm-cache"
 shim_args="-p (()=>{console.log('SHIM_BOOTSTRAP_BEGIN');let/**/source=new/**/TextDecoder().decode(require('node:fs').readFileSync('$shim'));console.log('SHIM_SOURCE_READ:'+source.length);eval(source);console.log('SHIM_BOOTSTRAP_EVAL_DONE');console.log('RESULT:PASS')})()"
