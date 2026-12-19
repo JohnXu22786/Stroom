@@ -2060,7 +2060,7 @@ void main() {
       await tester.pumpAndSettle();
       final hint = find.byKey(const ValueKey('llm_web_cookie_hint'));
       expect(hint, findsNothing);
-      for (final query in ['cookie', 'notion', 'dola', 'v0-1.5-md']) {
+      for (final query in ['cookie', 'notion', 'dola', 'v0-1.5-md', 'pplx-auto', 'heavy', 'dola-speed', 'notrack-c']) {
         await tester.enterText(find.byType(TextField).first, query);
         await tester.pumpAndSettle();
         expect(hint, findsOneWidget);
@@ -2098,6 +2098,10 @@ void main() {
       final search = find.byType(TextField).first;
       for (final (model, key) in const [
         ('v0-1.5-md', 'llm_v0_cookie'),
+        ('PPLX-SONAR', 'llm_perplexity_cookie'),
+        ('expert', 'llm_grok_cookie'),
+        ('notrack-c', 'llm_notrack_cookie'),
+        ('dola-deep-think', 'llm_dola_cookie'),
         ('deepseek/deepseek-chat', 'llm_zenmux_studio'),
         ('qwen3-4b', 'llm_connector_choice_venice-web'),
         ('k2d6', 'llm_connector_choice_kimi-web'),
