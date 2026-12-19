@@ -8,6 +8,51 @@ import 'llm_connector_cancellation.dart';
 
 enum ChatPlaygroundEndpoint { azure, lmsys }
 
+typedef ChatPlaygroundBot = ({String model, ChatPlaygroundEndpoint endpoint});
+
+/// Only caller-verified mappings may fill in an omitted endpoint.
+Map<String, ChatPlaygroundBot> chatPlaygroundCatalog(
+  Object? raw, {
+  Map<String, ChatPlaygroundBot> verified = const {},
+}) {
+  final rows = raw is Map ? raw['data'] ?? raw['models'] : raw;
+  if (rows is! List) throw const FormatException();
+  final seen = <String>{};
+  final bots = <String, ChatPlaygroundBot>{};
+  for (final row in rows.whereType<Map>()) {
+    final id = row['botId'];
+    if (id is! String || id.isEmpty || id.trim() != id) continue;
+    if (!seen.add(id)) {
+      bots.remove(id);
+      continue;
+    }
+    final model = row['modelName'];
+    if (model is! String ||
+        model.isEmpty ||
+        model.trim() != model ||
+        row['group'] != 'chat' ||
+        (row.containsKey('active') && row['active'] != true) ||
+        (row.containsKey('premiumOnly') && row['premiumOnly'] != false))
+      continue;
+    final known = verified[id];
+    final endpoint = row.containsKey('endpoint')
+        ? ChatPlaygroundEndpoint.values
+              .where((e) => e.name == row['endpoint'])
+              .firstOrNull
+        : known?.endpoint;
+    if (endpoint == null) continue;
+    final bot = (model: model, endpoint: endpoint);
+    if (known == null || known == bot) bots[id] = bot;
+  }
+  return bots;
+}
+
+Future<Map<String, ChatPlaygroundBot>> listChatPlaygroundModels({
+  required Dio client,
+  required CancelToken token,
+  required Future<String> Function() credential,
+}) => _withCatalog(client, token, credential, (bots, _, __, ___) async => bots);
+
 /// The caller supplies a verified bot mapping and an account-scoped client.
 Future<String> sendChatPlayground({
   required Dio client,
@@ -18,17 +63,68 @@ Future<String> sendChatPlayground({
   required String model,
   required List<Map<String, String>> messages,
 }) async {
-  const base = 'https://app.chatplayground.ai/api';
-  void check() {
-    if (token.isCancelled) throw const LlmConnectorRequestCancelled();
-  }
-
-  check();
+  if (token.isCancelled) throw const LlmConnectorRequestCancelled();
   final body = chatPlaygroundRequest(
     botId: botId,
     model: model,
     messages: messages,
   );
+  final selected = (model: model, endpoint: endpoint);
+  return _withCatalog(client, token, credential, (
+    bots,
+    options,
+    validate,
+    check,
+  ) async {
+    if (bots[botId] != selected) throw const FormatException();
+    final reply = await client.post<ResponseBody>(
+      '$_base/chat/${endpoint.name}',
+      data: jsonEncode(body),
+      cancelToken: token,
+      options: options(ResponseType.stream),
+    );
+    final stream = reply.data?.stream;
+    if (token.isCancelled ||
+        reply.statusCode != 200 ||
+        reply.headers
+                .value('content-type')
+                ?.split(';')
+                .first
+                .trim()
+                .toLowerCase() !=
+            'text/plain') {
+      await stream?.listen(null).cancel();
+      validate(reply.statusCode);
+      throw const FormatException();
+    }
+    final text = await chatPlaygroundText(
+      stream!,
+      chatId: body['chatId']! as String,
+    );
+    check();
+    return text;
+  }, verified: {botId: selected});
+}
+
+const _base = 'https://app.chatplayground.ai/api';
+Future<T> _withCatalog<T>(
+  Dio client,
+  CancelToken token,
+  Future<String> Function() credential,
+  Future<T> Function(
+    Map<String, ChatPlaygroundBot>,
+    Options Function(ResponseType),
+    void Function(int?),
+    void Function(),
+  )
+  use, {
+  Map<String, ChatPlaygroundBot> verified = const {},
+}) async {
+  void check() {
+    if (token.isCancelled) throw const LlmConnectorRequestCancelled();
+  }
+
+  check();
   try {
     final secret = await credential();
     check();
@@ -55,52 +151,16 @@ Future<String> sendChatPlayground({
     }
 
     final catalog = await client.get<Object?>(
-      '$base/models',
+      '$_base/models',
       cancelToken: token,
       options: options(ResponseType.json),
     );
     validate(catalog.statusCode);
-    final raw = catalog.data;
-    final rows = raw is Map ? raw['data'] ?? raw['models'] : raw;
-    final bot = (rows as List).whereType<Map>().singleWhere(
-      (row) => row['botId'] == botId,
-    );
-    if (bot['modelName'] != model ||
-        bot['group'] != 'chat' ||
-        (bot.containsKey('active') && bot['active'] != true) ||
-        (bot.containsKey('premiumOnly') && bot['premiumOnly'] != false) ||
-        (bot.containsKey('endpoint') && bot['endpoint'] != endpoint.name)) {
-      throw const FormatException();
-    }
+    final bots = chatPlaygroundCatalog(catalog.data, verified: verified);
     final current = await credential();
     check();
     if (current != secret) throw const LlmConnectorAuthenticationRequired();
-    final reply = await client.post<ResponseBody>(
-      '$base/chat/${endpoint.name}',
-      data: jsonEncode(body),
-      cancelToken: token,
-      options: options(ResponseType.stream),
-    );
-    final stream = reply.data?.stream;
-    if (token.isCancelled ||
-        reply.statusCode != 200 ||
-        reply.headers
-                .value('content-type')
-                ?.split(';')
-                .first
-                .trim()
-                .toLowerCase() !=
-            'text/plain') {
-      await stream?.listen(null).cancel();
-      validate(reply.statusCode);
-      throw const FormatException();
-    }
-    final text = await chatPlaygroundText(
-      stream!,
-      chatId: body['chatId']! as String,
-    );
-    check();
-    return text;
+    return await use(bots, options, validate, check);
   } on LlmConnectorAuthenticationRequired {
     rethrow;
   } catch (error) {
