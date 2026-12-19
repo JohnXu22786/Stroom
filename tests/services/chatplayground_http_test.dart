@@ -39,6 +39,93 @@ class _Wire implements HttpClientAdapter {
 }
 
 void main() {
+  for (final mode in ['ok', 'rotate', 'cancel', '401']) {
+    test('catalog request $mode', () async {
+      final token = CancelToken();
+      var calls = 0;
+      var secret = 'mock';
+      final client = Dio()
+        ..interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (r, h) {
+              calls++;
+              expect(r.method, 'GET');
+              expect(
+                r.uri.toString(),
+                'https://app.chatplayground.ai/api/models',
+              );
+              expect(r.followRedirects, isFalse);
+              expect(r.headers['Authorization'], 'Bearer mock');
+              if (mode == 'rotate') secret = 'new';
+              if (mode == 'cancel') token.cancel();
+              h.resolve(
+                Response(
+                  requestOptions: r,
+                  statusCode: mode == '401' ? 401 : 200,
+                  data: [
+                    {
+                      'botId': 'bot',
+                      'modelName': 'm',
+                      'group': 'chat',
+                      'endpoint': 'azure',
+                    },
+                  ],
+                ),
+              );
+            },
+          ),
+        );
+      addTearDown(client.close);
+      final result = listChatPlaygroundModels(
+        client: client,
+        token: token,
+        credential: () async => secret,
+      );
+      if (mode == 'ok') {
+        expect((await result).keys.single, 'bot');
+      } else {
+        await expectLater(
+          result,
+          throwsA(
+            mode == 'cancel'
+                ? isA<LlmConnectorRequestCancelled>()
+                : isA<LlmConnectorAuthenticationRequired>(),
+          ),
+        );
+      }
+      expect(calls, 1);
+    });
+  }
+
+  test('explicit text routes exclude ambiguous and unavailable bots', () {
+    const bot = {
+      'botId': 'a',
+      'modelName': 'm',
+      'group': 'chat',
+      'endpoint': 'azure',
+    };
+    final rows = [
+      bot,
+      {...bot, 'botId': 'b', 'endpoint': 'lmsys'},
+      {...bot, 'botId': 'c', 'premiumOnly': true},
+      {...bot, 'botId': 'd', 'active': false},
+      {...bot, 'botId': 'e', 'endpoint': 'perplexity'},
+      {...bot, 'botId': 'f'}..remove('endpoint'),
+      {...bot, 'botId': 'g'},
+      {...bot, 'botId': 'g', 'active': false},
+      {...bot, 'botId': 'g'},
+    ];
+    for (final raw in [
+      rows,
+      {'data': rows},
+      {'models': rows},
+    ]) {
+      expect(chatPlaygroundCatalog(raw), {
+        'a': (model: 'm', endpoint: ChatPlaygroundEndpoint.azure),
+        'b': (model: 'm', endpoint: ChatPlaygroundEndpoint.lmsys),
+      });
+    }
+  });
   test('send plain UTF-8 JSON without double encoding', () async {
     final wire = _Wire();
     final client = Dio()..httpClientAdapter = wire;
