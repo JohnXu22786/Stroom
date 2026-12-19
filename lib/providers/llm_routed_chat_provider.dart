@@ -15,6 +15,7 @@ import '../services/huggingchat_client.dart';
 import '../services/yuanbao_chat.dart';
 import '../services/notrack_chat.dart';
 import '../services/dola_web_chat.dart';
+import '../services/notion_web_http.dart';
 import '../services/grok_web_chat.dart';
 import '../services/perplexity_web_chat.dart';
 import '../services/t3_endpoint.dart';
@@ -774,7 +775,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
           nativeEvents: candidate.account.authType == 'personal' ||
                     LlmConnectorRegistry.isTextOnlyWebsiteSession(candidate.account.connectorType) ||
                     (candidate.account.authType == 'cookie' &&
-                        const {conolBase, huggingChatBase, yuanbaoBase, notrackBase, innerAiBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(candidate.account.endpointConfig['baseUrl'])),
+                        const {conolBase, huggingChatBase, yuanbaoBase, notrackBase, innerAiBase, notionBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(candidate.account.endpointConfig['baseUrl'])),
                 deepSeek: candidate.account.connectorType == 'deepseek',
                 returnedResponsesOutputItems: returnedResponsesOutputItems,
               );

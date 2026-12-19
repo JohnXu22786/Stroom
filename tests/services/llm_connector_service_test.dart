@@ -18,6 +18,7 @@ import 'package:stroom/services/llm_routing_service.dart';
 import 'package:stroom/models/llm_account.dart';
 import 'package:stroom/services/llm_account_migration_service.dart';
 import 'package:stroom/services/llm_connector_service.dart';
+import 'package:stroom/services/notion_web_http.dart';
 import 'package:stroom/services/cloudflare_workers_ai_connector.dart';
 import 'package:stroom/services/llm_connector_model_catalog.dart';
 import 'package:stroom/services/llm_connector_http_client.dart';
@@ -794,7 +795,9 @@ void main() {
     expect(await accounts.readCookieCredential(original), 'token=mock');
   });
 
-  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack', 'InnerAI', 'T3', 'v0', 'Perplexity', 'Grok', 'Dola']) {
+  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack', 'InnerAI', 'T3', 'v0', 'Perplexity', 'Grok', 'Dola', 'Notion']) {
+    final notion = site == 'Notion';
+    const notionSecret = 'token_v2=mock; space_id=00000000-0000-4000-8000-000000000001; notion_user_id=00000000-0000-4000-8000-000000000002';
     final dola = site == 'Dola';
     const dolaSecret = 'sessionid=mock; ttwid=mock; s_v_web_id=mock; device_id=123';
     final grok = site == 'Grok';
@@ -813,7 +816,7 @@ void main() {
     var rotate = false;
     final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
       captured.add(options);
-      expect(options.headers['Cookie'], dola ? 'sessionid=mock; ttwid=mock; s_v_web_id=mock' : grok ? 'sso=mock' : search ? '__Secure-next-auth.session-token.0=mo; __Secure-next-auth.session-token.1=ck' : inner ? 'token=mock' : 'sid=mock');
+      expect(options.headers['Cookie'], notion ? 'token_v2=mock' : dola ? 'sessionid=mock; ttwid=mock; s_v_web_id=mock' : grok ? 'sso=mock' : search ? '__Secure-next-auth.session-token.0=mo; __Secure-next-auth.session-token.1=ck' : inner ? 'token=mock' : 'sid=mock');
       expect(options.followRedirects, isFalse);
       if (inner) {
         expect(options.headers['USER-TOKEN'],'mock');
@@ -828,6 +831,11 @@ void main() {
         expect(options.uri.toString(),'https://chatapi.innerai.com/chat');
         expect(options.data['message'],contains('hello'));
         return ResponseBody.fromString('data: {"type":"text","item":"reply"}\n\ndata: {"type":"end_stream","item":"end"}\n\n',200,headers:const {'content-type':['text/event-stream']});
+      }
+      if (notion) {
+        expect(options.uri.toString(),'https://app.notion.com/api/v3/runInferenceTranscript');
+        if (rotate) return ResponseBody.fromString('{}',401);
+        return ResponseBody.fromString('{"recordMap":{"thread_message":{"m":{"value":{"value":{"step":{"type":"markdown-chat","value":"reply"}}}}}}}',200);
       }
       if(dola){
         expect(options.uri.queryParameters['device_id'],'123');
@@ -911,15 +919,18 @@ void main() {
     });
     accounts = LlmAccountConnectorService(preferences: preferences,
         credentialStore: _MemoryCredentials(),dio:dio);
-    final selected = dola ? 'dola-deep-think' : grok ? 'expert' : search ? 'pplx-sonar' : notrack ? 'notrack-c' : yuanbao ? 'deepseek-r1' : 'model';
+    final selected = notion ? notionSession(notionSecret)!.route : dola ? 'dola-deep-think' : grok ? 'expert' : search ? 'pplx-sonar' : notrack ? 'notrack-c' : yuanbao ? 'deepseek-r1' : 'model';
     saved = await accounts.saveAccount(LlmAccount(
       id:'conol',displayName:'Conol',connectorType:'openai-compatibility',
       authType:'cookie',status:LlmAccountStatus.ready,
-      endpointConfig: {'baseUrl':dola ? 'https://www.dola.com/chat' : grok ? 'https://grok.com/rest/app-chat' : search ? 'https://www.perplexity.ai/rest' : inner ? 'https://platformapi.innerai.com/api/v1' : v0 ? 'https://v0.dev/api' : t3 ? 'https://t3.chat/api' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api','apiProtocol':'openai.chat_completions'},
+      endpointConfig: {'baseUrl':notion ? notionBase : dola ? 'https://www.dola.com/chat' : grok ? 'https://grok.com/rest/app-chat' : search ? 'https://www.perplexity.ai/rest' : inner ? 'https://platformapi.innerai.com/api/v1' : v0 ? 'https://v0.dev/api' : t3 ? 'https://t3.chat/api' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api','apiProtocol':'openai.chat_completions'},
       models:[LlmUpstreamModel(id:'model-model',upstreamModelId:selected,displayName:selected,capabilities:const {'chat':true,'streaming':true})],
-    ),secret:dola ? dolaSecret : grok ? 'sso=mock' : search ? '__Secure-next-auth.session-token.0=mo; __Secure-next-auth.session-token.1=ck' : inner ? 'token=mock' : 'sid=mock');
+    ),secret:notion ? notionSecret : dola ? dolaSecret : grok ? 'sso=mock' : search ? '__Secure-next-auth.session-token.0=mo; __Secure-next-auth.session-token.1=ck' : inner ? 'token=mock' : 'sid=mock');
     final catalog = await accounts.discoverModels(saved,refreshRemote:true);
     expect(catalog.single.upstreamModelId,selected);
+    if (notion) {
+      await expectLater(accounts.readRequestCredential(saved), throwsA(isA<LlmAccountConnectorException>()));
+    }
     if (dola) {
       expect(await accounts.readRequestCredential(saved), 'sessionid=mock; ttwid=mock; s_v_web_id=mock');
     }
@@ -927,7 +938,7 @@ void main() {
       await expectLater(accounts.saveAccount(saved, secret:'__Secure-next-auth.session-token.0=mock'),
           throwsA(isA<LlmAccountConnectorException>()));
     }
-    if (dola || grok || search || t3 || yuanbao || notrack) expect(captured,isEmpty);
+    if (notion || dola || grok || search || t3 || yuanbao || notrack) expect(captured,isEmpty);
     await accounts.saveAccount(LlmAccount(
       id:saved.id,displayName:saved.displayName,connectorType:saved.connectorType,
       authType:saved.authType,status:saved.status,credentialRef:saved.credentialRef,
@@ -981,7 +992,7 @@ void main() {
     }
     if (inner) {
       expect(captured.where((r)=>r.uri.path=='/chat'),hasLength(2));
-    } else if (dola || grok || search || t3) {
+    } else if (notion || dola || grok || search || t3) {
       expect(captured,hasLength(2));
     } else if (notrack) {
       expect(captured,hasLength(2));
@@ -1003,17 +1014,17 @@ void main() {
     rotate = true;
     final pending = await client.request(account:saved, modelId:selected, stream:true,
         body:{'model':selected,'messages':[{'role':'user','content':'hello'}]});
-    if (dola || grok || search || t3) {
+    if (notion || dola || grok || search || t3) {
       final rejected = await client.request(account:saved, modelId:selected, stream:true,
           body:{'model':selected,'messages':[{'role':'user','content':'hello'}]});
       await expectLater((rejected.body as Stream).drain<void>(), throwsA(isA<LlmConnectorAuthenticationRequired>()));
       expect((await accounts.getAccount(saved.id))!.status,LlmAccountStatus.needsAttention);
     }
-    if (dola || grok || search || t3 || notrack) await accounts.saveAccount(saved, secret: dola ? dolaSecret.replaceFirst('sessionid=mock','sessionid=new') : grok ? 'sso=new' : search ? '__Secure-next-auth.session-token=new' : 'sid=new');
+    if (notion || dola || grok || search || t3 || notrack) await accounts.saveAccount(saved, secret: notion ? notionSecret.replaceFirst('mock','new') : dola ? dolaSecret.replaceFirst('sessionid=mock','sessionid=new') : grok ? 'sso=new' : search ? '__Secure-next-auth.session-token=new' : 'sid=new');
     await expectLater((pending.body as Stream).drain<void>(), throwsA(isA<LlmConnectorAuthenticationRequired>()));
-    if (dola || grok || search || t3 || notrack) {
+    if (notion || dola || grok || search || t3 || notrack) {
       expect((await accounts.getAccount(saved.id))!.status,LlmAccountStatus.ready);
-      expect(captured,hasLength(dola || grok || search || t3 ? 3 : 2));
+      expect(captured,hasLength(notion || dola || grok || search || t3 ? 3 : 2));
       return;
     }
     if (hugging) expect(captured.last.method, 'GET');

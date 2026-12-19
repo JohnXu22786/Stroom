@@ -8,6 +8,35 @@ import 'notion_web_turn.dart';
 import 'llm_connector_authentication.dart';
 import 'llm_connector_cancellation.dart';
 
+const notionBase = 'https://app.notion.com/api/v3';
+
+({String space, String user, String route})? notionSession(String cookie) {
+  if (cookie.length > 8192 || cookie.contains(RegExp(r'[^ -~]'))) return null;
+  final fields = cookie.split(';').map((s) => s.trim()).toList();
+  if (fields.length != 3) return null;
+  final uuid = RegExp(
+    r'^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$',
+  );
+  String? field(String name) => fields
+      .where((s) => s.startsWith('$name='))
+      .firstOrNull
+      ?.substring(name.length + 1);
+  final space = field('space_id');
+  final user = field('notion_user_id');
+  if (space == null ||
+      user == null ||
+      !uuid.hasMatch(space) ||
+      !uuid.hasMatch(user) ||
+      !fields.any(RegExp(r'^token_v2=[!#-+\--:<-\[\]-~]+$').hasMatch)) {
+    return null;
+  }
+  return (
+    space: space,
+    user: user,
+    route: notionRouteId(space, user, 'notion-ai'),
+  );
+}
+
 String notionRouteId(String spaceId, String userId, String model) =>
     'notion-${sha256.convert(utf8.encode(jsonEncode([spaceId, userId, model])))}';
 

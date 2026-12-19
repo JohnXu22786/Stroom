@@ -11,6 +11,7 @@ import 'huggingchat_client.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
 import 'dola_web_chat.dart';
+import 'notion_web_http.dart';
 import 'grok_web_chat.dart';
 import 'perplexity_web_chat.dart';
 import 't3_endpoint.dart';
@@ -389,7 +390,7 @@ class LlmConnectorHttpClient {
       return LlmConnectorResponse(statusCode: 200, body: events(), observation: LlmConnectorObservation());
     }
     final cookieBase = storedAccount.endpointConfig['baseUrl'];
-    if (storedAccount.authType == 'cookie' && const {conolBase, huggingChatBase, yuanbaoBase, notrackBase, innerAiBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(cookieBase)) {
+    if (storedAccount.authType == 'cookie' && const {conolBase, huggingChatBase, yuanbaoBase, notrackBase, innerAiBase, notionBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(cookieBase)) {
       final saved = storedAccount;
       if (!stream || body is! Map || body['model'] != modelId ||
           !saved.models.any((m) => m.upstreamModelId == modelId)) {
@@ -439,6 +440,23 @@ class LlmConnectorHttpClient {
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();
         await onRequestSent?.call();
         try {
+          if (cookieBase == notionBase) {
+            final cookie = (await headers())['Cookie']!;
+            final session = notionSession(cookie);
+            if (session == null) throw const LlmConnectorAuthenticationRequired();
+            final String text;
+            try {
+              text = await sendFreshNotionThread(client: _dio, cookie: cookie,
+                spaceId: session.space, userId: session.user, routeId: modelId,
+                grantedModels: const {'notion-ai'}, text: prompt, token: token);
+            } on LlmConnectorAuthenticationRequired {
+              accountService.noteRejectedCookie(saved);
+              rethrow;
+            }
+            await checkedCookie();
+            yield AIStreamEvent(text);
+            return;
+          }
           if (cookieBase == dolaBase) {
             final session = dolaSession((await headers())['Cookie']!);
             if (session == null) throw const LlmConnectorAuthenticationRequired();
