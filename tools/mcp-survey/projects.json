@@ -1,0 +1,918 @@
+[
+  {
+    "id": "openedu",
+    "repository": "https://github.com/Cicatriiz/openedu-mcp",
+    "category": "Study/reference",
+    "use": "Open Library, Wikipedia, Dictionary API, arXiv educational lookups",
+    "source_checked": "Inspected GitHub main@2302ef27f511b401fb60e5c09bdfd13bd3818400 on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "1.0.0 in pyproject.toml at 2302ef27f511",
+    "language": "Python >=3.9",
+    "transport": "README intends stdio plus HTTP/SSE, but no working transport is established: pinned source decorates FastMCP.tool with route/methods kwargs not accepted by MCP SDK v1.x FastMCP.tool.",
+    "entrypoint": "python -m src.main; pyproject also declares openedu-mcp-server -> src.main:main",
+    "dependencies": "Runtime dependencies: fastmcp>=0.1.0, uvicorn>=0.24.0, httpx>=0.25.0, aiosqlite>=0.19.0, pydantic>=2.5.0, pyyaml>=6.0.1, python-dotenv>=1.0.0, structlog>=23.2.0",
+    "permissions": "Intended tools use public educational APIs and a local SQLite cache; README says no API keys. The `/events` SSE notifications and custom HTTP route are intended code paths only, not confirmed working.",
+    "install_scripts": "PEP 517 backend: {\"requires\":[\"setuptools>=61.0\",\"wheel\"],\"build-backend\":\"setuptools.build_meta\"}; install backend hooks were not run or audited.",
+    "blockers": "Python >=3.9. Pinned module uses @mcp.tool(route=..., methods=...) while SDK v1.x FastMCP.tool does not accept those arguments; declared dependency range does not establish a compatible implementation, so import/startup may fail before stdio or HTTP. Pin/fix SDK API before considering.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/Cicatriiz/openedu-mcp/tree/2302ef27f511b401fb60e5c09bdfd13bd3818400",
+      "https://github.com/Cicatriiz/openedu-mcp/blob/2302ef27f511b401fb60e5c09bdfd13bd3818400/pyproject.toml",
+      "https://github.com/Cicatriiz/openedu-mcp/blob/2302ef27f511b401fb60e5c09bdfd13bd3818400/src/main.py",
+      "https://github.com/Cicatriiz/openedu-mcp/blob/2302ef27f511b401fb60e5c09bdfd13bd3818400/README.md"
+    ],
+    "source_revision": "2302ef27f511b401fb60e5c09bdfd13bd3818400",
+    "source_branch": "main",
+    "source_files": [
+      "pyproject.toml",
+      "src/main.py",
+      "README.md"
+    ]
+  },
+  {
+    "id": "studytools",
+    "repository": "https://github.com/Naman-sys/StudyToolMCP",
+    "category": "Study tools",
+    "use": "PDF summary, flashcards, math/code explanations, filtered search",
+    "source_checked": "Inspected GitHub main@459d22b5818f0cf82b9573dbfb0c510a18a046ac on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "Unknown: no package version in inspected files at 459d22b5818f.",
+    "language": "Python",
+    "transport": "stdio by default; Streamable HTTP supported per README",
+    "entrypoint": "python server.py (README); `mcp dev server.py` for Inspector; server.py dispatches stdio/Streamable HTTP",
+    "dependencies": "Runtime dependencies: mcp[cli]>=1.28.0, groq, sympy, pypdf, tavily-python, python-dotenv",
+    "permissions": "PDF summary tool accepts a caller-supplied path and checks only file existence and .pdf extension before reading, so it can read any text PDF accessible to the server process at a known path. Up to 12,000 extracted characters are sent to configured Groq; document text can leave device. GROQ_API_KEY and TAVILY_API_KEY required. Streamable HTTP has no authentication; reachable callers can invoke tools and consume operator quota. Math tool passes supplied expressions to SymPy parse_expr/eval and is unsafe with untrusted expressions.",
+    "install_scripts": "requirements.txt only; installer hooks/build behavior unknown because no package manifest was found in the inspected files.",
+    "blockers": "Python >=3.10; unauthenticated HTTP exposes caller-controlled filesystem reads of any readable PDF at a known path, and up to 12,000 extracted characters go to Groq. Restrict server filesystem access or limit approved paths and add a network/auth boundary before HTTP exposure. Both stdio and HTTP expose a SymPy eval-backed expression path; disable/replace it for untrusted inputs.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/Naman-sys/StudyToolMCP/tree/459d22b5818f0cf82b9573dbfb0c510a18a046ac",
+      "https://github.com/Naman-sys/StudyToolMCP/blob/459d22b5818f0cf82b9573dbfb0c510a18a046ac/requirements.txt",
+      "https://github.com/Naman-sys/StudyToolMCP/blob/459d22b5818f0cf82b9573dbfb0c510a18a046ac/server.py",
+      "https://github.com/Naman-sys/StudyToolMCP/blob/459d22b5818f0cf82b9573dbfb0c510a18a046ac/README.md",
+      "https://github.com/Naman-sys/StudyToolMCP/blob/459d22b5818f0cf82b9573dbfb0c510a18a046ac/tools/solve_tools.py",
+      "https://github.com/Naman-sys/StudyToolMCP/blob/459d22b5818f0cf82b9573dbfb0c510a18a046ac/tools/pdf_tools.py",
+      "https://github.com/Naman-sys/StudyToolMCP/blob/459d22b5818f0cf82b9573dbfb0c510a18a046ac/llm.py"
+    ],
+    "source_revision": "459d22b5818f0cf82b9573dbfb0c510a18a046ac",
+    "source_branch": "main",
+    "source_files": [
+      "requirements.txt",
+      "server.py",
+      "tools/solve_tools.py",
+      "README.md",
+      "tools/pdf_tools.py",
+      "llm.py"
+    ]
+  },
+  {
+    "id": "study-learning",
+    "repository": "https://github.com/xstraven/mcp-server-learning",
+    "category": "Study tools",
+    "use": "Flashcards, Zotero, Obsidian vault and mathematical verification",
+    "source_checked": "Inspected GitHub main@7a432df34e95c43c88b013229810e79939e723b8 on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "0.1.0 in pyproject.toml at 7a432df34e95",
+    "language": "Python >=3.12",
+    "transport": "fastmcp-learning-suite defaults to unauthenticated Streamable HTTP at http://0.0.0.0:8000/mcp; its configured stdio fallback fails with pinned FastMCP 2.11.1. Individual servers use stdio.",
+    "entrypoint": "scripts {\"fastmcp-zotero-server\":\"mcp_server_learning.fastmcp_zotero_server:main\",\"fastmcp-flashcard-server\":\"mcp_server_learning.fastmcp_flashcard_server:main\",\"fastmcp-obsidian-server\":\"mcp_server_learning.fastmcp_obsidian_server:main\",\"fastmcp-math-server\":\"mcp_server_learning.fastmcp_math_verification_server:main\",\"fastmcp-learning-suite\":\"mcp_server_learning.fastmcp_learning_suite_server:main\"}; suite source defaults to HTTP, host 0.0.0.0, port 8000, path /mcp; FastMCP 2.11.1 lockfile makes the suite stdio fallback fail with TypeError; use individual server entrypoints for stdio.",
+    "dependencies": "Runtime dependencies: mcp[cli]>=1.11.0, fastmcp>=0.13.0, requests>=2.31.0, PyYAML>=6.0, pathlib>=1.0.1, pyzotero>=1.5.18, sympy>=1.13, latex2sympy2>=1.9.0; uv.lock pins FastMCP 2.11.1.",
+    "permissions": "Flashcard tool requires Anki Desktop and AnkiConnect for Anki operations; pinned server source includes note deletion. Broader suite also accesses Zotero and configured Obsidian vault files. Aggregated HTTP suite exposes Anki, Zotero, Obsidian and math tools to network clients; README documents no authentication. Default 0.0.0.0 bind makes it network-reachable. Aggregated suite mounts Zotero tools that create library items, attach notes, and change collection membership. Anyone reaching its unauthenticated HTTP endpoint can use the configured Zotero credentials; use a read-only key for lookup-only deployments.",
+    "install_scripts": "PEP 517 backend: {\"requires\":[\"hatchling\"],\"build-backend\":\"hatchling.build\"}; install backend hooks were not run or audited.",
+    "blockers": "Python >=3.12; Anki Desktop and AnkiConnect required for flashcard operations. Includes destructive note deletion; Zotero key and vault path permissions depend on selected tools. fastmcp-learning-suite defaults to unauthenticated HTTP on all interfaces (0.0.0.0:8000/mcp); do not expose without an explicit network/auth boundary. Individual servers can be launched over stdio. The aggregate suite stdio path is broken with pinned FastMCP 2.11.1: suite.run passes host/port on retry although stdio runner accepts neither; use individual servers for stdio. The aggregate HTTP default is unauthenticated and binds all interfaces. The suite exposes write-capable Zotero library operations to any client reaching unauthenticated HTTP; use a read-only key where possible and enforce network/auth controls.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/xstraven/mcp-server-learning/tree/7a432df34e95c43c88b013229810e79939e723b8",
+      "https://github.com/xstraven/mcp-server-learning/blob/7a432df34e95c43c88b013229810e79939e723b8/pyproject.toml",
+      "https://github.com/xstraven/mcp-server-learning/blob/7a432df34e95c43c88b013229810e79939e723b8/src/mcp_server_learning/fastmcp_flashcard_server.py",
+      "https://github.com/xstraven/mcp-server-learning/blob/7a432df34e95c43c88b013229810e79939e723b8/README.md",
+      "https://github.com/xstraven/mcp-server-learning/blob/7a432df34e95c43c88b013229810e79939e723b8/src/mcp_server_learning/fastmcp_learning_suite_server.py",
+      "https://github.com/xstraven/mcp-server-learning/blob/7a432df34e95c43c88b013229810e79939e723b8/uv.lock",
+      "https://github.com/xstraven/mcp-server-learning/blob/7a432df34e95c43c88b013229810e79939e723b8/src/mcp_server_learning/fastmcp_zotero_server.py"
+    ],
+    "source_revision": "7a432df34e95c43c88b013229810e79939e723b8",
+    "source_branch": "main",
+    "source_files": [
+      "pyproject.toml",
+      "src/mcp_server_learning/fastmcp_flashcard_server.py",
+      "README.md",
+      "src/mcp_server_learning/fastmcp_learning_suite_server.py",
+      "uv.lock",
+      "src/mcp_server_learning/fastmcp_zotero_server.py"
+    ]
+  },
+  {
+    "id": "slide-anki",
+    "repository": "https://github.com/2mesh/slide-anki-mcp",
+    "category": "Flashcards",
+    "use": "Lecture PDF to quote-verified Anki TSV cards",
+    "source_checked": "Inspected GitHub main@60761f9ab1ed8125a9dec4d7aee93e4f8db82d3b on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "0.3.0 in pyproject.toml at 60761f9ab1ed",
+    "language": "Python >=3.10",
+    "transport": "stdio",
+    "entrypoint": "scripts {\"slide-anki-mcp\":\"slide_anki_mcp.server:main\"}",
+    "dependencies": "Runtime dependencies: mcp>=1.2,<2, pypdf>=4 Optional `[ocr]` extra adds winocr>=0.0.15 on Windows and Pillow for OCR of image-only slides.",
+    "permissions": "Reviewed entrypoint reads PDF input and exports an explicit TSV path; optional OCR dependency on Windows; no API key stated.",
+    "install_scripts": "PEP 517 backend: {\"requires\":[\"hatchling\"],\"build-backend\":\"hatchling.build\"}; install backend hooks were not run or audited.",
+    "blockers": "Stroom stdio launch is available on desktop only. Node/Python runtime, external credentials, OS access and native components vary; re-check exact release. Image-only slides require optional OCR dependencies; on Windows this uses built-in Windows OCR, and Arabic also requires the Windows Arabic OCR language. Base install handles text PDFs.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/2mesh/slide-anki-mcp/tree/60761f9ab1ed8125a9dec4d7aee93e4f8db82d3b",
+      "https://github.com/2mesh/slide-anki-mcp/blob/60761f9ab1ed8125a9dec4d7aee93e4f8db82d3b/pyproject.toml",
+      "https://github.com/2mesh/slide-anki-mcp/blob/60761f9ab1ed8125a9dec4d7aee93e4f8db82d3b/src/slide_anki_mcp/server.py",
+      "https://github.com/2mesh/slide-anki-mcp/blob/60761f9ab1ed8125a9dec4d7aee93e4f8db82d3b/README.md"
+    ],
+    "source_revision": "60761f9ab1ed8125a9dec4d7aee93e4f8db82d3b",
+    "source_branch": "main",
+    "source_files": [
+      "pyproject.toml",
+      "src/slide_anki_mcp/server.py",
+      "README.md"
+    ]
+  },
+  {
+    "id": "ankimcp",
+    "repository": "https://github.com/ankimcp/anki-mcp-server",
+    "category": "Flashcards",
+    "use": "Anki reviews, notes, scheduling, sync and GUI actions",
+    "source_checked": "Inspected GitHub main@b3192165fb901164be3ae0841bc33a44966a5f63 on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "0.28.1 in package.json at b3192165fb90",
+    "language": "TypeScript/JavaScript; Node >=22.12.0",
+    "transport": "Streamable HTTP by default; stdio is explicit with --stdio (pinned README) README documents 2025 for tunnel and 2025 plus 2026-07-28 for stdio/HTTP; Stroom sends 2024-11-05, so protocol negotiation remains unverified for all modes.",
+    "entrypoint": "npx @ankimcp/anki-mcp-server (local HTTP default); --stdio for subprocess transport; optional --tunnel connects outbound to the managed authenticated tunnel (OAuth device flow).",
+    "dependencies": "Runtime dependencies: @modelcontextprotocol/core@2.6.0, @modelcontextprotocol/node@2.1.3, @modelcontextprotocol/server@2.6.0, @nestjs/common@^12.7.3, @nestjs/config@^12.1.1, @nestjs/core@^12.7.3, @nestjs/microservices@^12.7.3, @nestjs/platform-express@^12.7.3, @rekog/mcp-nest@2.3.0, async-mutex@^0.5.0, commander@^15.1.0, ipaddr.js@^2.5.0, ky@^2.3.0, mime@^4.1.2, pino@^10.4.0, pino-pretty@^13.2.0, reflect-metadata@^0.2.2, remark-parse@^11.0.0, rxjs@^7.8.2, unified@^11.0.5, update-notifier@^7.3.1, ws@^8.23.3, zod@^4.6.7, zod-to-json-schema@^3.25.2",
+    "permissions": "Anki collection read/write, sync and GUI features. Media imports accept absolute local paths (MEDIA_IMPORT_DIR restricts only those paths) and URLs; private/loopback targets are blocked by default, but MEDIA_ALLOWED_HOSTS explicitly allows chosen private hosts. Raw HTTP/ngrok modes expose local Anki without built-in authentication. Managed --tunnel uses OAuth device login and connects outbound over WebSocket; credentials persist at ~/.ankimcp/credentials.json with mode 0600. HTTP has no authentication; HOST defaults to loopback, ALLOWED_HOSTS must include custom Host values, and ALLOWED_ORIGINS configures browser origins (default loopback-only). Setting a public bind alone leaves non-loopback Host requests rejected; allowed hosts/origins do not authenticate clients. `--read-only` does not guarantee an unchanged collection: rating, suspend and sync operations remain available.",
+    "install_scripts": "npm lifecycle/build hook(s): prepare=husky. Source build prebuild runs npm run generate:icon -> node scripts/generate-icon.mjs, which imports native sharp (devDependency). Not executed. This source-build requirement is distinct from published package runtime dependencies.",
+    "blockers": "Node >=22.12 and Anki Desktop with AnkiConnect installed. MEDIA_IMPORT_DIR does not constrain URL imports; review MEDIA_ALLOWED_HOSTS and SSRF protections. Raw HTTP defaults to localhost and has no auth; ngrok/public ports require external access controls. Managed --tunnel requires OAuth device login and writes ~/.ankimcp/credentials.json (0600); if credentials are absent, automatic login requires an interactive TTY, so headless startup must pre-authenticate. Remote HTTP requires configuring HOST, ALLOWED_HOSTS, and browser ALLOWED_ORIGINS as needed, plus external authentication/network controls because the server has no auth. Anki Desktop and AnkiConnect are required. Building from source requires a compatible native sharp install for prebuild icon generation; this is a devDependency/build requirement, not listed as a published-package runtime requirement. Stroom sends protocol 2024-11-05; README lists newer protocol versions for these modes, so negotiation remains unverified. `--read-only` still permits rating, suspend and sync; do not rely on it as an unchanged-collection guarantee.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/ankimcp/anki-mcp-server/tree/b3192165fb901164be3ae0841bc33a44966a5f63",
+      "https://github.com/ankimcp/anki-mcp-server/blob/b3192165fb901164be3ae0841bc33a44966a5f63/package.json",
+      "https://github.com/ankimcp/anki-mcp-server/blob/b3192165fb901164be3ae0841bc33a44966a5f63/src/main-stdio.ts",
+      "https://github.com/ankimcp/anki-mcp-server/blob/b3192165fb901164be3ae0841bc33a44966a5f63/README.md"
+    ],
+    "source_revision": "b3192165fb901164be3ae0841bc33a44966a5f63",
+    "source_branch": "main",
+    "source_files": [
+      "package.json",
+      "src/main-stdio.ts",
+      "README.md"
+    ]
+  },
+  {
+    "id": "anki-nietus",
+    "repository": "https://github.com/nietus/anki-mcp",
+    "category": "Flashcards",
+    "use": "Anki study, review, analytics and note/deck management",
+    "source_checked": "Inspected GitHub main@ace799772dc348eb1d6c3b73537b6a6104f7e3b3 on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "0.2.0 in package.json at ace799772dc3",
+    "language": "TypeScript/JavaScript",
+    "transport": "stdio",
+    "entrypoint": "bin {\"anki-mcp\":\"./build/client.js\"}; scripts {\"build\":\"tsc && node -e \\\"require('fs').chmodSync('build/client.js', '755')\\\"\",\"prepare\":\"npm run build\",\"watch\":\"tsc --watch\",\"inspector\":\"npx @modelcontextprotocol/inspector node build/client.js\",\"pack:mcpb\":\"npm run build && node scripts/create-mcpb.mjs\",\"test\":\"vitest run\"}",
+    "dependencies": "Runtime dependencies: @modelcontextprotocol/sdk@^1.31.0, dotenv@^16.5.0, yanki-connect@^2.1.8",
+    "permissions": "Anki collection operations include note deletion, deck listing/creation and reads. Launcher loads `.env` from the project directory and current working directory; ANKI_CONNECT_HOST and port can select a remote endpoint, with optional key. A working-directory `.env` can redirect collection operations and credentials away from loopback.",
+    "install_scripts": "npm lifecycle/build hook(s): prepare=npm run build. Not executed.",
+    "blockers": "README states Node.js 18+ and running Anki with AnkiConnect. Launch only from a trusted working directory and explicitly configure loopback host unless remote access is intended and authenticated; working-directory .env can redirect collection operations. Node Stroom runtime absent; prepare hook builds package on install.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/nietus/anki-mcp/tree/ace799772dc348eb1d6c3b73537b6a6104f7e3b3",
+      "https://github.com/nietus/anki-mcp/blob/ace799772dc348eb1d6c3b73537b6a6104f7e3b3/package.json",
+      "https://github.com/nietus/anki-mcp/blob/ace799772dc348eb1d6c3b73537b6a6104f7e3b3/src/server.ts",
+      "https://github.com/nietus/anki-mcp/blob/ace799772dc348eb1d6c3b73537b6a6104f7e3b3/README.md",
+      "https://github.com/nietus/anki-mcp/blob/ace799772dc348eb1d6c3b73537b6a6104f7e3b3/src/client.ts",
+      "https://github.com/nietus/anki-mcp/blob/ace799772dc348eb1d6c3b73537b6a6104f7e3b3/src/anki.ts"
+    ],
+    "source_revision": "ace799772dc348eb1d6c3b73537b6a6104f7e3b3",
+    "source_branch": "main",
+    "source_files": [
+      "package.json",
+      "src/server.ts",
+      "README.md",
+      "src/client.ts",
+      "src/anki.ts"
+    ]
+  },
+  {
+    "id": "learners",
+    "repository": "https://github.com/arashbehmand/learners-mcp",
+    "category": "Study workflow",
+    "use": "Study notes and flashcards from caller-selected local files or HTTP(S) URLs",
+    "source_checked": "Inspected GitHub main@c7a26c0db9d28f02d8016b95e9d304279d7b1065 on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "0.1.0 in pyproject.toml at c7a26c0db9d2",
+    "language": "Python >=3.10",
+    "transport": "stdio",
+    "entrypoint": "scripts {\"learners-mcp\":\"learners_mcp.server:main\"}",
+    "dependencies": "Runtime dependencies: mcp>=1.2.0, litellm>=1.63.0,<2, pyyaml>=6.0, langchain-text-splitters>=0.3.0, lingua-language-detector>=2.2.0,<3, markitdown[all]>=0.0.1 (unconditionally requests all parser extras on normal install), genanki>=0.13.0, youtube-transcript-api>=1.0.0",
+    "permissions": "Ingestion accepts caller-selected supported file paths and HTTP(S) URLs, reading any supported local file accessible to the process and fetching URLs without an approved-root or destination-host allowlist; configured model provider receives document content; configured model provider receives document content; model API key required. `export_notes` and `export_project` accept caller-selected output paths; export implementations create parent directories and write files without confinement or existing-file checks, so they can overwrite unrelated writable files. Ordinary study operations also persist notes, flashcards and progress as readable Markdown under `./learners/<material-slug>/`; SQLite state persists under `~/.learners-mcp/`. `LEARNERS_MCP_ARTIFACT_MIRROR=off` disables artifact mirroring; `LEARNERS_MCP_ARTIFACT_DIR` and `LEARNERS_MCP_DATA_DIR` configure output and database locations. Learning-map and focus-brief tools return previews plus resource links for full content; Stroom cannot call resources/read and can only receive the preview.",
+    "install_scripts": "PEP 517 backend: {\"requires\":[\"setuptools>=68\",\"wheel\"],\"build-backend\":\"setuptools.build_meta\"}; install backend hooks were not run or audited.",
+    "blockers": "Python >=3.10; normal installation unconditionally requests the large markitdown[all] parser extras, even if document ingestion is unused. Provider API key and file-output scope; Stroom stdio is desktop-only. Restrict export output paths to approved locations and prevent unintended overwrites; server process filesystem permissions define the effective scope. Stroom stdio is desktop-only. Ordinary operations write Markdown artifacts in the current working directory and persist SQLite state in the user home; a shared/synced working directory may disclose student data. Set `LEARNERS_MCP_ARTIFACT_MIRROR=off` or choose controlled artifact/data paths with LEARNERS_MCP_ARTIFACT_DIR and LEARNERS_MCP_DATA_DIR. Restrict input file paths to approved roots and URL destinations to approved hosts before use. Stroom cannot follow resource links to read full learning maps/focus briefs; it receives only returned previews.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/arashbehmand/learners-mcp/tree/c7a26c0db9d28f02d8016b95e9d304279d7b1065",
+      "https://github.com/arashbehmand/learners-mcp/blob/c7a26c0db9d28f02d8016b95e9d304279d7b1065/pyproject.toml",
+      "https://github.com/arashbehmand/learners-mcp/blob/c7a26c0db9d28f02d8016b95e9d304279d7b1065/src/learners_mcp/server.py",
+      "https://github.com/arashbehmand/learners-mcp/blob/c7a26c0db9d28f02d8016b95e9d304279d7b1065/README.md",
+      "https://github.com/arashbehmand/learners-mcp/blob/c7a26c0db9d28f02d8016b95e9d304279d7b1065/src/learners_mcp/export/markdown.py",
+      "https://github.com/arashbehmand/learners-mcp/blob/c7a26c0db9d28f02d8016b95e9d304279d7b1065/src/learners_mcp/export/portable.py",
+      "https://github.com/arashbehmand/learners-mcp/blob/c7a26c0db9d28f02d8016b95e9d304279d7b1065/src/learners_mcp/ingestion/loader.py"
+    ],
+    "source_revision": "c7a26c0db9d28f02d8016b95e9d304279d7b1065",
+    "source_branch": "main",
+    "source_files": [
+      "pyproject.toml",
+      "src/learners_mcp/server.py",
+      "README.md",
+      "src/learners_mcp/export/markdown.py",
+      "src/learners_mcp/export/portable.py",
+      "src/learners_mcp/ingestion/loader.py"
+    ]
+  },
+  {
+    "id": "wiki-arxiv",
+    "repository": "https://github.com/ajm2004/wikiarxivmcp",
+    "category": "Reference/research",
+    "use": "Wikipedia and arXiv search (the separate frontend, not this MCP server, provides optional Gemini synthesis)",
+    "source_checked": "Inspected GitHub main@bc3cb64ca1dcaf20975cc0623f47c800d1db7f2c on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "0.1.0 in package.json at bc3cb64ca1dc",
+    "language": "TypeScript/JavaScript; Node >=18.0.0",
+    "transport": "stdio",
+    "entrypoint": "bin {\"mcp-wiki-arxiv\":\"dist/index.js\"}; scripts {\"build\":\"tsc\",\"dev\":\"tsc --watch\",\"start\":\"node dist/index.js\",\"test\":\"node dist/test/basic-test.js\",\"test:live\":\"node dist/test/live-api-test.js\",\"lint\":\"eslint src/**/*.ts\",\"clean\":\"rimraf dist\"}",
+    "dependencies": "Runtime dependencies: @modelcontextprotocol/sdk@^1.0.0, zod@^3.22.4, undici@^6.0.0, lru-cache@^10.0.0, fast-xml-parser@^4.3.0",
+    "permissions": "MCP stdio tools call Wikipedia/arXiv APIs only. Optional Gemini synthesis appears in the separate frontend deployment; selected content sent through that UI goes to Google and is not part of the surveyed MCP entrypoint.",
+    "install_scripts": "No preinstall/install/postinstall/prepare hook in selected package.json; build scripts were not run; transitive install hooks not audited.",
+    "blockers": "Stroom stdio launch is available on desktop only. Node/Python runtime, external credentials, OS access and native components vary; re-check exact release. Optional Gemini functionality is in a separate frontend server, not the MCP process.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/ajm2004/wikiarxivmcp/tree/bc3cb64ca1dcaf20975cc0623f47c800d1db7f2c",
+      "https://github.com/ajm2004/wikiarxivmcp/blob/bc3cb64ca1dcaf20975cc0623f47c800d1db7f2c/package.json",
+      "https://github.com/ajm2004/wikiarxivmcp/blob/bc3cb64ca1dcaf20975cc0623f47c800d1db7f2c/src/index.ts",
+      "https://github.com/ajm2004/wikiarxivmcp/blob/bc3cb64ca1dcaf20975cc0623f47c800d1db7f2c/README.md"
+    ],
+    "source_revision": "bc3cb64ca1dcaf20975cc0623f47c800d1db7f2c",
+    "source_branch": "main",
+    "source_files": [
+      "package.json",
+      "src/index.ts",
+      "README.md"
+    ]
+  },
+  {
+    "id": "arxiv",
+    "repository": "https://github.com/blazickjp/arxiv-mcp-server",
+    "category": "Academic papers",
+    "use": "Search and retrieve arXiv papers",
+    "source_checked": "Inspected GitHub main@1ee85601ebd3f3889254cc82489e0ea1a74bf30a on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "0.8.2 in pyproject.toml at 1ee85601ebd3",
+    "language": "Python >=3.11",
+    "transport": "stdio; HTTP supports TRANSPORT=http or streamable-http per pinned README",
+    "entrypoint": "scripts {\"arxiv-mcp-server\":\"arxiv_mcp_server:main\"}",
+    "dependencies": "Runtime dependencies: arxiv>=2.1.0, httpx>=0.24.0, python-dateutil>=2.8.2, pydantic>=2.8.0, mcp>=1.27.0,<2.0.0, aiohttp>=3.9.1, python-dotenv>=1.0.0, pydantic-settings>=2.1.0, aiofiles>=23.2.1, uvicorn>=0.30.0, starlette>=0.27.0, sse-starlette>=1.8.2, anyio>=4.2.0, lxml>=4.6.0, requests>=2.25.0 Optional extras: `[pdf]` adds pymupdf4llm and pymupdf-layout for papers without usable HTML; without it, those papers cannot be retrieved through the PDF fallback. `[pro]` adds sentence-transformers and numpy for local semantic search. `[pro]` local semantic search lazily downloads the Hugging Face model `sentence-transformers/all-MiniLM-L6-v2` on a cold cache and writes it to the local model cache.",
+    "permissions": "Outbound arXiv and Semantic Scholar requests; citation_graph makes one Semantic Scholar request per paper (optional SEMANTIC_SCHOLAR_API_KEY improves outbound Semantic Scholar quota only). Caches papers/citation data and watches on disk; force refresh can overwrite cached markdown and sidecar files. Enabling `[pro]` semantic search makes outbound requests to Hugging Face to fetch the model when not cached, and persists model files locally; no offline mode is documented. `ALLOWED_ORIGINS` is for DNS-rebinding protection; server mounts HTTP without CORS middleware. Stroom Web JSON/MCP-Protocol-Version requests require an OPTIONS preflight and cannot call it directly even if its origin is allowlisted.",
+    "install_scripts": "PEP 517 backend: {\"requires\":[\"hatchling\"],\"build-backend\":\"hatchling.build\"}; install backend hooks were not run or audited.",
+    "blockers": "Python >=3.11;  Stroom initialize/protocol compatibility remains untested. If HTTP is exposed through a reverse proxy, configure upstream authentication and network controls; the optional Semantic Scholar key only raises outbound API quota. Base install lacks PDF fallback; papers without usable HTML need the [pdf] extra. Local semantic search needs the heavier [pro] extra. `[pro]` semantic search requires the Hugging Face model to be downloaded and cached before offline use; cold-cache startup needs network and local storage. Direct cross-origin Stroom Web use is blocked because the server does not return CORS headers; use a reviewed same-origin deployment or CORS proxy.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/blazickjp/arxiv-mcp-server/tree/1ee85601ebd3f3889254cc82489e0ea1a74bf30a",
+      "https://github.com/blazickjp/arxiv-mcp-server/blob/1ee85601ebd3f3889254cc82489e0ea1a74bf30a/pyproject.toml",
+      "https://github.com/blazickjp/arxiv-mcp-server/blob/1ee85601ebd3f3889254cc82489e0ea1a74bf30a/src/arxiv_mcp_server/__main__.py",
+      "https://github.com/blazickjp/arxiv-mcp-server/blob/1ee85601ebd3f3889254cc82489e0ea1a74bf30a/README.md",
+      "https://github.com/blazickjp/arxiv-mcp-server/blob/1ee85601ebd3f3889254cc82489e0ea1a74bf30a/src/arxiv_mcp_server/tools/semantic_search.py",
+      "https://github.com/blazickjp/arxiv-mcp-server/blob/1ee85601ebd3f3889254cc82489e0ea1a74bf30a/src/arxiv_mcp_server/server.py"
+    ],
+    "source_revision": "1ee85601ebd3f3889254cc82489e0ea1a74bf30a",
+    "source_branch": "main",
+    "source_files": [
+      "pyproject.toml",
+      "src/arxiv_mcp_server/__main__.py",
+      "README.md",
+      "src/arxiv_mcp_server/tools/semantic_search.py",
+      "src/arxiv_mcp_server/server.py"
+    ]
+  },
+  {
+    "id": "pubmed",
+    "repository": "https://github.com/JackKuo666/PubMed-MCP-Server",
+    "category": "Academic papers",
+    "use": "Search PubMed articles and retrieve article details; no ClinicalTrials.gov tools found in pinned server source.",
+    "source_checked": "Inspected GitHub main@2a254f418f431e7ee5c161e38c8144890d52c20b on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "0.1.0 in pyproject.toml at 2a254f418f43",
+    "language": "Python >=3.10",
+    "transport": "stdio",
+    "entrypoint": "python pubmed_server.py (README; pyproject does not declare a console script)",
+    "dependencies": "Runtime dependencies: mcp[cli]>=1.4.1, requests>=2.25.1, beautifulsoup4>=4.9.3, asyncio>=3.4.3",
+    "permissions": "PubMed tools use NCBI APIs. A helper downloads PDFs with `open(filename, \"wb\")`, which can overwrite a relative local file; it prints status to stdout, which may corrupt stdio JSON-RPC if invoked on that route. Both keyword and advanced search print generated search URLs, including search terms, to stdout; Stroom forwards stdout as MCP protocol output, so these prints can corrupt stdio JSON-RPC.",
+    "install_scripts": "No build backend declared in inspected pyproject; no install hook identified in inspected source files. Build was not run.",
+    "blockers": "Python >=3.10; outbound NCBI requests. PDF helper writes/overwrites relative files and prints to stdout; do not enable until output channel and file target are controlled. Search methods print their generated URLs to stdout even without PDF downloads; redirect/remove or redact those prints before stdio use.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/JackKuo666/PubMed-MCP-Server/tree/2a254f418f431e7ee5c161e38c8144890d52c20b",
+      "https://github.com/JackKuo666/PubMed-MCP-Server/blob/2a254f418f431e7ee5c161e38c8144890d52c20b/pyproject.toml",
+      "https://github.com/JackKuo666/PubMed-MCP-Server/blob/2a254f418f431e7ee5c161e38c8144890d52c20b/pubmed_server.py",
+      "https://github.com/JackKuo666/PubMed-MCP-Server/blob/2a254f418f431e7ee5c161e38c8144890d52c20b/README.md",
+      "https://github.com/JackKuo666/PubMed-MCP-Server/blob/2a254f418f431e7ee5c161e38c8144890d52c20b/pubmed_web_search.py"
+    ],
+    "source_revision": "2a254f418f431e7ee5c161e38c8144890d52c20b",
+    "source_branch": "main",
+    "source_files": [
+      "pyproject.toml",
+      "pubmed_server.py",
+      "README.md",
+      "pubmed_web_search.py"
+    ]
+  },
+  {
+    "id": "openalex",
+    "repository": "https://github.com/cyanheads/openalex-mcp-server",
+    "category": "Academic papers",
+    "use": "OpenAlex works, authors, institutions, citations",
+    "source_checked": "Inspected GitHub main@1f651bf66503053a46417c7f32c7c778e859867a on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "0.11.6 in package.json at 1f651bf66503",
+    "language": "TypeScript/JavaScript; Node >=24.0.0",
+    "transport": "stdio and Streamable HTTP (README MCP_TRANSPORT_TYPE=stdio|http)",
+    "entrypoint": "bin {\"openalex-mcp-server\":\"dist/index.js\"}; scripts {\"build\":\"bun scripts/build.ts\",\"rebuild\":\"bun scripts/clean.ts && bun scripts/build.ts\",\"clean\":\"bun scripts/clean.ts\",\"devcheck\":\"bun scripts/devcheck.ts\",\"tree\":\"bun scripts/tree.ts\",\"format\":\"biome check --write .\",\"format:unsafe\":\"biome check --write --unsafe .\",\"lint:mcp\":\"bun scripts/lint-mcp.ts\",\"lint:packaging\":\"bun scripts/lint-packaging.ts\",\"list-skills\":\"bun scripts/list-skills.ts\",\"bundle\":\"bun run build && npx -y @anthropic-ai/mcpb pack . dist/openalex-mcp-server.mcpb && bun run scripts/clean-mcpb.ts dist/openalex-mcp-server.mcpb\",\"generate:field-catalog\":\"bun scripts/generate-field-catalog.ts\",\"generate:iso-codes\":\"bun scripts/generate-iso-codes.ts\",\"audit:refresh\":\"rm -f bun.lock && bun install && bun audit\",\"audit:fix\":\"bun audit fix\",\"changelog:build\":\"bun scripts/build-changelog.ts\",\"changelog:check\":\"bun scripts/build-changelog.ts --check\",\"test\":\"vitest run\",\"release:github\":\"bun scripts/release-github.ts\",\"publish-mcp\":\"mcp-publisher login github -token \\\"$(security find-generic-password -a \\\"$USER\\\" -s mcp-publisher-github-pat -w)\\\" && mcp-publisher publish\",\"start\":\"node dist/index.js\",\"start:stdio\":\"MCP_TRANSPORT_TYPE=stdio node dist/index.js\",\"start:http\":\"MCP_TRANSPORT_TYPE=http node dist/index.js\"}",
+    "dependencies": "Runtime dependencies: @cyanheads/mcp-ts-core@^0.13.27, pino-pretty@^13.2.0, zod@^4.6.7",
+    "permissions": "Source supports stdio and Streamable HTTP; outbound OpenAlex queries. README's allowedOrigins setting filters browser Origin headers only; HTTP authentication defaults to none, so it does not restrict non-browser clients. Optional MCP_USAGE_REPORTING is off unless enabled; when true, daily tool-call counts, failure types, and latency are sent to the server author. README says reports exclude arguments, results, and error messages and honor DO_NOT_TRACK. Enabled reports are sent daily and at shutdown and include a keyed hash of a random installation ID plus OS, CPU architecture, and server/runtime versions, allowing reports from one installation to be correlated; arguments, results, and error messages are excluded. Optional OPENALEX_API_KEY is sent upstream as api_key=; without it requests use anonymous rate limits. Optional OPENALEX_MAILTO sends the configured email as mailto= to identify the operator to OpenAlex.",
+    "install_scripts": "No preinstall/install/postinstall/prepare hook in selected package.json; build scripts were not run; transitive install hooks not audited.",
+    "blockers": "Node >=24 or Bun >=1.4.4; Stroom does not embed arbitrary JS runtimes. Optional OpenAlex polite-pool contact configuration and remote HTTP/auth requirements.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/cyanheads/openalex-mcp-server/tree/1f651bf66503053a46417c7f32c7c778e859867a",
+      "https://github.com/cyanheads/openalex-mcp-server/blob/1f651bf66503053a46417c7f32c7c778e859867a/package.json",
+      "https://github.com/cyanheads/openalex-mcp-server/blob/1f651bf66503053a46417c7f32c7c778e859867a/src/index.ts",
+      "https://github.com/cyanheads/openalex-mcp-server/blob/1f651bf66503053a46417c7f32c7c778e859867a/README.md"
+    ],
+    "source_revision": "1f651bf66503053a46417c7f32c7c778e859867a",
+    "source_branch": "main",
+    "source_files": [
+      "package.json",
+      "src/index.ts",
+      "README.md"
+    ]
+  },
+  {
+    "id": "notion",
+    "repository": "https://github.com/makenotion/notion-mcp-server",
+    "category": "Notes/docs",
+    "use": "Notion workspace search and page operations",
+    "source_checked": "Inspected GitHub main@9508ae7c1b19baff04e247d864cf82cf42e53072 on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "2.7.0 in package.json at 9508ae7c1b19",
+    "language": "TypeScript",
+    "transport": "stdio and Streamable HTTP; local HTTP defaults to 127.0.0.1 and uses bearer-token auth",
+    "entrypoint": "notion-mcp-server CLI (package bin bin/cli.mjs); --transport stdio|http",
+    "dependencies": "Runtime dependencies: @modelcontextprotocol/sdk@^1.32.2, axios@^1.21.0, express@^4.22.3, mustache@^4.2.0, node-fetch@^3.3.2, openapi-client-axios@^7.9.1, openapi-schema-validator@^12.1.3, openapi-types@^12.1.3, which@^5.0.0, yargs@^17.7.3, zod@^4.6.7",
+    "permissions": "This self-hosted package uses a manually configured Notion integration token via NOTION_TOKEN or OPENAPI_MCP_HEADERS; it does not provide the hosted service's OAuth setup. Optional per-request Notion-Token passthrough is separate from gateway bearer auth. HTTP mode uses bearer-token auth by default; --unsafe-disable-auth bypasses it and is unsafe. Notion token permissions and sharing determine workspace access. When HTTP starts without --auth-token or AUTH_TOKEN, it generates a random gateway bearer token and writes it to a mode-0600 `.notion-mcp-auth-token-<pid>` file in the OS temporary directory; the token rotates at each process launch. Set AUTH_TOKEN for a stable gateway credential. This gateway token is separate from the Notion integration token. Stroom Web sends JSON and MCP-Protocol-Version headers, triggering a cross-origin OPTIONS preflight; the server applies bearer authentication to OPTIONS too, so preflight without the token returns 401. A stable AUTH_TOKEN does not make direct cross-origin Stroom Web access work.",
+    "install_scripts": "No preinstall/install/postinstall/prepare hook in selected package.json; build scripts were not run; transitive install hooks not audited.",
+    "blockers": "Node runtime; manual Notion integration token and page-sharing setup required. Keep the HTTP bearer-token default. --unsafe-disable-auth is explicitly unsafe and only suitable on an isolated network. Default HTTP startup creates a sensitive temporary token file and rotates it on restart, invalidating a previously saved gateway credential. Configure stable AUTH_TOKEN for a persistent Stroom gateway token; protect temp-file access and retain HTTP auth. Direct cross-origin Stroom Web use is blocked: its OPTIONS preflight lacks the bearer token and the server returns 401. Use a reviewed same-origin deployment or authenticated proxy; setting AUTH_TOKEN alone does not resolve the browser preflight.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/makenotion/notion-mcp-server/tree/9508ae7c1b19baff04e247d864cf82cf42e53072",
+      "https://github.com/makenotion/notion-mcp-server/blob/9508ae7c1b19baff04e247d864cf82cf42e53072/package.json",
+      "https://github.com/makenotion/notion-mcp-server/blob/9508ae7c1b19baff04e247d864cf82cf42e53072/src/init-server.ts",
+      "https://github.com/makenotion/notion-mcp-server/blob/9508ae7c1b19baff04e247d864cf82cf42e53072/README.md",
+      "https://github.com/makenotion/notion-mcp-server/blob/9508ae7c1b19baff04e247d864cf82cf42e53072/scripts/start-server.ts"
+    ],
+    "source_revision": "9508ae7c1b19baff04e247d864cf82cf42e53072",
+    "source_branch": "main",
+    "source_files": [
+      "package.json",
+      "src/init-server.ts",
+      "README.md",
+      "scripts/start-server.ts"
+    ]
+  },
+  {
+    "id": "filesystem",
+    "repository": "https://github.com/modelcontextprotocol/servers",
+    "category": "Docs/files",
+    "use": "Read/write files within configured roots",
+    "source_checked": "Inspected GitHub main@27190e142ff46b7795382ebdb54bff916d751726 on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "2.5.0 in package.json at 27190e142ff4",
+    "language": "TypeScript/JavaScript; Node >=24",
+    "transport": "stdio and Streamable HTTP (README)",
+    "entrypoint": "mcp-server-filesystem package binary dist/index.js; README documents stdio/Streamable HTTP",
+    "dependencies": "Runtime dependencies: @modelcontextprotocol/node@^2.1.1, @modelcontextprotocol/server@^2.3.1, diff@^9.0.0, minimatch@^11.0.8, zod@^4.2.0",
+    "permissions": "Read/write/delete paths under configured roots. Stdio clients with Roots can replace CLI roots unless --confine-roots is set. Stroom advertises empty capabilities and cannot send Roots; both stdio and HTTP must be started with at least one approved CLI directory, or the server exits on the older protocol path. Delete requires form elicitation; Stroom advertises empty capabilities, so its delete calls are refused. 2026-07-28 clients declaring form elicitation can confirm deletes over stdio or HTTP. Clients without elicitation and 2025-era HTTP clients are refused unless --allow-unconfirmed-delete is set. README documents no CORS headers and rejection of non-localhost browser origins.",
+    "install_scripts": "npm lifecycle/build hook(s): prepare=npm run build. Not executed.",
+    "blockers": "Node >=24; prepare lifecycle runs npm build. Roots-capable clients can override CLI roots unless --confine-roots is set. Both Stroom stdio and HTTP require at least one approved CLI root because it advertises no Roots capability; without a CLI directory the server exits on the older protocol path. HTTP also requires command-line roots. Stroom cannot answer elicitation, so its deletes stay blocked by default; --allow-unconfirmed-delete enables unconfirmed deletion for clients that cannot be asked. Stroom Web cannot directly call the HTTP endpoint because it sends no CORS headers and rejects non-localhost browser origins; do not expose file access without an explicit network/auth boundary.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/modelcontextprotocol/servers/tree/27190e142ff46b7795382ebdb54bff916d751726/src/filesystem",
+      "https://github.com/modelcontextprotocol/servers/blob/27190e142ff46b7795382ebdb54bff916d751726/src/filesystem/package.json",
+      "https://github.com/modelcontextprotocol/servers/blob/27190e142ff46b7795382ebdb54bff916d751726/src/filesystem/index.ts",
+      "https://github.com/modelcontextprotocol/servers/blob/27190e142ff46b7795382ebdb54bff916d751726/src/filesystem/README.md"
+    ],
+    "source_revision": "27190e142ff46b7795382ebdb54bff916d751726",
+    "source_branch": "main",
+    "source_files": [
+      "src/filesystem/package.json",
+      "src/filesystem/index.ts",
+      "src/filesystem/README.md"
+    ]
+  },
+  {
+    "id": "fetch",
+    "repository": "https://github.com/modelcontextprotocol/servers",
+    "category": "Research/web",
+    "use": "Fetch web pages and convert to text",
+    "source_checked": "Inspected GitHub main@27190e142ff46b7795382ebdb54bff916d751726 on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "2026.12.18 in pyproject.toml at 27190e142ff4",
+    "language": "Python >=3.11.5",
+    "transport": "stdio by default; Streamable HTTP via --transport streamable-http",
+    "entrypoint": "scripts {\"mcp-server-fetch\":\"mcp_server_fetch:main\"}",
+    "dependencies": "Runtime dependencies: beautifulsoup4>=4.7.1, httpx[socks]>=0.27, markdownify>=0.13.1, mcp>=2.3,<3, protego>=0.6.2, pydantic>=2.0.0, readabilipy>=0.3.0, requests>=2.32.3",
+    "permissions": "Outbound fetch rejects private/loopback/link-local addresses by default and rechecks redirects. If Node >=14 is on PATH and Readability.js dependencies are missing, first HTML extraction runs npm install into ReadabiliPy’s `javascript` package directory (persistent install writes, npm registry egress, unpinned ranges). Readability.js also uses a temporary directory for extraction input/output. `--no-readability-js` disables Node/npm and uses pure Python. Proxy-only hostnames are not checked against the proxy’s DNS resolution, and proxy DNS is not pinned; server environment automatically uses HTTP_PROXY, HTTPS_PROXY, ALL_PROXY and honors NO_PROXY.",
+    "install_scripts": "PEP 517 hatchling backend; not run. On first HTML extraction with Node >=14 and missing JS dependencies, source also runs npm install in ReadabiliPy’s persistent `javascript` directory; preinstalled dependencies or `--no-readability-js` avoid this.",
+    "blockers": "Python >=3.11.5; Node >=14 activates first-use npm registry access and unpinned JavaScript dependency install into the installed ReadabiliPy package tree. Use --no-readability-js to avoid the runtime install/JS path; no isolation is provided. Stroom Web cannot directly call the HTTP endpoint because it rejects non-localhost browser origins (HTTP 403); do not expose through an unreviewed proxy. Review inherited proxy environment settings and restrict destinations at the proxy; private-address checks do not constrain proxy-side DNS or proxy-only hostnames.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/modelcontextprotocol/servers/tree/27190e142ff46b7795382ebdb54bff916d751726/src/fetch",
+      "https://github.com/modelcontextprotocol/servers/blob/27190e142ff46b7795382ebdb54bff916d751726/src/fetch/pyproject.toml",
+      "https://github.com/modelcontextprotocol/servers/blob/27190e142ff46b7795382ebdb54bff916d751726/src/fetch/src/mcp_server_fetch/__main__.py",
+      "https://github.com/modelcontextprotocol/servers/blob/27190e142ff46b7795382ebdb54bff916d751726/src/fetch/README.md"
+    ],
+    "source_revision": "27190e142ff46b7795382ebdb54bff916d751726",
+    "source_branch": "main",
+    "source_files": [
+      "src/fetch/pyproject.toml",
+      "src/fetch/src/mcp_server_fetch/__main__.py",
+      "src/fetch/README.md"
+    ]
+  },
+  {
+    "id": "git",
+    "repository": "https://github.com/modelcontextprotocol/servers",
+    "category": "Docs/code",
+    "use": "Inspect and manipulate a configured Git repository",
+    "source_checked": "Inspected GitHub main@27190e142ff46b7795382ebdb54bff916d751726 on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "2026.12.18 in pyproject.toml at 27190e142ff4",
+    "language": "Python >=3.10",
+    "transport": "stdio by default; Streamable HTTP via --transport streamable-http",
+    "entrypoint": "mcp-server-git (PEP 621 console script); --repository confines tools to one enclosing Git worktree",
+    "dependencies": "Runtime dependencies: click>=8.1.7, gitpython>=3.1.60, mcp>=2.3,<3, pydantic>=2.12.0 External executable: Git CLI must be installed and on PATH; GitPython delegates repository operations to it.",
+    "permissions": "Without --repository, tools can read and mutate any Git repository the process can reach. With it, the whole enclosing worktree is in scope; source notes Git hooks, filters, drivers and config can execute programs as ordinary Git would. README says any client reaching the HTTP port can use the server; it rejects non-localhost browser origins and sends no CORS headers.",
+    "install_scripts": "PEP 517 backend: {\"requires\":[\"hatchling\"],\"build-backend\":\"hatchling.build\"}; install backend hooks were not run or audited.",
+    "blockers": "Python >=3.10; default is unrestricted among accessible repositories. Always pass --repository to constrain scope; Git hooks/config from the selected repository can run programs. Stroom Web cannot directly call the HTTP endpoint because it sends no CORS headers and rejects non-localhost browser origins; any client reaching an exposed port can use it, so enforce an explicit network/auth boundary. Requires the external Git executable in PATH in addition to Python packages.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/modelcontextprotocol/servers/tree/27190e142ff46b7795382ebdb54bff916d751726/src/git",
+      "https://github.com/modelcontextprotocol/servers/blob/27190e142ff46b7795382ebdb54bff916d751726/src/git/pyproject.toml",
+      "https://github.com/modelcontextprotocol/servers/blob/27190e142ff46b7795382ebdb54bff916d751726/src/git/src/mcp_server_git/server.py",
+      "https://github.com/modelcontextprotocol/servers/blob/27190e142ff46b7795382ebdb54bff916d751726/src/git/README.md"
+    ],
+    "source_revision": "27190e142ff46b7795382ebdb54bff916d751726",
+    "source_branch": "main",
+    "source_files": [
+      "src/git/pyproject.toml",
+      "src/git/src/mcp_server_git/server.py",
+      "src/git/README.md"
+    ]
+  },
+  {
+    "id": "memory",
+    "repository": "https://github.com/modelcontextprotocol/servers",
+    "category": "Study memory",
+    "use": "Persistent knowledge graph memory",
+    "source_checked": "Inspected GitHub main@27190e142ff46b7795382ebdb54bff916d751726 on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "2.2.4 in package.json at 27190e142ff4",
+    "language": "TypeScript/JavaScript; Node >=24",
+    "transport": "stdio and Streamable HTTP (--transport streamable-http per README)",
+    "entrypoint": "bin {\"mcp-server-memory\":\"dist/index.js\"}; scripts {\"build\":\"tsc && shx chmod +x dist/*.js\",\"prepare\":\"npm run build\",\"watch\":\"tsc --watch\",\"test\":\"vitest run\",\"format\":\"prettier --write \\\"**/*.{ts,mts,cts,js,mjs,cjs}\\\" --ignore-path ../../.prettierignore\",\"format:check\":\"prettier --check \\\"**/*.{ts,mts,cts,js,mjs,cjs}\\\" --ignore-path ../../.prettierignore\",\"lint\":\"eslint . --max-warnings 0\",\"typecheck\":\"tsc -p tsconfig.test.json\",\"coverage\":\"vitest run --coverage\",\"check\":\"npm run format:check && npm run lint && npm run typecheck && npm run build\",\"validate\":\"npm run check && npm run test\"}",
+    "dependencies": "Runtime dependencies: @modelcontextprotocol/node@^2.1.1, @modelcontextprotocol/server@^2.3.1, zod@^4.2.0",
+    "permissions": "Persists knowledge-graph JSON locally and has mutable entity/observation operations; file path and retention require user control. HTTP README documents no CORS headers and rejection of non-localhost browser origins.",
+    "install_scripts": "npm lifecycle/build hook(s): prepare=npm run build. Not executed.",
+    "blockers": "Node >=24 and local memory file access; prepare lifecycle runs npm build; Stroom does not embed arbitrary Node. Stroom Web cannot directly call the HTTP endpoint because it sends no CORS headers and rejects non-localhost browser origins; protect memory access with an explicit network/auth boundary before exposing it.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/modelcontextprotocol/servers/tree/27190e142ff46b7795382ebdb54bff916d751726/src/memory",
+      "https://github.com/modelcontextprotocol/servers/blob/27190e142ff46b7795382ebdb54bff916d751726/src/memory/package.json",
+      "https://github.com/modelcontextprotocol/servers/blob/27190e142ff46b7795382ebdb54bff916d751726/src/memory/index.ts",
+      "https://github.com/modelcontextprotocol/servers/blob/27190e142ff46b7795382ebdb54bff916d751726/src/memory/README.md"
+    ],
+    "source_revision": "27190e142ff46b7795382ebdb54bff916d751726",
+    "source_branch": "main",
+    "source_files": [
+      "src/memory/package.json",
+      "src/memory/index.ts",
+      "src/memory/README.md"
+    ]
+  },
+  {
+    "id": "sequential-thinking",
+    "repository": "https://github.com/modelcontextprotocol/servers",
+    "category": "Study workflow",
+    "use": "Structured sequential reasoning scratchpad",
+    "source_checked": "Inspected GitHub main@27190e142ff46b7795382ebdb54bff916d751726 on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "2.2.2 in package.json at 27190e142ff4",
+    "language": "TypeScript/JavaScript; Node >=24",
+    "transport": "stdio and Streamable HTTP (--transport streamable-http per README)",
+    "entrypoint": "bin {\"mcp-server-sequential-thinking\":\"dist/index.js\"}; scripts {\"build\":\"tsc && shx chmod +x dist/*.js\",\"prepare\":\"npm run build\",\"watch\":\"tsc --watch\",\"test\":\"vitest run\",\"format\":\"prettier --write \\\"**/*.{ts,mts,cts,js,mjs,cjs}\\\" --ignore-path ../../.prettierignore\",\"format:check\":\"prettier --check \\\"**/*.{ts,mts,cts,js,mjs,cjs}\\\" --ignore-path ../../.prettierignore\",\"lint\":\"eslint . --max-warnings 0\",\"typecheck\":\"tsc -p tsconfig.test.json\",\"coverage\":\"vitest run --coverage\",\"check\":\"npm run format:check && npm run lint && npm run typecheck && npm run build\",\"validate\":\"npm run check && npm run test\"}",
+    "dependencies": "Runtime dependencies: @modelcontextprotocol/node@^2.1.1, @modelcontextprotocol/server@^2.3.1, chalk@^6.0.1, zod@^4.2.0",
+    "permissions": "Stdio thought history is connection-scoped. Streamable HTTP history/branches are process-wide and shared among clients. Thought contents are logged to stderr by default; DISABLE_THOUGHT_LOGGING=true disables the log. HTTP README documents no CORS headers and rejection of non-localhost browser origins.",
+    "install_scripts": "npm lifecycle/build hook(s): prepare=npm run build. Not executed.",
+    "blockers": "Node >=24; prepare hook runs npm build. HTTP state is shared across clients and thought content is written to stderr; run one process per client and disable thought logging when required. Stroom Web cannot directly call the HTTP endpoint because it sends no CORS headers and rejects non-localhost browser origins; protect exposed service access with a network/auth boundary.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/modelcontextprotocol/servers/tree/27190e142ff46b7795382ebdb54bff916d751726/src/sequentialthinking",
+      "https://github.com/modelcontextprotocol/servers/blob/27190e142ff46b7795382ebdb54bff916d751726/src/sequentialthinking/package.json",
+      "https://github.com/modelcontextprotocol/servers/blob/27190e142ff46b7795382ebdb54bff916d751726/src/sequentialthinking/index.ts",
+      "https://github.com/modelcontextprotocol/servers/blob/27190e142ff46b7795382ebdb54bff916d751726/src/sequentialthinking/README.md"
+    ],
+    "source_revision": "27190e142ff46b7795382ebdb54bff916d751726",
+    "source_branch": "main",
+    "source_files": [
+      "src/sequentialthinking/package.json",
+      "src/sequentialthinking/index.ts",
+      "src/sequentialthinking/README.md"
+    ]
+  },
+  {
+    "id": "sqlite",
+    "repository": "https://github.com/modelcontextprotocol/servers-archived",
+    "category": "Study data",
+    "use": "Query and inspect SQLite database",
+    "source_checked": "Inspected GitHub main@9be4674d1ddf8c469e6461a27a337eeb65f76c2e on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "0.6.2 in pyproject.toml at 9be4674d1ddf",
+    "language": "Python >=3.10",
+    "transport": "stdio",
+    "entrypoint": "scripts {\"mcp-server-sqlite\":\"mcp_server_sqlite:main\"}",
+    "dependencies": "Runtime dependencies: mcp[cli]>=1.6.0",
+    "permissions": "SQL tools mutate the configured database: `write_query` executes any statement not beginning with SELECT, including VACUUM INTO that can create files outside the configured DB path; `create_table` independently creates and commits schema changes. The process therefore has filesystem write scope beyond the DB path. At startup it opens or creates the database at --db-path, default `./sqlite_mcp_server.db`, and may create parent directories before any tool call.",
+    "install_scripts": "PEP 517 backend: {\"requires\":[\"hatchling\"],\"build-backend\":\"hatchling.build\"}; install backend hooks were not run or audited.",
+    "blockers": "Archived project; Python >=3.10 and configured database-file access. Restrict process filesystem/output permissions to contain VACUUM INTO. For read-only use, disable both `write_query` and `create_table` and independently enforce filesystem/database read-only permissions; a disposable DB alone does not constrain files written outside its path. Stroom stdio is desktop-only. Set an explicit approved --db-path; the default creates/opens a database in the working directory at startup even if mutation tools are disabled.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/modelcontextprotocol/servers-archived/tree/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/sqlite",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/sqlite/pyproject.toml",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/sqlite/src/mcp_server_sqlite/server.py",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/sqlite/README.md",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/sqlite/src/mcp_server_sqlite/__init__.py"
+    ],
+    "source_revision": "9be4674d1ddf8c469e6461a27a337eeb65f76c2e",
+    "source_branch": "main",
+    "source_files": [
+      "src/sqlite/pyproject.toml",
+      "src/sqlite/src/mcp_server_sqlite/server.py",
+      "src/sqlite/README.md",
+      "src/sqlite/src/mcp_server_sqlite/__init__.py"
+    ]
+  },
+  {
+    "id": "postgres",
+    "repository": "https://github.com/modelcontextprotocol/servers-archived",
+    "category": "Study data",
+    "use": "Inspect/query PostgreSQL database",
+    "source_checked": "Inspected GitHub main@9be4674d1ddf8c469e6461a27a337eeb65f76c2e on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "0.6.2 in package.json at 9be4674d1ddf",
+    "language": "TypeScript; Node.js",
+    "transport": "stdio",
+    "entrypoint": "mcp-server-postgres <database-url> (positional URL is mandatory; exits if omitted); package bin dist/index.js; scripts {\"build\":\"tsc && shx chmod +x dist/*.js\",\"prepare\":\"npm run build\",\"watch\":\"tsc --watch\"}",
+    "dependencies": "Runtime dependencies: @modelcontextprotocol/sdk@1.0.1, pg@^8.13.0",
+    "permissions": "PostgreSQL handler passes caller-supplied SQL directly to pg. It begins a transaction and schedules rollback without awaiting it; this wrapper does not guarantee read-only access or reliably rollback every operation. The configured database role must independently enforce read-only permissions. Credentials and endpoint are supplied in the mandatory positional URL; avoid passwords in process arguments.",
+    "install_scripts": "npm lifecycle/build hook(s): prepare=npm run build. Not executed.",
+    "blockers": "Archived project; Node/TypeScript only. Mandatory positional database URL; do not embed passwords in process arguments. Configure a database role with read-only permissions; the server transaction/rollback wrapper is not an access-control boundary. Stroom does not embed arbitrary Node.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/modelcontextprotocol/servers-archived/tree/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/postgres",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/postgres/package.json",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/postgres/index.ts",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/postgres/README.md"
+    ],
+    "source_revision": "9be4674d1ddf8c469e6461a27a337eeb65f76c2e",
+    "source_branch": "main",
+    "source_files": [
+      "src/postgres/package.json",
+      "src/postgres/index.ts",
+      "src/postgres/README.md"
+    ]
+  },
+  {
+    "id": "time",
+    "repository": "https://github.com/modelcontextprotocol/servers",
+    "category": "Study utilities",
+    "use": "Timezone conversion and current-time lookup",
+    "source_checked": "Inspected GitHub main@27190e142ff46b7795382ebdb54bff916d751726 on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "2026.12.18 in pyproject.toml at 27190e142ff4",
+    "language": "Python >=3.10",
+    "transport": "stdio by default; Streamable HTTP via --transport streamable-http",
+    "entrypoint": "scripts {\"mcp-server-time\":\"mcp_server_time:main\"}",
+    "dependencies": "Runtime dependencies: mcp>=2.3,<3, pydantic>=2.0.0, tzdata>=2024.2, tzlocal>=5.3.1",
+    "permissions": "Uses system timezone data and time conversion; no account or user-file permission found.",
+    "install_scripts": "PEP 517 backend: {\"requires\":[\"hatchling\"],\"build-backend\":\"hatchling.build\"}; install backend hooks were not run or audited.",
+    "blockers": "Python >=3.10 plus tzdata/tzlocal; HTTP mode needs host/session review, Stroom handshake untested. Stroom Web cannot directly call the HTTP endpoint because it rejects non-localhost browser origins (HTTP 403); do not expose through an unreviewed proxy.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/modelcontextprotocol/servers/tree/27190e142ff46b7795382ebdb54bff916d751726/src/time",
+      "https://github.com/modelcontextprotocol/servers/blob/27190e142ff46b7795382ebdb54bff916d751726/src/time/pyproject.toml",
+      "https://github.com/modelcontextprotocol/servers/blob/27190e142ff46b7795382ebdb54bff916d751726/src/time/src/mcp_server_time/server.py",
+      "https://github.com/modelcontextprotocol/servers/blob/27190e142ff46b7795382ebdb54bff916d751726/src/time/README.md"
+    ],
+    "source_revision": "27190e142ff46b7795382ebdb54bff916d751726",
+    "source_branch": "main",
+    "source_files": [
+      "src/time/pyproject.toml",
+      "src/time/src/mcp_server_time/server.py",
+      "src/time/README.md"
+    ]
+  },
+  {
+    "id": "brave-search",
+    "repository": "https://github.com/modelcontextprotocol/servers-archived",
+    "category": "Research/web",
+    "use": "Brave web search",
+    "source_checked": "Inspected GitHub main@9be4674d1ddf8c469e6461a27a337eeb65f76c2e on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "0.6.2 in package.json at 9be4674d1ddf",
+    "language": "TypeScript",
+    "transport": "stdio",
+    "entrypoint": "bin {\"mcp-server-brave-search\":\"dist/index.js\"}; scripts {\"build\":\"tsc && shx chmod +x dist/*.js\",\"prepare\":\"npm run build\",\"watch\":\"tsc --watch\"}",
+    "dependencies": "Runtime dependencies: @modelcontextprotocol/sdk@1.0.1",
+    "permissions": "Outbound Brave Search requests; BRAVE_API_KEY required and query text leaves the device.",
+    "install_scripts": "npm lifecycle/build hook(s): prepare=npm run build. Not executed.",
+    "blockers": "Archived project; Node and BRAVE_API_KEY required; query text leaves device. Stroom does not embed arbitrary Node.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/modelcontextprotocol/servers-archived/tree/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/brave-search",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/brave-search/package.json",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/brave-search/index.ts",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/brave-search/README.md"
+    ],
+    "source_revision": "9be4674d1ddf8c469e6461a27a337eeb65f76c2e",
+    "source_branch": "main",
+    "source_files": [
+      "src/brave-search/package.json",
+      "src/brave-search/index.ts",
+      "src/brave-search/README.md"
+    ]
+  },
+  {
+    "id": "github",
+    "repository": "https://github.com/modelcontextprotocol/servers-archived",
+    "category": "Docs/code",
+    "use": "GitHub repository/issue/PR operations",
+    "source_checked": "Inspected GitHub main@9be4674d1ddf8c469e6461a27a337eeb65f76c2e on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "0.6.2 in package.json at 9be4674d1ddf",
+    "language": "TypeScript",
+    "transport": "stdio",
+    "entrypoint": "bin {\"mcp-server-github\":\"dist/index.js\"}; scripts {\"build\":\"tsc && shx chmod +x dist/*.js\",\"prepare\":\"npm run build\",\"watch\":\"tsc --watch\"}",
+    "dependencies": "Runtime dependencies: @modelcontextprotocol/sdk@1.0.1, @types/node@^22, @types/node-fetch@^2.6.12, node-fetch@^3.3.2, universal-user-agent@^7.0.2, zod@^3.22.4, zod-to-json-schema@^3.23.5",
+    "permissions": "GitHub API access. Public repository search works without a token with lower rate limits; a token is optional for anonymous/public reads, but private repository access and write operations require a credential with matching scope. Before submitting an issue, source serializes and logs issue options, including issue content, to stderr; Stroom forwards stderr to debug output. Redact private content before handling and use least-privilege credentials.",
+    "install_scripts": "npm lifecycle/build hook(s): prepare=npm run build. Not executed.",
+    "blockers": "Archived project; Node required. Public searches can run anonymously under lower rate limits. Private repository access and writes require appropriately scoped credentials; avoid broad write scopes. Stroom does not embed arbitrary Node.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/modelcontextprotocol/servers-archived/tree/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/github",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/github/package.json",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/github/index.ts",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/github/README.md",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/github/common/utils.ts",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/github/operations/repository.ts"
+    ],
+    "source_revision": "9be4674d1ddf8c469e6461a27a337eeb65f76c2e",
+    "source_branch": "main",
+    "source_files": [
+      "src/github/package.json",
+      "src/github/index.ts",
+      "src/github/README.md",
+      "src/github/common/utils.ts",
+      "src/github/operations/repository.ts"
+    ]
+  },
+  {
+    "id": "slack",
+    "repository": "https://github.com/modelcontextprotocol/servers-archived",
+    "category": "Docs/collaboration",
+    "use": "List channels, read histories/replies, post messages, manage reactions and look up users; pinned source has no search tool.",
+    "source_checked": "Inspected GitHub main@9be4674d1ddf8c469e6461a27a337eeb65f76c2e on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "0.6.2 in package.json at 9be4674d1ddf",
+    "language": "TypeScript",
+    "transport": "stdio",
+    "entrypoint": "mcp-server-slack package binary; startup requires SLACK_BOT_TOKEN and SLACK_TEAM_ID",
+    "dependencies": "Runtime dependencies: @modelcontextprotocol/sdk@1.0.1",
+    "permissions": "Slack API token/OAuth scopes control workspace access; tools can read histories/replies and post/write messages, plus change reactions. Pinned handler logs each complete request to stderr before validation, including message text for posts and replies; Stroom forwards stderr to debug output. Redact private message content before handling.",
+    "install_scripts": "npm lifecycle/build hook(s): prepare=npm run build. Not executed.",
+    "blockers": "Archived project; Node; requires SLACK_BOT_TOKEN and SLACK_TEAM_ID plus Slack API scopes. Some tools post/write messages; remote credentials and workspace data are sensitive. Full Slack requests, including message bodies, are written to stderr and forwarded by Stroom; redact private message text or redirect logs before use.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/modelcontextprotocol/servers-archived/tree/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/slack",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/slack/package.json",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/slack/index.ts",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/slack/README.md"
+    ],
+    "source_revision": "9be4674d1ddf8c469e6461a27a337eeb65f76c2e",
+    "source_branch": "main",
+    "source_files": [
+      "src/slack/package.json",
+      "src/slack/index.ts",
+      "src/slack/README.md"
+    ]
+  },
+  {
+    "id": "puppeteer",
+    "repository": "https://github.com/modelcontextprotocol/servers-archived",
+    "category": "Research/web",
+    "use": "Browser automation and page inspection",
+    "source_checked": "Inspected GitHub main@9be4674d1ddf8c469e6461a27a337eeb65f76c2e on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "0.6.2 in package.json at 9be4674d1ddf",
+    "language": "TypeScript",
+    "transport": "stdio",
+    "entrypoint": "bin {\"mcp-server-puppeteer\":\"dist/index.js\"}; scripts {\"build\":\"tsc && shx chmod +x dist/*.js\",\"prepare\":\"npm run build\",\"watch\":\"tsc --watch\"}",
+    "dependencies": "Runtime dependencies: @modelcontextprotocol/sdk@1.0.1, puppeteer@^23.4.0",
+    "permissions": "Browser can reach local files/private networks. Tool callers control launchOptions and can set allowDangerous to bypass blocked browser flags; Docker defaults use --no-sandbox/--single-process. Page JavaScript evaluation is exposed.",
+    "install_scripts": "npm lifecycle/build hook(s): prepare=npm run build. Not executed.",
+    "blockers": "Archived project; Node/Puppeteer browser binary. Docker mode disables Chromium sandbox, and caller-controlled launch flags can remove browser protections; no isolation boundary is provided, so unsafe browser options need removal or verified sandboxing.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/modelcontextprotocol/servers-archived/tree/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/puppeteer",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/puppeteer/package.json",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/puppeteer/index.ts",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/puppeteer/README.md"
+    ],
+    "source_revision": "9be4674d1ddf8c469e6461a27a337eeb65f76c2e",
+    "source_branch": "main",
+    "source_files": [
+      "src/puppeteer/package.json",
+      "src/puppeteer/index.ts",
+      "src/puppeteer/README.md"
+    ]
+  },
+  {
+    "id": "playwright",
+    "repository": "https://github.com/microsoft/playwright-mcp",
+    "category": "Research/web",
+    "use": "Browser automation via Playwright",
+    "source_checked": "Inspected GitHub main@8725bb0ab6791d126c60561ba9c78b2782fe7779 on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "0.0.88 in package.json at 8725bb0ab679",
+    "language": "TypeScript/JavaScript; Node >=20",
+    "transport": "stdio by default; SSE/HTTP mode is available with --port",
+    "entrypoint": "npx @playwright/mcp [--port 8931] (package bin cli.js; README documents SSE transport)",
+    "dependencies": "Runtime dependencies: playwright@1.67.0-alpha-2026-12-17, playwright-core@1.67.0-alpha-2026-12-17",
+    "permissions": "Browser automation can navigate/interact with allowed web hosts; `browser_run_code_unsafe` executes arbitrary JavaScript inside the Playwright server process and is RCE-equivalent. Browser host allow-lists do not isolate this process. Default browser profile persists login information across sessions; `--isolated` uses an isolated profile mode. Protect the persistent profile and its stored authentication state. File uploads accept caller-selected local paths. With no Roots capability, default file access is the current working directory; the unrestricted file-access override and explicitly named output files can expose/write broader paths, with outputs resolved relative to workspace root. Stroom advertises empty capabilities, so websites reached by browser automation may receive student files from the default working directory.",
+    "install_scripts": "No preinstall/install/postinstall/prepare hook in selected package.json; build scripts were not run; transitive install hooks not audited.",
+    "blockers": "Node >=20 and native browser binaries. The unsafe arbitrary-code tool violates the no-isolation/no-arbitrary-code boundary; do not enable or integrate unless it is removed/disabled or run inside a verified sandbox. Default profile retains browser login state across runs; use `--isolated` when persistence is not wanted. Use a dedicated restricted working directory and narrowly scoped file access; Stroom supplies no Roots, so default cwd files can be uploaded to websites. Disable the arbitrary-code tool separately; that does not remove file uploads or output-file writes.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/microsoft/playwright-mcp/tree/8725bb0ab6791d126c60561ba9c78b2782fe7779",
+      "https://github.com/microsoft/playwright-mcp/blob/8725bb0ab6791d126c60561ba9c78b2782fe7779/package.json",
+      "https://github.com/microsoft/playwright-mcp/blob/8725bb0ab6791d126c60561ba9c78b2782fe7779/cli.js",
+      "https://github.com/microsoft/playwright-mcp/blob/8725bb0ab6791d126c60561ba9c78b2782fe7779/README.md"
+    ],
+    "source_revision": "8725bb0ab6791d126c60561ba9c78b2782fe7779",
+    "source_branch": "main",
+    "source_files": [
+      "package.json",
+      "cli.js",
+      "README.md"
+    ]
+  },
+  {
+    "id": "wolframalpha",
+    "repository": "https://github.com/akalaric/mcp-wolframalpha",
+    "category": "Math/science",
+    "use": "Wolfram Alpha computational queries",
+    "source_checked": "Inspected GitHub main@d8997acdc14b7a5439d7acefe197389415213373 on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "0.1.0 in pyproject.toml at d8997acdc14b",
+    "language": "Python >=3.10",
+    "transport": "stdio",
+    "entrypoint": "python3 src/core/server.py (stdio MCP command in configs/vscode_mcp.json); server.py calls mcp.run(). main.py is a separate interactive Google Gemini terminal client, not the MCP entrypoint; --ui starts optional Gradio UI.",
+    "dependencies": "Runtime dependencies: aiohttp>=3.12.15, fastmcp>=2.11.0, google-generativeai>=0.8.5, gradio>=5.39.0, langchain-core>=0.3.72, langchain-google-genai>=2.0.10, python-dotenv>=1.1.1, wolframalpha>=5.1.3 uv.lock pins httpx 0.28.1.",
+    "permissions": "MCP server calls Wolfram Alpha with WOLFRAM_API_KEY. The separate main.py terminal client reads interactive input and calls Google Gemini; it is not required for MCP server startup. Optional Gradio UI is a separate path. Wolfram client configures INFO logging and fallback requests put the app ID (`appid`) and student query (`input`) in URL parameters. With HTTPX 0.28.1 and INFO request logging, the full URL can expose the API key and query in logs; Stroom forwards stderr to debug output. Suppress or redact request logs before using credentials.",
+    "install_scripts": "No build backend declared in inspected pyproject; no install hook identified in inspected source files. Build was not run.",
+    "blockers": "Python >=3.10; MCP entrypoint requires WOLFRAM_API_KEY. main.py is an interactive non-MCP Gemini client and must not be used as the Stroom stdio command; the dependency set includes optional Google Gemini/Gradio integrations and is comparatively heavy. Suppress/redact INFO request logs before using the API key; fallback request URLs may include both key and student query, and Stroom forwards stderr.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/akalaric/mcp-wolframalpha/tree/d8997acdc14b7a5439d7acefe197389415213373",
+      "https://github.com/akalaric/mcp-wolframalpha/blob/d8997acdc14b7a5439d7acefe197389415213373/pyproject.toml",
+      "https://github.com/akalaric/mcp-wolframalpha/blob/d8997acdc14b7a5439d7acefe197389415213373/src/core/server.py",
+      "https://github.com/akalaric/mcp-wolframalpha/blob/d8997acdc14b7a5439d7acefe197389415213373/README.md",
+      "https://github.com/akalaric/mcp-wolframalpha/blob/d8997acdc14b7a5439d7acefe197389415213373/main.py",
+      "https://github.com/akalaric/mcp-wolframalpha/blob/d8997acdc14b7a5439d7acefe197389415213373/configs/vscode_mcp.json",
+      "https://github.com/akalaric/mcp-wolframalpha/blob/d8997acdc14b7a5439d7acefe197389415213373/src/api/wolfram_client.py",
+      "https://github.com/akalaric/mcp-wolframalpha/blob/d8997acdc14b7a5439d7acefe197389415213373/uv.lock"
+    ],
+    "source_revision": "d8997acdc14b7a5439d7acefe197389415213373",
+    "source_branch": "main",
+    "source_files": [
+      "pyproject.toml",
+      "src/core/server.py",
+      "README.md",
+      "main.py",
+      "configs/vscode_mcp.json",
+      "src/api/wolfram_client.py",
+      "uv.lock"
+    ]
+  },
+  {
+    "id": "wikipedia",
+    "repository": "https://github.com/soukouki/local-wikipedia",
+    "category": "Reference",
+    "use": "Wikipedia search and article content",
+    "source_checked": "Inspected GitHub main@11befda96593eec8bb1fe594ee4bc1fdc2067644 on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "Unknown: no package manifest in inspected repository tree.",
+    "language": "Python",
+    "transport": "SSE via mcp.sse_app() mounted at /; Stroom legacy SSE family is supported, but endpoint handshake was not tested",
+    "entrypoint": "docker-compose up (README starts HTTP MCP endpoint on port 29423)",
+    "dependencies": "Dockerfile uses Ubuntu 24.04, PostgreSQL 16 with PGroonga, Groonga and groonga-tokenizer-mecab; Python dependencies are installed unpinned: datasets, huggingface_hub, psycopg2-binary, mcp, pyyaml, starlette, uvicorn.",
+    "permissions": "Serves an offline Wikipedia/PGroonga corpus. Compose bind-mounts ./data and ./data/postgresql as writable host directories, so corpus and database state persist on the host. Pinned code binds Uvicorn to 0.0.0.0:29423, exposing unauthenticated HTTP/SSE to network interfaces unless network policy blocks it.",
+    "install_scripts": "Dockerfile performs apt package installation and unpinned pip installs; docker-compose build/start then first-run corpus download are described. No build/container steps were executed.",
+    "blockers": "Requires Docker Compose, Ubuntu container, PostgreSQL 16/PGroonga, Groonga MeCab tokenizer and a multi-hour large corpus download. Compose writes persistent host data under ./data and ./data/postgresql. The source binds to 0.0.0.0; require a loopback bind or explicit network/auth boundary before use. MCP endpoint handshake remains untested.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/soukouki/local-wikipedia/tree/11befda96593eec8bb1fe594ee4bc1fdc2067644",
+      "https://github.com/soukouki/local-wikipedia/blob/11befda96593eec8bb1fe594ee4bc1fdc2067644/README.md",
+      "https://github.com/soukouki/local-wikipedia/blob/11befda96593eec8bb1fe594ee4bc1fdc2067644/src/local-wikipedia.py",
+      "https://github.com/soukouki/local-wikipedia/blob/11befda96593eec8bb1fe594ee4bc1fdc2067644/Dockerfile",
+      "https://github.com/soukouki/local-wikipedia/blob/11befda96593eec8bb1fe594ee4bc1fdc2067644/docker-compose.yml"
+    ],
+    "source_revision": "11befda96593eec8bb1fe594ee4bc1fdc2067644",
+    "source_branch": "main",
+    "source_files": [
+      "README.md",
+      "src/local-wikipedia.py",
+      "Dockerfile",
+      "docker-compose.yml"
+    ]
+  },
+  {
+    "id": "mcp-everything",
+    "repository": "https://github.com/modelcontextprotocol/servers",
+    "category": "MCP interoperability",
+    "use": "Test server exposing sample MCP capabilities",
+    "source_checked": "Inspected GitHub main@27190e142ff46b7795382ebdb54bff916d751726 on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "2.5.0 in package.json at 27190e142ff4",
+    "language": "TypeScript/JavaScript; Node >=24",
+    "transport": "stdio, legacy SSE, and Streamable HTTP (package scripts and README)",
+    "entrypoint": "bin {\"mcp-server-everything\":\"dist/index.js\"}; scripts {\"build\":\"tsc && shx cp -r docs dist/ && shx chmod +x dist/*.js\",\"prepare\":\"npm run build\",\"watch\":\"tsc --watch\",\"start:stdio\":\"node dist/index.js stdio\",\"start:sse\":\"node dist/index.js sse\",\"start:streamableHttp\":\"node dist/index.js streamableHttp\",\"test\":\"vitest run\",\"format\":\"prettier --write \\\"**/*.{ts,mts,cts,js,mjs,cjs}\\\" --ignore-path ../../.prettierignore\",\"format:check\":\"prettier --check \\\"**/*.{ts,mts,cts,js,mjs,cjs}\\\" --ignore-path ../../.prettierignore\",\"lint\":\"eslint . --max-warnings 0\",\"typecheck\":\"tsc -p tsconfig.test.json\",\"coverage\":\"vitest run --coverage\",\"check\":\"npm run format:check && npm run lint && npm run typecheck && npm run build\",\"validate\":\"npm run check && npm run test\"}; README describes stdio, SSE and Streamable HTTP startup",
+    "dependencies": "Runtime dependencies: @modelcontextprotocol/node@^2.1.1, @modelcontextprotocol/server@^2.3.1, @modelcontextprotocol/server-legacy@^2.3.1, cors@^2.8.5, express@^5.3.0, zod@^4.2.0",
+    "permissions": "Test server includes get-env (partial credential-name masking; GET_ENV_INCLUDE_SECRETS=1 exposes all environment values to model context) and gzip-file-as-resource outbound URL fetching. Streamable HTTP is unauthenticated by default; optional MCP_AUTH_TOKENS adds bearer auth. Legacy HTTP+SSE remains unauthenticated. Both HTTP transports reject browser requests from non-localhost origins (403). URL fetching checks resolved addresses, but the README notes the address checked can differ from the address ultimately contacted; do not treat the private-address check as a complete SSRF boundary.",
+    "install_scripts": "npm lifecycle/build hook(s): prepare=npm run build. Not executed.",
+    "blockers": "Node >=24; prepare hook runs npm build. HTTP defaults to loopback; non-loopback needs TLS/auth review. URL fetch is broad by default (any public domain) with private-address protection; do not enable GET_ENV_INCLUDE_SECRETS. Stroom Web cannot directly call either HTTP transport because non-localhost browser origins are rejected with 403. URL-fetch DNS/address validation can be bypassed by changed resolution between check and connect; apply independent outbound network controls before enabling untrusted URLs.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/modelcontextprotocol/servers/tree/27190e142ff46b7795382ebdb54bff916d751726/src/everything",
+      "https://github.com/modelcontextprotocol/servers/blob/27190e142ff46b7795382ebdb54bff916d751726/src/everything/package.json",
+      "https://github.com/modelcontextprotocol/servers/blob/27190e142ff46b7795382ebdb54bff916d751726/src/everything/index.ts",
+      "https://github.com/modelcontextprotocol/servers/blob/27190e142ff46b7795382ebdb54bff916d751726/src/everything/README.md"
+    ],
+    "source_revision": "27190e142ff46b7795382ebdb54bff916d751726",
+    "source_branch": "main",
+    "source_files": [
+      "src/everything/package.json",
+      "src/everything/index.ts",
+      "src/everything/README.md"
+    ]
+  },
+  {
+    "id": "mcp-google-drive",
+    "repository": "https://github.com/modelcontextprotocol/servers-archived",
+    "category": "Docs/files",
+    "use": "Google Drive full-text search with matching file names/MIME types; file content access is via resources not callable in Stroom",
+    "source_checked": "Inspected GitHub main@9be4674d1ddf8c469e6461a27a337eeb65f76c2e on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "0.6.2 in package.json at 9be4674d1ddf",
+    "language": "TypeScript",
+    "transport": "stdio",
+    "entrypoint": "bin {\"mcp-server-gdrive\":\"dist/index.js\"}; run `mcp-server-gdrive auth` separately before stdio startup to authorize and save access credentials; scripts {\"build\":\"tsc && shx chmod +x dist/*.js\",\"prepare\":\"npm run build\",\"watch\":\"tsc --watch\"}",
+    "dependencies": "Runtime dependencies: @google-cloud/local-auth@^3.0.1, @modelcontextprotocol/sdk@1.0.1, googleapis@^144.0.0",
+    "permissions": "Server uses Google Drive `drive.readonly` for list/search/get/download/export. Its search sends fullText queries to Drive and returns matching names and MIME types, so callers can search indexed document contents and infer which files match sensitive terms. In Stroom, only the `search` tool is callable; the server exposes download/export via resources/read, which Stroom does not implement. OAuth client JSON (`gcp-oauth.keys.json` or GDRIVE_OAUTH_PATH) is user-provided; a separate `auth` invocation is required to save access credentials (`.gdrive-server-credentials.json` or GDRIVE_CREDENTIALS_PATH) before server startup; both are sensitive local JSON files; this does not write Drive documents.",
+    "install_scripts": "npm lifecycle/build hook(s): prepare=npm run build. Not executed.",
+    "blockers": "Archived project; Node and Google OAuth setup required; server exits before stdio startup if saved access credentials are missing, so run the separate `auth` command after providing the OAuth client JSON. Stroom can call search but cannot request resources/read, so file download/export is unavailable in this app. Local OAuth credential JSON files are sensitive and persist on disk; Stroom does not embed arbitrary Node.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/modelcontextprotocol/servers-archived/tree/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/gdrive",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/gdrive/package.json",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/gdrive/index.ts",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/gdrive/README.md"
+    ],
+    "source_revision": "9be4674d1ddf8c469e6461a27a337eeb65f76c2e",
+    "source_branch": "main",
+    "source_files": [
+      "src/gdrive/package.json",
+      "src/gdrive/index.ts",
+      "src/gdrive/README.md"
+    ]
+  },
+  {
+    "id": "mcp-redis",
+    "repository": "https://github.com/modelcontextprotocol/servers-archived",
+    "category": "Study data",
+    "use": "Query/manage Redis database",
+    "source_checked": "Inspected GitHub main@9be4674d1ddf8c469e6461a27a337eeb65f76c2e on 2026-12-19; manifest/source metadata fetched read-only.",
+    "version": "0.1.1 in package.json at 9be4674d1ddf",
+    "language": "TypeScript",
+    "transport": "stdio",
+    "entrypoint": "bin {\"mcp-server-redis\":\"dist/index.js\"}; launcher accepts optional positional Redis URL, default redis://localhost:6379; npm scripts {\"build\":\"tsc && shx chmod +x dist/*.js\",\"prepare\":\"npm run build\",\"watch\":\"tsc --watch\"}",
+    "dependencies": "Runtime dependencies: @modelcontextprotocol/sdk@^1.7.0, @types/node@^22.10.2, @types/redis@^4.0.10, redis@^4.7.0",
+    "permissions": "Connects to the configured Redis URL (optional positional argument defaults to redis://localhost:6379) and exposes key read/write/delete operations. Credentials are needed only if the Redis server requires authentication. Without auth on the default local Redis, those tools can access the existing local instance. Source logs the full Redis URL on success and failure; credential-bearing URL values are forwarded by Stroom stderr debug output.",
+    "install_scripts": "npm lifecycle/build hook(s): prepare=npm run build. Not executed.",
+    "blockers": "Archived project; review the default localhost Redis target and its authentication configuration before launch because an unauthenticated local Redis instance can be read, modified, or deleted. Optional URL credentials are logged in full; do not use credential-bearing URLs until logging is redacted. Node runtime required.",
+    "assessment": "Static source/manifest review only; exact revision is recorded; no package installation, server launch, or MCP protocol call was performed.",
+    "evidence": [
+      "https://github.com/modelcontextprotocol/servers-archived/tree/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/redis",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/redis/package.json",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/redis/src/index.ts",
+      "https://github.com/modelcontextprotocol/servers-archived/blob/9be4674d1ddf8c469e6461a27a337eeb65f76c2e/src/redis/README.md"
+    ],
+    "source_revision": "9be4674d1ddf8c469e6461a27a337eeb65f76c2e",
+    "source_branch": "main",
+    "source_files": [
+      "src/redis/package.json",
+      "src/redis/src/index.ts",
+      "src/redis/README.md"
+    ]
+  }
+]
