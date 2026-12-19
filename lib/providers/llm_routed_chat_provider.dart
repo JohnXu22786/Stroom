@@ -11,6 +11,7 @@ import '../models/ai_stream_event.dart';
 import '../ai_gateway/ai_gateway.dart';
 import '../services/attachment_storage.dart';
 import '../services/conol_chat.dart';
+import '../services/deepseek_chat_request.dart' show DeepSeekRateLimited;
 import '../services/huggingchat_client.dart';
 import '../services/yuanbao_chat.dart';
 import '../services/notrack_chat.dart';
@@ -1718,6 +1719,13 @@ class LlmRoutedChatProvider extends BaseChatProvider {
               if (apiError is Map) throw _streamRequestError(apiError);
               OpenAICompatibleChatProvider.throwIfApiError(data);
               if (fragments != null) {
+                // DeepSeek hint events can report failure after partial text.
+                if (personal && data['type'] == 'error') {
+                  if (data['finish_reason'] == 'rate_limit_reached') {
+                    throw DeepSeekRateLimited();
+                  }
+                  throw StateError('DeepSeek response failed');
+                }
                 if (personal && apiError != null && apiError != false &&
                     apiError != 0 && apiError != '') {
                   throw StateError('DeepSeek response failed');
