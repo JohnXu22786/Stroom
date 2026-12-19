@@ -260,6 +260,8 @@ class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
   String? invalidInput;
   bool lateFailure = false;
   static const candidateFailures = {
+    'blocked': 'data: {"promptFeedback":{"blockReason":"SAFETY","blockReasonMessage":"private-demo"}}\n\n',
+    'bad-list': 'data: {"candidates":{"private":"private-demo"}}\n\n',
     'other-index': 'data: {"candidates":[{"index":1,"content":{"parts":[{"functionCall":{"name":"lookup","args":{}}}]}}]}\n\n',
     'missing-first': 'data: {"candidates":[null,{"content":{"parts":[{"text":"other"}]}}]}\n\n',
   };
