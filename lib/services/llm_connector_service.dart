@@ -598,7 +598,7 @@ abstract final class LlmConnectorRegistry {
       canRefreshCredentials: true,
       quotaAvailability: LlmQuotaAvailability.requestUsageOnly,
     ),
-    LlmConnectorDefinition(
+    if (!kIsWeb) LlmConnectorDefinition(
       id: 'copilot-web',
       displayName: 'Microsoft Copilot Web',
       protocol: LlmNativeProtocol.openAIChatCompletions,
@@ -1031,6 +1031,7 @@ String _websiteSessionBinding(LlmAccount account) {
     throw const LlmAccountConnectorException();
   }
   if (account.connectorType == 'copilot-web') {
+    if (kIsWeb) throw const LlmAccountConnectorException();
     final scope = jsonEncode([account.id, 'https://copilot.microsoft.com', 'wss://copilot.microsoft.com']);
     return '$_copilotWebPrefix${crypto.sha256.convert(utf8.encode(scope))}.';
   }
