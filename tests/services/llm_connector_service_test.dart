@@ -758,7 +758,7 @@ void main() {
     var rotate = false;
     final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
       captured.add(options);
-      expect(options.headers['Cookie'], search ? '__Secure-next-auth.session-token=mock' : inner ? 'token=mock' : 'sid=mock');
+      expect(options.headers['Cookie'], search ? '__Secure-next-auth.session-token.0=mo; __Secure-next-auth.session-token.1=ck' : inner ? 'token=mock' : 'sid=mock');
       expect(options.followRedirects, isFalse);
       if (inner) {
         expect(options.headers['USER-TOKEN'],'mock');
@@ -843,7 +843,7 @@ void main() {
       authType:'cookie',status:LlmAccountStatus.ready,
       endpointConfig: {'baseUrl':search ? 'https://www.perplexity.ai/rest' : inner ? 'https://platformapi.innerai.com/api/v1' : t3 ? 'https://t3.chat/api' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api','apiProtocol':'openai.chat_completions'},
       models:[LlmUpstreamModel(id:'model-model',upstreamModelId:selected,displayName:selected,capabilities:const {'chat':true,'streaming':true})],
-    ),secret:search ? '__Secure-next-auth.session-token=mock' : inner ? 'token=mock' : 'sid=mock');
+    ),secret:search ? '__Secure-next-auth.session-token.0=mo; __Secure-next-auth.session-token.1=ck' : inner ? 'token=mock' : 'sid=mock');
     final catalog = await accounts.discoverModels(saved,refreshRemote:true);
     expect(catalog.single.upstreamModelId,selected);
     if (search) {

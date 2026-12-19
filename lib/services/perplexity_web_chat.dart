@@ -9,9 +9,25 @@ import 'llm_connector_cancellation.dart';
 const perplexityBase = 'https://www.perplexity.ai/rest';
 const perplexityModels = {'pplx-auto': 'pplx_pro', 'pplx-sonar': 'turbo'};
 
-bool validPerplexityCookie(String session) =>
-    RegExp(r'^__Secure-next-auth.session-token=[A-Za-z0-9._~-]+$')
-        .hasMatch(session);
+bool validPerplexityCookie(String session) {
+  if (session.length > 8192) return false;
+  const name = '__Secure-next-auth.session-token';
+  final pairs = session.split(RegExp(r'; ?'));
+  final expected = {
+    for (var i = 0; i < pairs.length; i++)
+      pairs.length == 1 ? name : '$name.$i',
+  };
+  final token = RegExp(r'^[A-Za-z0-9._~-]+$');
+  for (final pair in pairs) {
+    final separator = pair.indexOf('=');
+    if (separator < 1 ||
+        !expected.remove(pair.substring(0, separator)) ||
+        !token.hasMatch(pair.substring(separator + 1))) {
+      return false;
+    }
+  }
+  return expected.isEmpty;
+}
 
 /// A fresh, web-search-enabled query. Never reuse a previous backend thread.
 Stream<AIStreamEvent> sendPerplexityWeb({

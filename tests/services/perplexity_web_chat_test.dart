@@ -30,6 +30,21 @@ class _Transport implements HttpClientAdapter {
 }
 
 void main() {
+  test('requires exact session names and contiguous unique chunks', () {
+    const n = '__Secure-next-auth.session-token';
+    expect(validPerplexityCookie('$n.1=b; $n.0=a'), isTrue);
+    for (final bad in [
+      '__Secure-next-authXsession-token=x',
+      '$n.0=a',
+      '$n.0=a;$n.2=b',
+      '$n.0=a;$n.0=b',
+      '$n=x;$n.1=b',
+      '$n.0=a;$n.1=',
+      '$n.00=a;$n.1=b',
+    ]) {
+      expect(validPerplexityCookie(bad), isFalse);
+    }
+  });
   for (final mode in [
     'pplx-auto',
     'pplx-sonar',
