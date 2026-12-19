@@ -247,8 +247,13 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
     LlmChatRouteDiagnostics.revision.addListener(_refreshDiagnostics);
   }
 
+  final _renewals = <CancelToken>{};
+
   @override
   void dispose() {
+    for (final token in _renewals) {
+      token.cancel();
+    }
     LlmChatRouteDiagnostics.revision.removeListener(_refreshDiagnostics);
     _tabController.dispose();
     _accountsScrollController.dispose();
@@ -419,10 +424,12 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
             '当前版本暂不支持个人账号登录。API 密钥无法续期此账号。');
         return false;
       }
+      final token = CancelToken();
+      _renewals.add(token);
       try {
         final saved = await _saveAccountResult(
           gateway,
-          _AccountEditResult(account, '', requiresOAuthAuthorization: true),
+          _AccountEditResult(account, '', requiresOAuthAuthorization: true, personalCancelToken: token),
         );
         if (saved == null || !mounted) return false;
         await _afterSave(saved);
@@ -434,6 +441,8 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
               '授权失败');
         }
         return false;
+      } finally {
+        _renewals.remove(token);
       }
     }
     final saved = await showDialog<AiGatewayAccount>(
@@ -727,6 +736,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       return gateway.oauthAuthorization.authorize(
         result.account,
         configuration: result.oauthConfiguration,
+        personalCancelToken: result.personalCancelToken,
         openInAppAuthorization: browser == AccountBrowser.embedded
             ? (authorizationUri, callbackUri, cancelSignal) async {
                 if (!mounted) return false;
@@ -4816,6 +4826,7 @@ String _strategyLabel(
 };
 
 class _AccountEditResult {
+  final CancelToken? personalCancelToken;
   final AiGatewayAccount account;
   final String secret;
   final Map<String, String> oauthConfiguration;
@@ -4827,6 +4838,7 @@ class _AccountEditResult {
     this.account,
     this.secret, {
     this.oauthConfiguration = const {},
+    this.personalCancelToken,
     this.requiresOAuthAuthorization = false,
     this.requiresCliLogin = false,
     this.traeCallbackIssued = false,
@@ -5221,11 +5233,14 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
   late bool _details = widget.account != null;
   bool _nameEdited = false;
 
+  CancelToken? _personalLogin;
+
   Future<void> _addPersonal(String provider) async {
     if (_saving) return;
     final name = widget.personalProviders[provider]!;
     _suggestName('$name OAuth');
     _saving = true;
+    _personalLogin = CancelToken();
     try {
       final saved = await widget.onSave(_AccountEditResult(
         AiGatewayAccount(
@@ -5237,6 +5252,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         ),
         '',
         requiresOAuthAuthorization: true,
+        personalCancelToken: _personalLogin,
       ));
       if (mounted && saved != null) Navigator.pop(context, saved);
     } on AiGatewayOAuthException {
@@ -5245,6 +5261,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         content: Text(AppLocalizations.of(context)?.llmProviderAuthorizationFailed(name) ?? '授权失败'),
       ));
     } finally {
+      _personalLogin = null;
       _saving = false;
     }
   }
@@ -5808,6 +5825,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
 
   @override
   void dispose() {
+    _personalLogin?.cancel();
     _nameFocus.dispose();
     _endpointFocus.dispose();
     _credentialFocus.dispose();
