@@ -147,7 +147,8 @@ abstract class _PersonalFixture implements PersonalInferenceAdapter {
     'deepseek' => deepSeekModes.keys.single,
     _ => 'fixture-model',
   };
-  bool get tools => provider == 'claude' || provider == 'gemini';
+  bool toolsRevoked = false;
+  bool get tools => !toolsRevoked && (provider == 'claude' || provider == 'gemini');
   @override
   final String provider;
   @override
@@ -1023,6 +1024,16 @@ void main() {
         throwsA(isA<LlmAccountConnectorException>()),
       );
       fixture.subject = 'member';
+      if (fixture.tools) {
+        final before = fixture.requests;
+        await expectLater(accounts.submitPersonal(account, modelId, {
+          'tools': [{'name': 'lookup'}],
+        }, stream: true, cancelToken: null, onRequestSent: () async {
+          fixture.toolsRevoked = true;
+        }), throwsA(isA<LlmAccountConnectorException>()));
+        expect(fixture.requests, before);
+        fixture.toolsRevoked = false;
+      }
       var marked = false;
       await expectLater(
         accounts.submitPersonal(

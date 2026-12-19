@@ -1443,7 +1443,12 @@ class LlmAccountConnectorService {
       throw const InvalidPersonalRequest();
     }
     final session = await _personalSession(account, cancelToken: cancelToken);
-    if (!session.access.models.any((m) => m.upstreamModelId == model)) {
+    final tools = payload['tools'];
+    final requiresTools = tools != null && (tools is! List || tools.isNotEmpty);
+    bool eligible(LlmUpstreamModel candidate) =>
+        candidate.upstreamModelId == model &&
+        (!requiresTools || candidate.capabilities['tools'] == true);
+    if (!session.access.models.any(eligible)) {
       throw const LlmAccountConnectorException();
     }
     if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
@@ -1454,7 +1459,7 @@ class LlmAccountConnectorService {
           current.credentialRef != account.credentialRef ||
           current.connectorType != account.connectorType ||
           current.authType != 'personal' ||
-          !current.models.any((m) => m.upstreamModelId == model) ||
+          !current.models.any(eligible) ||
           current.status == LlmAccountStatus.paused ||
           current.status == LlmAccountStatus.needsAttention) {
         throw const LlmAccountConnectorException();
@@ -1465,7 +1470,7 @@ class LlmAccountConnectorService {
     Future<void> revalidate() async {
       if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
       final latest = await _personalSession(account, cancelToken: cancelToken);
-      if (!latest.access.models.any((m) => m.upstreamModelId == model)) {
+      if (!latest.access.models.any(eligible)) {
         throw const LlmAccountConnectorException();
       }
       await checkCurrent();
