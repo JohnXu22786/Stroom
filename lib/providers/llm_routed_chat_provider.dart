@@ -1500,6 +1500,13 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                 throw StateError('Invalid Claude tool input');
               }
             }
+            if (claude && data['type'] == 'content_block_delta') {
+              final delta = data['delta'];
+              if (delta is Map && delta['type'] == 'input_json_delta' &&
+                  delta['partial_json'] is! String) {
+                throw StateError('Invalid Claude tool input');
+              }
+            }
             if (claude && data['type'] == 'message_stop') completed = true;
             if (gemini && data['candidates'] is List) {
               final candidates = data['candidates'] as List;
