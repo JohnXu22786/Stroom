@@ -10657,7 +10657,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         onTap: () => select('notion-web|cookie'),
       ));
     }
-    if (matchesCookie('dola dola-web cookie')) {
+    if (matchesCookie('dola dola-web cookie', dolaModels)) {
       add('Dola', 'dola-web', ListTile(
         key: const ValueKey('llm_dola_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
@@ -10684,7 +10684,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         onTap: () => select('t3-web|cookie'),
       ));
     }
-    if (matchesCookie('grok grok-web cookie')) {
+    if (matchesCookie('grok grok-web cookie', grokModes)) {
       add('Grok', 'grok-web', ListTile(
         key: const ValueKey('llm_grok_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
@@ -10693,7 +10693,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         onTap: () => select('grok-web|cookie'),
       ));
     }
-    if (matchesCookie('perplexity perplexity-web cookie sonar')) {
+    if (matchesCookie('perplexity perplexity-web cookie sonar', perplexityModels.keys)) {
       add('Perplexity', 'perplexity-web', ListTile(
         key: const ValueKey('llm_perplexity_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
@@ -10702,7 +10702,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         onTap: () => select('perplexity-web|cookie'),
       ));
     }
-    if (matchesCookie('notrack notrack-web cookie')) {
+    if (matchesCookie('notrack notrack-web cookie', const [notrackModel])) {
       add('Notrack', 'notrack-web', ListTile(
         key: const ValueKey('llm_notrack_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
