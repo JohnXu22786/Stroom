@@ -680,6 +680,31 @@ void main() {
         throwsA(isA<LlmConnectorAuthenticationRequired>()));
     expect(calls.single.uri.path, uc ? '/ws/00000000-0000-4000-8000-000000000001' : catalogPath);
     expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.needsAttention);
+    if (uc || pq || venice) {
+      final store = accounts.credentialStore as _MemoryCredentials;
+      final secret = store.values[saved.credentialRef]!;
+      final fresh = await accounts.saveAccount(LlmAccount(
+        id: '$site-expiry', displayName: site, connectorType: site,
+        authType: 'session_token', status: LlmAccountStatus.ready, models: saved.models,
+      ), secret: secret);
+      final parts = secret.split('.');
+      final claims = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1])))) as Map;
+      claims['exp'] = 1;
+      parts[1] = base64Url.encode(utf8.encode(jsonEncode(claims))).replaceAll('=', '');
+      store.values[fresh.credentialRef!] = parts.join('.');
+      calls.clear();
+      var sent = false;
+      final expired = await client.request(
+        account: fresh, modelId: selected, stream: true,
+        onRequestSent: () async { sent = true; },
+        body: {'model': selected, 'messages': [{'role':'user','content':'hello'}]},
+      );
+      await expectLater((expired.body as Stream).drain<void>(),
+          throwsA(isA<LlmConnectorAuthenticationRequired>()));
+      expect(sent, isFalse);
+      expect(calls, isEmpty);
+      expect((await accounts.getAccount(fresh.id))!.status, LlmAccountStatus.needsAttention);
+    }
   });
   }
 
