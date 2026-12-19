@@ -1496,7 +1496,8 @@ class LlmRoutedChatProvider extends BaseChatProvider {
             if (claude && data['type'] == 'content_block_start') {
               final block = data['content_block'];
               if (block is Map && block['type'] == 'tool_use' &&
-                  block.containsKey('input') && block['input'] is! Map) {
+                  (block['name'] is! String || (block['name'] as String).trim().isEmpty ||
+                      (block.containsKey('input') && block['input'] is! Map))) {
                 throw StateError('Invalid Claude tool input');
               }
             }
@@ -1548,8 +1549,10 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                 for (final rawPart in parts.whereType<Map>()) {
                   final part = Map<String, dynamic>.from(rawPart);
                   final call = part['functionCall'];
-                  if (gemini && call is Map && call.containsKey('args') &&
-                      call['args'] is! Map) {
+                  if (gemini && part.containsKey('functionCall') &&
+                      (call is! Map || call['name'] is! String ||
+                          (call['name'] as String).trim().isEmpty ||
+                          (call.containsKey('args') && call['args'] is! Map))) {
                     throw StateError('Invalid Gemini tool input');
                   }
                   if (part['text'] is String) {
