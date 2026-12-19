@@ -1,14 +1,17 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/services/llm_connector_http_client.dart';
 import 'package:stroom/services/personal_sse.dart';
+import 'package:stroom/services/deepseek_chat_request.dart';
 
 class _Transport implements HttpClientAdapter {
   _Transport(this.status, this.mime);
   final int status;
   final String mime;
+  Stream<Uint8List>? incoming;
   int requests = 0;
   bool closed = false;
   @override
@@ -19,6 +22,14 @@ class _Transport implements HttpClientAdapter {
   ) async {
     requests++;
     expect(options.followRedirects, isFalse);
+    if (incoming != null)
+      return ResponseBody(
+        incoming!,
+        200,
+        headers: {
+          'content-type': [mime],
+        },
+      );
     if (status == 0) {
       return ResponseBody(
         Stream.error(Exception('private')),
@@ -45,6 +56,89 @@ class _Transport implements HttpClientAdapter {
 }
 
 void main() {
+  test(
+    'DeepSeek receive timeout releases listener before client cleanup',
+    () async {
+      final idle = StreamController<Uint8List>();
+      addTearDown(idle.close);
+      final transport = _Transport(200, 'text/event-stream')
+        ..incoming = idle.stream;
+      final client = Dio()..httpClientAdapter = transport;
+      addTearDown(() => client.close(force: true));
+      final result = runZoned(
+        () async {
+          final stream = await DeepSeekChatRequest.send(
+            authorizedClient: client,
+            body: {
+              'messages': [
+                {'role': 'user', 'content': 'hello'},
+              ],
+            },
+            sessionId: 'owned',
+            mode: DeepSeekChatMode.standard,
+            cancelToken: null,
+          );
+          await stream.drain<void>();
+        },
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, duration, callback) =>
+              parent.createTimer(
+                zone,
+                duration == const Duration(minutes: 2)
+                    ? Duration.zero
+                    : duration,
+                callback,
+              ),
+        ),
+      );
+      await expectLater(
+        result.timeout(const Duration(seconds: 1)),
+        throwsA(
+          isA<DioException>().having(
+            (e) => e.type,
+            'type',
+            DioExceptionType.receiveTimeout,
+          ),
+        ),
+      );
+      expect(idle.hasListener, isFalse);
+      expect(transport.closed, isFalse);
+    },
+  );
+  test('Idle personal SSE releases listener and client', () async {
+    final idle = StreamController<Uint8List>();
+    addTearDown(idle.close);
+    final transport = _Transport(200, 'text/event-stream')
+      ..incoming = idle.stream;
+    final token = CancelToken();
+    final stream = personalSse(
+      endpoint: Uri.https('grant.invalid', '/turn'),
+      openClient: () => Dio()..httpClientAdapter = transport,
+      body: {},
+      cancelToken: token,
+    );
+    final result = runZoned(
+      () => stream.toList(),
+      zoneSpecification: ZoneSpecification(
+        createTimer: (self, parent, zone, duration, callback) =>
+            parent.createTimer(
+              zone,
+              duration == const Duration(minutes: 2) ? Duration.zero : duration,
+              callback,
+            ),
+      ),
+    );
+    await expectLater(
+      result.timeout(
+        const Duration(seconds: 1),
+        onTimeout: () => fail('stalled'),
+      ),
+      throwsStateError,
+    );
+    expect(transport.closed, isTrue);
+    expect(idle.hasListener, isFalse);
+    expect(token.isCancelled, isFalse);
+  });
   for (final early in [true, false]) {
     test('Sanitize personal SSE cancellation early=$early', () async {
       final token = CancelToken();

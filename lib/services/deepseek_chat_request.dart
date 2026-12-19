@@ -114,6 +114,7 @@ abstract final class DeepSeekChatRequest {
       options: Options(
         followRedirects: false,
         responseType: ResponseType.stream,
+        receiveTimeout: const Duration(minutes: 2),
         headers: const {'Accept': 'text/event-stream'},
         validateStatus: (status) => status == 200,
       ),

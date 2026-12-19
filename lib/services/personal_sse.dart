@@ -77,6 +77,7 @@ Stream<List<int>> personalSse({
       cancelToken: cancelToken,
       options: Options(
         responseType: ResponseType.stream,
+        receiveTimeout: const Duration(minutes: 2),
         followRedirects: false,
         validateStatus: (_) => true,
         headers: {'Accept': 'text/event-stream'},
