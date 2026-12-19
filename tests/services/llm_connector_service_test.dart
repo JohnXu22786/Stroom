@@ -641,6 +641,18 @@ void main() {
       expect(events.map((e) => e.text).join(), 'reply');
     }
     expect(calls,hasLength(pq ? 6 : kimi || venice || uc || adapta || copilot ? 2 : twin || playground ? 4 : 8));
+    if (pq) {
+      final cancel = CancelToken();
+      calls.clear();
+      final response = await client.request(
+        account: saved, modelId: selected, stream: true, cancelToken: cancel,
+        onRequestSent: () async { cancel.cancel(); },
+        body: {'model': selected, 'messages': [{'role':'user','content':'hello'}]},
+      );
+      await expectLater((response.body as Stream).drain<void>(),
+          throwsA(isA<LlmConnectorRequestCancelled>()));
+      expect(calls, isEmpty);
+    }
     await _pauseDuringRead(accounts, client, saved, selected, calls);
     if (copilot) {
       final modes = await accounts.discoverModels(saved, refreshRemote: true);
