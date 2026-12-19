@@ -245,6 +245,7 @@ class _LateDenial extends _SseFixture {
 
 class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
   _SseFixture(super.provider);
+  bool errorEvent = false;
 
   @override
   Uri personalEndpoint(String credential, String model) {
@@ -262,7 +263,7 @@ class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
       'gemini' => 'data: {"candidates":[{"content":{"parts":[{"text":"reply"},{"functionCall":{"name":"lookup","args":{"q":"demo"}}}]},"finishReason":"STOP"}]}\n\n',
       _ => throw StateError('Unexpected fixture'),
     };
-    final transport = _SseAdapter([data], captureBody: true);
+    final transport = _SseAdapter([if (errorEvent) 'event: error\ndata: {}\n\n', data], captureBody: true);
     final client = Dio()..httpClientAdapter = transport;
     client.interceptors.add(InterceptorsWrapper(onResponse: (response, handler) {
       expect(response.requestOptions.followRedirects, isFalse);
@@ -925,8 +926,18 @@ void main() {
         }
       }
       var expectedRequests = 2;
+      if (fixture is _SseFixture) {
+        fixture.errorEvent = true;
+        for (final provider in providers) {
+          await expectLater(provider.chatStream(messages, tools: const [
+            {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
+          ]).toList(), throwsA(isA<AiGatewayExecutionException>()));
+          expectedRequests++;
+        }
+        fixture.errorEvent = false;
+      }
       if (fixture is _DeepSeekFixture) {
-        for (final frame in ['{broken', '[]']) {
+        for (final frame in ['{broken', '[]', '{}\n\nevent: stream_error\ndata: {}']) {
           fixture.corruptFrame = frame;
           for (final provider in providers) {
             final before = fixture.operations.length;

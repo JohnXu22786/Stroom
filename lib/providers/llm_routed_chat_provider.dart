@@ -1471,7 +1471,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
             ? _ndjsonData(body)
             : protocolId == kClovaStudioProtocolId
                 ? _clovaSseData(body)
-                : _sseData(body);
+                : _sseData(body, rejectNamedErrors: nativeEvents);
         await for (final payload in payloads) {
           final trimmedPayload = payload.trim();
           if (trimmedPayload.isEmpty) continue;
@@ -2625,10 +2625,18 @@ class LlmRoutedChatProvider extends BaseChatProvider {
     return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
   }
 
-  static Stream<String> _sseData(Stream<List<int>> bytes) async* {
+  static Stream<String> _sseData(Stream<List<int>> bytes, {
+    required bool rejectNamedErrors,
+  }) async* {
     final dataLines = <String>[];
     await for (final line
         in bytes.transform(utf8.decoder).transform(const LineSplitter())) {
+      if (rejectNamedErrors && line.startsWith('event:')) {
+        final name = line.substring(6).trim();
+        if (name == 'error' || name == 'stream_error') {
+          throw StateError('Account generation failed');
+        }
+      }
       if (line.isEmpty) {
         if (dataLines.isNotEmpty) {
           yield dataLines.join('\n');
