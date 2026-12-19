@@ -339,6 +339,26 @@ void main() {
     });
   }
   for (final provider in ['claude', 'gemini', 'deepseek', 'moonshot']) {
+    test('$provider rejects error_uri before exchanging a code', () async {
+      final fixture = _LateDenial(provider);
+      var exchanged = false;
+      fixture.nextExchange = () async { exchanged = true; };
+      final accounts = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(), credentialStore: _MemoryCredentialStore(),
+        personalAdapters: [fixture],
+      );
+      final redirect = Uri.parse('http://127.0.0.1:31337/auth/callback');
+      await expectLater(accounts.connectPersonal(
+        provider: provider, accountId: provider, displayName: provider,
+        redirectUri: redirect,
+        open: (uri) async => redirect.replace(queryParameters: {
+          'code': 'test-code', 'state': uri.queryParameters['state']!,
+          'error_uri': 'https://example.invalid/error',
+        }),
+      ), throwsA(isA<LlmAccountConnectorException>()));
+      expect(exchanged, isFalse);
+      expect(await accounts.listAccounts(), isEmpty);
+    });
     test('$provider can remove one grant after restart without an adapter', () async {
       final fixture = switch (provider) {
         'deepseek' => _DeepSeekFixture(),
