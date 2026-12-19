@@ -475,7 +475,7 @@ void main() {
     final selected = kimi ? 'k3' : adapta ? 'adapta-one' : playground ? base64Url.encode(utf8.encode(jsonEncode(['bot','model','azure']))) : copilot ? 'copilot-chat' : 'model';
     final saved = await accounts.saveAccount(LlmAccount(
       id:site,displayName:site,connectorType:site,authType:'session_token',status:LlmAccountStatus.ready,
-      models:[LlmUpstreamModel(id:'model-model',upstreamModelId:selected,displayName:selected,capabilities:const {'chat':true,'streaming':true})],
+      models:[LlmUpstreamModel(id:'model-model',upstreamModelId:selected,displayName:selected,capabilities:const {'chat':true,'streaming':true,'tools':true,'vision':true})],
     ),secret:venice?veniceToken:uc?'mock.eyJ1aWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJleHAiOjQxMDI0NDQ4MDB9.mock':'mock');
     final calls = <RequestOptions>[];
     var advertised = playground ? 'model' : selected;
@@ -590,14 +590,26 @@ void main() {
       ProviderEntry(
           id: 'custom', type: 'llm', name: 'Custom', configs: [config])
     ]);
+    final routing = LlmRoutingService(
+      accountService: accounts,
+      stateStore: LlmRoutingStateStore(preferences: preferences),
+      concurrency: LlmConcurrencyReservations(),
+    );
     final runtime = LlmChatRoutingRuntime(
       accountService: accounts,
-      routingService: LlmRoutingService(
-          accountService: accounts,
-          stateStore: LlmRoutingStateStore(preferences: preferences),
-          concurrency: LlmConcurrencyReservations()),
+      routingService: routing,
       connectorClient: client,
     );
+    for (final capability in ['tools', 'vision']) {
+      var dispatched = false;
+      await expectLater(routing.execute<void>(
+        group: group,
+        requestedModelId: 'model-model',
+        requiredCapabilities: {capability},
+        request: (_, _) async { dispatched = true; },
+      ), throwsA(isA<LlmRoutingUnavailableException>()));
+      expect(dispatched, isFalse);
+    }
     final adapter = ChatAdapter(routingRuntime: Future.value(runtime))
       ..configure(entries);
     addTearDown(adapter.dispose);

@@ -2635,6 +2635,10 @@ bool _supportsModelCapability(
   String capability, {
   String? modelId,
 }) {
+  if (LlmConnectorRegistry.isTextOnlyWebsiteSession(connectorType) &&
+      const {'tools', 'vision'}.contains(capability)) {
+    return false;
+  }
   if (capabilities.containsKey(capability)) {
     return capabilities[capability] == true;
   }
