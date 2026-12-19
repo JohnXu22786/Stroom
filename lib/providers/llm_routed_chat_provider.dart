@@ -1508,6 +1508,14 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                      frameError['status'] == 'RESOURCE_EXHAUSTED'))) {
               throw const PersonalRateLimited();
             }
+            if (gemini) {
+              final feedback = data['promptFeedback'];
+              if ((feedback != null &&
+                      (feedback is! Map || feedback['blockReason'] != null)) ||
+                  (data.containsKey('candidates') && data['candidates'] is! List)) {
+                throw _streamRequestError(null);
+              }
+            }
             // Personal error fields may echo credentials, including in code.
             if (personal && (frameError is Map || (claude && data['type'] == 'error'))) {
               throw _streamRequestError(null);
