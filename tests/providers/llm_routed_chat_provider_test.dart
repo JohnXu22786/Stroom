@@ -123,6 +123,10 @@ class _DeepSeekFixture extends _PersonalFixture with DeepSeekPersonalAdapter {
         expect(options.uri.origin, 'https://chat.deepseek.com');
         expect(options.followRedirects, isFalse);
         expect(options.data, isEmpty);
+        if (frame == 'create-limit') {
+          return handler.resolve(Response(requestOptions: options, statusCode: 200,
+              data: {'code': 40002}));
+        }
         created++;
         return handler.resolve(Response(requestOptions: options, statusCode: 200,
           data: {'data': {'biz_data': {'chat_session': {'id': 'session-$requests'}}}}));
@@ -859,10 +863,11 @@ void main() {
     ('deepseek', 'openai.chat_completions'),
     ('moonshot', 'openai.chat_completions'),
   ]) {
-    for (final throttle in ['', if (id == 'deepseek') ' JSON throttle',
+    for (final throttle in ['', if (id == 'deepseek') ...[' JSON throttle', ' create throttle'],
         if (id == 'claude' || id == 'gemini') ' SSE throttle'])
     test('personal grant for $id in Chat and Task Flow$throttle', () async {
-      final jsonLimit = throttle == ' JSON throttle';
+      final createLimit = throttle == ' create throttle';
+      final jsonLimit = createLimit || throttle == ' JSON throttle';
       final preferences = _MemoryPreferences();
       final fixture = switch (id) {
         'deepseek' => _DeepSeekFixture(),
@@ -1195,17 +1200,18 @@ void main() {
       expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
       if (fixture is _DeepSeekFixture) {
         final before = fixture.operations.length;
-        fixture.corruptFrame = jsonLimit ? 'json-limit' : '{}\n\nevent: hint\ndata: {"type":"error","finish_reason":"rate_limit_reached"}';
+        fixture.corruptFrame = createLimit ? 'create-limit' : jsonLimit ? 'json-limit' : '{}\n\nevent: hint\ndata: {"type":"error","finish_reason":"rate_limit_reached"}';
         await expectLater(providers.first.chatStream(messages).toList(),
             throwsA(jsonLimit ? isA<AiGatewayRoutingException>().having(
               (e) => e.decisions.map((d) => d.reason), 'reasons', contains('request_rateLimited'),
             ) : isA<AiGatewayExecutionException>().having(
               (e) => e.code, 'code', 'rate_limit_reached',
             )));
-        expectedRequests++;
+        if (!createLimit) expectedRequests++;
         await expectLater(providers.last.chatStream(messages).toList(),
             throwsA(isA<AiGatewayRoutingException>()));
-        expect(fixture.operations.skip(before), ['create', 'completion', 'delete']);
+        expect(fixture.operations.skip(before),
+            createLimit ? ['create'] : ['create', 'completion', 'delete']);
         expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
         fixture.corruptFrame = null;
       }
