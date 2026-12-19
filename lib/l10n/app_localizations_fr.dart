@@ -10,6 +10,14 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get llmWebCookieHint =>
+      'Le navigateur empêche les applications web de définir l’en-tête Cookie. Ajoutez ce compte dans l’application mobile ou de bureau.';
+
+  @override
+  String get llmNotionRetention =>
+      'Chaque message enregistre une nouvelle conversation dans votre espace Notion.';
+
+  @override
   String get llmPersonalSubscription => 'Abonnement personnel';
 
   @override
@@ -14811,6 +14819,14 @@ class AppLocalizationsFr extends AppLocalizations {
 /// The translations for French, as used in France (`fr_FR`).
 class AppLocalizationsFrFr extends AppLocalizationsFr {
   AppLocalizationsFrFr() : super('fr_FR');
+
+  @override
+  String get llmWebCookieHint =>
+      'Le navigateur empêche les applications web de définir l’en-tête Cookie. Ajoutez ce compte dans l’application mobile ou de bureau.';
+
+  @override
+  String get llmNotionRetention =>
+      'Chaque message enregistre une nouvelle conversation dans votre espace Notion.';
 
   @override
   String get llmPersonalSubscription => 'Abonnement personnel';

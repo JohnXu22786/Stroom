@@ -10,6 +10,14 @@ class AppLocalizationsPt extends AppLocalizations {
   AppLocalizationsPt([String locale = 'pt']) : super(locale);
 
   @override
+  String get llmWebCookieHint =>
+      'O navegador impede que aplicativos web definam o cabeçalho Cookie. Adicione a conta no aplicativo móvel ou para computador.';
+
+  @override
+  String get llmNotionRetention =>
+      'Cada mensagem salva uma nova conversa no seu espaço de trabalho do Notion.';
+
+  @override
   String get llmPersonalSubscription => 'Assinatura pessoal';
 
   @override
@@ -14724,6 +14732,14 @@ class AppLocalizationsPt extends AppLocalizations {
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
 class AppLocalizationsPtBr extends AppLocalizationsPt {
   AppLocalizationsPtBr() : super('pt_BR');
+
+  @override
+  String get llmWebCookieHint =>
+      'O navegador impede que aplicativos web definam o cabeçalho Cookie. Adicione a conta no aplicativo móvel ou para computador.';
+
+  @override
+  String get llmNotionRetention =>
+      'Cada mensagem salva uma nova conversa no seu espaço de trabalho do Notion.';
 
   @override
   String get llmPersonalSubscription => 'Assinatura pessoal';

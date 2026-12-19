@@ -121,6 +121,18 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @llmWebCookieHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Browsers prevent web apps from setting the Cookie header. Add this account in the mobile or desktop app.'**
+  String get llmWebCookieHint;
+
+  /// No description provided for @llmNotionRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'Each message saves a new conversation in your Notion workspace.'**
+  String get llmNotionRetention;
+
   /// No description provided for @llmPersonalSubscription.
   ///
   /// In en, this message translates to:

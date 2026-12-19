@@ -7494,9 +7494,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   (oauthLimitation != null || _connectorType == 'qoder'))) ...[
                 const SizedBox(height: 8),
                 if (cookie && _endpoint.text.trim() == notionBase) ...[
-                  Text(Localizations.localeOf(context).languageCode == 'zh'
-                      ? '每次发送都会在 Notion 工作区保存一个新对话。'
-                      : 'Each message saves a new conversation in your Notion workspace.'),
+                  Text(AppLocalizations.of(context)?.llmNotionRetention ??
+                      'Each message saves a new conversation in your Notion workspace.'),
                   const Text('token_v2=…; space_id=…; notion_user_id=…'),
                 ],
                 if (cookie && _endpoint.text.trim() == dolaBase)
@@ -10479,7 +10478,14 @@ String? _featuredBrand(String id) => switch (id) {
   _ => _compatibleDefaults[id]?.name,
 };
 
+@visibleForTesting
+Widget webCookiePickerForTest() => _ConnectorPicker(
+  providers: const [], selectedId: '', selectedAuth: '',
+  onChanged: (_) {}, onCancel: () {}, webCookiesUnavailable: true,
+);
+
 class _ConnectorPicker extends StatefulWidget {
+  final bool webCookiesUnavailable;
   final Map<String, String> personalProviders;
   final List<AiGatewayProviderDefinition> providers;
   final String selectedId;
@@ -10489,6 +10495,7 @@ class _ConnectorPicker extends StatefulWidget {
   final VoidCallback onCancel;
 
   const _ConnectorPicker({
+    this.webCookiesUnavailable = kIsWeb,
     this.personalProviders = const {},
     required this.providers,
     required this.selectedId,
@@ -10598,8 +10605,24 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
       (groups[vendor] ??= []).add((name: name, id: id, row: row));
     }
 
+    var explainedCookie = false;
+    bool matchesCookie(String terms) {
+      if (!terms.contains(query)) return false;
+      if (!widget.webCookiesUnavailable) return true;
+      if (!explainedCookie && query.isNotEmpty) {
+        explainedCookie = true;
+        add('Cookie', 'cookie-unavailable', ListTile(
+          key: const ValueKey('llm_web_cookie_hint'),
+          leading: const Icon(Icons.cookie_outlined),
+          title: const Text('Cookie'),
+          subtitle: Text(l10n?.llmWebCookieHint ??
+              'Browsers prevent web apps from setting the Cookie header. Add this account in the mobile or desktop app.'),
+        ));
+      }
+      return false;
+    }
     final select = widget.onChanged;
-    if (!kIsWeb && 'inner.ai innerai inner-ai cookie'.contains(query)) {
+    if (matchesCookie('inner.ai innerai inner-ai cookie')) {
       add('Inner.ai', 'inner-ai', ListTile(
         key: const ValueKey('llm_innerai_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
@@ -10608,7 +10631,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         onTap: () => select('inner-ai|cookie'),
       ));
     }
-    if (!kIsWeb && 'notion ai notion-web cookie'.contains(query)) {
+    if (matchesCookie('notion ai notion-web cookie')) {
       add('Notion AI', 'notion-web', ListTile(
         key: const ValueKey('llm_notion_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
@@ -10617,7 +10640,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         onTap: () => select('notion-web|cookie'),
       ));
     }
-    if (!kIsWeb && 'dola dola-web cookie'.contains(query)) {
+    if (matchesCookie('dola dola-web cookie')) {
       add('Dola', 'dola-web', ListTile(
         key: const ValueKey('llm_dola_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
@@ -10626,7 +10649,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         onTap: () => select('dola-web|cookie'),
       ));
     }
-    if (!kIsWeb && 'v0 v0-web vercel cookie'.contains(query)) {
+    if (matchesCookie('v0 v0-web vercel cookie')) {
       add('v0', 'v0-web', ListTile(
         key: const ValueKey('llm_v0_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
@@ -10635,7 +10658,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         onTap: () => select('v0-web|cookie'),
       ));
     }
-    if (!kIsWeb && 't3 t3-web cookie'.contains(query)) {
+    if (matchesCookie('t3 t3-web cookie')) {
       add('T3', 't3-web', ListTile(
         key: const ValueKey('llm_t3_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
@@ -10644,7 +10667,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         onTap: () => select('t3-web|cookie'),
       ));
     }
-    if (!kIsWeb && 'grok grok-web cookie'.contains(query)) {
+    if (matchesCookie('grok grok-web cookie')) {
       add('Grok', 'grok-web', ListTile(
         key: const ValueKey('llm_grok_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
@@ -10653,7 +10676,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         onTap: () => select('grok-web|cookie'),
       ));
     }
-    if (!kIsWeb && 'perplexity perplexity-web cookie sonar'.contains(query)) {
+    if (matchesCookie('perplexity perplexity-web cookie sonar')) {
       add('Perplexity', 'perplexity-web', ListTile(
         key: const ValueKey('llm_perplexity_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
@@ -10662,7 +10685,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         onTap: () => select('perplexity-web|cookie'),
       ));
     }
-    if (!kIsWeb && 'notrack notrack-web cookie'.contains(query)) {
+    if (matchesCookie('notrack notrack-web cookie')) {
       add('Notrack', 'notrack-web', ListTile(
         key: const ValueKey('llm_notrack_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
@@ -10671,7 +10694,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         onTap: () => select('notrack-web|cookie'),
       ));
     }
-    if (!kIsWeb && 'yuanbao yuanbao-web 腾讯元宝 cookie'.contains(query)) {
+    if (matchesCookie('yuanbao yuanbao-web 腾讯元宝 cookie')) {
       add('Yuanbao', 'yuanbao-web', ListTile(
         key: const ValueKey('llm_yuanbao_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
@@ -10680,7 +10703,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         onTap: () => select('yuanbao-web|cookie'),
       ));
     }
-    if (!kIsWeb && 'huggingchat hugging face cookie'.contains(query)) {
+    if (matchesCookie('huggingchat hugging face cookie')) {
       add('HuggingChat', 'huggingchat', ListTile(
         key: const ValueKey('llm_huggingchat_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
@@ -10689,7 +10712,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         onTap: () => select('huggingchat|cookie'),
       ));
     }
-    if (!kIsWeb && 'conol conol-web cookie'.contains(query)) {
+    if (matchesCookie('conol conol-web cookie')) {
       add('Conol', 'conol-web', ListTile(
         key: const ValueKey('llm_conol_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
@@ -10698,7 +10721,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         onTap: () => select('conol-web|cookie'),
       ));
     }
-    if (!kIsWeb && 'zenmux studio zenmux-free cookie'.contains(query)) {
+    if (matchesCookie('zenmux studio zenmux-free cookie')) {
       add('ZenMux Studio', 'zenmux-free', ListTile(
         key: const ValueKey('llm_zenmux_studio'),
         leading: const Icon(Icons.cookie_outlined, size: 30),

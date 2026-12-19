@@ -1,4 +1,6 @@
 {
+  "llmWebCookieHint": "ブラウザーではウェブアプリが Cookie ヘッダーを設定できません。モバイル版またはデスクトップ版でアカウントを追加してください。",
+  "llmNotionRetention": "送信するたびに Notion ワークスペースに新しい会話が保存されます。",
   "llmPersonalSubscription": "個人向けサブスクリプション",
   "llmPersonalUnavailable": "このバージョンでは個人アカウントにログインできません。API キーでは再認証できません。",
   "llmApiKeyBillingNotice": "このキーは API の利用枠を使用し、料金が発生する場合があります。個人のチャットアカウントにはログインできません。",

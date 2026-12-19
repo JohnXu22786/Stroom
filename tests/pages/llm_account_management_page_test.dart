@@ -2001,6 +2001,31 @@ void main() {
   }
 
   for (final german in [false, true]) {
+    testWidgets('Web Cookie search german=$german', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 740));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(MaterialApp(
+        locale: Locale(german ? 'de' : 'en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        theme: german ? ThemeData.dark() : ThemeData.light(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5)),
+          child: child!,
+        ),
+        home: Scaffold(body: webCookiePickerForTest()),
+      ));
+      await tester.pumpAndSettle();
+      final hint = find.byKey(const ValueKey('llm_web_cookie_hint'));
+      expect(hint, findsNothing);
+      for (final query in ['cookie', 'notion', 'dola']) {
+        await tester.enterText(find.byType(TextField).first, query);
+        await tester.pumpAndSettle();
+        expect(hint, findsOneWidget);
+        expect(find.textContaining(german ? 'Cookie-Header' : 'Cookie header'), findsOneWidget);
+        expect(find.byKey(const ValueKey('llm_notion_cookie')), findsNothing);
+      }
+    });
     testWidgets('personal subscription search german=$german', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 740));
       addTearDown(() => tester.binding.setSurfaceSize(null));
