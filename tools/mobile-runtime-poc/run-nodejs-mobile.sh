@@ -59,6 +59,8 @@ run_node() {
   local launch_marker="NODE_MOBILE_RUN_${RANDOM}_$RANDOM"
   nodeargs="-p (console.log('$launch_marker'),$expression)"
   echo "===== Start $label ====="
+  local launch_started_ms
+  launch_started_ms=$(date +%s%3N)
   local start_output
   start_output=$(start_with_nodeargs "$nodeargs" 2>&1) || {
     printf '%s\n' "$start_output"
@@ -83,8 +85,11 @@ run_node() {
       # being mistaken for this run.
       log=$(adb logcat -d --pid="$pid" -v threadtime -s 'TestNode:V' nodejs:E '*:S' 2>/dev/null || true)
     fi
-    if python3 "$marker_matcher" "$marker" <<<"$log" || \
-      python3 "$marker_matcher" 'RESULT:FAIL' <<<"$log"; then
+    if python3 "$marker_matcher" "$marker" <<<"$log"; then
+      launch_finished_ms=$(date +%s%3N)
+      break
+    fi
+    if python3 "$marker_matcher" 'RESULT:FAIL' <<<"$log"; then
       break
     fi
     sleep 1
@@ -103,6 +108,7 @@ run_node() {
     echo "The Node Mobile test app reported an uncaught failure after $label emitted its pass marker." >&2
     return 1
   fi
+  echo "MOBILE_RUNTIME_HOST_LAUNCH_TO_MARKER_MS label=$label value=$((launch_finished_ms-launch_started_ms))"
 }
 
 run_expected_raw_failure() {
@@ -164,3 +170,32 @@ for lifecycle_case in javascript async-javascript async-exit async-exit-default 
     "-p $lifecycle_expression" \
     'RESULT:PASS' 180 "$expected_app_result"
 done
+
+benchmark_args="-p (eval(new/**/TextDecoder().decode(require('node:fs').readFileSync('$shim'))),require('$files/test/mobile-runtime-poc/runtime-benchmark.cjs'))"
+run_node 'Runtime memory benchmark fixture' "$benchmark_args" \
+  'MOBILE_RUNTIME_BENCHMARK_V1 RESULT:PASS' 30
+
+fixture_size_kib=$(adb shell run-as "$package" du -sk "$fixture/node_modules" | tr -d '\r' | awk 'NR == 1 { print $1 }')
+if [[ ! "$fixture_size_kib" =~ ^[0-9]+$ ]]; then
+  echo 'Unable to measure installed fixture size.' >&2
+  exit 1
+fi
+echo "MOBILE_RUNTIME_INSTALLED_FIXTURE_KIB value=$fixture_size_kib"
+lifecycle_root="$files/test/mobile-runtime-poc"
+if ! adb shell run-as "$package" sh -s \
+  "$lifecycle_root" "$fixture/node_modules" "$fixture/.npm" "$files/.npm-cache" <<'SH'
+lifecycle_root=$1
+fixture_modules=$2
+fixture_cache=$3
+npm_cache=$4
+rm -rf "$lifecycle_root"/lifecycle-install-* "$fixture_modules" "$fixture_cache" "$npm_cache"
+for path in "$lifecycle_root"/lifecycle-install-*; do
+  [ ! -e "$path" ] || exit 1
+done
+test ! -e "$fixture_modules" && test ! -e "$fixture_cache" && test ! -e "$npm_cache"
+SH
+then
+  echo 'MOBILE_RUNTIME_FIXTURE_CLEANUP_FAIL runtime fixture data remains' >&2
+  exit 1
+fi
+echo 'MOBILE_RUNTIME_FIXTURE_CLEANUP_PASS'
