@@ -55,6 +55,8 @@ void main() {
     'quota rejection',
     'auth rejection',
     'business rejection',
+    'nested error rejection',
+    'session error rejection',
   ]) {
     test('temporary session cleanup on $scenario', () async {
       CancelToken? stalled;
@@ -144,7 +146,13 @@ void main() {
                         if (scenario == 'auth rejection') 'code': 40003,
                         if (scenario == 'business rejection') 'biz_code': 1,
                         'biz_data': {
-                          'chat_session': {'id': 'owned'},
+                          if (scenario == 'nested error rejection')
+                            'error': true,
+                          'chat_session': {
+                            'id': 'owned',
+                            if (scenario == 'session error rejection')
+                              'error': 'failed',
+                          },
                         },
                       },
               ),
