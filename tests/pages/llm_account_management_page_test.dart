@@ -577,7 +577,7 @@ void main() {
     });
   }
 
-    for (final site in ['Syntx', 'TwinMind', 'Microsoft Copilot Web', 'ChatPlayground', 'Adapta', 'UC', 'Venice Web', 'Kimi Web']) {
+    for (final site in ['Syntx', 'TwinMind', 'Microsoft Copilot Web', 'ChatPlayground', 'PromptQL', 'Adapta', 'UC', 'Venice Web', 'Kimi Web']) {
     testWidgets('$site stores a session token dark=$dark', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 740));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -603,7 +603,7 @@ void main() {
       final id = site == 'Kimi Web' ? 'kimi-web' : site == 'Venice Web' ? 'venice-web' : site == 'Adapta' ? 'adapta-web' : site == 'Microsoft Copilot Web' ? 'copilot-web' : site.toLowerCase();
       await tester.tap(find.byKey(ValueKey('llm_connector_choice_$id')));
       await tester.pumpAndSettle();
-      final secret = id=='venice-web'?'mock.eyJzdWIiOiJ1c2VyX21vY2siLCJleHAiOjQxMDI0NDQ4MDB9.mock':id=='uc'?'mock.eyJ1aWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJleHAiOjQxMDI0NDQ4MDB9.mock':'mock';
+      final secret = id=='promptql'?'mock.eyJpc3MiOiJlbnJpY2gtdG9rZW4iLCJleHAiOjQxMDI0NDQ4MDAsImh0dHBzOi8vcHJvbXB0cWwuaGFzdXJhLmlvIjp7IngtaGFzdXJhLXByb2plY3QtaWQiOiJwcm9qZWN0In19.mock':id=='venice-web'?'mock.eyJzdWIiOiJ1c2VyX21vY2siLCJleHAiOjQxMDI0NDQ4MDB9.mock':id=='uc'?'mock.eyJ1aWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJleHAiOjQxMDI0NDQ4MDB9.mock':'mock';
       await tester.enterText(find.byWidgetPredicate((w) => w is TextField && w.obscureText), secret);
       if(id=='venice-web') {await tester.enterText(find.byKey(const ValueKey('llm_venice_models')), 'model');}
       if (id == 'kimi-web') {
