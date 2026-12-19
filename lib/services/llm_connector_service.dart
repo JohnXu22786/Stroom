@@ -38,6 +38,7 @@ import 'kimi_web_chat.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
 import 'dola_web_chat.dart';
+import 'notion_web_http.dart';
 import 'grok_web_chat.dart';
 import 'perplexity_web_chat.dart';
 import 't3_endpoint.dart';
@@ -2342,6 +2343,9 @@ class LlmAccountConnectorService {
 
   Future<String?> readRequestCredential(LlmAccount account) async {
     if (account.authType == 'cookie') {
+      if (_CookieAuth.origin(account).origin == Uri.parse(notionBase).origin) {
+        throw const LlmAccountConnectorException();
+      }
       final raw = await readCookieCredential(account);
       if (_CookieAuth.origin(account).origin == Uri.parse(dolaBase).origin) {
         // Same-origin endpoint edits can retain a preset's secure reference.
@@ -2493,11 +2497,13 @@ class LlmAccountConnectorService {
     if (account.authType == 'cookie') {
       _CookieAuth.origin(account);
       final base = account.endpointConfig['baseUrl'];
-      if (base == conolBase || base == huggingChatBase || base == innerAiBase) {
+      if (base == notionBase || base == conolBase || base == huggingChatBase || base == innerAiBase) {
         if (!refreshRemote && account.models.isNotEmpty) return account.models;
         try {
           Future<Map<String, String>> headers() async => {'Cookie': await readCookieCredential(account)};
-          final catalog = base == innerAiBase
+          final catalog = base == notionBase
+              ? {notionSession(await readCookieCredential(account))!.route: 'Notion AI'}
+              : base == innerAiBase
               ? {for (final id in await InnerAiChat(_dio, CancelToken(),
                     () async => innerAiToken(await readCookieCredential(account))!).models()) id: id}
               : base == huggingChatBase
@@ -7300,6 +7306,9 @@ class LlmAccountConnectorService {
     }
     if (account.authType == 'cookie') {
       _CookieAuth.value(secret);
+      if (account.endpointConfig['baseUrl'] == notionBase && notionSession(secret) == null) {
+        throw const LlmAccountConnectorException();
+      }
       if (account.endpointConfig['baseUrl'] == dolaBase && dolaSession(secret) == null) {
         throw const LlmAccountConnectorException();
       }
