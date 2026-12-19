@@ -10,6 +10,9 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get llmPersonalSubscription => 'Persönliches Abonnement';
+
+  @override
   String get llmPersonalUnavailable =>
       'Die persönliche Anmeldung ist in dieser Version nicht verfügbar. Ein API-Schlüssel kann diesen Zugang nicht erneuern.';
 
@@ -14736,6 +14739,9 @@ class AppLocalizationsDe extends AppLocalizations {
 /// The translations for German, as used in Germany (`de_DE`).
 class AppLocalizationsDeDe extends AppLocalizationsDe {
   AppLocalizationsDeDe() : super('de_DE');
+
+  @override
+  String get llmPersonalSubscription => 'Persönliches Abonnement';
 
   @override
   String get llmPersonalUnavailable =>

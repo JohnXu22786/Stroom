@@ -10626,14 +10626,16 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         onTap: () => select('zenmux-free|cookie'),
       ));
     }
+    final personalLabel = l10n?.llmPersonalSubscription ?? '个人订阅';
+    final browserLogin = l10n?.llmCliLogin ?? '使用浏览器登录';
     for (final entry in widget.personalProviders.entries) {
       final name = '${entry.value} OAuth';
-      if (!'$name personal subscription'.toLowerCase().contains(query)) continue;
+      if (!'$name $personalLabel $browserLogin personal subscription'.toLowerCase().contains(query)) continue;
       add(name, entry.key, ListTile(
         key: ValueKey('llm_personal_${entry.key}'),
         leading: _ConnectorBrandIcon(providerId: entry.key, size: 30),
         title: ConstrainedText(name, maxLines: 1),
-        subtitle: Text(l10n?.llmCliLogin ?? '使用浏览器登录'),
+        subtitle: Text('$personalLabel · $browserLogin'),
         onTap: () => select('${entry.key}|personal'),
       ));
     }

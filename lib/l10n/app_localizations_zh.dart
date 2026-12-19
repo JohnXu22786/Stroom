@@ -10,6 +10,9 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get llmPersonalSubscription => '个人订阅';
+
+  @override
   String get llmPersonalUnavailable => '当前版本暂不支持个人账号登录。API 密钥无法续期此账号。';
 
   @override
@@ -13698,6 +13701,9 @@ class AppLocalizationsZh extends AppLocalizations {
 /// The translations for Chinese, as used in China (`zh_CN`).
 class AppLocalizationsZhCn extends AppLocalizationsZh {
   AppLocalizationsZhCn() : super('zh_CN');
+
+  @override
+  String get llmPersonalSubscription => '个人订阅';
 
   @override
   String get llmPersonalUnavailable => '当前版本暂不支持个人账号登录。API 密钥无法续期此账号。';

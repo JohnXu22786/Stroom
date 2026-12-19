@@ -10,6 +10,9 @@ class AppLocalizationsPt extends AppLocalizations {
   AppLocalizationsPt([String locale = 'pt']) : super(locale);
 
   @override
+  String get llmPersonalSubscription => 'Assinatura pessoal';
+
+  @override
   String get llmPersonalUnavailable =>
       'O login pessoal não está disponível nesta versão. Uma chave de API não pode renovar este acesso.';
 
@@ -14721,6 +14724,9 @@ class AppLocalizationsPt extends AppLocalizations {
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
 class AppLocalizationsPtBr extends AppLocalizationsPt {
   AppLocalizationsPtBr() : super('pt_BR');
+
+  @override
+  String get llmPersonalSubscription => 'Assinatura pessoal';
 
   @override
   String get llmPersonalUnavailable =>

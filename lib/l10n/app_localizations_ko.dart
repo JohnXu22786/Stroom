@@ -10,6 +10,9 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get llmPersonalSubscription => '개인 구독';
+
+  @override
   String get llmPersonalUnavailable =>
       '이 버전에서는 개인 계정으로 로그인할 수 없습니다. API 키로 이 계정을 다시 인증할 수 없습니다.';
 
@@ -14120,6 +14123,9 @@ class AppLocalizationsKo extends AppLocalizations {
 /// The translations for Korean, as used in Republic of Korea (`ko_KR`).
 class AppLocalizationsKoKr extends AppLocalizationsKo {
   AppLocalizationsKoKr() : super('ko_KR');
+
+  @override
+  String get llmPersonalSubscription => '개인 구독';
 
   @override
   String get llmPersonalUnavailable =>

@@ -10,6 +10,9 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get llmPersonalSubscription => 'اشتراك شخصي';
+
+  @override
   String get llmPersonalUnavailable =>
       'تسجيل الدخول الشخصي غير متاح في هذا الإصدار. لا يمكن تجديد الوصول إلى هذا الحساب بمفتاح API.';
 
@@ -14651,6 +14654,9 @@ class AppLocalizationsAr extends AppLocalizations {
 /// The translations for Arabic, as used in Saudi Arabia (`ar_SA`).
 class AppLocalizationsArSa extends AppLocalizationsAr {
   AppLocalizationsArSa() : super('ar_SA');
+
+  @override
+  String get llmPersonalSubscription => 'اشتراك شخصي';
 
   @override
   String get llmPersonalUnavailable =>

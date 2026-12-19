@@ -1,4 +1,5 @@
 {
+  "llmPersonalSubscription": "Suscripción personal",
   "llmPersonalUnavailable": "El inicio de sesión personal no está disponible en esta versión. Una clave de API no puede renovar este acceso.",
   "llmApiKeyBillingNotice": "Esta clave usa la cuota de la API y puede generar cargos. No inicia sesión en tu cuenta personal de chat.",
   "llmSubscriptionGateway": "Pasarela de suscripción de {name}",
