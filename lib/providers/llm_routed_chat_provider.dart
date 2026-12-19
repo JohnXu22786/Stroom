@@ -1827,6 +1827,11 @@ class LlmRoutedChatProvider extends BaseChatProvider {
         if ((claude || gemini) && !completed) {
           throw StateError('Incomplete personal response');
         }
+        if (claude &&
+            (anthropicAccumulator.stopReason == 'tool_use') !=
+                anthropicAccumulator.toolCalls.isNotEmpty) {
+          throw StateError('Inconsistent Claude tool response');
+        }
         fragments?.close();
         if (personal && deepSeek && !hasDeepSeekAnswer) {
           throw StateError('Missing DeepSeek answer');

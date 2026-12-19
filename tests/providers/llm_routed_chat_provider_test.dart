@@ -292,6 +292,11 @@ class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
       if (errorEvent) 'event: error\ndata: {}\n\n',
       if (failure != null && !lateFailure) failure,
       if (failure != null) data
+      else if (invalidInput == 'missing-block')
+        data.replaceRange(data.indexOf('data: {"type":"content_block_start"'),
+            data.indexOf('data: {"type":"message_delta"'), '')
+      else if (invalidInput == 'max_tokens' || invalidInput == 'end_turn')
+        data.replaceFirst('"stop_reason":"tool_use"', '"stop_reason":"$invalidInput"')
       else if (invalidInput == 'text-only')
         provider == 'claude'
             ? '${data.split('\n\n').first}\n\ndata: {"type":"message_stop"}\n\n'
@@ -1045,7 +1050,7 @@ void main() {
             }
           }
           fixture.lateFailure = false;
-          for (final input in [...invalidInputs, 'empty-answer', 'missing-name', 'blank-name', 'numeric-name']) {
+          for (final input in [...invalidInputs, if (id == 'claude') ...['max_tokens', 'end_turn', 'missing-block'], 'empty-answer', 'missing-name', 'blank-name', 'numeric-name']) {
             fixture.invalidInput = input;
             await expectLater(providers.first.chatStream(messages, tools: const [
               {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
