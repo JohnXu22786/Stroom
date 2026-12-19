@@ -246,6 +246,8 @@ class _LateDenial extends _SseFixture {
 class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
   _SseFixture(super.provider);
   bool errorEvent = false;
+  bool truncated = false;
+  bool replay = false;
 
   @override
   Uri personalEndpoint(String credential, String model) {
@@ -263,7 +265,12 @@ class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
       'gemini' => 'data: {"candidates":[{"content":{"parts":[{"text":"reply"},{"functionCall":{"name":"lookup","args":{"q":"demo"}}}]},"finishReason":"STOP"}]}\n\n',
       _ => throw StateError('Unexpected fixture'),
     };
-    final transport = _SseAdapter([if (errorEvent) 'event: error\ndata: {}\n\n', data], captureBody: true);
+    final transport = _SseAdapter([if (errorEvent) 'event: error\ndata: {}\n\n',
+      if (truncated)
+        data.replaceFirst('data: {"type":"message_stop"}', '').replaceFirst(',"finishReason":"STOP"', '')
+      else data,
+      if (replay) data,
+    ], captureBody: true);
     final client = Dio()..httpClientAdapter = transport;
     client.interceptors.add(InterceptorsWrapper(onResponse: (response, handler) {
       expect(response.requestOptions.followRedirects, isFalse);
@@ -935,6 +942,22 @@ void main() {
           expectedRequests++;
         }
         fixture.errorEvent = false;
+        for (final (provider, replay) in [
+          for (final replay in [false, true])
+            for (final provider in providers) (provider, replay),
+        ]) {
+          fixture.truncated = !replay;
+          fixture.replay = replay;
+          final calls = <Object>[];
+          await expectLater(provider.chatStream(messages, tools: const [
+            {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
+          ]).forEach((event) => calls.addAll(event.toolCalls ?? const [])),
+              throwsA(isA<AiGatewayExecutionException>()));
+          expect(calls, isEmpty);
+          expectedRequests++;
+        }
+        fixture.truncated = false;
+        fixture.replay = false;
       }
       if (fixture is _DeepSeekFixture) {
         for (final frame in ['{broken', '[]', '{}\n\nevent: stream_error\ndata: {}']) {

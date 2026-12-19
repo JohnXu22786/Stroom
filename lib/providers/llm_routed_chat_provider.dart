@@ -767,7 +767,8 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                         protocolId == 'auggie.cli'
                     ? 'openai.chat_completions'
                     : protocolId,
-                nativeEvents: candidate.account.authType == 'personal' ||
+                personal: candidate.account.authType == 'personal',
+          nativeEvents: candidate.account.authType == 'personal' ||
                     const {'syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web', 'venice-web', 'uc'}.contains(candidate.account.connectorType) ||
                     (candidate.account.authType == 'cookie' &&
                         const {conolBase, huggingChatBase, yuanbaoBase, notrackBase, innerAiBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(candidate.account.endpointConfig['baseUrl'])),
@@ -1352,6 +1353,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
     AiGatewayRouteProgress progress, {
     required AiGatewayFacade runtime,
     required String accountId,
+    required bool personal,
     required bool nativeEvents,
     required bool deepSeek,
     required String protocolId,
@@ -1472,6 +1474,9 @@ class LlmRoutedChatProvider extends BaseChatProvider {
             : protocolId == kClovaStudioProtocolId
                 ? _clovaSseData(body)
                 : _sseData(body, rejectNamedErrors: nativeEvents);
+        final claude = personal && protocolId == 'anthropic.messages';
+        final gemini = personal && _isGeminiGenerateContentProtocol(protocolId);
+        var completed = false;
         await for (final payload in payloads) {
           final trimmedPayload = payload.trim();
           if (trimmedPayload.isEmpty) continue;
@@ -1484,6 +1489,21 @@ class LlmRoutedChatProvider extends BaseChatProvider {
             }
             final data = Map<String, dynamic>.from(decoded);
             _lastResponseData = data;
+            if (completed && (claude || data['candidates'] is List &&
+                (data['candidates'] as List).isNotEmpty)) {
+              throw StateError('Unexpected content after personal response');
+            }
+            if (claude && data['type'] == 'message_stop') completed = true;
+            if (gemini && data['candidates'] is List) {
+              final candidates = data['candidates'] as List;
+              if (candidates.isNotEmpty && candidates.first is Map) {
+                final reason = candidates.first['finishReason'];
+                if (reason != null && reason != 'STOP') {
+                  throw StateError('Unsuccessful Gemini response');
+                }
+                if (reason == 'STOP') completed = true;
+              }
+            }
             if (protocolId == kClovaStudioProtocolId) {
               final status = _jsonMap(data['status']);
               if (status?['code'] != null &&
@@ -1730,6 +1750,9 @@ class LlmRoutedChatProvider extends BaseChatProvider {
             }
             rethrow;
           }
+        }
+        if ((claude || gemini) && !completed) {
+          throw StateError('Incomplete personal response');
         }
         fragments?.close();
         await flushAudio();
