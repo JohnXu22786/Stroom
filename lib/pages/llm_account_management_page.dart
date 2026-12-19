@@ -10602,6 +10602,12 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
       return visibleAuthTypes.isNotEmpty &&
           (query.isEmpty ||
               haystack.contains(query) ||
+              (switch (provider.id) {
+                'uc' => ucModelSuggestions.contains(query),
+                'venice-web' => veniceModelSuggestions.contains(query),
+                'kimi-web' => kimiWebModelIds.contains(query),
+                _ => false,
+              }) ||
               (unavailableRouteWarningVisible &&
                   _localCliUnavailableMessage(l10n)
                       .toLowerCase()
@@ -10617,8 +10623,8 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
     }
 
     var explainedCookie = false;
-    bool matchesCookie(String terms) {
-      if (!terms.contains(query)) return false;
+    bool matchesCookie(String terms, [Iterable<String> models = const []]) {
+      if (!terms.contains(query) && !models.contains(query)) return false;
       if (!widget.webCookiesUnavailable) return true;
       if (!explainedCookie && query.isNotEmpty) {
         explainedCookie = true;
@@ -10660,7 +10666,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         onTap: () => select('dola-web|cookie'),
       ));
     }
-    if (matchesCookie('v0 v0-web vercel cookie')) {
+    if (matchesCookie('v0 v0-web vercel cookie', vercelModelSuggestions)) {
       add('v0', 'v0-web', ListTile(
         key: const ValueKey('llm_v0_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
@@ -10669,7 +10675,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         onTap: () => select('v0-web|cookie'),
       ));
     }
-    if (matchesCookie('t3 t3-web cookie')) {
+    if (matchesCookie('t3 t3-web cookie', t3ModelSuggestions)) {
       add('T3', 't3-web', ListTile(
         key: const ValueKey('llm_t3_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
@@ -10705,7 +10711,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         onTap: () => select('notrack-web|cookie'),
       ));
     }
-    if (matchesCookie('yuanbao yuanbao-web 腾讯元宝 cookie')) {
+    if (matchesCookie('yuanbao yuanbao-web 腾讯元宝 cookie', yuanbaoModelIds)) {
       add('Yuanbao', 'yuanbao-web', ListTile(
         key: const ValueKey('llm_yuanbao_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
@@ -10732,7 +10738,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         onTap: () => select('conol-web|cookie'),
       ));
     }
-    if (matchesCookie('zenmux studio zenmux-free cookie')) {
+    if (matchesCookie('zenmux studio zenmux-free cookie', studioModelSuggestions)) {
       add('ZenMux Studio', 'zenmux-free', ListTile(
         key: const ValueKey('llm_zenmux_studio'),
         leading: const Icon(Icons.cookie_outlined, size: 30),

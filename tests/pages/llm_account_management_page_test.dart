@@ -2060,12 +2060,13 @@ void main() {
       await tester.pumpAndSettle();
       final hint = find.byKey(const ValueKey('llm_web_cookie_hint'));
       expect(hint, findsNothing);
-      for (final query in ['cookie', 'notion', 'dola']) {
+      for (final query in ['cookie', 'notion', 'dola', 'v0-1.5-md']) {
         await tester.enterText(find.byType(TextField).first, query);
         await tester.pumpAndSettle();
         expect(hint, findsOneWidget);
         expect(find.textContaining(german ? 'Cookie-Header' : 'Cookie header'), findsOneWidget);
         expect(find.byKey(const ValueKey('llm_notion_cookie')), findsNothing);
+        expect(find.byKey(const ValueKey('llm_v0_cookie')), findsNothing);
       }
     });
     testWidgets('personal subscription search german=$german', (tester) async {
@@ -2094,6 +2095,28 @@ void main() {
       await tester.tap(find.byTooltip(german ? 'Konto hinzufügen' : 'Add account'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
+      final search = find.byType(TextField).first;
+      for (final (model, key) in const [
+        ('v0-1.5-md', 'llm_v0_cookie'),
+        ('deepseek/deepseek-chat', 'llm_zenmux_studio'),
+        ('qwen3-4b', 'llm_connector_choice_venice-web'),
+        ('k2d6', 'llm_connector_choice_kimi-web'),
+      ]) {
+        await tester.enterText(search, model);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 450));
+        expect(find.byKey(ValueKey(key)), findsOneWidget);
+      }
+      await tester.enterText(search, 'DEEPSEEK-R1');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      for (final key in ['llm_t3_cookie', 'llm_yuanbao_cookie', 'llm_connector_choice_uc']) {
+        expect(find.byKey(ValueKey(key)), findsOneWidget);
+      }
+      await tester.enterText(search, 'deepseek-r');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(find.byKey(const ValueKey('llm_t3_cookie')), findsNothing);
       final label = german ? 'Persönliches Abonnement' : 'Personal subscription';
       await tester.enterText(find.byType(TextField).first, label.toLowerCase());
       await tester.pump();
