@@ -26,7 +26,7 @@ void main() {
           cookie: 'token_v2=mock; $invalid',
           spaceId: space,
           userId: user,
-          model: 'mock',
+          routeId: notionRouteId(space, user, 'mock'),
           grantedModels: {'mock'},
           text: 'hello',
           token: CancelToken(),
@@ -34,6 +34,39 @@ void main() {
         throwsA(isA<LlmConnectorAuthenticationRequired>()),
       );
       client.close();
+    });
+  }
+  for (final stale in [
+    notionRouteId(user, user, 'mock'),
+    notionRouteId(space, space, 'mock'),
+    notionRouteId(space, user, 'other'),
+  ].indexed) {
+    test('reject stale Notion route ${stale.$1}', () async {
+      final dio = Dio();
+      var calls = 0;
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (r, h) {
+            calls++;
+            h.reject(DioException(requestOptions: r));
+          },
+        ),
+      );
+      await expectLater(
+        sendFreshNotionThread(
+          client: dio,
+          cookie: 'token_v2=mock; space_id=$space; notion_user_id=$user',
+          spaceId: space,
+          userId: user,
+          routeId: stale.$2,
+          grantedModels: {'mock'},
+          text: 'hello',
+          token: CancelToken(),
+        ),
+        throwsStateError,
+      );
+      expect(calls, 0);
+      dio.close();
     });
   }
   for (final scenario in [
@@ -95,7 +128,7 @@ void main() {
             : 'token_v2=mock; space_id=$space; notion_user_id=$user',
         spaceId: space,
         userId: user,
-        model: 'mock',
+        routeId: notionRouteId(space, user, 'mock'),
         grantedModels: {'mock'},
         text: 'hello',
         token: token,
