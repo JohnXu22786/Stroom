@@ -3,6 +3,10 @@ import 'package:dio/dio.dart';
 import 'llm_connector_http_client.dart';
 import 'llm_connector_service.dart';
 
+final class PersonalRateLimited implements Exception {
+  const PersonalRateLimited();
+}
+
 /// The grant implementation resolves an approved inference endpoint per model.
 mixin PersonalSseAdapter on PersonalInferenceAdapter {
   Uri personalEndpoint(String credential, String model);
@@ -83,6 +87,10 @@ Stream<List<int>> personalSse({
         headers: {'Accept': 'text/event-stream'},
       ),
     );
+    if (cancelToken?.isCancelled == true) {
+      throw const LlmConnectorRequestCancelled();
+    }
+    if (response.statusCode == 429) throw const PersonalRateLimited();
     if (response.statusCode == 401 || response.statusCode == 403) {
       throw const LlmConnectorAuthenticationRequired();
     }
@@ -100,6 +108,8 @@ Stream<List<int>> personalSse({
     await for (final chunk in response.data!.stream) {
       yield chunk;
     }
+  } on PersonalRateLimited {
+    rethrow;
   } on LlmConnectorAuthenticationRequired {
     rethrow;
   } on DioException catch (error) {
@@ -107,6 +117,7 @@ Stream<List<int>> personalSse({
       throw const LlmConnectorRequestCancelled();
     }
     final status = error.response?.statusCode;
+    if (status == 429) throw const PersonalRateLimited();
     if (status == 401 || status == 403) {
       throw const LlmConnectorAuthenticationRequired();
     }

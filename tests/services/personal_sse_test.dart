@@ -169,7 +169,7 @@ void main() {
       expect(transport.closed, !early);
     });
   }
-  for (final status in [401, 403, 503]) {
+  for (final status in [401, 403, 429, 503]) {
     test('Personal SSE interceptor rejection $status', () async {
       final transport = _Transport(status, 'text/html');
       final client = Dio()..httpClientAdapter = transport;
@@ -196,7 +196,9 @@ void main() {
         result.drain<void>(),
         throwsA(
           allOf(
-            status == 503
+            status == 429
+                ? isA<PersonalRateLimited>()
+                : status == 503
                 ? isA<StateError>()
                 : isA<LlmConnectorAuthenticationRequired>(),
             predicate((Object e) => !e.toString().contains('private')),
@@ -207,7 +209,7 @@ void main() {
       expect(transport.requests, 0);
     });
   }
-  for (final status in [0, 200, 302, 401, 403, 500]) {
+  for (final status in [0, 200, 302, 401, 403, 429, 500]) {
     test('Sanitize failure $status and close client', () async {
       final transport = _Transport(status, 'text/html');
       final stream = personalSse(
@@ -221,7 +223,9 @@ void main() {
         stream.drain<void>(),
         throwsA(
           allOf(
-            status == 401 || status == 403
+            status == 429
+                ? isA<PersonalRateLimited>()
+                : status == 401 || status == 403
                 ? isA<LlmConnectorAuthenticationRequired>()
                 : isA<StateError>(),
             predicate((Object e) => !e.toString().contains('private')),
