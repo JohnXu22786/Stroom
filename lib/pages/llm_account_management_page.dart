@@ -8528,9 +8528,17 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final modelLines = <List<String>>[];
     final subscription = subscriptionGateways.contains(_providerPresetId);
     if (!subscription) {
+      final newWebsite = widget.account == null &&
+          (const {'uc', 'venice-web'}.contains(_connectorType) ||
+              (_authType == 'cookie' &&
+                  const {zenMuxStudioBase, yuanbaoBase, vercelBase, t3Base}
+                      .contains(_endpoint.text.trim())));
+      final seen = <String>{};
       for (final line in _models.text.split('\n')) {
         final parts = line.split(',').map((part) => part.trim()).toList();
-        if (parts.isNotEmpty && parts.first.isNotEmpty) modelLines.add(parts);
+        if (parts.first.isEmpty) continue;
+        if (newWebsite && !seen.add(parts.join(','))) continue;
+        modelLines.add(parts);
       }
     }
     if ((const {'uc', 'venice-web'}.contains(_connectorType) || _authType == 'cookie' && const {vercelBase,t3Base}.contains(_endpoint.text.trim())) && modelLines.isEmpty) {
