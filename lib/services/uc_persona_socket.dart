@@ -10,6 +10,7 @@ import '../providers/uc_persona_stream.dart';
 import 'llm_connector_authentication.dart';
 import 'llm_connector_cancellation.dart';
 import 'uc_persona_frame.dart';
+import 'uc_session.dart';
 
 Stream<AIStreamEvent> sendUcPersona({
   required String uid,
@@ -18,6 +19,7 @@ Stream<AIStreamEvent> sendUcPersona({
   required List<Map<String, String>> messages,
   required Future<String> Function() credential,
   required CancelToken cancelToken,
+  DateTime Function()? clock,
   Future<RealtimeChannelConnection> Function(
         Uri,
         Map<String, String>,
@@ -48,7 +50,7 @@ Stream<AIStreamEvent> sendUcPersona({
       ]).timeout(const Duration(seconds: 10));
       final jwt = await read();
       if (cancelToken.isCancelled) throw const LlmConnectorRequestCancelled();
-      if (jwt.isEmpty || RegExp(r'[^a-zA-Z0-9_.-]').hasMatch(jwt)) {
+      if (ucSessionUid(jwt, now: clock?.call()) != uid) {
         throw const LlmConnectorAuthenticationRequired();
       }
       final opening = connect(
@@ -92,7 +94,9 @@ Stream<AIStreamEvent> sendUcPersona({
         rethrow;
       }
       if (cancelToken.isCancelled) throw const LlmConnectorRequestCancelled();
-      if (await read() != jwt) throw const LlmConnectorAuthenticationRequired();
+      if (await read() != jwt || ucSessionUid(jwt, now: clock?.call()) != uid) {
+        throw const LlmConnectorAuthenticationRequired();
+      }
       if (cancelToken.isCancelled) throw const LlmConnectorRequestCancelled();
       channel.sink.add(message);
       final input = StreamController<String>();
