@@ -544,6 +544,7 @@ abstract interface class PersonalGrantAvailability {
 abstract interface class AiGatewayOAuthAuthorization {
   Future<AiGatewayAccount> authorize(
     AiGatewayAccount account, {
+    CancelToken? personalCancelToken,
     Map<String, String> configuration = const {},
     Future<bool> Function(
       Uri authorizationUri,

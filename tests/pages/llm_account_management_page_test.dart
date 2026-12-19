@@ -1924,6 +1924,42 @@ void main() {
   }
 
   for (final provider in ['claude', 'gemini', 'deepseek', 'moonshot']) {
+    testWidgets('closing picker cancels pending $provider login', (tester) async {
+      final original = UrlLauncherPlatform.instance;
+      addTearDown(() => UrlLauncherPlatform.instance = original);
+      UrlLauncherPlatform.instance = _ConsoleLauncher()..supported = true;
+      final prefs = _MemoryPreferences();
+      final store = _MemoryCredentialStore();
+      final service = LlmAccountConnectorService(
+        personalAdapters: [_AvailablePersonal(provider)],
+        preferences: prefs,
+        credentialStore: store,
+      );
+      final auth = _PickerAuthorization(service, provider)..hold = Completer<void>();
+      final gateway = _testGateway(service,
+          oauthAuthorization: auth);
+      await tester.pumpWidget(MaterialApp(
+        home: LlmAccountManagementPage(gateway: gateway),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('添加账号'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first,
+          provider == 'moonshot' ? 'kimi' : provider);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('llm_personal_$provider')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('System browser'));
+      await tester.pumpAndSettle();
+      expect(auth.observed?.isCancelled, false);
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(auth.observed?.isCancelled, true);
+      auth.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(await service.listAccounts(), isEmpty);
+      expect(store.values, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
     testWidgets('personal picker saves $provider and its eligible model', (tester) async {
       final original = UrlLauncherPlatform.instance;
       addTearDown(() => UrlLauncherPlatform.instance = original);
@@ -11902,6 +11938,7 @@ class _RecordingOAuthAuthorization implements AiGatewayOAuthAuthorization {
   @override
   Future<AiGatewayAccount> authorize(
     AiGatewayAccount account, {
+    CancelToken? personalCancelToken,
     Map<String, String> configuration = const {},
     Future<bool> Function(
       Uri authorizationUri,
@@ -12163,6 +12200,8 @@ class _DelayedModelDiscoveryService extends LlmAccountConnectorService {
 class _PickerAuthorization extends _RecordingOAuthAuthorization
     implements PersonalGrantAvailability {
   _PickerAuthorization(this.service, this.provider);
+  Completer<void>? hold;
+  CancelToken? observed;
   final LlmAccountConnectorService service;
   final String provider;
 
@@ -12172,6 +12211,7 @@ class _PickerAuthorization extends _RecordingOAuthAuthorization
   @override
   Future<AiGatewayAccount> authorize(
     AiGatewayAccount account, {
+    CancelToken? personalCancelToken,
     Map<String, String> configuration = const {},
     Future<bool> Function(
       Uri authorizationUri,
@@ -12187,16 +12227,22 @@ class _PickerAuthorization extends _RecordingOAuthAuthorization
     expect(openExternalAuthorization, isNotNull);
     expect(account.connectorType, provider);
     final target = Uri.parse('http://127.0.0.1:31337/auth/callback');
-    await service.connectPersonal(
+    observed = personalCancelToken;
+    final saved = await service.connectPersonal(
+      cancelToken: personalCancelToken,
       provider: provider,
       accountId: account.id,
       displayName: account.displayName,
       redirectUri: target,
-      open: (uri) async => target.replace(queryParameters: {
-        'state': uri.queryParameters['state']!,
-        'code': 'fixture-code',
-      }),
+      open: (uri) async {
+        await hold?.future;
+        return target.replace(queryParameters: {
+          'state': uri.queryParameters['state']!,
+          'code': 'fixture-code',
+        });
+      },
     );
+    if (saved == null) throw const AiGatewayOAuthException();
     return (await _testGateway(service).accountManagement.listAccounts()).single;
   }
 }

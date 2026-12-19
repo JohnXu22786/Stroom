@@ -635,6 +635,7 @@ class _LlmGatewayOAuthAuthorization
   @override
   Future<AiGatewayAccount> authorize(
     AiGatewayAccount account, {
+    CancelToken? personalCancelToken,
     Map<String, String> configuration = const {},
     Future<bool> Function(
       Uri authorizationUri,
@@ -666,6 +667,7 @@ class _LlmGatewayOAuthAuthorization
         final closed = Completer<void>();
         cancelBrowser = closed;
         final saved = await _accounts.connectPersonal(
+          cancelToken: personalCancelToken,
           provider: account.connectorType,
           accountId: account.id,
           displayName: account.displayName,
