@@ -120,6 +120,7 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
           'trae',
           'syntx',
           'twinmind',
+    'copilot-web',
           'cloudflare-ai',
           'kilocode',
           'vertex-partner',
@@ -759,7 +760,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                     ? 'openai.chat_completions'
                     : protocolId,
                 nativeEvents: candidate.account.authType == 'personal' ||
-                    const {'syntx', 'twinmind'}.contains(candidate.account.connectorType) ||
+                    const {'syntx', 'twinmind', 'copilot-web'}.contains(candidate.account.connectorType) ||
                     (candidate.account.authType == 'cookie' &&
                         const {conolBase, huggingChatBase, yuanbaoBase, notrackBase, innerAiBase}.contains(candidate.account.endpointConfig['baseUrl'])),
                 deepSeek: candidate.account.connectorType == 'deepseek',

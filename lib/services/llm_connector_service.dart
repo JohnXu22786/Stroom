@@ -599,6 +599,12 @@ abstract final class LlmConnectorRegistry {
       quotaAvailability: LlmQuotaAvailability.requestUsageOnly,
     ),
     LlmConnectorDefinition(
+      id: 'copilot-web',
+      displayName: 'Microsoft Copilot Web',
+      protocol: LlmNativeProtocol.openAIChatCompletions,
+      authTypes: {'session_token'},
+    ),
+    LlmConnectorDefinition(
       id: 'twinmind',
       displayName: 'TwinMind',
       protocol: LlmNativeProtocol.openAIChatCompletions,
@@ -955,7 +961,7 @@ abstract final class LlmConnectorRegistry {
         'devin-cli-agentic' => 'devin.acp',
         'auggie' => 'auggie.cli',
         'cursor' => 'cursor.agent_connect_rpc',
-        'trae' || 'syntx' || 'twinmind' => 'openai',
+        'trae' || 'syntx' || 'twinmind' || 'copilot-web' => 'openai',
         'bedrock' => 'openai',
         'openai-compatibility' ||
         'openai-api' ||
@@ -1015,13 +1021,18 @@ abstract final class LlmConnectorRegistry {
 
 const _syntxPrefix = 'stroom.llm.syntx.';
 const _twinMindPrefix = 'stroom.llm.twinmind.';
-const _websiteSessions = {'syntx', 'twinmind'};
+const _copilotWebPrefix = 'stroom.llm.copilot-web.';
+const _websiteSessions = {'syntx', 'twinmind', 'copilot-web'};
 bool _websiteSessionReference(String ref) =>
-    ref.startsWith(_syntxPrefix) || ref.startsWith(_twinMindPrefix);
+    ref.startsWith(_syntxPrefix) || ref.startsWith(_twinMindPrefix) || ref.startsWith(_copilotWebPrefix);
 String _websiteSessionBinding(LlmAccount account) {
   if (!_websiteSessions.contains(account.connectorType) || account.authType != 'session_token' ||
       account.endpointConfig.isNotEmpty) {
     throw const LlmAccountConnectorException();
+  }
+  if (account.connectorType == 'copilot-web') {
+    final scope = jsonEncode([account.id, 'https://copilot.microsoft.com', 'wss://copilot.microsoft.com']);
+    return '$_copilotWebPrefix${crypto.sha256.convert(utf8.encode(scope))}.';
   }
   final twin = account.connectorType == 'twinmind';
   final prefix = twin ? _twinMindPrefix : _syntxPrefix;
@@ -2316,7 +2327,9 @@ class LlmAccountConnectorService {
       if (!refreshRemote && account.models.isNotEmpty) return account.models;
       try {
         Future<String> credential() => readWebsiteSession(account);
-        final models = account.connectorType == 'twinmind'
+        final models = account.connectorType == 'copilot-web'
+            ? const {'copilot-chat': 'Chat', 'copilot-think': 'Think', 'copilot-smart': 'Smart'}
+            : account.connectorType == 'twinmind'
             ? await listTwinMindModels(_dio, CancelToken(), credential)
             : (await listSyntxModels(_dio, CancelToken(), credential))
                 .map((id, model) => MapEntry(id, model.label));

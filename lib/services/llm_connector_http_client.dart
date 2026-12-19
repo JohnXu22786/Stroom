@@ -13,6 +13,7 @@ import 'notrack_chat.dart';
 import 'inner_ai_chat.dart';
 import 'syntx_chat.dart';
 import 'twinmind_chat.dart';
+import 'copilot_web_socket.dart';
 import '../providers/huggingchat_stream.dart';
 import 'aws_bedrock_converse.dart';
 import 'aws_bedrock_event_stream.dart';
@@ -66,6 +67,7 @@ class LlmConnectorResponse {
 class LlmConnectorHttpClient {
   final LlmAccountConnectorService accountService;
   final Dio _dio;
+  final CopilotSocketOpener copilotSocket;
   final HttpClientAdapter Function()? syntxTransport;
   final LlmNativeRequestBuilder _requestBuilder;
   final AgentRouterClaudeVersionResolver _agentRouterVersionResolver;
@@ -74,6 +76,7 @@ class LlmConnectorHttpClient {
   LlmConnectorHttpClient({
     required this.accountService,
     this.syntxTransport,
+    this.copilotSocket = openCopilotSocket,
     Dio? dio,
     LlmNativeRequestBuilder? requestBuilder,
     AgentRouterClaudeVersionResolver? agentRouterVersionResolver,
@@ -228,7 +231,7 @@ class LlmConnectorHttpClient {
             storedAccount.endpointConfig['baseUrl'] != account.endpointConfig['baseUrl'])) {
       throw const LlmConnectorAuthenticationRequired();
     }
-    if (const {'syntx', 'twinmind'}.contains(storedAccount.connectorType)) {
+    if (const {'syntx', 'twinmind', 'copilot-web'}.contains(storedAccount.connectorType)) {
       final saved = storedAccount;
       if (account.credentialRef != saved.credentialRef ||
           account.authType != 'session_token' || saved.authType != account.authType) {
@@ -259,6 +262,14 @@ class LlmConnectorHttpClient {
         await credential();
         await onRequestSent?.call();
         try {
+          if (saved.connectorType == 'copilot-web') {
+            await for (final event in sendCopilotSession(client: _dio,
+                credential: credential, prompt: prompt, model: modelId,
+                cancelToken: token, connect: copilotSocket)) {
+              yield event;
+            }
+            return;
+          }
           if (saved.connectorType == 'twinmind') {
             await for (final event in sendTwinMind(client: _dio, token: token,
                 credential: credential, model: modelId, prompt: prompt)) {
