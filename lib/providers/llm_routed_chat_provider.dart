@@ -1484,7 +1484,8 @@ class LlmRoutedChatProvider extends BaseChatProvider {
             ? _ndjsonData(body)
             : protocolId == kClovaStudioProtocolId
                 ? _clovaSseData(body)
-                : _sseData(body, rejectNamedErrors: nativeEvents);
+                : _sseData(body, rejectNamedErrors: nativeEvents,
+                    inspectClaudeError: personal && protocolId == 'anthropic.messages');
         final claude = personal && protocolId == 'anthropic.messages';
         final gemini = personal && _isGeminiGenerateContentProtocol(protocolId);
         var completed = false;
@@ -1501,6 +1502,12 @@ class LlmRoutedChatProvider extends BaseChatProvider {
             }
             final data = Map<String, dynamic>.from(decoded);
             final frameError = data['error'];
+            if (frameError is Map &&
+                ((claude && frameError['type'] == 'rate_limit_error') ||
+                 (gemini && frameError['code'] == 429 &&
+                     frameError['status'] == 'RESOURCE_EXHAUSTED'))) {
+              throw const PersonalRateLimited();
+            }
             // Personal error fields may echo credentials, including in code.
             if (personal && (frameError is Map || (claude && data['type'] == 'error'))) {
               throw _streamRequestError(null);
@@ -2722,17 +2729,34 @@ class LlmRoutedChatProvider extends BaseChatProvider {
 
   static Stream<String> _sseData(Stream<List<int>> bytes, {
     required bool rejectNamedErrors,
+    required bool inspectClaudeError,
   }) async* {
+    var namedError = false;
+    var frameLength = 0;
+    Never failNamedError(List<String> lines) {
+      final error = _jsonMap(lines.join('\n'))?['error'];
+      if (error is Map && error['type'] == 'rate_limit_error') {
+        throw const PersonalRateLimited();
+      }
+      throw StateError('Account generation failed');
+    }
     final dataLines = <String>[];
     await for (final line
         in bytes.transform(utf8.decoder).transform(const LineSplitter())) {
       if (rejectNamedErrors && line.startsWith('event:')) {
         final name = line.substring(6).trim();
         if (name == 'error' || name == 'stream_error') {
-          throw StateError('Account generation failed');
+          if (!inspectClaudeError) throw StateError('Account generation failed');
+          namedError = true;
         }
       }
+      frameLength += line.length + 1;
+      if (namedError && frameLength > 65536) {
+        throw StateError('Oversized personal error frame');
+      }
       if (line.isEmpty) {
+        frameLength = 0;
+        if (namedError) failNamedError(dataLines);
         if (dataLines.isNotEmpty) {
           yield dataLines.join('\n');
           dataLines.clear();
@@ -2743,6 +2767,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
         dataLines.add(data);
       }
     }
+    if (namedError) failNamedError(dataLines);
     if (dataLines.isNotEmpty) yield dataLines.join('\n');
   }
 
