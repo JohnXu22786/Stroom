@@ -2338,7 +2338,24 @@ class LlmAccountConnectorService {
     final value = await credentialStore.read(ref);
     if (value == null) throw const LlmAccountConnectorException();
     _validateCredential(account, value);
+    try {
+      _checkWebsiteClaims(account, value);
+    } on LlmConnectorAuthenticationRequired {
+      noteRejectedWebsiteSession(account);
+      rethrow;
+    }
     return value;
+  }
+
+  static void _checkWebsiteClaims(LlmAccount account, String secret) {
+    switch (account.connectorType) {
+      case 'uc':
+        ucSessionUid(secret);
+      case 'promptql':
+        PromptQlChat.projectFor(secret);
+      case 'venice-web':
+        veniceSubject(secret);
+    }
   }
 
   Future<String?> readRequestCredential(LlmAccount account) async {
@@ -6418,20 +6435,10 @@ class LlmAccountConnectorService {
       }
       if (secret != null) {
       _validateCredential(account, secret);
-      if (account.connectorType == 'promptql' || account.connectorType == 'uc' || account.connectorType == 'venice-web') {
-        try {
-          if (account.connectorType == 'uc') {
-            ucSessionUid(secret);
-          } else {
-            if (account.connectorType == 'promptql') {
-              PromptQlChat.projectFor(secret);
-            } else {
-              veniceSubject(secret);
-            }
-          }
-        } catch (_) {
-          throw const LlmAccountConnectorException();
-        }
+      try {
+        _checkWebsiteClaims(account, secret);
+      } catch (_) {
+        throw const LlmAccountConnectorException();
       }
     }
       final currentRecords = await _readAccounts();
