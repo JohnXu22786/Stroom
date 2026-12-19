@@ -2510,6 +2510,13 @@ class LlmAccountConnectorService {
             ? await listTwinMindModels(_dio, CancelToken(), credential)
             : (await listSyntxModels(_dio, CancelToken(), credential))
                 .map((id, model) => MapEntry(id, model.label));
+        if (account.credentialRef != null) {
+          final current = await getAccount(account.id);
+          if (current == null || current.credentialRef != account.credentialRef ||
+              current.status != account.status) {
+            throw const LlmAccountConnectorException();
+          }
+        }
         return [for (final entry in models.entries) LlmUpstreamModel(
           id: account.models.where((m) => m.upstreamModelId == entry.key).firstOrNull?.id ?? 'model-${entry.key}',
           upstreamModelId: entry.key, displayName: entry.value,
@@ -2544,6 +2551,7 @@ class LlmAccountConnectorService {
                   .map((id, _) => MapEntry(id, id));
           final current = await getAccount(account.id);
           if (current == null || current.authType != 'cookie' ||
+              current.status != account.status ||
               current.endpointConfig['baseUrl'] != base ||
               current.credentialRef != account.credentialRef) {
             throw const LlmAccountConnectorException();
