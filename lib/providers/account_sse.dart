@@ -27,6 +27,13 @@ enum AccountSse {
     try {
       await for (final line
           in utf8.decoder.bind(bounded).transform(const LineSplitter())) {
+        if (line.startsWith('event:')) {
+          final name = line.substring(6).trim();
+          if (name == 'error' || name == 'stream_error') {
+            throw StateError('Account generation failed');
+          }
+          continue;
+        }
         final data = sseDataLineValue(line);
         if (data == null || data.trim().isEmpty) continue;
         if (data.trim() == '[DONE]') {
