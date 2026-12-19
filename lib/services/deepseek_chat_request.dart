@@ -191,8 +191,8 @@ abstract final class DeepSeekChatRequest {
     }
     final root = response.data;
     _checkResponseCode(root);
-    bool successful(Map envelope, String key) =>
-        (!envelope.containsKey(key) || envelope[key] == 0) &&
+    bool successful(Map envelope, [String? key]) =>
+        (key == null || !envelope.containsKey(key) || envelope[key] == 0) &&
         switch (envelope['error']) {
           null || false || 0 || '' => true,
           _ => false,
@@ -200,9 +200,13 @@ abstract final class DeepSeekChatRequest {
     if (root is Map && successful(root, 'code')) {
       final data = root.containsKey('data') ? root['data'] : root;
       if (data is Map && successful(data, 'biz_code')) {
-        if (data['biz_data'] case {'chat_session': {'id': final String id}}
-            when id.trim().isNotEmpty) {
-          return id;
+        final business = data['biz_data'];
+        if (business is Map && successful(business)) {
+          final session = business['chat_session'];
+          if (session is Map && successful(session)) {
+            final id = session['id'];
+            if (id is String && id.trim().isNotEmpty) return id;
+          }
         }
       }
     }
