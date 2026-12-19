@@ -746,8 +746,8 @@ void main() {
     expect(await accounts.credentialStore.read(next.credentialRef!), isNull);
   });
 
-  for (final stage in ['storage', 'catalog']) {
-    test('Syntx rejects rotation during $stage', () async {
+  for (final stage in ['storage', 'catalog', 'pause']) {
+    test('Syntx rejects stale results during $stage', () async {
       final store = _MemoryCredentials();
       late LlmAccountConnectorService accounts;
       late LlmAccount saved;
@@ -756,7 +756,13 @@ void main() {
         renewed = await accounts.saveAccount(saved, secret: 'renewed');
       }
       final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
-        await rotate();
+        if (stage == 'pause') {
+          await accounts.saveAccount(LlmAccount.fromMap({
+            ...saved.toMap(), 'status': LlmAccountStatus.paused.name,
+          }));
+        } else {
+          await rotate();
+        }
         return ResponseBody.fromString('{"models":[{"id":"demo","ai_name":"text","label":"Demo"}]}', 200,
             headers: {'content-type': ['application/json']});
       });
@@ -771,7 +777,11 @@ void main() {
       await expectLater(stage == 'storage' ? accounts.readWebsiteSession(saved)
           : accounts.discoverModels(saved, refreshRemote: true),
           throwsA(isA<LlmAccountConnectorException>()));
-      expect(await accounts.readWebsiteSession(renewed), 'renewed');
+      if (stage == 'pause') {
+        expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.paused);
+      } else {
+        expect(await accounts.readWebsiteSession(renewed), 'renewed');
+      }
     });
   }
 
