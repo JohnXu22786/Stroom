@@ -9,6 +9,7 @@ enum WebsiteEventStream {
   arenaB,
   arenaSingle,
   doubao,
+  dolaDeepThink,
   zai;
 
   Stream<AIStreamEvent> decode(Stream<List<int>> bytes) async* {
@@ -40,7 +41,7 @@ enum WebsiteEventStream {
         }
         final data = (sseDataLineValue(raw) ?? raw).trim();
         var done = false;
-        if (this == doubao) {
+        if (this == doubao || this == dolaDeepThink) {
           if (event == 'SSE_REPLY_END') {
             if (data.isNotEmpty && data != '[DONE]') _checked(jsonDecode(data));
             if (!started && preview.toString().trim().isNotEmpty) {
@@ -76,7 +77,7 @@ enum WebsiteEventStream {
               final text = textBlock['text'];
               if (text is! String) throw StateError('Invalid Doubao text');
               if (!started) {
-                preview.write(text);
+                if (this == doubao) preview.write(text);
                 continue;
               }
               answered |= text.trim().isNotEmpty;
