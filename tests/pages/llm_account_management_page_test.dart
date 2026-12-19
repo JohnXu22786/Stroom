@@ -521,7 +521,7 @@ void main() {
         await tester.tap(saveAction());
         await tester.pump(const Duration(milliseconds: 350));
         expect(store.values,isEmpty);
-        await tester.enterText(field, 'mock-model');
+        await tester.enterText(field, 'mock-model\n  mock-model  \n');
         FocusManager.instance.primaryFocus?.unfocus();
         await tester.pump(const Duration(milliseconds: 350));
       }
