@@ -1021,7 +1021,7 @@ void main() {
         }
       }
       if (fixture is _DeepSeekFixture) {
-        for (final frame in ['blank', 'truncated', 'empty', 'status-only', 'thinking-only', '{broken', '[]', '{}\n\nevent: stream_error\ndata: {}']) {
+        for (final frame in ['blank', 'truncated', 'empty', 'status-only', 'thinking-only', '{"error":"failed"}', '{"error":true}', '{broken', '[]', '{}\n\nevent: stream_error\ndata: {}']) {
           fixture.corruptFrame = frame;
           for (final provider in providers) {
             final before = fixture.operations.length;

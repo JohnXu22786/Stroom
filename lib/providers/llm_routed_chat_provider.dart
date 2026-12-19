@@ -1712,6 +1712,10 @@ class LlmRoutedChatProvider extends BaseChatProvider {
               if (apiError is Map) throw _streamRequestError(apiError);
               OpenAICompatibleChatProvider.throwIfApiError(data);
               if (fragments != null) {
+                if (personal && apiError != null && apiError != false &&
+                    apiError != 0 && apiError != '') {
+                  throw StateError('DeepSeek response failed');
+                }
                 for (final event in fragments.read(data)) {
                   if (!event.isReasoning && event.text.trim().isNotEmpty) {
                     hasDeepSeekAnswer = true;
