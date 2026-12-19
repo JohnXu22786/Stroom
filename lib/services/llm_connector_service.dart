@@ -41,6 +41,7 @@ import 'grok_web_chat.dart';
 import 'perplexity_web_chat.dart';
 import 't3_endpoint.dart';
 import 'uc_session.dart';
+import 'venice_web_chat.dart';
 import 'inner_ai_chat.dart';
 import 'syntx_chat.dart';
 import 'twinmind_catalog.dart';
@@ -605,6 +606,12 @@ abstract final class LlmConnectorRegistry {
       quotaAvailability: LlmQuotaAvailability.requestUsageOnly,
     ),
     if (!kIsWeb) LlmConnectorDefinition(
+      id: 'venice-web',
+      displayName: 'Venice Web',
+      protocol: LlmNativeProtocol.openAIChatCompletions,
+      authTypes: {'session_token'},
+    ),
+    if (!kIsWeb) LlmConnectorDefinition(
       id: 'uc',
       displayName: 'UC',
       protocol: LlmNativeProtocol.openAIChatCompletions,
@@ -985,7 +992,7 @@ abstract final class LlmConnectorRegistry {
         'devin-cli-agentic' => 'devin.acp',
         'auggie' => 'auggie.cli',
         'cursor' => 'cursor.agent_connect_rpc',
-        'trae' || 'syntx' || 'twinmind' || 'copilot-web' || 'chatplayground' || 'adapta-web' || 'uc' => 'openai',
+        'trae' || 'syntx' || 'twinmind' || 'copilot-web' || 'chatplayground' || 'adapta-web' || 'venice-web' || 'uc' => 'openai',
         'bedrock' => 'openai',
         'openai-compatibility' ||
         'openai-api' ||
@@ -1046,17 +1053,23 @@ abstract final class LlmConnectorRegistry {
 const _syntxPrefix = 'stroom.llm.syntx.';
 const _twinMindPrefix = 'stroom.llm.twinmind.';
 const _personalStepTimeout = Duration(seconds: 30);
+const _venicePrefix = 'stroom.llm.venice-web.';
 const _ucPrefix = 'stroom.llm.uc.';
 const _adaptaPrefix = 'stroom.llm.adapta.';
 const _playgroundPrefix = 'stroom.llm.chatplayground.';
 const _copilotWebPrefix = 'stroom.llm.copilot-web.';
-const _websiteSessions = {'syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web', 'uc'};
+const _websiteSessions = {'syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web', 'venice-web', 'uc'};
 bool _websiteSessionReference(String ref) =>
-    ref.startsWith(_syntxPrefix) || ref.startsWith(_twinMindPrefix) || ref.startsWith(_copilotWebPrefix) || ref.startsWith(_playgroundPrefix) || ref.startsWith(_adaptaPrefix) || ref.startsWith(_ucPrefix);
+    ref.startsWith(_syntxPrefix) || ref.startsWith(_twinMindPrefix) || ref.startsWith(_copilotWebPrefix) || ref.startsWith(_playgroundPrefix) || ref.startsWith(_adaptaPrefix) || ref.startsWith(_venicePrefix) || ref.startsWith(_ucPrefix);
 String _websiteSessionBinding(LlmAccount account) {
   if (!_websiteSessions.contains(account.connectorType) || account.authType != 'session_token' ||
       account.endpointConfig.isNotEmpty) {
     throw const LlmAccountConnectorException();
+  }
+  if (account.connectorType == 'venice-web') {
+    if (kIsWeb) throw const LlmAccountConnectorException();
+    final scope = jsonEncode([account.id, 'https://outerface.venice.ai']);
+    return '$_venicePrefix${crypto.sha256.convert(utf8.encode(scope))}.';
   }
   if (account.connectorType == 'uc') {
     if (kIsWeb) throw const LlmAccountConnectorException();
@@ -2391,7 +2404,7 @@ class LlmAccountConnectorService {
     }
     if (_websiteSessions.contains(account.connectorType)) {
       _websiteSessionBinding(account);
-      if (account.connectorType == 'uc') return account.models;
+      if (account.connectorType == 'uc' || account.connectorType == 'venice-web') return account.models;
       if (!refreshRemote && account.models.isNotEmpty) return account.models;
       try {
         Future<String> credential() => readWebsiteSession(account);
@@ -6337,9 +6350,13 @@ class LlmAccountConnectorService {
       }
       if (secret != null) {
       _validateCredential(account, secret);
-      if (account.connectorType == 'uc') {
+      if (account.connectorType == 'uc' || account.connectorType == 'venice-web') {
         try {
-          ucSessionUid(secret);
+          if (account.connectorType == 'uc') {
+            ucSessionUid(secret);
+          } else {
+            veniceSubject(secret);
+          }
         } catch (_) {
           throw const LlmAccountConnectorException();
         }
