@@ -32,6 +32,8 @@ Line links below are source locations at this inventory baseline. Refresh them a
 
 ### PopupMenuButton
 
+After the baseline, the Yuanbao account editor added a checked model menu beside the manual model field.
+
 | Screen / component | Source call sites |
 |---|---|
 | anki page | [`396`](../lib/pages/anki_page.dart#L396) |

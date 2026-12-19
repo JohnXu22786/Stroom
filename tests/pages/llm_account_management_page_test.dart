@@ -528,12 +528,37 @@ void main() {
       if (yuanbao) {
         final field = find.byKey(const ValueKey('llm_yuanbao_models'));
         expect(tester.widget<TextField>(field).controller!.text, 'hunyuan');
+        await tester.enterText(field, '');
+        await tester.tap(saveAction());
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(store.values, isEmpty);
         await tester.enterText(field, 'unknown');
         await tester.tap(saveAction());
         await tester.pump(const Duration(milliseconds: 350));
         expect(store.values, isEmpty);
         expect(find.textContaining('deepseek-r1-search'), findsOneWidget);
-        await tester.enterText(field, 'hunyuan');
+        await tester.enterText(field, 'hunyuan,chat');
+        final picker = find.byKey(const ValueKey('yuanbao_model_picker'));
+        Future<void> toggle() async {
+          FocusManager.instance.primaryFocus?.unfocus();
+          await tester.pump(const Duration(milliseconds: 450));
+          await Scrollable.ensureVisible(tester.element(picker), alignment: 0.5);
+          await tester.pump(const Duration(milliseconds: 450));
+          await tester.tap(picker.hitTestable());
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 450));
+          final choice = find.widgetWithText(CheckedPopupMenuItem<String>, 'deepseek-r1');
+          await tester.ensureVisible(choice);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 450));
+          await tester.tap(choice);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 450));
+        }
+        await toggle();
+        expect(tester.widget<TextField>(field).controller!.text, 'hunyuan,chat\ndeepseek-r1');
+        await toggle();
+        expect(tester.widget<TextField>(field).controller!.text, 'hunyuan,chat');
         FocusManager.instance.primaryFocus?.unfocus();
         await tester.pump(const Duration(milliseconds: 350));
       }
