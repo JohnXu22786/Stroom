@@ -751,13 +751,14 @@ void main() {
     expect(await accounts.readCookieCredential(original), 'token=mock');
   });
 
-  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack', 'InnerAI', 'T3', 'Perplexity', 'Grok', 'Dola']) {
+  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack', 'InnerAI', 'T3', 'v0', 'Perplexity', 'Grok', 'Dola']) {
     final dola = site == 'Dola';
     const dolaSecret = 'sessionid=mock; ttwid=mock; s_v_web_id=mock; device_id=123';
     final grok = site == 'Grok';
     final search = site == 'Perplexity';
     final inner = site == 'InnerAI';
-    final t3 = site == 'T3';
+    final v0 = site == 'v0';
+    final t3 = site == 'T3' || v0;
     final notrack = site == 'Notrack';
     final yuanbao = site == 'Yuanbao';
     final hugging = site == 'HuggingChat';
@@ -801,6 +802,13 @@ void main() {
         expect(options.uri.toString(),'https://www.perplexity.ai/rest/sse/perplexity_ask');
         if (rotate) return ResponseBody.fromString('{}',401);
         return ResponseBody.fromString('data: {"blocks":[{"intended_usage":"ask_text","markdown_block":{"answer":"reply"}}]}\n\nevent: end_of_stream\n\n',200,headers:const {'content-type':['text/event-stream']});
+      }
+      if(v0){
+        expect(options.uri.toString(),'https://v0.dev/api/chat');
+        expect(options.headers['Accept'],'text/event-stream');
+        expect(options.followRedirects,isFalse);
+        if (rotate) return ResponseBody.fromString('{}',401);
+        return ResponseBody.fromString('data: {"choices":[{"delta":{"content":"reply"}}]}\n\ndata: [DONE]\n\n',200,headers:const {'content-type':['text/event-stream']});
       }
       if(t3){
         expect(options.uri.toString(),'https://t3.chat/api/chat');
@@ -864,7 +872,7 @@ void main() {
     saved = await accounts.saveAccount(LlmAccount(
       id:'conol',displayName:'Conol',connectorType:'openai-compatibility',
       authType:'cookie',status:LlmAccountStatus.ready,
-      endpointConfig: {'baseUrl':dola ? 'https://www.dola.com/chat' : grok ? 'https://grok.com/rest/app-chat' : search ? 'https://www.perplexity.ai/rest' : inner ? 'https://platformapi.innerai.com/api/v1' : t3 ? 'https://t3.chat/api' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api','apiProtocol':'openai.chat_completions'},
+      endpointConfig: {'baseUrl':dola ? 'https://www.dola.com/chat' : grok ? 'https://grok.com/rest/app-chat' : search ? 'https://www.perplexity.ai/rest' : inner ? 'https://platformapi.innerai.com/api/v1' : v0 ? 'https://v0.dev/api' : t3 ? 'https://t3.chat/api' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api','apiProtocol':'openai.chat_completions'},
       models:[LlmUpstreamModel(id:'model-model',upstreamModelId:selected,displayName:selected,capabilities:const {'chat':true,'streaming':true})],
     ),secret:dola ? dolaSecret : grok ? 'sso=mock' : search ? '__Secure-next-auth.session-token.0=mo; __Secure-next-auth.session-token.1=ck' : inner ? 'token=mock' : 'sid=mock');
     final catalog = await accounts.discoverModels(saved,refreshRemote:true);
