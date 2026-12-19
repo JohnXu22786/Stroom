@@ -966,6 +966,21 @@ void main() {
           throwsA(isA<LlmAccountConnectorException>()));
       expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
       fixture.offline = false;
+      final snapshot = Completer<void>();
+      final finishOldCatalog = Completer<void>();
+      fixture.nextInspection = () {
+        snapshot.complete();
+        return finishOldCatalog.future;
+      };
+      final staleCatalog = accounts.discoverModels(account, refreshRemote: true);
+      await snapshot.future;
+      fixture.refreshedModel = 'replacement';
+      expect((await accounts.discoverModels(account, refreshRemote: true)).single.upstreamModelId, 'replacement');
+      finishOldCatalog.complete();
+      await expectLater(staleCatalog, throwsA(isA<LlmAccountConnectorException>()));
+      expect((await accounts.getAccount(id))!.models.single.upstreamModelId, 'replacement');
+      fixture.refreshedModel = null;
+      await accounts.discoverModels(account, refreshRemote: true);
       final inspecting = Completer<void>();
       final release = Completer<void>();
       fixture.nextInspection = () {

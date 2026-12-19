@@ -1283,8 +1283,11 @@ class LlmAccountConnectorService {
     if (account.authType == 'cookie' && ref != null) _rejectedWebsiteCredentials.add(ref);
   }
 
+  String _personalCatalog(PersonalAccess access) =>
+      jsonEncode(access.models.map((model) => model.toMap()).toList());
+
   int _inspectionSequence = 0;
-  final Map<String, ({String ref, int sequence, bool denied})> _observations = {};
+  final Map<String, ({String ref, int sequence, bool denied, String? catalog})> _observations = {};
   final Map<String, PersonalInferenceAdapter> _personalAdapters;
 
   bool supportsPersonalGrant(String provider) =>
@@ -1400,12 +1403,15 @@ class LlmAccountConnectorService {
       final denied = !access.personalInference ||
           !access.expiresAt.isAfter(DateTime.now());
       if (!denied) access.validate();
+      final catalog = denied ? null : _personalCatalog(access);
       final latest = _observations[account.id];
       if (latest != null && latest.ref == ref && latest.sequence > sequence) {
-        // Parallel successful turns may proceed, but a newer denial wins.
-        if (latest.denied) throw const LlmAccountConnectorException();
+        // Allow parallel turns only while the inspected grants agree.
+        if (latest.denied || latest.catalog != catalog) {
+          throw const LlmAccountConnectorException();
+        }
       } else {
-        _observations[account.id] = (ref: ref, sequence: sequence, denied: denied);
+        _observations[account.id] = (ref: ref, sequence: sequence, denied: denied, catalog: catalog);
       }
       if (denied) throw const LlmAccountConnectorException();
       return (access: access, credential: credential, adapter: adapter);
@@ -1471,7 +1477,7 @@ class LlmAccountConnectorService {
       final latest = _observations[account.id];
       if (ref == null || latest == null || latest.ref != ref ||
           latest.sequence > sequence || cancelToken?.isCancelled == true) return;
-      _observations[account.id] = (ref: ref, sequence: sequence, denied: true);
+      _observations[account.id] = (ref: ref, sequence: sequence, denied: true, catalog: null);
     }
 
     // A lazy transport may not start its request until the first listener.
@@ -2398,7 +2404,12 @@ class LlmAccountConnectorService {
     if (account.authType == 'personal') {
       final access = (await _personalSession(account)).access;
       if (refreshRemote) {
-        return (await _saveAccount(account, catalogGrant: access)).models;
+        final catalog = _personalCatalog(access);
+        return (await _saveAccount(account, catalogGrant: access, grantCurrent: () {
+          final observed = _observations[account.id];
+          return observed != null && observed.ref == account.credentialRef &&
+              observed.catalog == catalog && access.expiresAt.isAfter(DateTime.now());
+        })).models;
       }
       return access.models;
     }
