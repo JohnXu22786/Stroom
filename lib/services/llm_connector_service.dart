@@ -2317,7 +2317,14 @@ class LlmAccountConnectorService {
       throw const LlmAccountConnectorException();
     }
     try {
-      return _CookieAuth.value(await credentialStore.read(ref));
+      final value = _CookieAuth.value(await credentialStore.read(ref));
+      final current = await getAccount(account.id);
+      if (current == null || current.credentialRef != ref ||
+          current.authType != 'cookie' ||
+          !ref.startsWith(_CookieAuth.referencePrefix(current))) {
+        throw const LlmAccountConnectorException();
+      }
+      return value;
     } catch (_) {
       throw const LlmAccountConnectorException();
     }
@@ -2330,12 +2337,16 @@ class LlmAccountConnectorService {
     if (ref == null || !ref.startsWith(_websiteSessionBinding(account))) {
       throw const LlmAccountConnectorException();
     }
-    final current = await getAccount(account.id);
-    if (current == null || current.credentialRef != ref ||
-        _websiteSessionBinding(current) != _websiteSessionBinding(account)) {
-      throw const LlmAccountConnectorException();
+    Future<void> checkBinding() async {
+      final current = await getAccount(account.id);
+      if (current == null || current.credentialRef != ref ||
+          _websiteSessionBinding(current) != _websiteSessionBinding(account)) {
+        throw const LlmAccountConnectorException();
+      }
     }
+    await checkBinding();
     final value = await credentialStore.read(ref);
+    await checkBinding();
     if (value == null) throw const LlmAccountConnectorException();
     _validateCredential(account, value);
     try {
