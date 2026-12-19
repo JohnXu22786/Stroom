@@ -29,6 +29,7 @@ import '../services/dola_web_chat.dart';
 import '../services/grok_web_chat.dart';
 import '../services/perplexity_web_chat.dart';
 import '../services/t3_endpoint.dart';
+import '../services/website_model_suggestions.dart';
 import '../services/inner_ai_chat.dart';
 import '../services/zenmux_studio_request.dart';
 import '../services/llm_connector_model_catalog.dart';
@@ -6520,6 +6521,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final cookie = _authType == 'cookie';
     final modelMenu = switch (_connectorType) {
       'kimi-web' => ('kimi', kimiWebModelIds),
+      'uc' => ('uc', ucModelSuggestions),
+      _ when cookie && _endpoint.text.trim() == zenMuxStudioBase => ('studio', studioModelSuggestions),
       'venice-web' => ('venice', const {'venice-uncensored'}),
       _ when cookie && _endpoint.text.trim() == yuanbaoBase => ('yuanbao', yuanbaoModelIds),
       _ when cookie && _endpoint.text.trim() == vercelBase => ('v0', const {'v0-1.5-lg'}),
@@ -7711,7 +7714,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                                   CheckedPopupMenuItem<String>(
                                     value: id,
                                     checked: selected.contains(id),
-                                    child: Text(id),
+                                    child: ConstrainedText(id, maxLines: 1),
                                   ),
                               ];
                             },

@@ -38,6 +38,23 @@ import 'package:stroom/services/devin_cli_acp_service.dart';
 const _devinCliTestExecutableSha256 =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
+Future<void> chooseWebsiteModel(WidgetTester tester, String site, String model) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pump(const Duration(milliseconds: 450));
+  final picker = find.byKey(ValueKey('${site}_model_picker'));
+  await Scrollable.ensureVisible(tester.element(picker), alignment: 0.5);
+  await tester.pump(const Duration(milliseconds: 450));
+  await tester.tap(picker.hitTestable());
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 450));
+  final item = find.byWidgetPredicate((w) => w is CheckedPopupMenuItem<String> && w.value == model);
+  await tester.ensureVisible(item);
+  await tester.pump(const Duration(milliseconds: 450));
+  await tester.tap(item.hitTestable());
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 450));
+}
+
 void main() {
   final search = find.byKey(const ValueKey('llm_connector_picker_search'));
   final change = find.byKey(const ValueKey('llm_connector_picker_open'));
@@ -640,7 +657,7 @@ void main() {
         await tester.tap(find.widgetWithText(CheckedPopupMenuItem<String>, id == 'kimi-web' ? 'k3' : 'venice-uncensored'));
         await tester.pumpAndSettle();
       }
-      if(id=='uc') {await tester.enterText(find.byKey(const ValueKey('llm_uc_models')), 'model');}
+      if (id == 'uc') await chooseWebsiteModel(tester, 'uc', 'deepseek-r1');
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
       final saved = (await service.listAccounts()).single;
@@ -648,7 +665,7 @@ void main() {
       expect(saved.connectorType, id);
       expect(saved.authType, 'session_token');
       expect(store.values[saved.credentialRef], secret);
-      if (id == 'uc') expect(saved.models.single.upstreamModelId, 'model');
+      if (id == 'uc') expect(saved.models.single.upstreamModelId, 'deepseek-r1');
       if (id == 'venice-web') expect(saved.models.single.upstreamModelId, 'venice-uncensored');
     });
     }
@@ -688,6 +705,7 @@ void main() {
       tester.view.resetViewInsets();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
+      await chooseWebsiteModel(tester, 'studio', 'kuaishou/kat-coder-pro-v1-free');
       await tester.enterText(cookieField, 'sid=mock');
       await tester.tap(saveAction());
       await tester.pump();
@@ -701,8 +719,8 @@ void main() {
       expect(saved.authType, 'cookie');
       expect(saved.endpointConfig['baseUrl'], 'https://zenmux.ai/api/anthropic/v1');
       expect(saved.endpointConfig['apiProtocol'], 'anthropic.messages');
-      expect(saved.models.single.upstreamModelId, 'studio-model');
-      expect(saved.models.single.capabilities['chat'], isTrue);
+      expect(saved.models.map((m) => m.upstreamModelId), ['studio-model', 'kuaishou/kat-coder-pro-v1-free']);
+      expect(saved.models.map((m) => m.capabilities['chat']), everyElement(isTrue));
       expect(store.values[saved.credentialRef], 'sid=mock; ctoken=fixture');
     });
   }
