@@ -373,6 +373,50 @@ void main() {
       expect(await store.read(retained.credentialRef!), before);
       expect((await accounts.getAccount(retained.id))!.status, LlmAccountStatus.ready);
     });
+    for (final step in ['browser', 'exchange', 'inspection']) {
+      test('$provider cancels pending login during $step', () async {
+        final fixture = switch (provider) {
+          'deepseek' => _DeepSeekFixture(),
+          'moonshot' => _KimiFixture(),
+          _ => _LateDenial(provider),
+        };
+        final store = _MemoryCredentialStore();
+        final accounts = LlmAccountConnectorService(
+          preferences: _MemoryPreferences(), credentialStore: store,
+          personalAdapters: [fixture],
+        );
+        final redirect = Uri.parse('http://127.0.0.1:31337/auth/callback');
+        final token = CancelToken();
+        final started = Completer<void>();
+        final release = Completer<void>();
+        Future<void> stall() {
+          started.complete();
+          return release.future;
+        }
+        if (step == 'exchange') fixture.nextExchange = stall;
+        if (step == 'inspection') fixture.nextInspection = stall;
+        Future<LlmAccount?> login(CancelToken? cancel) => accounts.connectPersonal(
+          provider: provider, accountId: provider, displayName: provider,
+          redirectUri: redirect, cancelToken: cancel,
+          open: (uri) async {
+            if (step == 'browser' && cancel != null) await stall();
+            return redirect.replace(queryParameters: {
+              'code': 'test-code', 'state': uri.queryParameters['state']!,
+            });
+          },
+        );
+        final pending = login(token);
+        await started.future;
+        token.cancel();
+        expect(await pending.timeout(const Duration(seconds: 2)), isNull);
+        expect(store.values, isEmpty);
+        final retry = (await login(null))!;
+        release.complete();
+        await Future<void>.delayed(Duration.zero);
+        expect(store.values.keys.single, retry.credentialRef);
+        expect((await accounts.getAccount(provider))!.credentialRef, retry.credentialRef);
+      });
+    }
     for (final stage in ['exchange', 'inspection', 'refresh', 'submit', 'cancel']) {
       test('$provider can retry after stalled $stage', () async {
         final fixture = switch (provider) {
