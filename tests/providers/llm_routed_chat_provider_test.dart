@@ -285,6 +285,10 @@ class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
     };
     final failure = invalidInput == null ? null : streamFailures[invalidInput];
     final transport = _SseAdapter([
+      if (invalidInput == 'stream-limit')
+        provider == 'claude'
+            ? 'event: error\ndata: {"type":"error","error":{"type":"rate_limit_error","message":"private-demo"}}\n\n'
+            : 'data: {"error":{"code":429,"status":"RESOURCE_EXHAUSTED","message":"private-demo"}}\n\n',
       if (errorEvent) 'event: error\ndata: {}\n\n',
       if (failure != null && !lateFailure) failure,
       if (failure != null) data
@@ -844,8 +848,10 @@ void main() {
     ('deepseek', 'openai.chat_completions'),
     ('moonshot', 'openai.chat_completions'),
   ]) {
-    for (final jsonLimit in [false, if (id == 'deepseek') true])
-    test('personal grant for $id in Chat and Task Flow${jsonLimit ? ' JSON throttle' : ''}', () async {
+    for (final throttle in ['', if (id == 'deepseek') ' JSON throttle',
+        if (id == 'claude' || id == 'gemini') ' SSE throttle'])
+    test('personal grant for $id in Chat and Task Flow$throttle', () async {
+      final jsonLimit = throttle == ' JSON throttle';
       final preferences = _MemoryPreferences();
       final fixture = switch (id) {
         'deepseek' => _DeepSeekFixture(),
@@ -1192,12 +1198,16 @@ void main() {
         fixture.corruptFrame = null;
       }
       if (fixture is _SseFixture) {
-        fixture.invalidInput = 'http-limit';
+        fixture.invalidInput = throttle == ' SSE throttle' ? 'stream-limit' : 'http-limit';
         final before = fixture.requests;
         for (final route in providers) {
           await expectLater(route.chatStream(messages, tools: const [
             {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
-          ]).toList(), throwsA(isA<AiGatewayRoutingException>()));
+          ]).toList(), throwsA(isA<AiGatewayRoutingException>().having(
+            (e) => e.decisions.map((d) => d.reason), 'reasons',
+            route == providers.first ? contains('request_rateLimited') : isNotEmpty,
+          )));
+          expect(jsonEncode(route.lastResponseData), isNot(contains('private-demo')));
         }
         expect(fixture.requests, before + 1);
         expectedRequests++;
