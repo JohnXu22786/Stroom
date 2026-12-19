@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/services/deepseek_chat_request.dart';
@@ -40,6 +43,7 @@ void main() {
     'cleanup failure',
     'create timeout',
     'cleanup timeout',
+    'idle body',
     'null outer rejection',
     'null business rejection',
     'null data rejection',
@@ -48,6 +52,8 @@ void main() {
   ]) {
     test('temporary session cleanup on $scenario', () async {
       CancelToken? stalled;
+      final idle = StreamController<Uint8List>();
+      if (scenario == 'idle body') addTearDown(idle.close);
       final token = CancelToken();
       final client = Dio();
       final paths = <String>[];
@@ -71,6 +77,24 @@ void main() {
               if (scenario == 'cleanup failure') {
                 return handler.reject(DioException(requestOptions: request));
               }
+            }
+            if (scenario == 'idle body' && path.endsWith('/completion')) {
+              return handler.resolve(
+                Response<ResponseBody>(
+                  requestOptions: request,
+                  statusCode: 200,
+                  headers: Headers.fromMap({
+                    'content-type': ['text/event-stream'],
+                  }),
+                  data: ResponseBody(
+                    idle.stream,
+                    200,
+                    headers: const {
+                      'content-type': ['text/event-stream'],
+                    },
+                  ),
+                ),
+              );
             }
             if (path.endsWith('/completion') && scenario == 'failure') {
               return handler.reject(DioException(requestOptions: request));
@@ -118,6 +142,32 @@ void main() {
         cancelToken: token,
       );
       expect(paths, isEmpty);
+      if (scenario == 'idle body') {
+        final result = runZoned(
+          () => stream.toList(),
+          zoneSpecification: ZoneSpecification(
+            createTimer: (self, parent, zone, duration, callback) =>
+                parent.createTimer(
+                  zone,
+                  duration == const Duration(minutes: 2)
+                      ? Duration.zero
+                      : duration,
+                  callback,
+                ),
+          ),
+        );
+        await expectLater(
+          result.timeout(
+            const Duration(seconds: 1),
+            onTimeout: () => fail('stalled'),
+          ),
+          throwsA(isA<TimeoutException>()),
+        );
+        expect(idle.hasListener, isFalse);
+        expect(paths.last, '/api/v0/chat_session/delete');
+        expect(token.isCancelled, isFalse);
+        return;
+      }
       if (scenario.endsWith('timeout')) {
         final result = stream.toList();
         if (scenario == 'create timeout') {

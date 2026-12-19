@@ -153,7 +153,7 @@ abstract final class DeepSeekChatRequest {
       await stream?.listen(null).cancel();
       throw const FormatException('Expected a DeepSeek event stream');
     }
-    return stream.cast<List<int>>();
+    return stream.cast<List<int>>().timeout(const Duration(minutes: 2));
   }
 
   static Map<String, dynamic> build({
