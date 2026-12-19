@@ -78,6 +78,7 @@ class _KimiFixture extends _PersonalFixture with KimiPersonalAdapter {
 class _DeepSeekFixture extends _PersonalFixture with DeepSeekPersonalAdapter {
   final bool resolved;
   String? corruptFrame;
+  final flags = <(bool, bool)>[];
   _DeepSeekFixture({this.reject, this.resolved = false}) : super('deepseek');
   final String? reject;
   final operations = <String>[];
@@ -132,6 +133,7 @@ class _DeepSeekFixture extends _PersonalFixture with DeepSeekPersonalAdapter {
         final payload = jsonDecode(transport.lastBody!);
         expect(payload['chat_session_id'], 'session-$requests');
         expect(payload['model_type'], 'expert');
+        flags.add((payload['thinking_enabled'], payload['search_enabled']));
         expect(payload['prompt'], 'hello');
         expect(payload.containsKey('messages'), isFalse);
         requests++;
@@ -1003,6 +1005,19 @@ void main() {
           }
         }
         fixture.corruptFrame = null;
+        for (final provider in providers) {
+          for (final thinking in [true, false]) {
+            for (final search in [true, false]) {
+              final before = fixture.flags.length;
+              await provider.chatStream(messages, extraParams: {
+                'thinking_enabled': thinking,
+                'search_enabled': search,
+              }).toList();
+              expect(fixture.flags.skip(before).single, (thinking, search));
+              expectedRequests++;
+            }
+          }
+        }
       }
       final paid = await accounts.saveAccount(
         LlmAccount(
