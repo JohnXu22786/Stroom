@@ -2,6 +2,24 @@ import 'dart:convert';
 
 import '../models/ai_stream_event.dart';
 
+bool _failed(Object? step) {
+  if (step is! Map) return false;
+  final type = step['type'];
+  final subtype = step['subType'];
+  final message = step['message'];
+  return step['error'] != null ||
+      type is String && type.toLowerCase() == 'error' ||
+      subtype is String && subtype.isNotEmpty ||
+      step['isRetryable'] is bool &&
+          message is String &&
+          message.toLowerCase().contains('went wrong');
+}
+
+bool _failedSteps(Object? container) {
+  final steps = container is Map ? container['s'] : null;
+  return steps is List && steps.any(_failed);
+}
+
 /// Only the terminal record for this turn can supersede preliminary patches.
 Stream<AIStreamEvent> decodeNotionWeb(
   Stream<List<int>> bytes, {
@@ -19,7 +37,10 @@ Stream<AIStreamEvent> decodeNotionWeb(
         in bounded.transform(utf8.decoder).transform(const LineSplitter())) {
       if (line.trim().isEmpty) continue;
       final frame = jsonDecode(line);
-      if (frame is! Map || frame['error'] != null || frame['type'] == 'error') {
+      if (frame is! Map ||
+          _failed(frame) ||
+          _failedSteps(frame) ||
+          _failedSteps(frame['data'])) {
         throw StateError('Notion generation failed');
       }
       if (frame['type'] != 'record-map' && frame['recordMap'] == null) continue;

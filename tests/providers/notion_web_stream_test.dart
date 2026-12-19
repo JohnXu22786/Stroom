@@ -17,6 +17,41 @@ void main() {
   final old = message('markdown-chat', 'old answer');
   Stream<List<int>> wire(String raw) =>
       Stream.fromIterable(utf8.encode(raw).map((b) => [b]));
+  for (final location in ['root', 's', 'data.s']) {
+    test(
+      'Notion stops on $location failures before a matching record',
+      () async {
+        for (final error in [
+          {'type': 'ERROR'},
+          {'subType': 'temporarily-unavailable'},
+          {'isRetryable': false, 'message': 'Something went wrong: private'},
+        ]) {
+          final steps = {
+            's': [error],
+          };
+          final frame = switch (location) {
+            'root' => error,
+            's' => steps,
+            _ => {'type': 'patch-start', 'data': steps},
+          };
+          final input = [
+            jsonEncode(frame),
+            record({'current': old}),
+          ].join('\n');
+          await expectLater(
+            decodeNotionWeb(wire(input), assistantId: 'current').toList(),
+            throwsA(
+              isA<StateError>().having(
+                (e) => e.message,
+                'message',
+                'Notion generation failed',
+              ),
+            ),
+          );
+        }
+      },
+    );
+  }
   test('Notion filters patches, other messages and tools', () async {
     final current = message('agent-inference', [
       {'type': 'text', 'content': '你'},
