@@ -200,6 +200,24 @@ abstract final class DeepSeekChatRequest {
     throw const FormatException('Invalid DeepSeek session response');
   }
 
+  static bool _thinkingEnabled(Map body) {
+    final enabled = body['thinking_enabled'];
+    if (enabled != null) return enabled == true;
+    final thinking = body['thinking'];
+    if (thinking is Map) return thinking['type'] == 'enabled';
+    if (thinking != null) return thinking == true;
+    final reasoning = body['reasoning'];
+    final effort = reasoning is Map ? reasoning['effort'] : null;
+    return const {
+      'minimal',
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max',
+    }.contains(effort ?? body['reasoning_effort']);
+  }
+
   static Map<String, dynamic> _payload(Object? body, DeepSeekChatMode mode) {
     if (body is! Map || body['messages'] is! List) {
       throw const FormatException('Missing DeepSeek session or messages');
@@ -245,17 +263,7 @@ abstract final class DeepSeekChatRequest {
         if (turns.length == 1) lastUser else ...turns,
       ].join('\n\n'),
       'ref_file_ids': const <String>[],
-      'thinking_enabled':
-          (body['thinking_enabled'] ??
-              body['thinking'] ??
-              const {
-                'minimal',
-                'low',
-                'medium',
-                'high',
-                'xhigh',
-              }.contains(body['reasoning_effort'])) ==
-          true,
+      'thinking_enabled': _thinkingEnabled(body),
       'search_enabled':
           (body['search_enabled'] ?? body['search'] ?? body['web_search']) ==
           true,
