@@ -10,6 +10,32 @@ enum ChatPlaygroundEndpoint { azure, lmsys }
 
 typedef ChatPlaygroundBot = ({String model, ChatPlaygroundEndpoint endpoint});
 
+String chatPlaygroundRoute(String id, ChatPlaygroundBot bot) => base64Url
+    .encode(utf8.encode(jsonEncode([id, bot.model, bot.endpoint.name])));
+
+Future<String> sendChatPlaygroundRoute({
+  required Dio client,
+  required CancelToken token,
+  required Future<String> Function() credential,
+  required String route,
+  required List<Map<String, String>> messages,
+}) {
+  final parts = jsonDecode(utf8.decode(base64Url.decode(route)));
+  if (parts is! List || parts.length != 3 || parts.any((p) => p is! String)) {
+    throw const FormatException();
+  }
+  return sendChatPlayground(
+    client: client,
+    token: token,
+    credential: credential,
+    endpoint: ChatPlaygroundEndpoint.values.byName(parts[2]),
+    botId: parts[0],
+    model: parts[1],
+    messages: messages,
+    requireExplicitEndpoint: true,
+  );
+}
+
 /// Only caller-verified mappings may fill in an omitted endpoint.
 Map<String, ChatPlaygroundBot> chatPlaygroundCatalog(
   Object? raw, {
@@ -32,8 +58,9 @@ Map<String, ChatPlaygroundBot> chatPlaygroundCatalog(
         model.trim() != model ||
         row['group'] != 'chat' ||
         (row.containsKey('active') && row['active'] != true) ||
-        (row.containsKey('premiumOnly') && row['premiumOnly'] != false))
+        (row.containsKey('premiumOnly') && row['premiumOnly'] != false)) {
       continue;
+    }
     final known = verified[id];
     final endpoint = row.containsKey('endpoint')
         ? ChatPlaygroundEndpoint.values
@@ -51,7 +78,7 @@ Future<Map<String, ChatPlaygroundBot>> listChatPlaygroundModels({
   required Dio client,
   required CancelToken token,
   required Future<String> Function() credential,
-}) => _withCatalog(client, token, credential, (bots, _, __, ___) async => bots);
+}) => _withCatalog(client, token, credential, (bots, _, _, _) async => bots);
 
 /// The caller supplies a verified bot mapping and an account-scoped client.
 Future<String> sendChatPlayground({
@@ -62,6 +89,7 @@ Future<String> sendChatPlayground({
   required String botId,
   required String model,
   required List<Map<String, String>> messages,
+  bool requireExplicitEndpoint = false,
 }) async {
   if (token.isCancelled) throw const LlmConnectorRequestCancelled();
   final body = chatPlaygroundRequest(
@@ -103,7 +131,7 @@ Future<String> sendChatPlayground({
     );
     check();
     return text;
-  }, verified: {botId: selected});
+  }, verified: requireExplicitEndpoint ? const {} : {botId: selected});
 }
 
 const _base = 'https://app.chatplayground.ai/api';

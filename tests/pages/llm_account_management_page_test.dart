@@ -513,7 +513,7 @@ void main() {
     });
   }
 
-    for (final site in ['Syntx', 'TwinMind', 'Microsoft Copilot Web']) {
+    for (final site in ['Syntx', 'TwinMind', 'Microsoft Copilot Web', 'ChatPlayground']) {
     testWidgets('$site stores a session token dark=$dark', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 740));
       addTearDown(() => tester.binding.setSurfaceSize(null));
