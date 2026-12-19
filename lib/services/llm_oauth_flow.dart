@@ -922,7 +922,9 @@ class LlmOAuthAuthorizationAttempt {
     _consumed = true;
 
     final errors = query['error'];
-    if (errors != null || query.containsKey('error_description')) {
+    if (errors != null ||
+        query.containsKey('error_description') ||
+        query.containsKey('error_uri')) {
       throw const LlmOAuthFlowException();
     }
     final codes = query['code'];
