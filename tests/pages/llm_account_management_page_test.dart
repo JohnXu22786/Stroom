@@ -519,7 +519,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('添加账号'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).first, site.toLowerCase());
+      const modelQueries = {
+        'Grok': 'expert',
+        'Dola': 'dola-deep-think',
+        'Perplexity': 'pplx-sonar',
+        'Notrack': 'notrack-c',
+      };
+      final query = dark ? modelQueries[site] : null;
+      await tester.enterText(find.byType(TextField).first, query ?? site.toLowerCase());
       if (grok || v0) {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
