@@ -44,6 +44,7 @@ void main() {
     'create timeout',
     'cleanup timeout',
     'idle body',
+    'idle JSON',
     'null outer rejection',
     'null business rejection',
     'null data rejection',
@@ -52,8 +53,11 @@ void main() {
   ]) {
     test('temporary session cleanup on $scenario', () async {
       CancelToken? stalled;
+      final jsonIdle = scenario == 'idle JSON';
+      final idleResponse = jsonIdle || scenario == 'idle body';
+      final mime = jsonIdle ? 'application/json' : 'text/event-stream';
       final idle = StreamController<Uint8List>();
-      if (scenario == 'idle body') addTearDown(idle.close);
+      if (idleResponse) addTearDown(idle.close);
       final token = CancelToken();
       final client = Dio();
       final paths = <String>[];
@@ -78,19 +82,19 @@ void main() {
                 return handler.reject(DioException(requestOptions: request));
               }
             }
-            if (scenario == 'idle body' && path.endsWith('/completion')) {
+            if (idleResponse && path.endsWith('/completion')) {
               return handler.resolve(
                 Response<ResponseBody>(
                   requestOptions: request,
                   statusCode: 200,
                   headers: Headers.fromMap({
-                    'content-type': ['text/event-stream'],
+                    'content-type': [mime],
                   }),
                   data: ResponseBody(
                     idle.stream,
                     200,
-                    headers: const {
-                      'content-type': ['text/event-stream'],
+                    headers: {
+                      'content-type': [mime],
                     },
                   ),
                 ),
@@ -142,18 +146,24 @@ void main() {
         cancelToken: token,
       );
       expect(paths, isEmpty);
-      if (scenario == 'idle body') {
+      if (idleResponse) {
+        final deadline = jsonIdle
+            ? const Duration(seconds: 5)
+            : const Duration(minutes: 2);
+        var accelerated = false;
         final result = runZoned(
           () => stream.toList(),
           zoneSpecification: ZoneSpecification(
-            createTimer: (self, parent, zone, duration, callback) =>
-                parent.createTimer(
-                  zone,
-                  duration == const Duration(minutes: 2)
-                      ? Duration.zero
-                      : duration,
-                  callback,
-                ),
+            createTimer: (self, parent, zone, duration, callback) {
+              if (!accelerated &&
+                  duration == deadline &&
+                  paths.isNotEmpty &&
+                  paths.last.endsWith('/completion')) {
+                accelerated = true;
+                return parent.createTimer(zone, Duration.zero, callback);
+              }
+              return parent.createTimer(zone, duration, callback);
+            },
           ),
         );
         await expectLater(
