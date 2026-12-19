@@ -95,6 +95,11 @@ class _DeepSeekFixture extends _PersonalFixture with DeepSeekPersonalAdapter {
     const data = 'data: {"p":"response/fragments","v":{"type":"ANSWER","content":"reply"}}\n\ndata: {"p":"response/status","v":"FINISHED"}\n\n';
     final frame = corruptFrame;
     final transport = _SseAdapter([
+      frame == 'blank' ? data.replaceFirst('reply', '  ') :
+      frame == 'truncated' ? data.substring(0, data.lastIndexOf('data:')) :
+      frame == 'empty' ? '' :
+      frame == 'status-only' ? data.substring(data.indexOf('data: {"p":"response/status"')) :
+      frame == 'thinking-only' ? data.replaceFirst('ANSWER', 'THINK') :
       frame == null ? data : data.replaceFirst('data: {"p":"response/status"',
           'data: $frame\n\ndata: {"p":"response/status"'),
     ], captureBody: true);
@@ -1001,7 +1006,7 @@ void main() {
         }
       }
       if (fixture is _DeepSeekFixture) {
-        for (final frame in ['{broken', '[]', '{}\n\nevent: stream_error\ndata: {}']) {
+        for (final frame in ['blank', 'truncated', 'empty', 'status-only', 'thinking-only', '{broken', '[]', '{}\n\nevent: stream_error\ndata: {}']) {
           fixture.corruptFrame = frame;
           for (final provider in providers) {
             final before = fixture.operations.length;
