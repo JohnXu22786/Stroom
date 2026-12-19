@@ -1264,6 +1264,10 @@ class LlmAccountConnectorService {
     if (cancelToken?.isCancelled == true) return null;
     final ticket = Object();
     _pendingPersonal[accountId] = ticket;
+    Future<T> waitForLogin<T>(Future<T> work) => cancelToken == null ? work : Future.any<T>([
+      work,
+      cancelToken.whenCancel.then<T>((_) => throw const LlmConnectorRequestCancelled()),
+    ]);
     bool current() => _pendingPersonal[accountId] == ticket &&
         cancelToken?.isCancelled != true;
     try {
@@ -1276,19 +1280,21 @@ class LlmAccountConnectorService {
           clientId: adapter.clientId,
           scope: adapter.scope,
         );
-        final callback = await open(attempt.authorizationUri)
+        final callback = await waitForLogin(open(attempt.authorizationUri))
             .timeout(const Duration(minutes: 5));
         if (callback == null || !current()) return null;
         final result = attempt.consumeCallback(callback);
-        credential = await adapter
-            .exchange(result.code, attempt.codeVerifier, redirectUri)
+        credential = await waitForLogin(
+          adapter.exchange(result.code, attempt.codeVerifier, redirectUri),
+        )
             .timeout(_personalStepTimeout);
         if (credential.trim().isEmpty) throw const LlmAccountConnectorException();
         if (!current()) return null;
-        access = await adapter.inspect(credential).timeout(_personalStepTimeout);
+        access = await waitForLogin(adapter.inspect(credential)).timeout(_personalStepTimeout);
         access.validate();
         if (!current()) return null;
       } catch (_) {
+        if (cancelToken?.isCancelled == true) return null;
         throw const LlmAccountConnectorException();
       }
       return await _saveAccount(
