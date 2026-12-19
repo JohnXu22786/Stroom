@@ -655,6 +655,7 @@ void main() {
       expect(calls, isEmpty);
     }
     await _rejectWebsiteFiles(client, saved, selected, calls);
+    await _withdrawQueuedModel(accounts, client, saved, selected, calls);
     await _pauseDuringRead(accounts, client, saved, selected, calls);
     if (copilot) {
       final modes = await accounts.discoverModels(saved, refreshRemote: true);
@@ -1033,6 +1034,7 @@ void main() {
     saved = (await accounts.getAccount(saved.id))!;
     final client = LlmConnectorHttpClient(accountService:accounts,dio:dio);
     await _rejectWebsiteFiles(client, saved, selected, captured);
+    await _withdrawQueuedModel(accounts, client, saved, selected, captured);
     await _pauseDuringRead(accounts, client, saved, selected, captured);
     final group =
         LlmModelGroup(id: 'custom', displayName: 'Custom', members: [
@@ -15242,6 +15244,30 @@ Future<void> _rejectWebsiteFiles(LlmConnectorHttpClient client,
   }
   expect(sent, isFalse);
   expect(requests, hasLength(count));
+}
+
+Future<void> _withdrawQueuedModel(LlmAccountConnectorService accounts,
+    LlmConnectorHttpClient client, LlmAccount saved, String selected,
+    List<RequestOptions> requests) async {
+  final count = requests.length;
+  var sent = false;
+  final response = await client.request(
+    account: saved, modelId: selected, stream: true,
+    onRequestSent: () async { sent = true; },
+    body: {'model': selected, 'messages': [{'role': 'user', 'content': 'hello'}]},
+  );
+  await accounts.saveAccount(LlmAccount.fromMap({
+    ...saved.toMap(),
+    if (saved.connectorType == 'kimi-web')
+      'status': LlmAccountStatus.paused.name
+    else
+      'models': [],
+  }));
+  await expectLater((response.body as Stream).drain<void>(),
+      throwsA(anyOf(isA<LlmConnectorHttpException>(), isA<LlmConnectorAuthenticationRequired>())));
+  expect(requests, hasLength(count));
+  expect(sent, isFalse);
+  await accounts.saveAccount(saved);
 }
 
 Future<void> _pauseDuringRead(LlmAccountConnectorService accounts,

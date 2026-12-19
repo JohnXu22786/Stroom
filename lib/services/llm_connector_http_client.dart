@@ -438,6 +438,8 @@ class LlmConnectorHttpClient {
       }
       Stream<AIStreamEvent> events() async* {
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();
+        await checkedCookie();
+        if (token.isCancelled) throw const LlmConnectorRequestCancelled();
         await onRequestSent?.call();
         try {
           if (cookieBase == notionBase) {
