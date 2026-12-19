@@ -1299,7 +1299,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         refreshRemote: true,
       );
       final subscription = subscriptionGateways.contains(account.endpointConfig['providerPresetId']);
-      final websiteCatalog = const {'syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web'}.contains(account.connectorType) || account.authType == 'cookie' &&
+      final websiteCatalog = const {'syntx', 'twinmind', 'copilot-web', 'promptql', 'chatplayground', 'adapta-web'}.contains(account.connectorType) || account.authType == 'cookie' &&
           const {conolBase, huggingChatBase, innerAiBase}.contains(account.endpointConfig['baseUrl']);
       final byUpstreamId = {
         for (final model in account.models) model.upstreamModelId: model,

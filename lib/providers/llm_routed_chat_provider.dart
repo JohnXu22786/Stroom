@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../services/llm_connector_service.dart' show LlmConnectorRegistry;
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -128,6 +129,7 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
     'chatplayground',
     'adapta-web',
     'venice-web',
+    'promptql',
     'kimi-web',
     'uc',
           'cloudflare-ai',
@@ -770,7 +772,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                     : protocolId,
                 personal: candidate.account.authType == 'personal',
           nativeEvents: candidate.account.authType == 'personal' ||
-                    const {'syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web', 'venice-web', 'kimi-web', 'uc'}.contains(candidate.account.connectorType) ||
+                    LlmConnectorRegistry.isTextOnlyWebsiteSession(candidate.account.connectorType) ||
                     (candidate.account.authType == 'cookie' &&
                         const {conolBase, huggingChatBase, yuanbaoBase, notrackBase, innerAiBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(candidate.account.endpointConfig['baseUrl'])),
                 deepSeek: candidate.account.connectorType == 'deepseek',

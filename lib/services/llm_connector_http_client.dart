@@ -28,6 +28,7 @@ import 'syntx_chat.dart';
 import 'twinmind_chat.dart';
 import 'copilot_web_socket.dart';
 import 'chatplayground_http.dart';
+import 'promptql_transport.dart';
 import '../providers/huggingchat_stream.dart';
 import 'aws_bedrock_converse.dart';
 import 'aws_bedrock_event_stream.dart';
@@ -247,7 +248,7 @@ class LlmConnectorHttpClient {
             storedAccount.endpointConfig['baseUrl'] != account.endpointConfig['baseUrl'])) {
       throw const LlmConnectorAuthenticationRequired();
     }
-    if (const {'syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web', 'venice-web', 'kimi-web', 'uc'}.contains(storedAccount.connectorType)) {
+    if (LlmConnectorRegistry.isTextOnlyWebsiteSession(storedAccount.connectorType)) {
       final saved = storedAccount;
       if (account.credentialRef != saved.credentialRef ||
           account.authType != 'session_token' || saved.authType != account.authType) {
@@ -283,6 +284,14 @@ class LlmConnectorHttpClient {
         final session = await credential();
         await onRequestSent?.call();
         try {
+          if (saved.connectorType == 'promptql') {
+            final text = await sendPromptQl(_dio, session, token, () async {
+              await checkedSession();
+              if (token.isCancelled) throw const LlmConnectorRequestCancelled();
+            }, modelId, prompt);
+            yield AIStreamEvent(text);
+            return;
+          }
           if (saved.connectorType == 'kimi-web') {
             await checkedSession();
             try {

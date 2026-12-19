@@ -45,6 +45,7 @@ class _Storage implements LlmAccountPreferences, LlmCredentialStore {
 
 void main() {
   for (final site in [
+    'promptql',
     'kimi-web',
     'venice-web',
     'uc',
