@@ -235,12 +235,22 @@ abstract final class DeepSeekChatRequest {
     if (body is! Map || body['messages'] is! List) {
       throw const FormatException('Missing DeepSeek session or messages');
     }
-    for (final key in ['tools', 'functions', 'ref_file_ids']) {
-      final value = body[key];
-      if (value != null && (value is! List || value.isNotEmpty)) {
-        throw const FormatException('Expected a text-only conversation');
+    void checkTextOnly(Map fields) {
+      for (final key in const [
+        'tools',
+        'functions',
+        'ref_file_ids',
+        'attachments',
+        'files',
+      ]) {
+        final value = fields[key];
+        if (value != null && (value is! List || value.isNotEmpty)) {
+          throw const FormatException('Expected a text-only conversation');
+        }
       }
     }
+
+    checkTextOnly(body);
     final system = <String>[];
     final turns = <String>[];
     String? lastUser;
@@ -251,6 +261,7 @@ abstract final class DeepSeekChatRequest {
           message['function_call'] != null) {
         throw const FormatException('Unsupported DeepSeek message');
       }
+      checkTextOnly(message);
       final text = message['content'] as String;
       switch (message['role']) {
         case 'system' when turns.isEmpty:
