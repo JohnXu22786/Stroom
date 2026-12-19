@@ -120,7 +120,7 @@ void main() {
     });
   }
   for (final stage in ['create', 'completion']) {
-    for (final status in [401, 403, 500]) {
+    for (final status in [401, 403, 429, 500]) {
       test('DeepSeek $stage rejects $status without replay', () async {
         final adapter = _Adapter();
         final paths = <String>[];
@@ -172,9 +172,11 @@ void main() {
           stream.drain<void>(),
           throwsA(
             allOf(
-              status == 401
-                  ? isA<LlmConnectorAuthenticationRequired>()
-                  : isA<StateError>(),
+              switch (status) {
+                401 => isA<LlmConnectorAuthenticationRequired>(),
+                429 => isA<DeepSeekRateLimited>(),
+                _ => isA<StateError>(),
+              },
               predicate((Object e) => !e.toString().contains('private')),
             ),
           ),

@@ -61,9 +61,10 @@ mixin DeepSeekPersonalAdapter on PersonalInferenceAdapter {
       }
       rethrow;
     } on DioException catch (error) {
-      if (CancelToken.isCancel(error)) {
+      if (cancelToken?.isCancelled == true || CancelToken.isCancel(error)) {
         throw const LlmConnectorRequestCancelled();
       }
+      if (error.response?.statusCode == 429) throw DeepSeekRateLimited();
       if (error.response?.statusCode == 401) {
         throw const LlmConnectorAuthenticationRequired();
       }

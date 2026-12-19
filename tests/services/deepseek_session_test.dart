@@ -41,6 +41,7 @@ void main() {
     'cancel after create',
     'failure',
     'cleanup failure',
+    'cleanup throttled',
     'create timeout',
     'cleanup timeout',
     'idle body',
@@ -78,6 +79,17 @@ void main() {
               expect(request.cancelToken, isNot(same(token)));
               expect(request.data, {'chat_session_id': 'owned'});
               expect(request.followRedirects, isFalse);
+              if (scenario == 'cleanup throttled') {
+                return handler.reject(
+                  DioException(
+                    requestOptions: request,
+                    response: Response(
+                      requestOptions: request,
+                      statusCode: 429,
+                    ),
+                  ),
+                );
+              }
               if (scenario == 'cleanup failure') {
                 return handler.reject(DioException(requestOptions: request));
               }
