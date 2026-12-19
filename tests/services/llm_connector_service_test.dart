@@ -458,7 +458,8 @@ void main() {
   });
   }
 
-  for (final site in ['syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web']) {
+  for (final site in ['syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web', 'uc']) {
+    final uc = site == 'uc';
     final adapta = site == 'adapta-web';
     final playground = site == 'chatplayground';
     final copilot = site == 'copilot-web';
@@ -472,7 +473,7 @@ void main() {
     final saved = await accounts.saveAccount(LlmAccount(
       id:site,displayName:site,connectorType:site,authType:'session_token',status:LlmAccountStatus.ready,
       models:[LlmUpstreamModel(id:'model-model',upstreamModelId:selected,displayName:selected,capabilities:const {'chat':true,'streaming':true})],
-    ),secret:'mock');
+    ),secret:uc?'mock.eyJ1aWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJleHAiOjQxMDI0NDQ4MDB9.mock':'mock');
     final calls = <RequestOptions>[];
     var advertised = playground ? 'model' : selected;
     var reject = false;
@@ -525,10 +526,15 @@ void main() {
       return ResponseBody.fromString(jsonEncode(data),200,headers:const {'content-type':['application/json']});
     });
     dio.httpClientAdapter = transport();
-    if (adapta || playground) {
+    if (uc) {
+      await expectLater(accounts.saveAccount(saved, secret:'mock.expired.mock'),
+          throwsA(isA<LlmAccountConnectorException>()));
+      expect((await accounts.getAccount(saved.id))!.credentialRef, saved.credentialRef);
+    }
+    if (uc || adapta || playground) {
       final catalog = await accounts.discoverModels(saved, refreshRemote: true);
       expect(catalog.single.upstreamModelId, selected);
-      expect(catalog.single.displayName, adapta ? 'Adapta One' : 'model · bot (azure)');
+      expect(catalog.single.displayName, uc ? selected : adapta ? 'Adapta One' : 'model · bot (azure)');
       expect(await accounts.readCredential(saved.id), isNull);
       for (final patch in [{'connectorType': 'copilot-web'}, {'id': 'other'}]) {
         final forged = LlmAccount.fromMap({...saved.toMap(), ...patch});
@@ -536,10 +542,15 @@ void main() {
             throwsA(isA<LlmAccountConnectorException>()));
       }
       expect(catalog.single.id, 'model-model');
-      if (adapta) { expect(calls,isEmpty); } else { expect(calls.single.uri.path, catalogPath); }
+      if (uc || adapta) { expect(calls,isEmpty); } else { expect(calls.single.uri.path, catalogPath); }
       calls.clear();
     }
     final client = LlmConnectorHttpClient(accountService: accounts,
+        ucSocket: (uri, headers, timeout,{followRedirects=true}) async {
+          calls.add(RequestOptions(path:uri.path));
+          final socket=_UcSocket(reject);
+          return RealtimeChannelConnection(channel:socket,abort:()async{},handshakeStatusCode:(_)=>null);
+        },
         copilotSocket: (token) async {
           expect(token, 'mock');
           final socket = _ReplySocket();
@@ -590,12 +601,12 @@ void main() {
       final events = await route.chatStream(const [{'role':'user','content':'hello'}]).toList();
       expect(events.map((e) => e.text).join(), 'reply');
     }
-    expect(calls,hasLength(adapta || copilot ? 2 : twin || playground ? 4 : 8));
+    expect(calls,hasLength(uc || adapta || copilot ? 2 : twin || playground ? 4 : 8));
     await _pauseDuringRead(accounts, client, saved, selected, calls);
     if (copilot) {
       final modes = await accounts.discoverModels(saved, refreshRemote: true);
       expect(modes.map((m) => m.upstreamModelId), ['copilot-chat','copilot-think','copilot-smart']);
-    } else if (!adapta) {
+    } else if (!adapta && !uc) {
     advertised = 'replacement';
     calls.clear();
     final stale = await client.request(
@@ -615,7 +626,7 @@ void main() {
     );
     await expectLater((denied.body as Stream).drain<void>(),
         throwsA(isA<LlmConnectorAuthenticationRequired>()));
-    expect(calls.single.uri.path, catalogPath);
+    expect(calls.single.uri.path, uc ? '/ws/00000000-0000-4000-8000-000000000001' : catalogPath);
     expect((await accounts.getAccount(saved.id))!.status, LlmAccountStatus.needsAttention);
   });
   }
@@ -15030,6 +15041,21 @@ Future<void> _pauseDuringRead(LlmAccountConnectorService accounts,
   await accounts.saveAccount(saved);
 }
 
+class _UcSocket extends _ReplySocket {
+  _UcSocket(this.reject);
+  final bool reject;
+  @override
+  final sink = _UcSink();
+  @override
+  Stream<String> get stream => Stream.value(reject ? '{"code":"unauthorized"}' : '{"message_type":"text","raw_text":"reply","end_of_stream":true}');
+}
+class _UcSink extends _ReplySink {
+  @override
+  void add(dynamic data) {
+    expect(jsonDecode(data)['model'],'model');
+    expect(jsonDecode(data)['user_identifier'],'00000000-0000-4000-8000-000000000001');
+  }
+}
 class _ReplySocket extends Fake implements WebSocketChannel {
   @override
   Future<void> get ready => Future.value();

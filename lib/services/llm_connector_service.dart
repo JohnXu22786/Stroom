@@ -37,6 +37,7 @@ import 'huggingchat_client.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
 import 't3_endpoint.dart';
+import 'uc_session.dart';
 import 'inner_ai_chat.dart';
 import 'syntx_chat.dart';
 import 'twinmind_catalog.dart';
@@ -601,6 +602,12 @@ abstract final class LlmConnectorRegistry {
       quotaAvailability: LlmQuotaAvailability.requestUsageOnly,
     ),
     if (!kIsWeb) LlmConnectorDefinition(
+      id: 'uc',
+      displayName: 'UC',
+      protocol: LlmNativeProtocol.openAIChatCompletions,
+      authTypes: {'session_token'},
+    ),
+    if (!kIsWeb) LlmConnectorDefinition(
       id: 'adapta-web',
       displayName: 'Adapta',
       protocol: LlmNativeProtocol.openAIChatCompletions,
@@ -975,7 +982,7 @@ abstract final class LlmConnectorRegistry {
         'devin-cli-agentic' => 'devin.acp',
         'auggie' => 'auggie.cli',
         'cursor' => 'cursor.agent_connect_rpc',
-        'trae' || 'syntx' || 'twinmind' || 'copilot-web' || 'chatplayground' || 'adapta-web' => 'openai',
+        'trae' || 'syntx' || 'twinmind' || 'copilot-web' || 'chatplayground' || 'adapta-web' || 'uc' => 'openai',
         'bedrock' => 'openai',
         'openai-compatibility' ||
         'openai-api' ||
@@ -1036,16 +1043,22 @@ abstract final class LlmConnectorRegistry {
 const _syntxPrefix = 'stroom.llm.syntx.';
 const _twinMindPrefix = 'stroom.llm.twinmind.';
 const _personalStepTimeout = Duration(seconds: 30);
+const _ucPrefix = 'stroom.llm.uc.';
 const _adaptaPrefix = 'stroom.llm.adapta.';
 const _playgroundPrefix = 'stroom.llm.chatplayground.';
 const _copilotWebPrefix = 'stroom.llm.copilot-web.';
-const _websiteSessions = {'syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web'};
+const _websiteSessions = {'syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web', 'uc'};
 bool _websiteSessionReference(String ref) =>
-    ref.startsWith(_syntxPrefix) || ref.startsWith(_twinMindPrefix) || ref.startsWith(_copilotWebPrefix) || ref.startsWith(_playgroundPrefix) || ref.startsWith(_adaptaPrefix);
+    ref.startsWith(_syntxPrefix) || ref.startsWith(_twinMindPrefix) || ref.startsWith(_copilotWebPrefix) || ref.startsWith(_playgroundPrefix) || ref.startsWith(_adaptaPrefix) || ref.startsWith(_ucPrefix);
 String _websiteSessionBinding(LlmAccount account) {
   if (!_websiteSessions.contains(account.connectorType) || account.authType != 'session_token' ||
       account.endpointConfig.isNotEmpty) {
     throw const LlmAccountConnectorException();
+  }
+  if (account.connectorType == 'uc') {
+    if (kIsWeb) throw const LlmAccountConnectorException();
+    final scope = jsonEncode([account.id, 'wss://internal-6.pubyar.com']);
+    return '$_ucPrefix${crypto.sha256.convert(utf8.encode(scope))}.';
   }
   if (account.connectorType == 'adapta-web') {
     if (kIsWeb) throw const LlmAccountConnectorException();
@@ -2364,6 +2377,7 @@ class LlmAccountConnectorService {
     }
     if (_websiteSessions.contains(account.connectorType)) {
       _websiteSessionBinding(account);
+      if (account.connectorType == 'uc') return account.models;
       if (!refreshRemote && account.models.isNotEmpty) return account.models;
       try {
         Future<String> credential() => readWebsiteSession(account);
@@ -6307,7 +6321,16 @@ class LlmAccountConnectorService {
           throw const LlmAccountConnectorException();
         }
       }
-      if (secret != null) _validateCredential(account, secret);
+      if (secret != null) {
+      _validateCredential(account, secret);
+      if (account.connectorType == 'uc') {
+        try {
+          ucSessionUid(secret);
+        } catch (_) {
+          throw const LlmAccountConnectorException();
+        }
+      }
+    }
       final currentRecords = await _readAccounts();
       oldAccountJson = await preferences.getString(
         LlmAccountMigrationService.accountsPreferenceKey,

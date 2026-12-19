@@ -7632,15 +7632,15 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     ),
                   ),
                 ),
-              if (!_details && cookie && const {zenMuxStudioBase, yuanbaoBase, t3Base}.contains(_endpoint.text.trim()))
+              if (!_details && (_connectorType == 'uc' || cookie && const {zenMuxStudioBase, yuanbaoBase, t3Base}.contains(_endpoint.text.trim())))
                 TextField(
-                  key: ValueKey(_endpoint.text.trim() == t3Base ? 'llm_t3_models' : _endpoint.text.trim() == yuanbaoBase ? 'llm_yuanbao_models' : 'llm_zenmux_models'),
+                  key: ValueKey(_connectorType == 'uc' ? 'llm_uc_models' : _endpoint.text.trim() == t3Base ? 'llm_t3_models' : _endpoint.text.trim() == yuanbaoBase ? 'llm_yuanbao_models' : 'llm_zenmux_models'),
                   controller: _models,
                   maxLines: 3,
                   minLines: 1,
                   decoration: InputDecoration(
                     labelText: l10n?.llmAccountUiUpstreamModels ?? '上游模型与能力',
-                    hintText: _endpoint.text.trim() == t3Base ? null : _endpoint.text.trim() == yuanbaoBase ? 'hunyuan\ndeepseek-r1' : 'deepseek/deepseek-chat',
+                    hintText: _connectorType == 'uc' || _endpoint.text.trim() == t3Base ? null : _endpoint.text.trim() == yuanbaoBase ? 'hunyuan\ndeepseek-r1' : 'deepseek/deepseek-chat',
                   ),
                 ),
               if (!_details) options,
@@ -8502,7 +8502,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         if (parts.isNotEmpty && parts.first.isNotEmpty) modelLines.add(parts);
       }
     }
-    if (_authType == 'cookie' && _endpoint.text.trim() == t3Base && modelLines.isEmpty) {
+    if ((_connectorType == 'uc' || _authType == 'cookie' && _endpoint.text.trim() == t3Base) && modelLines.isEmpty) {
       setState(() => _error = AppLocalizations.of(context)?.llmAccountUiUpstreamModels ?? '上游模型与能力');
       return;
     }
@@ -8835,7 +8835,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }.contains(widget.account?.connectorType)) {
         modelConfig.remove('apiProtocolOverride');
       }
-      if (_authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, notrackBase, t3Base}.contains(endpoint)) {
+      if (_connectorType == 'uc' || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, notrackBase, t3Base}.contains(endpoint)) {
         capabilities['chat'] ??= true;
         capabilities['streaming'] ??= true;
       }
