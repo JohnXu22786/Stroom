@@ -274,20 +274,29 @@ class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
       _ => throw StateError('Unexpected fixture'),
     };
     final transport = _SseAdapter([if (errorEvent) 'event: error\ndata: {}\n\n',
-      if (invalidInput == 'missing-name')
+      if (invalidInput == 'text-only')
+        provider == 'claude'
+            ? '${data.split('\n\n').first}\n\ndata: {"type":"message_stop"}\n\n'
+            : 'data: {"candidates":[{"content":{"parts":[{"text":"reply"}]},"finishReason":"STOP"}]}\n\n'
+      else if (invalidInput == 'empty-answer')
+        provider == 'claude'
+            ? 'data: {"type":"message_stop"}\n\n'
+            : 'data: {"candidates":[{"content":{"parts":[{"text":"  "}]},"finishReason":"STOP"}]}\n\n'
+      else if (invalidInput == 'missing-name')
         data.replaceFirst('"name":"lookup",', '')
       else if (invalidInput == 'blank-name')
         data.replaceFirst('"name":"lookup"', '"name":"  "')
       else if (invalidInput == 'numeric-name')
         data.replaceFirst('"name":"lookup"', '"name":42')
       else if (invalidInput == 'omitted')
-        data.replaceFirst(',"args":{"q":"demo"}', '')
+        data.replaceFirst(',"args":{"q":"demo"}', '').replaceFirst('{"text":"reply"},', '')
       else if (provider == 'gemini' && invalidInput != null)
         data.replaceFirst('"args":{"q":"demo"}', '"args":$invalidInput')
       else if (invalidInput == 'initial')
         data.replaceFirst('"input":{"q":"demo"}', '"input":[]')
       else if (invalidInput != null)
-        data.replaceFirst('data: {"type":"content_block_stop"',
+        (invalidInput == '  {}  ' ? data.replaceFirst('"text":"reply"', '"text":""') : data)
+            .replaceFirst('data: {"type":"content_block_stop"',
           'data: ${jsonEncode({'type':'content_block_delta','index':1,'delta':{'type':'input_json_delta','partial_json':invalidInput == 'non-string' ? 42 : invalidInput}})}\n\ndata: {"type":"content_block_stop"')
       else if (truncated)
         data.replaceFirst('data: {"type":"message_stop"}', '').replaceFirst(',"finishReason":"STOP"', '')
@@ -985,7 +994,7 @@ void main() {
           final invalidInputs = id == 'claude'
               ? ['{', '[]', 'null', 'initial', '  ', 'non-string']
               : ['null', '[]', '"{}"'];
-          for (final input in [...invalidInputs, 'missing-name', 'blank-name', 'numeric-name']) {
+          for (final input in [...invalidInputs, 'empty-answer', 'missing-name', 'blank-name', 'numeric-name']) {
             fixture.invalidInput = input;
             await expectLater(providers.first.chatStream(messages, tools: const [
               {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
@@ -993,6 +1002,12 @@ void main() {
             expectedRequests++;
           }
           if (id == 'gemini' || id == 'claude') {
+            fixture.invalidInput = 'text-only';
+            final text = await providers.first.chatStream(messages, tools: const [
+              {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
+            ]).toList();
+            expect(text.map((e) => e.text).join(), 'reply');
+            expectedRequests++;
             fixture.invalidInput = id == 'gemini' ? 'omitted' : '  {}  ';
             final events = await providers.first.chatStream(messages, tools: const [
               {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
