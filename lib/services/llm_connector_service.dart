@@ -2498,7 +2498,10 @@ class LlmAccountConnectorService {
       _CookieAuth.origin(account);
       final base = account.endpointConfig['baseUrl'];
       if (base == notionBase || base == conolBase || base == huggingChatBase || base == innerAiBase) {
-        if (!refreshRemote && account.models.isNotEmpty) return account.models;
+        // Notion derives its route locally from the current workspace and user.
+        if (base != notionBase && !refreshRemote && account.models.isNotEmpty) {
+          return account.models;
+        }
         try {
           Future<Map<String, String>> headers() async => {'Cookie': await readCookieCredential(account)};
           final catalog = base == notionBase

@@ -1024,6 +1024,15 @@ void main() {
     await expectLater((pending.body as Stream).drain<void>(), throwsA(isA<LlmConnectorAuthenticationRequired>()));
     if (notion || dola || grok || search || t3 || notrack) {
       expect((await accounts.getAccount(saved.id))!.status,LlmAccountStatus.ready);
+      if (notion) {
+        final changed = notionSecret.replaceFirst('000000000001', '000000000003');
+        final current = (await accounts.getAccount(saved.id))!;
+        final rotated = await accounts.saveAccount(current, secret: changed);
+        final local = await accounts.discoverModels(rotated, refreshRemote: false);
+        expect(local.single.upstreamModelId, notionSession(changed)!.route);
+        final fromOlderSnapshot = await accounts.discoverModels(current);
+        expect(fromOlderSnapshot.single.upstreamModelId, notionSession(changed)!.route);
+      }
       expect(captured,hasLength(notion || dola || grok || search || t3 ? 3 : 2));
       return;
     }
