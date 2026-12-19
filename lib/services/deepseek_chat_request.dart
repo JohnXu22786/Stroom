@@ -187,10 +187,15 @@ abstract final class DeepSeekChatRequest {
       );
     }
     final root = response.data;
-    if (root is Map && (!root.containsKey('code') || root['code'] == 0)) {
+    bool successful(Map envelope, String key) =>
+        (!envelope.containsKey(key) || envelope[key] == 0) &&
+        switch (envelope['error']) {
+          null || false || 0 || '' => true,
+          _ => false,
+        };
+    if (root is Map && successful(root, 'code')) {
       final data = root.containsKey('data') ? root['data'] : root;
-      if (data is Map &&
-          (!data.containsKey('biz_code') || data['biz_code'] == 0)) {
+      if (data is Map && successful(data, 'biz_code')) {
         if (data['biz_data'] case {'chat_session': {'id': final String id}}
             when id.trim().isNotEmpty) {
           return id;

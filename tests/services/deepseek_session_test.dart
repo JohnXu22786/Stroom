@@ -224,6 +224,8 @@ void main() {
   for (final scenario in [
     'invalid input',
     'rejected',
+    'root error',
+    'business error',
     'missing',
     'cancelled',
   ]) {
@@ -242,7 +244,9 @@ void main() {
                 statusCode: 200,
                 data: {
                   'code': 0,
+                  if (scenario == 'root error') 'error': {'message': 'failed'},
                   'data': {
+                    if (scenario == 'business error') 'error': 'failed',
                     'biz_code': scenario == 'rejected' ? 1 : 0,
                     'biz_data': {
                       'chat_session': {
