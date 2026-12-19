@@ -1381,7 +1381,11 @@ class LlmRoutedChatProvider extends BaseChatProvider {
     final emittedMediaAttachments = Set<Attachment>.identity();
     var nextContentOrder = 0;
 
+    var hasPersonalText = false;
     AIStreamEvent orderedEvent(AIStreamEvent event) {
+      if (personal && !event.isReasoning && event.text.trim().isNotEmpty) {
+        hasPersonalText = true;
+      }
       if (event.text.isEmpty ||
           event.isReasoning ||
           event.contentOrder != null) {
@@ -1558,6 +1562,10 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                     throw StateError('Invalid Gemini tool input');
                   }
                   if (part['text'] is String) {
+                    if (gemini && part['thought'] != true &&
+                        (part['text'] as String).trim().isNotEmpty) {
+                      hasPersonalText = true;
+                    }
                     parsedEvents.add(
                       AIStreamEvent(
                         part['text'] as String,
@@ -1811,13 +1819,16 @@ class LlmRoutedChatProvider extends BaseChatProvider {
           if (signature.isNotEmpty) {
             parsedEvents.add(AIStreamEvent('', thinkingSignature: signature));
           }
-          final toolEvent = buildToolCallEvent(anthropicAccumulator, requireObjectInput: claude);
-          if (toolEvent != null) parsedEvents.add(toolEvent);
-        } else {
-          final toolEvent = _buildOpenAIToolCallEvent(toolsByIndex);
-          if (toolEvent != null) parsedEvents.add(toolEvent);
         }
+        final toolEvent = protocolId == 'anthropic.messages'
+            ? buildToolCallEvent(anthropicAccumulator, requireObjectInput: claude)
+            : _buildOpenAIToolCallEvent(toolsByIndex);
+        if (toolEvent != null) parsedEvents.add(toolEvent);
         emitMedia();
+        if ((claude || gemini) && !hasPersonalText && toolEvent == null &&
+            emittedMediaAttachments.isEmpty) {
+          throw StateError('Missing personal response content');
+        }
         await parsedEvents.close();
       } catch (error, stack) {
         try {
