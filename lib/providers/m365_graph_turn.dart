@@ -1,3 +1,51 @@
+import 'dart:async';
+import 'dart:convert';
+
+import '../services/sse_data_line.dart';
+
+/// Frame a Graph chatOverStream response before validating its final turn.
+Stream<Object?> m365GraphEvents(
+  Stream<List<int>> bytes, {
+  Duration idle = const Duration(seconds: 60),
+}) async* {
+  var remaining = 16 * 1024 * 1024;
+  final payload = StringBuffer();
+  try {
+    final bounded = bytes.timeout(idle).map((chunk) {
+      remaining -= chunk.length;
+      if (remaining < 0) throw const FormatException();
+      return chunk;
+    });
+    await for (final line
+        in bounded.transform(utf8.decoder).transform(const LineSplitter())) {
+      if (line.isEmpty) {
+        if (payload.isNotEmpty) {
+          final event = jsonDecode(payload.toString());
+          payload.clear();
+          yield event;
+        }
+        continue;
+      }
+      if (line.startsWith(':') ||
+          line.startsWith('id:') ||
+          line.startsWith('retry:')) {
+        continue;
+      }
+      if (line.startsWith('event:') && line.substring(6).trim() == 'message') {
+        continue;
+      }
+      final data = sseDataLineValue(line);
+      if (data == null) throw const FormatException();
+      payload.writeln(data);
+    }
+    if (payload.isNotEmpty) throw const FormatException();
+  } on TimeoutException {
+    throw TimeoutException('Microsoft 365 Copilot stream stalled');
+  } catch (_) {
+    throw StateError('Invalid Microsoft 365 Copilot stream');
+  }
+}
+
 /// Decoded Graph beta chatOverStream events for a single text turn.
 /// Intermediate snapshots may contain partial answers or no messages.
 /// https://learn.microsoft.com/en-us/microsoft-365-copilot/extensibility/api/ai-services/chat/copilotconversation-chatoverstream
