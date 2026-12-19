@@ -743,7 +743,9 @@ void main() {
     expect(await accounts.readCookieCredential(original), 'token=mock');
   });
 
-  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack', 'InnerAI', 'T3', 'Perplexity', 'Grok']) {
+  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack', 'InnerAI', 'T3', 'Perplexity', 'Grok', 'Dola']) {
+    final dola = site == 'Dola';
+    const dolaSecret = 'sessionid=mock; ttwid=mock; s_v_web_id=mock; device_id=123';
     final grok = site == 'Grok';
     final search = site == 'Perplexity';
     final inner = site == 'InnerAI';
@@ -759,7 +761,7 @@ void main() {
     var rotate = false;
     final dio = Dio()..httpClientAdapter = _FunctionalAdapter((options) async {
       captured.add(options);
-      expect(options.headers['Cookie'], grok ? 'sso=mock' : search ? '__Secure-next-auth.session-token.0=mo; __Secure-next-auth.session-token.1=ck' : inner ? 'token=mock' : 'sid=mock');
+      expect(options.headers['Cookie'], dola ? 'sessionid=mock; ttwid=mock; s_v_web_id=mock' : grok ? 'sso=mock' : search ? '__Secure-next-auth.session-token.0=mo; __Secure-next-auth.session-token.1=ck' : inner ? 'token=mock' : 'sid=mock');
       expect(options.followRedirects, isFalse);
       if (inner) {
         expect(options.headers['USER-TOKEN'],'mock');
@@ -774,6 +776,12 @@ void main() {
         expect(options.uri.toString(),'https://chatapi.innerai.com/chat');
         expect(options.data['message'],contains('hello'));
         return ResponseBody.fromString('data: {"type":"text","item":"reply"}\n\ndata: {"type":"end_stream","item":"end"}\n\n',200,headers:const {'content-type':['text/event-stream']});
+      }
+      if(dola){
+        expect(options.uri.queryParameters['device_id'],'123');
+        expect(options.data['option']['need_deep_think'],3);
+        if (rotate) return ResponseBody.fromString('{}',401);
+        return ResponseBody.fromString('data: {"content":{"content_block":[{"block_type":10040,"is_finish":true},{"content":{"text_block":{"text":"reply"}}}]}}\n\nevent: SSE_REPLY_END\ndata: {}\n\n',200,headers:const {'content-type':['text/event-stream']});
       }
       if(grok){
         expect(options.uri.toString(),'https://grok.com/rest/app-chat/conversations/new');
@@ -844,20 +852,20 @@ void main() {
     });
     accounts = LlmAccountConnectorService(preferences: preferences,
         credentialStore: _MemoryCredentials(),dio:dio);
-    final selected = grok ? 'expert' : search ? 'pplx-sonar' : notrack ? 'notrack-c' : yuanbao ? 'deepseek-r1' : 'model';
+    final selected = dola ? 'dola-deep-think' : grok ? 'expert' : search ? 'pplx-sonar' : notrack ? 'notrack-c' : yuanbao ? 'deepseek-r1' : 'model';
     saved = await accounts.saveAccount(LlmAccount(
       id:'conol',displayName:'Conol',connectorType:'openai-compatibility',
       authType:'cookie',status:LlmAccountStatus.ready,
-      endpointConfig: {'baseUrl':grok ? 'https://grok.com/rest/app-chat' : search ? 'https://www.perplexity.ai/rest' : inner ? 'https://platformapi.innerai.com/api/v1' : t3 ? 'https://t3.chat/api' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api','apiProtocol':'openai.chat_completions'},
+      endpointConfig: {'baseUrl':dola ? 'https://www.dola.com/chat' : grok ? 'https://grok.com/rest/app-chat' : search ? 'https://www.perplexity.ai/rest' : inner ? 'https://platformapi.innerai.com/api/v1' : t3 ? 'https://t3.chat/api' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api','apiProtocol':'openai.chat_completions'},
       models:[LlmUpstreamModel(id:'model-model',upstreamModelId:selected,displayName:selected,capabilities:const {'chat':true,'streaming':true})],
-    ),secret:grok ? 'sso=mock' : search ? '__Secure-next-auth.session-token.0=mo; __Secure-next-auth.session-token.1=ck' : inner ? 'token=mock' : 'sid=mock');
+    ),secret:dola ? dolaSecret : grok ? 'sso=mock' : search ? '__Secure-next-auth.session-token.0=mo; __Secure-next-auth.session-token.1=ck' : inner ? 'token=mock' : 'sid=mock');
     final catalog = await accounts.discoverModels(saved,refreshRemote:true);
     expect(catalog.single.upstreamModelId,selected);
     if (search) {
       await expectLater(accounts.saveAccount(saved, secret:'__Secure-next-auth.session-token.0=mock'),
           throwsA(isA<LlmAccountConnectorException>()));
     }
-    if (grok || search || t3 || yuanbao || notrack) expect(captured,isEmpty);
+    if (dola || grok || search || t3 || yuanbao || notrack) expect(captured,isEmpty);
     await accounts.saveAccount(LlmAccount(
       id:saved.id,displayName:saved.displayName,connectorType:saved.connectorType,
       authType:saved.authType,status:saved.status,credentialRef:saved.credentialRef,
@@ -911,7 +919,7 @@ void main() {
     }
     if (inner) {
       expect(captured.where((r)=>r.uri.path=='/chat'),hasLength(2));
-    } else if (grok || search || t3) {
+    } else if (dola || grok || search || t3) {
       expect(captured,hasLength(2));
     } else if (notrack) {
       expect(captured,hasLength(2));
@@ -933,17 +941,17 @@ void main() {
     rotate = true;
     final pending = await client.request(account:saved, modelId:selected, stream:true,
         body:{'model':selected,'messages':[{'role':'user','content':'hello'}]});
-    if (grok || search || t3) {
+    if (dola || grok || search || t3) {
       final rejected = await client.request(account:saved, modelId:selected, stream:true,
           body:{'model':selected,'messages':[{'role':'user','content':'hello'}]});
       await expectLater((rejected.body as Stream).drain<void>(), throwsA(isA<LlmConnectorAuthenticationRequired>()));
       expect((await accounts.getAccount(saved.id))!.status,LlmAccountStatus.needsAttention);
     }
-    if (grok || search || t3 || notrack) await accounts.saveAccount(saved, secret: grok ? 'sso=new' : search ? '__Secure-next-auth.session-token=new' : 'sid=new');
+    if (dola || grok || search || t3 || notrack) await accounts.saveAccount(saved, secret: dola ? dolaSecret.replaceFirst('sessionid=mock','sessionid=new') : grok ? 'sso=new' : search ? '__Secure-next-auth.session-token=new' : 'sid=new');
     await expectLater((pending.body as Stream).drain<void>(), throwsA(isA<LlmConnectorAuthenticationRequired>()));
-    if (grok || search || t3 || notrack) {
+    if (dola || grok || search || t3 || notrack) {
       expect((await accounts.getAccount(saved.id))!.status,LlmAccountStatus.ready);
-      expect(captured,hasLength(grok || search || t3 ? 3 : 2));
+      expect(captured,hasLength(dola || grok || search || t3 ? 3 : 2));
       return;
     }
     if (hugging) expect(captured.last.method, 'GET');

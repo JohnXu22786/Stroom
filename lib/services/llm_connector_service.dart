@@ -36,6 +36,7 @@ import 'conol_chat.dart';
 import 'huggingchat_client.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
+import 'dola_web_chat.dart';
 import 'grok_web_chat.dart';
 import 'perplexity_web_chat.dart';
 import 't3_endpoint.dart';
@@ -2440,7 +2441,7 @@ class LlmAccountConnectorService {
         }
       }
       // The developer catalog cannot establish Studio model access.
-      if (base == zenMuxStudioBase || base == yuanbaoBase || base == notrackBase || base == grokBase || base == perplexityBase || base == t3Base) {
+      if (base == zenMuxStudioBase || base == yuanbaoBase || base == notrackBase || base == dolaBase || base == grokBase || base == perplexityBase || base == t3Base) {
         return account.models;
       }
     } else if (account.credentialRef?.startsWith(_CookieAuth.prefix) == true) {
@@ -7204,6 +7205,9 @@ class LlmAccountConnectorService {
     }
     if (account.authType == 'cookie') {
       _CookieAuth.value(secret);
+      if (account.endpointConfig['baseUrl'] == dolaBase && dolaSession(secret) == null) {
+        throw const LlmAccountConnectorException();
+      }
       if (account.endpointConfig['baseUrl'] == grokBase && !validGrokCookie(secret)) {
         throw const LlmAccountConnectorException();
       }

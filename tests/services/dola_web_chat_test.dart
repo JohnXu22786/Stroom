@@ -94,6 +94,14 @@ void main() {
       );
     });
   }
+  test('device ID is required once and stays outside the Cookie header', () {
+    final session = dolaSession('device_id=123; $cookie');
+    expect(session?.cookie, cookie);
+    expect(session?.deviceId, '123');
+    for (final suffix in ['', '; device_id=x', '; device_id=1; device_id=2']) {
+      expect(dolaSession('$cookie$suffix'), isNull);
+    }
+  });
   test('reject duplicate and unrelated credentials', () {
     for (final suffix in ['; sessionid=new', '; other=secret', '\r\nx: a']) {
       expect(dolaFingerprint('$cookie$suffix'), isNull);
