@@ -1334,13 +1334,15 @@ void main() {
       expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
       if (fixture.tools) {
         final before = fixture.requests;
-        await expectLater(accounts.submitPersonal(account, modelId, {
-          'tools': [{'name': 'lookup'}],
-        }, stream: true, cancelToken: null, onRequestSent: () async {
-          fixture.toolsRevoked = true;
-        }), throwsA(isA<LlmAccountConnectorException>()));
-        expect(fixture.requests, before);
-        fixture.toolsRevoked = false;
+        for (final key in ['tools', 'functions']) {
+          await expectLater(accounts.submitPersonal(account, modelId, {
+            key: [{'name': 'lookup'}],
+          }, stream: true, cancelToken: null, onRequestSent: () async {
+            fixture.toolsRevoked = true;
+          }), throwsA(isA<LlmAccountConnectorException>()));
+          expect(fixture.requests, before);
+          fixture.toolsRevoked = false;
+        }
       }
       var marked = false;
       await expectLater(

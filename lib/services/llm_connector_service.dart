@@ -1485,8 +1485,10 @@ class LlmAccountConnectorService {
       throw const InvalidPersonalRequest();
     }
     final session = await _personalSession(account, cancelToken: cancelToken);
-    final tools = payload['tools'];
-    final requiresTools = tools != null && (tools is! List || tools.isNotEmpty);
+    final requiresTools = const ['tools', 'functions'].any((key) {
+      final value = payload[key];
+      return value != null && (value is! List || value.isNotEmpty);
+    });
     bool eligible(LlmUpstreamModel candidate) =>
         candidate.upstreamModelId == model &&
         (!requiresTools || candidate.capabilities['tools'] == true);
