@@ -8,6 +8,40 @@ import 'package:stroom/services/deepseek_chat_request.dart';
 import 'package:stroom/services/llm_connector_authentication.dart';
 
 void main() {
+  for (final key in ['attachments', 'files', 'ref_file_ids']) {
+    for (final nested in [true, false]) {
+      test('DeepSeek rejects $key before creation nested=$nested', () async {
+        final client = Dio();
+        var requests = 0;
+        client.interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (request, handler) {
+              requests++;
+              handler.reject(DioException(requestOptions: request));
+            },
+          ),
+        );
+        final stream = DeepSeekChatRequest.granted(
+          authorizedClient: client,
+          model: 'standard',
+          eligibleModes: const {'standard': DeepSeekChatMode.standard},
+          body: {
+            if (!nested) key: ['demo'],
+            'messages': [
+              {
+                'role': 'user',
+                'content': 'summarize',
+                if (nested) key: ['demo'],
+              },
+            ],
+          },
+          cancelToken: null,
+        );
+        await expectLater(stream.drain<void>(), throwsFormatException);
+        expect(requests, 0);
+      });
+    }
+  }
   for (final model in ['other-expert', 'removed']) {
     test('No DeepSeek session for $model', () async {
       final client = Dio();
