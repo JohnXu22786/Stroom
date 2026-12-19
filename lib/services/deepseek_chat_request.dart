@@ -139,12 +139,7 @@ abstract final class DeepSeekChatRequest {
       if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
       try {
         final payload = jsonDecode(utf8.decode(bytes));
-        if (payload is Map && payload['code'] == 40003) {
-          throw const LlmConnectorAuthenticationRequired();
-        }
-        if (payload is Map && payload['code'] == 40002) {
-          throw DeepSeekRateLimited();
-        }
+        _checkResponseCode(payload);
       } on FormatException {
         // Decoder exceptions can contain upstream text.
       }
@@ -168,6 +163,14 @@ abstract final class DeepSeekChatRequest {
     return {..._payload(body, mode), 'chat_session_id': sessionId};
   }
 
+  static void _checkResponseCode(Object? payload) {
+    if (payload is! Map) return;
+    if (payload['code'] == 40003) {
+      throw const LlmConnectorAuthenticationRequired();
+    }
+    if (payload['code'] == 40002) throw DeepSeekRateLimited();
+  }
+
   static Future<String> _createSession(Dio client, CancelToken? token) async {
     final response = await client.post<Object?>(
       'https://chat.deepseek.com/api/v0/chat_session/create',
@@ -187,6 +190,7 @@ abstract final class DeepSeekChatRequest {
       );
     }
     final root = response.data;
+    _checkResponseCode(root);
     bool successful(Map envelope, String key) =>
         (!envelope.containsKey(key) || envelope[key] == 0) &&
         switch (envelope['error']) {

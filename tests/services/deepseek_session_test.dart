@@ -5,6 +5,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/services/deepseek_chat_request.dart';
 
+import 'package:stroom/services/llm_connector_authentication.dart';
+
 void main() {
   for (final model in ['other-expert', 'removed']) {
     test('No DeepSeek session for $model', () async {
@@ -50,6 +52,8 @@ void main() {
     'null business rejection',
     'null data rejection',
     'outer rejection',
+    'quota rejection',
+    'auth rejection',
     'business rejection',
   ]) {
     test('temporary session cleanup on $scenario', () async {
@@ -136,6 +140,8 @@ void main() {
                           'biz_code': null,
                         if (scenario == 'null data rejection') 'data': null,
                         if (scenario == 'outer rejection') 'code': 1,
+                        if (scenario == 'quota rejection') 'code': 40002,
+                        if (scenario == 'auth rejection') 'code': 40003,
                         if (scenario == 'business rejection') 'biz_code': 1,
                         'biz_data': {
                           'chat_session': {'id': 'owned'},
@@ -204,7 +210,13 @@ void main() {
         return;
       }
       if (scenario.endsWith('rejection')) {
-        await expectLater(stream.drain<void>(), throwsFormatException);
+        await expectLater(stream.drain<void>(), switch (scenario) {
+          'quota rejection' => throwsA(isA<DeepSeekRateLimited>()),
+          'auth rejection' => throwsA(
+            isA<LlmConnectorAuthenticationRequired>(),
+          ),
+          _ => throwsFormatException,
+        });
         expect(paths, ['/api/v0/chat_session/create']);
         return;
       }
