@@ -6523,6 +6523,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       'venice-web' => ('venice', const {'venice-uncensored'}),
       _ when cookie && _endpoint.text.trim() == yuanbaoBase => ('yuanbao', yuanbaoModelIds),
       _ when cookie && _endpoint.text.trim() == vercelBase => ('v0', const {'v0-1.5-lg'}),
+      _ when cookie && _endpoint.text.trim() == t3Base => ('t3', t3ModelSuggestions),
       _ => null,
     };
     final lmStudio = _providerPresetId == 'lmstudio';
