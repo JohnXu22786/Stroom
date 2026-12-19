@@ -11,8 +11,44 @@ void main() {
         )
         .map((b) => [b]),
   );
+  for (final source in AccountSse.values) {
+    test('$source rejects named SSE errors before completion', () async {
+      for (final field in ['event:error', 'event: stream_error']) {
+        final input = Stream.value(
+          utf8.encode('$field\r\ndata: [DONE]\r\n\r\n'),
+        );
+        await expectLater(
+          source.decode(input),
+          emitsError(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              'Account generation failed',
+            ),
+          ),
+        );
+      }
+    });
+  }
   const v0 =
       '{"choices":[{"delta":{"reasoning_content":"思考","content":"正文"}}]}';
+  test('v0 cannot hide a named failure after partial output', () async {
+    final input = Stream.value(
+      utf8.encode('data:$v0\n\nevent: error\ndata: [DONE]\n\n'),
+    );
+    await expectLater(
+      AccountSse.vercelV0.decode(input).toList(),
+      throwsStateError,
+    );
+  });
+  test('v0 accepts message events and comments mentioning errors', () async {
+    final input = Stream.value(
+      utf8.encode(
+        ': event: error\nevent: message\ndata:$v0\n\ndata: [DONE]\n\n',
+      ),
+    );
+    expect((await AccountSse.vercelV0.decode(input).last).text, '正文');
+  });
   test('v0 separates reasoning and answer across byte splits', () async {
     final events = await AccountSse.vercelV0
         .decode(wire([v0, '[DONE]']))
