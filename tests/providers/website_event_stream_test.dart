@@ -49,9 +49,20 @@ data: {"choices":[{"delta":{"content":"好"},"finish_reason":"stop"}]}'''),
   const preview =
       'data: {"content":{"content_block":[{"content":{"text_block":{"text":"preview"}}}]}}';
   const end = 'event: SSE_REPLY_END\ndata: {}';
+  const patch =
+      'data: {"data":{"patch_op":[{"patch_value":{"content_block":[{"block_type":10040,"is_finish":true},{"content":{"text_block":{"text":"你好"}}}]}}]}}';
+  test('Dola deep think requires an answer boundary', () async {
+    const deep = WebsiteEventStream.dolaDeepThink;
+    await expectLater(
+      deep.decode(wire('$preview\n\n$end')).toList(),
+      throwsStateError,
+    );
+    expect(
+      (await deep.decode(wire('$preview\n\n$patch\n\n$end')).single).text,
+      '你好',
+    );
+  });
   test('Doubao drops previews after answer boundary', () async {
-    const patch =
-        'data: {"data":{"patch_op":[{"patch_value":{"content_block":[{"block_type":10040,"is_finish":true},{"content":{"text_block":{"text":"你好"}}}]}}]}}';
     expect(
       (await doubao.decode(wire('$preview\n\n$patch\n\n$end')).single).text,
       '你好',
