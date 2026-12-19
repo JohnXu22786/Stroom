@@ -1,4 +1,12 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
+
+import 'llm_connector_authentication.dart';
+
+final class DeepSeekRateLimited extends StateError {
+  DeepSeekRateLimited() : super('DeepSeek rate limited');
+}
 
 /// Request fields observed in OmniRoute d1ba822, deepseek-web.ts.
 /// Only the grant adapter can resolve the selected model into a permitted mode.
@@ -119,6 +127,28 @@ abstract final class DeepSeekChatRequest {
       );
     }
     final type = response.headers.value('content-type')?.split(';').first;
+    if (stream != null && type?.trim().toLowerCase() == 'application/json') {
+      final bytes = <int>[];
+      await for (final chunk in stream.timeout(const Duration(seconds: 5))) {
+        if (bytes.length + chunk.length > 65536) {
+          throw const FormatException('Oversized DeepSeek error');
+        }
+        bytes.addAll(chunk);
+      }
+      if (cancelToken?.isCancelled == true) throw cancelToken!.cancelError!;
+      try {
+        final payload = jsonDecode(utf8.decode(bytes));
+        if (payload is Map && payload['code'] == 40003) {
+          throw const LlmConnectorAuthenticationRequired();
+        }
+        if (payload is Map && payload['code'] == 40002) {
+          throw DeepSeekRateLimited();
+        }
+      } on FormatException {
+        // Decoder exceptions can contain upstream text.
+      }
+      throw const FormatException('Unexpected DeepSeek JSON');
+    }
     if (stream == null || type?.trim().toLowerCase() != 'text/event-stream') {
       await stream?.listen(null).cancel();
       throw const FormatException('Expected a DeepSeek event stream');
