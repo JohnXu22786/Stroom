@@ -17,8 +17,14 @@ Future<String> sendFreshNotionThread({
   required CancelToken token,
 }) async {
   if (token.isCancelled) throw const LlmConnectorRequestCancelled();
-  if (cookie.length > 8192 ||
-      !RegExp(r'^token_v2=[!#-+\--:<-\[\]-~]+$').hasMatch(cookie)) {
+  if (cookie.length > 8192 || cookie.contains(RegExp(r'[^ -~]'))) {
+    throw const LlmConnectorAuthenticationRequired();
+  }
+  final fields = cookie.split(';').map((s) => s.trim()).toList();
+  if (fields.length != 3 ||
+      !fields.remove('space_id=$spaceId') ||
+      !fields.remove('notion_user_id=$userId') ||
+      !RegExp(r'^token_v2=[!#-+\--:<-\[\]-~]+$').hasMatch(fields.single)) {
     throw const LlmConnectorAuthenticationRequired();
   }
   final body = notionWebTurn(
@@ -39,7 +45,7 @@ Future<String> sendFreshNotionThread({
         responseType: ResponseType.stream,
         receiveTimeout: const Duration(minutes: 2),
         headers: {
-          'Cookie': cookie,
+          'Cookie': fields.single,
           'x-notion-space-id': spaceId,
           'x-notion-active-user-header': userId,
         },
