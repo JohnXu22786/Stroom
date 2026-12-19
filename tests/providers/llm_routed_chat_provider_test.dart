@@ -1301,7 +1301,13 @@ void main() {
         connect(),
         throwsA(isA<LlmAccountConnectorException>()),
       );
+      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
+      await expectLater(accounts.discoverModels(account),
+          throwsA(isA<LlmAccountConnectorException>()));
+      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.needsAttention);
       fixture.subject = 'member';
+      await accounts.discoverModels(account);
+      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
       if (fixture.tools) {
         final before = fixture.requests;
         await expectLater(accounts.submitPersonal(account, modelId, {

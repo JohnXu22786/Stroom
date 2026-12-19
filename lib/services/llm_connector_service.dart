@@ -1437,12 +1437,12 @@ class LlmAccountConnectorService {
         }
         rethrow;
       }
-      if (data['subject'] != access.subject ||
-          (await pending(getAccount(account.id)))?.credentialRef != ref) {
+      if ((await pending(getAccount(account.id)))?.credentialRef != ref) {
         throw const LlmAccountConnectorException();
       }
       if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
-      final denied = !access.personalInference ||
+      final denied = data['subject'] != access.subject ||
+          !access.personalInference ||
           !access.expiresAt.isAfter(DateTime.now());
       if (!denied) access.validate();
       final catalog = denied ? null : _personalCatalog(access);
