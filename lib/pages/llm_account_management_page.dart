@@ -24,6 +24,7 @@ import '../services/huggingchat_client.dart';
 import '../services/kimi_web_chat.dart';
 import '../services/yuanbao_chat.dart';
 import '../services/notrack_chat.dart';
+import '../services/notion_web_http.dart';
 import '../services/dola_web_chat.dart';
 import '../services/grok_web_chat.dart';
 import '../services/perplexity_web_chat.dart';
@@ -6299,6 +6300,18 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 });
                 return;
               }
+              if (value == 'notion-web|cookie') {
+                _handleConnectorSelection('custom-openai-endpoint|cookie');
+                setState(() {
+                  _credential.clear();
+                  _models.clear();
+                  _endpoint.text = notionBase;
+                  _apiProtocol = 'openai.chat_completions';
+                  _suggestName('Notion AI');
+                  _step = _AccountStep.configure;
+                });
+                return;
+              }
               if (value == 'dola-web|cookie') {
                 _handleConnectorSelection('custom-openai-endpoint|cookie');
                 setState(() {
@@ -7480,6 +7493,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   !(_authType == 'oauth' &&
                   (oauthLimitation != null || _connectorType == 'qoder'))) ...[
                 const SizedBox(height: 8),
+                if (cookie && _endpoint.text.trim() == notionBase) ...[
+                  Text(Localizations.localeOf(context).languageCode == 'zh'
+                      ? '每次发送都会在 Notion 工作区保存一个新对话。'
+                      : 'Each message saves a new conversation in your Notion workspace.'),
+                  const Text('token_v2=…; space_id=…; notion_user_id=…'),
+                ],
                 if (cookie && _endpoint.text.trim() == dolaBase)
                   const Text('sessionid=…; ttwid=…; s_v_web_id=…; device_id=…'),
                 TextField(
@@ -8623,6 +8642,13 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       );
       return;
     }
+    if (_authType == 'cookie' && endpoint == notionBase) {
+      final session = notionSession(_credential.text.trim());
+      if (session != null) {
+        modelLines.clear();
+        modelLines.add([session.route]);
+      }
+    }
     final existingByLine = <int, AiGatewayUpstreamModel>{};
     final usedModelIds = <String>{};
     for (var index = 0; index < modelLines.length; index++) {
@@ -8637,6 +8663,15 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     for (var index = 0; index < modelLines.length; index++) {
       final parts = modelLines[index];
       final upstreamId = parts.first;
+      if (endpoint == notionBase && _authType == 'cookie') {
+        parsedModels.add(AiGatewayUpstreamModel(
+          id: existingByLine[index]?.id ?? const Uuid().v4(),
+          upstreamModelId: upstreamId,
+          displayName: 'Notion AI',
+          capabilities: const {'chat': true, 'streaming': true, 'textOnly': true},
+        ));
+        continue;
+      }
       if (_connectorType == 'claude-cli' || googleCliModels.containsKey(_connectorType)) {
         parsedModels.add(AiGatewayUpstreamModel(
           id: existingByLine[index]?.id ?? const Uuid().v4(),
@@ -10571,6 +10606,15 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         title: const ConstrainedText('Inner.ai', maxLines: 1),
         subtitle: const Text('token=… · platformapi.innerai.com · chatapi.innerai.com'),
         onTap: () => select('inner-ai|cookie'),
+      ));
+    }
+    if (!kIsWeb && 'notion ai notion-web cookie'.contains(query)) {
+      add('Notion AI', 'notion-web', ListTile(
+        key: const ValueKey('llm_notion_cookie'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('Notion AI', maxLines: 1),
+        subtitle: const Text('Cookie'),
+        onTap: () => select('notion-web|cookie'),
       ));
     }
     if (!kIsWeb && 'dola dola-web cookie'.contains(query)) {
