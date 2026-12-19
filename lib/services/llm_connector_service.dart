@@ -47,6 +47,8 @@ import 'inner_ai_chat.dart';
 import 'syntx_chat.dart';
 import 'twinmind_catalog.dart';
 import 'chatplayground_http.dart';
+import 'promptql_transport.dart';
+import 'promptql_chat.dart';
 import '../providers/huggingchat_stream.dart';
 import 'llm_connector_authentication.dart';
 import 'llm_connector_cancellation.dart';
@@ -640,6 +642,12 @@ abstract final class LlmConnectorRegistry {
       authTypes: {'session_token'},
     ),
     if (!kIsWeb) LlmConnectorDefinition(
+      id: 'promptql',
+      displayName: 'PromptQL',
+      protocol: LlmNativeProtocol.openAIChatCompletions,
+      authTypes: {'session_token'},
+    ),
+    if (!kIsWeb) LlmConnectorDefinition(
       id: 'copilot-web',
       displayName: 'Microsoft Copilot Web',
       protocol: LlmNativeProtocol.openAIChatCompletions,
@@ -1002,7 +1010,7 @@ abstract final class LlmConnectorRegistry {
         'devin-cli-agentic' => 'devin.acp',
         'auggie' => 'auggie.cli',
         'cursor' => 'cursor.agent_connect_rpc',
-        'trae' || 'syntx' || 'twinmind' || 'copilot-web' || 'chatplayground' || 'adapta-web' || 'venice-web' || 'kimi-web' || 'uc' => 'openai',
+        'trae' || 'syntx' || 'twinmind' || 'copilot-web' || 'promptql' || 'chatplayground' || 'adapta-web' || 'venice-web' || 'kimi-web' || 'uc' => 'openai',
         'bedrock' => 'openai',
         'openai-compatibility' ||
         'openai-api' ||
@@ -1067,11 +1075,12 @@ const _kimiWebPrefix = 'stroom.llm.kimi-web.';
 const _venicePrefix = 'stroom.llm.venice-web.';
 const _ucPrefix = 'stroom.llm.uc.';
 const _adaptaPrefix = 'stroom.llm.adapta.';
+const _promptQlPrefix = 'stroom.llm.promptql.';
 const _playgroundPrefix = 'stroom.llm.chatplayground.';
 const _copilotWebPrefix = 'stroom.llm.copilot-web.';
-const _websiteSessions = {'syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web', 'venice-web', 'kimi-web', 'uc'};
+const _websiteSessions = {'syntx', 'twinmind', 'copilot-web', 'promptql', 'chatplayground', 'adapta-web', 'venice-web', 'kimi-web', 'uc'};
 bool _websiteSessionReference(String ref) =>
-    ref.startsWith(_syntxPrefix) || ref.startsWith(_twinMindPrefix) || ref.startsWith(_copilotWebPrefix) || ref.startsWith(_playgroundPrefix) || ref.startsWith(_adaptaPrefix) || ref.startsWith(_kimiWebPrefix) || ref.startsWith(_venicePrefix) || ref.startsWith(_ucPrefix);
+    ref.startsWith(_syntxPrefix) || ref.startsWith(_twinMindPrefix) || ref.startsWith(_copilotWebPrefix) || ref.startsWith(_promptQlPrefix) || ref.startsWith(_playgroundPrefix) || ref.startsWith(_adaptaPrefix) || ref.startsWith(_kimiWebPrefix) || ref.startsWith(_venicePrefix) || ref.startsWith(_ucPrefix);
 String _websiteSessionBinding(LlmAccount account) {
   if (!_websiteSessions.contains(account.connectorType) || account.authType != 'session_token' ||
       account.endpointConfig.isNotEmpty) {
@@ -1101,6 +1110,11 @@ String _websiteSessionBinding(LlmAccount account) {
     if (kIsWeb) throw const LlmAccountConnectorException();
     final scope = jsonEncode([account.id, 'https://app.chatplayground.ai']);
     return '$_playgroundPrefix${crypto.sha256.convert(utf8.encode(scope))}.';
+  }
+  if (account.connectorType == 'promptql') {
+    if (kIsWeb) throw const LlmAccountConnectorException();
+    final scope = jsonEncode([account.id, 'https://data.prompt.ql.app']);
+    return '$_promptQlPrefix${crypto.sha256.convert(utf8.encode(scope))}.';
   }
   if (account.connectorType == 'copilot-web') {
     if (kIsWeb) throw const LlmAccountConnectorException();
@@ -2453,6 +2467,8 @@ class LlmAccountConnectorService {
         Future<String> credential() => readWebsiteSession(account);
         final models = account.connectorType == 'adapta-web'
             ? const {'adapta-one': 'Adapta One'}
+            : account.connectorType == 'promptql'
+            ? await promptQlCatalog(_dio, await credential(), () async { await credential(); })
             : account.connectorType == 'chatplayground'
             ? (await listChatPlaygroundModels(client: _dio, token: CancelToken(), credential: credential))
                 .map((id, bot) => MapEntry(chatPlaygroundRoute(id, bot), '${bot.model} · $id (${bot.endpoint.name})'))
@@ -6393,12 +6409,16 @@ class LlmAccountConnectorService {
       }
       if (secret != null) {
       _validateCredential(account, secret);
-      if (account.connectorType == 'uc' || account.connectorType == 'venice-web') {
+      if (account.connectorType == 'promptql' || account.connectorType == 'uc' || account.connectorType == 'venice-web') {
         try {
           if (account.connectorType == 'uc') {
             ucSessionUid(secret);
           } else {
-            veniceSubject(secret);
+            if (account.connectorType == 'promptql') {
+              PromptQlChat.projectFor(secret);
+            } else {
+              veniceSubject(secret);
+            }
           }
         } catch (_) {
           throw const LlmAccountConnectorException();
