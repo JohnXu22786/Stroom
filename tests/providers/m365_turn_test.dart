@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/providers/m365_turn.dart';
 
@@ -22,6 +24,76 @@ const result = <String, dynamic>{
 Future<List<String>> read(List<Frame> frames) =>
     decodeM365Turn(Stream.fromIterable(frames)).map((e) => e.text).toList();
 void main() {
+  test('M365 stalled handshake cancels the socket listener', () async {
+    final incoming = StreamController<String>();
+    final turn = startM365Turn(
+      incoming: incoming.stream,
+      send: (_) {},
+      invoke: () => fail('unexpected invocation'),
+      timeout: const Duration(milliseconds: 10),
+    );
+    try {
+      await expectLater(
+        turn.drain<void>().timeout(
+          const Duration(seconds: 2),
+          onTimeout: () => fail('listener still waiting'),
+        ),
+        throwsA(isA<TimeoutException>()),
+      );
+      expect(incoming.hasListener, isFalse);
+    } finally {
+      await incoming.close();
+    }
+  });
+  test(
+    'M365 acknowledges once before submitting and keeps buffered answer',
+    () async {
+      final sent = <String>[];
+      final turn = startM365Turn(
+        incoming: Stream.value(
+          '{}\x1e{"type":1,"target":"update","arguments":[{"writeAtCursor":"ok"}]}\x1e{"type":3}\x1e',
+        ),
+        send: sent.add,
+        invoke: () => sent.add('chat'),
+      );
+      expect(sent, isEmpty);
+      expect((await turn.single).text, 'ok');
+      expect(sent, [
+        '{"protocol":"json","version":1}\x1e',
+        '{"type":6}\x1e',
+        'chat',
+      ]);
+    },
+  );
+  test(
+    'M365 handshake rejects errors, premature completion and missing ack',
+    () async {
+      for (final data in ['{"error":"private"}\x1e', '{"type":3}\x1e', '']) {
+        final sent = <String>[];
+        await expectLater(
+          startM365Turn(
+            incoming: Stream.value(data),
+            send: sent.add,
+            invoke: () => fail('unexpected invocation'),
+          ).drain<void>(),
+          throwsStateError,
+        );
+        expect(sent, hasLength(1));
+      }
+    },
+  );
+  test('M365 duplicate handshake never resends', () async {
+    int calls = 0;
+    await expectLater(
+      startM365Turn(
+        incoming: Stream.value('{}\x1e{}\x1e'),
+        send: (_) {},
+        invoke: () => calls++,
+      ).drain<void>(),
+      throwsStateError,
+    );
+    expect(calls, 1);
+  });
   test('M365 split and combined SignalR records', () async {
     final wire = Stream.fromIterable([
       '{"ty',
