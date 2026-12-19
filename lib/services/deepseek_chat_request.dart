@@ -245,8 +245,20 @@ abstract final class DeepSeekChatRequest {
         if (turns.length == 1) lastUser else ...turns,
       ].join('\n\n'),
       'ref_file_ids': const <String>[],
-      'thinking_enabled': body['thinking_enabled'] == true,
-      'search_enabled': body['search_enabled'] == true,
+      'thinking_enabled':
+          (body['thinking_enabled'] ??
+              body['thinking'] ??
+              const {
+                'minimal',
+                'low',
+                'medium',
+                'high',
+                'xhigh',
+              }.contains(body['reasoning_effort'])) ==
+          true,
+      'search_enabled':
+          (body['search_enabled'] ?? body['search'] ?? body['web_search']) ==
+          true,
     };
   }
 }
