@@ -930,6 +930,18 @@ void main() {
     expect(catalog.single.upstreamModelId,selected);
     if (notion) {
       await expectLater(accounts.readRequestCredential(saved), throwsA(isA<LlmAccountConnectorException>()));
+      final alternate = LlmAccount(
+        id: saved.id,
+        displayName: saved.displayName,
+        connectorType: saved.connectorType,
+        authType: saved.authType,
+        status: saved.status,
+        credentialRef: saved.credentialRef,
+        models: saved.models,
+        endpointConfig: {...saved.endpointConfig, 'baseUrl': 'https://app.notion.com/other'},
+      );
+      await expectLater(accounts.readRequestCredential(alternate),
+          throwsA(isA<LlmAccountConnectorException>()));
     }
     if (dola) {
       expect(await accounts.readRequestCredential(saved), 'sessionid=mock; ttwid=mock; s_v_web_id=mock');
