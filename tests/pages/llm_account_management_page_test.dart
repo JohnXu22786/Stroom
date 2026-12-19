@@ -555,7 +555,11 @@ void main() {
           await tester.tap(picker.hitTestable());
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 450));
-          final item = find.widgetWithText(CheckedPopupMenuItem<String>, v0 ? 'v0-1.5-lg' : 'kimi-k2');
+          if (v0) {
+            expect(find.byType(CheckedPopupMenuItem<String>), findsNWidgets(3));
+            expect(find.text('venice-uncensored'), findsNothing);
+          }
+          final item = find.widgetWithText(CheckedPopupMenuItem<String>, v0 ? 'v0-1.5-md' : 'kimi-k2');
           await tester.ensureVisible(item);
           await tester.pump(const Duration(milliseconds: 400));
           await tester.tap(item.hitTestable());
@@ -610,7 +614,7 @@ void main() {
       if (dola) expect(saved.models.map((m)=>m.upstreamModelId),['dola-speed','dola-deep-think']);
       if (grok) expect(saved.models.map((m)=>m.upstreamModelId),['fast','expert','heavy']);
       if (search) expect(saved.models.map((m)=>m.upstreamModelId),['pplx-auto','pplx-sonar']);
-      if (t3) expect(saved.models.map((m) => m.upstreamModelId), ['mock-model', v0 ? 'v0-1.5-lg' : 'kimi-k2']);
+      if (t3) expect(saved.models.map((m) => m.upstreamModelId), ['mock-model', v0 ? 'v0-1.5-md' : 'kimi-k2']);
       if (notrack) expect(saved.models.single.upstreamModelId,'notrack-c');
       if (yuanbao) expect(saved.models.single.upstreamModelId,'hunyuan');
       expect(saved.authType, 'cookie');
@@ -654,7 +658,11 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(picker);
         await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(CheckedPopupMenuItem<String>, id == 'kimi-web' ? 'k3' : 'venice-uncensored'));
+        if (id == 'venice-web') {
+          expect(find.byType(CheckedPopupMenuItem<String>), findsNWidgets(5));
+          expect(find.text('v0-1.5-lg'), findsNothing);
+        }
+        await tester.tap(find.widgetWithText(CheckedPopupMenuItem<String>, id == 'kimi-web' ? 'k3' : 'qwen3-4b'));
         await tester.pumpAndSettle();
       }
       if (id == 'uc') await chooseWebsiteModel(tester, 'uc', 'deepseek-r1');
@@ -666,7 +674,7 @@ void main() {
       expect(saved.authType, 'session_token');
       expect(store.values[saved.credentialRef], secret);
       if (id == 'uc') expect(saved.models.single.upstreamModelId, 'deepseek-r1');
-      if (id == 'venice-web') expect(saved.models.single.upstreamModelId, 'venice-uncensored');
+      if (id == 'venice-web') expect(saved.models.single.upstreamModelId, 'qwen3-4b');
     });
     }
 

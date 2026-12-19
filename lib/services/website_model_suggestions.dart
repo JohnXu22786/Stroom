@@ -1,4 +1,14 @@
 /// Optional website model IDs from OmniRoute e2f5b7b. Access is server-side.
+const veniceModelSuggestions = {
+  'venice-uncensored',
+  'llama-3.3-70b',
+  'qwen3-235b',
+  'qwen3-4b',
+  'deepseek-r1-671b',
+};
+
+const vercelModelSuggestions = {'v0-1.0-md', 'v0-1.5-lg', 'v0-1.5-md'};
+
 const ucModelSuggestions = {
   'claude-opus-45',
   'claude-opus-46',
