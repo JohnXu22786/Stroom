@@ -458,7 +458,8 @@ void main() {
   });
   }
 
-  for (final site in ['syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web', 'uc','venice-web']) {
+  for (final site in ['syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web', 'uc','venice-web','kimi-web']) {
+    final kimi = site == 'kimi-web';
     final venice = site == 'venice-web';
     const veniceToken = 'mock.eyJzdWIiOiJ1c2VyX21vY2siLCJleHAiOjQxMDI0NDQ4MDB9.mock';
     final uc = site == 'uc';
@@ -466,12 +467,12 @@ void main() {
     final playground = site == 'chatplayground';
     final copilot = site == 'copilot-web';
     final twin = site == 'twinmind';
-    final catalogPath = venice ? '/api/inference/chat' : adapta ? '/api/chat/stream/v1' : playground ? '/api/models' : copilot ? '/c/api/start' : twin ? '/api/v3/chat/models' : '/api/v1/llm/models';
+    final catalogPath = kimi ? '/apiv2/kimi.gateway.chat.v1.ChatService/Chat' : venice ? '/api/inference/chat' : adapta ? '/api/chat/stream/v1' : playground ? '/api/models' : copilot ? '/c/api/start' : twin ? '/api/v3/chat/models' : '/api/v1/llm/models';
   test('$site Chat and Task Flow restrict authorization to API origins', () async {
     final preferences = _MemoryPreferences();
     final dio = Dio();
     final accounts = LlmAccountConnectorService(preferences: preferences, credentialStore: _MemoryCredentials(), dio: dio);
-    final selected = adapta ? 'adapta-one' : playground ? base64Url.encode(utf8.encode(jsonEncode(['bot','model','azure']))) : copilot ? 'copilot-chat' : 'model';
+    final selected = kimi ? 'k3' : adapta ? 'adapta-one' : playground ? base64Url.encode(utf8.encode(jsonEncode(['bot','model','azure']))) : copilot ? 'copilot-chat' : 'model';
     final saved = await accounts.saveAccount(LlmAccount(
       id:site,displayName:site,connectorType:site,authType:'session_token',status:LlmAccountStatus.ready,
       models:[LlmUpstreamModel(id:'model-model',upstreamModelId:selected,displayName:selected,capabilities:const {'chat':true,'streaming':true})],
@@ -481,6 +482,14 @@ void main() {
     var reject = false;
     _FunctionalAdapter transport() => _FunctionalAdapter((r) async {
       calls.add(r);
+      if (kimi) {
+        expect(r.uri.toString(), 'https://www.kimi.ai$catalogPath');
+        expect(r.followRedirects, isFalse);
+        expect(r.headers['Authorization'], 'Bearer mock');
+        final reply = utf8.encode('{"op":"set","mask":"block.text","block":{"text":{"content":"reply"}}}');
+        return ResponseBody.fromBytes([0,0,0,0,reply.length,...reply,2,0,0,0,2,123,125],
+          reject ? 401 : 200, headers: const {'content-type':['application/connect+json']});
+      }
       if (venice) {
         expect(r.uri.toString(), 'https://outerface.venice.ai/api/inference/chat');
         expect(r.headers['Authorization'], 'Bearer $veniceToken');
@@ -539,10 +548,10 @@ void main() {
           throwsA(isA<LlmAccountConnectorException>()));
       expect((await accounts.getAccount(saved.id))!.credentialRef, saved.credentialRef);
     }
-    if (venice || uc || adapta || playground) {
+    if (kimi || venice || uc || adapta || playground) {
       final catalog = await accounts.discoverModels(saved, refreshRemote: true);
       expect(catalog.single.upstreamModelId, selected);
-      expect(catalog.single.displayName, venice || uc ? selected : adapta ? 'Adapta One' : 'model · bot (azure)');
+      expect(catalog.single.displayName, kimi || venice || uc ? selected : adapta ? 'Adapta One' : 'model · bot (azure)');
       expect(await accounts.readCredential(saved.id), isNull);
       for (final patch in [{'connectorType': 'copilot-web'}, {'id': 'other'}]) {
         final forged = LlmAccount.fromMap({...saved.toMap(), ...patch});
@@ -550,7 +559,7 @@ void main() {
             throwsA(isA<LlmAccountConnectorException>()));
       }
       expect(catalog.single.id, 'model-model');
-      if (venice || uc || adapta) { expect(calls,isEmpty); } else { expect(calls.single.uri.path, catalogPath); }
+      if (kimi || venice || uc || adapta) { expect(calls,isEmpty); } else { expect(calls.single.uri.path, catalogPath); }
       calls.clear();
     }
     final client = LlmConnectorHttpClient(accountService: accounts,
@@ -609,12 +618,12 @@ void main() {
       final events = await route.chatStream(const [{'role':'user','content':'hello'}]).toList();
       expect(events.map((e) => e.text).join(), 'reply');
     }
-    expect(calls,hasLength(venice || uc || adapta || copilot ? 2 : twin || playground ? 4 : 8));
+    expect(calls,hasLength(kimi || venice || uc || adapta || copilot ? 2 : twin || playground ? 4 : 8));
     await _pauseDuringRead(accounts, client, saved, selected, calls);
     if (copilot) {
       final modes = await accounts.discoverModels(saved, refreshRemote: true);
       expect(modes.map((m) => m.upstreamModelId), ['copilot-chat','copilot-think','copilot-smart']);
-    } else if (!venice && !adapta && !uc) {
+    } else if (!kimi && !venice && !adapta && !uc) {
     advertised = 'replacement';
     calls.clear();
     final stale = await client.request(

@@ -21,6 +21,7 @@ import '../ai_gateway/ai_gateway.dart';
 import '../services/llm_connector_service.dart';
 import '../services/conol_chat.dart';
 import '../services/huggingchat_client.dart';
+import '../services/kimi_web_chat.dart';
 import '../services/yuanbao_chat.dart';
 import '../services/notrack_chat.dart';
 import '../services/dola_web_chat.dart';
@@ -7663,24 +7664,24 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     ),
                   ),
                 ),
-              if (!_details && (const {'uc', 'venice-web'}.contains(_connectorType) || cookie && const {zenMuxStudioBase, yuanbaoBase, vercelBase, t3Base}.contains(_endpoint.text.trim())))
+              if (!_details && (const {'uc', 'venice-web', 'kimi-web'}.contains(_connectorType) || cookie && const {zenMuxStudioBase, yuanbaoBase, vercelBase, t3Base}.contains(_endpoint.text.trim())))
                 TextField(
-                  key: ValueKey(_connectorType == 'venice-web' ? 'llm_venice_models' : _connectorType == 'uc' ? 'llm_uc_models' : _endpoint.text.trim() == vercelBase ? 'llm_v0_models' : _endpoint.text.trim() == t3Base ? 'llm_t3_models' : _endpoint.text.trim() == yuanbaoBase ? 'llm_yuanbao_models' : 'llm_zenmux_models'),
+                  key: ValueKey(_connectorType == 'kimi-web' ? 'llm_kimi_web_models' : _connectorType == 'venice-web' ? 'llm_venice_models' : _connectorType == 'uc' ? 'llm_uc_models' : _endpoint.text.trim() == vercelBase ? 'llm_v0_models' : _endpoint.text.trim() == t3Base ? 'llm_t3_models' : _endpoint.text.trim() == yuanbaoBase ? 'llm_yuanbao_models' : 'llm_zenmux_models'),
                   controller: _models,
                   maxLines: 3,
                   minLines: 1,
                   decoration: InputDecoration(
                     labelText: l10n?.llmAccountUiUpstreamModels ?? '上游模型与能力',
-                    suffixIcon: cookie && _endpoint.text.trim() == yuanbaoBase
+                    suffixIcon: _connectorType == 'kimi-web' || cookie && _endpoint.text.trim() == yuanbaoBase
                         ? PopupMenuButton<String>(
-                            key: const ValueKey('yuanbao_model_picker'),
+                            key: ValueKey(_connectorType == 'kimi-web' ? 'kimi_model_picker' : 'yuanbao_model_picker'),
                             tooltip: l10n?.llmAccountUiUpstreamModels ?? '上游模型与能力',
                             icon: const Icon(Icons.playlist_add_check),
                             itemBuilder: (context) {
                               final selected = _models.text.split('\n')
                                   .map((line) => line.split(',').first.trim()).toSet();
                               return [
-                                for (final id in yuanbaoModelIds)
+                                for (final id in _connectorType == 'kimi-web' ? kimiWebModelIds : yuanbaoModelIds)
                                   CheckedPopupMenuItem<String>(
                                     value: id,
                                     checked: selected.contains(id),
@@ -7702,7 +7703,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                             },
                           )
                         : null,
-                    hintText: const {'uc', 'venice-web'}.contains(_connectorType) || const {vercelBase,t3Base}.contains(_endpoint.text.trim()) ? null : _endpoint.text.trim() == yuanbaoBase ? 'hunyuan\ndeepseek-r1' : 'deepseek/deepseek-chat',
+                    hintText: const {'uc', 'venice-web', 'kimi-web'}.contains(_connectorType) || const {vercelBase,t3Base}.contains(_endpoint.text.trim()) ? null : _endpoint.text.trim() == yuanbaoBase ? 'hunyuan\ndeepseek-r1' : 'deepseek/deepseek-chat',
                   ),
                 ),
               if (!_details) options,
@@ -8560,7 +8561,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     final subscription = subscriptionGateways.contains(_providerPresetId);
     if (!subscription) {
       final newWebsite = widget.account == null &&
-          (const {'uc', 'venice-web'}.contains(_connectorType) ||
+          (const {'uc', 'venice-web', 'kimi-web'}.contains(_connectorType) ||
               (_authType == 'cookie' &&
                   const {zenMuxStudioBase, yuanbaoBase, vercelBase, t3Base}
                       .contains(_endpoint.text.trim())));
@@ -8572,8 +8573,13 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         modelLines.add(parts);
       }
     }
-    if ((const {'uc', 'venice-web'}.contains(_connectorType) || _authType == 'cookie' && const {vercelBase,t3Base}.contains(_endpoint.text.trim())) && modelLines.isEmpty) {
+    if ((const {'uc', 'venice-web', 'kimi-web'}.contains(_connectorType) || _authType == 'cookie' && const {vercelBase,t3Base}.contains(_endpoint.text.trim())) && modelLines.isEmpty) {
       setState(() => _error = AppLocalizations.of(context)?.llmAccountUiUpstreamModels ?? '上游模型与能力');
+      return;
+    }
+    if (_connectorType == 'kimi-web' &&
+        modelLines.any((line) => !kimiWebModelIds.contains(line.first))) {
+      setState(() => _error = 'Kimi Web · k3, k2d6');
       return;
     }
     if (_authType == 'cookie' && _endpoint.text.trim() == yuanbaoBase &&
@@ -8905,7 +8911,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }.contains(widget.account?.connectorType)) {
         modelConfig.remove('apiProtocolOverride');
       }
-      if (const {'uc', 'venice-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, notrackBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
+      if (const {'uc', 'venice-web', 'kimi-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, notrackBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
         capabilities['chat'] ??= true;
         capabilities['streaming'] ??= true;
       }

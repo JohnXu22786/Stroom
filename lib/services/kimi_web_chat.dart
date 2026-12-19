@@ -6,6 +6,8 @@ import 'package:dio/dio.dart';
 import '../models/ai_stream_event.dart';
 import '../providers/kimi_web_stream.dart';
 
+const kimiWebModelIds = {'k3', 'k2d6'};
+
 /// Text-only Connect transport. The caller supplies an account-scoped client
 /// and checks entitlement before selecting one of the supported aliases.
 abstract final class KimiWebChat {
@@ -17,6 +19,7 @@ abstract final class KimiWebChat {
     required Dio authorizedClient,
     required Map<String, dynamic> body,
     required CancelToken cancelToken,
+    String? session,
   }) async* {
     if (cancelToken.isCancelled) throw cancelToken.cancelError!;
     final response = await authorizedClient.post<ResponseBody>(
@@ -25,7 +28,12 @@ abstract final class KimiWebChat {
       cancelToken: cancelToken,
       options: Options(
         contentType: _mime,
-        headers: const {'Connect-Protocol-Version': '1', 'Accept': _mime},
+        headers: {
+          'Connect-Protocol-Version': '1',
+          'Accept': _mime,
+          if (session != null) 'Authorization': 'Bearer $session',
+        },
+        receiveTimeout: const Duration(minutes: 2),
         followRedirects: false,
         responseType: ResponseType.stream,
       ),
@@ -39,6 +47,7 @@ abstract final class KimiWebChat {
     final stream = response.data?.stream;
     if (response.statusCode != 200 || media != _mime || stream == null) {
       await stream?.listen(null).cancel();
+      if (response.statusCode == 401) throw const KimiUnauthenticated();
       throw StateError('Expected Kimi Connect response');
     }
     yield* decodeKimiWeb(stream.cast<List<int>>());
@@ -48,7 +57,7 @@ abstract final class KimiWebChat {
     final messages = body['messages'];
     final tools = body['tools'];
     final effort = body['reasoning_effort'] ?? 'none';
-    if (!const {'k3', 'k2d6'}.contains(body['model']) ||
+    if (!kimiWebModelIds.contains(body['model']) ||
         messages is! List ||
         (tools != null && (tools is! List || tools.isNotEmpty)) ||
         body['tool_choice'] != null ||
