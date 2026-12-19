@@ -462,7 +462,8 @@ void main() {
   }
 
   for (final dark in [false, true]) {
-  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack', 'InnerAI', 'T3']) {
+  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack', 'InnerAI', 'T3', 'Perplexity']) {
+    final search = site == 'Perplexity';
     final inner = site == 'InnerAI';
     final t3 = site == 'T3';
     final notrack = site == 'Notrack';
@@ -490,7 +491,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(ValueKey('llm_${site.toLowerCase()}_cookie')));
       await tester.pumpAndSettle();
-      await tester.enterText(cookieField, inner ? 'token=mock' : 'sid=mock');
+      await tester.enterText(cookieField, search ? '__Secure-next-auth.session-token=mock' : inner ? 'token=mock' : 'sid=mock');
       if (t3) {
         final field = find.byKey(const ValueKey('llm_t3_models'));
         await tester.tap(saveAction());
@@ -515,12 +516,13 @@ void main() {
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
       final saved = (await service.listAccounts()).single;
-      expect(saved.endpointConfig['baseUrl'], inner ? 'https://platformapi.innerai.com/api/v1' : t3 ? 'https://t3.chat/api' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api');
+      expect(saved.endpointConfig['baseUrl'], search ? 'https://www.perplexity.ai/rest' : inner ? 'https://platformapi.innerai.com/api/v1' : t3 ? 'https://t3.chat/api' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api');
+      if (search) expect(saved.models.map((m)=>m.upstreamModelId),['pplx-auto','pplx-sonar']);
       if (t3) expect(saved.models.single.upstreamModelId,'mock-model');
       if (notrack) expect(saved.models.single.upstreamModelId,'notrack-c');
       if (yuanbao) expect(saved.models.single.upstreamModelId,'hunyuan');
       expect(saved.authType, 'cookie');
-      expect(store.values[saved.credentialRef], inner ? 'token=mock' : 'sid=mock');
+      expect(store.values[saved.credentialRef], search ? '__Secure-next-auth.session-token=mock' : inner ? 'token=mock' : 'sid=mock');
     });
   }
 

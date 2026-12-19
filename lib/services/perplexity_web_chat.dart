@@ -6,6 +6,13 @@ import '../providers/perplexity_web_stream.dart';
 import 'llm_connector_authentication.dart';
 import 'llm_connector_cancellation.dart';
 
+const perplexityBase = 'https://www.perplexity.ai/rest';
+const perplexityModels = {'pplx-auto': 'pplx_pro', 'pplx-sonar': 'turbo'};
+
+bool validPerplexityCookie(String session) =>
+    RegExp(r'^__Secure-next-auth.session-token=[A-Za-z0-9._~-]+$')
+        .hasMatch(session);
+
 /// A fresh, web-search-enabled query. Never reuse a previous backend thread.
 Stream<AIStreamEvent> sendPerplexityWeb({
   required Dio client,
@@ -15,11 +22,7 @@ Stream<AIStreamEvent> sendPerplexityWeb({
   required String query,
   void Function()? onUnauthorized,
 }) {
-  final preference = switch (model) {
-    'pplx-auto' => 'pplx_pro',
-    'pplx-sonar' => 'turbo',
-    _ => throw const FormatException(),
-  };
+  final preference = perplexityModels[model] ?? (throw const FormatException());
   if (query.trim().isEmpty) throw const FormatException();
   void check() {
     if (token.isCancelled) {
@@ -32,12 +35,11 @@ Stream<AIStreamEvent> sendPerplexityWeb({
     try {
       final session = await cookie();
       check();
-      if (!RegExp(r'^__Secure-next-auth\.session-token=[A-Za-z0-9._~-]+$')
-          .hasMatch(session)) {
+      if (!validPerplexityCookie(session)) {
         throw const LlmConnectorAuthenticationRequired();
       }
       const origin = 'https://www.perplexity.ai';
-      const endpoint = '$origin/rest/sse/perplexity_ask';
+      const endpoint = '$perplexityBase/sse/perplexity_ask';
       const uuid = Uuid();
       final id = uuid.v4();
       final response = await client.post<ResponseBody>(

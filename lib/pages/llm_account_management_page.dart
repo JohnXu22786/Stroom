@@ -23,6 +23,7 @@ import '../services/conol_chat.dart';
 import '../services/huggingchat_client.dart';
 import '../services/yuanbao_chat.dart';
 import '../services/notrack_chat.dart';
+import '../services/perplexity_web_chat.dart';
 import '../services/t3_endpoint.dart';
 import '../services/inner_ai_chat.dart';
 import '../services/zenmux_studio_request.dart';
@@ -6295,16 +6296,17 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 });
                 return;
               }
-              if (value == 't3-web|cookie' || value == 'yuanbao-web|cookie' || value == 'notrack-web|cookie') {
+              if (value == 'perplexity-web|cookie' || value == 't3-web|cookie' || value == 'yuanbao-web|cookie' || value == 'notrack-web|cookie') {
+                final perplexity = value == 'perplexity-web|cookie';
                 final t3 = value == 't3-web|cookie';
                   final notrack = value == 'notrack-web|cookie';
                 _handleConnectorSelection('custom-openai-endpoint|cookie');
                 setState(() {
                   _credential.clear();
-                  _models.text = t3 ? '' : notrack ? notrackModel : 'hunyuan';
-                  _endpoint.text = t3 ? t3Base : notrack ? notrackBase : yuanbaoBase;
+                  _models.text = perplexity ? perplexityModels.keys.join('\n') : t3 ? '' : notrack ? notrackModel : 'hunyuan';
+                  _endpoint.text = perplexity ? perplexityBase : t3 ? t3Base : notrack ? notrackBase : yuanbaoBase;
                   _apiProtocol = 'openai.chat_completions';
-                  _suggestName(t3 ? 'T3' : notrack ? 'Notrack' : 'Yuanbao');
+                  _suggestName(perplexity ? 'Perplexity' : t3 ? 'T3' : notrack ? 'Notrack' : 'Yuanbao');
                   _step = _AccountStep.configure;
                 });
                 return;
@@ -8835,7 +8837,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }.contains(widget.account?.connectorType)) {
         modelConfig.remove('apiProtocolOverride');
       }
-      if (_connectorType == 'uc' || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, notrackBase, t3Base}.contains(endpoint)) {
+      if (_connectorType == 'uc' || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, notrackBase, perplexityBase, t3Base}.contains(endpoint)) {
         capabilities['chat'] ??= true;
         capabilities['streaming'] ??= true;
       }
@@ -10504,6 +10506,15 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         title: const ConstrainedText('T3', maxLines: 1),
         subtitle: const Text('Cookie · t3.chat'),
         onTap: () => select('t3-web|cookie'),
+      ));
+    }
+    if (!kIsWeb && 'perplexity perplexity-web cookie sonar'.contains(query)) {
+      add('Perplexity', 'perplexity-web', ListTile(
+        key: const ValueKey('llm_perplexity_cookie'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('Perplexity', maxLines: 1),
+        subtitle: const Text('Cookie · Web Search · Auto / Sonar'),
+        onTap: () => select('perplexity-web|cookie'),
       ));
     }
     if (!kIsWeb && 'notrack notrack-web cookie'.contains(query)) {
