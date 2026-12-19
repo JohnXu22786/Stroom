@@ -986,6 +986,25 @@ void main() {
           throwsA(isA<LlmAccountConnectorException>()));
       expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
       fixture.offline = false;
+      fixture.nextInspection = () async => throw const LlmConnectorAuthenticationRequired();
+      await expectLater(accounts.discoverModels(account),
+          throwsA(isA<LlmAccountConnectorException>()));
+      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.needsAttention);
+      await accounts.discoverModels(account);
+      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
+      final startedRejection = Completer<void>();
+      final releaseRejection = Completer<void>();
+      fixture.nextInspection = () async {
+        startedRejection.complete();
+        await releaseRejection.future;
+        throw const LlmConnectorAuthenticationRequired();
+      };
+      final delayedRejection = accounts.discoverModels(account);
+      await startedRejection.future;
+      await accounts.discoverModels(account);
+      releaseRejection.complete();
+      await expectLater(delayedRejection, throwsA(isA<LlmAccountConnectorException>()));
+      expect((await accounts.getAccount(id))!.status, LlmAccountStatus.ready);
       final snapshot = Completer<void>();
       final finishOldCatalog = Completer<void>();
       fixture.nextInspection = () {
