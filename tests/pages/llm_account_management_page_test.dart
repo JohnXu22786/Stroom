@@ -9477,8 +9477,7 @@ void main() {
     expect(find.text('API Key').last, findsOneWidget);
     expect(find.text('订阅 OAuth').last, findsOneWidget);
     expect(find.text('旧版 AI Studio relay（已停用）').last, findsOneWidget);
-    await tester.tap(find.text('API Key').last);
-    await tester.pumpAndSettle();
+    await chooseAuth(tester, 'api_key');
     expect(find.text('Prepare'), findsOneWidget);
     expect(find.text('Enter and save'), findsOneWidget);
     expect(find.text('Verify models'), findsOneWidget);
@@ -10504,8 +10503,7 @@ void main() {
 
     await openRoutes(tester, 'vertex');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('API Key').last);
-    await tester.pumpAndSettle();
+    await chooseAuth(tester, 'api_key');
     await tester.enterText(
       find.byWidgetPredicate(
         (widget) => widget is TextField && fieldLabel(widget) == '凭据',
