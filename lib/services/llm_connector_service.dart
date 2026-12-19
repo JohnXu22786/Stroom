@@ -1369,7 +1369,7 @@ class LlmAccountConnectorService {
         access.validate();
         if (!current()) return null;
       } catch (_) {
-        if (cancelToken?.isCancelled == true) return null;
+        if (!current()) return null;
         throw const LlmAccountConnectorException();
       }
       return await _saveAccount(
