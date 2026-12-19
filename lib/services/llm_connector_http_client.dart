@@ -10,6 +10,7 @@ import 'conol_chat.dart';
 import 'huggingchat_client.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
+import 'perplexity_web_chat.dart';
 import 't3_endpoint.dart';
 import 't3_web_chat.dart';
 import 'adapta_chat.dart';
@@ -333,7 +334,7 @@ class LlmConnectorHttpClient {
       return LlmConnectorResponse(statusCode: 200, body: events(), observation: LlmConnectorObservation());
     }
     final cookieBase = storedAccount.endpointConfig['baseUrl'];
-    if (storedAccount.authType == 'cookie' && const {conolBase, huggingChatBase, yuanbaoBase, notrackBase, innerAiBase, t3Base}.contains(cookieBase)) {
+    if (storedAccount.authType == 'cookie' && const {conolBase, huggingChatBase, yuanbaoBase, notrackBase, innerAiBase, perplexityBase, t3Base}.contains(cookieBase)) {
       final saved = storedAccount;
       if (!stream || body is! Map || body['model'] != modelId ||
           !saved.models.any((m) => m.upstreamModelId == modelId)) {
@@ -347,6 +348,9 @@ class LlmConnectorHttpClient {
         for (final m in body['messages'] as List)
           <String,String>{'role': m['role'] as String, 'content': m['content'] as String},
       ] : null;
+      if (cookieBase == perplexityBase && !perplexityModels.containsKey(modelId)) {
+        throw const LlmConnectorHttpException();
+      }
       if (cookieBase == notrackBase &&
           (modelId != notrackModel || prompt.length > 3800)) {
         throw const LlmConnectorHttpException();
@@ -384,6 +388,10 @@ class LlmConnectorHttpClient {
                   .send(modelId, prompt)
               : t3Messages != null
               ? sendT3Web(client: _dio, token: token, model: modelId, messages: t3Messages,
+                  onUnauthorized: () => accountService.noteRejectedCookie(saved),
+                  cookie: () async => (await headers())['Cookie']!)
+              : cookieBase == perplexityBase
+              ? sendPerplexityWeb(client: _dio, token: token, model: modelId, query: prompt,
                   onUnauthorized: () => accountService.noteRejectedCookie(saved),
                   cookie: () async => (await headers())['Cookie']!)
               : cookieBase == notrackBase

@@ -36,6 +36,7 @@ import 'conol_chat.dart';
 import 'huggingchat_client.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
+import 'perplexity_web_chat.dart';
 import 't3_endpoint.dart';
 import 'uc_session.dart';
 import 'inner_ai_chat.dart';
@@ -2438,7 +2439,7 @@ class LlmAccountConnectorService {
         }
       }
       // The developer catalog cannot establish Studio model access.
-      if (base == zenMuxStudioBase || base == yuanbaoBase || base == notrackBase || base == t3Base) {
+      if (base == zenMuxStudioBase || base == yuanbaoBase || base == notrackBase || base == perplexityBase || base == t3Base) {
         return account.models;
       }
     } else if (account.credentialRef?.startsWith(_CookieAuth.prefix) == true) {
@@ -7202,6 +7203,9 @@ class LlmAccountConnectorService {
     }
     if (account.authType == 'cookie') {
       _CookieAuth.value(secret);
+      if (account.endpointConfig['baseUrl'] == perplexityBase && !validPerplexityCookie(secret)) {
+        throw const LlmAccountConnectorException();
+      }
       return;
     }
     if (account.connectorType == 'amazon-q' && account.authType == 'oauth') {
