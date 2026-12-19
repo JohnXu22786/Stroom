@@ -2107,6 +2107,13 @@ void main() {
         await tester.pump(const Duration(milliseconds: 450));
         expect(find.byKey(ValueKey(key)), findsOneWidget);
       }
+      for (final query in ['tasw', 'tencent-aistudio-web', 'omniroute']) {
+        await tester.enterText(search, query);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 450));
+        expect(find.byKey(const ValueKey('llm_service_preset_omniroute')),
+            query == 'omniroute' ? findsOneWidget : findsNothing);
+      }
       await tester.enterText(search, 'DEEPSEEK-R1');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
