@@ -256,6 +256,13 @@ class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
   bool truncated = false;
   bool replay = false;
   String? invalidInput;
+  bool lateFailure = false;
+  static const streamFailures = {
+    'scalar-error': 'data: {"error":"failed"}\n\n',
+    'array-frame': 'data: []\n\n',
+    'object-error': 'data: {"error":{"message":"failed"}}\n\n',
+    'broken-json': 'data: {broken\n\n',
+  };
 
   @override
   Uri personalEndpoint(String credential, String model) {
@@ -273,12 +280,11 @@ class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
       'gemini' => 'data: {"candidates":[{"content":{"parts":[{"text":"reply"},{"functionCall":{"name":"lookup","args":{"q":"demo"}}}]},"finishReason":"STOP"}]}\n\n',
       _ => throw StateError('Unexpected fixture'),
     };
-    final transport = _SseAdapter([if (errorEvent) 'event: error\ndata: {}\n\n',
-      if (invalidInput == 'scalar-error') 'data: {"error":"failed"}\n\n',
-      if (invalidInput == 'array-frame') 'data: []\n\n',
-      if (invalidInput == 'object-error') 'data: {"error":{"message":"failed"}}\n\n',
-      if (invalidInput == 'broken-json') 'data: {broken\n\n',
-      if (const {'scalar-error', 'array-frame', 'broken-json', 'object-error'}.contains(invalidInput)) data
+    final failure = invalidInput == null ? null : streamFailures[invalidInput];
+    final transport = _SseAdapter([
+      if (errorEvent) 'event: error\ndata: {}\n\n',
+      if (failure != null && !lateFailure) failure,
+      if (failure != null) data
       else if (invalidInput == 'text-only')
         provider == 'claude'
             ? '${data.split('\n\n').first}\n\ndata: {"type":"message_stop"}\n\n'
@@ -307,6 +313,7 @@ class _SseFixture extends _PersonalFixture with PersonalSseAdapter {
         data.replaceFirst('data: {"type":"message_stop"}', '').replaceFirst(',"finishReason":"STOP"', '')
       else data,
       if (replay) data,
+      if (failure != null && lateFailure) failure,
     ], captureBody: true);
     final client = Dio()..httpClientAdapter = transport;
     client.interceptors.add(InterceptorsWrapper(onResponse: (response, handler) {
@@ -999,18 +1006,22 @@ void main() {
           final invalidInputs = id == 'claude'
               ? ['{', '[]', 'null', 'initial', '  ', 'non-string']
               : ['null', '[]', '"{}"'];
-          for (final frame in ['scalar-error', 'array-frame', 'broken-json', 'object-error']) {
-            fixture.invalidInput = frame;
-            for (final provider in providers) {
-              final calls = <dynamic>[];
-              await expectLater(provider.chatStream(messages, tools: const [
-                {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
-              ]).forEach((event) => calls.addAll(event.toolCalls ?? const [])),
-                  throwsA(isA<AiGatewayExecutionException>()));
-              expect(calls, isEmpty);
-              expectedRequests++;
+          for (final late in [false, true]) {
+            fixture.lateFailure = late;
+            for (final frame in _SseFixture.streamFailures.keys) {
+              fixture.invalidInput = frame;
+              for (final provider in providers) {
+                final calls = <dynamic>[];
+                await expectLater(provider.chatStream(messages, tools: const [
+                  {'type':'function','function':{'name':'lookup','parameters':{'type':'object'}}},
+                ]).forEach((event) => calls.addAll(event.toolCalls ?? const [])),
+                    throwsA(isA<AiGatewayExecutionException>()));
+                expect(calls, isEmpty);
+                expectedRequests++;
+              }
             }
           }
+          fixture.lateFailure = false;
           for (final input in [...invalidInputs, 'empty-answer', 'missing-name', 'blank-name', 'numeric-name']) {
             fixture.invalidInput = input;
             await expectLater(providers.first.chatStream(messages, tools: const [
