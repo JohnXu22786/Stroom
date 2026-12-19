@@ -1394,7 +1394,18 @@ class LlmAccountConnectorService {
       }
       final credential = data['credential'] as String;
       final sequence = ++_inspectionSequence;
-      final access = await pending(adapter.inspect(credential)).timeout(_personalStepTimeout);
+      final PersonalAccess access;
+      try {
+        access = await pending(adapter.inspect(credential)).timeout(_personalStepTimeout);
+      } on LlmConnectorAuthenticationRequired {
+        final current = await pending(getAccount(account.id));
+        final latest = _observations[account.id];
+        if (cancelToken?.isCancelled != true && current?.credentialRef == ref &&
+            (latest == null || latest.ref != ref || latest.sequence < sequence)) {
+          _observations[account.id] = (ref: ref, sequence: sequence, denied: true, catalog: null);
+        }
+        rethrow;
+      }
       if (data['subject'] != access.subject ||
           (await pending(getAccount(account.id)))?.credentialRef != ref) {
         throw const LlmAccountConnectorException();
