@@ -52,6 +52,30 @@ void main() {
       },
     );
   }
+  for (final location in ['step', 'text', 'after text']) {
+    test('Notion rejects terminal errors at $location', () async {
+      final current = message('agent-inference', [
+        {
+          'type': 'text',
+          'content': 'partial',
+          if (location == 'text') 'error': 'private',
+        },
+        if (location == 'after text') {'type': 'error', 'message': 'private'},
+      ]);
+      if (location == 'step')
+        current['value']['value']['step']['error'] = 'private';
+      await expectLater(
+        decodeNotionWeb(wire(record({'new': current})), assistantId: 'new'),
+        emitsError(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            isNot(contains('private')),
+          ),
+        ),
+      );
+    });
+  }
   test('Notion filters patches, other messages and tools', () async {
     final current = message('agent-inference', [
       {'type': 'text', 'content': '你'},

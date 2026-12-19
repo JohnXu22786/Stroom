@@ -52,12 +52,14 @@ Stream<AIStreamEvent> decodeNotionWeb(
       final inner = wrapper is Map ? wrapper['value'] : null;
       final step = inner is Map ? inner['step'] : null;
       if (step is! Map) break;
+      if (_failed(step)) throw StateError('Notion generation failed');
       final value = step['value'];
       final answer = StringBuffer();
       if (step['type'] == 'markdown-chat' && value is String) {
         answer.write(value);
       } else if (step['type'] == 'agent-inference' && value is List) {
         for (final part in value) {
+          if (_failed(part)) throw StateError('Notion generation failed');
           if (part is! Map || part['type'] != 'text') continue;
           if (part['content'] is! String) {
             throw StateError('Invalid Notion text');
