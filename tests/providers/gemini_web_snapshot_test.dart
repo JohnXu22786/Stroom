@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/providers/gemini_web_snapshot.dart';
@@ -24,6 +26,44 @@ void main() {
   }
 
   final first = header + frame(['hello']);
+  test('reads split Unicode across byte boundaries', () async {
+    final bytes = utf8.encode(first + frame(['中文🌍']));
+    expect(
+      await readGeminiWebSnapshot(Stream.fromIterable(bytes.map((b) => [b]))),
+      '中文🌍',
+    );
+  });
+  test('cancels stalled upstream after partial response', () async {
+    final source = StreamController<List<int>>()..add(utf8.encode(first));
+    await expectLater(
+      readGeminiWebSnapshot(source.stream, idle: Duration.zero),
+      throwsFormatException,
+    );
+    expect(source.hasListener, isFalse);
+    await source.close();
+  });
+  test('rejects late malformed UTF-8', () async {
+    await expectLater(
+      readGeminiWebSnapshot(
+        Stream.fromIterable([
+          utf8.encode(first),
+          [255],
+        ]),
+      ),
+      throwsFormatException,
+    );
+  });
+  test('rejects accumulated overflow before EOF', () async {
+    final source = StreamController<List<int>>()
+      ..add(utf8.encode(first))
+      ..add(Uint8List(8 * 1024 * 1024));
+    await expectLater(
+      readGeminiWebSnapshot(source.stream),
+      throwsFormatException,
+    );
+    expect(source.hasListener, isFalse);
+    await source.close();
+  });
   test('replaces cumulative text including revisions', () {
     expect(
       geminiWebSnapshot(
