@@ -7,8 +7,14 @@ const conolBase = 'https://conol.ai/api';
 typedef ConolHeaders = Future<Map<String, String>> Function();
 
 String conolPrompt(Map body) {
+  bool hasFiles(Map fields) =>
+      const ['attachments', 'files', 'ref_file_ids'].any((key) {
+        final value = fields[key];
+        return value != null && (value is! List || value.isNotEmpty);
+      });
   final messages = body['messages'];
   if (messages is! List ||
+      hasFiles(body) ||
       body['functions'] != null ||
       body['tool_choice'] != null ||
       (body['tools'] != null &&
@@ -26,7 +32,7 @@ String conolPrompt(Map body) {
           'assistant',
         }.contains(m['role']) ||
         m['content'] is! String ||
-        m['attachments'] != null ||
+        hasFiles(m) ||
         m['tool_calls'] != null ||
         m['function_call'] != null) {
       throw const FormatException('Unsupported Conol message');

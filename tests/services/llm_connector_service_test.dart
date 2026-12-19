@@ -654,6 +654,7 @@ void main() {
           throwsA(isA<LlmConnectorRequestCancelled>()));
       expect(calls, isEmpty);
     }
+    await _rejectWebsiteFiles(client, saved, selected, calls);
     await _pauseDuringRead(accounts, client, saved, selected, calls);
     if (copilot) {
       final modes = await accounts.discoverModels(saved, refreshRemote: true);
@@ -1031,6 +1032,7 @@ void main() {
     ));
     saved = (await accounts.getAccount(saved.id))!;
     final client = LlmConnectorHttpClient(accountService:accounts,dio:dio);
+    await _rejectWebsiteFiles(client, saved, selected, captured);
     await _pauseDuringRead(accounts, client, saved, selected, captured);
     final group =
         LlmModelGroup(id: 'custom', displayName: 'Custom', members: [
@@ -15217,6 +15219,29 @@ class _MemoryPreferences implements LlmAccountPreferences {
     values[key] = value;
     return true;
   }
+}
+
+Future<void> _rejectWebsiteFiles(LlmConnectorHttpClient client,
+    LlmAccount saved, String selected, List<RequestOptions> requests) async {
+  final count = requests.length;
+  var sent = false;
+  for (final key in ['attachments', 'files', 'ref_file_ids']) {
+    for (final nested in [true, false]) {
+      await expectLater(client.request(
+        account: saved, modelId: selected, stream: true,
+        onRequestSent: () async { sent = true; },
+        body: {
+          'model': selected,
+          if (!nested) key: ['demo'],
+          'messages': [
+            {'role': 'user', 'content': 'hello', if (nested) key: ['demo']},
+          ],
+        },
+      ), throwsFormatException);
+    }
+  }
+  expect(sent, isFalse);
+  expect(requests, hasLength(count));
 }
 
 Future<void> _pauseDuringRead(LlmAccountConnectorService accounts,
