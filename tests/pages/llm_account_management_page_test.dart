@@ -164,6 +164,13 @@ void main() {
     return launcher;
   }
 
+  testWidgets('Perplexity preset uses localized search label', (tester) async {
+    await openEditor(tester);
+    await tester.enterText(find.byType(TextField).first, 'perplexity');
+    await tester.pumpAndSettle();
+    expect(find.text('Cookie · Web search · Auto / Sonar'), findsOneWidget);
+  });
+
   final console = find.text('Open official key console');
   Future<void> tapConsole(WidgetTester tester) async {
     await tester.ensureVisible(console);
@@ -499,6 +506,7 @@ void main() {
       } else {
         await tester.pumpAndSettle();
       }
+      if (search) expect(find.text('Cookie · 联网搜索 · Auto / Sonar'), findsOneWidget);
       await tester.tap(find.byKey(ValueKey('llm_${site.toLowerCase()}_cookie')));
       if (grok || v0) {
         await tester.pump();

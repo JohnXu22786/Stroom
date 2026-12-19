@@ -10569,7 +10569,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         key: const ValueKey('llm_perplexity_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
         title: const ConstrainedText('Perplexity', maxLines: 1),
-        subtitle: const Text('Cookie · Web Search · Auto / Sonar'),
+        subtitle: Text('Cookie · ${l10n?.assistantWebSearch ?? '联网搜索'} · Auto / Sonar'),
         onTap: () => select('perplexity-web|cookie'),
       ));
     }
