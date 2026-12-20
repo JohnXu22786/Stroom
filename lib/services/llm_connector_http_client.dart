@@ -404,6 +404,12 @@ class LlmConnectorHttpClient {
                   if (!started && attempt == 0 && error.response?.statusCode == 401) continue;
                   throw const LlmConnectorHttpException();
                 }
+                // A generic 403 can be a site restriction, even with a valid session.
+                final denial = error.response?.data;
+                if (error.response?.statusCode == 403 &&
+                    !(denial is Map && denial['code'] == 40003)) {
+                  throw const LlmConnectorHttpException();
+                }
                 accountService.noteRejectedWebsiteSession(saved);
                 throw const LlmConnectorAuthenticationRequired();
               }
