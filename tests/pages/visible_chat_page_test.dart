@@ -1,0 +1,71 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:stroom/pages/visible_chat_page.dart';
+import 'package:stroom/services/visible_chat.dart';
+
+void main() {
+  for (final dark in [true, false]) {
+    testWidgets('ChatGPT Web foreground import dark=$dark', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 740));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      var count = 0;
+      final key = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: key,
+          theme: dark ? ThemeData.dark() : ThemeData.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              viewInsets: const EdgeInsets.only(bottom: 310),
+              textScaler: const TextScaler.linear(1.5),
+            ),
+            child: child!,
+          ),
+          home: const Scaffold(),
+        ),
+      );
+      Future<String?> open() => key.currentState!.push(
+        MaterialPageRoute<String>(
+          builder: (_) => VisibleChatPage(
+            turn: VisibleTurn('question', 'id'),
+            evaluate: (source) async {
+              if (count++ == 0) {
+                expect(source, contains('question'));
+                return true;
+              }
+              expect(source, VisibleTurn.snapshot);
+              return count == 2 ? null : ['id', 'question', 'answer'];
+            },
+          ),
+        ),
+      );
+      final result = open();
+      await tester.pumpAndSettle();
+      for (final label in [
+        'Confirm and send',
+        if (!dark) 'Import answer',
+        if (!dark) 'Import answer',
+      ]) {
+        await tester.ensureVisible(find.text(label));
+        await tester.pump();
+        await tester.tap(find.text(label));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 80));
+        if (count == 2) expect(find.textContaining('mismatch'), findsOneWidget);
+      }
+      if (dark) {
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+      }
+      await tester.pumpAndSettle();
+      expect(count, 3);
+      expect(await result, 'answer');
+      final dismissed = open();
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(await dismissed, isNull);
+    });
+  }
+}

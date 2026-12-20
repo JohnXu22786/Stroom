@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 import '../models/llm_account.dart';
 import '../models/ai_stream_event.dart';
 import 'conol_chat.dart';
+import 'visible_chat.dart';
 import 'deepseek_chat_request.dart';
 import 'huggingchat_client.dart';
 import 'yuanbao_chat.dart';
@@ -260,6 +261,25 @@ class LlmConnectorHttpClient {
             storedAccount.credentialRef != account.credentialRef ||
             storedAccount.endpointConfig['baseUrl'] != account.endpointConfig['baseUrl'])) {
       throw const LlmConnectorAuthenticationRequired();
+    }
+    if (storedAccount.connectorType == 'chatgpt-web') {
+      final open = visibleChat;
+      if (open == null || !stream || modelId != 'chatgpt-web' || body is! Map ||
+          body['model'] != modelId || storedAccount.authType != 'none' ||
+          LlmConnectorRegistry.find('chatgpt-web') == null ||
+          !storedAccount.models.any((m) => m.upstreamModelId == modelId)) {
+        throw const LlmConnectorHttpException();
+      }
+      final prompt = conolPrompt(body);
+      Stream<AIStreamEvent> answer() async* {
+        final token = cancelToken ?? CancelToken();
+        if (token.isCancelled) throw const LlmConnectorRequestCancelled();
+        await onRequestSent?.call();
+        final reply = await open(prompt, token);
+        if (reply == null || token.isCancelled) throw const LlmConnectorRequestCancelled();
+        yield AIStreamEvent(reply);
+      }
+      return LlmConnectorResponse(statusCode: 200, body: answer(), observation: LlmConnectorObservation());
     }
     if (storedAccount.connectorType == 'm365-graph') {
       final session = accountService.graphSession(account.id);

@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:stroom/services/visible_chat.dart';
+import 'package:flutter/foundation.dart' as platform;
 import 'dart:convert';
 import 'package:http/http.dart' as graph_http;
 import 'package:http/testing.dart' as graph_mock;
@@ -738,6 +740,33 @@ void main() {
     final client = LlmConnectorHttpClient(accountService: accounts, dio: dio);
     final group = LlmModelGroup(id: 'custom', displayName: 'Custom', members: [
       LlmModelGroupMember(accountId: saved.id, localModelId: saved.models.single.id, upstreamModelId: 'poe-default'),
+    ]);
+    await accounts.saveModelGroup(group);
+    final runtime = LlmChatRoutingRuntime(accountService: accounts, connectorClient: client,
+      routingService: LlmRoutingService(accountService: accounts,
+        stateStore: LlmRoutingStateStore(preferences: accounts.preferences), concurrency: LlmConcurrencyReservations()));
+    final route = LlmRoutedChatProvider(runtime: Future.value(runtime), groupId: group.id,
+      localModelId: saved.models.single.id, endpointType: 'openai.chat_completions');
+    final events = route.chatStream(const [{'role':'user','content':'hello'}]);
+    expect(await events.map((event) => event.text).join(), 'reply');
+  });
+
+  test('ChatGPT visible turn routes only the matching answer', () async {
+    platform.debugDefaultTargetPlatformOverride = platform.TargetPlatform.android;
+    addTearDown(() {platform.debugDefaultTargetPlatformOverride=null; visibleChat=null;});
+    visibleChat=(prompt,token) async {
+      expect(prompt,contains('hello'));
+      final turn=VisibleTurn(prompt,'new');
+      expect(turn.reply(['old',prompt,'reply']),isNull);
+      expect(turn.reply(['new','another','reply']),isNull);
+      return turn.reply(['new',prompt,'reply']);
+    };
+    final dio=Dio();
+    final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);
+    final saved=await accounts.saveAccount(LlmAccount(id:'browser',displayName:'Web',connectorType:'chatgpt-web',authType:'none',status:LlmAccountStatus.ready,models:[_upstreamModel('chatgpt-web')]));
+    final client = LlmConnectorHttpClient(accountService: accounts, dio: dio);
+    final group = LlmModelGroup(id: 'custom', displayName: 'Custom', members: [
+      LlmModelGroupMember(accountId: saved.id, localModelId: saved.models.single.id, upstreamModelId: 'chatgpt-web'),
     ]);
     await accounts.saveModelGroup(group);
     final runtime = LlmChatRoutingRuntime(accountService: accounts, connectorClient: client,

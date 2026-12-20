@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'account_browser.dart' show hasAccountWebView;
 import 'package:googleapis_auth/googleapis_auth.dart'
     show ServiceAccountCredentials;
 import 'package:uuid/uuid.dart';
@@ -420,7 +421,12 @@ abstract final class LlmConnectorRegistry {
     caseSensitive: false,
   ).hasMatch(modelId);
 
-  static const List<LlmConnectorDefinition> all = [
+  static List<LlmConnectorDefinition> get all => [
+    if (hasAccountWebView(defaultTargetPlatform))
+      const LlmConnectorDefinition(id:'chatgpt-web',displayName:'ChatGPT Web',protocol:LlmNativeProtocol.openAIChatCompletions,authTypes:{'none'}),
+    ..._definitions,
+  ];
+  static const List<LlmConnectorDefinition> _definitions = [
     LlmConnectorDefinition(
       id: 'oneminai',
       displayName: '1min.AI',
@@ -1039,7 +1045,7 @@ abstract final class LlmConnectorRegistry {
         'devin-cli-agentic' => 'devin.acp',
         'auggie' => 'auggie.cli',
         'cursor' => 'cursor.agent_connect_rpc',
-        'trae' || 'syntx' || 'copilot-m365-web' || 'twinmind' || 'copilot-web' || 'promptql' || 'chatplayground' || 'adapta-web' || 'venice-web' || 'kimi-web' || 'deepseek-web' || 'm365-graph' || 'uc' => 'openai',
+        'trae' || 'syntx' || 'copilot-m365-web' || 'twinmind' || 'copilot-web' || 'promptql' || 'chatplayground' || 'adapta-web' || 'venice-web' || 'kimi-web' || 'deepseek-web' || 'chatgpt-web' || 'm365-graph' || 'uc' => 'openai',
         'bedrock' => 'openai',
         'openai-compatibility' ||
         'openai-api' ||
@@ -7516,6 +7522,11 @@ class LlmAccountConnectorService {
       authType == 'aws_credentials';
 
   static void _validateAccount(LlmAccount account) {
+    if (account.connectorType == 'chatgpt-web' && (account.credentialRef != null ||
+        account.endpointConfig.isNotEmpty || account.models.length != 1 ||
+        account.models.single.upstreamModelId != 'chatgpt-web')) {
+      throw const LlmAccountConnectorException();
+    }
     if (account.connectorType == 'deepseek-web' && (account.models.isEmpty ||
         account.models.any((m) => !const {'standard', 'expert'}.contains(m.upstreamModelId)))) {
       throw const LlmAccountConnectorException();
