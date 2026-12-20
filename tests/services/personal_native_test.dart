@@ -344,6 +344,7 @@ void main() {
           if (builtin)
             expect(url.queryParameters['scope'], 'user:profile user:inference');
           expect(url.queryParameters['access_type'], claude ? null : 'offline');
+          expect(url.queryParameters['prompt'], claude ? null : 'consent');
           state = url.queryParameters['state']!;
           challenge = url.queryParameters['code_challenge']!;
           expect(url.queryParameters['code_challenge_method'], 'S256');

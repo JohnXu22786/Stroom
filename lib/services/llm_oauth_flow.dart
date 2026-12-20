@@ -591,8 +591,10 @@ class LlmOAuthAuthorizationAttempt {
     return LlmOAuthAuthorizationAttempt._(
       redirectUri: redirectUri,
       authorizationUri: endpoint.replace(queryParameters: {
-        if (endpoint.toString() == 'https://accounts.google.com/o/oauth2/v2/auth')
+        if (endpoint.toString() == 'https://accounts.google.com/o/oauth2/v2/auth') ...{
           'access_type': 'offline',
+          'prompt': 'consent',
+        },
         'response_type': 'code',
         'client_id': clientId,
         'scope': scope,
