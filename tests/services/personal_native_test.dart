@@ -40,12 +40,30 @@ void main() {
           : _Gemini(dio);
       late String state, challenge;
       var calls = 0;
+      var renewals = 0;
       final model = claude ? 'claude-test' : 'gemini-test';
       dio.interceptors.add(
         InterceptorsWrapper(
           onRequest: (r, h) {
             calls++;
             expect(r.followRedirects, isFalse);
+            if (r.uri.path.endsWith('/token') &&
+                r.data['grant_type'] == 'refresh_token') {
+              renewals++;
+              expect(r.data['refresh_token'], 'first');
+              h.resolve(
+                Response(
+                  requestOptions: r,
+                  statusCode: 200,
+                  data: {
+                    'access_token': 'renewed',
+                    'expires_in': 3600,
+                    if (claude) 'refresh_token': 'second',
+                  },
+                ),
+              );
+              return;
+            }
             if (r.uri.path.endsWith('/token')) {
               final verifier = r.data['code_verifier'] as String;
               expect(
@@ -56,7 +74,10 @@ void main() {
               );
               expect(r.data['state'], claude ? state : null);
             } else {
-              expect(r.headers['Authorization'], 'Bearer mock');
+              expect(
+                r.headers['Authorization'],
+                renewals == 0 ? 'Bearer mock' : 'Bearer renewed',
+              );
             }
             if (r.responseType == ResponseType.stream) {
               expect(
@@ -135,6 +156,7 @@ void main() {
         displayName: 'Test',
         redirectUri: redirect,
         open: (url) async {
+          expect(url.queryParameters['access_type'], claude ? null : 'offline');
           state = url.queryParameters['state']!;
           challenge = url.queryParameters['code_challenge']!;
           expect(url.queryParameters['code_challenge_method'], 'S256');
@@ -196,6 +218,18 @@ void main() {
         throwsA(isA<LlmAccountConnectorException>()),
       );
       expect(calls, beforeExpiry);
+      grant['refresh_token'] = 'first';
+      savedSecret['credential'] = jsonEncode(grant);
+      store.values[key] = jsonEncode(savedSecret);
+      final refreshed = build();
+      await Future.wait([
+        for (var i = 0; i < 2; i++)
+          refreshed.discoverModels(restored, refreshRemote: true),
+      ]);
+      expect(renewals, 1);
+      final updated = jsonDecode(jsonDecode(store.values[key]!)['credential']);
+      expect(updated['refresh_token'], claude ? 'second' : 'first');
+      expect(updated['access_token'], 'renewed');
     });
   }
 }
