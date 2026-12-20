@@ -11,6 +11,7 @@ import 'deepseek_chat_request.dart';
 import 'huggingchat_client.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
+import 'hyperagent_chat.dart';
 import 'poe_web_http.dart';
 import 'dola_web_chat.dart';
 import 'notion_web_http.dart';
@@ -84,6 +85,7 @@ class LlmConnectorResponse {
 /// path, authentication headers, and request body; no protocol conversion is
 /// performed here.
 class LlmConnectorHttpClient {
+  static const nativeCookieEvents = {conolBase, huggingChatBase, yuanbaoBase, notrackBase, hyperAgentBase, poeWebBase, innerAiBase, notionBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base};
   final LlmAccountConnectorService accountService;
   final Dio _dio;
   final Future<RealtimeChannelConnection> Function(Uri,Map<String,String>,Duration,{bool followRedirects}) ucSocket;
@@ -427,7 +429,7 @@ class LlmConnectorHttpClient {
       return LlmConnectorResponse(statusCode: 200, body: events(), observation: LlmConnectorObservation());
     }
     final cookieBase = storedAccount.endpointConfig['baseUrl'];
-    if (storedAccount.authType == 'cookie' && const {conolBase, huggingChatBase, yuanbaoBase, notrackBase, poeWebBase, innerAiBase, notionBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(cookieBase)) {
+    if (storedAccount.authType == 'cookie' && nativeCookieEvents.contains(cookieBase)) {
       final saved = storedAccount;
       if (!stream || body is! Map || body['model'] != modelId ||
           !saved.models.any((m) => m.upstreamModelId == modelId)) {
@@ -479,6 +481,12 @@ class LlmConnectorHttpClient {
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();
         await onRequestSent?.call();
         try {
+          if (cookieBase == hyperAgentBase) {
+            yield* sendHyperAgent(client: _dio, headers: headers, token: token,
+              prompt: prompt, model: modelId,
+              selectedModels: saved.models.map((m) => m.upstreamModelId).toSet());
+            return;
+          }
           if (cookieBase == poeWebBase) {
             if (modelId != poeWebModel) throw const LlmConnectorHttpException();
             try {

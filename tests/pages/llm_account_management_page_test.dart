@@ -488,7 +488,7 @@ void main() {
   }
 
   for (final dark in [false, true]) {
-  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack', 'InnerAI', 'T3', 'v0', 'Perplexity', 'Grok', 'Dola', 'Notion', 'Poe']) {
+  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack', 'InnerAI', 'T3', 'v0', 'Perplexity', 'Grok', 'Dola', 'Notion', 'Poe', 'HyperAgent']) {
     final poe = site == 'Poe';
     final notion = site == 'Notion';
     const notionSecret = 'token_v2=mock; space_id=00000000-0000-4000-8000-000000000001; notion_user_id=00000000-0000-4000-8000-000000000002';
@@ -524,6 +524,7 @@ void main() {
         'Grok': 'expert',
         'Dola': 'dola-deep-think',
         'Perplexity': 'pplx-sonar',
+        'HyperAgent': 'hyperagent',
         'Poe': 'poe-default',
         'Notrack': 'notrack-c',
       };
@@ -618,12 +619,13 @@ void main() {
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
       final saved = (await service.listAccounts()).single;
-      expect(saved.endpointConfig['baseUrl'], poe ? 'https://www.poe.com/api' : notion ? 'https://app.notion.com/api/v3' : dola ? 'https://www.dola.com/chat' : grok ? 'https://grok.com/rest/app-chat' : search ? 'https://www.perplexity.ai/rest' : inner ? 'https://platformapi.innerai.com/api/v1' : v0 ? 'https://v0.dev/api' : t3 ? 'https://t3.chat/api' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api');
+      expect(saved.endpointConfig['baseUrl'], site == 'HyperAgent' ? 'https://hyperagent.com/api' : poe ? 'https://www.poe.com/api' : notion ? 'https://app.notion.com/api/v3' : dola ? 'https://www.dola.com/chat' : grok ? 'https://grok.com/rest/app-chat' : search ? 'https://www.perplexity.ai/rest' : inner ? 'https://platformapi.innerai.com/api/v1' : v0 ? 'https://v0.dev/api' : t3 ? 'https://t3.chat/api' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api');
       if (notion) expect(saved.models.single.displayName, 'Notion AI');
       if (dola) expect(saved.models.map((m)=>m.upstreamModelId),['dola-speed','dola-deep-think']);
       if (grok) expect(saved.models.map((m)=>m.upstreamModelId),['fast','expert','heavy']);
       if (search) expect(saved.models.map((m)=>m.upstreamModelId),['pplx-auto','pplx-sonar']);
       if (t3) expect(saved.models.map((m) => m.upstreamModelId), ['mock-model', v0 ? 'v0-1.5-md' : 'kimi-k2']);
+      if (site == 'HyperAgent') expect(saved.models.map((m) => m.upstreamModelId), ['sonnet-latest','opus-latest','fable-latest']);
       if (notrack) expect(saved.models.single.upstreamModelId,'notrack-c');
       if (yuanbao) expect(saved.models.single.upstreamModelId,'hunyuan');
       expect(saved.authType, 'cookie');

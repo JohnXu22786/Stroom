@@ -38,6 +38,7 @@ import 'huggingchat_client.dart';
 import 'kimi_web_chat.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
+import 'hyperagent_chat.dart';
 import 'poe_web_http.dart' show poeWebBase;
 import 'dola_web_chat.dart';
 import 'notion_web_http.dart';
@@ -2653,7 +2654,7 @@ class LlmAccountConnectorService {
         }
       }
       // The developer catalog cannot establish Studio model access.
-      if (base == zenMuxStudioBase || base == yuanbaoBase || base == notrackBase || base == poeWebBase || base == dolaBase || base == grokBase || base == perplexityBase || base == vercelBase || base == t3Base) {
+      if (base == zenMuxStudioBase || base == yuanbaoBase || base == notrackBase || base == hyperAgentBase || base == poeWebBase || base == dolaBase || base == grokBase || base == perplexityBase || base == vercelBase || base == t3Base) {
         return account.models;
       }
     } else if (account.credentialRef?.startsWith(_CookieAuth.prefix) == true) {

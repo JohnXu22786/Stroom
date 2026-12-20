@@ -11,18 +11,8 @@ import '../models/ai_stream_event.dart';
 import '../ai_gateway/ai_gateway.dart';
 import '../services/attachment_storage.dart';
 import '../services/llm_output_modalities.dart';
-import '../services/conol_chat.dart';
 import '../services/deepseek_chat_request.dart' show DeepSeekRateLimited;
 import '../services/personal_sse.dart' show PersonalRateLimited;
-import '../services/huggingchat_client.dart';
-import '../services/yuanbao_chat.dart';
-import '../services/notrack_chat.dart';
-import '../services/dola_web_chat.dart';
-import '../services/notion_web_http.dart';
-import '../services/grok_web_chat.dart';
-import '../services/perplexity_web_chat.dart';
-import '../services/t3_endpoint.dart';
-import '../services/inner_ai_chat.dart';
 import 'anthropic_chat_provider.dart';
 import 'deepseek_fragment_stream.dart';
 import '../services/api_protocol_config.dart';
@@ -779,7 +769,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
           nativeEvents: candidate.account.authType == 'personal' ||
                     LlmConnectorRegistry.isTextOnlyWebsiteSession(candidate.account.connectorType) ||
                     (candidate.account.authType == 'cookie' &&
-                        const {conolBase, huggingChatBase, yuanbaoBase, notrackBase, innerAiBase, notionBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(candidate.account.endpointConfig['baseUrl'])),
+                        usesNativeCookieEvents(candidate.account.endpointConfig['baseUrl'])),
                 deepSeek: const {'deepseek', 'deepseek-web'}.contains(candidate.account.connectorType),
                 returnedResponsesOutputItems: returnedResponsesOutputItems,
               );
