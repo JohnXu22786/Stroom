@@ -328,6 +328,28 @@ class LlmConnectorHttpClient {
             headers: {'Authorization': 'Bearer $secret'},
           ));
           try {
+            final current = await client.get<Object?>(
+              'https://chat.deepseek.com/api/v0/users/current',
+              options: Options(followRedirects: false, receiveTimeout: const Duration(seconds: 15)),
+              cancelToken: token,
+            );
+            final profile = current.data;
+            if (current.statusCode != 200 || profile is! Map ||
+                (profile['code'] != null && profile['code'] != 0)) {
+              throw const LlmConnectorHttpException();
+            }
+            final data = profile['data'];
+            if (data is Map && data['biz_code'] != null && data['biz_code'] != 0) {
+              throw const LlmConnectorHttpException();
+            }
+            final info = data is Map ? data['biz_data'] : profile['biz_data'];
+            final access = info is Map ? info['token'] : null;
+            if (access is! String || !RegExp(r'^[!-~]+$').hasMatch(access)) {
+              throw const LlmConnectorHttpException();
+            }
+            if (await credential() != secret) throw const LlmConnectorAuthenticationRequired();
+            if (token.isCancelled) throw const LlmConnectorRequestCancelled();
+            client.options.headers['Authorization'] = 'Bearer $access';
             yield* DeepSeekChatRequest.granted(
               authorizedClient: client,
               model: modelId,
@@ -340,7 +362,7 @@ class LlmConnectorHttpClient {
             rethrow;
           } on DioException catch (error) {
             if (token.isCancelled) throw const LlmConnectorRequestCancelled();
-            if (error.response?.statusCode == 401) {
+            if (error.response?.statusCode == 401 || error.response?.statusCode == 403) {
               accountService.noteRejectedWebsiteSession(saved);
               throw const LlmConnectorAuthenticationRequired();
             }
