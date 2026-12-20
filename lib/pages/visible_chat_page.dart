@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:flutter/foundation.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../services/account_browser.dart';
 import '../services/visible_chat.dart';
 
 VisibleChat browserChat(GlobalKey<NavigatorState> key) {
@@ -99,6 +103,53 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
   @override
   Widget build(BuildContext context) {
     final zh = Localizations.localeOf(context).languageCode == 'zh';
+    if (widget.evaluate == null && !hasAccountWebView(defaultTargetPlatform)) {
+      final turn = widget.turn;
+      final reply = pasted.trim();
+      return Scaffold(
+        appBar: AppBar(title: Text(turn.title)),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                zh ? '手动复制所需的对话内容，到网站发送，再粘贴回答。' : 'Copy the context you want to share, send it on the website, then paste the answer.',
+              ),
+              const SizedBox(height: 12),
+              SelectableText(turn.prompt),
+              OutlinedButton(
+                onPressed: () async {
+                  try {
+                    if (await launchUrl(
+                      Uri.parse(turn.origin),
+                      mode: LaunchMode.externalApplication,
+                    ))
+                      return;
+                  } catch (_) {}
+                  if (mounted) setState(() => failed = true);
+                },
+                child: Text(zh ? '打开网站' : 'Open website'),
+              ),
+              if (failed) SelectableText(turn.origin),
+              TextField(
+                minLines: 2,
+                maxLines: 5,
+                onChanged: (v) => setState(() => pasted = v),
+                decoration: InputDecoration(
+                  labelText: zh ? '粘贴回答' : 'Paste answer',
+                ),
+              ),
+              FilledButton(
+                onPressed: reply.isEmpty || reply == turn.prompt.trim()
+                    ? null
+                    : () => Navigator.pop(context, reply),
+                child: Text(zh ? '取回回答' : 'Import answer'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text(widget.turn.title)),
       body: SafeArea(

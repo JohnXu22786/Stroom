@@ -4,6 +4,43 @@ import 'package:stroom/pages/visible_chat_page.dart';
 import 'package:stroom/services/visible_chat.dart';
 
 void main() {
+  for (final dark in [false, true]) {
+    testWidgets('Linux manual handoff dark=$dark', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 740));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final key = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: key,
+          theme: dark ? ThemeData.dark() : ThemeData.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              viewInsets: const EdgeInsets.only(bottom: 310),
+              textScaler: const TextScaler.linear(1.5),
+            ),
+            child: child!,
+          ),
+          home: const Scaffold(),
+        ),
+      );
+      final reply = key.currentState!.push(
+        MaterialPageRoute<String>(
+          builder: (_) => VisibleChatPage(turn: VisibleTurn('question', 'id')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectableText), findsOneWidget);
+      expect(find.text('Open website'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'answer');
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -400));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Import answer'));
+      await tester.pumpAndSettle();
+      expect(find.byType(VisibleChatPage), findsNothing);
+      expect(await reply, 'answer');
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+  }
   for (final site in visibleSites.keys)
     for (final dark in [true, false]) {
       testWidgets('$site foreground import dark=$dark', (tester) async {
