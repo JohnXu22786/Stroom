@@ -99,11 +99,18 @@ class PersonalCodeAssist extends PersonalOAuthExchange
     });
     final assigned = profile['cloudaicompanionProject'];
     final project = assigned == null || assigned == '' ? requested : assigned;
-    // currentTier also covers non-personal accounts. Only use it when
-    // explicitly mapped by the configured personal tier list.
+    // Google One credits identify the product even if the balance is zero.
+    // A configured tier allowlist still applies below.
+    final current = profile['currentTier'];
+    final credits = current is Map ? current['availableCredits'] : null;
+    final googleOne =
+        credits is List &&
+        credits.whereType<Map>().any(
+          (entry) => entry['creditType'] == 'GOOGLE_ONE_AI',
+        );
     final paid =
         profile['paidTier'] ??
-        (personalTierIds.isNotEmpty ? profile['currentTier'] : null);
+        (personalTierIds.isNotEmpty || googleOne ? current : null);
     if (paid is! Map ||
         paid['id'] is! String ||
         (paid['id'] as String).trim().isEmpty ||
