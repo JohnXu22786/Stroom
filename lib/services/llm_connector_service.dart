@@ -1597,13 +1597,14 @@ class LlmAccountConnectorService {
           ? jsonDecode(data['credential'])['client_id'] as String
           : null);
       if (adapter == null) throw const LlmAccountConnectorException();
-      final credential = adapter is RenewablePersonalGrant
-          ? await pending(_personalRenewals.putIfAbsent(ref, () =>
-              _renewGrant(ref, source, adapter).whenComplete(() { _personalRenewals.remove(ref); })))
-          : data['credential'] as String;
       final sequence = ++_inspectionSequence;
       final PersonalAccess access;
+      final String credential;
       try {
+        credential = adapter is RenewablePersonalGrant
+            ? await pending(_personalRenewals.putIfAbsent(ref, () =>
+                _renewGrant(ref, source, adapter).whenComplete(() { _personalRenewals.remove(ref); })))
+            : data['credential'] as String;
         access = await pending(adapter.inspect(credential)).timeout(_personalStepTimeout);
       } on LlmConnectorAuthenticationRequired {
         final current = await pending(getAccount(account.id));
