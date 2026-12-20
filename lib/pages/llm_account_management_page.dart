@@ -11362,6 +11362,14 @@ class _ConnectorChoiceCard extends StatelessWidget {
         (visibleAuthTypes.length == 1 || provider.id == 'codex') &&
         provider.id != 'codex-app-server' &&
         (provider.id != 'codex' || allowUnavailableAuth);
+    final zhBrowser = Localizations.localeOf(context).languageCode == 'zh';
+    final modeLabel = !visibleSites.containsKey(provider.id)
+        ? authLabel
+        : !hasAccountWebView(defaultTargetPlatform)
+        ? (zhBrowser ? '浏览器手动转交' : 'Manual browser handoff')
+        : VisibleTurn.manualSites.containsKey(provider.id)
+        ? (zhBrowser ? '手动发送并取回' : 'Send and import manually')
+        : (zhBrowser ? '前台确认发送' : 'Confirm each turn');
     final multiple = visibleAuthTypes.length > 1 && onAuthSelected != null;
     final tile = ListTile(
       key: ValueKey('llm_connector_choice_${provider.id}'),
@@ -11388,7 +11396,7 @@ class _ConnectorChoiceCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (showAuth) Text(authLabel),
+                if (showAuth) Text(modeLabel),
                 if (unavailableReason != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
