@@ -135,6 +135,7 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
     'venice-web',
     'promptql',
     'kimi-web',
+    'deepseek-web',
     'uc',
           'cloudflare-ai',
           'kilocode',
@@ -779,7 +780,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                     LlmConnectorRegistry.isTextOnlyWebsiteSession(candidate.account.connectorType) ||
                     (candidate.account.authType == 'cookie' &&
                         const {conolBase, huggingChatBase, yuanbaoBase, notrackBase, innerAiBase, notionBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(candidate.account.endpointConfig['baseUrl'])),
-                deepSeek: candidate.account.connectorType == 'deepseek',
+                deepSeek: const {'deepseek', 'deepseek-web'}.contains(candidate.account.connectorType),
                 returnedResponsesOutputItems: returnedResponsesOutputItems,
               );
               final returnedReasoning = StringBuffer();

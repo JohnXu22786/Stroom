@@ -1,0 +1,161 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+
+import '../models/llm_account.dart';
+import 'llm_connector_service.dart';
+import 'personal_oauth_exchange.dart';
+import 'personal_sse.dart';
+
+class PersonalCodeAssist extends PersonalOAuthExchange {
+  PersonalCodeAssist(
+    super.clientId,
+    super.http, {
+    required this.personalTierIds,
+  });
+  final Set<String> personalTierIds;
+  @override
+  String get provider => 'gemini';
+  static const _host = 'cloudcode-pa.googleapis.com';
+
+  Future<({PersonalAccess access, String project, String token})> _load(
+    String credential,
+  ) async {
+    final grant = jsonDecode(credential);
+    if (grant is! Map ||
+        grant['client_id'] != clientId ||
+        grant['provider'] != provider) {
+      throw const LlmAccountConnectorException();
+    }
+    final expires = DateTime.parse(grant['expires_at']);
+    final String token = grant['access_token'];
+    if (!expires.isAfter(DateTime.now())) {
+      throw const LlmAccountConnectorException();
+    }
+    final options = Options(
+      headers: {'Authorization': 'Bearer $token'},
+      followRedirects: false,
+    );
+    final identity = await http.getUri<Map>(
+      Uri.https('openidconnect.googleapis.com', '/v1/userinfo'),
+      options: options,
+    );
+    final subject = identity.data?['sub'];
+    if (identity.statusCode != 200 || subject is! String || subject.isEmpty) {
+      throw const LlmAccountConnectorException();
+    }
+    Future<Map> post(String operation, Map data) async {
+      final res = await http.postUri<Map>(
+        Uri.https(_host, '/v1internal:$operation'),
+        data: data,
+        options: options,
+      );
+      if (res.statusCode != 200 ||
+          res.data == null ||
+          res.data!['error'] != null) {
+        throw const LlmAccountConnectorException();
+      }
+      return res.data!;
+    }
+
+    final profile = await post('loadCodeAssist', {
+      'metadata': {'ideType': 'IDE_UNSPECIFIED', 'pluginType': 'GEMINI'},
+    });
+    final project = profile['cloudaicompanionProject'];
+    final paid = profile['paidTier'];
+    if (project is! String ||
+        project.trim().isEmpty ||
+        paid is! Map ||
+        !personalTierIds.contains(paid['id']) ||
+        const {
+          'free-tier',
+          'legacy-tier',
+          'standard-tier',
+        }.contains(paid['id']) ||
+        paid['userDefinedCloudaicompanionProject'] == true) {
+      throw const LlmAccountConnectorException();
+    }
+    final quota = await post('retrieveUserQuota', {'project': project});
+    final buckets = quota['buckets'];
+    if (buckets is! List) throw const LlmAccountConnectorException();
+    final ids = buckets
+        .whereType<Map>()
+        .map((b) => b['modelId'])
+        .whereType<String>()
+        .where((id) => RegExp(r'^gemini-[a-zA-Z0-9._-]+$').hasMatch(id))
+        .toSet();
+    final access = PersonalAccess(
+      subject: subject,
+      personalInference: true,
+      expiresAt: expires,
+      models: [
+        for (final id in ids)
+          LlmUpstreamModel(
+            id: id,
+            upstreamModelId: id,
+            displayName: id,
+            capabilities: const {'chat': true, 'streaming': true},
+          ),
+      ],
+    );
+    access.validate();
+    return (access: access, project: project, token: token);
+  }
+
+  @override
+  Future<PersonalAccess> inspect(String credential) async =>
+      (await _load(credential)).access;
+
+  @override
+  Future<Object> submit(
+    String credential,
+    String model,
+    Object? body, {
+    required bool stream,
+    required CancelToken? cancelToken,
+  }) async {
+    if (!stream || body is! Map<String, dynamic>) {
+      throw const LlmAccountConnectorException();
+    }
+    final session = await _load(credential);
+    if (!session.access.models.any((m) => m.upstreamModelId == model)) {
+      throw const LlmAccountConnectorException();
+    }
+    final bytes = personalSse(
+      endpoint: Uri.https(_host, '/v1internal:streamGenerateContent', {
+        'alt': 'sse',
+      }),
+      openClient: () => openTurn({'Authorization': 'Bearer ${session.token}'}),
+      body: {
+        'project': session.project,
+        'model': model,
+        'request': {...body}..remove('model'),
+      },
+      cancelToken: cancelToken,
+    );
+    return _unwrap(bytes);
+  }
+
+  Stream<List<int>> _unwrap(Stream<List<int>> bytes) async* {
+    await for (final line
+        in bytes.transform(utf8.decoder).transform(const LineSplitter())) {
+      if (!line.startsWith('data:')) {
+        yield utf8.encode('$line\n');
+        continue;
+      }
+      final raw = line.substring(5).trim();
+      if (raw == '[DONE]') {
+        yield utf8.encode('$line\n');
+        continue;
+      }
+      final frame = jsonDecode(raw);
+      if (frame is! Map ||
+          (frame['error'] == null && frame['response'] is! Map)) {
+        throw const LlmAccountConnectorException();
+      }
+      yield utf8.encode(
+        'data: ${jsonEncode(frame['error'] == null ? frame['response'] : frame)}\n',
+      );
+    }
+  }
+}

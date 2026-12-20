@@ -629,7 +629,7 @@ void main() {
     });
   }
 
-    for (final site in ['Syntx', 'TwinMind', 'Microsoft Copilot Web', 'ChatPlayground', 'PromptQL', 'Adapta', 'UC', 'Venice Web', 'Kimi Web']) {
+    for (final site in ['Syntx', 'TwinMind', 'Microsoft Copilot Web', 'ChatPlayground', 'PromptQL', 'Adapta', 'UC', 'Venice Web', 'Kimi Web', 'DeepSeek Web']) {
     testWidgets('$site stores a session token dark=$dark', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 740));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -652,7 +652,7 @@ void main() {
       await tester.enterText(find.byType(TextField).first, site.toLowerCase());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      final id = site == 'Kimi Web' ? 'kimi-web' : site == 'Venice Web' ? 'venice-web' : site == 'Adapta' ? 'adapta-web' : site == 'Microsoft Copilot Web' ? 'copilot-web' : site.toLowerCase();
+      final id = site == 'DeepSeek Web' ? 'deepseek-web' : site == 'Kimi Web' ? 'kimi-web' : site == 'Venice Web' ? 'venice-web' : site == 'Adapta' ? 'adapta-web' : site == 'Microsoft Copilot Web' ? 'copilot-web' : site.toLowerCase();
       await tester.tap(find.byKey(ValueKey('llm_connector_choice_$id')));
       await tester.pumpAndSettle();
       final secret = id=='promptql'?'mock.eyJpc3MiOiJlbnJpY2gtdG9rZW4iLCJleHAiOjQxMDI0NDQ4MDAsImh0dHBzOi8vcHJvbXB0cWwuaGFzdXJhLmlvIjp7IngtaGFzdXJhLXByb2plY3QtaWQiOiJwcm9qZWN0In19.mock':id=='venice-web'?'mock.eyJzdWIiOiJ1c2VyX21vY2siLCJleHAiOjQxMDI0NDQ4MDB9.mock':id=='uc'?'mock.eyJ1aWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJleHAiOjQxMDI0NDQ4MDB9.mock':'mock';
@@ -676,6 +676,7 @@ void main() {
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
       final saved = (await service.listAccounts()).single;
+      if (id == 'deepseek-web') expect(saved.models.map((m) => m.upstreamModelId), ['standard','expert']);
       if (id == 'kimi-web') expect(saved.models.single.upstreamModelId, 'k3');
       expect(saved.connectorType, id);
       expect(saved.authType, 'session_token');
