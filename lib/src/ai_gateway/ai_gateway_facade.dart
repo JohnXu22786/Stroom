@@ -672,6 +672,7 @@ class _LlmGatewayOAuthAuthorization
   Future<AiGatewayAccount> authorize(
     AiGatewayAccount account, {
     CancelToken? personalCancelToken,
+    Future<String?> Function()? requestPersonalProject,
     Map<String, String> configuration = const {},
     Future<bool> Function(
       Uri authorizationUri,
@@ -729,6 +730,7 @@ class _LlmGatewayOAuthAuthorization
         final saved = await _accounts.connectPersonal(
           personalClientId: configuration['personalClientId'],
           personalClientSecret: configuration['personalClientSecret'],
+          requestPersonalProject: requestPersonalProject,
           fallbackProject: account.connectorType == 'gemini' ? configuration['googleCloudProjectId'] : null,
           cancelToken: personalCancelToken,
           provider: account.connectorType,

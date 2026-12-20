@@ -808,6 +808,10 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
           if (clientSecret?.isNotEmpty == true) 'personalClientSecret': clientSecret!,
         },
         personalCancelToken: result.personalCancelToken,
+        requestPersonalProject: provider == 'gemini' && result.account.authType == 'personal'
+            ? () async => mounted && result.personalCancelToken?.isCancelled != true
+                ? _askGeminiProject(context) : null
+            : null,
         openInAppAuthorization: browser == AccountBrowser.embedded
             ? (authorizationUri, callbackUri, cancelSignal) async {
                 if (!mounted) return false;
@@ -2279,6 +2283,35 @@ class _OverviewHeader extends StatelessWidget {
       ],
     ),
   );
+}
+
+Future<String?> _askGeminiProject(BuildContext context) {
+  var input = '';
+  return showDialog<String>(context: context, builder: (context) =>
+    StatefulBuilder(builder: (context, update) {
+      final labels = MaterialLocalizations.of(context);
+      final valid = RegExp(r'^[a-z][a-z0-9-]{4,28}[a-z0-9]$').hasMatch(input);
+      return AlertDialog(
+        scrollable: true,
+        title: const Text('Gemini OAuth'),
+        content: TextField(
+          key: const ValueKey('gemini_personal_project'),
+          autofocus: true,
+          autocorrect: false,
+          decoration: InputDecoration(
+            labelText: AppLocalizations.of(context)?.llmAccountUiGoogleCloud ?? 'Google Cloud project ID',
+            hintText: 'my-project-123',
+          ),
+          onChanged: (value) => update(() => input = value.trim()),
+          onSubmitted: (_) { if (valid) Navigator.pop(context, input); },
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(labels.cancelButtonLabel)),
+          TextButton(onPressed: valid ? () => Navigator.pop(context, input) : null,
+              child: Text(labels.okButtonLabel)),
+        ],
+      );
+    }));
 }
 
 Future<AccountBrowser?> _loginBrowser(
@@ -5310,32 +5343,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     if (_saving) return;
     String? project;
     if (askProject) {
-      var input = '';
-      project = await showDialog<String>(context: context, builder: (context) =>
-        StatefulBuilder(builder: (context, update) {
-          final labels = MaterialLocalizations.of(context);
-          final valid = RegExp(r'^[a-z][a-z0-9-]{4,28}[a-z0-9]$').hasMatch(input);
-          return AlertDialog(
-            scrollable: true,
-            title: const Text('Gemini OAuth'),
-            content: TextField(
-              key: const ValueKey('gemini_personal_project'),
-              autofocus: true,
-              autocorrect: false,
-              decoration: InputDecoration(
-                labelText: AppLocalizations.of(context)?.llmAccountUiGoogleCloud ?? 'Google Cloud project ID',
-                hintText: 'my-project-123',
-              ),
-              onChanged: (value) => update(() => input = value.trim()),
-              onSubmitted: (_) { if (valid) Navigator.pop(context, input); },
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(context), child: Text(labels.cancelButtonLabel)),
-              TextButton(onPressed: valid ? () => Navigator.pop(context, input) : null,
-                  child: Text(labels.okButtonLabel)),
-            ],
-          );
-        }));
+      project = await _askGeminiProject(context);
       if (!mounted || project == null || _saving) return;
     }
     final name = widget.personalProviders[provider]!;

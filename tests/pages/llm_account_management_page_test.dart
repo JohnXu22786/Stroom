@@ -12360,6 +12360,7 @@ class _RecordingOAuthAuthorization implements AiGatewayOAuthAuthorization {
   Future<AiGatewayAccount> authorize(
     AiGatewayAccount account, {
     CancelToken? personalCancelToken,
+    Future<String?> Function()? requestPersonalProject,
     Map<String, String> configuration = const {},
     Future<bool> Function(
       Uri authorizationUri,
@@ -12642,6 +12643,7 @@ class _PickerAuthorization extends _RecordingOAuthAuthorization
   Future<AiGatewayAccount> authorize(
     AiGatewayAccount account, {
     CancelToken? personalCancelToken,
+    Future<String?> Function()? requestPersonalProject,
     Map<String, String> configuration = const {},
     Future<bool> Function(
       Uri authorizationUri,

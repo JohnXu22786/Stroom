@@ -100,9 +100,7 @@ class PersonalCodeAssist extends PersonalOAuthExchange
     final paid =
         profile['paidTier'] ??
         (personalTierIds.isNotEmpty ? profile['currentTier'] : null);
-    if (project is! String ||
-        project.trim().isEmpty ||
-        paid is! Map ||
+    if (paid is! Map ||
         paid['id'] is! String ||
         (paid['id'] as String).trim().isEmpty ||
         (personalTierIds.isNotEmpty && !personalTierIds.contains(paid['id'])) ||
@@ -112,6 +110,10 @@ class PersonalCodeAssist extends PersonalOAuthExchange
           'standard-tier',
         }.contains(paid['id']) ||
         paid['userDefinedCloudaicompanionProject'] == true) {
+      throw const LlmAccountConnectorException();
+    }
+    if (project == null) throw const PersonalProjectRequired();
+    if (project is! String || project.trim().isEmpty) {
       throw const LlmAccountConnectorException();
     }
     final quota = await post('retrieveUserQuota', {'project': project});

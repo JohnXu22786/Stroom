@@ -554,6 +554,7 @@ abstract interface class AiGatewayOAuthAuthorization {
   Future<AiGatewayAccount> authorize(
     AiGatewayAccount account, {
     CancelToken? personalCancelToken,
+    Future<String?> Function()? requestPersonalProject,
     Map<String, String> configuration = const {},
     Future<bool> Function(
       Uri authorizationUri,
