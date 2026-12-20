@@ -1,8 +1,5 @@
 import 'dart:async';
-import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
-import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
 import 'package:flutter/material.dart';
@@ -13,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../services/account_browser.dart';
+import '../services/foreground_profile.dart';
 import '../services/visible_chat.dart';
 
 VisibleChat browserChat(GlobalKey<NavigatorState> key) {
@@ -50,9 +48,6 @@ class VisibleChatPage extends StatefulWidget {
   State<VisibleChatPage> createState() => _VisibleChatPageState();
 }
 
-String foregroundProfileKey(String site, String accountId) =>
-    sha256.convert(utf8.encode(jsonEncode([site, accountId]))).toString();
-
 class _VisibleChatPageState extends State<VisibleChatPage> {
   InAppWebViewController? controller;
   bool filled = false, busy = false, failed = false;
@@ -81,8 +76,7 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
     try {
       final root = await getApplicationSupportDirectory();
       if (!mounted || external || profileFailed) return;
-      final folder = path.join(root.path, 'foreground-profiles',
-          foregroundProfileKey(widget.turn.site, widget.accountId));
+      final folder = foregroundProfilePath(root.path, widget.turn.site, widget.accountId);
       final created = await WebViewEnvironment.create(
         settings: WebViewEnvironmentSettings(userDataFolder: folder),
       );

@@ -1,3 +1,4 @@
+import 'package:stroom/services/foreground_profile.dart';
 import 'package:stroom/services/visible_chat.dart' show visibleSites;
 import 'dart:convert';
 import 'dart:io';
@@ -7374,6 +7375,10 @@ class LlmAccountConnectorService {
         if (await credentialStore.read(credentialReference) != null) {
           throw const LlmAccountConnectorException();
         }
+      }
+      final site = removed['connectorType'];
+      if (site is String && visibleSites.containsKey(site)) {
+        await removeForegroundProfile(site, accountId);
       }
     } catch (_) {
       if (preferenceWriteAttempted) {

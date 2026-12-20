@@ -1,9 +1,33 @@
+import 'dart:io';
+import 'package:stroom/services/foreground_profile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/pages/visible_chat_page.dart';
 import 'package:stroom/services/visible_chat.dart';
 
 void main() {
+  test('profile cleanup preserves sibling accounts, sites and links', () async {
+    final root = await Directory.systemTemp.createTemp('stroom-profile-test-');
+    addTearDown(() => root.delete(recursive: true));
+    final target = Directory(foregroundProfilePath(root.path, 'maxai', '../one'));
+    final other = Directory(foregroundProfilePath(root.path, 'maxai', 'two'));
+    final site = Directory(foregroundProfilePath(root.path, 'tinycms-web', '../one'));
+    for (final folder in [target, other, site]) {
+      await folder.create(recursive: true);
+      await File.fromUri(folder.uri.resolve('marker')).writeAsString('mock');
+    }
+    await deleteProfileDirectory(root.path, 'maxai', '../one');
+    await deleteProfileDirectory(root.path, 'maxai', '../one');
+    expect(await target.exists(), isFalse);
+    if (!Platform.isWindows) {
+      await Link(target.path).create(other.path);
+      await deleteProfileDirectory(root.path, 'maxai', '../one');
+      expect(await Link(target.path).exists(), isTrue);
+    }
+    for (final folder in [other, site]) {
+      expect(await File.fromUri(folder.uri.resolve('marker')).readAsString(), 'mock');
+    }
+  });
   test('Windows profile keys separate accounts and sites', () {
     final key = foregroundProfileKey('maxai', '../account');
     expect(key, matches(RegExp(r'^[0-9a-f]{64}$')));
