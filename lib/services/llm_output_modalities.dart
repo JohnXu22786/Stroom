@@ -1,4 +1,10 @@
-Set<String> requestedOutputModalities(Map<String, dynamic>? extraParams) {
+void requireTextOutput(Map body) {
+  if (requestedOutputModalities(body).any((mode) => mode != 'text')) {
+    throw const FormatException('Expected text output');
+  }
+}
+
+Set<String> requestedOutputModalities(Map? extraParams) {
   final modalities = <String>{};
   void addFrom(Map? options) {
     if (options == null) return;
