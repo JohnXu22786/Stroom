@@ -263,7 +263,7 @@ class LlmConnectorHttpClient {
       throw const LlmConnectorAuthenticationRequired();
     }
     final site = storedAccount.connectorType;
-    if (const {'chatgpt-web','zai-web'}.contains(site)) {
+    if (visibleSites.containsKey(site)) {
       final open = visibleChat;
       if (open == null || !stream || modelId != site || body is! Map ||
           body['model'] != modelId || storedAccount.authType != 'none' ||

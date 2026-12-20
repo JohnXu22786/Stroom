@@ -4,7 +4,7 @@ import 'package:stroom/pages/visible_chat_page.dart';
 import 'package:stroom/services/visible_chat.dart';
 
 void main() {
-  for (final site in ['chatgpt-web', 'zai-web'])
+  for (final site in ['chatgpt-web', 'zai-web', 'doubao-web'])
     for (final dark in [true, false]) {
       testWidgets('$site foreground import dark=$dark', (tester) async {
         await tester.binding.setSurfaceSize(const Size(360, 740));
@@ -37,7 +37,9 @@ void main() {
                 expect(
                   source,
                   contains(
-                    site == 'zai-web'
+                    site == 'doubao-web'
+                        ? 'https://www.doubao.com'
+                        : site == 'zai-web'
                         ? 'https://chat.z.ai'
                         : 'https://chatgpt.com',
                   ),

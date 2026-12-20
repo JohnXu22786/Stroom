@@ -2,6 +2,12 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
+const visibleSites = {
+  'chatgpt-web': 'ChatGPT Web',
+  'zai-web': 'Z.ai Web',
+  'doubao-web': 'Doubao Web',
+};
+
 typedef VisibleChat = Future<String?> Function(
   String site,
   String prompt,
@@ -13,9 +19,26 @@ class VisibleTurn {
   VisibleTurn(this.prompt, this.id, {this.site = 'chatgpt-web'});
   final String site;
   bool get zai => site == 'zai-web';
-  String get origin => zai ? 'https://chat.z.ai' : 'https://chatgpt.com';
-  String get title => zai ? 'Z.ai Web' : 'ChatGPT Web';
-  String get readAnswer => zai ? _zaiAnswer : snapshot;
+  bool get doubao => site == 'doubao-web';
+  String get origin => doubao
+      ? 'https://www.doubao.com/chat/'
+      : zai
+      ? 'https://chat.z.ai'
+      : 'https://chatgpt.com';
+  String get title => visibleSites[site]!;
+  static const _doubaoAnswer = r'''(() => {
+    if(location.origin !== 'https://www.doubao.com' || !window.stroomTurn ||
+       document.querySelector('[data-testid="chat_input_local_break_button"], [data-testid="message_loading"]')) return null;
+    const nodes=[...document.querySelectorAll('[data-message-id]')].filter(n=>!n.parentElement.closest('[data-message-id]'));
+    if(nodes.length!==2 || !nodes[1].querySelector('[data-testid="message_action_regenerate"]')) return null;
+    const text = n => (n.querySelector('[data-testid="message_text_content"]') || n).innerText;
+    return [window.stroomTurn,text(nodes[0]),text(nodes[1])];
+  })()''';
+  String get readAnswer => doubao
+      ? _doubaoAnswer
+      : zai
+      ? _zaiAnswer
+      : snapshot;
   static const _zaiAnswer = r'''(() => {
     if(location.origin !== 'https://chat.z.ai' || !window.stroomTurn) return null;
     const root = document.querySelector('#messages-container');
@@ -31,20 +54,29 @@ class VisibleTurn {
   final String prompt;
   final String id;
 
-  String get fill => zai
+  String get _path => doubao ? '/chat/' : '/';
+  String get _messages => doubao
+      ? '[data-message-id]'
+      : '.user-message, #response-content-container';
+  String get _input =>
+      doubao ? '[data-testid="chat_input_input"]' : '#chat-input';
+  String get _send => doubao
+      ? '[data-testid="chat_input_send_button"]'
+      : '#send-message-button';
+  String get fill => zai || doubao
       ? '''(() => {
-    if (location.origin !== 'https://chat.z.ai' || location.pathname !== '/' ||
-        document.querySelector('.user-message, #response-content-container')) return false;
-    const box = document.querySelector('#chat-input');
+    if (location.origin !== '${Uri.parse(origin).origin}' || location.pathname !== '$_path' ||
+        document.querySelector('$_messages')) return false;
+    const box = document.querySelector('$_input');
     if (!(box instanceof HTMLTextAreaElement) || box.value.trim()) return false;
     const text = ${jsonEncode(prompt)};
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, text);
     box.dispatchEvent(new Event('input', {bubbles:true}));
     window.stroomTurn = ${jsonEncode(id)};
     setTimeout(() => {
-      const button = document.querySelector('#send-message-button');
-      if (box.isConnected && box.value === text && location.pathname === '/' &&
-          !document.querySelector('.user-message, #response-content-container') &&
+      const button = document.querySelector('$_send');
+      if (box.isConnected && box.value === text && location.pathname === '$_path' &&
+          !document.querySelector('$_messages') &&
           button && !button.disabled) button.click();
     },350);
     return true;

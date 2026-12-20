@@ -641,9 +641,9 @@ void main() {
     });
   }
 
-    for (final id in ['chatgpt-web','zai-web'])
+    for (final id in ['chatgpt-web','zai-web','doubao-web'])
     testWidgets('$id foreground picker dark=$dark', (tester) async {
-      final site=id=='zai-web'?'Z.ai Web':'ChatGPT Web';
+      final site=id=='doubao-web'?'Doubao Web':id=='zai-web'?'Z.ai Web':'ChatGPT Web';
       await tester.binding.setSurfaceSize(const Size(360, 740));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final store = _MemoryCredentialStore();
