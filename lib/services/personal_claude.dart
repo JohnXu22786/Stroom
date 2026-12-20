@@ -40,9 +40,9 @@ class PersonalClaude extends PersonalOAuthExchange with PersonalSseAdapter {
   @override
   Future<PersonalAccess> inspect(String credential) async {
     final grant = _grant(credential);
-    Future<Map> read(String path) async {
+    Future<Map> read(String path, {String? after}) async {
       final response = await inspectResponse(http.getUri<Map>(
-        Uri.https(_host, path),
+        Uri.https(_host, path, after == null ? null : {'after_id': after}),
         options: Options(headers: grant.headers, followRedirects: false),
       ));
       if (response.statusCode != 200 ||
@@ -75,22 +75,36 @@ class PersonalClaude extends PersonalOAuthExchange with PersonalSseAdapter {
             : !personalPlans.contains('$type/$tier'))) {
       throw const LlmAccountConnectorException();
     }
-    final rows = (await read('/v1/models'))['data'];
-    if (rows is! List) throw const LlmAccountConnectorException();
     final models = <LlmUpstreamModel>[];
-    for (final row in rows.whereType<Map>()) {
-      final model = row['id'];
-      if (model is! String || !model.startsWith('claude-')) continue;
-      models.add(
-        LlmUpstreamModel(
-          id: model,
-          upstreamModelId: model,
-          displayName: row['display_name'] is String
-              ? row['display_name']
-              : model,
-          capabilities: const {'chat': true, 'streaming': true},
-        ),
-      );
+    final seen = <String>{};
+    final cursors = <String>{};
+    String? after;
+    while (true) {
+      final page = await read('/v1/models', after: after);
+      final rows = page['data'];
+      if (rows is! List) throw const LlmAccountConnectorException();
+      for (final row in rows.whereType<Map>()) {
+        final model = row['id'];
+        if (model is! String || !model.startsWith('claude-')) continue;
+        if (!seen.add(model)) continue;
+        models.add(
+          LlmUpstreamModel(
+            id: model,
+            upstreamModelId: model,
+            displayName: row['display_name'] is String
+                ? row['display_name']
+                : model,
+            capabilities: const {'chat': true, 'streaming': true},
+          ),
+        );
+      }
+      if (page['has_more'] != true) break;
+      final cursor = page['last_id'];
+      if (cursor is! String || cursor.trim().isEmpty ||
+          !cursors.add(cursor) || cursors.length >= 100) {
+        throw const LlmAccountConnectorException();
+      }
+      after = cursor;
     }
     final access = PersonalAccess(
       subject: jsonEncode([id, orgId]),
