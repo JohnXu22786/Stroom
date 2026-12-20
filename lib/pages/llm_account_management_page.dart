@@ -24,6 +24,7 @@ import '../services/huggingchat_client.dart';
 import '../services/kimi_web_chat.dart';
 import '../services/yuanbao_chat.dart';
 import '../services/notrack_chat.dart';
+import '../services/poe_web_http.dart';
 import '../services/notion_web_http.dart';
 import '../services/dola_web_chat.dart';
 import '../services/grok_web_chat.dart';
@@ -6337,6 +6338,18 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 });
                 return;
               }
+              if (value == 'poe-web|cookie') {
+                _handleConnectorSelection('custom-openai-endpoint|cookie');
+                setState(() {
+                  _credential.clear();
+                  _models.text = poeWebModel;
+                  _endpoint.text = poeWebBase;
+                  _apiProtocol = 'openai.chat_completions';
+                  _suggestName('Poe Web');
+                  _step = _AccountStep.configure;
+                });
+                return;
+              }
               if (value == 'v0-web|cookie' || value == 'perplexity-web|cookie' || value == 't3-web|cookie' || value == 'yuanbao-web|cookie' || value == 'notrack-web|cookie') {
                 final perplexity = value == 'perplexity-web|cookie';
                 final v0 = value == 'v0-web|cookie';
@@ -8959,7 +8972,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }.contains(widget.account?.connectorType)) {
         modelConfig.remove('apiProtocolOverride');
       }
-      if (const {'uc', 'venice-web', 'kimi-web', 'deepseek-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, notrackBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
+      if (const {'uc', 'venice-web', 'kimi-web', 'deepseek-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, notrackBase, poeWebBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
         capabilities['chat'] ??= true;
         capabilities['streaming'] ??= true;
       }
@@ -10703,6 +10716,15 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         title: const ConstrainedText('Perplexity', maxLines: 1),
         subtitle: Text('Cookie · ${l10n?.assistantWebSearch ?? '联网搜索'} · Auto / Sonar'),
         onTap: () => select('perplexity-web|cookie'),
+      ));
+    }
+    if (matchesCookie('poe web poe-web cookie assistant', const [poeWebModel])) {
+      add('Poe Web', 'poe-web', ListTile(
+        key: const ValueKey('llm_poe_cookie'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('Poe Web', maxLines: 1),
+        subtitle: const Text('Cookie · p-b · Assistant'),
+        onTap: () => select('poe-web|cookie'),
       ));
     }
     if (matchesCookie('notrack notrack-web cookie', const [notrackModel])) {
