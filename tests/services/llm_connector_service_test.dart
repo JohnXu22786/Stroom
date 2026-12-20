@@ -755,7 +755,9 @@ void main() {
   test('$site visible turn routes only the matching answer', () async {
     platform.debugDefaultTargetPlatformOverride = platform.TargetPlatform.android;
     addTearDown(() {platform.debugDefaultTargetPlatformOverride=null; visibleChat=null;});
+    var turns = 0;
     visibleChat=(provider,prompt,token) async {
+      turns++;
       expect(provider,site);
       expect(prompt,contains('hello'));
       final turn=VisibleTurn(prompt,'new',site:site);
@@ -766,7 +768,8 @@ void main() {
     };
     final dio=Dio();
     final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);
-    final saved=await accounts.saveAccount(LlmAccount(id:'browser',displayName:'Web',connectorType:site,authType:'none',status:LlmAccountStatus.ready,models:[_upstreamModel(site)]));
+    final saved=await accounts.saveAccount(LlmAccount(id:'browser',displayName:'Web',connectorType:site,authType:'none',status:LlmAccountStatus.ready,models:[LlmUpstreamModel(id:'model-$site', upstreamModelId:site,displayName:site,
+        capabilities:const {'chat':true, 'streaming':true})]));
     final client = LlmConnectorHttpClient(accountService: accounts, dio: dio);
     final group = LlmModelGroup(id: 'custom', displayName: 'Custom', members: [
       LlmModelGroupMember(accountId: saved.id, localModelId: saved.models.single.id, upstreamModelId: site),
@@ -779,6 +782,19 @@ void main() {
       localModelId: saved.models.single.id, endpointType: 'openai.chat_completions');
     final events = route.chatStream(const [{'role':'user','content':'hello'}]);
     expect(await events.map((event) => event.text).join(), 'reply');
+    final config = buildLlmModelGroupProviderConfigs(accounts: [saved], groups: [group]).single;
+    final entries = ProviderEntriesState(entries: [
+      ProviderEntry(id: 'custom', type: 'llm', name: 'Custom', configs: [config]),
+    ]);
+    final adapter = ChatAdapter(routingRuntime: Future.value(runtime))..configure(entries);
+    addTearDown(adapter.dispose);
+    final service = adapter.getOrCreateService('$site-task', entriesState: entries,
+        modelReference: {'configId': config.id, 'modelId': config.models.single.id});
+    // ignore: invalid_use_of_visible_for_testing_member
+    final task = service!.provider!.chatStream(const [{'role':'user','content':'hello'}]);
+    expect(await task.map((event) => event.text).join(), 'reply');
+    expect(turns, 2);
+    expect(adapter.availableModels(entries), hasLength(1));
   });
 
   for (final expired in [false,true])
