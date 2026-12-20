@@ -562,6 +562,18 @@ class LlmOAuthAuthorizationAttempt {
     required Uri endpoint,
     required String clientId,
     required String scope,
+  }) => LlmOAuthAuthorizationAttempt.nativePkce(
+    redirectUri: redirectUri,
+    endpoint: endpoint,
+    clientId: clientId,
+    scope: scope,
+  );
+
+  factory LlmOAuthAuthorizationAttempt.nativePkce({
+    required Uri redirectUri,
+    required Uri endpoint,
+    required String clientId,
+    required String scope,
   }) {
     _validateLoopbackRedirect(redirectUri, '/auth/callback');
     if (endpoint.scheme != 'https' || endpoint.host.isEmpty ||
