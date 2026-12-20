@@ -57,6 +57,8 @@ void main() {
     'unmapped',
   ]) {
     test('Gemini currentTier mapping $id', () async {
+      String? creditType;
+      var managed = false;
       final dio = Dio();
       var quota = false;
       dio.interceptors.add(
@@ -65,7 +67,14 @@ void main() {
             final data = switch (r.uri.path) {
               '/v1/userinfo' => {'sub': 'id'},
               '/v1internal:loadCodeAssist' => {
-                'currentTier': {'id': id},
+                'currentTier': {
+                  'id': id,
+                  if (managed) 'userDefinedCloudaicompanionProject': true,
+                  if (creditType != null)
+                    'availableCredits': [
+                      {'creditType': creditType, 'creditAmount': '0'},
+                    ],
+                },
                 'cloudaicompanionProject': 'example-project',
               },
               '/v1internal:retrieveUserQuota' => {
@@ -98,6 +107,31 @@ void main() {
         throwsA(isA<LlmAccountConnectorException>()),
       );
       expect(quota, isFalse);
+      creditType = 'CREDIT_TYPE_UNSPECIFIED';
+      await expectLater(
+        inspect({}),
+        throwsA(isA<LlmAccountConnectorException>()),
+      );
+      creditType = 'GOOGLE_ONE_AI';
+      managed = true;
+      await expectLater(
+        inspect({}),
+        throwsA(isA<LlmAccountConnectorException>()),
+      );
+      managed = false;
+      if (id == 'personal' || id == 'unmapped') {
+        expect(
+          (await inspect({})).models.single.upstreamModelId,
+          'gemini-test',
+        );
+      } else {
+        await expectLater(
+          inspect({}),
+          throwsA(isA<LlmAccountConnectorException>()),
+        );
+        expect(quota, isFalse);
+      }
+      if (id == 'personal') creditType = null;
       final result = inspect({
         'personal',
         'free-tier',
