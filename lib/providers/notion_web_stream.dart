@@ -38,6 +38,7 @@ Stream<AIStreamEvent> _decode(
   String? assistantId,
 ) async* {
   String? pending;
+  final patches = _FreshPatches();
   var budget = 16 * 1024 * 1024;
   final bounded = bytes.map((chunk) {
     budget -= chunk.length;
@@ -55,7 +56,11 @@ Stream<AIStreamEvent> _decode(
           _failedSteps(frame['data'])) {
         throw StateError('Notion generation failed');
       }
-      if (frame['type'] != 'record-map' && frame['recordMap'] == null) continue;
+      if (frame['type'] != 'record-map' && frame['recordMap'] == null) {
+        if (assistantId == null) patches.add(frame);
+        continue;
+      }
+      patches.disabled = true;
       final record = frame['recordMap'] ?? frame;
       final messages = record is Map ? record['thread_message'] : null;
       if (assistantId == null &&
@@ -100,9 +105,92 @@ Stream<AIStreamEvent> _decode(
   } on FormatException {
     throw StateError('Malformed Notion response');
   }
+  pending ??= patches.answer;
   if (pending != null) {
     yield AIStreamEvent(pending);
     return;
   }
   throw StateError('Incomplete Notion response');
+}
+
+// Only one new inference can be attributed to this fresh thread. Unknown
+// operations disable fallback but a subsequent terminal record still wins.
+class _FreshPatches {
+  static final _path = RegExp(r'^/s/(\d+)/value/(-|(\d+)/content)$');
+  final _parts = <StringBuffer?>[];
+  int? _index;
+  bool _started = false;
+  bool _inference = false;
+  bool disabled = false;
+
+  void add(Map frame) {
+    if (disabled) return;
+    if (!_started && frame['type'] == 'patch-start') {
+      final data = frame['data'];
+      final steps = data is Map ? data['s'] : null;
+      if (steps is List &&
+          steps.every(
+            (s) => s is Map && s['type'] == 'agent-instruction-state',
+          )) {
+        _started = true;
+        _index = steps.length;
+        return;
+      }
+    }
+    final ops = frame['v'];
+    if (!_started || frame['type'] != 'patch' || ops is! List) {
+      disabled = true;
+      return;
+    }
+    for (final op in ops) {
+      if (op is! Map || !_apply(op)) {
+        disabled = true;
+        return;
+      }
+    }
+  }
+
+  bool _apply(Map op) {
+    final path = op['p'];
+    final value = op['v'];
+    if (_failed(op) || _failed(value)) {
+      throw StateError('Notion generation failed');
+    }
+    if (!_inference &&
+        op['o'] == 'a' &&
+        path == '/s/-' &&
+        value is Map &&
+        value['type'] == 'agent-inference') {
+      final parts = value['value'];
+      _inference = true;
+      return parts is List && parts.every(_append);
+    }
+    if (!_inference || path is! String) return false;
+    final match = _path.firstMatch(path);
+    if (match == null || match[1] != '$_index') return false;
+    if (match[2] == '-') return op['o'] == 'a' && _append(value);
+    final index = int.tryParse(match[3]!);
+    if (index == null ||
+        index >= _parts.length ||
+        op['o'] != 'x' ||
+        value is! String) {
+      return false;
+    }
+    _parts[index]?.write(value);
+    return true;
+  }
+
+  bool _append(Object? part) {
+    if (_failed(part)) throw StateError('Notion generation failed');
+    if (part is! Map || part['content'] is! String) return false;
+    if (part['type'] != 'text' && part['type'] != 'thinking') return false;
+    _parts.add(part['type'] == 'text' ? StringBuffer(part['content']) : null);
+    return true;
+  }
+
+  String? get answer {
+    if (disabled || !_inference) return null;
+    final text = _parts.whereType<StringBuffer>().join();
+    return text.trim().isEmpty ? null : text;
+  }
 }
