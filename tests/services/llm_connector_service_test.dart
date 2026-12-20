@@ -751,22 +751,24 @@ void main() {
     expect(await events.map((event) => event.text).join(), 'reply');
   });
 
-  test('ChatGPT visible turn routes only the matching answer', () async {
+  for (final site in ['chatgpt-web','zai-web'])
+  test('$site visible turn routes only the matching answer', () async {
     platform.debugDefaultTargetPlatformOverride = platform.TargetPlatform.android;
     addTearDown(() {platform.debugDefaultTargetPlatformOverride=null; visibleChat=null;});
-    visibleChat=(prompt,token) async {
+    visibleChat=(provider,prompt,token) async {
+      expect(provider,site);
       expect(prompt,contains('hello'));
-      final turn=VisibleTurn(prompt,'new');
+      final turn=VisibleTurn(prompt,'new',site:site);
       expect(turn.reply(['old',prompt,'reply']),isNull);
       expect(turn.reply(['new','another','reply']),isNull);
       return turn.reply(['new',prompt,'reply']);
     };
     final dio=Dio();
     final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);
-    final saved=await accounts.saveAccount(LlmAccount(id:'browser',displayName:'Web',connectorType:'chatgpt-web',authType:'none',status:LlmAccountStatus.ready,models:[_upstreamModel('chatgpt-web')]));
+    final saved=await accounts.saveAccount(LlmAccount(id:'browser',displayName:'Web',connectorType:site,authType:'none',status:LlmAccountStatus.ready,models:[_upstreamModel(site)]));
     final client = LlmConnectorHttpClient(accountService: accounts, dio: dio);
     final group = LlmModelGroup(id: 'custom', displayName: 'Custom', members: [
-      LlmModelGroupMember(accountId: saved.id, localModelId: saved.models.single.id, upstreamModelId: 'chatgpt-web'),
+      LlmModelGroupMember(accountId: saved.id, localModelId: saved.models.single.id, upstreamModelId: site),
     ]);
     await accounts.saveModelGroup(group);
     final runtime = LlmChatRoutingRuntime(accountService: accounts, connectorClient: client,

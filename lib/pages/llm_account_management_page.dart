@@ -6967,7 +6967,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                             _authType == 'none'
                       ? l10n?.llmAccountGuideCustomNoAuth ??
                             'Enter the service base URL below. Use this option only if the service accepts requests without an API key.'
-                      : _connectorType == 'chatgpt-web'
+                      : const {'chatgpt-web','zai-web'}.contains(_connectorType)
                       ? Localizations.localeOf(context).languageCode == 'zh'
                           ? '每轮使用内置浏览器的当前账号，确认发送后自动取回回答。'
                           : 'Each turn uses the current browser account. Confirm sending to import the completed answer automatically.'
@@ -8784,8 +8784,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     if (_connectorType == 'copilot-m365-web' && modelLines.isEmpty) {
       modelLines.add(['m365-web-chat']);
     }
-    if (_connectorType == 'chatgpt-web') {
-      modelLines..clear()..add(['chatgpt-web']);
+    if (const {'chatgpt-web','zai-web'}.contains(_connectorType)) {
+      modelLines..clear()..add([_connectorType]);
     }
     if (_connectorType == 'deepseek-web' && modelLines.isEmpty) {
       modelLines.addAll([['standard'], ['expert']]);
@@ -9140,7 +9140,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }.contains(widget.account?.connectorType)) {
         modelConfig.remove('apiProtocolOverride');
       }
-      if (const {'uc', 'venice-web', 'kimi-web', 'deepseek-web', 'chatgpt-web', 'copilot-m365-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, museBase, geminiWebBase, claudeWebBase, arenaBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
+      if (const {'uc', 'venice-web', 'kimi-web', 'deepseek-web', 'chatgpt-web', 'zai-web', 'copilot-m365-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, museBase, geminiWebBase, claudeWebBase, arenaBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
         capabilities['chat'] ??= true;
         capabilities['streaming'] ??= true;
       }

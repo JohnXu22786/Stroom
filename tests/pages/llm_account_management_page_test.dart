@@ -641,8 +641,9 @@ void main() {
     });
   }
 
-    testWidgets('ChatGPT Web foreground picker dark=$dark', (tester) async {
-      const site='ChatGPT Web';
+    for (final id in ['chatgpt-web','zai-web'])
+    testWidgets('$id foreground picker dark=$dark', (tester) async {
+      final site=id=='zai-web'?'Z.ai Web':'ChatGPT Web';
       await tester.binding.setSurfaceSize(const Size(360, 740));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final store = _MemoryCredentialStore();
@@ -664,12 +665,12 @@ void main() {
       await tester.enterText(find.byType(TextField).first, site.toLowerCase());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.byKey(const ValueKey('llm_connector_choice_chatgpt-web')));
+      await tester.tap(find.byKey(ValueKey('llm_connector_choice_$id')));
       await tester.pumpAndSettle();
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
       final saved = (await service.listAccounts()).single;
-      expect(saved.models.single.upstreamModelId, 'chatgpt-web');
+      expect(saved.models.single.upstreamModelId, id);
       expect(saved.credentialRef,isNull);
       expect(store.values,isEmpty);
     });
