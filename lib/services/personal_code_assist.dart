@@ -12,8 +12,12 @@ class PersonalCodeAssist extends PersonalOAuthExchange {
     super.clientId,
     super.http, {
     required this.personalTierIds,
+    this.fallbackProject = const String.fromEnvironment(
+      'STROOM_GEMINI_PERSONAL_PROJECT',
+    ),
   });
   final Set<String> personalTierIds;
+  final String fallbackProject;
   @override
   String get provider => 'gemini';
   static const _host = 'cloudcode-pa.googleapis.com';
@@ -61,7 +65,12 @@ class PersonalCodeAssist extends PersonalOAuthExchange {
     final profile = await post('loadCodeAssist', {
       'metadata': {'ideType': 'IDE_UNSPECIFIED', 'pluginType': 'GEMINI'},
     });
-    final project = profile['cloudaicompanionProject'];
+    final assigned = profile['cloudaicompanionProject'];
+    final project = assigned == null || assigned == ''
+        ? (RegExp(r'^[a-z][a-z0-9-]{4,28}[a-z0-9]$').hasMatch(fallbackProject)
+              ? fallbackProject
+              : null)
+        : assigned;
     final paid = profile['paidTier'];
     if (project is! String ||
         project.trim().isEmpty ||
