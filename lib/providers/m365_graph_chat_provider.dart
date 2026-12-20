@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:http/http.dart' as http;
 
 import '../models/ai_stream_event.dart';
 import '../services/conol_chat.dart';
@@ -11,6 +12,21 @@ import 'chat_api_shared.dart';
 /// Each submission creates a retained organizational conversation.
 /// The caller exposes only the currently authorized, licensed account grant.
 final class M365GraphChatProvider extends BaseChatProvider {
+  static Future<M365GraphChatProvider> fromSession({
+    required GraphAccountSession session,
+    required http.Client authorizationClient,
+    required Dio client,
+    required String timeZone,
+  }) async {
+    final grant = await session.restore(authorizationClient);
+    return M365GraphChatProvider(
+      client: client,
+      tenantId: session.tenantId,
+      timeZone: timeZone,
+      currentGrant: () => identical(session.current, grant) ? grant : null,
+    );
+  }
+
   final Dio client;
   final String tenantId;
   final String timeZone;

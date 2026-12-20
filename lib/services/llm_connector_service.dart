@@ -39,6 +39,8 @@ import 'kimi_web_chat.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
 import 'blackbox_web.dart';
+import 'm365_graph_auth.dart';
+import 'package:http/http.dart' as graph_http;
 import 'hyperagent_chat.dart';
 import 'poe_web_http.dart' show poeWebBase;
 import 'dola_web_chat.dart';
@@ -617,6 +619,11 @@ abstract final class LlmConnectorRegistry {
       quotaAvailability: LlmQuotaAvailability.requestUsageOnly,
     ),
     if (!kIsWeb) LlmConnectorDefinition(
+      id: 'm365-graph', displayName: 'Microsoft 365 Copilot',
+      protocol: LlmNativeProtocol.openAIChatCompletions,
+      authTypes: {'graph_delegated'},
+    ),
+    if (!kIsWeb) LlmConnectorDefinition(
       id: 'deepseek-web',
       displayName: 'DeepSeek Web',
       protocol: LlmNativeProtocol.openAIChatCompletions,
@@ -1021,7 +1028,7 @@ abstract final class LlmConnectorRegistry {
         'devin-cli-agentic' => 'devin.acp',
         'auggie' => 'auggie.cli',
         'cursor' => 'cursor.agent_connect_rpc',
-        'trae' || 'syntx' || 'twinmind' || 'copilot-web' || 'promptql' || 'chatplayground' || 'adapta-web' || 'venice-web' || 'kimi-web' || 'deepseek-web' || 'uc' => 'openai',
+        'trae' || 'syntx' || 'twinmind' || 'copilot-web' || 'promptql' || 'chatplayground' || 'adapta-web' || 'venice-web' || 'kimi-web' || 'deepseek-web' || 'm365-graph' || 'uc' => 'openai',
         'bedrock' => 'openai',
         'openai-compatibility' ||
         'openai-api' ||
@@ -1694,7 +1701,52 @@ class LlmAccountConnectorService {
   late final QoderCliService _qoderCli =
       _qoderCliOverride ?? QoderCliService(readCredential: readCredential);
 
+  final String graphTenant;
+  final String graphClient;
+  final graph_http.Client Function() graphHttp;
+  final _graphSessions = <String, GraphAccountSession>{};
+  GraphAccountSession graphSession(String id) => _graphSessions.putIfAbsent(
+    id, () => GraphAccountSession(store: credentialStore, accountId: id,
+        tenantId: graphTenant, clientId: graphClient),
+  );
+
+  Future<LlmAccount?> connectGraph({
+    required String id,
+    required String name,
+    required Uri redirect,
+    required Future<Uri?> Function(Uri) open,
+    CancelToken? cancelToken,
+  }) async {
+    if (kIsWeb || await getAccount(id) != null) {
+      throw const LlmAccountConnectorException();
+    }
+    final client = graphHttp();
+    LlmAccount? result;
+    try {
+      await graphSession(id).authorize(
+        client: client, redirectUri: redirect, open: open,
+        persist: (ref, secret) async {
+          result = await _saveAccount(LlmAccount(
+            id: id, displayName: name, connectorType: 'm365-graph',
+            authType: 'graph_delegated', status: LlmAccountStatus.ready,
+            models: [LlmUpstreamModel(
+              id: 'm365-copilot', upstreamModelId: 'm365-copilot',
+              displayName: 'Microsoft 365 Copilot',
+              capabilities: const {'chat': true, 'streaming': true},
+            )],
+          ), secret: secret, graphReference: ref,
+            grantCurrent: () => cancelToken?.isCancelled != true);
+        },
+      );
+      return result;
+    } finally {
+      client.close();
+    }
+  }
   LlmAccountConnectorService({
+    this.graphTenant=const String.fromEnvironment('STROOM_GRAPH_TENANT_ID'),
+    this.graphClient=const String.fromEnvironment('STROOM_GRAPH_CLIENT_ID'),
+    this.graphHttp=graph_http.Client.new,
     List<PersonalInferenceAdapter> personalAdapters = const [],
     required this.preferences,
     required this.credentialStore,
@@ -2523,7 +2575,7 @@ class LlmAccountConnectorService {
     if (account != null && poeGrantExpired(account)) return null;
     final reference = account?.credentialRef;
     if (reference == null ||
-        reference.startsWith(_personalPrefix) ||
+        reference.startsWith('stroom.llm.graph.') || reference.startsWith(_personalPrefix) ||
         reference.startsWith(_CookieAuth.prefix) ||
         reference.startsWith(_gatewayPrefix) ||
         _websiteSessionReference(reference) ||
@@ -2600,6 +2652,7 @@ class LlmAccountConnectorService {
     if (poeGrantExpired(account)) {
       throw const LlmAccountConnectorException();
     }
+    if (account.connectorType=='m365-graph') return account.models;
     if (account.authType == 'personal') {
       final access = (await _personalSession(account)).access;
       if (refreshRemote) {
@@ -6447,7 +6500,7 @@ class LlmAccountConnectorService {
   }
 
   Future<String?> _readSecureValue(String reference) async {
-    if (reference.startsWith(_personalPrefix) ||
+    if (reference.startsWith('stroom.llm.graph.') || reference.startsWith(_personalPrefix) ||
         reference.startsWith(_CookieAuth.prefix) ||
         _websiteSessionReference(reference) ||
         reference.startsWith(_gatewayPrefix)) {
@@ -6534,6 +6587,7 @@ class LlmAccountConnectorService {
 
   Future<LlmAccount> _saveAccount(
     LlmAccount account, {
+    String? graphReference,
     PersonalAccess? catalogGrant,
     bool Function()? grantCurrent,
     String? secret,
@@ -6709,6 +6763,10 @@ class LlmAccountConnectorService {
         }
       }
       final previousReference = previous?['credentialRef'] as String?;
+      if (account.connectorType=='m365-graph' || previous?['connectorType']=='m365-graph') {
+        if(account.connectorType!='m365-graph' || account.authType!='graph_delegated' ||
+            (previous==null ? graphReference==null : (previous['connectorType']!='m365-graph' || secret!=null || previousReference!=account.credentialRef))) throw const LlmAccountConnectorException();
+      }
       if (previous != null &&
           (account.authType == 'personal' || previous['authType'] == 'personal')) {
         if (previous['authType'] != account.authType ||
@@ -6737,7 +6795,7 @@ class LlmAccountConnectorService {
           account.credentialRef != previousReference) {
         throw const LlmAccountConnectorException();
       }
-      reference =
+      reference = graphReference ??
           account.credentialRef ??
           previousReference ??
           _newCredentialReference(account.id);
@@ -7067,6 +7125,7 @@ class LlmAccountConnectorService {
   /// Stable model-group IDs are retained even when the removed account was the
   /// last member so callers can decide how to repair the group.
   Future<void> deleteAccount(String accountId) async {
+    _graphSessions.remove(accountId)?.retire();
     _pendingPersonal.remove(accountId);
     _observations.remove(accountId);
     ZedHostedApiClient.clearAccountTokenCache(accountId);
@@ -7339,6 +7398,7 @@ class LlmAccountConnectorService {
       jsonEncode({'version': 1, 'items': items});
 
   static bool _requiresSecret(String authType) =>
+      authType == 'graph_delegated' ||
       authType == 'personal' ||
       authType == 'cookie' ||
       authType == 'api_key' ||

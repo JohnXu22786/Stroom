@@ -9,10 +9,28 @@ import 'package:stroom/services/llm_connector_authentication.dart';
 import 'package:stroom/services/llm_connector_cancellation.dart';
 import 'package:stroom/services/m365_graph_auth.dart';
 
+import 'package:stroom/services/llm_credential_store.dart';
+
+class _Credentials implements LlmCredentialStore {
+  final values = <String, String>{};
+  @override
+  Future<String?> read(String key) async => values[key];
+  @override
+  Future<void> write(String key, String value) async {
+    values[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    values.remove(key);
+  }
+}
+
 void main() {
   const tenant = '11111111-1111-4111-8111-111111111111';
   const id = '22222222-2222-4222-8222-222222222222';
   for (final mode in [
+    'restart',
     'sync',
     'stream',
     'queued',
@@ -31,12 +49,14 @@ void main() {
         tenantId: tenant,
         clientId: id,
         redirectUri: redirect,
+        allowRenewal: mode == 'restart',
       );
       GraphChatGrant? grant = await exchangeGraphChatCode(
         MockClient(
           (_) async => http.Response(
             jsonEncode({
               'access_token': 'mock',
+              'refresh_token': 'refresh',
               'token_type': 'Bearer',
               'expires_in': 3600,
               'scope': graphChatPermissions.join(' '),
@@ -100,12 +120,39 @@ void main() {
           },
         ),
       );
-      final provider = M365GraphChatProvider(
-        client: dio,
-        tenantId: mode == 'tenant' ? id : tenant,
-        timeZone: 'UTC',
-        currentGrant: () => grant,
+      final credentials = _Credentials();
+      GraphAccountSession session() => GraphAccountSession(
+        store: credentials,
+        accountId: 'org',
+        tenantId: tenant,
+        clientId: id,
       );
+      if (mode == 'restart') await session().save(grant!);
+      final provider = mode == 'restart'
+          ? await M365GraphChatProvider.fromSession(
+              session: session(),
+              client: dio,
+              timeZone: 'UTC',
+              authorizationClient: MockClient((request) async {
+                expect(request.bodyFields['refresh_token'], 'refresh');
+                return http.Response(
+                  jsonEncode({
+                    'access_token': 'mock',
+                    'token_type': 'Bearer',
+                    'expires_in': 3600,
+                    'scope': graphChatPermissions.join(' '),
+                  }),
+                  200,
+                  headers: {'content-type': 'application/json'},
+                );
+              }),
+            )
+          : M365GraphChatProvider(
+              client: dio,
+              tenantId: mode == 'tenant' ? id : tenant,
+              timeZone: 'UTC',
+              currentGrant: () => grant,
+            );
       final messages = [
         {'role': 'user', 'content': mode == 'blank' ? ' ' : 'hello'},
       ];
@@ -142,7 +189,7 @@ void main() {
                 )
                 .map((e) => e.text)
                 .join();
-      if (mode == 'sync' || mode == 'stream') {
+      if (mode == 'sync' || mode == 'stream' || mode == 'restart') {
         expect(await result, 'reply');
         expect(sent, hasLength(2));
         expect(sent.last.data['message']['text'], prompt);

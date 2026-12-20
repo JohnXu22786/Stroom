@@ -12,6 +12,7 @@ import 'huggingchat_client.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
 import 'blackbox_web.dart';
+import '../providers/m365_graph_chat_provider.dart';
 import 'hyperagent_chat.dart';
 import 'poe_web_http.dart';
 import 'dola_web_chat.dart';
@@ -254,6 +255,31 @@ class LlmConnectorHttpClient {
             storedAccount.credentialRef != account.credentialRef ||
             storedAccount.endpointConfig['baseUrl'] != account.endpointConfig['baseUrl'])) {
       throw const LlmConnectorAuthenticationRequired();
+    }
+    if (storedAccount.connectorType == 'm365-graph') {
+      final session = accountService.graphSession(account.id);
+      if (account.credentialRef != session.reference || storedAccount.credentialRef != session.reference ||
+          account.authType != 'graph_delegated' || storedAccount.authType != account.authType ||
+          !stream || modelId != 'm365-copilot' || body is! Map || body['model'] != modelId) {
+        throw const LlmConnectorHttpException();
+      }
+      conolPrompt(body);
+      final messages = [for (final m in body['messages'] as List) Map<String,dynamic>.from(m as Map)];
+      Stream<AIStreamEvent> graphEvents() async* {
+        final auth = accountService.graphHttp();
+        try {
+          final provider = await M365GraphChatProvider.fromSession(session: session,
+              authorizationClient: auth, client: _dio, timeZone: 'UTC');
+          if ((await accountService.getAccount(account.id))?.credentialRef != session.reference) {
+            throw const LlmConnectorAuthenticationRequired();
+          }
+          if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
+          markRequestSent();
+          await waitForRequestSentMarker();
+          yield* provider.chatStream(messages, model: modelId, cancelToken: cancelToken);
+        } finally { auth.close(); }
+      }
+      return LlmConnectorResponse(statusCode: 200, body: graphEvents(), observation: LlmConnectorObservation());
     }
     if (LlmConnectorRegistry.isTextOnlyWebsiteSession(storedAccount.connectorType)) {
       final saved = storedAccount;

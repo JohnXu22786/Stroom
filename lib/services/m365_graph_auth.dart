@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import 'llm_oauth_flow.dart';
+import 'llm_credential_store.dart';
+import 'llm_account_migration_service.dart';
 
 const graphChatPermissions = {
   'Sites.Read.All',
@@ -41,6 +43,133 @@ LlmOAuthAuthorizationAttempt startGraphChatAuthorization({
     clientId: clientId,
     scope: allowRenewal ? '$_scope offline_access' : _scope,
   );
+}
+
+/// Stores only the delegated refresh token. A restart requires a fresh
+/// permission check before any organizational conversation can be created.
+final class GraphAccountSession {
+  final LlmCredentialStore store;
+  final String accountId;
+  final String tenantId;
+  final String clientId;
+  GraphChatGrant? _grant;
+  GraphChatGrant? get current => _grant?.isUsable == true ? _grant : null;
+  Future<GraphChatGrant>? _restoring;
+  String get reference => _key;
+  String get _key =>
+      'stroom.llm.graph.${base64Url.encode(utf8.encode(jsonEncode([accountId, tenantId, clientId])))}';
+
+  GraphAccountSession({
+    required this.store,
+    required this.accountId,
+    required this.tenantId,
+    required this.clientId,
+  }) {
+    if (accountId.trim().isEmpty ||
+        !_guid.hasMatch(tenantId) ||
+        !_guid.hasMatch(clientId) ||
+        tenantId.toLowerCase() == '9188040d-6c67-4c5b-b112-36a304b66dad') {
+      throw const LlmOAuthFlowException();
+    }
+  }
+
+  Future<bool> authorize({
+    Future<void> Function(String reference, String refresh)? persist,
+    required http.Client client,
+    required Uri redirectUri,
+    required Future<Uri?> Function(Uri) open,
+  }) async {
+    final attempt = startGraphChatAuthorization(
+      tenantId: tenantId,
+      clientId: clientId,
+      redirectUri: redirectUri,
+      allowRenewal: true,
+    );
+    final callback = await open(attempt.authorizationUri);
+    if (callback == null) return false;
+    final grant = await exchangeGraphChatCode(client, attempt, callback);
+    if (persist == null) {
+      await save(grant);
+    } else {
+      if (!grant.canRenew) throw const LlmOAuthFlowException();
+      await persist(reference, grant._refreshToken!);
+      _grant = grant;
+    }
+    return true;
+  }
+
+  Future<void> save(GraphChatGrant grant) async {
+    if (grant.tenantId != tenantId ||
+        grant._clientId != clientId ||
+        !grant.isUsable ||
+        !grant.canRenew) {
+      throw const LlmOAuthFlowException();
+    }
+    final lease =
+        await LlmAccountMigrationService.acquireCredentialTransaction();
+    try {
+      await store.write(_key, grant._refreshToken!);
+      _grant = grant;
+    } finally {
+      lease.release();
+    }
+  }
+
+  Future<GraphChatGrant> restore(http.Client client) {
+    final active = current;
+    if (active != null) return Future.value(active);
+    return _restoring ??= _restore(client).whenComplete(() {
+      _restoring = null;
+    });
+  }
+
+  Future<GraphChatGrant> _restore(http.Client client) async {
+    final previous = await store.read(_key);
+    if (previous == null || !RegExp(r'^[!-~]+$').hasMatch(previous)) {
+      throw const LlmOAuthFlowException();
+    }
+    final renewed = await _requestGrant(
+      client,
+      tenantId,
+      clientId,
+      {
+        'grant_type': 'refresh_token',
+        'refresh_token': previous,
+        'scope': _scope,
+      },
+      allowRenewal: true,
+      previous: previous,
+    );
+    final lease =
+        await LlmAccountMigrationService.acquireCredentialTransaction();
+    try {
+      if (await store.read(_key) != previous) {
+        throw const LlmOAuthFlowException();
+      }
+      await store.write(_key, renewed._refreshToken!);
+      _grant = renewed;
+      return renewed;
+    } finally {
+      lease.release();
+    }
+  }
+
+  void retire() {
+    _grant?._retired = true;
+    _grant?._refreshToken = null;
+    _grant = null;
+  }
+
+  Future<void> disconnect() async {
+    final lease =
+        await LlmAccountMigrationService.acquireCredentialTransaction();
+    try {
+      retire();
+      await store.delete(_key);
+    } finally {
+      lease.release();
+    }
+  }
 }
 
 /// An in-memory grant does not establish the user's Copilot license.

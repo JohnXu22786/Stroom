@@ -10,6 +10,23 @@ import 'package:stroom/services/llm_oauth_flow.dart';
 import 'package:stroom/services/llm_connector_authentication.dart';
 import 'package:stroom/services/m365_graph_auth.dart';
 
+import 'package:stroom/services/llm_credential_store.dart';
+
+class _Store implements LlmCredentialStore {
+  final values = <String, String>{};
+  @override
+  Future<String?> read(String key) async => values[key];
+  @override
+  Future<void> write(String key, String value) async {
+    values[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    values.remove(key);
+  }
+}
+
 void main() {
   const tenant = '11111111-1111-4111-8111-111111111111';
   const client = '22222222-2222-4222-8222-222222222222';
@@ -25,6 +42,7 @@ void main() {
   );
   for (final scenario in [
     'default',
+    'restart',
     'rotate',
     'revoke',
     'reuse',
@@ -71,6 +89,54 @@ void main() {
         ),
       );
       final denied = throwsA(isA<LlmOAuthFlowException>());
+      if (scenario == 'restart') {
+        final store = _Store();
+        GraphAccountSession session([String directory = tenant]) =>
+            GraphAccountSession(
+              store: store,
+              accountId: 'work',
+              tenantId: directory,
+              clientId: client,
+            );
+        final login = session();
+        expect(
+          await login.authorize(
+            client: mock,
+            redirectUri: redirect,
+            open: (_) async => null,
+          ),
+          isFalse,
+        );
+        expect(store.values, isEmpty);
+        sent.clear();
+        expect(
+          await login.authorize(
+            client: mock,
+            redirectUri: redirect,
+            open: (url) async {
+              expect(url.queryParameters['scope'], contains('offline_access'));
+              return redirect.replace(
+                queryParameters: {
+                  'state': url.queryParameters['state']!,
+                  'code': 'mock',
+                },
+              );
+            },
+          ),
+          isTrue,
+        );
+        expect(store.values.values.single, 'first');
+        await expectLater(session(client).restore(mock), denied);
+        final restored = session();
+        await Future.wait([restored.restore(mock), restored.restore(mock)]);
+        expect(sent.length, 2);
+        expect(restored.current!.accessToken, 'access-2');
+        expect(store.values.values.single, 'next');
+        await restored.disconnect();
+        expect(store.values, isEmpty);
+        await expectLater(restored.restore(mock), denied);
+        return;
+      }
       if (scenario == 'default') {
         expect(grant.canRenew, isFalse);
         await expectLater(grant.renew(mock), denied);

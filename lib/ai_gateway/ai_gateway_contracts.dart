@@ -534,6 +534,10 @@ abstract interface class AiGatewayLocalCliAuthentication {
   Future<void> logout(AiGatewayAccount account);
 }
 
+abstract interface class GraphGrantAvailability {
+  bool get supportsGraphGrant;
+}
+
 /// Optional capability for registered personal inference grants.
 abstract interface class PersonalGrantAvailability {
   bool supportsPersonalGrant(String provider);

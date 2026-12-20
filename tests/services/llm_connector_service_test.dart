@@ -1,5 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:http/http.dart' as graph_http;
+import 'package:http/testing.dart' as graph_mock;
+import 'package:stroom/services/m365_graph_auth.dart';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:stroom/ai_gateway/realtime_channel_io.dart';
@@ -495,6 +498,54 @@ void main() {
     final events = route.chatStream(const [{'role':'user','content':'hello'}]);
     expect(await events.map((event) => event.text).join(), 'answer');
     expect(paths,['/api/threads','/api/threads/t','/api/threads/t/chat']);
+  });
+
+  test('Graph work account restores before routed chat', () async {
+    const id='22222222-2222-4222-8222-222222222222';
+    final prefs=_MemoryPreferences();
+    final store=_MemoryCredentials();
+    final dio=Dio();
+    final grants=<String>[];
+    final cancel = CancelToken();
+    LlmAccountConnectorService build()=>LlmAccountConnectorService(preferences:prefs,credentialStore:store,dio:dio,graphTenant:'11111111-1111-4111-8111-111111111111',graphClient:id,graphHttp:()=>graph_mock.MockClient((request)async{
+      if (request.bodyFields['code'] == 'cancel') cancel.cancel();
+      grants.add(request.bodyFields['grant_type']!);
+      return graph_http.Response(jsonEncode({'token_type':'Bearer','scope':graphChatPermissions.join(' '),'access_token':'mock','refresh_token':'refresh-secret','expires_in':3600}),200,headers:{'content-type':'application/json'});
+    }));
+    final redirect=Uri.parse('http://127.0.0.1:51234/auth/callback');
+    await expectLater(build().connectGraph(id:'cancelled',name:'Work',redirect:redirect,
+      cancelToken:cancel,open:(url)async=>redirect.replace(queryParameters:{'state':url.queryParameters['state']!,'code':'cancel'})),
+      throwsA(isA<LlmAccountConnectorException>()));
+    expect(store.values,isEmpty);
+    expect(await build().listAccounts(),isEmpty);
+    grants.clear();
+    await build().connectGraph(id:'work',name:'Work',redirect:redirect,open:(url)async=>redirect.replace(queryParameters:{'state':url.queryParameters['state']!,'code':'mock'}));
+    final accounts=build();
+    final saved=(await accounts.getAccount('work'))!;
+    expect(prefs.values.toString(),isNot(contains('refresh-secret')));
+    var calls=0;
+    dio.interceptors.add(InterceptorsWrapper(onRequest:(r,h){
+      expect(r.uri.host,'graph.microsoft.com');
+      final create=calls++==0;
+      final payload=jsonEncode(create?{'id':id,'status':'active','turnCount':0}:{'id':id,'state':'active','turnCount':1,'messages':[for(final text in [r.data['message']['text'],'reply']){'id':text,'text':text,'@odata.type':'#microsoft.graph.copilotConversationResponseMessage'}]});
+      final code=create?201:200;
+      h.resolve(Response<ResponseBody>(requestOptions:r,statusCode:code,headers:Headers.fromMap({'content-type':[create?'application/json':'text/event-stream']}),data:ResponseBody.fromString(create?payload:'data: $payload\n\n',code)));
+    }));
+    final client = LlmConnectorHttpClient(accountService: accounts, dio: dio);
+    final group = LlmModelGroup(id: 'custom', displayName: 'Custom', members: [
+      LlmModelGroupMember(accountId: saved.id, localModelId: saved.models.single.id, upstreamModelId: 'm365-copilot'),
+    ]);
+    await accounts.saveModelGroup(group);
+    final runtime = LlmChatRoutingRuntime(accountService: accounts, connectorClient: client,
+      routingService: LlmRoutingService(accountService: accounts,
+        stateStore: LlmRoutingStateStore(preferences: accounts.preferences), concurrency: LlmConcurrencyReservations()));
+    final route = LlmRoutedChatProvider(runtime: Future.value(runtime), groupId: group.id,
+      localModelId: saved.models.single.id, endpointType: 'openai.chat_completions');
+    final events = route.chatStream(const [{'role':'user','content':'hello'}]);
+    expect(await events.map((event) => event.text).join(), 'reply');
+    expect(grants,['authorization_code','refresh_token']);
+    await accounts.deleteAccount('work');
+    expect(store.values,isEmpty);
   });
 
   test('Blackbox sends the saved Cookie and validation separately', () async {
