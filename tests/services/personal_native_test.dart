@@ -8,6 +8,11 @@ import 'package:stroom/providers/llm_routed_chat_provider.dart';
 
 import 'dart:convert';
 
+import 'package:stroom/services/chat_adapter.dart';
+import 'package:stroom/services/llm_model_group_provider.dart';
+import 'package:stroom/providers/provider_config.dart'
+    show ProviderEntry, ProviderEntriesState;
+
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:stroom/services/llm_credential_store.dart';
@@ -219,6 +224,37 @@ void main() {
         {'role': 'user', 'content': 'hello'},
       ]);
       expect(await events.map((event) => event.text).join(), 'answer');
+      final config = buildLlmModelGroupProviderConfigs(
+        accounts: [restored],
+        groups: [group],
+      ).single;
+      final entries = ProviderEntriesState(
+        entries: [
+          ProviderEntry(
+            id: 'custom',
+            type: 'llm',
+            name: 'Custom',
+            configs: [config],
+          ),
+        ],
+      );
+      final taskAdapter = ChatAdapter(routingRuntime: Future.value(runtime))
+        ..configure(entries);
+      addTearDown(taskAdapter.dispose);
+      expect(taskAdapter.availableModels(entries), hasLength(1));
+      final service = taskAdapter.getOrCreateService(
+        'personal-task',
+        entriesState: entries,
+        modelReference: {
+          'configId': config.id,
+          'modelId': config.models.single.id,
+        },
+      );
+      // ignore: invalid_use_of_visible_for_testing_member
+      final task = service!.provider!.chatStream(const [
+        {'role': 'user', 'content': 'hello'},
+      ]);
+      expect(await task.map((event) => event.text).join(), 'answer');
       final beforeExpiry = calls;
       final key = restored.credentialRef!;
       final savedSecret = jsonDecode(store.values[key]!);
