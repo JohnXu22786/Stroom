@@ -795,6 +795,28 @@ void main() {
     expect(await task.map((event) => event.text).join(), 'reply');
     expect(turns, 2);
     expect(adapter.availableModels(entries), hasLength(1));
+    Future<Stream> pending() async {
+      final response = await client.request(account: saved, modelId: site, stream: true,
+          body: {'model': site, 'messages': [{'role':'user','content':'hello'}]});
+      return response.body as Stream;
+    }
+    final paused = await pending();
+    await accounts.saveAccount(LlmAccount(id: saved.id, displayName: saved.displayName,
+        connectorType: site, authType: 'none', status: LlmAccountStatus.paused, models: saved.models));
+    await expectLater(paused.toList(), throwsA(isA<LlmConnectorRequestCancelled>()));
+    expect(turns, 2);
+    await accounts.saveAccount(saved);
+    visibleChat = (_, _, _) async {
+      turns++;
+      await accounts.deleteAccount(saved.id);
+      return 'stale';
+    };
+    final queued = await pending();
+    final active = await pending();
+    for (final stream in [active, queued]) {
+      await expectLater(stream.toList(), throwsA(isA<LlmConnectorRequestCancelled>()));
+    }
+    expect(turns, 3);
   });
 
   for (final (expired, createStatus, completionDenied) in [
