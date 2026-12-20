@@ -387,6 +387,16 @@ void main() {
       );
       expect(calls, beforeExpiry);
       grant['refresh_token'] = 'first';
+      final now = DateTime.now().toUtc();
+      grant['expires_at'] = now.add(const Duration(minutes: 5)).toIso8601String();
+      final fresh = jsonEncode(grant);
+      expect(await adapter.renewIfExpired(fresh), fresh);
+      expect(renewals, 0);
+      if (!fallback) {
+        grant['expires_at'] = now.add(const Duration(seconds: 30)).toIso8601String();
+      } else {
+        grant['expires_at'] = DateTime.utc(2000).toIso8601String();
+      }
       savedSecret['credential'] = jsonEncode(grant);
       store.values[key] = jsonEncode(savedSecret);
       final refreshed = build();
