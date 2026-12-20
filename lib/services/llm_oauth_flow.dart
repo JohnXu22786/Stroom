@@ -562,12 +562,17 @@ class LlmOAuthAuthorizationAttempt {
     required Uri endpoint,
     required String clientId,
     required String scope,
-  }) => LlmOAuthAuthorizationAttempt.nativePkce(
-    redirectUri: redirectUri,
-    endpoint: endpoint,
-    clientId: clientId,
-    scope: scope,
-  );
+  }) {
+    if (clientId == claudeCodeClientId && endpoint == Uri.https('claude.ai', '/oauth/authorize')) {
+      return LlmOAuthAuthorizationAttempt._claude(redirectUri, scope);
+    }
+    return LlmOAuthAuthorizationAttempt.nativePkce(
+      redirectUri: redirectUri,
+      endpoint: endpoint,
+      clientId: clientId,
+      scope: scope,
+    );
+  }
 
   factory LlmOAuthAuthorizationAttempt.nativePkce({
     required Uri redirectUri,
@@ -689,7 +694,10 @@ class LlmOAuthAuthorizationAttempt {
     );
   }
 
-  factory LlmOAuthAuthorizationAttempt.claudeCode({required Uri redirectUri}) {
+  factory LlmOAuthAuthorizationAttempt.claudeCode({required Uri redirectUri}) =>
+      LlmOAuthAuthorizationAttempt._claude(redirectUri, claudeCodeScope);
+
+  factory LlmOAuthAuthorizationAttempt._claude(Uri redirectUri, String scope) {
     _validateLoopbackRedirect(
       redirectUri,
       '/callback',
@@ -703,7 +711,7 @@ class LlmOAuthAuthorizationAttempt {
       'client_id': claudeCodeClientId,
       'response_type': 'code',
       'redirect_uri': redirectUri.toString(),
-      'scope': claudeCodeScope,
+      'scope': scope,
       'code_challenge_method': 'S256',
       'code_challenge': _challenge(verifier),
       'state': state,
