@@ -85,16 +85,20 @@ class PersonalCodeAssist extends PersonalOAuthExchange
       return res.data!;
     }
 
+    final fallback = grant['fallback_project'] ?? fallbackProject;
+    final requested = fallback is String && _validProject.hasMatch(fallback)
+        ? fallback
+        : null;
     final profile = await post('loadCodeAssist', {
-      'metadata': {'ideType': 'IDE_UNSPECIFIED', 'pluginType': 'GEMINI'},
+      if (requested != null) 'cloudaicompanionProject': requested,
+      'metadata': {
+        'ideType': 'IDE_UNSPECIFIED',
+        'pluginType': 'GEMINI',
+        if (requested != null) 'duetProject': requested,
+      },
     });
     final assigned = profile['cloudaicompanionProject'];
-    final fallback = grant['fallback_project'] ?? fallbackProject;
-    final project = assigned == null || assigned == ''
-        ? (fallback is String && _validProject.hasMatch(fallback)
-              ? fallback
-              : null)
-        : assigned;
+    final project = assigned == null || assigned == '' ? requested : assigned;
     // currentTier also covers non-personal accounts. Only use it when
     // explicitly mapped by the configured personal tier list.
     final paid =

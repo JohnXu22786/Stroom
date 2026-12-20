@@ -144,6 +144,16 @@ void main() {
                     : (!claude && fallback ? 'desktop-test' : null),
               );
             }
+            if (r.uri.path.endsWith(':loadCodeAssist')) {
+              final requested = r.data['cloudaicompanionProject'];
+              expect(r.data['metadata']['duetProject'], requested);
+              if (!custom && !fallback) {
+                expect(r.data.containsKey('cloudaicompanionProject'), isFalse);
+                expect(r.data['metadata'].containsKey('duetProject'), isFalse);
+              } else if (!custom || renewals > 0) {
+                expect(requested, fallback ? 'personal-project' : 'ignored-project');
+              }
+            }
             if (r.uri.path.endsWith(':retrieveUserQuota')) {
               expect(r.data['project'], 'personal-project');
             }
