@@ -743,6 +743,36 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         );
       }
       final provider = result.account.connectorType;
+      final auth = gateway.oauthAuthorization;
+      String? clientId;
+      if (result.account.authType == 'personal' && auth is PersonalClientConfiguration &&
+          (auth as PersonalClientConfiguration).needsPersonalClient(provider)) {
+        var value = '';
+        clientId = await showDialog<String>(context: context, builder: (context) =>
+          StatefulBuilder(builder: (context, update) {
+            final labels = MaterialLocalizations.of(context);
+            final valid = RegExp(r'^[A-Za-z0-9._-]{1,256}$').hasMatch(value);
+            void submit() { if (valid) Navigator.pop(context, value); }
+            return AlertDialog(
+              scrollable: true,
+              title: Text(provider == 'claude' ? 'Claude OAuth' : 'Gemini OAuth'),
+              content: TextField(
+                key: const ValueKey('personal_client_id'),
+                autofocus: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: const InputDecoration(labelText: 'OAuth Client ID'),
+                onChanged: (text) => update(() => value = text.trim()),
+                onSubmitted: (_) => submit(),
+              ),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(context), child: Text(labels.cancelButtonLabel)),
+                TextButton(onPressed: valid ? submit : null, child: Text(labels.okButtonLabel)),
+              ],
+            );
+          }));
+        if (!mounted || clientId == null) return null;
+      }
       final browser = await _loginBrowser(
         context,
         provider,
@@ -751,7 +781,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       if (!mounted || browser == null) return null;
       return gateway.oauthAuthorization.authorize(
         result.account,
-        configuration: result.oauthConfiguration,
+        configuration: {...result.oauthConfiguration, if (clientId != null) 'personalClientId': clientId},
         personalCancelToken: result.personalCancelToken,
         openInAppAuthorization: browser == AccountBrowser.embedded
             ? (authorizationUri, callbackUri, cancelSignal) async {

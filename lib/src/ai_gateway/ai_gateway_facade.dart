@@ -191,6 +191,10 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
     final personalTiers = const String.fromEnvironment('STROOM_GEMINI_PERSONAL_TIERS')
         .split(',').map((id) => id.trim()).where((id) => id.isNotEmpty).toSet();
     final accountService = LlmAccountConnectorService(
+      personalFactories: {
+        if (!kIsWeb) 'claude': (id) => PersonalClaude(id, Dio(), personalPlans: personalPlans),
+        if (!kIsWeb) 'gemini': (id) => PersonalCodeAssist(id, Dio(), personalTierIds: personalTiers),
+      },
       personalAdapters: [
         if (!kIsWeb && claudeClient.trim().isNotEmpty)
           PersonalClaude(claudeClient.trim(), Dio(), personalPlans: personalPlans),
@@ -620,7 +624,10 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
 }
 
 class _LlmGatewayOAuthAuthorization
-    implements AiGatewayOAuthAuthorization, PersonalGrantAvailability, GraphGrantAvailability {
+    implements AiGatewayOAuthAuthorization, PersonalGrantAvailability, GraphGrantAvailability, PersonalClientConfiguration {
+  @override
+  bool needsPersonalClient(String provider) => _accounts.needsPersonalClient(provider);
+
   @override
   bool get supportsGraphGrant => !kIsWeb && _accounts.graphTenant.isNotEmpty && _accounts.graphClient.isNotEmpty;
   @override
@@ -704,6 +711,7 @@ class _LlmGatewayOAuthAuthorization
         final closed = Completer<void>();
         cancelBrowser = closed;
         final saved = await _accounts.connectPersonal(
+          personalClientId: configuration['personalClientId'],
           fallbackProject: account.connectorType == 'gemini' ? configuration['googleCloudProjectId'] : null,
           cancelToken: personalCancelToken,
           provider: account.connectorType,

@@ -1374,8 +1374,19 @@ class LlmAccountConnectorService {
   final Map<String, ({String ref, int sequence, bool denied, String? catalog})> _observations = {};
   final Map<String, PersonalInferenceAdapter> _personalAdapters;
 
-  bool supportsPersonalGrant(String provider) =>
-      _personalProviders.contains(provider) && _personalAdapters.containsKey(provider);
+  final Map<String, PersonalInferenceAdapter Function(String)> personalFactories;
+
+  bool needsPersonalClient(String provider) =>
+      personalFactories.containsKey(provider) && !_personalAdapters.containsKey(provider);
+
+  bool supportsPersonalGrant(String provider) => _personalProviders.contains(provider) &&
+      (_personalAdapters.containsKey(provider) || personalFactories.containsKey(provider));
+
+  PersonalInferenceAdapter? _personalAdapter(String provider, String? id) {
+    if (id == null) return _personalAdapters[provider];
+    if (!RegExp(r'^[A-Za-z0-9._-]{1,256}$').hasMatch(id)) return null;
+    return personalFactories[provider]?.call(id);
+  }
 
   final _personalRenewals = <String, Future<String>>{};
 
@@ -1412,8 +1423,9 @@ class LlmAccountConnectorService {
     required Future<Uri?> Function(Uri) open,
     CancelToken? cancelToken,
     String? fallbackProject,
+    String? personalClientId,
   }) async {
-    final adapter = _personalAdapters[provider];
+    final adapter = _personalAdapter(provider, personalClientId);
     if (!_personalProviders.contains(provider) || adapter == null ||
         (fallbackProject != null && adapter is! PersonalProjectGrant)) {
       throw const LlmAccountConnectorException();
@@ -1495,10 +1507,10 @@ class LlmAccountConnectorService {
       cancelToken.whenCancel.then<T>((_) => throw const LlmConnectorRequestCancelled()),
     ]);
     if (cancelToken?.isCancelled == true) throw const LlmConnectorRequestCancelled();
-    final adapter = _personalAdapters[account.connectorType];
+    final provider = account.connectorType;
     final ref = account.credentialRef;
     if (account.authType != 'personal' ||
-        adapter == null ||
+        !supportsPersonalGrant(provider) ||
         ref == null ||
         !ref.startsWith(_personalPrefix)) {
       throw const LlmAccountConnectorException();
@@ -1510,6 +1522,10 @@ class LlmAccountConnectorService {
           data['provider'] != account.connectorType) {
         throw const LlmAccountConnectorException();
       }
+      final adapter = _personalAdapter(provider, personalFactories.containsKey(provider)
+          ? jsonDecode(data['credential'])['client_id'] as String
+          : null);
+      if (adapter == null) throw const LlmAccountConnectorException();
       final credential = adapter is RenewablePersonalGrant
           ? await pending(_personalRenewals.putIfAbsent(ref, () =>
               _renewGrant(ref, source, adapter).whenComplete(() { _personalRenewals.remove(ref); })))
@@ -1772,6 +1788,7 @@ class LlmAccountConnectorService {
     this.graphTenant=const String.fromEnvironment('STROOM_GRAPH_TENANT_ID'),
     this.graphClient=const String.fromEnvironment('STROOM_GRAPH_CLIENT_ID'),
     this.graphHttp=graph_http.Client.new,
+    this.personalFactories = const {},
     List<PersonalInferenceAdapter> personalAdapters = const [],
     required this.preferences,
     required this.credentialStore,
@@ -1815,7 +1832,7 @@ class LlmAccountConnectorService {
             await _qoderOAuthNeedsReauthorization(account);
         final observed = _observations[account.id];
         final unavailablePersonal = account.authType == 'personal' &&
-            (!_personalAdapters.containsKey(account.connectorType) ||
+            (!supportsPersonalGrant(account.connectorType) ||
                 account.credentialRef == null ||
                 (observed != null && observed.denied &&
                     observed.ref == account.credentialRef));
