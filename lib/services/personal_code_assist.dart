@@ -13,10 +13,13 @@ class PersonalCodeAssist extends PersonalOAuthExchange
     super.clientId,
     super.http, {
     required this.personalTierIds,
+    this.desktopClientSecret = '',
     this.fallbackProject = const String.fromEnvironment(
       'STROOM_GEMINI_PERSONAL_PROJECT',
     ),
   });
+  @override
+  final String desktopClientSecret;
   final Set<String> personalTierIds;
   final String fallbackProject;
   static final _validProject = RegExp(r'^[a-z][a-z0-9-]{4,28}[a-z0-9]$');

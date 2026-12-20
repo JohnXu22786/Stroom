@@ -191,16 +191,22 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
     const geminiClient = String.fromEnvironment('STROOM_GEMINI_PERSONAL_CLIENT_ID');
     final personalTiers = const String.fromEnvironment('STROOM_GEMINI_PERSONAL_TIERS')
         .split(',').map((id) => id.trim()).where((id) => id.isNotEmpty).toSet();
+    PersonalCodeAssist geminiAdapter(String id) => PersonalCodeAssist(
+      id, Dio(), personalTierIds: personalTiers,
+      desktopClientSecret: id == geminiClient.trim() && id.isNotEmpty
+          ? const String.fromEnvironment('STROOM_GEMINI_PERSONAL_CLIENT_SECRET')
+          : '',
+    );
     final accountService = LlmAccountConnectorService(
       personalFactories: {
         if (!kIsWeb) 'claude': (id) => PersonalClaude(id, Dio(), personalPlans: personalPlans),
-        if (!kIsWeb) 'gemini': (id) => PersonalCodeAssist(id, Dio(), personalTierIds: personalTiers),
+        if (!kIsWeb) 'gemini': geminiAdapter,
       },
       personalAdapters: [
         if (!kIsWeb && claudeClient.trim().isNotEmpty)
           PersonalClaude(claudeClient.trim(), Dio(), personalPlans: personalPlans),
         if (!kIsWeb && geminiClient.trim().isNotEmpty)
-          PersonalCodeAssist(geminiClient.trim(), Dio(), personalTierIds: personalTiers),
+          geminiAdapter(geminiClient.trim()),
       ],
       preferences: preferences,
       credentialStore: PlatformLlmCredentialStore(),

@@ -16,6 +16,8 @@ abstract class PersonalOAuthExchange
   final Dio http;
   PersonalOAuthExchange(this.clientId, this.http);
 
+  String get desktopClientSecret => '';
+
   Dio openTurn(Map<String, String> headers) =>
       Dio(BaseOptions(headers: headers));
 
@@ -86,7 +88,11 @@ abstract class PersonalOAuthExchange
       claude
           ? Uri.https('platform.claude.com', '/v1/oauth/token')
           : Uri.https('oauth2.googleapis.com', '/token'),
-      data: fields,
+      data: {
+        ...fields,
+        if (provider == 'gemini' && desktopClientSecret.isNotEmpty)
+          'client_secret': desktopClientSecret,
+      },
       options: Options(
         followRedirects: false,
         contentType: claude

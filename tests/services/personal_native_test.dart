@@ -39,6 +39,9 @@ class _Gemini extends PersonalCodeAssist {
         http,
         personalTierIds: const {},
         fallbackProject: project,
+        desktopClientSecret: project == 'personal-project'
+            ? 'desktop-test'
+            : '',
       );
   @override
   Dio openTurn(Map<String, String> headers) =>
@@ -136,6 +139,12 @@ void main() {
         InterceptorsWrapper(
           onRequest: (r, h) {
             calls++;
+            if (r.uri.path.endsWith('/token')) {
+              expect(
+                r.data['client_secret'],
+                !claude && fallback && !custom ? 'desktop-test' : null,
+              );
+            }
             if (r.uri.path.endsWith(':retrieveUserQuota')) {
               expect(r.data['project'], 'personal-project');
             }
@@ -264,6 +273,7 @@ void main() {
         displayName: 'Test',
         redirectUri: redirect,
         open: (url) async {
+          expect(url.queryParameters.containsKey('client_secret'), isFalse);
           expect(url.queryParameters['code'], builtin ? 'true' : null);
           expect(url.queryParameters['redirect_uri'], redirect.toString());
           if (builtin)
@@ -373,6 +383,8 @@ void main() {
       final updated = jsonDecode(jsonDecode(store.values[key]!)['credential']);
       expect(updated['refresh_token'], claude ? 'second' : 'first');
       expect(updated['access_token'], 'renewed');
+      expect(store.values.toString(), isNot(contains('desktop-test')));
+      expect(prefs.values.toString(), isNot(contains('desktop-test')));
       final settings = await build().personalLoginSettings(
         restored.id,
         adapter.provider,
