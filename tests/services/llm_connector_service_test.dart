@@ -7280,6 +7280,7 @@ void main() {
                 'data': [
                   {'id': 'deepseek-chat'},
                   {'id': 'deepseek-flash'},
+                  {'id': 'deepseek-v4-pro'},
                   {'id': 'deepseek-flash-preview'},
                   {'id': 'text-embedding-v3'},
                   {'id': 'deepseek-reranker'},
@@ -7312,8 +7313,11 @@ void main() {
           'Bearer deepseek-private-key',
         );
         expect(models.map((model) => model.upstreamModelId), [
-          'deepseek-chat', 'deepseek-flash', 'deepseek-flash-preview',
+          'deepseek-chat', 'deepseek-flash', 'deepseek-v4-pro', 'deepseek-flash-preview',
         ]);
+        expect(models[1].capabilities['vision'], isTrue);
+        expect(models[2].capabilities['vision'], isNot(true));
+        expect(models.last.capabilities['vision'], isNot(true));
         expect(models[1].capabilities['tools'], isTrue);
         expect(models.last.capabilities['tools'], isNot(true));
       },

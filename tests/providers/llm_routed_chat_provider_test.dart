@@ -6002,7 +6002,6 @@ esac
   );
 
   test('featured Chat and Task Flow send streaming tools over HTTP', () async {
-    const modelId = 'fixture-model';
     for (final (id, root) in [
       ('azure-ai', 'https://example.openai.azure.com/openai/v1'),
       ('github', 'https://api.githubcopilot.com'),
@@ -6028,6 +6027,7 @@ esac
       ('glm', 'https://open.bigmodel.cn/api/paas/v4'),
       ('glm', 'https://api.z.ai/api/paas/v4'),
     ]) {
+      final modelId = id == 'deepseek' ? 'deepseek-flash' : 'fixture-model';
       final preset =
           llmAccountShortcutPresets[id] ?? findLlmOpenAiProviderPreset(id);
       final configMap = preset?.applyToEndpointConfig({}) ??
@@ -6058,12 +6058,13 @@ esac
           displayName: id,
           status: LlmAccountStatus.ready,
           endpointConfig: configMap,
-          models: const [
+          models: [
             LlmUpstreamModel(
               id: 'local',
               upstreamModelId: modelId,
               displayName: modelId,
-              capabilities: {'chat': true, 'streaming': true, 'tools': true},
+              capabilities: {'chat': true, 'streaming': true, 'tools': true,
+                if (id == 'deepseek') 'vision': true},
               config: {'apiProtocolOverride': 'openai.chat_completions'},
             ),
           ],
@@ -6137,8 +6138,12 @@ esac
         service!.provider!,
       ];
       for (final provider in providers) {
-        final events = await provider.chatStream(const [
-          {'role': 'user', 'content': 'hello'},
+        final content = id == 'deepseek' ? const [
+          {'type': 'text', 'text': 'hello'},
+          {'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,AQID'}},
+        ] : 'hello';
+        final events = await provider.chatStream([
+          {'role': 'user', 'content': content},
         ], tools: const [
           {
             'type': 'function',
@@ -6159,7 +6164,7 @@ esac
         final body = jsonDecode(transport.lastBody!);
         expect(body['model'], modelId);
         expect(body['stream'], true);
-        expect(body['messages'].last['content'], 'hello');
+        expect(body['messages'].last['content'], content);
         expect(body['tools'].single['function']['name'], 'lookup');
       }
       expect(transport.requestCount, 2);

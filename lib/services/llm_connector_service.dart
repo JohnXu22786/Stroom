@@ -5571,6 +5571,9 @@ class LlmAccountConnectorService {
                   // provider capabilities explicitly say otherwise.
                   'tools': true,
                 if (providerCapabilities == null &&
+                    account.connectorType == 'deepseek' && modelId == 'deepseek-flash')
+                  'vision': true,
+                if (providerCapabilities == null &&
                     _catalogImpliesToolSupport(account.connectorType, modelId))
                   // OpenAI and Anthropic model catalogs omit function/tool
                   // support metadata. Infer only from model families whose
