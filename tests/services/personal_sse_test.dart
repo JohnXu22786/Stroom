@@ -235,7 +235,7 @@ void main() {
           allOf(
             status == 429
                 ? isA<PersonalRateLimited>()
-                : status == 503
+                : status == 503 || status == 403
                 ? isA<StateError>()
                 : isA<LlmConnectorAuthenticationRequired>(),
             predicate((Object e) => !e.toString().contains('private')),
@@ -262,7 +262,7 @@ void main() {
           allOf(
             status == 429
                 ? isA<PersonalRateLimited>()
-                : status == 401 || status == 403
+                : status == 401
                 ? isA<LlmConnectorAuthenticationRequired>()
                 : isA<StateError>(),
             predicate((Object e) => !e.toString().contains('private')),
