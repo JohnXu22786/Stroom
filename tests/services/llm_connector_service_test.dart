@@ -540,13 +540,21 @@ void main() {
       expect(request.headers['Authorization'], 'Bearer mock');
       handler.resolve(Response(requestOptions: request, statusCode: 200,
         headers: Headers.fromMap({'content-type': ['text/event-stream']}),
-        data: request.uri.path.endsWith('/completion') ? ResponseBody.fromString('data: hello', 200, headers: const {'content-type': ['text/event-stream']}) :
+        data: request.uri.path.endsWith('/completion') ? ResponseBody.fromString('data: {"p":"response/fragments","v":{"type":"ANSWER","content":"reply"}}\n\ndata: {"p":"response/status","v":"FINISHED"}\n\n', 200, headers: const {'content-type': ['text/event-stream']}) :
             {'biz_data': {'chat_session': {'id': 'owned'}}}));
     }));
     final client = LlmConnectorHttpClient(accountService: accounts, dio: dio);
-    final reply = await client.request(account: saved, modelId: 'standard', stream: true,
-      body: {'model': 'standard', 'messages': [{'role':'user','content':'hello'}]});
-    expect(await utf8.decoder.bind(reply.body as Stream<List<int>>).join(), 'data: hello');
+    final group = LlmModelGroup(id: 'custom', displayName: 'Custom', members: [
+      LlmModelGroupMember(accountId: saved.id, localModelId: saved.models.single.id, upstreamModelId: 'standard'),
+    ]);
+    await accounts.saveModelGroup(group);
+    final runtime = LlmChatRoutingRuntime(accountService: accounts, connectorClient: client,
+      routingService: LlmRoutingService(accountService: accounts,
+        stateStore: LlmRoutingStateStore(preferences: accounts.preferences), concurrency: LlmConcurrencyReservations()));
+    final route = LlmRoutedChatProvider(runtime: Future.value(runtime), groupId: group.id,
+      localModelId: saved.models.single.id, endpointType: 'openai.chat_completions');
+    final events = route.chatStream(const [{'role':'user','content':'hello'}]);
+    expect(await events.map((event) => event.text).join(), 'reply');
     expect(paths, ['/api/v0/chat_session/create','/api/v0/chat/completion','/api/v0/chat_session/delete']);
     expect(dio.options.headers['Authorization'], isNull);
   });
