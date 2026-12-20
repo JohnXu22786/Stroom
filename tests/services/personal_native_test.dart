@@ -169,10 +169,12 @@ void main() {
         preferences: prefs,
         credentialStore: store,
         dio: dio,
-        personalFactories: {adapter.provider: (id) {
-          expect(id, 'client');
-          return adapter;
-        }},
+        personalFactories: {
+          adapter.provider: (id) {
+            expect(id, 'client');
+            return adapter;
+          },
+        },
       );
       final redirect = Uri.parse('http://127.0.0.1:5321/auth/callback');
       expect(build().needsPersonalClient(adapter.provider), isTrue);
@@ -291,6 +293,53 @@ void main() {
       final updated = jsonDecode(jsonDecode(store.values[key]!)['credential']);
       expect(updated['refresh_token'], claude ? 'second' : 'first');
       expect(updated['access_token'], 'renewed');
+      final settings = await build().personalLoginSettings(
+        restored.id,
+        adapter.provider,
+      );
+      expect(settings, {
+        'personalClientId': 'client',
+        if (custom)
+          'googleCloudProjectId': fallback
+              ? 'personal-project'
+              : 'ignored-project',
+      });
+      expect(
+        await build().personalLoginSettings('another', adapter.provider),
+        isEmpty,
+      );
+      final previous = store.values[key]!;
+      store.values[key] = jsonEncode({
+        ...jsonDecode(previous) as Map,
+        'account': 'other',
+      });
+      expect(
+        await build().personalLoginSettings(restored.id, adapter.provider),
+        isEmpty,
+      );
+      store.values[key] = previous;
+      renewals = 0;
+      final signedIn = await build().connectPersonal(
+        personalClientId: settings['personalClientId'],
+        fallbackProject: settings['googleCloudProjectId'],
+        provider: adapter.provider,
+        accountId: restored.id,
+        displayName: 'Test',
+        redirectUri: redirect,
+        open: (url) async {
+          expect(url.queryParameters['client_id'], 'client');
+          state = url.queryParameters['state']!;
+          challenge = url.queryParameters['code_challenge']!;
+          return redirect.replace(
+            queryParameters: {'state': state, 'code': 'code'},
+          );
+        },
+      );
+      expect(signedIn!.id, restored.id);
+      expect(
+        await build().personalLoginSettings(restored.id, adapter.provider),
+        settings,
+      );
     });
   }
 }

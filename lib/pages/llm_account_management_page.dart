@@ -443,9 +443,15 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       final token = CancelToken();
       _renewals.add(token);
       try {
+        final auth = gateway.oauthAuthorization;
+        final settings = auth is PersonalClientConfiguration
+            ? await (auth as PersonalClientConfiguration).personalLoginSettings(account.id, account.connectorType)
+            : const <String, String>{};
+        if (!mounted || token.isCancelled) return false;
         final saved = await _saveAccountResult(
           gateway,
-          _AccountEditResult(account, '', requiresOAuthAuthorization: true, personalCancelToken: token),
+          _AccountEditResult(account, '', requiresOAuthAuthorization: true,
+              oauthConfiguration: settings, personalCancelToken: token),
         );
         if (saved == null || !mounted) return false;
         await _afterSave(saved);
@@ -745,7 +751,8 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       final provider = result.account.connectorType;
       final auth = gateway.oauthAuthorization;
       String? clientId;
-      if (result.account.authType == 'personal' && auth is PersonalClientConfiguration &&
+      if (result.account.authType == 'personal' && !result.oauthConfiguration.containsKey('personalClientId') &&
+          auth is PersonalClientConfiguration &&
           (auth as PersonalClientConfiguration).needsPersonalClient(provider)) {
         var value = '';
         clientId = await showDialog<String>(context: context, builder: (context) =>

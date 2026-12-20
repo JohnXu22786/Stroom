@@ -2031,6 +2031,7 @@ void main() {
       final restored = (await service.listAccounts()).single;
       expect(restored.authType, 'personal');
       if (!available) expect(restored.status, LlmAccountStatus.needsAttention);
+      final recovery = _PickerAuthorization(service, 'claude')..promptClient = true;
       await tester.pumpWidget(MaterialApp(
         locale: const Locale('en'),
         supportedLocales: AppLocalizations.supportedLocales,
@@ -2040,7 +2041,8 @@ void main() {
           data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5)),
           child: child!,
         ),
-        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+        home: LlmAccountManagementPage(gateway: available
+            ? _testGateway(service, oauthAuthorization: recovery) : _testGateway(service)),
       ));
       await tester.pumpAndSettle();
       await _openManagementDetail(tester, 'Restored Claude');
@@ -12618,6 +12620,9 @@ class _PickerAuthorization extends _RecordingOAuthAuthorization
   bool promptClient = false;
   @override
   bool needsPersonalClient(String provider) => promptClient;
+  @override
+  Future<Map<String, String>> personalLoginSettings(String accountId, String provider) async =>
+      accountId == 'restored' && provider == 'claude' ? const {'personalClientId':'app.example'} : const {};
   @override
   bool get supportsGraphGrant => provider=='m365-graph';
   _PickerAuthorization(this.service, this.provider);

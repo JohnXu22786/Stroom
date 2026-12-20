@@ -540,6 +540,7 @@ abstract interface class GraphGrantAvailability {
 
 abstract interface class PersonalClientConfiguration {
   bool needsPersonalClient(String provider);
+  Future<Map<String, String>> personalLoginSettings(String accountId, String provider);
 }
 
 /// Optional capability for registered personal inference grants.

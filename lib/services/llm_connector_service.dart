@@ -1376,6 +1376,34 @@ class LlmAccountConnectorService {
 
   final Map<String, PersonalInferenceAdapter Function(String)> personalFactories;
 
+  Future<Map<String, String>> personalLoginSettings(String accountId, String provider) async {
+    if (!personalFactories.containsKey(provider)) return const {};
+    final account = await getAccount(accountId);
+    final ref = account?.credentialRef;
+    if (account?.connectorType != provider || account?.authType != 'personal' ||
+        ref == null || !ref.startsWith(_personalPrefix)) return const {};
+    final source = await credentialStore.read(ref);
+    if (source == null) return const {};
+    try {
+      final record = jsonDecode(source);
+      if (record is! Map || record['account'] != accountId || record['provider'] != provider ||
+          record['credential'] is! String) return const {};
+      final grant = jsonDecode(record['credential']);
+      if (grant is! Map || grant['provider'] != provider) return const {};
+      final client = grant['client_id'];
+      if (client is! String || !_validPersonalClient.hasMatch(client)) return const {};
+      final project = grant['fallback_project'];
+      return {
+        'personalClientId': client,
+        if (provider == 'gemini' && project is String) 'googleCloudProjectId': project,
+      };
+    } on FormatException {
+      return const {};
+    }
+  }
+
+  static final _validPersonalClient = RegExp(r'^[A-Za-z0-9._-]{1,256}$');
+
   bool needsPersonalClient(String provider) =>
       personalFactories.containsKey(provider) && !_personalAdapters.containsKey(provider);
 
@@ -1384,7 +1412,7 @@ class LlmAccountConnectorService {
 
   PersonalInferenceAdapter? _personalAdapter(String provider, String? id) {
     if (id == null) return _personalAdapters[provider];
-    if (!RegExp(r'^[A-Za-z0-9._-]{1,256}$').hasMatch(id)) return null;
+    if (!_validPersonalClient.hasMatch(id)) return null;
     return personalFactories[provider]?.call(id);
   }
 
