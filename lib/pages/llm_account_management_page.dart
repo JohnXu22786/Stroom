@@ -24,6 +24,7 @@ import '../services/huggingchat_client.dart';
 import '../services/kimi_web_chat.dart';
 import '../services/yuanbao_chat.dart';
 import '../services/notrack_chat.dart';
+import '../services/arena_web.dart';
 import '../services/blackbox_web.dart';
 import '../services/hyperagent_chat.dart';
 import '../services/poe_web_http.dart';
@@ -6355,6 +6356,18 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 });
                 return;
               }
+              if (value == 'lmarena|cookie') {
+                _handleConnectorSelection('custom-openai-endpoint|cookie');
+                setState(() {
+                  _credential.clear();
+                  _models.clear();
+                  _endpoint.text = arenaBase;
+                  _apiProtocol = 'openai.chat_completions';
+                  _suggestName('Arena');
+                  _step = _AccountStep.configure;
+                });
+                return;
+              }
               if (value == 'blackbox-web|cookie') {
                 _handleConnectorSelection('custom-openai-endpoint|cookie');
                 setState(() {
@@ -7546,6 +7559,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   !(_authType == 'oauth' &&
                   (oauthLimitation != null || _connectorType == 'qoder'))) ...[
                 const SizedBox(height: 8),
+                if (cookie && _endpoint.text.trim() == arenaBase)
+                  const Text('arena-auth-prod-v1=… · Arena model UUID'),
                 if (cookie && _endpoint.text.trim() == blackboxBase)
                   const Text('next-auth.session-token=…; validated=…'),
                 if (cookie && _endpoint.text.trim() == notionBase) ...[
@@ -7737,9 +7752,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                     ),
                   ),
                 ),
-              if (!_details && (const {'uc', 'venice-web', 'kimi-web'}.contains(_connectorType) || cookie && const {zenMuxStudioBase, yuanbaoBase, vercelBase, t3Base}.contains(_endpoint.text.trim())))
+              if (!_details && (const {'uc', 'venice-web', 'kimi-web'}.contains(_connectorType) || cookie && const {arenaBase, zenMuxStudioBase, yuanbaoBase, vercelBase, t3Base}.contains(_endpoint.text.trim())))
                 TextField(
-                  key: ValueKey(_connectorType == 'kimi-web' ? 'llm_kimi_web_models' : _connectorType == 'venice-web' ? 'llm_venice_models' : _connectorType == 'uc' ? 'llm_uc_models' : _endpoint.text.trim() == vercelBase ? 'llm_v0_models' : _endpoint.text.trim() == t3Base ? 'llm_t3_models' : _endpoint.text.trim() == yuanbaoBase ? 'llm_yuanbao_models' : 'llm_zenmux_models'),
+                  key: ValueKey(_endpoint.text.trim() == arenaBase ? 'llm_arena_models' : _connectorType == 'kimi-web' ? 'llm_kimi_web_models' : _connectorType == 'venice-web' ? 'llm_venice_models' : _connectorType == 'uc' ? 'llm_uc_models' : _endpoint.text.trim() == vercelBase ? 'llm_v0_models' : _endpoint.text.trim() == t3Base ? 'llm_t3_models' : _endpoint.text.trim() == yuanbaoBase ? 'llm_yuanbao_models' : 'llm_zenmux_models'),
                   controller: _models,
                   maxLines: 3,
                   minLines: 1,
@@ -9003,7 +9018,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }.contains(widget.account?.connectorType)) {
         modelConfig.remove('apiProtocolOverride');
       }
-      if (const {'uc', 'venice-web', 'kimi-web', 'deepseek-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
+      if (const {'uc', 'venice-web', 'kimi-web', 'deepseek-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, arenaBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
         capabilities['chat'] ??= true;
         capabilities['streaming'] ??= true;
       }
@@ -10756,6 +10771,15 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         title: const ConstrainedText('HyperAgent', maxLines: 1),
         subtitle: const Text('Cookie · Sonnet / Opus / Fable'),
         onTap: () => select('hyperagent|cookie'),
+      ));
+    }
+    if (matchesCookie('arena lmarena arena.ai cookie', const [])) {
+      add('Arena', 'lmarena', ListTile(
+        key: const ValueKey('llm_arena_cookie'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('Arena', maxLines: 1),
+        subtitle: const Text('Cookie · Model UUID'),
+        onTap: () => select('lmarena|cookie'),
       ));
     }
     if (matchesCookie('blackbox blackbox-web cookie', const [blackboxModel])) {
