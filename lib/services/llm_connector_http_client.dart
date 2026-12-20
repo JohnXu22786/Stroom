@@ -400,14 +400,15 @@ class LlmConnectorHttpClient {
             } on DioException catch (error) {
               if (token.isCancelled) throw const LlmConnectorRequestCancelled();
               if (error.response?.statusCode == 401 || error.response?.statusCode == 403) {
+                final denial = error.response?.data;
+                final rejected = error.response?.statusCode == 401 ||
+                    (denial is Map && denial['code'] == 40003);
                 if (exchanged) {
-                  if (!started && attempt == 0 && error.response?.statusCode == 401) continue;
+                  if (!started && attempt == 0 && rejected) continue;
                   throw const LlmConnectorHttpException();
                 }
-                // A generic 403 can be a site restriction, even with a valid session.
-                final denial = error.response?.data;
-                if (error.response?.statusCode == 403 &&
-                    !(denial is Map && denial['code'] == 40003)) {
+                // Generic 403 can reflect a site restriction.
+                if (!rejected) {
                   throw const LlmConnectorHttpException();
                 }
                 accountService.noteRejectedWebsiteSession(saved);
