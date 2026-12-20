@@ -2,11 +2,13 @@ import 'package:dio/dio.dart';
 
 import '../models/ai_stream_event.dart';
 import '../providers/conol_stream.dart';
+import 'llm_output_modalities.dart';
 
 const conolBase = 'https://conol.ai/api';
 typedef ConolHeaders = Future<Map<String, String>> Function();
 
 String conolPrompt(Map body) {
+  requireTextOutput(body);
   bool hasFiles(Map fields) =>
       const ['attachments', 'files', 'ref_file_ids'].any((key) {
         final value = fields[key];

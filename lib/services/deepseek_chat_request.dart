@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 
 import 'llm_connector_authentication.dart';
+import 'llm_output_modalities.dart';
 
 final class DeepSeekRateLimited extends StateError {
   DeepSeekRateLimited() : super('DeepSeek rate limited');
@@ -251,6 +252,7 @@ abstract final class DeepSeekChatRequest {
     }
 
     checkTextOnly(body);
+    requireTextOutput(body);
     final system = <String>[];
     final turns = <String>[];
     String? lastUser;

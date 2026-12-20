@@ -15243,6 +15243,17 @@ Future<void> _rejectWebsiteFiles(LlmConnectorHttpClient client,
     LlmAccount saved, String selected, List<RequestOptions> requests) async {
   final count = requests.length;
   var sent = false;
+  for (final output in ['IMAGE', 'AUDIO', 'VIDEO']) {
+    await expectLater(client.request(
+      account: saved, modelId: selected, stream: true,
+      onRequestSent: () async { sent = true; },
+      body: {
+        'model': selected,
+        'generationConfig': {'responseModalities': ['TEXT', output]},
+        'messages': [{'role': 'user', 'content': 'hello'}],
+      },
+    ), throwsFormatException);
+  }
   for (final key in ['attachments', 'files', 'ref_file_ids']) {
     for (final nested in [true, false]) {
       await expectLater(client.request(
