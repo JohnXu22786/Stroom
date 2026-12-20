@@ -36,6 +36,7 @@ import 'aws_bedrock_event_stream.dart';
 import 'aws_credential_chain.dart';
 import 'aws_sigv4.dart';
 import 'llm_connector_service.dart';
+import 'llm_output_modalities.dart';
 import 'llm_connector_authentication.dart';
 import 'llm_connector_cancellation.dart';
 export 'llm_connector_authentication.dart';
@@ -545,6 +546,14 @@ class LlmConnectorHttpClient {
         throw const LlmConnectorHttpException();
       } on LlmAccountConnectorException {
         throw const LlmConnectorAuthenticationRequired();
+      }
+    }
+    // DeepSeek Flash accepts image inputs but produces text replies.
+    if (storedAccount.connectorType == 'deepseek' && body is Map) {
+      try {
+        requireTextOutput(body);
+      } on FormatException {
+        throw const LlmConnectorHttpException();
       }
     }
     if (storedAccount.connectorType == 'aistudio' &&
