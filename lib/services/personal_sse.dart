@@ -105,7 +105,10 @@ Stream<List<int>> personalSse({
         response.data == null) {
       throw StateError('Invalid personal inference response');
     }
-    await for (final chunk in response.data!.stream) {
+    await for (final chunk in cancellableResponse(
+      response.data!.stream,
+      cancelToken,
+    )) {
       yield chunk;
     }
   } on PersonalRateLimited {

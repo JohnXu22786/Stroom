@@ -22,7 +22,7 @@ class _Transport implements HttpClientAdapter {
   ) async {
     requests++;
     expect(options.followRedirects, isFalse);
-    if (incoming != null)
+    if (incoming != null) {
       return ResponseBody(
         incoming!,
         200,
@@ -30,6 +30,7 @@ class _Transport implements HttpClientAdapter {
           'content-type': [mime],
         },
       );
+    }
     if (status == 0) {
       return ResponseBody(
         Stream.error(Exception('private')),
@@ -169,6 +170,42 @@ void main() {
       expect(transport.closed, !early);
     });
   }
+  test('Personal SSE cancels idle reads and closes client', () async {
+    final token = CancelToken();
+    final idle = StreamController<Uint8List>(onListen: () => token.cancel());
+    addTearDown(idle.close);
+    final transport = _Transport(200, 'text/event-stream');
+    final client = Dio()..httpClientAdapter = transport;
+    client.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (request, handler) {
+          handler.resolve(
+            Response<ResponseBody>(
+              requestOptions: request,
+              statusCode: 200,
+              headers: Headers.fromMap({
+                'content-type': ['text/event-stream'],
+              }),
+              data: ResponseBody(idle.stream, 200),
+            ),
+          );
+        },
+      ),
+    );
+    final stream = personalSse(
+      endpoint: Uri.https('grant.invalid', '/turn'),
+      openClient: () => client,
+      body: {},
+      cancelToken: token,
+    );
+    await expectLater(
+      stream.drain<void>().timeout(const Duration(seconds: 1)),
+      throwsA(isA<LlmConnectorRequestCancelled>()),
+    );
+    expect(idle.hasListener, isFalse);
+    expect(transport.closed, isTrue);
+  });
+
   for (final status in [401, 403, 429, 503]) {
     test('Personal SSE interceptor rejection $status', () async {
       final transport = _Transport(status, 'text/html');
