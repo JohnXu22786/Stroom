@@ -110,6 +110,8 @@ void main() {
     'cleanup timeout',
     'idle body',
     'idle JSON',
+    'idle cancel JSON',
+    'idle cancel SSE',
     'null outer rejection',
     'null business rejection',
     'null data rejection',
@@ -122,8 +124,8 @@ void main() {
   ]) {
     test('temporary session cleanup on $scenario', () async {
       CancelToken? stalled;
-      final jsonIdle = scenario == 'idle JSON';
-      final idleResponse = jsonIdle || scenario == 'idle body';
+      final jsonIdle = scenario.endsWith('JSON');
+      final idleResponse = scenario.startsWith('idle ');
       final mime = jsonIdle ? 'application/json' : 'text/event-stream';
       final idle = StreamController<Uint8List>();
       if (idleResponse) addTearDown(idle.close);
@@ -234,6 +236,22 @@ void main() {
         cancelToken: token,
       );
       expect(paths, isEmpty);
+      if (scenario.startsWith('idle cancel')) {
+        idle.onListen = () => token.cancel();
+        await expectLater(
+          stream.drain<void>().timeout(const Duration(seconds: 1)),
+          throwsA(
+            isA<DioException>().having(
+              (e) => e.type,
+              'type',
+              DioExceptionType.cancel,
+            ),
+          ),
+        );
+        expect(idle.hasListener, isFalse);
+        expect(paths.last, '/api/v0/chat_session/delete');
+        return;
+      }
       if (idleResponse) {
         final deadline = jsonIdle
             ? const Duration(seconds: 5)

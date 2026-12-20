@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 
 import 'llm_connector_authentication.dart';
+import 'llm_connector_cancellation.dart';
 import 'llm_output_modalities.dart';
 
 final class DeepSeekRateLimited extends StateError {
@@ -131,7 +132,10 @@ abstract final class DeepSeekChatRequest {
     final type = response.headers.value('content-type')?.split(';').first;
     if (stream != null && type?.trim().toLowerCase() == 'application/json') {
       final bytes = <int>[];
-      await for (final chunk in stream.timeout(const Duration(seconds: 5))) {
+      await for (final chunk in cancellableResponse(
+        stream.timeout(const Duration(seconds: 5)),
+        cancelToken,
+      )) {
         if (bytes.length + chunk.length > 65536) {
           throw const FormatException('Oversized DeepSeek error');
         }
@@ -150,7 +154,10 @@ abstract final class DeepSeekChatRequest {
       await stream?.listen(null).cancel();
       throw const FormatException('Expected a DeepSeek event stream');
     }
-    return stream.cast<List<int>>().timeout(const Duration(minutes: 2));
+    return cancellableResponse(
+      stream.cast<List<int>>().timeout(const Duration(minutes: 2)),
+      cancelToken,
+    );
   }
 
   static Map<String, dynamic> build({
