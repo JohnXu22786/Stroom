@@ -91,7 +91,7 @@ Stream<List<int>> personalSse({
       throw const LlmConnectorRequestCancelled();
     }
     if (response.statusCode == 429) throw const PersonalRateLimited();
-    if (response.statusCode == 401 || response.statusCode == 403) {
+    if (response.statusCode == 401) {
       throw const LlmConnectorAuthenticationRequired();
     }
     final mime = response.headers
@@ -121,7 +121,7 @@ Stream<List<int>> personalSse({
     }
     final status = error.response?.statusCode;
     if (status == 429) throw const PersonalRateLimited();
-    if (status == 401 || status == 403) {
+    if (status == 401) {
       throw const LlmConnectorAuthenticationRequired();
     }
     throw StateError('Personal transport failed: ${error.type.name}');
