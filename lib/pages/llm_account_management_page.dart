@@ -411,16 +411,22 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
     );
   }
 
-  Future<void> _createInitialGroups(AiGatewayAccount account) async {
+  Future<void> _createInitialGroups(
+    AiGatewayAccount account, {
+    Set<String> previousIds = const {},
+  }) async {
     if (account.models.isEmpty ||
         !(const {'personal', 'session_token', 'cookie'}.contains(account.authType) ||
             visibleSites.containsKey(account.connectorType))) return;
     final management = (await _gatewayFuture).accountManagement;
     final groups = await management.listModelGroups();
     final ids = groups.map((group) => group.id).toSet();
-    final mapped = groups.expand((group) => group.members)
-        .where((member) => member.accountId == account.id)
-        .map((member) => member.upstreamModelId).toSet();
+    final mapped = {
+      ...previousIds,
+      for (final group in groups)
+        for (final member in group.members)
+          if (member.accountId == account.id) member.upstreamModelId,
+    };
     for (final model in account.models) {
       if (model.capabilities['chat'] != true ||
           model.capabilities['streaming'] != true ||
@@ -1520,12 +1526,12 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       ];
       // Personal discovery already committed the verified catalog atomically.
       var updated = account;
-      if (initial) {
+      if (initial || account.authType == 'personal') {
         final current = (await gateway.accountManagement.listAccounts())
             .where((item) => item.id == account.id).firstOrNull;
         if (current == null || current.connectorType != account.connectorType ||
             current.credentialRef != account.credentialRef) return null;
-        if (current.models.isNotEmpty) return current;
+        if (initial && current.models.isNotEmpty) return current;
         updated = current;
       }
       if (account.authType != 'personal') {
@@ -1534,7 +1540,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         );
       }
       if (!initial) {
-        if (account.models.isEmpty) await _createInitialGroups(updated);
+        await _createInitialGroups(updated, previousIds: byUpstreamId.keys.toSet());
         await _reload();
         onChanged();
       }
