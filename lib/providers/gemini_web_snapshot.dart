@@ -7,6 +7,13 @@ Future<String> readGeminiWebSnapshot(
   Stream<List<int>> bytes, {
   Duration idle = const Duration(seconds: 60),
 }) async {
+  return geminiWebSnapshot(await geminiWebBody(bytes, idle: idle));
+}
+
+Future<String> geminiWebBody(
+  Stream<List<int>> bytes, {
+  Duration idle = const Duration(seconds: 60),
+}) async {
   final buffer = BytesBuilder();
   try {
     await for (final chunk in bytes.where((b) => b.isNotEmpty).timeout(idle)) {
@@ -15,7 +22,7 @@ Future<String> readGeminiWebSnapshot(
       }
       buffer.add(chunk);
     }
-    return geminiWebSnapshot(utf8.decode(buffer.takeBytes()));
+    return utf8.decode(buffer.takeBytes());
   } on Exception {
     throw const FormatException('Invalid Gemini website stream');
   }
@@ -23,7 +30,8 @@ Future<String> readGeminiWebSnapshot(
 
 /// Offline decoder for cumulative Gemini website snapshots. A snapshot alone
 /// cannot establish successful completion of the upstream conversation.
-String geminiWebSnapshot(String raw) {
+String geminiWebSnapshot(String raw, {bool requireComplete = false}) {
+  var complete = false;
   const invalid = FormatException('Invalid Gemini website snapshot');
   if (raw.length > _limit) throw invalid;
   String? latest;
@@ -50,10 +58,25 @@ String geminiWebSnapshot(String raw) {
         if (row is! List ||
             row.length < 3 ||
             row[0] != 'wrb.fr' ||
-            row[2] is! String)
+            row[2] is! String) {
           throw invalid;
+        }
         final inner = jsonDecode(row[2] as String);
+        if (requireComplete &&
+            inner is List &&
+            (inner.length < 5 || inner[4] == null)) {
+          continue;
+        }
         if (inner case [_, _, _, _, [[_, final List chunks, ...], ...], ...]) {
+          if (requireComplete) {
+            final candidate = inner[4][0] as List;
+            complete =
+                candidate.length > 8 &&
+                candidate[8] is List &&
+                candidate[8].isNotEmpty &&
+                candidate[8][0] == 2;
+            if (complete && chunks.join().trim().isEmpty) throw invalid;
+          }
           if (chunks.any((chunk) => chunk is! String)) throw invalid;
           final text = chunks.join();
           if (text.trim().isNotEmpty) latest = text;
@@ -65,6 +88,6 @@ String geminiWebSnapshot(String raw) {
   } on FormatException {
     throw invalid;
   }
-  if (pending || latest == null) throw invalid;
+  if (pending || latest == null || requireComplete && !complete) throw invalid;
   return latest;
 }

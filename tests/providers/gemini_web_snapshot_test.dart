@@ -6,6 +6,35 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/providers/gemini_web_snapshot.dart';
 
 void main() {
+  test('website chat rejects unfinished candidates', () {
+    final inner = jsonEncode([
+      null,
+      null,
+      null,
+      null,
+      [
+        [
+          'id',
+          ['partial'],
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          [1],
+        ],
+      ],
+    ]);
+    final raw =
+        ")]}'\n${jsonEncode([
+          ['wrb.fr', null, inner],
+        ])}";
+    expect(
+      () => geminiWebSnapshot(raw, requireComplete: true),
+      throwsFormatException,
+    );
+  });
   const header = ")]}'\r\n\r\n";
   List<Object?> row(List<Object?> chunks) => [
     'wrb.fr',

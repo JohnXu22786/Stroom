@@ -488,7 +488,7 @@ void main() {
   }
 
   for (final dark in [false, true]) {
-  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack', 'InnerAI', 'T3', 'v0', 'Perplexity', 'Grok', 'Dola', 'Notion', 'Poe', 'HyperAgent', 'Blackbox', 'Arena', 'Claude Web']) {
+  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack', 'InnerAI', 'T3', 'v0', 'Perplexity', 'Grok', 'Dola', 'Notion', 'Poe', 'HyperAgent', 'Blackbox', 'Arena', 'Claude Web', 'Gemini Web']) {
     final poe = site == 'Poe';
     final notion = site == 'Notion';
     const notionSecret = 'token_v2=mock; space_id=00000000-0000-4000-8000-000000000001; notion_user_id=00000000-0000-4000-8000-000000000002';
@@ -539,7 +539,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       if (search) expect(find.text('Cookie · 联网搜索 · Auto / Sonar'), findsOneWidget);
-      await tester.tap(find.byKey(ValueKey(site == 'Claude Web' ? 'llm_claude_web_cookie' : 'llm_${site.toLowerCase()}_cookie')));
+      await tester.tap(find.byKey(ValueKey(site == 'Gemini Web' ? 'llm_gemini_web_cookie' : site == 'Claude Web' ? 'llm_claude_web_cookie' : 'llm_${site.toLowerCase()}_cookie')));
       if (grok || v0) {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
@@ -556,7 +556,7 @@ void main() {
       if (site == 'Arena') {
         await tester.enterText(find.byKey(const ValueKey('llm_arena_models')), '11111111-2222-4333-8444-555555555555');
       }
-      await tester.enterText(cookieField, site == 'Claude Web' ? 'sessionKey=mock; lastActiveOrg=11111111-2222-4333-8444-555555555555' : site == 'Arena' ? 'arena-auth-prod-v1=session' : site == 'Blackbox' ? 'next-auth.session-token=mock; validated=test' : poe ? 'p-b=mock' : notion ? notionSecret : dola ? dolaSecret : grok ? 'sso=mock' : search ? '__Secure-next-auth.session-token=mock' : inner ? 'token=mock' : 'sid=mock');
+      await tester.enterText(cookieField, site == 'Gemini Web' ? '__Secure-1PSID=mock' : site == 'Claude Web' ? 'sessionKey=mock; lastActiveOrg=11111111-2222-4333-8444-555555555555' : site == 'Arena' ? 'arena-auth-prod-v1=session' : site == 'Blackbox' ? 'next-auth.session-token=mock; validated=test' : poe ? 'p-b=mock' : notion ? notionSecret : dola ? dolaSecret : grok ? 'sso=mock' : search ? '__Secure-next-auth.session-token=mock' : inner ? 'token=mock' : 'sid=mock');
       if (t3) {
         final field = find.byKey(ValueKey(v0 ? 'llm_v0_models' : 'llm_t3_models'));
         await tester.tap(saveAction());
@@ -627,7 +627,7 @@ void main() {
       await tester.pumpAndSettle();
       final saved = (await service.listAccounts()).single;
       if (site == 'Arena') expect(saved.models.single.upstreamModelId,'11111111-2222-4333-8444-555555555555');
-      expect(saved.endpointConfig['baseUrl'], site == 'Claude Web' ? 'https://claude.ai/api' : site == 'Arena' ? 'https://arena.ai/nextjs-api' : site == 'Blackbox' ? 'https://app.blackbox.ai/api' : site == 'HyperAgent' ? 'https://hyperagent.com/api' : poe ? 'https://www.poe.com/api' : notion ? 'https://app.notion.com/api/v3' : dola ? 'https://www.dola.com/chat' : grok ? 'https://grok.com/rest/app-chat' : search ? 'https://www.perplexity.ai/rest' : inner ? 'https://platformapi.innerai.com/api/v1' : v0 ? 'https://v0.dev/api' : t3 ? 'https://t3.chat/api' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api');
+      expect(saved.endpointConfig['baseUrl'], site == 'Gemini Web' ? 'https://gemini.google.com' : site == 'Claude Web' ? 'https://claude.ai/api' : site == 'Arena' ? 'https://arena.ai/nextjs-api' : site == 'Blackbox' ? 'https://app.blackbox.ai/api' : site == 'HyperAgent' ? 'https://hyperagent.com/api' : poe ? 'https://www.poe.com/api' : notion ? 'https://app.notion.com/api/v3' : dola ? 'https://www.dola.com/chat' : grok ? 'https://grok.com/rest/app-chat' : search ? 'https://www.perplexity.ai/rest' : inner ? 'https://platformapi.innerai.com/api/v1' : v0 ? 'https://v0.dev/api' : t3 ? 'https://t3.chat/api' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api');
       if (notion) expect(saved.models.single.displayName, 'Notion AI');
       if (dola) expect(saved.models.map((m)=>m.upstreamModelId),['dola-speed','dola-deep-think']);
       if (grok) expect(saved.models.map((m)=>m.upstreamModelId),['fast','expert','heavy']);
@@ -637,7 +637,7 @@ void main() {
       if (notrack) expect(saved.models.single.upstreamModelId,'notrack-c');
       if (yuanbao) expect(saved.models.single.upstreamModelId,'hunyuan');
       expect(saved.authType, 'cookie');
-      expect(store.values[saved.credentialRef], site == 'Claude Web' ? 'sessionKey=mock; lastActiveOrg=11111111-2222-4333-8444-555555555555' : site == 'Arena' ? 'arena-auth-prod-v1=session' : site == 'Blackbox' ? 'next-auth.session-token=mock; validated=test' : poe ? 'p-b=mock' : notion ? notionSecret : dola ? dolaSecret : grok ? 'sso=mock' : search ? '__Secure-next-auth.session-token=mock' : inner ? 'token=mock' : 'sid=mock');
+      expect(store.values[saved.credentialRef], site == 'Gemini Web' ? '__Secure-1PSID=mock' : site == 'Claude Web' ? 'sessionKey=mock; lastActiveOrg=11111111-2222-4333-8444-555555555555' : site == 'Arena' ? 'arena-auth-prod-v1=session' : site == 'Blackbox' ? 'next-auth.session-token=mock; validated=test' : poe ? 'p-b=mock' : notion ? notionSecret : dola ? dolaSecret : grok ? 'sso=mock' : search ? '__Secure-next-auth.session-token=mock' : inner ? 'token=mock' : 'sid=mock');
     });
   }
 
