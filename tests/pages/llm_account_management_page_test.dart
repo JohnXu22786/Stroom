@@ -641,9 +641,9 @@ void main() {
     });
   }
 
-    for (final id in ['chatgpt-web','zai-web','doubao-web','tinycms-web','maxai','tencent-aistudio-web','chatgpt-web-codex'])
+    for (final id in ['chatgpt-web','zai-web','doubao-web','tinycms-web','maxai','tencent-aistudio-web','chatgpt-web-codex','deepseek-browser'])
     testWidgets('$id foreground picker dark=$dark', (tester) async {
-      final site=id=='chatgpt-web-codex'?'ChatGPT Web Codex':id=='tencent-aistudio-web'?'Tencent AI Studio':id=='tinycms-web'?'TinyCMS':id=='maxai'?'MaxAI':id=='doubao-web'?'Doubao Web':id=='zai-web'?'Z.ai Web':'ChatGPT Web';
+      final site=id=='deepseek-browser'?'DeepSeek Browser':id=='chatgpt-web-codex'?'ChatGPT Web Codex':id=='tencent-aistudio-web'?'Tencent AI Studio':id=='tinycms-web'?'TinyCMS':id=='maxai'?'MaxAI':id=='doubao-web'?'Doubao Web':id=='zai-web'?'Z.ai Web':'ChatGPT Web';
       await tester.binding.setSurfaceSize(const Size(360, 740));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final store = _MemoryCredentialStore();
@@ -666,7 +666,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       final choice=find.byKey(ValueKey('llm_connector_choice_$id'));
-      final manual=const {'maxai','tinycms-web','tencent-aistudio-web'}.contains(id);
+      final manual=const {'maxai','tinycms-web','tencent-aistudio-web','deepseek-browser'}.contains(id);
       expect(find.descendant(of:choice,matching:find.text(manual?'Send and import manually':'Confirm each turn')),findsOneWidget);
       await tester.tap(choice);
       await tester.pumpAndSettle();

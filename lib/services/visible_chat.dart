@@ -9,6 +9,7 @@ const visibleSites = {
   'doubao-web': 'Doubao Web',
   'tinycms-web': 'TinyCMS',
   'maxai': 'MaxAI',
+  'deepseek-browser': 'DeepSeek Browser',
   'tencent-aistudio-web': 'Tencent AI Studio',
 };
 
@@ -37,6 +38,7 @@ class VisibleTurn {
   static const manualSites = {
     'tinycms-web': 'https://gov.freegpt.win',
     'maxai': 'https://app.maxai.me',
+    'deepseek-browser': 'https://chat.deepseek.com',
     'tencent-aistudio-web': 'https://aistudio.tencent.ai',
   };
   String get origin => manual
