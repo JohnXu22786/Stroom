@@ -28,13 +28,14 @@ void main() {
           );
           final reply = key.currentState!.push(
             MaterialPageRoute<String>(
-              builder: (_) => VisibleChatPage(
+              builder: (_) => VisibleChatPage(accountName: 'Work',
                 turn: VisibleTurn('question', 'id', site: 'deepseek-browser'),
                 evaluate: fallback ? (_) async => false : null,
               ),
             ),
           );
           await tester.pumpAndSettle();
+          expect(find.textContaining('Stroom account: Work'), findsOneWidget);
           if (fallback) {
             for (final label in [if (dark) 'Fill draft']) {
               await tester.ensureVisible(find.text(label));
@@ -49,6 +50,8 @@ void main() {
           }
           expect(find.byType(SelectableText), findsOneWidget);
           expect(find.text('Open website'), findsOneWidget);
+          await tester.drag(find.byType(ListView), const Offset(0, -260));
+          await tester.pumpAndSettle();
           await tester.enterText(find.byType(TextField), 'answer');
           await tester.pumpAndSettle();
           await tester.drag(find.byType(ListView), const Offset(0, -400));
@@ -70,7 +73,7 @@ void main() {
       final turn = VisibleTurn('question', 'turn', site: 'deepseek-browser');
       final calls = <String>[];
       final result = key.currentState!.push<String>(MaterialPageRoute(
-        builder: (_) => VisibleChatPage(turn: turn, evaluate: (script) async {
+        builder: (_) => VisibleChatPage(accountName: 'Work',turn: turn, evaluate: (script) async {
           calls.add(script);
           if (script == turn.fill) return true;
           if (script == turn.sendDraft) return accepted;
@@ -117,7 +120,7 @@ void main() {
         );
         Future<String?> open() => key.currentState!.push(
           MaterialPageRoute<String>(
-            builder: (_) => VisibleChatPage(
+            builder: (_) => VisibleChatPage(accountName: 'Work',
               turn: VisibleTurn('question', 'id', site: site),
               evaluate: (source) async {
                 if (count++ == 0) {

@@ -271,6 +271,7 @@ class LlmConnectorHttpClient {
           !storedAccount.models.any((m) => m.upstreamModelId == modelId)) {
         throw const LlmConnectorHttpException();
       }
+      final accountName = storedAccount.displayName;
       final prompt = conolPrompt(body);
       Stream<AIStreamEvent> answer() async* {
         final token = cancelToken ?? CancelToken();
@@ -287,7 +288,7 @@ class LlmConnectorHttpClient {
         await checkAccount();
         await onRequestSent?.call();
         await checkAccount();
-        final reply = await open(site, prompt, token);
+        final reply = await open(site, accountName, prompt, token);
         if (reply == null || token.isCancelled) throw const LlmConnectorRequestCancelled();
         await checkAccount();
         yield AIStreamEvent(reply);

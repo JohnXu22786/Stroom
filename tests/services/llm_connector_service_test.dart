@@ -756,7 +756,8 @@ void main() {
     platform.debugDefaultTargetPlatformOverride = platform.TargetPlatform.android;
     addTearDown(() {platform.debugDefaultTargetPlatformOverride=null; visibleChat=null;});
     var turns = 0;
-    visibleChat=(provider,prompt,token) async {
+    visibleChat=(provider,accountName,prompt,token) async {
+      expect(accountName, 'Web');
       turns++;
       expect(provider,site);
       expect(prompt,contains('hello'));
@@ -806,7 +807,7 @@ void main() {
     await expectLater(paused.toList(), throwsA(isA<LlmConnectorRequestCancelled>()));
     expect(turns, 2);
     await accounts.saveAccount(saved);
-    visibleChat = (_, _, _) async {
+    visibleChat = (_, _, _, _) async {
       turns++;
       await accounts.deleteAccount(saved.id);
       return 'stale';
