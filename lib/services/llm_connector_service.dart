@@ -614,6 +614,12 @@ abstract final class LlmConnectorRegistry {
       quotaAvailability: LlmQuotaAvailability.requestUsageOnly,
     ),
     if (!kIsWeb) LlmConnectorDefinition(
+      id: 'deepseek-web',
+      displayName: 'DeepSeek Web',
+      protocol: LlmNativeProtocol.openAIChatCompletions,
+      authTypes: {'session_token'},
+    ),
+    if (!kIsWeb) LlmConnectorDefinition(
       id: 'kimi-web',
       displayName: 'Kimi Web',
       protocol: LlmNativeProtocol.openAIChatCompletions,
@@ -1012,7 +1018,7 @@ abstract final class LlmConnectorRegistry {
         'devin-cli-agentic' => 'devin.acp',
         'auggie' => 'auggie.cli',
         'cursor' => 'cursor.agent_connect_rpc',
-        'trae' || 'syntx' || 'twinmind' || 'copilot-web' || 'promptql' || 'chatplayground' || 'adapta-web' || 'venice-web' || 'kimi-web' || 'uc' => 'openai',
+        'trae' || 'syntx' || 'twinmind' || 'copilot-web' || 'promptql' || 'chatplayground' || 'adapta-web' || 'venice-web' || 'kimi-web' || 'deepseek-web' || 'uc' => 'openai',
         'bedrock' => 'openai',
         'openai-compatibility' ||
         'openai-api' ||
@@ -1073,6 +1079,7 @@ abstract final class LlmConnectorRegistry {
 const _syntxPrefix = 'stroom.llm.syntx.';
 const _twinMindPrefix = 'stroom.llm.twinmind.';
 const _personalStepTimeout = Duration(seconds: 30);
+const _deepSeekWebPrefix = 'stroom.llm.deepseek-web.';
 const _kimiWebPrefix = 'stroom.llm.kimi-web.';
 const _venicePrefix = 'stroom.llm.venice-web.';
 const _ucPrefix = 'stroom.llm.uc.';
@@ -1080,13 +1087,18 @@ const _adaptaPrefix = 'stroom.llm.adapta.';
 const _promptQlPrefix = 'stroom.llm.promptql.';
 const _playgroundPrefix = 'stroom.llm.chatplayground.';
 const _copilotWebPrefix = 'stroom.llm.copilot-web.';
-const _websiteSessions = {'syntx', 'twinmind', 'copilot-web', 'promptql', 'chatplayground', 'adapta-web', 'venice-web', 'kimi-web', 'uc'};
+const _websiteSessions = {'syntx', 'twinmind', 'copilot-web', 'promptql', 'chatplayground', 'adapta-web', 'venice-web', 'kimi-web', 'deepseek-web', 'uc'};
 bool _websiteSessionReference(String ref) =>
-    ref.startsWith(_syntxPrefix) || ref.startsWith(_twinMindPrefix) || ref.startsWith(_copilotWebPrefix) || ref.startsWith(_promptQlPrefix) || ref.startsWith(_playgroundPrefix) || ref.startsWith(_adaptaPrefix) || ref.startsWith(_kimiWebPrefix) || ref.startsWith(_venicePrefix) || ref.startsWith(_ucPrefix);
+    ref.startsWith(_syntxPrefix) || ref.startsWith(_twinMindPrefix) || ref.startsWith(_copilotWebPrefix) || ref.startsWith(_promptQlPrefix) || ref.startsWith(_playgroundPrefix) || ref.startsWith(_adaptaPrefix) || ref.startsWith(_deepSeekWebPrefix) || ref.startsWith(_kimiWebPrefix) || ref.startsWith(_venicePrefix) || ref.startsWith(_ucPrefix);
 String _websiteSessionBinding(LlmAccount account) {
   if (!_websiteSessions.contains(account.connectorType) || account.authType != 'session_token' ||
       account.endpointConfig.isNotEmpty) {
     throw const LlmAccountConnectorException();
+  }
+  if (account.connectorType == 'deepseek-web') {
+    if (kIsWeb) throw const LlmAccountConnectorException();
+    final scope = jsonEncode([account.id, 'https://chat.deepseek.com']);
+    return '$_deepSeekWebPrefix${crypto.sha256.convert(utf8.encode(scope))}.';
   }
   if (account.connectorType == 'kimi-web') {
     if (kIsWeb) throw const LlmAccountConnectorException();
@@ -1272,6 +1284,11 @@ abstract interface class PersonalInferenceAdapter {
   });
 }
 
+/// Some OAuth providers require the original state during token exchange.
+abstract interface class PersonalCallbackExchange {
+  Future<String> exchangeCallback(LlmOAuthAuthorizationAttempt attempt, String code);
+}
+
 class PersonalAccess {
   final String subject;
   final bool personalInference;
@@ -1361,7 +1378,9 @@ class LlmAccountConnectorService {
         if (callback == null || !current()) return null;
         final result = attempt.consumeCallback(callback);
         credential = await waitForLogin(
-          adapter.exchange(result.code, attempt.codeVerifier, redirectUri),
+          adapter is PersonalCallbackExchange
+              ? (adapter as PersonalCallbackExchange).exchangeCallback(attempt, result.code)
+              : adapter.exchange(result.code, attempt.codeVerifier, redirectUri),
         )
             .timeout(_personalStepTimeout);
         if (credential.trim().isEmpty) throw const LlmAccountConnectorException();
@@ -2557,7 +2576,7 @@ class LlmAccountConnectorService {
     }
     if (_websiteSessions.contains(account.connectorType)) {
       _websiteSessionBinding(account);
-      if (const {'uc', 'venice-web', 'kimi-web'}.contains(account.connectorType)) return account.models;
+      if (const {'uc', 'venice-web', 'kimi-web', 'deepseek-web'}.contains(account.connectorType)) return account.models;
       if (!refreshRemote && account.models.isNotEmpty) return account.models;
       try {
         Future<String> credential() => readWebsiteSession(account);
@@ -7293,6 +7312,10 @@ class LlmAccountConnectorService {
       authType == 'aws_credentials';
 
   static void _validateAccount(LlmAccount account) {
+    if (account.connectorType == 'deepseek-web' && (account.models.isEmpty ||
+        account.models.any((m) => !const {'standard', 'expert'}.contains(m.upstreamModelId)))) {
+      throw const LlmAccountConnectorException();
+    }
     if (account.connectorType == 'kimi-web' && (account.models.isEmpty ||
         account.models.any((m) => !kimiWebModelIds.contains(m.upstreamModelId)))) {
       throw const LlmAccountConnectorException();

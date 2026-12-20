@@ -13,6 +13,8 @@ import '../../ai_gateway/ai_gateway_realtime_session.dart';
 import '../../models/llm_account.dart';
 import '../../services/llm_account_migration_service.dart';
 import '../../services/llm_connector_service.dart';
+import '../../services/personal_code_assist.dart';
+import '../../services/personal_claude.dart';
 import '../../services/llm_provider_preset_catalog.dart';
 import '../../services/devin_cli_acp_service.dart';
 import '../../services/auggie_cli_service.dart';
@@ -180,7 +182,19 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
     final preferences = _SharedPreferencesLlmAccountPreferences(
       await SharedPreferences.getInstance(),
     );
+    const claudeClient = String.fromEnvironment('STROOM_CLAUDE_PERSONAL_CLIENT_ID');
+    final personalPlans = const String.fromEnvironment('STROOM_CLAUDE_PERSONAL_PLANS')
+        .split(',').map((id) => id.trim()).where((id) => id.isNotEmpty).toSet();
+    const geminiClient = String.fromEnvironment('STROOM_GEMINI_PERSONAL_CLIENT_ID');
+    final personalTiers = const String.fromEnvironment('STROOM_GEMINI_PERSONAL_TIERS')
+        .split(',').map((id) => id.trim()).where((id) => id.isNotEmpty).toSet();
     final accountService = LlmAccountConnectorService(
+      personalAdapters: [
+        if (!kIsWeb && claudeClient.trim().isNotEmpty && personalPlans.isNotEmpty)
+          PersonalClaude(claudeClient.trim(), Dio(), personalPlans: personalPlans),
+        if (!kIsWeb && geminiClient.trim().isNotEmpty && personalTiers.isNotEmpty)
+          PersonalCodeAssist(geminiClient.trim(), Dio(), personalTierIds: personalTiers),
+      ],
       preferences: preferences,
       credentialStore: PlatformLlmCredentialStore(),
     );

@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 import '../models/llm_account.dart';
 import '../models/ai_stream_event.dart';
 import 'conol_chat.dart';
+import 'deepseek_chat_request.dart';
 import 'huggingchat_client.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
@@ -280,6 +281,39 @@ class LlmConnectorHttpClient {
         final secret = await accountService.readWebsiteSession(await checkedSession());
         await checkedSession();
         return secret;
+      }
+      if (saved.connectorType == 'deepseek-web') {
+        Stream<List<int>> completion() async* {
+          if (token.isCancelled) throw const LlmConnectorRequestCancelled();
+          final secret = await credential();
+          await onRequestSent?.call();
+          await checkedSession();
+          final client = _dio.clone(options: BaseOptions(
+            connectTimeout: const Duration(seconds: 10),
+            headers: {'Authorization': 'Bearer $secret'},
+          ));
+          try {
+            yield* DeepSeekChatRequest.granted(
+              authorizedClient: client,
+              model: modelId,
+              eligibleModes: const {'standard': DeepSeekChatMode.standard, 'expert': DeepSeekChatMode.expert},
+              body: body,
+              cancelToken: token,
+            );
+          } on LlmConnectorAuthenticationRequired {
+            accountService.noteRejectedWebsiteSession(saved);
+            rethrow;
+          } on DioException catch (error) {
+            if (token.isCancelled) throw const LlmConnectorRequestCancelled();
+            if (error.response?.statusCode == 401) {
+              accountService.noteRejectedWebsiteSession(saved);
+              throw const LlmConnectorAuthenticationRequired();
+            }
+            if (error.response?.statusCode == 429) throw DeepSeekRateLimited();
+            throw const LlmConnectorHttpException();
+          }
+        }
+        return LlmConnectorResponse(statusCode: 200, body: completion(), observation: LlmConnectorObservation());
       }
       Stream<AIStreamEvent> events() async* {
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();

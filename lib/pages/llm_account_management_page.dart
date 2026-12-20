@@ -8606,6 +8606,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       setState(() => _error = AppLocalizations.of(context)?.llmAccountUiUpstreamModels ?? '上游模型与能力');
       return;
     }
+    if (_connectorType == 'deepseek-web' && modelLines.isEmpty) {
+      modelLines.addAll([['standard'], ['expert']]);
+    }
     if (_connectorType == 'kimi-web' &&
         modelLines.any((line) => !kimiWebModelIds.contains(line.first))) {
       setState(() => _error = 'Kimi Web · k3, k2d6');
@@ -8956,7 +8959,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }.contains(widget.account?.connectorType)) {
         modelConfig.remove('apiProtocolOverride');
       }
-      if (const {'uc', 'venice-web', 'kimi-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, notrackBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
+      if (const {'uc', 'venice-web', 'kimi-web', 'deepseek-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, notrackBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
         capabilities['chat'] ??= true;
         capabilities['streaming'] ??= true;
       }

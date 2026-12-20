@@ -459,6 +459,31 @@ void main() {
   });
   }
 
+  test('DeepSeek Web sends the saved session only to chat.deepseek.com', () async {
+    final dio = Dio();
+    final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);
+    final saved = await accounts.saveAccount(LlmAccount(
+      id: 'web', displayName: 'Web', connectorType: 'deepseek-web', authType: 'session_token', status: LlmAccountStatus.ready,
+      models: [_upstreamModel('standard')],
+    ), secret: 'mock');
+    final paths = <String>[];
+    dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
+      paths.add(request.uri.path);
+      expect(request.uri.origin, 'https://chat.deepseek.com');
+      expect(request.headers['Authorization'], 'Bearer mock');
+      handler.resolve(Response(requestOptions: request, statusCode: 200,
+        headers: Headers.fromMap({'content-type': ['text/event-stream']}),
+        data: request.uri.path.endsWith('/completion') ? ResponseBody.fromString('data: hello', 200, headers: const {'content-type': ['text/event-stream']}) :
+            {'biz_data': {'chat_session': {'id': 'owned'}}}));
+    }));
+    final client = LlmConnectorHttpClient(accountService: accounts, dio: dio);
+    final reply = await client.request(account: saved, modelId: 'standard', stream: true,
+      body: {'model': 'standard', 'messages': [{'role':'user','content':'hello'}]});
+    expect(await utf8.decoder.bind(reply.body as Stream<List<int>>).join(), 'data: hello');
+    expect(paths, ['/api/v0/chat_session/create','/api/v0/chat/completion','/api/v0/chat_session/delete']);
+    expect(dio.options.headers['Authorization'], isNull);
+  });
+
   for (final site in ['promptql', 'syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web', 'uc','venice-web','kimi-web']) {
     final pq = site == 'promptql';
     const pqToken = 'mock.eyJpc3MiOiJlbnJpY2gtdG9rZW4iLCJleHAiOjQxMDI0NDQ4MDAsImh0dHBzOi8vcHJvbXB0cWwuaGFzdXJhLmlvIjp7IngtaGFzdXJhLXByb2plY3QtaWQiOiJwcm9qZWN0In19.mock';
