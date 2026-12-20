@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -30,8 +31,9 @@ Future<String> sendPoeWeb({
       cookie.substring(4).trim().isEmpty) {
     throw const LlmConnectorAuthenticationRequired();
   }
-  if (completedState.trim().isEmpty)
+  if (completedState.trim().isEmpty) {
     throw StateError('Missing Poe completion state');
+  }
   final body = poeWebTurn(
     bot: bot,
     grantedBots: grantedBots,
@@ -68,16 +70,29 @@ Future<String> sendPoeWeb({
             'application/json') {
       await stream?.listen(null).cancel();
       check();
-      if (response.statusCode == 401)
+      if (response.statusCode == 401) {
         throw const LlmConnectorAuthenticationRequired();
+      }
       throw StateError('Unexpected Poe response');
     }
     final bytes = BytesBuilder(copy: false);
-    await for (final chunk in stream) {
-      check();
-      if (bytes.length + chunk.length > 8 * 1024 * 1024)
-        throw StateError('Oversized Poe response');
-      bytes.add(chunk);
+    final chunks = StreamIterator(stream);
+    final cancellation = token.whenCancel.asStream().listen((_) {
+      // A transport close failure must not mask the user's cancellation.
+      unawaited(chunks.cancel().catchError((Object _) {}));
+    });
+    try {
+      while (await chunks.moveNext()) {
+        check();
+        final chunk = chunks.current;
+        if (bytes.length + chunk.length > 8 * 1024 * 1024) {
+          throw StateError('Oversized Poe response');
+        }
+        bytes.add(chunk);
+      }
+    } finally {
+      await cancellation.cancel();
+      await chunks.cancel();
     }
     check();
     return poeWebText(
@@ -88,8 +103,9 @@ Future<String> sendPoeWeb({
     rethrow;
   } on DioException catch (e) {
     check();
-    if (e.response?.statusCode == 401)
+    if (e.response?.statusCode == 401) {
       throw const LlmConnectorAuthenticationRequired();
+    }
     throw StateError('Poe website transport failed');
   } catch (_) {
     check();
