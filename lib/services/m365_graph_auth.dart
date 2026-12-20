@@ -50,6 +50,8 @@ final class GraphChatGrant {
   final String tenantId;
   final String _clientId;
   String? _refreshToken;
+  bool _retired = false;
+  bool get isUsable => !_retired && expiresAt.isAfter(DateTime.now());
   bool get canRenew => _refreshToken != null;
   GraphChatGrant._(
     this.accessToken,
@@ -62,6 +64,8 @@ final class GraphChatGrant {
   Future<GraphChatGrant> renew(http.Client client) async {
     final refresh = _refreshToken;
     if (refresh == null) throw const LlmOAuthFlowException();
+    // Retire before awaiting the exchange, including on permission loss.
+    _retired = true;
     _refreshToken = null;
     return _requestGrant(
       client,
