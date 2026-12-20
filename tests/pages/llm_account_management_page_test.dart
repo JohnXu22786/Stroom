@@ -703,7 +703,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       final choice=find.byKey(ValueKey('llm_connector_choice_$id'));
       final manual=const {'maxai','tinycms-web','tencent-aistudio-web','deepseek-browser'}.contains(id);
-      expect(find.descendant(of:choice,matching:find.text(manual?'Send and import manually':'Confirm each turn')),findsOneWidget);
+      expect(find.descendant(of:choice,matching:find.text(manual?'Confirm or send manually':'Confirm each turn')),findsOneWidget);
       await tester.tap(choice);
       await tester.pumpAndSettle();
       await tester.tap(saveAction());
