@@ -45,6 +45,7 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
   InAppWebViewController? controller;
   bool filled = false, busy = false, failed = false;
   Timer? timer;
+  bool external = false;
   String pasted = '';
   @override
   void dispose() {
@@ -103,7 +104,9 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
   @override
   Widget build(BuildContext context) {
     final zh = Localizations.localeOf(context).languageCode == 'zh';
-    if (widget.evaluate == null && !hasAccountWebView(defaultTargetPlatform)) {
+    if (external ||
+        (widget.evaluate == null &&
+            !hasAccountWebView(defaultTargetPlatform))) {
       final turn = widget.turn;
       final reply = pasted.trim();
       return Scaffold(
@@ -201,6 +204,14 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
                           style: TextStyle(
                             color: Theme.of(context).colorScheme.error,
                           ),
+                        ),
+                      if (failed && !filled && widget.turn.manual)
+                        TextButton(
+                          onPressed: () => setState(() {
+                            external = true;
+                            failed = false;
+                          }),
+                          child: Text(zh ? '改用外部浏览器' : 'Use external browser'),
                         ),
                       if (failed && filled && widget.turn.manual)
                         TextField(
