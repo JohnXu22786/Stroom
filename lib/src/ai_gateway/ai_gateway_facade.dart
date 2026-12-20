@@ -629,6 +629,10 @@ class _LlmGatewayOAuthAuthorization
   bool needsPersonalClient(String provider) => _accounts.needsPersonalClient(provider);
 
   @override
+  Future<Map<String, String>> personalLoginSettings(String accountId, String provider) =>
+      _accounts.personalLoginSettings(accountId, provider);
+
+  @override
   bool get supportsGraphGrant => !kIsWeb && _accounts.graphTenant.isNotEmpty && _accounts.graphClient.isNotEmpty;
   @override
   bool supportsPersonalGrant(String provider) =>
