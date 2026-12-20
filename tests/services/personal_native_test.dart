@@ -25,19 +25,29 @@ class _Claude extends PersonalClaude {
 }
 
 class _Gemini extends PersonalCodeAssist {
-  _Gemini(Dio http) : super('client', http, personalTierIds: {'personal'});
+  _Gemini(Dio http, String project)
+    : super(
+        'client',
+        http,
+        personalTierIds: {'personal'},
+        fallbackProject: project,
+      );
   @override
   Dio openTurn(Map<String, String> headers) =>
       http.clone(options: BaseOptions(headers: headers));
 }
 
 void main() {
-  for (final claude in [true, false]) {
-    test('native personal token, models and SSE claude=$claude', () async {
+  for (final (claude, fallback) in [
+    (true, false),
+    (false, false),
+    (false, true),
+  ]) {
+    test('personal SSE claude=$claude fallback=$fallback', () async {
       final dio = Dio();
       final PersonalOAuthExchange adapter = claude
           ? _Claude(dio)
-          : _Gemini(dio);
+          : _Gemini(dio, fallback ? 'personal-project' : 'unused-project');
       late String state, challenge;
       var calls = 0;
       var renewals = 0;
@@ -46,6 +56,9 @@ void main() {
         InterceptorsWrapper(
           onRequest: (r, h) {
             calls++;
+            if (r.uri.path.endsWith(':retrieveUserQuota')) {
+              expect(r.data['project'], 'personal-project');
+            }
             expect(r.followRedirects, isFalse);
             if (r.uri.path.endsWith('/token') &&
                 r.data['grant_type'] == 'refresh_token') {
@@ -126,7 +139,7 @@ void main() {
               '/v1/userinfo' => {'sub': 'id'},
               '/v1internal:loadCodeAssist' => {
                 'paidTier': {'id': 'personal'},
-                'cloudaicompanionProject': 'personal-project',
+                if (!fallback) 'cloudaicompanionProject': 'personal-project',
               },
               '/v1internal:retrieveUserQuota' => {
                 'buckets': [
