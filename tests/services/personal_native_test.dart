@@ -290,6 +290,11 @@ void main() {
               '/v1internal:retrieveUserQuota' => {
                 'buckets': [
                   {'modelId': model},
+                  {'modelId': model},
+                  {'modelId': 'gemini-embedding-001'},
+                  {'modelId': 'gemini-2.5-flash-preview-tts'},
+                  {'modelId': 'gemini-2.5-flash-native-audio-preview'},
+                  {'modelId': 'gemini-live-2.5-flash-preview'},
                 ],
               },
               _ => throw StateError('unexpected path'),
