@@ -14,6 +14,7 @@ import 'notrack_chat.dart';
 import 'arena_web.dart';
 import 'claude_web.dart';
 import 'gemini_web.dart';
+import 'muse_web.dart';
 import 'blackbox_web.dart';
 import '../providers/m365_graph_chat_provider.dart';
 import 'hyperagent_chat.dart';
@@ -91,7 +92,7 @@ class LlmConnectorResponse {
 /// path, authentication headers, and request body; no protocol conversion is
 /// performed here.
 class LlmConnectorHttpClient {
-  static const nativeCookieEvents = {conolBase, huggingChatBase, yuanbaoBase, geminiWebBase, claudeWebBase, arenaBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, innerAiBase, notionBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base};
+  static const nativeCookieEvents = {conolBase, huggingChatBase, yuanbaoBase, museBase, geminiWebBase, claudeWebBase, arenaBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, innerAiBase, notionBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base};
   final LlmAccountConnectorService accountService;
   final Dio _dio;
   final Future<RealtimeChannelConnection> Function(Uri,Map<String,String>,Duration,{bool followRedirects}) ucSocket;
@@ -518,6 +519,13 @@ class LlmConnectorHttpClient {
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();
         await onRequestSent?.call();
         try {
+          if (cookieBase == museBase) {
+            if (modelId != museModel) throw const LlmConnectorHttpException();
+            Future<String> credential() async => (await headers())['Cookie']!;
+            yield* sendMuseWeb(session: await credential(), credential: credential,
+                prompt: prompt, token: token, connect: ucSocket);
+            return;
+          }
           if (cookieBase == geminiWebBase) {
             yield* sendGeminiWeb(client: _dio, headers: headers, prompt: prompt, model: modelId, token: token);
             return;

@@ -27,6 +27,7 @@ import '../services/notrack_chat.dart';
 import '../services/arena_web.dart';
 import '../services/claude_web.dart';
 import '../services/gemini_web.dart';
+import '../services/muse_web.dart';
 import '../services/blackbox_web.dart';
 import '../services/hyperagent_chat.dart';
 import '../services/poe_web_http.dart';
@@ -6389,17 +6390,19 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 });
                 return;
               }
-              if (value == 'gemini-web|cookie' || value == 'lmarena|cookie' || value == 'claude-web|cookie') {
+              if (value == 'muse-spark-web|cookie' || value == 'gemini-web|cookie' || value == 'lmarena|cookie' || value == 'claude-web|cookie') {
                 final claude = value == 'claude-web|cookie';
                 _handleConnectorSelection('custom-openai-endpoint|cookie');
                 setState(() {
                   _credential.clear();
                   _models.clear();
                   final gemini = value == 'gemini-web|cookie';
+                  final muse = value == 'muse-spark-web|cookie';
+                  if (muse) _models.text = museModel;
                   if (gemini) _models.text = geminiWebModel;
-                  _endpoint.text = gemini ? geminiWebBase : claude ? claudeWebBase : arenaBase;
+                  _endpoint.text = muse ? museBase : gemini ? geminiWebBase : claude ? claudeWebBase : arenaBase;
                   _apiProtocol = 'openai.chat_completions';
-                  _suggestName(gemini ? 'Gemini Web' : claude ? 'Claude Web' : 'Arena');
+                  _suggestName(muse ? 'Meta AI Web' : gemini ? 'Gemini Web' : claude ? 'Claude Web' : 'Arena');
                   _step = _AccountStep.configure;
                 });
                 return;
@@ -7599,6 +7602,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   !(_authType == 'oauth' &&
                   (oauthLimitation != null || _connectorType == 'qoder'))) ...[
                 const SizedBox(height: 8),
+                if (cookie && _endpoint.text.trim() == museBase)
+                  const Text('ecto_1_sess=…; Authorization=…'),
                 if (cookie && _endpoint.text.trim() == geminiWebBase)
                   const Text('__Secure-1PSID=…; __Secure-1PSIDTS=…'),
                 if (cookie && _endpoint.text.trim() == claudeWebBase)
@@ -9065,7 +9070,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }.contains(widget.account?.connectorType)) {
         modelConfig.remove('apiProtocolOverride');
       }
-      if (const {'uc', 'venice-web', 'kimi-web', 'deepseek-web', 'copilot-m365-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, geminiWebBase, claudeWebBase, arenaBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
+      if (const {'uc', 'venice-web', 'kimi-web', 'deepseek-web', 'copilot-m365-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, museBase, geminiWebBase, claudeWebBase, arenaBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
         capabilities['chat'] ??= true;
         capabilities['streaming'] ??= true;
       }
@@ -10818,6 +10823,15 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         title: const ConstrainedText('HyperAgent', maxLines: 1),
         subtitle: const Text('Cookie · Sonnet / Opus / Fable'),
         onTap: () => select('hyperagent|cookie'),
+      ));
+    }
+    if (matchesCookie('meta ai web muse-spark-web gateway.meta.ai cookie', const [])) {
+      add('Meta AI Web', 'muse-spark-web', ListTile(
+        key: const ValueKey('llm_muse_web_cookie'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('Meta AI Web', maxLines: 1),
+        subtitle: const Text('Cookie + Authorization · gateway.meta.ai'),
+        onTap: () => select('muse-spark-web|cookie'),
       ));
     }
     if (matchesCookie('gemini web gemini-web gemini.google.com cookie', const [])) {
