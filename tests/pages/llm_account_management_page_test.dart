@@ -675,6 +675,8 @@ void main() {
       await tester.pumpAndSettle();
       final saved = (await service.listAccounts()).single;
       expect(saved.models.single.upstreamModelId, id);
+      expect(saved.models.single.capabilities['streaming'], isTrue);
+      expect(saved.models.single.capabilities['chat'], isTrue);
       expect(saved.credentialRef,isNull);
       expect(store.values,isEmpty);
     });
