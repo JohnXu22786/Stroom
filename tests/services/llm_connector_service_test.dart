@@ -459,6 +459,44 @@ void main() {
   });
   }
 
+  test('HyperAgent creates, selects and sends with the same Cookie', () async {
+    final dio = Dio();
+    final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);
+    final saved = await accounts.saveAccount(LlmAccount(
+      id: 'ha', displayName: 'HyperAgent', connectorType: 'openai-compatibility', authType: 'cookie', status: LlmAccountStatus.ready,
+      endpointConfig: const {'baseUrl':'https://hyperagent.com/api'}, models: [_upstreamModel('opus-latest')],
+    ), secret: 'sid=mock');
+    final paths = <String>[];
+    dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
+      paths.add(request.uri.path);
+      expect(request.uri.origin,'https://hyperagent.com');
+      expect(request.headers['Cookie'], 'sid=mock');
+      if (paths.length < 3) {
+        if(paths.length == 2) expect(request.data['modelId'],'opus-latest');
+        handler.resolve(Response(requestOptions:request,statusCode:200,data:{'id':'t'}));
+        return;
+      }
+      expect(request.data['enabledIntegrations'],isEmpty);
+      expect(request.data['globalTablesEnabled'],isFalse);
+      handler.resolve(Response(requestOptions: request, statusCode: 200,
+        headers: Headers.fromMap({'content-type': ['text/event-stream']}),
+        data: ResponseBody.fromString('data: {"type":"text","content":"answer"}\n\ndata: {"type":"done"}\n\n',200,headers:const {'content-type':['text/event-stream']})));
+    }));
+    final client = LlmConnectorHttpClient(accountService: accounts, dio: dio);
+    final group = LlmModelGroup(id: 'custom', displayName: 'Custom', members: [
+      LlmModelGroupMember(accountId: saved.id, localModelId: saved.models.single.id, upstreamModelId: 'opus-latest'),
+    ]);
+    await accounts.saveModelGroup(group);
+    final runtime = LlmChatRoutingRuntime(accountService: accounts, connectorClient: client,
+      routingService: LlmRoutingService(accountService: accounts,
+        stateStore: LlmRoutingStateStore(preferences: accounts.preferences), concurrency: LlmConcurrencyReservations()));
+    final route = LlmRoutedChatProvider(runtime: Future.value(runtime), groupId: group.id,
+      localModelId: saved.models.single.id, endpointType: 'openai.chat_completions');
+    final events = route.chatStream(const [{'role':'user','content':'hello'}]);
+    expect(await events.map((event) => event.text).join(), 'answer');
+    expect(paths,['/api/threads','/api/threads/t','/api/threads/t/chat']);
+  });
+
   test('Poe Web sends the saved Cookie to Assistant', () async {
     final dio = Dio();
     final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);
@@ -475,9 +513,17 @@ void main() {
         data: ResponseBody.fromString('{"data":{"chatWithBot":{"text":"reply","state":"complete"}}}', 200, headers: const {'content-type':['application/json']})));
     }));
     final client = LlmConnectorHttpClient(accountService: accounts, dio: dio);
-    final reply = await client.request(account: saved, modelId: 'poe-default', stream: true,
-      body: {'model': 'poe-default', 'messages': [{'role':'user','content':'hello'}]});
-    expect((await (reply.body as Stream).single).text,'reply');
+    final group = LlmModelGroup(id: 'custom', displayName: 'Custom', members: [
+      LlmModelGroupMember(accountId: saved.id, localModelId: saved.models.single.id, upstreamModelId: 'poe-default'),
+    ]);
+    await accounts.saveModelGroup(group);
+    final runtime = LlmChatRoutingRuntime(accountService: accounts, connectorClient: client,
+      routingService: LlmRoutingService(accountService: accounts,
+        stateStore: LlmRoutingStateStore(preferences: accounts.preferences), concurrency: LlmConcurrencyReservations()));
+    final route = LlmRoutedChatProvider(runtime: Future.value(runtime), groupId: group.id,
+      localModelId: saved.models.single.id, endpointType: 'openai.chat_completions');
+    final events = route.chatStream(const [{'role':'user','content':'hello'}]);
+    expect(await events.map((event) => event.text).join(), 'reply');
   });
 
   test('DeepSeek Web sends the saved session only to chat.deepseek.com', () async {

@@ -20,6 +20,9 @@ export '../src/ai_gateway/ai_gateway_facade.dart'
         stableLlmModelGroupLocalModelId,
         llmRouteDecisionLabel;
 
+bool usesNativeCookieEvents(Object? endpoint) =>
+    implementation.LlmChatRoutingRuntime.usesNativeCookieEvents(endpoint);
+
 /// Public factory for the stable application-facing Gateway API.
 class AiGateway {
   static Future<AiGatewayFacade> sharedPlatform() =>

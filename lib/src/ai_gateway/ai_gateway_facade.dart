@@ -72,6 +72,8 @@ String? stableLlmModelGroupLocalModelId(String groupId) {
 /// callers. UI code may use the same account service for configuration, while
 /// routing stays in [LlmRoutingService].
 class LlmChatRoutingRuntime implements AiGatewayFacade {
+  static bool usesNativeCookieEvents(Object? endpoint) =>
+      LlmConnectorHttpClient.nativeCookieEvents.contains(endpoint);
   static Future<LlmChatRoutingRuntime>? _sharedPlatformRuntime;
 
   static AiGatewayProviderCatalog get defaultProviderCatalog =>

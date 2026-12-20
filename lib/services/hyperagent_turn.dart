@@ -1,7 +1,7 @@
 import 'hyperagent_thread.dart';
 
-/// Offline contract only. The server default for omitted integrationMode
-/// is unknown. Do not dispatch until restricted access is confirmed.
+/// Request no integrations. The server default for omitted integrationMode
+/// is unverified. Do not advertise tools for this text route.
 Map<String, Object?> hyperAgentTextTurn({
   required String text,
   required String model,
