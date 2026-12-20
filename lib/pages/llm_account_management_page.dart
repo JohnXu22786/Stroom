@@ -26,6 +26,7 @@ import '../services/yuanbao_chat.dart';
 import '../services/notrack_chat.dart';
 import '../services/arena_web.dart';
 import '../services/claude_web.dart';
+import '../services/gemini_web.dart';
 import '../services/blackbox_web.dart';
 import '../services/hyperagent_chat.dart';
 import '../services/poe_web_http.dart';
@@ -6357,15 +6358,17 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 });
                 return;
               }
-              if (value == 'lmarena|cookie' || value == 'claude-web|cookie') {
+              if (value == 'gemini-web|cookie' || value == 'lmarena|cookie' || value == 'claude-web|cookie') {
                 final claude = value == 'claude-web|cookie';
                 _handleConnectorSelection('custom-openai-endpoint|cookie');
                 setState(() {
                   _credential.clear();
                   _models.clear();
-                  _endpoint.text = claude ? claudeWebBase : arenaBase;
+                  final gemini = value == 'gemini-web|cookie';
+                  if (gemini) _models.text = geminiWebModel;
+                  _endpoint.text = gemini ? geminiWebBase : claude ? claudeWebBase : arenaBase;
                   _apiProtocol = 'openai.chat_completions';
-                  _suggestName(claude ? 'Claude Web' : 'Arena');
+                  _suggestName(gemini ? 'Gemini Web' : claude ? 'Claude Web' : 'Arena');
                   _step = _AccountStep.configure;
                 });
                 return;
@@ -7561,6 +7564,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   !(_authType == 'oauth' &&
                   (oauthLimitation != null || _connectorType == 'qoder'))) ...[
                 const SizedBox(height: 8),
+                if (cookie && _endpoint.text.trim() == geminiWebBase)
+                  const Text('__Secure-1PSID=…; __Secure-1PSIDTS=…'),
                 if (cookie && _endpoint.text.trim() == claudeWebBase)
                   const Text('sessionKey=…; lastActiveOrg=… · claude-…'),
                 if (cookie && _endpoint.text.trim() == arenaBase)
@@ -9025,7 +9030,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }.contains(widget.account?.connectorType)) {
         modelConfig.remove('apiProtocolOverride');
       }
-      if (const {'uc', 'venice-web', 'kimi-web', 'deepseek-web', 'copilot-m365-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, claudeWebBase, arenaBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
+      if (const {'uc', 'venice-web', 'kimi-web', 'deepseek-web', 'copilot-m365-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, geminiWebBase, claudeWebBase, arenaBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
         capabilities['chat'] ??= true;
         capabilities['streaming'] ??= true;
       }
@@ -10778,6 +10783,15 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         title: const ConstrainedText('HyperAgent', maxLines: 1),
         subtitle: const Text('Cookie · Sonnet / Opus / Fable'),
         onTap: () => select('hyperagent|cookie'),
+      ));
+    }
+    if (matchesCookie('gemini web gemini-web gemini.google.com cookie', const [])) {
+      add('Gemini Web', 'gemini-web', ListTile(
+        key: const ValueKey('llm_gemini_web_cookie'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('Gemini Web', maxLines: 1),
+        subtitle: const Text('Cookie · gemini.google.com'),
+        onTap: () => select('gemini-web|cookie'),
       ));
     }
     if (matchesCookie('claude web claude-web claude.ai cookie', const [])) {

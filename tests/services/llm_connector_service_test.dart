@@ -548,6 +548,46 @@ void main() {
     expect(store.values,isEmpty);
   });
 
+  test('Gemini Web routes temporary chat', () async {
+    final dio = Dio();
+    final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);
+    final draft = LlmAccount(
+      id: 'gemini-web', displayName: 'Gemini Web', connectorType: 'openai-compatibility', authType: 'cookie', status: LlmAccountStatus.ready,
+      endpointConfig: const {'baseUrl':'https://gemini.google.com'}, models: [_upstreamModel('gemini-web-default')],
+    );
+    await expectLater(accounts.saveAccount(draft, secret: 'next-auth.session-token=mock'), throwsA(isA<LlmAccountConnectorException>()));
+    expect(await accounts.listAccounts(), isEmpty);
+    final saved = await accounts.saveAccount(draft, secret: '__Secure-1PSID=mock');
+    dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
+      expect(request.uri.origin,'https://gemini.google.com');
+      expect(request.followRedirects,isFalse);
+      expect(request.headers['Cookie'],'__Secure-1PSID=mock');
+      var body='{"SNlM0e":"mock","cfb2h":"build","FdrFJe":"session"}';
+      if(request.method=='POST') {
+        expect(request.uri.path,endsWith('/StreamGenerate'));
+        expect(request.data['at'],'mock');
+        final input=jsonDecode(jsonDecode(request.data['f.req'])[1]);
+        expect(input[45],1);
+        expect(input[0][0],contains('hello'));
+        final inner=jsonEncode([null,null,null,null,[['id',['reply'],null,null,null,null,null,null,[2]]]]);
+        body=")]}'\n"+jsonEncode([['wrb.fr',null,inner]]);
+      } else {expect(request.uri.path,'/app');}
+      handler.resolve(Response(requestOptions:request,statusCode:200,data:ResponseBody.fromString(body,200)));
+    }));
+    final client = LlmConnectorHttpClient(accountService: accounts, dio: dio);
+    final group = LlmModelGroup(id: 'custom', displayName: 'Custom', members: [
+      LlmModelGroupMember(accountId: saved.id, localModelId: saved.models.single.id, upstreamModelId: 'gemini-web-default'),
+    ]);
+    await accounts.saveModelGroup(group);
+    final runtime = LlmChatRoutingRuntime(accountService: accounts, connectorClient: client,
+      routingService: LlmRoutingService(accountService: accounts,
+        stateStore: LlmRoutingStateStore(preferences: accounts.preferences), concurrency: LlmConcurrencyReservations()));
+    final route = LlmRoutedChatProvider(runtime: Future.value(runtime), groupId: group.id,
+      localModelId: saved.models.single.id, endpointType: 'openai.chat_completions');
+    final events = route.chatStream(const [{'role':'user','content':'hello'}]);
+    expect(await events.map((event) => event.text).join(), 'reply');
+  });
+
   test('Claude Web routes temporary chat', () async {
     final dio = Dio();
     final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);
