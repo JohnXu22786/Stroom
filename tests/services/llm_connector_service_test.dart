@@ -548,6 +548,38 @@ void main() {
     expect(store.values,isEmpty);
   });
 
+  test('Arena routes only participant A', () async {
+    final dio = Dio();
+    final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);
+    final draft = LlmAccount(
+      id: 'arena', displayName: 'Arena', connectorType: 'openai-compatibility', authType: 'cookie', status: LlmAccountStatus.ready,
+      endpointConfig: const {'baseUrl':'https://arena.ai/nextjs-api'}, models: [_upstreamModel('11111111-2222-4333-8444-555555555555')],
+    );
+    await expectLater(accounts.saveAccount(draft, secret: 'next-auth.session-token=mock'), throwsA(isA<LlmAccountConnectorException>()));
+    expect(await accounts.listAccounts(), isEmpty);
+    final saved = await accounts.saveAccount(draft, secret: 'arena-auth-prod-v1=mock');
+    dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
+      expect(request.uri.toString(), 'https://arena.ai/nextjs-api/stream/create-evaluation');
+      expect(request.headers['Cookie'], 'arena-auth-prod-v1=mock');
+      expect(request.data['modelAId'], saved.models.single.upstreamModelId);
+      handler.resolve(Response(requestOptions: request, statusCode: 200,
+        headers: Headers.fromMap({'content-type': ['text/plain']}),
+        data: ResponseBody.fromString('b0:"hidden"\na0:"reply"\nad:{"finishReason":"stop"}\n', 200, headers: const {'content-type':['text/plain']})));
+    }));
+    final client = LlmConnectorHttpClient(accountService: accounts, dio: dio);
+    final group = LlmModelGroup(id: 'custom', displayName: 'Custom', members: [
+      LlmModelGroupMember(accountId: saved.id, localModelId: saved.models.single.id, upstreamModelId: '11111111-2222-4333-8444-555555555555'),
+    ]);
+    await accounts.saveModelGroup(group);
+    final runtime = LlmChatRoutingRuntime(accountService: accounts, connectorClient: client,
+      routingService: LlmRoutingService(accountService: accounts,
+        stateStore: LlmRoutingStateStore(preferences: accounts.preferences), concurrency: LlmConcurrencyReservations()));
+    final route = LlmRoutedChatProvider(runtime: Future.value(runtime), groupId: group.id,
+      localModelId: saved.models.single.id, endpointType: 'openai.chat_completions');
+    final events = route.chatStream(const [{'role':'user','content':'hello'}]);
+    expect(await events.map((event) => event.text).join(), 'reply');
+  });
+
   test('Blackbox sends the saved Cookie and validation separately', () async {
     final dio = Dio();
     final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);

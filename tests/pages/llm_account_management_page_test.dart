@@ -488,7 +488,7 @@ void main() {
   }
 
   for (final dark in [false, true]) {
-  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack', 'InnerAI', 'T3', 'v0', 'Perplexity', 'Grok', 'Dola', 'Notion', 'Poe', 'HyperAgent', 'Blackbox']) {
+  for (final site in ['Conol', 'HuggingChat', 'Yuanbao', 'Notrack', 'InnerAI', 'T3', 'v0', 'Perplexity', 'Grok', 'Dola', 'Notion', 'Poe', 'HyperAgent', 'Blackbox', 'Arena']) {
     final poe = site == 'Poe';
     final notion = site == 'Notion';
     const notionSecret = 'token_v2=mock; space_id=00000000-0000-4000-8000-000000000001; notion_user_id=00000000-0000-4000-8000-000000000002';
@@ -550,7 +550,10 @@ void main() {
       if (notion) {
         expect(find.textContaining('Notion workspace'), findsOneWidget);
       }
-      await tester.enterText(cookieField, site == 'Blackbox' ? 'next-auth.session-token=mock; validated=test' : poe ? 'p-b=mock' : notion ? notionSecret : dola ? dolaSecret : grok ? 'sso=mock' : search ? '__Secure-next-auth.session-token=mock' : inner ? 'token=mock' : 'sid=mock');
+      if (site == 'Arena') {
+        await tester.enterText(find.byKey(const ValueKey('llm_arena_models')), '11111111-2222-4333-8444-555555555555');
+      }
+      await tester.enterText(cookieField, site == 'Arena' ? 'arena-auth-prod-v1=mock' : site == 'Blackbox' ? 'next-auth.session-token=mock; validated=test' : poe ? 'p-b=mock' : notion ? notionSecret : dola ? dolaSecret : grok ? 'sso=mock' : search ? '__Secure-next-auth.session-token=mock' : inner ? 'token=mock' : 'sid=mock');
       if (t3) {
         final field = find.byKey(ValueKey(v0 ? 'llm_v0_models' : 'llm_t3_models'));
         await tester.tap(saveAction());
@@ -620,7 +623,8 @@ void main() {
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
       final saved = (await service.listAccounts()).single;
-      expect(saved.endpointConfig['baseUrl'], site == 'Blackbox' ? 'https://app.blackbox.ai/api' : site == 'HyperAgent' ? 'https://hyperagent.com/api' : poe ? 'https://www.poe.com/api' : notion ? 'https://app.notion.com/api/v3' : dola ? 'https://www.dola.com/chat' : grok ? 'https://grok.com/rest/app-chat' : search ? 'https://www.perplexity.ai/rest' : inner ? 'https://platformapi.innerai.com/api/v1' : v0 ? 'https://v0.dev/api' : t3 ? 'https://t3.chat/api' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api');
+      if (site == 'Arena') expect(saved.models.single.upstreamModelId,'11111111-2222-4333-8444-555555555555');
+      expect(saved.endpointConfig['baseUrl'], site == 'Arena' ? 'https://arena.ai/nextjs-api' : site == 'Blackbox' ? 'https://app.blackbox.ai/api' : site == 'HyperAgent' ? 'https://hyperagent.com/api' : poe ? 'https://www.poe.com/api' : notion ? 'https://app.notion.com/api/v3' : dola ? 'https://www.dola.com/chat' : grok ? 'https://grok.com/rest/app-chat' : search ? 'https://www.perplexity.ai/rest' : inner ? 'https://platformapi.innerai.com/api/v1' : v0 ? 'https://v0.dev/api' : t3 ? 'https://t3.chat/api' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api');
       if (notion) expect(saved.models.single.displayName, 'Notion AI');
       if (dola) expect(saved.models.map((m)=>m.upstreamModelId),['dola-speed','dola-deep-think']);
       if (grok) expect(saved.models.map((m)=>m.upstreamModelId),['fast','expert','heavy']);
@@ -630,7 +634,7 @@ void main() {
       if (notrack) expect(saved.models.single.upstreamModelId,'notrack-c');
       if (yuanbao) expect(saved.models.single.upstreamModelId,'hunyuan');
       expect(saved.authType, 'cookie');
-      expect(store.values[saved.credentialRef], site == 'Blackbox' ? 'next-auth.session-token=mock; validated=test' : poe ? 'p-b=mock' : notion ? notionSecret : dola ? dolaSecret : grok ? 'sso=mock' : search ? '__Secure-next-auth.session-token=mock' : inner ? 'token=mock' : 'sid=mock');
+      expect(store.values[saved.credentialRef], site == 'Arena' ? 'arena-auth-prod-v1=mock' : site == 'Blackbox' ? 'next-auth.session-token=mock; validated=test' : poe ? 'p-b=mock' : notion ? notionSecret : dola ? dolaSecret : grok ? 'sso=mock' : search ? '__Secure-next-auth.session-token=mock' : inner ? 'token=mock' : 'sid=mock');
     });
   }
 
