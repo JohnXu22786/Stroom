@@ -7279,6 +7279,8 @@ void main() {
               jsonEncode({
                 'data': [
                   {'id': 'deepseek-chat'},
+                  {'id': 'deepseek-flash'},
+                  {'id': 'deepseek-flash-preview'},
                   {'id': 'text-embedding-v3'},
                   {'id': 'deepseek-reranker'},
                 ],
@@ -7309,7 +7311,11 @@ void main() {
           captured?.headers['Authorization'],
           'Bearer deepseek-private-key',
         );
-        expect(models.map((model) => model.upstreamModelId), ['deepseek-chat']);
+        expect(models.map((model) => model.upstreamModelId), [
+          'deepseek-chat', 'deepseek-flash', 'deepseek-flash-preview',
+        ]);
+        expect(models[1].capabilities['tools'], isTrue);
+        expect(models.last.capabilities['tools'], isNot(true));
       },
     );
 
