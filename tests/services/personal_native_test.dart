@@ -489,13 +489,17 @@ void main() {
       grant['expires_at'] = DateTime.utc(2000).toIso8601String();
       savedSecret['credential'] = jsonEncode(grant);
       store.values[key] = jsonEncode(savedSecret);
-      await expectLater(
-        build().discoverModels(restored, refreshRemote: true),
-        throwsA(isA<LlmAccountConnectorException>()),
-      );
+      final expiredService = build();
+      await expectLater(expiredService.discoverModels(restored, refreshRemote: true),
+          throwsA(isA<LlmAccountConnectorException>()));
+      expect((await expiredService.getAccount(restored.id))!.status,
+          LlmAccountStatus.needsAttention);
       expect(calls, beforeExpiry);
-      grant['refresh_token'] = 'first';
       final now = DateTime.now().toUtc();
+      grant['expires_at'] = now.add(const Duration(seconds: 30)).toIso8601String();
+      final valid = jsonEncode(grant);
+      expect(await adapter.renewIfExpired(valid), valid);
+      grant['refresh_token'] = 'first';
       grant['expires_at'] = now.add(const Duration(minutes: 5)).toIso8601String();
       final fresh = jsonEncode(grant);
       expect(await adapter.renewIfExpired(fresh), fresh);
