@@ -384,8 +384,11 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
     );
     if (saved == null || !mounted) return;
     final l10n = AppLocalizations.of(context);
-    if (saved.authType == 'session_token' && saved.models.isEmpty &&
-        const {'syntx', 'twinmind', 'copilot-web', 'promptql', 'chatplayground', 'adapta-web'}.contains(saved.connectorType)) {
+    final sessionCatalog = saved.authType == 'session_token' &&
+        const {'syntx', 'twinmind', 'copilot-web', 'promptql', 'chatplayground', 'adapta-web'}.contains(saved.connectorType);
+    final cookieCatalog = saved.authType == 'cookie' &&
+        const {conolBase, huggingChatBase, innerAiBase}.contains(saved.endpointConfig['baseUrl']);
+    if (saved.models.isEmpty && (sessionCatalog || cookieCatalog)) {
       final refreshed = await _refreshModels(saved, l10n, () {}, initial: true);
       if (mounted && refreshed != null) await _afterSave(refreshed);
       return;

@@ -509,6 +509,19 @@ void main() {
       final store = _MemoryCredentialStore();
       final service = LlmAccountConnectorService(
         preferences: _MemoryPreferences(), credentialStore: store,
+        dio: Dio()..httpClientAdapter = _FunctionalAdapter((request) async {
+          final data = switch (request.uri.toString()) {
+            'https://conol.ai/api/agent-servers' => [{'models':['model']}],
+            'https://huggingface.co/chat/api/v2/models' => {'json':[{'id':'model','displayName':'Demo'}]},
+            'https://platformapi.innerai.com/api/v1/users/profile' => {'email':'user@example.invalid'},
+            'https://platformapi.innerai.com/api/v1/ai_models' => [
+              {'id':'demo','llm_model':'model','enable':true,'visible':true,'ai_model_categories':[{'name':'text'}]},
+            ],
+            _ => throw StateError('Unexpected catalog request'),
+          };
+          return ResponseBody.fromString(jsonEncode(data), 200,
+              headers: const {'content-type':['application/json']});
+        }),
       );
       await tester.pumpWidget(MaterialApp(
         theme: dark ? ThemeData.dark() : ThemeData.light(),
@@ -627,6 +640,11 @@ void main() {
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
       final saved = (await service.listAccounts()).single;
+      expect(saved.models, isNotEmpty);
+      for (final model in saved.models) {
+        expect(model.capabilities['chat'], isTrue, reason: site);
+        expect(model.capabilities['streaming'], isTrue, reason: site);
+      }
       if (site == 'Arena') expect(saved.models.single.upstreamModelId,'11111111-2222-4333-8444-555555555555');
       expect(saved.endpointConfig['baseUrl'], site == 'Meta AI Web' ? 'https://gateway.meta.ai' : site == 'Gemini Web' ? 'https://gemini.google.com' : site == 'Claude Web' ? 'https://claude.ai/api' : site == 'Arena' ? 'https://arena.ai/nextjs-api' : site == 'Blackbox' ? 'https://app.blackbox.ai/api' : site == 'HyperAgent' ? 'https://hyperagent.com/api' : poe ? 'https://www.poe.com/api' : notion ? 'https://app.notion.com/api/v3' : dola ? 'https://www.dola.com/chat' : grok ? 'https://grok.com/rest/app-chat' : search ? 'https://www.perplexity.ai/rest' : inner ? 'https://platformapi.innerai.com/api/v1' : v0 ? 'https://v0.dev/api' : t3 ? 'https://t3.chat/api' : notrack ? 'https://notrack.ai/api' : yuanbao ? 'https://yuanbao.tencent.com/api' : hugging ? 'https://huggingface.co/chat' : 'https://conol.ai/api');
       if (notion) expect(saved.models.single.displayName, 'Notion AI');
