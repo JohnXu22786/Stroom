@@ -56,6 +56,16 @@ Future<void> chooseWebsiteModel(WidgetTester tester, String site, String model) 
   await tester.pump(const Duration(milliseconds: 450));
 }
 
+Future<void> expectInitialCatalog(LlmAccountConnectorService service) async {
+  final accounts = await service.listAccounts();
+  final groups = await service.listModelGroups();
+  final models = accounts.single.models;
+  expect(groups.map((g) => g.members.single.upstreamModelId),
+      unorderedEquals(models.map((m) => m.upstreamModelId)));
+  expect(buildLlmModelGroupProviderConfigs(accounts: accounts, groups: groups),
+      hasLength(models.length));
+}
+
 void main() {
   final search = find.byKey(const ValueKey('llm_connector_picker_search'));
   final change = find.byKey(const ValueKey('llm_connector_picker_open'));
@@ -641,6 +651,7 @@ void main() {
       await tester.pumpAndSettle();
       final saved = (await service.listAccounts()).single;
       expect(saved.models, isNotEmpty);
+      await expectInitialCatalog(service);
       for (final model in saved.models) {
         expect(model.capabilities['chat'], isTrue, reason: site);
         expect(model.capabilities['streaming'], isTrue, reason: site);
@@ -696,6 +707,7 @@ void main() {
       expect(saved.models.single.capabilities['streaming'], isTrue);
       expect(saved.models.single.capabilities['chat'], isTrue);
       expect(saved.credentialRef,isNull);
+      await expectInitialCatalog(service);
       expect(store.values,isEmpty);
     });
     for (final site in ['Microsoft 365 Copilot Web', 'Syntx', 'TwinMind', 'Microsoft Copilot Web', 'ChatPlayground', 'PromptQL', 'Adapta', 'UC', 'Venice Web', 'Kimi Web', 'DeepSeek Web']) {
@@ -768,6 +780,7 @@ void main() {
       expect(saved.authType, 'session_token');
       expect(saved.models, offline ? isEmpty : isNotEmpty);
       expect(synced, [saved.models.length, -1]);
+      await expectInitialCatalog(service);
       for (final model in saved.models) {
         expect(model.capabilities['chat'], isTrue, reason: id);
         expect(model.capabilities['streaming'], isTrue, reason: id);
@@ -2371,6 +2384,7 @@ void main() {
       expect(saved.connectorType, provider);
       expect(saved.authType, 'personal');
       expect(saved.models.single.upstreamModelId, 'allowed');
+      await expectInitialCatalog(service);
       expect(saved.displayName, isNotEmpty);
       expect(prefs.values.toString(), isNot(contains('private-grant')));
       expect(find.byKey(ValueKey('llm_personal_$provider')), findsNothing);
@@ -2431,6 +2445,7 @@ void main() {
       expect(saved.connectorType, provider);
       expect(saved.authType, 'personal');
       expect(saved.models.single.upstreamModelId, 'allowed');
+      await expectInitialCatalog(service);
       expect(saved.displayName, isNotEmpty);
       expect(prefs.values.toString(), isNot(contains('private-grant')));
       expect(find.byKey(ValueKey('llm_personal_$provider')), findsNothing);
@@ -12783,7 +12798,8 @@ class _AvailablePersonal extends Fake implements PersonalInferenceAdapter {
     subject: 'member',
     personalInference: credential == 'private-grant',
     expiresAt: DateTime.now().add(const Duration(hours: 1)),
-    models: [LlmUpstreamModel(id: 'local', upstreamModelId: 'allowed', displayName: 'Allowed')],
+    models: [LlmUpstreamModel(id: 'local', upstreamModelId: 'allowed', displayName: 'Allowed',
+        capabilities: const {'chat': true, 'streaming': true})],
   );
   _AvailablePersonal(this.provider);
   @override
