@@ -7,7 +7,8 @@ import 'llm_connector_service.dart';
 import 'personal_oauth_exchange.dart';
 import 'personal_sse.dart';
 
-class PersonalCodeAssist extends PersonalOAuthExchange {
+class PersonalCodeAssist extends PersonalOAuthExchange
+    implements PersonalProjectGrant {
   PersonalCodeAssist(
     super.clientId,
     super.http, {
@@ -18,6 +19,25 @@ class PersonalCodeAssist extends PersonalOAuthExchange {
   });
   final Set<String> personalTierIds;
   final String fallbackProject;
+  static final _validProject = RegExp(r'^[a-z][a-z0-9-]{4,28}[a-z0-9]$');
+
+  @override
+  String withProject(String credential, String project) {
+    if (!_validProject.hasMatch(project))
+      throw const LlmAccountConnectorException();
+    final grant = jsonDecode(credential) as Map<String, dynamic>;
+    return jsonEncode({...grant, 'fallback_project': project});
+  }
+
+  @override
+  Future<String> renewIfExpired(String credential) async {
+    final renewed = await super.renewIfExpired(credential);
+    final project = jsonDecode(credential)['fallback_project'];
+    return project == null || renewed == credential
+        ? renewed
+        : withProject(renewed, project);
+  }
+
   @override
   String get provider => 'gemini';
   static const _host = 'cloudcode-pa.googleapis.com';
@@ -66,9 +86,10 @@ class PersonalCodeAssist extends PersonalOAuthExchange {
       'metadata': {'ideType': 'IDE_UNSPECIFIED', 'pluginType': 'GEMINI'},
     });
     final assigned = profile['cloudaicompanionProject'];
+    final fallback = grant['fallback_project'] ?? fallbackProject;
     final project = assigned == null || assigned == ''
-        ? (RegExp(r'^[a-z][a-z0-9-]{4,28}[a-z0-9]$').hasMatch(fallbackProject)
-              ? fallbackProject
+        ? (fallback is String && _validProject.hasMatch(fallback)
+              ? fallback
               : null)
         : assigned;
     final paid = profile['paidTier'];

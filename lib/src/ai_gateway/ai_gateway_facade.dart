@@ -704,6 +704,7 @@ class _LlmGatewayOAuthAuthorization
         final closed = Completer<void>();
         cancelBrowser = closed;
         final saved = await _accounts.connectPersonal(
+          fallbackProject: account.connectorType == 'gemini' ? configuration['googleCloudProjectId'] : null,
           cancelToken: personalCancelToken,
           provider: account.connectorType,
           accountId: account.id,
