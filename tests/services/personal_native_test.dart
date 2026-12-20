@@ -127,10 +127,7 @@ void main() {
           : 'client';
       final PersonalOAuthExchange adapter = claude
           ? _Claude(dio, client)
-          : _Gemini(
-              dio,
-              fallback && !custom ? 'personal-project' : 'unused-project',
-            );
+          : _Gemini(dio, fallback && !custom ? 'personal-project' : '');
       late String state, challenge;
       var calls = 0;
       var renewals = 0;
@@ -265,17 +262,24 @@ void main() {
             : 'http://127.0.0.1:5321/auth/callback',
       );
       expect(build().needsPersonalClient(adapter.provider), !builtin);
-      final saved = await build().connectPersonal(
+      var prompts = 0;
+      var opened = 0;
+      Future<LlmAccount?> login(bool cancel) => build().connectPersonal(
         personalClientId: builtin ? null : client,
         personalClientSecret: custom ? 'runtime-test' : null,
-        fallbackProject: custom
-            ? (fallback ? 'personal-project' : 'ignored-project')
-            : null,
+        requestPersonalProject: () async {
+          prompts++;
+          expect(custom && fallback, isTrue);
+          if (cancel) return null;
+          return 'personal-project';
+        },
+        fallbackProject: custom && !fallback ? 'ignored-project' : null,
         provider: adapter.provider,
         accountId: 'personal',
         displayName: 'Test',
         redirectUri: redirect,
         open: (url) async {
+          opened++;
           expect(url.queryParameters.containsKey('client_secret'), isFalse);
           expect(url.queryParameters['code'], builtin ? 'true' : null);
           expect(url.queryParameters['redirect_uri'], redirect.toString());
@@ -290,6 +294,14 @@ void main() {
           );
         },
       );
+      if (custom && fallback) {
+        expect(await login(true), isNull);
+        expect(store.values, isEmpty);
+        expect(await build().listAccounts(), isEmpty);
+      }
+      final saved = await login(false);
+      expect(prompts, custom && fallback ? 2 : 0);
+      expect(opened, custom && fallback ? 2 : 1);
       expect(prefs.values.toString(), isNot(contains('mock')));
       final accounts = build();
       final restored = (await accounts.getAccount(saved!.id))!;

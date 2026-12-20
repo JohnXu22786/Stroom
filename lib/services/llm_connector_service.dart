@@ -1316,6 +1316,10 @@ abstract interface class RenewablePersonalGrant {
   Future<String> renewIfExpired(String credential);
 }
 
+class PersonalProjectRequired extends LlmAccountConnectorException {
+  const PersonalProjectRequired();
+}
+
 abstract interface class PersonalProjectGrant {
   String withProject(String credential, String project);
 }
@@ -1460,6 +1464,7 @@ class LlmAccountConnectorService {
     String? fallbackProject,
     String? personalClientId,
     String? personalClientSecret,
+    Future<String?> Function()? requestPersonalProject,
   }) async {
     if (personalClientSecret != null && (provider != 'gemini' || personalClientId == null)) {
       throw const LlmAccountConnectorException();
@@ -1479,8 +1484,8 @@ class LlmAccountConnectorService {
     bool current() => _pendingPersonal[accountId] == ticket &&
         cancelToken?.isCancelled != true;
     try {
-      final String credential;
-      final PersonalAccess access;
+      String credential;
+      PersonalAccess access;
       try {
         final attempt = LlmOAuthAuthorizationAttempt.personal(
           redirectUri: redirectUri,
@@ -1509,7 +1514,18 @@ class LlmAccountConnectorService {
             (adapter as PersonalProjectGrant).withProject(exchanged, fallbackProject);
         if (credential.trim().isEmpty) throw const LlmAccountConnectorException();
         if (!current()) return null;
-        access = await waitForLogin(adapter.inspect(credential)).timeout(_personalStepTimeout);
+        Future<PersonalAccess> inspect() =>
+            waitForLogin(adapter.inspect(credential)).timeout(_personalStepTimeout);
+        try {
+          access = await inspect();
+        } on PersonalProjectRequired {
+          if (!current() || provider != 'gemini' || fallbackProject != null ||
+              requestPersonalProject == null || adapter is! PersonalProjectGrant) rethrow;
+          final project = await waitForLogin(requestPersonalProject());
+          if (project == null || !current()) return null;
+          credential = (adapter as PersonalProjectGrant).withProject(exchanged, project);
+          access = await inspect();
+        }
         access.validate();
         if (!current()) return null;
       } catch (_) {
