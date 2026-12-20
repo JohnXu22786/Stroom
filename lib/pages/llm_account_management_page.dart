@@ -6,7 +6,7 @@ import 'dart:math';
 import 'dart:math' as math;
 
 import 'package:dio/dio.dart' show CancelToken;
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -6968,7 +6968,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                             _authType == 'none'
                       ? l10n?.llmAccountGuideCustomNoAuth ??
                             'Enter the service base URL below. Use this option only if the service accepts requests without an API key.'
-                      : VisibleTurn.manualSites.containsKey(_connectorType) ? (Localizations.localeOf(context).languageCode=='zh'?'在内置网页手动发送并选中回答取回。':'Send manually in the browser and select the answer to import.') : visibleSites.containsKey(_connectorType)
+                      : visibleSites.containsKey(_connectorType) && !hasAccountWebView(defaultTargetPlatform) ? (Localizations.localeOf(context).languageCode=='zh'?'手动复制提问到浏览器发送，再粘贴回答。':'Copy the prompt into your browser and paste the answer manually.') : VisibleTurn.manualSites.containsKey(_connectorType) ? (Localizations.localeOf(context).languageCode=='zh'?'在内置网页手动发送并选中回答取回。':'Send manually in the browser and select the answer to import.') : visibleSites.containsKey(_connectorType)
                       ? Localizations.localeOf(context).languageCode == 'zh'
                           ? '每轮使用内置浏览器的当前账号，确认发送后自动取回回答。'
                           : 'Each turn uses the current browser account. Confirm sending to import the completed answer automatically.'

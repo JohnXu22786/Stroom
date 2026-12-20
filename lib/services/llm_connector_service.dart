@@ -423,8 +423,8 @@ abstract final class LlmConnectorRegistry {
   ).hasMatch(modelId);
 
   static List<LlmConnectorDefinition> get all => [
-    if (hasAccountWebView(defaultTargetPlatform))
-      for (final site in visibleSites.entries)
+    for (final site in visibleSites.entries)
+      if (site.key != 'chatgpt-web-codex' || hasAccountWebView(defaultTargetPlatform))
         LlmConnectorDefinition(id:site.key,displayName:site.value,protocol:LlmNativeProtocol.openAIChatCompletions,authTypes:{'none'}),
     ..._definitions,
   ];
