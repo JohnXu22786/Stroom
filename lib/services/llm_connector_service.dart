@@ -1573,10 +1573,19 @@ class LlmAccountConnectorService {
     Stream<T> guarded<T>(Stream<T> source) async* {
       await revalidate();
       final sequence = ++_inspectionSequence;
-      yield* source.handleError((Object error, StackTrace stack) {
-        if (error is LlmConnectorAuthenticationRequired) rejected(sequence);
-        Error.throwWithStackTrace(error, stack);
-      });
+      var first = true;
+      try {
+        await for (final event in source) {
+          if (first) {
+            await checkCurrent();
+            first = false;
+          }
+          yield event;
+        }
+      } on LlmConnectorAuthenticationRequired {
+        rejected(sequence);
+        rethrow;
+      }
     }
 
     await checkCurrent();
@@ -1601,6 +1610,7 @@ class LlmAccountConnectorService {
     }
     if (result is Stream<List<int>>) return guarded<List<int>>(result);
     if (result is Stream<AIStreamEvent>) return guarded<AIStreamEvent>(result);
+    await checkCurrent();
     return result;
   }
   static const _maxModelDiscoveryPages = 100;
