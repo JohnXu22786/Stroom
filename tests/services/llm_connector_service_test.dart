@@ -805,14 +805,18 @@ void main() {
       id: 'web', displayName: 'Web', connectorType: 'deepseek-web', authType: 'session_token', status: LlmAccountStatus.ready,
       models: [LlmUpstreamModel(id: 'model-standard', upstreamModelId: 'standard',
         displayName: 'standard', capabilities: const {'chat': true, 'streaming': true})],
-    ), secret: 'mock');
+    ), secret: expired ? 'mock' : jsonEncode({'value': 'session-mock', 'extra': 'discard'}));
+    for (final invalid in ['{}', '[1]', '{broken', jsonEncode({'value':null}), jsonEncode({'value':'a b'})]) {
+      await expectLater(() => accounts.saveAccount(saved, secret: invalid),
+          throwsA(isA<LlmAccountConnectorException>()));
+    }
     final paths = <String>[];
     dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
       paths.add(request.uri.path);
       expect(request.uri.origin, 'https://chat.deepseek.com');
       if (request.uri.path == '/api/v0/users/current') {
         expect(request.followRedirects, isFalse);
-        expect(request.headers['Authorization'], expired ? 'Bearer replacement' : 'Bearer mock');
+        expect(request.headers['Authorization'], expired ? 'Bearer replacement' : 'Bearer session-mock');
         handler.resolve(Response(requestOptions: request, statusCode: 200, data: {
           'code': 0, 'data': {'biz_code': 0, 'biz_data': {'token': 'turn-${paths.length}'}}
         }));

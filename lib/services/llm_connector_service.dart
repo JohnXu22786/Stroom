@@ -6698,6 +6698,21 @@ class LlmAccountConnectorService {
         (secret != null || account.credentialRef == null)) {
       throw const LlmAccountConnectorException();
     }
+    if (account.connectorType == 'deepseek-web' && secret != null) {
+      final raw = secret.trim();
+      if (raw.startsWith('{') || raw.startsWith('[')) {
+        try {
+          final wrapper = jsonDecode(raw);
+          final token = wrapper is Map ? wrapper['value'] : null;
+          if (token is! String || token.isEmpty || RegExp(r'\s').hasMatch(token)) {
+            throw const LlmAccountConnectorException();
+          }
+          secret = token;
+        } on FormatException {
+          throw const LlmAccountConnectorException();
+        }
+      }
+    }
     return _saveAccount(account, secret: secret, traeCallbackIssued: traeCallbackIssued);
   }
 
