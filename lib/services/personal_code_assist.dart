@@ -130,11 +130,17 @@ class PersonalCodeAssist extends PersonalOAuthExchange
     final quota = await post('retrieveUserQuota', {'project': project});
     final buckets = quota['buckets'];
     if (buckets is! List) throw const LlmAccountConnectorException();
+    // Quota buckets can include models requiring a different transport.
+    final incompatible = RegExp(
+      r'-(embedding|tts|native-audio|live)(-|$)',
+      caseSensitive: false,
+    );
     final ids = buckets
         .whereType<Map>()
         .map((b) => b['modelId'])
         .whereType<String>()
         .where((id) => RegExp(r'^gemini-[a-zA-Z0-9._-]+$').hasMatch(id))
+        .where((id) => !incompatible.hasMatch(id))
         .toSet();
     final access = PersonalAccess(
       subject: subject,
