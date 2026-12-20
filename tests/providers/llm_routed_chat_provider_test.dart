@@ -245,7 +245,8 @@ class _FailingSseFixture extends _SseFixture {
 }
 
 class _LateDenial extends _SseFixture {
-  _LateDenial(super.provider, {this.success = false});
+  _LateDenial(super.provider, {this.success = false, this.heartbeat = false});
+  final bool heartbeat;
   final bool success;
   Object? captured;
   final sent = Completer<void>();
@@ -255,6 +256,17 @@ class _LateDenial extends _SseFixture {
   Dio openPersonalClient(String credential) => Dio()
     ..interceptors.add(InterceptorsWrapper(onRequest: (request, handler) async {
       captured = request.data;
+      if (heartbeat) {
+        Stream<Uint8List> chunks() async* {
+          yield Uint8List.fromList(utf8.encode(': ping\n\n'));
+          await release.future;
+          yield Uint8List.fromList(utf8.encode('data: {}\n\n'));
+        }
+        handler.resolve(Response<ResponseBody>(requestOptions: request, statusCode: 200,
+          headers: Headers.fromMap({'content-type': ['text/event-stream']}),
+          data: ResponseBody(chunks(), 200)));
+        return;
+      }
       sent.complete();
       await release.future;
       if (success) {
@@ -687,9 +699,11 @@ void main() {
     });
   }
   for (final provider in ['claude', 'gemini']) {
-    for (final success in [false, true]) {
-      test('$provider late turn success=$success leaves renewed grant ready', () async {
-        final fixture = _LateDenial(provider, success: success);
+    for (final mode in ['denial', 'success', 'heartbeat']) {
+      test('$provider late turn $mode leaves renewed grant ready', () async {
+        final heartbeat = mode == 'heartbeat';
+        final success = mode != 'denial';
+        final fixture = _LateDenial(provider, success: success, heartbeat: heartbeat);
         final accounts = LlmAccountConnectorService(
           preferences: _MemoryPreferences(), credentialStore: _MemoryCredentialStore(),
           personalAdapters: [fixture],
@@ -709,7 +723,12 @@ void main() {
         }, stream: true, cancelToken: CancelToken(), onRequestSent: () async {
           message['content'] = 'changed while authorizing';
         }) as Stream;
-        final failure = expectLater(stream, emitsError(success
+        final remaining = heartbeat ? stream.skipWhile((chunk) {
+          if (fixture.sent.isCompleted) return false;
+          fixture.sent.complete();
+          return true;
+        }) : stream;
+        final failure = expectLater(remaining, emitsError(success
             ? isA<LlmAccountConnectorException>()
             : isA<LlmConnectorAuthenticationRequired>()));
         await fixture.sent.future.timeout(const Duration(seconds: 3));
