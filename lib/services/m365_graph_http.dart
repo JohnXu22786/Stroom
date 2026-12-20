@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 import '../providers/m365_graph_turn.dart';
 import 'llm_connector_authentication.dart';
 import 'llm_connector_cancellation.dart';
+import 'm365_graph_auth.dart';
 
 enum GraphTurnFailure implements Exception { forbidden, rateLimited }
 
@@ -18,9 +19,11 @@ final _conversationId = RegExp(
 Future<String> createM365GraphConversation(
   Dio authorizedClient, {
   required CancelToken token,
+  GraphChatGrant? grant,
 }) => _request(
   authorizedClient,
   token,
+  grant: grant,
   path: '',
   data: const {},
   status: 201,
@@ -49,6 +52,7 @@ Future<String> sendM365GraphTurn(
   required String prompt,
   required String timeZone,
   bool stream = true,
+  GraphChatGrant? grant,
   required CancelToken token,
 }) async {
   void checkCancelled() {
@@ -67,6 +71,7 @@ Future<String> sendM365GraphTurn(
   return _request(
     authorizedClient,
     token,
+    grant: grant,
     path: '/$conversationId/${stream ? 'chatOverStream' : 'chat'}',
     data: {
       'message': {'text': prompt},
@@ -100,6 +105,7 @@ Future<Object?> _readJson(ResponseBody body, int limit) async {
 Future<String> _request(
   Dio authorizedClient,
   CancelToken token, {
+  required GraphChatGrant? grant,
   required String path,
   required Map<String, Object> data,
   required int status,
@@ -112,6 +118,9 @@ Future<String> _request(
 
   checkCancelled();
   try {
+    if (grant != null && !grant.expiresAt.isAfter(DateTime.now())) {
+      throw const LlmConnectorAuthenticationRequired();
+    }
     final response = await authorizedClient.postUri<ResponseBody>(
       Uri.https('graph.microsoft.com', '/beta/copilot/conversations$path'),
       data: data,
@@ -121,7 +130,10 @@ Future<String> _request(
         responseType: ResponseType.stream,
         validateStatus: (_) => true,
         contentType: Headers.jsonContentType,
-        headers: {'Accept': accept},
+        headers: {
+          'Accept': accept,
+          if (grant != null) 'Authorization': 'Bearer ${grant.accessToken}',
+        },
         sendTimeout: const Duration(seconds: 30),
         receiveTimeout: const Duration(minutes: 1),
       ),
