@@ -1573,13 +1573,25 @@ class LlmAccountConnectorService {
     Stream<T> guarded<T>(Stream<T> source) async* {
       await revalidate();
       final sequence = ++_inspectionSequence;
-      var first = true;
+      String? checkedAccounts;
+      var checkedSequence = sequence;
       try {
         await for (final event in source) {
-          if (first) {
+          // A heartbeat may precede the answer by an arbitrary interval.
+          final snapshot = await preferences.getString(
+            LlmAccountMigrationService.accountsPreferenceKey,
+          );
+          final observed = _observations[account.id];
+          if (snapshot == null || snapshot != checkedAccounts ||
+              (observed != null && observed.sequence > checkedSequence)) {
             await checkCurrent();
-            first = false;
+            checkedAccounts = snapshot;
+            checkedSequence = observed?.sequence ?? sequence;
           }
+          if (cancelToken?.isCancelled == true) {
+            throw const LlmConnectorRequestCancelled();
+          }
+          session.access.validate();
           yield event;
         }
       } on LlmConnectorAuthenticationRequired {
