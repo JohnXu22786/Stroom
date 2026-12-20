@@ -7321,9 +7321,17 @@ void main() {
         expect(models[1].capabilities['tools'], isTrue);
         expect(models.last.capabilities['tools'], isNot(true));
 
+        const aliases = ['deepseek-v4-flash', 'deepseek-v4-flash-vision-exp'];
         final existing = LlmAccount.fromMap({
           ...account.toMap(),
           'models': [
+            for (final alias in aliases)
+              {
+                ...models[1].toMap(),
+                'id': 'local-$alias',
+                'upstreamModelId': alias,
+                'capabilities': {'chat': true, 'streaming': true},
+              },
             {
               ...models[1].toMap(),
               'id': 'local-flash',
@@ -7337,6 +7345,12 @@ void main() {
           saved,
           refreshRemote: true,
         );
+        for (final alias in aliases) {
+          final legacy = refreshed.singleWhere((m) => m.id == 'local-$alias');
+          expect(legacy.upstreamModelId, alias);
+          expect(legacy.capabilities['vision'], isTrue);
+          expect(legacy.capabilities['tools'], isTrue);
+        }
         final flash = refreshed.singleWhere((m) => m.id == 'local-flash');
         expect(flash.displayName, 'My Flash');
         expect(flash.capabilities['tools'], isFalse);

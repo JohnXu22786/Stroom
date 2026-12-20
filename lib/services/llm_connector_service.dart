@@ -3244,6 +3244,12 @@ class LlmAccountConnectorService {
     ]);
   }
 
+  static const _deepSeekFlashIds = {
+    'deepseek-flash',
+    'deepseek-v4-flash',
+    'deepseek-v4-flash-vision-exp',
+  };
+
   static List<LlmUpstreamModel> _mergeModelMappings(
     List<LlmUpstreamModel> discovered,
     List<LlmUpstreamModel> configured, {
@@ -3253,10 +3259,11 @@ class LlmAccountConnectorService {
     for (final model in discovered) {
       merged[model.upstreamModelId] = model;
     }
+    final flash = refreshFlash ? merged['deepseek-flash'] : null;
     for (final model in configured) {
       final id = model.upstreamModelId;
-      final remote = merged[id];
-      if (refreshFlash && id == 'deepseek-flash' && remote != null) {
+      final remote = merged[id] ?? flash;
+      if (refreshFlash && _deepSeekFlashIds.contains(id) && remote != null) {
         merged[id] = LlmUpstreamModel(
           id: model.id,
           upstreamModelId: id,
@@ -5589,7 +5596,7 @@ class LlmAccountConnectorService {
                   // provider capabilities explicitly say otherwise.
                   'tools': true,
                 if (providerCapabilities == null &&
-                    account.connectorType == 'deepseek' && modelId == 'deepseek-flash')
+                    account.connectorType == 'deepseek' && _deepSeekFlashIds.contains(modelId))
                   'vision': true,
                 if (providerCapabilities == null &&
                     _catalogImpliesToolSupport(account.connectorType, modelId))
