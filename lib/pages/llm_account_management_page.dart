@@ -5250,8 +5250,38 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
 
   CancelToken? _personalLogin;
 
-  Future<void> _addPersonal(String provider) async {
+  Future<void> _addPersonal(String provider, {bool askProject = false}) async {
     if (_saving) return;
+    String? project;
+    if (askProject) {
+      var input = '';
+      project = await showDialog<String>(context: context, builder: (context) =>
+        StatefulBuilder(builder: (context, update) {
+          final labels = MaterialLocalizations.of(context);
+          final valid = RegExp(r'^[a-z][a-z0-9-]{4,28}[a-z0-9]$').hasMatch(input);
+          return AlertDialog(
+            scrollable: true,
+            title: const Text('Gemini OAuth'),
+            content: TextField(
+              key: const ValueKey('gemini_personal_project'),
+              autofocus: true,
+              autocorrect: false,
+              decoration: InputDecoration(
+                labelText: AppLocalizations.of(context)?.llmAccountUiGoogleCloud ?? 'Google Cloud project ID',
+                hintText: 'my-project-123',
+              ),
+              onChanged: (value) => update(() => input = value.trim()),
+              onSubmitted: (_) { if (valid) Navigator.pop(context, input); },
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context), child: Text(labels.cancelButtonLabel)),
+              TextButton(onPressed: valid ? () => Navigator.pop(context, input) : null,
+                  child: Text(labels.okButtonLabel)),
+            ],
+          );
+        }));
+      if (!mounted || project == null || _saving) return;
+    }
     final name = widget.personalProviders[provider]!;
     _suggestName('$name OAuth');
     _saving = true;
@@ -5268,6 +5298,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
         '',
         requiresOAuthAuthorization: true,
         personalCancelToken: _personalLogin,
+        oauthConfiguration: {if (project != null) 'googleCloudProjectId': project},
       ));
       if (mounted && saved != null) Navigator.pop(context, saved);
     } on AiGatewayOAuthException {
@@ -6423,6 +6454,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   _suggestName('ZenMux Studio');
                   _step = _AccountStep.configure;
                 });
+                return;
+              }
+              if (value == 'gemini|personal-project') {
+                unawaited(_addPersonal('gemini', askProject: true));
                 return;
               }
               final route = value.split('|');
@@ -10898,6 +10933,12 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         leading: _ConnectorBrandIcon(providerId: entry.key, size: 30),
         title: ConstrainedText(name, maxLines: 1),
         subtitle: Text('$personalLabel · $browserLogin'),
+        trailing: entry.key == 'gemini' ? IconButton(
+          key: const ValueKey('llm_gemini_personal_project'),
+          tooltip: AppLocalizations.of(context)?.llmAccountUiGoogleCloud ?? 'Google Cloud project ID',
+          icon: const Icon(Icons.tune),
+          onPressed: () => select('gemini|personal-project'),
+        ) : null,
         onTap: () => select('${entry.key}|personal'),
       ));
     }

@@ -1315,6 +1315,10 @@ abstract interface class RenewablePersonalGrant {
   Future<String> renewIfExpired(String credential);
 }
 
+abstract interface class PersonalProjectGrant {
+  String withProject(String credential, String project);
+}
+
 abstract interface class PersonalCallbackExchange {
   Future<String> exchangeCallback(LlmOAuthAuthorizationAttempt attempt, String code);
 }
@@ -1406,9 +1410,11 @@ class LlmAccountConnectorService {
     required Uri redirectUri,
     required Future<Uri?> Function(Uri) open,
     CancelToken? cancelToken,
+    String? fallbackProject,
   }) async {
     final adapter = _personalAdapters[provider];
-    if (!_personalProviders.contains(provider) || adapter == null) {
+    if (!_personalProviders.contains(provider) || adapter == null ||
+        (fallbackProject != null && adapter is! PersonalProjectGrant)) {
       throw const LlmAccountConnectorException();
     }
     if (cancelToken?.isCancelled == true) return null;
@@ -1434,12 +1440,14 @@ class LlmAccountConnectorService {
             .timeout(const Duration(minutes: 5));
         if (callback == null || !current()) return null;
         final result = attempt.consumeCallback(callback);
-        credential = await waitForLogin(
+        final exchanged = await waitForLogin(
           adapter is PersonalCallbackExchange
               ? (adapter as PersonalCallbackExchange).exchangeCallback(attempt, result.code)
               : adapter.exchange(result.code, attempt.codeVerifier, redirectUri),
         )
             .timeout(_personalStepTimeout);
+        credential = fallbackProject == null ? exchanged :
+            (adapter as PersonalProjectGrant).withProject(exchanged, fallbackProject);
         if (credential.trim().isEmpty) throw const LlmAccountConnectorException();
         if (!current()) return null;
         access = await waitForLogin(adapter.inspect(credential)).timeout(_personalStepTimeout);

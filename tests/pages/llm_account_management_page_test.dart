@@ -2287,6 +2287,57 @@ void main() {
       expect(prefs.values.toString(), isNot(contains('private-grant')));
       expect(find.byKey(ValueKey('llm_personal_$provider')), findsNothing);
     });
+    if (provider == 'gemini') for (final dark in [false,true]) {
+    testWidgets('Gemini project keyboard dark=$dark', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360,740));
+      addTearDown(()=>tester.binding.setSurfaceSize(null));
+      final original = UrlLauncherPlatform.instance;
+      addTearDown(() => UrlLauncherPlatform.instance = original);
+      UrlLauncherPlatform.instance = _ConsoleLauncher()..supported = true;
+      final prefs = _MemoryPreferences();
+      final service = LlmAccountConnectorService(
+        personalAdapters: [_AvailablePersonal(provider)],
+        preferences: prefs,
+        credentialStore: _MemoryCredentialStore(),
+      );
+      final auth = _PickerAuthorization(service, provider);
+      final gateway = _testGateway(service, oauthAuthorization: auth);
+      await tester.pumpWidget(MaterialApp(
+        theme: dark ? ThemeData.dark() : ThemeData.light(),
+        builder: (context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5)),child:child!),
+        home: LlmAccountManagementPage(gateway: gateway),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('添加账号'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first,
+          '个人订阅');
+      await tester.pumpAndSettle();
+      expect(find.text('个人订阅 · 使用浏览器登录'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('llm_gemini_personal_project')));
+      await tester.pumpAndSettle();
+      final field = find.byKey(const ValueKey('gemini_personal_project'));
+      await tester.enterText(field,'bad!');
+      await tester.pump();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(field, findsOneWidget);
+      await tester.enterText(field,'my-project-123');
+      await tester.pump();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('System browser'));
+      await tester.pumpAndSettle();
+      expect(auth.project,'my-project-123');
+      final saved = (await service.listAccounts()).single;
+      expect(saved.connectorType, provider);
+      expect(saved.authType, 'personal');
+      expect(saved.models.single.upstreamModelId, 'allowed');
+      expect(saved.displayName, isNotEmpty);
+      expect(prefs.values.toString(), isNot(contains('private-grant')));
+      expect(find.byKey(ValueKey('llm_personal_$provider')), findsNothing);
+    });
+    }
   }
 
   for (final provider in ['claude', 'moonshot']) {
@@ -12553,6 +12604,7 @@ class _PickerAuthorization extends _RecordingOAuthAuthorization
   @override
   bool get supportsGraphGrant => provider=='m365-graph';
   _PickerAuthorization(this.service, this.provider);
+  String? project;
   Completer<void>? hold;
   CancelToken? observed;
   final LlmAccountConnectorService service;
@@ -12580,6 +12632,7 @@ class _PickerAuthorization extends _RecordingOAuthAuthorization
     expect(openExternalAuthorization, isNotNull);
     expect(account.connectorType, provider);
     final target = Uri.parse('http://127.0.0.1:31337/auth/callback');
+    project = configuration['googleCloudProjectId'];
     observed = personalCancelToken;
     if (provider == 'm365-graph') {
       expect(account.authType, 'graph_delegated');

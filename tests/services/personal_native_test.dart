@@ -43,16 +43,20 @@ class _Gemini extends PersonalCodeAssist {
 }
 
 void main() {
-  for (final (claude, fallback) in [
-    (true, false),
-    (false, false),
-    (false, true),
+  for (final (claude, fallback, custom) in [
+    (true, false, false),
+    (false, false, true),
+    (false, true, false),
+    (false, true, true),
   ]) {
-    test('personal SSE claude=$claude fallback=$fallback', () async {
+    test('personal SSE claude=$claude fallback=$fallback custom=$custom', () async {
       final dio = Dio();
       final PersonalOAuthExchange adapter = claude
           ? _Claude(dio)
-          : _Gemini(dio, fallback ? 'personal-project' : 'unused-project');
+          : _Gemini(
+              dio,
+              fallback && !custom ? 'personal-project' : 'unused-project',
+            );
       late String state, challenge;
       var calls = 0;
       var renewals = 0;
@@ -169,6 +173,9 @@ void main() {
       );
       final redirect = Uri.parse('http://127.0.0.1:5321/auth/callback');
       final saved = await build().connectPersonal(
+        fallbackProject: custom
+            ? (fallback ? 'personal-project' : 'ignored-project')
+            : null,
         provider: adapter.provider,
         accountId: 'personal',
         displayName: 'Test',
