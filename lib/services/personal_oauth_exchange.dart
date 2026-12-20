@@ -90,10 +90,12 @@ abstract class PersonalOAuthExchange
       throw const LlmAccountConnectorException();
     }
     final refresh = grant['refresh_token'];
-    if (refresh == null ||
-        DateTime.parse(grant['expires_at']).isAfter(
-          DateTime.now().toUtc().add(const Duration(minutes: 1)),
-        )) {
+    final expires = DateTime.parse(grant['expires_at']);
+    final now = DateTime.now().toUtc();
+    if (refresh == null && !expires.isAfter(now)) {
+      throw const LlmConnectorAuthenticationRequired();
+    }
+    if (refresh == null || expires.isAfter(now.add(const Duration(minutes: 1)))) {
       return credential;
     }
     if (refresh is! String || refresh.trim().isEmpty) {
