@@ -760,7 +760,15 @@ void main() {
     dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
       paths.add(request.uri.path);
       expect(request.uri.origin, 'https://chat.deepseek.com');
-      expect(request.headers['Authorization'], 'Bearer mock');
+      if (request.uri.path == '/api/v0/users/current') {
+        expect(request.followRedirects, isFalse);
+        expect(request.headers['Authorization'], 'Bearer mock');
+        handler.resolve(Response(requestOptions: request, statusCode: 200, data: {
+          'code': 0, 'data': {'biz_code': 0, 'biz_data': {'token': 'turn-${paths.length}'}}
+        }));
+        return;
+      }
+      expect(request.headers['Authorization'], paths.length <= 4 ? 'Bearer turn-1' : 'Bearer turn-5');
       handler.resolve(Response(requestOptions: request, statusCode: 200,
         headers: Headers.fromMap({'content-type': ['text/event-stream']}),
         data: request.uri.path.endsWith('/completion') ? ResponseBody.fromString('data: {"p":"response/fragments","v":{"type":"ANSWER","content":"reply"}}\n\ndata: {"p":"response/status","v":"FINISHED"}\n\n', 200, headers: const {'content-type': ['text/event-stream']}) :
@@ -778,7 +786,7 @@ void main() {
       localModelId: saved.models.single.id, endpointType: 'openai.chat_completions');
     final events = route.chatStream(const [{'role':'user','content':'hello'}]);
     expect(await events.map((event) => event.text).join(), 'reply');
-    final turn = ['/api/v0/chat_session/create','/api/v0/chat/completion','/api/v0/chat_session/delete'];
+    final turn = ['/api/v0/users/current','/api/v0/chat_session/create','/api/v0/chat/completion','/api/v0/chat_session/delete'];
     expect(paths, turn);
     final config = buildLlmModelGroupProviderConfigs(accounts: [saved], groups: [group]).single;
     final entries = ProviderEntriesState(entries: [
