@@ -8,6 +8,7 @@ const visibleSites = {
   'doubao-web': 'Doubao Web',
   'tinycms-web': 'TinyCMS',
   'maxai': 'MaxAI',
+  'tencent-aistudio-web': 'Tencent AI Studio',
 };
 
 typedef VisibleChat = Future<String?> Function(
@@ -26,6 +27,7 @@ class VisibleTurn {
   static const manualSites = {
     'tinycms-web': 'https://gov.freegpt.win',
     'maxai': 'https://app.maxai.me',
+    'tencent-aistudio-web': 'https://aistudio.tencent.ai',
   };
   String get origin => manual
       ? manualSites[site]!
