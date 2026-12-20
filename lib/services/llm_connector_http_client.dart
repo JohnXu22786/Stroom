@@ -275,9 +275,21 @@ class LlmConnectorHttpClient {
       Stream<AIStreamEvent> answer() async* {
         final token = cancelToken ?? CancelToken();
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();
+        Future<void> checkAccount() async {
+          final current = await accountService.getAccount(account.id);
+          if (token.isCancelled || current == null || current.connectorType != site ||
+              current.authType != 'none' || current.status == LlmAccountStatus.paused ||
+              current.status == LlmAccountStatus.needsAttention ||
+              !current.models.any((m) => m.upstreamModelId == modelId)) {
+            throw const LlmConnectorRequestCancelled();
+          }
+        }
+        await checkAccount();
         await onRequestSent?.call();
+        await checkAccount();
         final reply = await open(site, prompt, token);
         if (reply == null || token.isCancelled) throw const LlmConnectorRequestCancelled();
+        await checkAccount();
         yield AIStreamEvent(reply);
       }
       return LlmConnectorResponse(statusCode: 200, body: answer(), observation: LlmConnectorObservation());
