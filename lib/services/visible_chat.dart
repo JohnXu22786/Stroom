@@ -61,8 +61,20 @@ class VisibleTurn {
       ? '''(() => {
     if (location.origin !== '$origin' || window.stroomTurn !== ${jsonEncode(id)}) return null;
     const selection = window.getSelection();
-    if (!selection || selection.isCollapsed || selection.anchorNode?.parentElement?.closest('textarea,input,[contenteditable=true]')) return null;
-    return selection.toString().trim();
+    if (selection && !selection.isCollapsed) {
+      const editor = 'textarea,input,[contenteditable=true],[contenteditable=plaintext-only]';
+      if ([selection.anchorNode,selection.focusNode].some(n => n?.parentElement?.closest(editor))) return null;
+      return selection.toString().trim();
+    }
+    if (window.stroomEmptyTurn !== window.stroomTurn) return null;
+    const nodes = document.querySelectorAll('[data-message-author-role],[data-message-role]');
+    const role = n => n.dataset.messageAuthorRole || n.dataset.messageRole;
+    if (nodes.length !== 2 || role(nodes[0]) !== 'user' || role(nodes[1]) !== 'assistant' ||
+        !nodes[0].getClientRects().length || !nodes[1].getClientRects().length ||
+        nodes[0].innerText.trim() !== ${jsonEncode(prompt.trim())} ||
+        nodes[1].dataset.status !== 'complete' || nodes[1].querySelector('[aria-busy=true]')) return null;
+    const blocks = nodes[1].querySelectorAll('[data-message-content],.markdown,.ds-markdown');
+    return blocks.length === 1 && blocks[0].getClientRects().length ? blocks[0].innerText.trim() : null;
   })()'''
       : doubao
       ? _doubaoAnswer
@@ -116,6 +128,7 @@ class VisibleTurn {
         (box.value ?? box.innerText).trim()) return false;
     if (!document.execCommand('insertText',false,${jsonEncode(prompt)})) return false;
     window.stroomTurn = ${jsonEncode(id)};
+    window.stroomEmptyTurn = document.querySelector('[data-message-author-role],[data-message-role]') ? null : window.stroomTurn;
     window.getSelection()?.removeAllRanges();
     return true;
   })()'''
