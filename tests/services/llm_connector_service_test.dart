@@ -548,6 +548,40 @@ void main() {
     expect(store.values,isEmpty);
   });
 
+  test('Meta AI Web routes an isolated socket turn', () async {
+    final dio = Dio();
+    final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);
+    final draft = LlmAccount(
+      id: 'muse-spark-web', displayName: 'Meta AI Web', connectorType: 'openai-compatibility', authType: 'cookie', status: LlmAccountStatus.ready,
+      endpointConfig: const {'baseUrl':'https://gateway.meta.ai'}, models: [_upstreamModel('muse-spark')],
+    );
+    await expectLater(accounts.saveAccount(draft, secret: 'next-auth.session-token=mock'), throwsA(isA<LlmAccountConnectorException>()));
+    expect(await accounts.listAccounts(), isEmpty);
+    final saved = await accounts.saveAccount(draft, secret: 'ecto_1_sess=mock; Authorization=grant');
+    final socket = _MuseSocket();
+    final client = LlmConnectorHttpClient(accountService: accounts, dio: dio,
+      ucSocket: (uri, headers, timeout, {followRedirects=true}) async {
+        expect(uri.scheme,'wss');
+        expect(uri.host,'gateway.meta.ai');
+        expect(uri.path,'/ws/clippy');
+        expect(uri.queryParameters['Authorization'],'grant');
+        expect(headers['Cookie'],'ecto_1_sess=mock');
+        expect(followRedirects,isFalse);
+        return RealtimeChannelConnection(channel:socket,abort:() async {},handshakeStatusCode:(_)=>null);
+      });
+    final group = LlmModelGroup(id: 'custom', displayName: 'Custom', members: [
+      LlmModelGroupMember(accountId: saved.id, localModelId: saved.models.single.id, upstreamModelId: 'muse-spark'),
+    ]);
+    await accounts.saveModelGroup(group);
+    final runtime = LlmChatRoutingRuntime(accountService: accounts, connectorClient: client,
+      routingService: LlmRoutingService(accountService: accounts,
+        stateStore: LlmRoutingStateStore(preferences: accounts.preferences), concurrency: LlmConcurrencyReservations()));
+    final route = LlmRoutedChatProvider(runtime: Future.value(runtime), groupId: group.id,
+      localModelId: saved.models.single.id, endpointType: 'openai.chat_completions');
+    final events = route.chatStream(const [{'role':'user','content':'hello'}]);
+    expect(await events.map((event) => event.text).join(), 'reply');
+  });
+
   test('Gemini Web routes temporary chat', () async {
     final dio = Dio();
     final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);
@@ -15692,6 +15726,25 @@ class _UcSink extends _ReplySink {
   void add(dynamic data) {
     expect(jsonDecode(data)['model'],'model');
     expect(jsonDecode(data)['user_identifier'],'00000000-0000-4000-8000-000000000001');
+  }
+}
+class _MuseSocket extends _ReplySocket {
+  @override
+  final sink = _MuseSink();
+  @override
+  int get closeCode => 1000;
+  @override
+  Stream<String> get stream => Stream.value('{"type":"full","response":{"sections":[{"view_model":{"primitive":{"text":"reply"}}}]}}');
+}
+class _MuseSink extends _ReplySink {
+  @override
+  void add(dynamic data) {
+    final bytes = data as List<int>;
+    expect(bytes[3]+256*bytes[4]+65536*bytes[5],bytes.length-6);
+    if(bytes.first==15) return;
+    expect(bytes.first,13);
+    final outer=jsonDecode(utf8.decode(bytes.sublist(8)));
+    expect(latin1.decode(base64Decode(outer['payload'])),contains('hello'));
   }
 }
 class _M365Socket extends _ReplySocket {
