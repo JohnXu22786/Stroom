@@ -2336,6 +2336,9 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       final client = find.byKey(const ValueKey('personal_client_id'));
+      final secret = find.byKey(const ValueKey('personal_client_secret'));
+      expect(tester.widget<TextField>(secret).obscureText, isTrue);
+      await tester.enterText(secret,'runtime-test');
       for (final id in ['bad id', 'app.example']) {
         await tester.enterText(client, id);
         await tester.pump();
@@ -12655,6 +12658,7 @@ class _PickerAuthorization extends _RecordingOAuthAuthorization
     expect(account.connectorType, provider);
     final target = Uri.parse('http://127.0.0.1:31337/auth/callback');
     if (promptClient) expect(configuration['personalClientId'], 'app.example');
+    if (promptClient && provider == 'gemini') expect(configuration['personalClientSecret'], 'runtime-test');
     project = configuration['googleCloudProjectId'];
     observed = personalCancelToken;
     if (provider == 'm365-graph') {

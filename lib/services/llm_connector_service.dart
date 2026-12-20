@@ -1321,7 +1321,7 @@ abstract interface class PersonalProjectGrant {
 }
 
 abstract interface class PersonalCallbackExchange {
-  Future<String> exchangeCallback(LlmOAuthAuthorizationAttempt attempt, String code);
+  Future<String> exchangeCallback(LlmOAuthAuthorizationAttempt attempt, String code, {String? clientSecret});
 }
 
 class PersonalAccess {
@@ -1377,6 +1377,17 @@ class LlmAccountConnectorService {
   final Map<String, PersonalInferenceAdapter Function(String)> personalFactories;
 
   Future<Map<String, String>> personalLoginSettings(String accountId, String provider) async {
+    final grant = await _personalLoginGrant(accountId, provider);
+    final client = grant['client_id'];
+    if (client is! String || !_validPersonalClient.hasMatch(client)) return const {};
+    final project = grant['fallback_project'];
+    return {
+      'personalClientId': client,
+      if (provider == 'gemini' && project is String) 'googleCloudProjectId': project,
+    };
+  }
+
+  Future<Map> _personalLoginGrant(String accountId, String provider) async {
     if (!personalFactories.containsKey(provider)) return const {};
     final account = await getAccount(accountId);
     final ref = account?.credentialRef;
@@ -1390,13 +1401,7 @@ class LlmAccountConnectorService {
           record['credential'] is! String) return const {};
       final grant = jsonDecode(record['credential']);
       if (grant is! Map || grant['provider'] != provider) return const {};
-      final client = grant['client_id'];
-      if (client is! String || !_validPersonalClient.hasMatch(client)) return const {};
-      final project = grant['fallback_project'];
-      return {
-        'personalClientId': client,
-        if (provider == 'gemini' && project is String) 'googleCloudProjectId': project,
-      };
+      return grant;
     } on FormatException {
       return const {};
     }
@@ -1454,7 +1459,11 @@ class LlmAccountConnectorService {
     CancelToken? cancelToken,
     String? fallbackProject,
     String? personalClientId,
+    String? personalClientSecret,
   }) async {
+    if (personalClientSecret != null && (provider != 'gemini' || personalClientId == null)) {
+      throw const LlmAccountConnectorException();
+    }
     final adapter = _personalAdapter(provider, personalClientId);
     if (!_personalProviders.contains(provider) || adapter == null ||
         (fallbackProject != null && adapter is! PersonalProjectGrant)) {
@@ -1483,9 +1492,16 @@ class LlmAccountConnectorService {
             .timeout(const Duration(minutes: 5));
         if (callback == null || !current()) return null;
         final result = attempt.consumeCallback(callback);
+        if (provider == 'gemini' && personalClientSecret == null && personalClientId != null) {
+          final previous = await _personalLoginGrant(accountId, provider);
+          if (!current()) return null;
+          if (previous['client_id'] == personalClientId) {
+            personalClientSecret = previous['client_secret'] as String?;
+          }
+        }
         final exchanged = await waitForLogin(
           adapter is PersonalCallbackExchange
-              ? (adapter as PersonalCallbackExchange).exchangeCallback(attempt, result.code)
+              ? (adapter as PersonalCallbackExchange).exchangeCallback(attempt, result.code, clientSecret: personalClientSecret)
               : adapter.exchange(result.code, attempt.codeVerifier, redirectUri),
         )
             .timeout(_personalStepTimeout);

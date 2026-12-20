@@ -42,8 +42,9 @@ abstract class PersonalOAuthExchange
   @override
   Future<String> exchangeCallback(
     LlmOAuthAuthorizationAttempt attempt,
-    String code,
-  ) async {
+    String code, {
+    String? clientSecret,
+  }) async {
     final uri = attempt.authorizationUri;
     if (uri.origin != authorizationEndpoint.origin ||
         uri.path != authorizationEndpoint.path ||
@@ -58,6 +59,10 @@ abstract class PersonalOAuthExchange
       'redirect_uri': attempt.redirectUri.toString(),
       'code': code,
       'code_verifier': attempt.codeVerifier,
+      if (provider == 'gemini' &&
+          clientSecret != null &&
+          clientSecret.isNotEmpty)
+        'client_secret': clientSecret,
       if (provider == 'claude') 'state': attempt.state,
     });
   }
@@ -79,6 +84,8 @@ abstract class PersonalOAuthExchange
       'grant_type': 'refresh_token',
       'client_id': clientId,
       'refresh_token': refresh,
+      if (provider == 'gemini' && grant['client_secret'] is String)
+        'client_secret': grant['client_secret'],
     });
   }
 
@@ -89,9 +96,9 @@ abstract class PersonalOAuthExchange
           ? Uri.https('platform.claude.com', '/v1/oauth/token')
           : Uri.https('oauth2.googleapis.com', '/token'),
       data: {
-        ...fields,
         if (provider == 'gemini' && desktopClientSecret.isNotEmpty)
           'client_secret': desktopClientSecret,
+        ...fields,
       },
       options: Options(
         followRedirects: false,
@@ -123,6 +130,8 @@ abstract class PersonalOAuthExchange
     }
     return jsonEncode({
       if (refresh != null) 'refresh_token': refresh,
+      if (fields.containsKey('client_secret'))
+        'client_secret': fields['client_secret'],
       'provider': provider,
       'client_id': clientId,
       'access_token': token,

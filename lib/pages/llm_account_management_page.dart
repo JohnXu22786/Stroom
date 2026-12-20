@@ -751,6 +751,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       final provider = result.account.connectorType;
       final auth = gateway.oauthAuthorization;
       String? clientId;
+      String? clientSecret;
       if (result.account.authType == 'personal' && !result.oauthConfiguration.containsKey('personalClientId') &&
           auth is PersonalClientConfiguration &&
           (auth as PersonalClientConfiguration).needsPersonalClient(provider)) {
@@ -763,7 +764,8 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
             return AlertDialog(
               scrollable: true,
               title: Text(provider == 'claude' ? 'Claude OAuth' : 'Gemini OAuth'),
-              content: TextField(
+              content: Column(mainAxisSize: MainAxisSize.min, children: [
+                TextField(
                 key: const ValueKey('personal_client_id'),
                 autofocus: true,
                 autocorrect: false,
@@ -771,7 +773,19 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
                 decoration: const InputDecoration(labelText: 'OAuth Client ID'),
                 onChanged: (text) => update(() => value = text.trim()),
                 onSubmitted: (_) => submit(),
-              ),
+                ),
+                if (provider == 'gemini') TextField(
+                  key: const ValueKey('personal_client_secret'),
+                  obscureText: true,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: InputDecoration(label: ConstrainedText(
+                    AppLocalizations.of(context)?.llmAccountGoogleClientSecret ?? 'Google OAuth client secret',
+                  )),
+                  onChanged: (text) => clientSecret = text.trim(),
+                  onSubmitted: (_) => submit(),
+                ),
+              ]),
               actions: [
                 TextButton(onPressed: () => Navigator.pop(context), child: Text(labels.cancelButtonLabel)),
                 TextButton(onPressed: valid ? submit : null, child: Text(labels.okButtonLabel)),
@@ -788,7 +802,11 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       if (!mounted || browser == null) return null;
       return gateway.oauthAuthorization.authorize(
         result.account,
-        configuration: {...result.oauthConfiguration, if (clientId != null) 'personalClientId': clientId},
+        configuration: {
+          ...result.oauthConfiguration,
+          if (clientId != null) 'personalClientId': clientId,
+          if (clientSecret?.isNotEmpty == true) 'personalClientSecret': clientSecret!,
+        },
         personalCancelToken: result.personalCancelToken,
         openInAppAuthorization: browser == AccountBrowser.embedded
             ? (authorizationUri, callbackUri, cancelSignal) async {
