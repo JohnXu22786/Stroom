@@ -797,13 +797,14 @@ void main() {
     expect(adapter.availableModels(entries), hasLength(1));
   });
 
-  for (final expired in [false,true])
-  test('DeepSeek Web sends the saved session only to chat.deepseek.com expired=$expired', () async {
+  for (final (expired, createStatus) in [(false, 200), (true, 200), (true, 403)])
+  test('DeepSeek Web sends the saved session only to chat.deepseek.com expired=$expired create=$createStatus', () async {
     final dio = Dio();
     final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);
     final saved = await accounts.saveAccount(LlmAccount(
       id: 'web', displayName: 'Web', connectorType: 'deepseek-web', authType: 'session_token', status: LlmAccountStatus.ready,
-      models: [_upstreamModel('standard')],
+      models: [LlmUpstreamModel(id: 'model-standard', upstreamModelId: 'standard',
+        displayName: 'standard', capabilities: const {'chat': true, 'streaming': true})],
     ), secret: 'mock');
     final paths = <String>[];
     dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
@@ -820,7 +821,7 @@ void main() {
       final exchangedAt = paths.lastIndexOf('/api/v0/users/current') + 1;
       expect(request.headers['Authorization'], 'Bearer turn-$exchangedAt');
       if (expired && paths.length == 2) {
-        handler.resolve(Response(requestOptions: request, statusCode: 200, data: {'code':40003}));
+        handler.resolve(Response(requestOptions: request, statusCode: createStatus, data: {'code':40003}));
         return;
       }
       handler.resolve(Response(requestOptions: request, statusCode: 200,
@@ -866,6 +867,7 @@ void main() {
     ]);
     final adapter = ChatAdapter(routingRuntime: Future.value(runtime))..configure(entries);
     addTearDown(adapter.dispose);
+    expect(adapter.availableModels(entries), hasLength(1));
     final service = adapter.getOrCreateService('deepseek-task', entriesState: entries,
         modelReference: {'configId': config.id, 'modelId': config.models.single.id});
     // ignore: invalid_use_of_visible_for_testing_member
