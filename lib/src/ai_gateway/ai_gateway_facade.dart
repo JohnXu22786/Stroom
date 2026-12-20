@@ -184,7 +184,8 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
     final preferences = _SharedPreferencesLlmAccountPreferences(
       await SharedPreferences.getInstance(),
     );
-    const claudeClient = String.fromEnvironment('STROOM_CLAUDE_PERSONAL_CLIENT_ID');
+    const claudeClient = String.fromEnvironment('STROOM_CLAUDE_PERSONAL_CLIENT_ID',
+        defaultValue: LlmOAuthAuthorizationAttempt.claudeCodeClientId);
     final personalPlans = const String.fromEnvironment('STROOM_CLAUDE_PERSONAL_PLANS')
         .split(',').map((id) => id.trim()).where((id) => id.isNotEmpty).toSet();
     const geminiClient = String.fromEnvironment('STROOM_GEMINI_PERSONAL_CLIENT_ID');
@@ -710,7 +711,12 @@ class _LlmGatewayOAuthAuthorization
         if (!supportsPersonalGrant(account.connectorType)) {
           throw const AiGatewayOAuthException();
         }
-        final loopback = await LlmOAuthLoopback.bind('/auth/callback');
+        final useClaudeCallback = account.connectorType == 'claude' &&
+            (configuration['personalClientId'] ?? _accounts.defaultPersonalClient('claude')) ==
+                LlmOAuthAuthorizationAttempt.claudeCodeClientId;
+        final loopback = useClaudeCallback
+            ? await LlmOAuthLoopback.bind('/callback', host: 'localhost', port: 54545)
+            : await LlmOAuthLoopback.bind('/auth/callback');
         listener = loopback;
         final closed = Completer<void>();
         cancelBrowser = closed;

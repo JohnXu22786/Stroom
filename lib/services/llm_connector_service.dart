@@ -1404,6 +1404,8 @@ class LlmAccountConnectorService {
 
   static final _validPersonalClient = RegExp(r'^[A-Za-z0-9._-]{1,256}$');
 
+  String? defaultPersonalClient(String provider) => _personalAdapters[provider]?.clientId;
+
   bool needsPersonalClient(String provider) =>
       personalFactories.containsKey(provider) && !_personalAdapters.containsKey(provider);
 

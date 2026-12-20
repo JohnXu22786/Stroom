@@ -22,8 +22,11 @@ import 'package:stroom/services/personal_claude.dart';
 import 'package:stroom/services/personal_code_assist.dart';
 import 'package:stroom/services/personal_oauth_exchange.dart';
 
+import 'package:stroom/services/llm_oauth_flow.dart';
+
 class _Claude extends PersonalClaude {
-  _Claude(Dio http) : super('client', http, personalPlans: const {});
+  _Claude(Dio http, String client)
+    : super(client, http, personalPlans: const {});
   @override
   Dio openTurn(Map<String, String> headers) =>
       http.clone(options: BaseOptions(headers: headers));
@@ -108,14 +111,19 @@ void main() {
   }
   for (final (claude, fallback, custom) in [
     (true, false, false),
+    (true, true, false),
     (false, false, true),
     (false, true, false),
     (false, true, true),
   ]) {
     test('personal SSE claude=$claude fallback=$fallback custom=$custom', () async {
       final dio = Dio();
+      final builtin = claude && fallback;
+      final client = builtin
+          ? LlmOAuthAuthorizationAttempt.claudeCodeClientId
+          : 'client';
       final PersonalOAuthExchange adapter = claude
-          ? _Claude(dio)
+          ? _Claude(dio, client)
           : _Gemini(
               dio,
               fallback && !custom ? 'personal-project' : 'unused-project',
@@ -232,17 +240,22 @@ void main() {
         preferences: prefs,
         credentialStore: store,
         dio: dio,
+        personalAdapters: [if (builtin) adapter],
         personalFactories: {
           adapter.provider: (id) {
-            expect(id, 'client');
+            expect(id, client);
             return adapter;
           },
         },
       );
-      final redirect = Uri.parse('http://127.0.0.1:5321/auth/callback');
-      expect(build().needsPersonalClient(adapter.provider), isTrue);
+      final redirect = Uri.parse(
+        builtin
+            ? 'http://localhost:54545/callback'
+            : 'http://127.0.0.1:5321/auth/callback',
+      );
+      expect(build().needsPersonalClient(adapter.provider), !builtin);
       final saved = await build().connectPersonal(
-        personalClientId: 'client',
+        personalClientId: builtin ? null : client,
         fallbackProject: custom
             ? (fallback ? 'personal-project' : 'ignored-project')
             : null,
@@ -251,6 +264,10 @@ void main() {
         displayName: 'Test',
         redirectUri: redirect,
         open: (url) async {
+          expect(url.queryParameters['code'], builtin ? 'true' : null);
+          expect(url.queryParameters['redirect_uri'], redirect.toString());
+          if (builtin)
+            expect(url.queryParameters['scope'], 'user:profile user:inference');
           expect(url.queryParameters['access_type'], claude ? null : 'offline');
           state = url.queryParameters['state']!;
           challenge = url.queryParameters['code_challenge']!;
@@ -361,7 +378,7 @@ void main() {
         adapter.provider,
       );
       expect(settings, {
-        'personalClientId': 'client',
+        'personalClientId': client,
         if (custom)
           'googleCloudProjectId': fallback
               ? 'personal-project'
@@ -390,7 +407,7 @@ void main() {
         displayName: 'Test',
         redirectUri: redirect,
         open: (url) async {
-          expect(url.queryParameters['client_id'], 'client');
+          expect(url.queryParameters['client_id'], client);
           state = url.queryParameters['state']!;
           challenge = url.queryParameters['code_challenge']!;
           return redirect.replace(
