@@ -11,6 +11,7 @@ import 'deepseek_chat_request.dart';
 import 'huggingchat_client.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
+import 'poe_web_http.dart';
 import 'dola_web_chat.dart';
 import 'notion_web_http.dart';
 import 'grok_web_chat.dart';
@@ -426,7 +427,7 @@ class LlmConnectorHttpClient {
       return LlmConnectorResponse(statusCode: 200, body: events(), observation: LlmConnectorObservation());
     }
     final cookieBase = storedAccount.endpointConfig['baseUrl'];
-    if (storedAccount.authType == 'cookie' && const {conolBase, huggingChatBase, yuanbaoBase, notrackBase, innerAiBase, notionBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(cookieBase)) {
+    if (storedAccount.authType == 'cookie' && const {conolBase, huggingChatBase, yuanbaoBase, notrackBase, poeWebBase, innerAiBase, notionBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(cookieBase)) {
       final saved = storedAccount;
       if (!stream || body is! Map || body['model'] != modelId ||
           !saved.models.any((m) => m.upstreamModelId == modelId)) {
@@ -478,6 +479,21 @@ class LlmConnectorHttpClient {
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();
         await onRequestSent?.call();
         try {
+          if (cookieBase == poeWebBase) {
+            if (modelId != poeWebModel) throw const LlmConnectorHttpException();
+            try {
+              final text = await sendPoeWeb(
+                client: _dio, cookie: (await headers())['Cookie']!, token: token,
+                bot: 'Assistant', grantedBots: const {'Assistant'}, completedState: 'complete',
+                messages: [{'role': 'user', 'content': prompt}],
+              );
+              yield AIStreamEvent(text);
+            } on LlmConnectorAuthenticationRequired {
+              accountService.noteRejectedCookie(saved);
+              rethrow;
+            }
+            return;
+          }
           if (cookieBase == notionBase) {
             final cookie = (await headers())['Cookie']!;
             final session = notionSession(cookie);

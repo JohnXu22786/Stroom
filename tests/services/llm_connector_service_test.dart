@@ -459,6 +459,27 @@ void main() {
   });
   }
 
+  test('Poe Web sends the saved Cookie to Assistant', () async {
+    final dio = Dio();
+    final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);
+    final saved = await accounts.saveAccount(LlmAccount(
+      id: 'poe-site', displayName: 'Poe Web', connectorType: 'openai-compatibility', authType: 'cookie', status: LlmAccountStatus.ready,
+      endpointConfig: const {'baseUrl':'https://www.poe.com/api'}, models: [_upstreamModel('poe-default')],
+    ), secret: 'p-b=mock');
+    dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
+      expect(request.uri.toString(), 'https://www.poe.com/api/gql_POST');
+      expect(request.headers['Cookie'], 'p-b=mock');
+      expect(request.data['variables']['bot'], 'Assistant');
+      handler.resolve(Response(requestOptions: request, statusCode: 200,
+        headers: Headers.fromMap({'content-type': ['application/json']}),
+        data: ResponseBody.fromString('{"data":{"chatWithBot":{"text":"reply","state":"complete"}}}', 200, headers: const {'content-type':['application/json']})));
+    }));
+    final client = LlmConnectorHttpClient(accountService: accounts, dio: dio);
+    final reply = await client.request(account: saved, modelId: 'poe-default', stream: true,
+      body: {'model': 'poe-default', 'messages': [{'role':'user','content':'hello'}]});
+    expect((await (reply.body as Stream).single).text,'reply');
+  });
+
   test('DeepSeek Web sends the saved session only to chat.deepseek.com', () async {
     final dio = Dio();
     final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);

@@ -9,6 +9,9 @@ import 'llm_connector_cancellation.dart';
 import 'llm_connector_service.dart';
 import 'poe_web_turn.dart';
 
+const poeWebBase = 'https://www.poe.com/api';
+const poeWebModel = 'poe-default';
+
 /// Caller owns the dedicated website client and supplies the verified state.
 Future<String> sendPoeWeb({
   required Dio client,
