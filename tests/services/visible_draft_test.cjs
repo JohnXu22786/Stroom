@@ -4,7 +4,27 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const scripts = JSON.parse(execFileSync('dart', ['tests/services/visible_draft_fixture.dart'], {encoding:'utf8'}));
-for (const [origin, {fill: source, read}] of Object.entries(scripts)) {
+for (const [origin, {fill: source, read, send, poll}] of Object.entries(scripts)) {
+  for (const mode of ['send','edited','many','foreign','history','disabled','login','detached','other']) {
+    test(origin + ' confirm ' + mode, () => {
+      let clicks = 0;
+      const form = {querySelector:()=>mode === 'login', querySelectorAll:()=>mode === 'many' ? [button,button] : [button]};
+      const button = {form, getClientRects:()=>[1], matches:()=>mode === 'disabled',
+        getAttribute:()=>mode === 'other' ? 'Save' : '发送', click:()=>clicks++};
+      const box = {isConnected:mode !== 'detached', value:mode === 'edited' ? 'changed' : 'question',
+        getClientRects:()=>[1], closest:()=>form};
+      const context = {window:{stroomDraft:box, stroomEmptyTurn:'turn', stroomTurn:'turn'},
+        location:{origin:mode === 'foreign' ? 'https://other.invalid' : origin},
+        document:{querySelector:()=>mode === 'history'}, getComputedStyle:()=>({visibility:'visible'})};
+      assert.equal(vm.runInNewContext(send, context), mode === 'send');
+      assert.equal(vm.runInNewContext(send, context), false);
+      assert.equal(clicks, mode === 'send' ? 1 : 0);
+    });
+  }
+  test(origin + ' polling ignores selected text', () => {
+    assert.equal(vm.runInNewContext(poll, {location:{origin}, window:{stroomTurn:'turn',
+      getSelection:()=>({isCollapsed:false,toString:()=>'unrelated'})}}), null);
+  });
   for (const mode of ['complete','streaming','busy','wrong','extra','hidden','history','stale','selected','foreign']) {
     test(origin + ' import ' + mode, () => {
       const visible = () => [1];

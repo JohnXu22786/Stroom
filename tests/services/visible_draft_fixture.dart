@@ -7,6 +7,8 @@ void main() {
     for (final site in VisibleTurn.manualSites.entries)
       site.value: {
         'fill': VisibleTurn('question', 'turn', site: site.key).fill,
+        'send': VisibleTurn('question', 'turn', site: site.key).sendDraft,
+        'poll': VisibleTurn('question', 'turn', site: site.key).answerScript(allowSelection: false),
         'read': VisibleTurn('question', 'turn', site: site.key).readAnswer,
       },
   }));
