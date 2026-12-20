@@ -33,6 +33,7 @@ import '../ai_gateway/realtime_channel_unsupported.dart'
     if (dart.library.io) '../ai_gateway/realtime_channel_io.dart';
 import 'inner_ai_chat.dart';
 import 'syntx_chat.dart';
+import 'm365_web.dart';
 import 'twinmind_chat.dart';
 import 'copilot_web_socket.dart';
 import 'chatplayground_http.dart';
@@ -428,6 +429,12 @@ class LlmConnectorHttpClient {
                 cancelToken: token, connect: copilotSocket)) {
               yield event;
             }
+            return;
+          }
+          if (saved.connectorType == 'copilot-m365-web') {
+            if (modelId != 'm365-web-chat') throw const LlmConnectorHttpException();
+            yield* sendM365Web(session: session, prompt: prompt, credential: credential,
+                token: token, connect: ucSocket);
             return;
           }
           if (saved.connectorType == 'twinmind') {

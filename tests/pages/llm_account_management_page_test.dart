@@ -641,7 +641,7 @@ void main() {
     });
   }
 
-    for (final site in ['Syntx', 'TwinMind', 'Microsoft Copilot Web', 'ChatPlayground', 'PromptQL', 'Adapta', 'UC', 'Venice Web', 'Kimi Web', 'DeepSeek Web']) {
+    for (final site in ['Microsoft 365 Copilot Web', 'Syntx', 'TwinMind', 'Microsoft Copilot Web', 'ChatPlayground', 'PromptQL', 'Adapta', 'UC', 'Venice Web', 'Kimi Web', 'DeepSeek Web']) {
     testWidgets('$site stores a session token dark=$dark', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 740));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -664,10 +664,10 @@ void main() {
       await tester.enterText(find.byType(TextField).first, site.toLowerCase());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      final id = site == 'DeepSeek Web' ? 'deepseek-web' : site == 'Kimi Web' ? 'kimi-web' : site == 'Venice Web' ? 'venice-web' : site == 'Adapta' ? 'adapta-web' : site == 'Microsoft Copilot Web' ? 'copilot-web' : site.toLowerCase();
+      final id = site == 'Microsoft 365 Copilot Web' ? 'copilot-m365-web' : site == 'DeepSeek Web' ? 'deepseek-web' : site == 'Kimi Web' ? 'kimi-web' : site == 'Venice Web' ? 'venice-web' : site == 'Adapta' ? 'adapta-web' : site == 'Microsoft Copilot Web' ? 'copilot-web' : site.toLowerCase();
       await tester.tap(find.byKey(ValueKey('llm_connector_choice_$id')));
       await tester.pumpAndSettle();
-      final secret = id=='promptql'?'mock.eyJpc3MiOiJlbnJpY2gtdG9rZW4iLCJleHAiOjQxMDI0NDQ4MDAsImh0dHBzOi8vcHJvbXB0cWwuaGFzdXJhLmlvIjp7IngtaGFzdXJhLXByb2plY3QtaWQiOiJwcm9qZWN0In19.mock':id=='venice-web'?'mock.eyJzdWIiOiJ1c2VyX21vY2siLCJleHAiOjQxMDI0NDQ4MDB9.mock':id=='uc'?'mock.eyJ1aWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJleHAiOjQxMDI0NDQ4MDB9.mock':'mock';
+      final secret = id=='copilot-m365-web'?'mock.eyJvaWQiOiIxMTExMTExMS0yMjIyLTQzMzMtODQ0NC01NTU1NTU1NTU1NTUiLCJ0aWQiOiIxMTExMTExMS0yMjIyLTQzMzMtODQ0NC01NTU1NTU1NTU1NTUiLCJhdWQiOiJodHRwczovL3N1YnN0cmF0ZS5vZmZpY2UuY29tIiwiZXhwIjo0MTAyNDQ0ODAwLCJzY3AiOiJNMzY1Q2hhdC5SZWFkIHN5ZG5leS5yZWFkd3JpdGUifQ.mock':id=='promptql'?'mock.eyJpc3MiOiJlbnJpY2gtdG9rZW4iLCJleHAiOjQxMDI0NDQ4MDAsImh0dHBzOi8vcHJvbXB0cWwuaGFzdXJhLmlvIjp7IngtaGFzdXJhLXByb2plY3QtaWQiOiJwcm9qZWN0In19.mock':id=='venice-web'?'mock.eyJzdWIiOiJ1c2VyX21vY2siLCJleHAiOjQxMDI0NDQ4MDB9.mock':id=='uc'?'mock.eyJ1aWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJleHAiOjQxMDI0NDQ4MDB9.mock':'mock';
       await tester.enterText(find.byWidgetPredicate((w) => w is TextField && w.obscureText), secret);
       if (id == 'kimi-web' || id == 'venice-web') {
         final picker = find.byKey(ValueKey(id == 'kimi-web' ? 'kimi_model_picker' : 'venice_model_picker'));
@@ -688,6 +688,7 @@ void main() {
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
       final saved = (await service.listAccounts()).single;
+      if (id == 'copilot-m365-web') expect(saved.models.single.upstreamModelId, 'm365-web-chat');
       if (id == 'deepseek-web') expect(saved.models.map((m) => m.upstreamModelId), ['standard','expert']);
       if (id == 'kimi-web') expect(saved.models.single.upstreamModelId, 'k3');
       expect(saved.connectorType, id);

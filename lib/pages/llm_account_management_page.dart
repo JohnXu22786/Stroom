@@ -1309,7 +1309,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         refreshRemote: true,
       );
       final subscription = subscriptionGateways.contains(account.endpointConfig['providerPresetId']);
-      final websiteCatalog = const {'syntx', 'twinmind', 'copilot-web', 'promptql', 'chatplayground', 'adapta-web'}.contains(account.connectorType) || account.authType == 'cookie' &&
+      final websiteCatalog = const {'copilot-m365-web', 'syntx', 'twinmind', 'copilot-web', 'promptql', 'chatplayground', 'adapta-web'}.contains(account.connectorType) || account.authType == 'cookie' &&
           const {conolBase, huggingChatBase, innerAiBase, notionBase}.contains(account.endpointConfig['baseUrl']);
       final byUpstreamId = {
         for (final model in account.models) model.upstreamModelId: model,
@@ -8669,6 +8669,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       setState(() => _error = AppLocalizations.of(context)?.llmAccountUiUpstreamModels ?? '上游模型与能力');
       return;
     }
+    if (_connectorType == 'copilot-m365-web' && modelLines.isEmpty) {
+      modelLines.add(['m365-web-chat']);
+    }
     if (_connectorType == 'deepseek-web' && modelLines.isEmpty) {
       modelLines.addAll([['standard'], ['expert']]);
     }
@@ -9022,7 +9025,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }.contains(widget.account?.connectorType)) {
         modelConfig.remove('apiProtocolOverride');
       }
-      if (const {'uc', 'venice-web', 'kimi-web', 'deepseek-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, claudeWebBase, arenaBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
+      if (const {'uc', 'venice-web', 'kimi-web', 'deepseek-web', 'copilot-m365-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, claudeWebBase, arenaBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
         capabilities['chat'] ??= true;
         capabilities['streaming'] ??= true;
       }

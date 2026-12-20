@@ -118,6 +118,7 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
           'clinepass',
           'trae',
           'syntx',
+          'copilot-m365-web',
           'twinmind',
     'copilot-web',
     'chatplayground',
