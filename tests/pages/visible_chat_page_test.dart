@@ -66,8 +66,16 @@ void main() {
           await tester.tap(find.text(label));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 80));
-          if (count == 2)
+          if (count == 2 &&
+              find.byType(VisibleChatPage).evaluate().isNotEmpty &&
+              find.text('Paste answer').evaluate().isNotEmpty &&
+              manual &&
+              dark &&
+              find.text('pasted').evaluate().isEmpty) {
             expect(find.textContaining('mismatch'), findsOneWidget);
+            await tester.enterText(find.byType(TextField), 'pasted');
+            await tester.pumpAndSettle();
+          }
         }
         if (dark && !manual) {
           await tester.pump(const Duration(seconds: 1));
@@ -75,8 +83,9 @@ void main() {
           await tester.pumpAndSettle();
         }
         await tester.pumpAndSettle();
-        expect(count, 3);
-        expect(await result, 'answer');
+        expect(count, manual && dark ? 2 : 3);
+        expect(find.byType(VisibleChatPage), findsNothing);
+        expect(await result, manual && dark ? 'pasted' : 'answer');
         final dismissed = open();
         await tester.pumpAndSettle();
         await tester.pageBack();

@@ -41,6 +41,7 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
   InAppWebViewController? controller;
   bool filled = false, busy = false, failed = false;
   Timer? timer;
+  String pasted = '';
   @override
   void dispose() {
     timer?.cancel();
@@ -49,6 +50,11 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
 
   Future<void> act({bool automatic = false}) async {
     if (busy || ModalRoute.of(context)?.isCurrent != true) return;
+    if (widget.turn.manual && filled && pasted.trim().isNotEmpty) {
+      final reply = widget.turn.reply(pasted);
+      if (reply != null) Navigator.pop(context, reply);
+      return;
+    }
     setState(() {
       busy = true;
       failed = false;
@@ -140,6 +146,14 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
                           style: TextStyle(
                             color: Theme.of(context).colorScheme.error,
                           ),
+                        ),
+                      if (failed && filled && widget.turn.manual)
+                        TextField(
+                          maxLines: 3,
+                          decoration: InputDecoration(
+                            labelText: zh ? '粘贴回答' : 'Paste answer',
+                          ),
+                          onChanged: (text) => pasted = text,
                         ),
                       FilledButton(
                         onPressed: busy ? null : act,

@@ -132,6 +132,7 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
     'doubao-web',
     'tinycms-web',
     'maxai',
+    'tencent-aistudio-web',
     'deepseek-web',
     'm365-graph',
     'uc',
