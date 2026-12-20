@@ -7320,6 +7320,27 @@ void main() {
         expect(models.last.capabilities['vision'], isNot(true));
         expect(models[1].capabilities['tools'], isTrue);
         expect(models.last.capabilities['tools'], isNot(true));
+
+        final existing = LlmAccount.fromMap({
+          ...account.toMap(),
+          'models': [
+            {
+              ...models[1].toMap(),
+              'id': 'local-flash',
+              'displayName': 'My Flash',
+              'capabilities': {'chat': true, 'streaming': true, 'tools': false},
+            },
+          ],
+        });
+        final saved = await discoveryService.saveAccount(existing);
+        final refreshed = await discoveryService.discoverModels(
+          saved,
+          refreshRemote: true,
+        );
+        final flash = refreshed.singleWhere((m) => m.id == 'local-flash');
+        expect(flash.displayName, 'My Flash');
+        expect(flash.capabilities['tools'], isFalse);
+        expect(flash.capabilities['vision'], isTrue);
       },
     );
 

@@ -3147,7 +3147,8 @@ class LlmAccountConnectorService {
       }
       return _withPresetProtocols(
         account,
-        _mergeModelMappings(discovered, account.models),
+        _mergeModelMappings(discovered, account.models,
+            refreshFlash: account.connectorType == 'deepseek'),
       );
     }
     return List.unmodifiable([
@@ -3245,14 +3246,31 @@ class LlmAccountConnectorService {
 
   static List<LlmUpstreamModel> _mergeModelMappings(
     List<LlmUpstreamModel> discovered,
-    List<LlmUpstreamModel> configured,
-  ) {
+    List<LlmUpstreamModel> configured, {
+    bool refreshFlash = false,
+  }) {
     final merged = <String, LlmUpstreamModel>{};
     for (final model in discovered) {
       merged[model.upstreamModelId] = model;
     }
     for (final model in configured) {
-      merged[model.upstreamModelId] = model;
+      final id = model.upstreamModelId;
+      final remote = merged[id];
+      if (refreshFlash && id == 'deepseek-flash' && remote != null) {
+        merged[id] = LlmUpstreamModel(
+          id: model.id,
+          upstreamModelId: id,
+          displayName: model.displayName,
+          config: model.config,
+          capabilities: {
+            for (final key in ['vision', 'tools'])
+              if (remote.capabilities[key] == true) key: true,
+            ...model.capabilities,
+          },
+        );
+      } else {
+        merged[id] = model;
+      }
     }
     return List.unmodifiable(merged.values);
   }
