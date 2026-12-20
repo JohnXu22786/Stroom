@@ -753,7 +753,10 @@ void main() {
       await tester.tap(find.byKey(ValueKey('llm_connector_choice_$id')));
       await tester.pumpAndSettle();
       final secret = id=='copilot-m365-web'?'mock.eyJvaWQiOiIxMTExMTExMS0yMjIyLTQzMzMtODQ0NC01NTU1NTU1NTU1NTUiLCJ0aWQiOiIxMTExMTExMS0yMjIyLTQzMzMtODQ0NC01NTU1NTU1NTU1NTUiLCJhdWQiOiJodHRwczovL3N1YnN0cmF0ZS5vZmZpY2UuY29tIiwiZXhwIjo0MTAyNDQ0ODAwLCJzY3AiOiJNMzY1Q2hhdC5SZWFkIHN5ZG5leS5yZWFkd3JpdGUifQ.mock':id=='promptql'?'mock.eyJpc3MiOiJlbnJpY2gtdG9rZW4iLCJleHAiOjQxMDI0NDQ4MDAsImh0dHBzOi8vcHJvbXB0cWwuaGFzdXJhLmlvIjp7IngtaGFzdXJhLXByb2plY3QtaWQiOiJwcm9qZWN0In19.mock':id=='venice-web'?'mock.eyJzdWIiOiJ1c2VyX21vY2siLCJleHAiOjQxMDI0NDQ4MDB9.mock':id=='uc'?'mock.eyJ1aWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJleHAiOjQxMDI0NDQ4MDB9.mock':'mock';
-      await tester.enterText(find.byWidgetPredicate((w) => w is TextField && w.obscureText), secret);
+      final input = id == 'deepseek-web' && dark
+          ? ' { "value": "mock", "metadata": "ignored" } '
+          : secret;
+      await tester.enterText(find.byWidgetPredicate((w) => w is TextField && w.obscureText), input);
       if (id == 'kimi-web' || id == 'venice-web') {
         final picker = find.byKey(ValueKey(id == 'kimi-web' ? 'kimi_model_picker' : 'venice_model_picker'));
         FocusManager.instance.primaryFocus?.unfocus();
