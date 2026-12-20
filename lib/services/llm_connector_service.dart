@@ -39,6 +39,7 @@ import 'kimi_web_chat.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
 import 'arena_web.dart';
+import 'claude_web.dart';
 import 'blackbox_web.dart';
 import 'm365_graph_auth.dart';
 import 'package:http/http.dart' as graph_http;
@@ -2744,7 +2745,7 @@ class LlmAccountConnectorService {
         }
       }
       // The developer catalog cannot establish Studio model access.
-      if (base == zenMuxStudioBase || base == yuanbaoBase || base == notrackBase || base == arenaBase || base == blackboxBase || base == hyperAgentBase || base == poeWebBase || base == dolaBase || base == grokBase || base == perplexityBase || base == vercelBase || base == t3Base) {
+      if (base == zenMuxStudioBase || base == yuanbaoBase || base == notrackBase || base == claudeWebBase || base == arenaBase || base == blackboxBase || base == hyperAgentBase || base == poeWebBase || base == dolaBase || base == grokBase || base == perplexityBase || base == vercelBase || base == t3Base) {
         return account.models;
       }
     } else if (account.credentialRef?.startsWith(_CookieAuth.prefix) == true) {
@@ -7550,6 +7551,11 @@ class LlmAccountConnectorService {
     }
     if (account.authType == 'cookie') {
       _CookieAuth.value(secret);
+      if (account.endpointConfig['baseUrl'] == claudeWebBase &&
+          (claudeWebSession(secret) == null || account.models.isEmpty ||
+              account.models.any((m) => !claudeWebModel(m.upstreamModelId)))) {
+        throw const LlmAccountConnectorException();
+      }
       if (account.endpointConfig['baseUrl'] == arenaBase &&
           (!arenaCookie(secret) || account.models.isEmpty ||
               account.models.any((m) => !arenaModel(m.upstreamModelId)))) {

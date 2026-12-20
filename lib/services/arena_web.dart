@@ -11,7 +11,7 @@ bool arenaModel(String id) => RegExp(
   caseSensitive: false,
 ).hasMatch(id);
 bool arenaCookie(String value) =>
-    RegExp(r'^arena-auth-prod-v1=[^;s]+$').hasMatch(value);
+    RegExp(r'^arena-auth-prod-v1=[^;\s]+$').hasMatch(value);
 
 Stream<AIStreamEvent> sendArena({
   required Dio client,
