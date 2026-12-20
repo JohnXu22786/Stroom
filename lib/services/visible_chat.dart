@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 
 const visibleSites = {
   'chatgpt-web': 'ChatGPT Web',
+  'chatgpt-web-codex': 'ChatGPT Web Codex',
   'zai-web': 'Z.ai Web',
   'doubao-web': 'Doubao Web',
   'tinycms-web': 'TinyCMS',
@@ -21,6 +22,15 @@ VisibleChat? visibleChat;
 class VisibleTurn {
   VisibleTurn(this.prompt, this.id, {this.site = 'chatgpt-web'});
   final String site;
+  bool get codex => site == 'chatgpt-web-codex';
+  static const sliderCheck = r'''const sliders = [...document.querySelectorAll('[data-model-reasoning-effort-slider] [role="slider"], [role="menu"]:has([data-model-picker-view-toggle]) [role="slider"]')].filter(s => s.getClientRects().length);
+    if (sliders.length !== 1) return false;
+    const slider = sliders[0];
+    const attrs = ['aria-valuemin','aria-valuemax','aria-valuenow'].map(a => slider.getAttribute(a));
+    if (attrs.some(v => !v || !Number.isInteger(Number(v)))) return false;
+    const [min,max,now] = attrs.map(Number);
+    if (![3,5].includes(max-min+1) || now<min || now>max || slider.getAttribute('aria-disabled')==='true') return false;
+  ''';
   bool get zai => site == 'zai-web';
   bool get doubao => site == 'doubao-web';
   bool get manual => manualSites.containsKey(site);
@@ -113,6 +123,7 @@ class VisibleTurn {
       : '''(() => {
     if (location.origin !== 'https://chatgpt.com' || location.pathname !== '/' ||
         document.querySelector('[data-message-author-role]')) return false;
+    ${codex ? sliderCheck : ''}
     const box = document.querySelector('#prompt-textarea');
     if (!box?.isContentEditable || box.innerText.trim()) return false;
     box.focus();

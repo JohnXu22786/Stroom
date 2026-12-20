@@ -121,6 +121,10 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
                   padding: const EdgeInsets.all(12),
                   child: Column(
                     children: [
+                      if (widget.turn.codex && !filled)
+                        Text(
+                          zh ? '请打开模型菜单，选择推理强度并保持滑块可见。' : 'Open the model menu, select reasoning effort and keep the slider visible.',
+                        ),
                       Text(
                         widget.turn.manual
                             ? (filled

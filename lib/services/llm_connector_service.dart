@@ -1047,7 +1047,7 @@ abstract final class LlmConnectorRegistry {
         'devin-cli-agentic' => 'devin.acp',
         'auggie' => 'auggie.cli',
         'cursor' => 'cursor.agent_connect_rpc',
-        'trae' || 'syntx' || 'copilot-m365-web' || 'twinmind' || 'copilot-web' || 'promptql' || 'chatplayground' || 'adapta-web' || 'venice-web' || 'kimi-web' || 'deepseek-web' || 'chatgpt-web' || 'zai-web' || 'doubao-web' || 'tinycms-web' || 'maxai' || 'tencent-aistudio-web' || 'm365-graph' || 'uc' => 'openai',
+        'trae' || 'syntx' || 'copilot-m365-web' || 'twinmind' || 'copilot-web' || 'promptql' || 'chatplayground' || 'adapta-web' || 'venice-web' || 'kimi-web' || 'deepseek-web' || 'chatgpt-web' || 'zai-web' || 'doubao-web' || 'tinycms-web' || 'maxai' || 'tencent-aistudio-web' || 'chatgpt-web-codex' || 'm365-graph' || 'uc' => 'openai',
         'bedrock' => 'openai',
         'openai-compatibility' ||
         'openai-api' ||

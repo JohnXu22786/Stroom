@@ -751,7 +751,7 @@ void main() {
     expect(await events.map((event) => event.text).join(), 'reply');
   });
 
-  for (final site in ['chatgpt-web','zai-web','doubao-web','tinycms-web','maxai','tencent-aistudio-web'])
+  for (final site in ['chatgpt-web','zai-web','doubao-web','tinycms-web','maxai','tencent-aistudio-web','chatgpt-web-codex'])
   test('$site visible turn routes only the matching answer', () async {
     platform.debugDefaultTargetPlatformOverride = platform.TargetPlatform.android;
     addTearDown(() {platform.debugDefaultTargetPlatformOverride=null; visibleChat=null;});
