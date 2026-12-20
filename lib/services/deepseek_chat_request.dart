@@ -118,19 +118,21 @@ abstract final class DeepSeekChatRequest {
         responseType: ResponseType.stream,
         receiveTimeout: const Duration(minutes: 2),
         headers: const {'Accept': 'text/event-stream'},
-        validateStatus: (status) => status == 200,
+        // A streamed 403 can carry a temporary token rejection in JSON.
+        validateStatus: (status) => status == 200 || status == 403,
       ),
     );
     final stream = response.data?.stream;
-    if (response.statusCode != 200) {
+    final type = response.headers.value('content-type')?.split(';').first;
+    final json = type?.trim().toLowerCase() == 'application/json';
+    if (response.statusCode != 200 && !(response.statusCode == 403 && json)) {
       await stream?.listen(null).cancel();
       throw DioException(
         requestOptions: response.requestOptions,
         response: response,
       );
     }
-    final type = response.headers.value('content-type')?.split(';').first;
-    if (stream != null && type?.trim().toLowerCase() == 'application/json') {
+    if (stream != null && json) {
       final bytes = <int>[];
       await for (final chunk in cancellableResponse(
         stream.timeout(const Duration(seconds: 5)),
@@ -147,6 +149,13 @@ abstract final class DeepSeekChatRequest {
         _checkResponseCode(payload);
       } on FormatException {
         // Decoder exceptions can contain upstream text.
+      }
+      if (response.statusCode == 403) {
+        throw DioException.badResponse(
+          statusCode: 403,
+          requestOptions: response.requestOptions,
+          response: response,
+        );
       }
       throw const FormatException('Unexpected DeepSeek JSON');
     }
