@@ -17,6 +17,21 @@ abstract class PersonalOAuthExchange
   final Dio http;
   PersonalOAuthExchange(this.clientId, this.http);
 
+  Future<Response<Map>> inspectResponse(Future<Response<Map>> request) async {
+    try {
+      final response = await request;
+      if (response.statusCode == 401) {
+        throw const LlmConnectorAuthenticationRequired();
+      }
+      return response;
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 401) {
+        throw const LlmConnectorAuthenticationRequired();
+      }
+      rethrow;
+    }
+  }
+
   String get desktopClientSecret => '';
 
   Dio openTurn(Map<String, String> headers) =>

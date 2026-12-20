@@ -41,10 +41,10 @@ class PersonalClaude extends PersonalOAuthExchange with PersonalSseAdapter {
   Future<PersonalAccess> inspect(String credential) async {
     final grant = _grant(credential);
     Future<Map> read(String path) async {
-      final response = await http.getUri<Map>(
+      final response = await inspectResponse(http.getUri<Map>(
         Uri.https(_host, path),
         options: Options(headers: grant.headers, followRedirects: false),
-      );
+      ));
       if (response.statusCode != 200 ||
           response.data == null ||
           response.data!['error'] != null) {

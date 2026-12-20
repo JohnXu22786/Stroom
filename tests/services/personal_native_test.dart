@@ -132,11 +132,18 @@ void main() {
       var calls = 0;
       var renewals = 0;
       int? rejection;
+      String? rejectedPath;
       final model = claude ? 'claude-test' : 'gemini-test';
       dio.interceptors.add(
         InterceptorsWrapper(
           onRequest: (r, h) {
             calls++;
+            if (r.uri.path == rejectedPath) {
+              h.reject(DioException.badResponse(statusCode: rejection!,
+                requestOptions: r, response: Response<Map>(requestOptions: r,
+                  statusCode: rejection)));
+              return;
+            }
             if (r.uri.path.endsWith('/token')) {
               expect(
                 r.data['client_secret'],
@@ -391,6 +398,21 @@ void main() {
         {'role': 'user', 'content': 'hello'},
       ]);
       expect(await task.map((event) => event.text).join(), 'answer');
+      for (final path in claude ? ['/api/oauth/profile', '/v1/models'] :
+          ['/v1/userinfo', '/v1internal:loadCodeAssist', '/v1internal:retrieveUserQuota']) {
+        rejectedPath = path;
+        for (final status in [403, 401]) {
+          rejection = status;
+          await expectLater(accounts.discoverModels(restored, refreshRemote: true),
+              throwsA(isA<LlmAccountConnectorException>()));
+          expect((await accounts.getAccount(restored.id))!.status,
+              status == 401 ? LlmAccountStatus.needsAttention : LlmAccountStatus.ready);
+        }
+        rejectedPath = null;
+        rejection = null;
+        await accounts.discoverModels(restored, refreshRemote: true);
+        expect((await accounts.getAccount(restored.id))!.status, LlmAccountStatus.ready);
+      }
       final beforeExpiry = calls;
       final key = restored.credentialRef!;
       final savedSecret = jsonDecode(store.values[key]!);

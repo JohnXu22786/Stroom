@@ -63,20 +63,20 @@ class PersonalCodeAssist extends PersonalOAuthExchange
       headers: {'Authorization': 'Bearer $token'},
       followRedirects: false,
     );
-    final identity = await http.getUri<Map>(
+    final identity = await inspectResponse(http.getUri<Map>(
       Uri.https('openidconnect.googleapis.com', '/v1/userinfo'),
       options: options,
-    );
+    ));
     final subject = identity.data?['sub'];
     if (identity.statusCode != 200 || subject is! String || subject.isEmpty) {
       throw const LlmAccountConnectorException();
     }
     Future<Map> post(String operation, Map data) async {
-      final res = await http.postUri<Map>(
+      final res = await inspectResponse(http.postUri<Map>(
         Uri.https(_host, '/v1internal:$operation'),
         data: data,
         options: options,
-      );
+      ));
       if (res.statusCode != 200 ||
           res.data == null ||
           res.data!['error'] != null) {
