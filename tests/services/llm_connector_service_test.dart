@@ -795,7 +795,7 @@ void main() {
       expect(request.uri.origin, 'https://chat.deepseek.com');
       if (request.uri.path == '/api/v0/users/current') {
         expect(request.followRedirects, isFalse);
-        expect(request.headers['Authorization'], 'Bearer mock');
+        expect(request.headers['Authorization'], expired ? 'Bearer replacement' : 'Bearer mock');
         handler.resolve(Response(requestOptions: request, statusCode: 200, data: {
           'code': 0, 'data': {'biz_code': 0, 'biz_data': {'token': 'turn-${paths.length}'}}
         }));
@@ -822,6 +822,23 @@ void main() {
         stateStore: LlmRoutingStateStore(preferences: accounts.preferences), concurrency: LlmConcurrencyReservations()));
     final route = LlmRoutedChatProvider(runtime: Future.value(runtime), groupId: group.id,
       localModelId: saved.models.single.id, endpointType: 'openai.chat_completions');
+    final rejection = InterceptorsWrapper(onRequest: (request, handler) {
+      expect(request.uri.path, '/api/v0/users/current');
+      handler.reject(DioException.badResponse(
+        statusCode: 403, requestOptions: request,
+        response: Response(requestOptions: request, statusCode: 403,
+          data: expired ? {'code': 40003} : 'Access denied'),
+      ));
+    });
+    dio.interceptors.insert(0, rejection);
+    final denied = await client.request(account: saved, modelId: 'standard', stream: true,
+      body: const {'model':'standard', 'messages':[{'role':'user','content':'hello'}]});
+    await expectLater((denied.body as Stream).drain<void>(),
+      throwsA(expired ? isA<LlmConnectorAuthenticationRequired>() : isA<LlmConnectorHttpException>()));
+    expect((await accounts.getAccount(saved.id))!.status,
+        expired ? LlmAccountStatus.needsAttention : LlmAccountStatus.ready);
+    dio.interceptors.remove(rejection);
+    if (expired) await accounts.saveAccount(saved, secret: 'replacement');
     final events = route.chatStream(const [{'role':'user','content':'hello'}]);
     expect(await events.map((event) => event.text).join(), 'reply');
     final turn = ['/api/v0/users/current','/api/v0/chat_session/create','/api/v0/chat/completion','/api/v0/chat_session/delete'];
