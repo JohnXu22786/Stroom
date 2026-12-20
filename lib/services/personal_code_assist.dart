@@ -96,7 +96,9 @@ class PersonalCodeAssist extends PersonalOAuthExchange
     if (project is! String ||
         project.trim().isEmpty ||
         paid is! Map ||
-        !personalTierIds.contains(paid['id']) ||
+        paid['id'] is! String ||
+        (paid['id'] as String).trim().isEmpty ||
+        (personalTierIds.isNotEmpty && !personalTierIds.contains(paid['id'])) ||
         const {
           'free-tier',
           'legacy-tier',

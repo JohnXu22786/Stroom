@@ -23,7 +23,7 @@ import 'package:stroom/services/personal_code_assist.dart';
 import 'package:stroom/services/personal_oauth_exchange.dart';
 
 class _Claude extends PersonalClaude {
-  _Claude(Dio http) : super('client', http, personalPlans: {'personal/pro'});
+  _Claude(Dio http) : super('client', http, personalPlans: const {});
   @override
   Dio openTurn(Map<String, String> headers) =>
       http.clone(options: BaseOptions(headers: headers));
@@ -34,7 +34,7 @@ class _Gemini extends PersonalCodeAssist {
     : super(
         'client',
         http,
-        personalTierIds: {'personal'},
+        personalTierIds: const {},
         fallbackProject: project,
       );
   @override
@@ -136,7 +136,7 @@ void main() {
                 'account': {'uuid': 'id'},
                 'organization': {
                   'uuid': 'org',
-                  'organization_type': 'personal',
+                  'organization_type': 'claude_pro',
                   'rate_limit_tier': 'pro',
                 },
               },
