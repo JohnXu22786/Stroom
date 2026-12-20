@@ -121,8 +121,7 @@ final class M365GraphChatProvider extends BaseChatProvider {
     }
     void check() {
       if (token.isCancelled) throw const LlmConnectorRequestCancelled();
-      if (!identical(grant, currentGrant()) ||
-          !grant.expiresAt.isAfter(DateTime.now())) {
+      if (!identical(grant, currentGrant()) || !grant.isUsable) {
         throw const LlmConnectorAuthenticationRequired();
       }
     }

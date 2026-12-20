@@ -78,14 +78,39 @@ void main() {
         return;
       }
       expect(grant.canRenew, isTrue);
+      Future<void> rejectOldGrant() async {
+        final dio = Dio();
+        addTearDown(dio.close);
+        var requests = 0;
+        dio.interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) {
+              requests++;
+              handler.resolve(
+                Response(requestOptions: options, statusCode: 401),
+              );
+            },
+          ),
+        );
+        await expectLater(
+          createM365GraphConversation(dio, token: CancelToken(), grant: grant),
+          throwsA(isA<LlmConnectorAuthenticationRequired>()),
+        );
+        expect(requests, 0);
+      }
+
       if (scenario == 'revoke' || scenario == 'malformed') {
         await expectLater(grant.renew(mock), denied);
         expect(grant.canRenew, isFalse);
+        await rejectOldGrant();
         return;
       }
       final first = grant.renew(mock);
+      expect(grant.isUsable, isFalse);
       await expectLater(grant.renew(mock), denied);
       final fresh = await first;
+      await rejectOldGrant();
+      expect(fresh.isUsable, isTrue);
       expect(fresh.accessToken, 'access-2');
       await fresh.renew(mock);
       expect(sent, hasLength(3));

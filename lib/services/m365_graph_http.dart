@@ -118,7 +118,7 @@ Future<String> _request(
 
   checkCancelled();
   try {
-    if (grant != null && !grant.expiresAt.isAfter(DateTime.now())) {
+    if (grant != null && !grant.isUsable) {
       throw const LlmConnectorAuthenticationRequired();
     }
     final response = await authorizedClient.postUri<ResponseBody>(
@@ -160,6 +160,9 @@ Future<String> _request(
     }
     final reply = await decode(body);
     checkCancelled();
+    if (grant != null && !grant.isUsable) {
+      throw const LlmConnectorAuthenticationRequired();
+    }
     return reply;
   } on GraphTurnFailure {
     rethrow;
