@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/services/poe_web_http.dart';
@@ -13,6 +16,8 @@ void main() {
     '401',
     'thrown 401',
     'late cancel',
+    'idle cancel',
+    'idle cancel error',
     'redirect',
     'html',
     'oversized',
@@ -26,6 +31,15 @@ void main() {
       addTearDown(() => client.close(force: true));
       final token = CancelToken();
       if (scenario == 'cancel') token.cancel();
+      final idle = StreamController<Uint8List>(
+        onListen: () => token.cancel(),
+        onCancel: () async {
+          if (scenario == 'idle cancel error') throw StateError('close failed');
+        },
+      );
+      addTearDown(() {
+        unawaited(idle.close());
+      });
       final requests = <RequestOptions>[];
       client.interceptors.add(
         InterceptorsWrapper(
@@ -63,7 +77,9 @@ void main() {
                         : 'application/json; charset=utf-8',
                   ],
                 }),
-                data: ResponseBody.fromString(payload, code),
+                data: scenario.startsWith('idle cancel')
+                    ? ResponseBody(idle.stream, code)
+                    : ResponseBody.fromString(payload, code),
               ),
             );
           },
@@ -88,9 +104,12 @@ void main() {
         expect(await result, 'answer');
       } else {
         await expectLater(
-          result,
+          result.timeout(const Duration(seconds: 2)),
           throwsA(switch (scenario) {
-            'cancel' || 'late cancel' => isA<LlmConnectorRequestCancelled>(),
+            'cancel' ||
+            'late cancel' ||
+            'idle cancel' ||
+            'idle cancel error' => isA<LlmConnectorRequestCancelled>(),
             'thrown 401' ||
             '401' ||
             'multiple' ||
@@ -113,6 +132,7 @@ void main() {
         expect(requests, isEmpty);
         return;
       }
+      if (scenario.startsWith('idle cancel')) expect(idle.hasListener, isFalse);
       final req = requests.single;
       expect(req.uri.toString(), 'https://www.poe.com/api/gql_POST');
       expect(req.method, 'POST');
