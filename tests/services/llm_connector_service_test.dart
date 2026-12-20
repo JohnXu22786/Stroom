@@ -744,7 +744,20 @@ void main() {
       localModelId: saved.models.single.id, endpointType: 'openai.chat_completions');
     final events = route.chatStream(const [{'role':'user','content':'hello'}]);
     expect(await events.map((event) => event.text).join(), 'reply');
-    expect(paths, ['/api/v0/chat_session/create','/api/v0/chat/completion','/api/v0/chat_session/delete']);
+    final turn = ['/api/v0/chat_session/create','/api/v0/chat/completion','/api/v0/chat_session/delete'];
+    expect(paths, turn);
+    final config = buildLlmModelGroupProviderConfigs(accounts: [saved], groups: [group]).single;
+    final entries = ProviderEntriesState(entries: [
+      ProviderEntry(id: 'custom', type: 'llm', name: 'Custom', configs: [config]),
+    ]);
+    final adapter = ChatAdapter(routingRuntime: Future.value(runtime))..configure(entries);
+    addTearDown(adapter.dispose);
+    final service = adapter.getOrCreateService('deepseek-task', entriesState: entries,
+        modelReference: {'configId': config.id, 'modelId': config.models.single.id});
+    // ignore: invalid_use_of_visible_for_testing_member
+    final task = service!.provider!.chatStream(const [{'role':'user','content':'hello'}]);
+    expect(await task.map((event) => event.text).join(), 'reply');
+    expect(paths, [...turn, ...turn]);
     expect(dio.options.headers['Authorization'], isNull);
   });
 
