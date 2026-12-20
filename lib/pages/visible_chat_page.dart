@@ -196,8 +196,8 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
                         widget.turn.manual
                             ? (filled
                                   ? (zh
-                                        ? '在网页发送，完成后选中回答并取回。'
-                                        : 'Send on the site, then select the completed answer and import it.')
+                                        ? '在网页发送，完成后取回回答。如未识别，请先选中回答。'
+                                        : 'Send on the site, then import the completed answer. If needed, select it first.')
                                   : (zh
                                         ? '在新对话中填入含上下文的草稿。如未识别输入框，请先点选空白聊天框。'
                                         : 'Fill a new chat with the conversation context. If needed, focus the empty chat box first.'))
