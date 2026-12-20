@@ -1,8 +1,18 @@
+import 'package:stroom/services/llm_account_migration_service.dart';
+import 'package:stroom/services/llm_connector_service.dart';
+import 'package:stroom/services/llm_connector_http_client.dart';
+import 'package:stroom/services/llm_routing_service.dart';
+import 'package:stroom/models/llm_account.dart';
+import 'package:stroom/src/ai_gateway/ai_gateway_facade.dart';
+import 'package:stroom/providers/llm_routed_chat_provider.dart';
+
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
+import 'package:stroom/services/llm_credential_store.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stroom/services/llm_oauth_flow.dart';
+
 import 'package:stroom/services/personal_claude.dart';
 import 'package:stroom/services/personal_code_assist.dart';
 import 'package:stroom/services/personal_oauth_exchange.dart';
@@ -28,20 +38,23 @@ void main() {
       final PersonalOAuthExchange adapter = claude
           ? _Claude(dio)
           : _Gemini(dio);
-      final attempt = LlmOAuthAuthorizationAttempt.personal(
-        redirectUri: Uri.parse('http://127.0.0.1:5321/auth/callback'),
-        endpoint: adapter.authorizationEndpoint,
-        clientId: adapter.clientId,
-        scope: adapter.scope,
-      );
+      late String state, challenge;
+      var calls = 0;
       final model = claude ? 'claude-test' : 'gemini-test';
       dio.interceptors.add(
         InterceptorsWrapper(
           onRequest: (r, h) {
+            calls++;
             expect(r.followRedirects, isFalse);
             if (r.uri.path.endsWith('/token')) {
-              expect(r.data['code_verifier'], attempt.codeVerifier);
-              expect(r.data['state'], claude ? attempt.state : null);
+              final verifier = r.data['code_verifier'] as String;
+              expect(
+                base64Url
+                    .encode(sha256.convert(ascii.encode(verifier)).bytes)
+                    .replaceAll('=', ''),
+                challenge,
+              );
+              expect(r.data['state'], claude ? state : null);
             } else {
               expect(r.headers['Authorization'], 'Bearer mock');
             }
@@ -52,7 +65,9 @@ void main() {
               );
               expect(r.data['model'], model);
               if (!claude) expect(r.data['project'], 'personal-project');
-              final data = claude ? '{}' : '{"response":{}}';
+              final data = claude
+                  ? '{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"answer"}}\n\ndata: {"type":"message_stop"}'
+                  : '{"response":{"candidates":[{"content":{"parts":[{"text":"answer"}]},"finishReason":"STOP"}]}}';
               h.resolve(
                 Response<ResponseBody>(
                   requestOptions: r,
@@ -105,22 +120,136 @@ void main() {
           },
         ),
       );
-      final token = await adapter.exchangeCallback(attempt, 'code');
-      expect(
-        (await adapter.inspect(token)).models.single.upstreamModelId,
-        model,
+      final prefs = _MemoryPreferences();
+      final store = _MemoryCredentials();
+      LlmAccountConnectorService build() => LlmAccountConnectorService(
+        preferences: prefs,
+        credentialStore: store,
+        dio: dio,
+        personalAdapters: [adapter],
       );
-      final response = await adapter.submit(
-        token,
-        model,
-        <String, dynamic>{'contents': []},
-        stream: true,
-        cancelToken: null,
+      final redirect = Uri.parse('http://127.0.0.1:5321/auth/callback');
+      final saved = await build().connectPersonal(
+        provider: adapter.provider,
+        accountId: 'personal',
+        displayName: 'Test',
+        redirectUri: redirect,
+        open: (url) async {
+          state = url.queryParameters['state']!;
+          challenge = url.queryParameters['code_challenge']!;
+          expect(url.queryParameters['code_challenge_method'], 'S256');
+          return redirect.replace(
+            queryParameters: {'state': state, 'code': 'code'},
+          );
+        },
       );
-      expect(
-        await utf8.decoder.bind(response as Stream<List<int>>).join(),
-        'data: {}\n\n',
+      expect(prefs.values.toString(), isNot(contains('mock')));
+      final accounts = build();
+      final restored = (await accounts.getAccount(saved!.id))!;
+      final local = restored.models.single;
+      expect(local.upstreamModelId, model);
+      final group = LlmModelGroup(
+        id: 'group',
+        displayName: 'Group',
+        members: [
+          LlmModelGroupMember(
+            accountId: restored.id,
+            localModelId: local.id,
+            upstreamModelId: model,
+          ),
+        ],
       );
+      await accounts.saveModelGroup(group);
+      final runtime = LlmChatRoutingRuntime(
+        accountService: accounts,
+        connectorClient: LlmConnectorHttpClient(
+          accountService: accounts,
+          dio: dio,
+        ),
+        routingService: LlmRoutingService(
+          accountService: accounts,
+          stateStore: LlmRoutingStateStore(preferences: prefs),
+          concurrency: LlmConcurrencyReservations(),
+        ),
+      );
+      final route = LlmRoutedChatProvider(
+        runtime: Future.value(runtime),
+        groupId: group.id,
+        localModelId: local.id,
+        endpointType: claude
+            ? 'anthropic.messages'
+            : 'google.gemini.generate_content',
+      );
+      final events = route.chatStream(const [
+        {'role': 'user', 'content': 'hello'},
+      ]);
+      expect(await events.map((event) => event.text).join(), 'answer');
+      final beforeExpiry = calls;
+      final key = restored.credentialRef!;
+      final savedSecret = jsonDecode(store.values[key]!);
+      final grant = jsonDecode(savedSecret['credential']);
+      grant['expires_at'] = DateTime.utc(2000).toIso8601String();
+      savedSecret['credential'] = jsonEncode(grant);
+      store.values[key] = jsonEncode(savedSecret);
+      await expectLater(
+        build().discoverModels(restored, refreshRemote: true),
+        throwsA(isA<LlmAccountConnectorException>()),
+      );
+      expect(calls, beforeExpiry);
     });
+  }
+}
+
+class _MemoryPreferences implements LlmAccountPreferences {
+  final Map<String, String> values = {};
+  String? failNextWriteKey;
+
+  @override
+  Future<String?> getString(String key) async => values[key];
+
+  @override
+  Future<bool> remove(String key) async {
+    values.remove(key);
+    return true;
+  }
+
+  @override
+  Future<bool> setString(String key, String value) async {
+    if (failNextWriteKey == key) {
+      failNextWriteKey = null;
+      return false;
+    }
+    values[key] = value;
+    return true;
+  }
+}
+
+class _MemoryCredentials implements LlmCredentialStore {
+  final Map<String, String> values = {};
+  bool failNextWriteAfterPersist = false;
+
+  @override
+  Future<void> delete(String reference) async {
+    values.remove(reference);
+  }
+
+  @override
+  Future<String?> read(String reference) async {
+    final value = values[reference];
+    final hook = afterRead;
+    afterRead = null;
+    await hook?.call();
+    return value;
+  }
+
+  Future<void> Function()? afterRead;
+
+  @override
+  Future<void> write(String reference, String secret) async {
+    values[reference] = secret;
+    if (failNextWriteAfterPersist) {
+      failNextWriteAfterPersist = false;
+      throw StateError('simulated partial credential-store write');
+    }
   }
 }
