@@ -620,7 +620,9 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
 }
 
 class _LlmGatewayOAuthAuthorization
-    implements AiGatewayOAuthAuthorization, PersonalGrantAvailability {
+    implements AiGatewayOAuthAuthorization, PersonalGrantAvailability, GraphGrantAvailability {
+  @override
+  bool get supportsGraphGrant => !kIsWeb && _accounts.graphTenant.isNotEmpty && _accounts.graphClient.isNotEmpty;
   @override
   bool supportsPersonalGrant(String provider) =>
       !kIsWeb && _accounts.supportsPersonalGrant(provider);
@@ -665,7 +667,8 @@ class _LlmGatewayOAuthAuthorization
     )? openExternalAuthorization,
   }) async {
     final personal = account.authType == 'personal';
-    if (!personal &&
+    final graph = account.connectorType == 'm365-graph' && account.authType == 'graph_delegated' && supportsGraphGrant;
+    if (!personal && !graph &&
         (account.authType != 'oauth' ||
             !LlmOAuthProviderPolicy.forProvider(account.connectorType).supported)) {
       throw const AiGatewayOAuthException();
@@ -674,6 +677,24 @@ class _LlmGatewayOAuthAuthorization
     ZedHostedAuthorizationAttempt? zedAttempt;
     Completer<void>? cancelBrowser;
     try {
+      if (graph) {
+        if (openExternalAuthorization == null) throw const AiGatewayOAuthException();
+        final loopback = await LlmOAuthLoopback.bind('/auth/callback');
+        listener = loopback;
+        final closed = Completer<void>();
+        cancelBrowser = closed;
+        final saved = await _accounts.connectGraph(id: account.id, name: account.displayName,
+          cancelToken: personalCancelToken,
+          redirect: loopback.redirectUri, open: (uri) async {
+            final callback = loopback.nextCallback().timeout(const Duration(minutes: 5));
+            callback.ignore();
+            final result = await openExternalAuthorization(uri, callback, closed.future);
+            return personalCancelToken?.isCancelled == true ? null : result;
+          });
+        if (saved == null) throw const AiGatewayOAuthException();
+        await loopback.respond(accepted: true);
+        return _gatewayAccount(saved);
+      }
       if (personal) {
         if (!supportsPersonalGrant(account.connectorType)) {
           throw const AiGatewayOAuthException();

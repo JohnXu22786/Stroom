@@ -361,6 +361,9 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       builder: (_) => _AccountEditorDialog(
         existingNames: names,
         personalProviders: {
+          if (!kIsWeb && gateway.oauthAuthorization is GraphGrantAvailability &&
+              (gateway.oauthAuthorization as GraphGrantAvailability).supportsGraphGrant)
+            'm365-graph': 'Microsoft 365 Copilot',
           for (final entry in const {
             'claude': 'Claude',
             'gemini': 'Gemini',
@@ -5256,7 +5259,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           id: const Uuid().v4(),
           displayName: _name.text,
           connectorType: provider,
-          authType: 'personal',
+          authType: provider == 'm365-graph' ? 'graph_delegated' : 'personal',
           status: AiGatewayAccountStatus.unknown,
         ),
         '',
@@ -6405,7 +6408,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 return;
               }
               final route = value.split('|');
-              if (route.last == 'personal') {
+              if (route.last == 'personal' || route.last == 'graph_delegated') {
                 unawaited(_addPersonal(route.first));
                 return;
               }
@@ -10821,6 +10824,19 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
     final personalLabel = l10n?.llmPersonalSubscription ?? '个人订阅';
     final browserLogin = l10n?.llmCliLogin ?? '使用浏览器登录';
     for (final entry in widget.personalProviders.entries) {
+      if (entry.key == 'm365-graph') {
+        if ('microsoft 365 copilot graph work school 组织'.contains(query)) {
+          final zh = Localizations.localeOf(context).languageCode == 'zh';
+          add(entry.value, entry.key, ListTile(
+            key: const ValueKey('llm_graph_work'),
+            leading: const Icon(Icons.business_outlined),
+            title: Text(entry.value),
+            subtitle: Text(zh ? '工作或学校账号 · 需要 Copilot 许可证。允许离线访问邮件、聊天、频道、人员、站点、会议记录和外部项目。每次发送都会保留一个新会话。' : 'Work or school account with a Copilot license. Grants offline access to mail, chats, channels, people, sites, transcripts and external items. Each message creates a retained conversation.'),
+            onTap: () => select('m365-graph|graph_delegated'),
+          ));
+        }
+        continue;
+      }
       final name = '${entry.value} OAuth';
       if (!'$name $personalLabel $browserLogin personal subscription'.toLowerCase().contains(query)) continue;
       add(name, entry.key, ListTile(

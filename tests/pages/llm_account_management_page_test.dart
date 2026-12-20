@@ -2152,6 +2152,62 @@ void main() {
     });
   }
 
+  for (final dark in [false, true]) {
+    const provider = 'm365-graph';
+    testWidgets('closing picker cancels pending $provider login dark=$dark', (tester) async {
+      tester.view.physicalSize = const Size(360,740);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final original = UrlLauncherPlatform.instance;
+      addTearDown(() => UrlLauncherPlatform.instance = original);
+      UrlLauncherPlatform.instance = _ConsoleLauncher()..supported = true;
+      final prefs = _MemoryPreferences();
+      final store = _MemoryCredentialStore();
+      final service = LlmAccountConnectorService(
+        preferences: prefs,
+        credentialStore: store,
+      );
+      final auth = _PickerAuthorization(service, provider)..hold = Completer<void>();
+      final gateway = _testGateway(service,
+          oauthAuthorization: auth);
+      await tester.pumpWidget(MaterialApp(
+        theme: dark ? ThemeData.dark() : ThemeData.light(),
+        builder: (context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(textScaler:const TextScaler.linear(1.5)),child:child!),
+        home: LlmAccountManagementPage(gateway: gateway),
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.tap(find.byTooltip('添加账号'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.enterText(find.byType(TextField).first,
+          'work');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(find.textContaining('retained conversation'),findsOneWidget);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.ensureVisible(find.byKey(const ValueKey('llm_graph_work')));
+      await tester.tap(find.byKey(const ValueKey('llm_graph_work')).hitTestable());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.tap(find.text('System browser'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(auth.observed?.isCancelled, false);
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(auth.observed?.isCancelled, true);
+      auth.hold!.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(await service.listAccounts(), isEmpty);
+      expect(store.values, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final provider in ['claude', 'gemini', 'deepseek', 'moonshot']) {
     testWidgets('closing picker cancels pending $provider login', (tester) async {
       final original = UrlLauncherPlatform.instance;
@@ -12485,7 +12541,9 @@ class _DelayedModelDiscoveryService extends LlmAccountConnectorService {
 }
 
 class _PickerAuthorization extends _RecordingOAuthAuthorization
-    implements PersonalGrantAvailability {
+    implements PersonalGrantAvailability, GraphGrantAvailability {
+  @override
+  bool get supportsGraphGrant => provider=='m365-graph';
   _PickerAuthorization(this.service, this.provider);
   Completer<void>? hold;
   CancelToken? observed;
@@ -12515,6 +12573,11 @@ class _PickerAuthorization extends _RecordingOAuthAuthorization
     expect(account.connectorType, provider);
     final target = Uri.parse('http://127.0.0.1:31337/auth/callback');
     observed = personalCancelToken;
+    if (provider == 'm365-graph') {
+      expect(account.authType, 'graph_delegated');
+      await hold?.future;
+      throw const AiGatewayOAuthException();
+    }
     final saved = await service.connectPersonal(
       cancelToken: personalCancelToken,
       provider: provider,
