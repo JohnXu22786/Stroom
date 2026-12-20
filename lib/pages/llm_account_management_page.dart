@@ -390,10 +390,10 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         const {conolBase, huggingChatBase, innerAiBase}.contains(saved.endpointConfig['baseUrl']);
     if (saved.models.isEmpty && (sessionCatalog || cookieCatalog)) {
       final refreshed = await _refreshModels(saved, l10n, () {}, initial: true);
-      if (mounted && refreshed != null) await _afterSave(refreshed);
+      if (mounted && refreshed != null) await _afterSave(refreshed, initial: true);
       return;
     }
-    final data = await _afterSave(saved);
+    final data = await _afterSave(saved, initial: true);
     if (!mounted || data == null) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -408,9 +408,44 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
     );
   }
 
-  Future<_ManagementData?> _afterSave(AiGatewayAccount saved) async {
+  Future<void> _createInitialGroups(AiGatewayAccount account) async {
+    if (account.models.isEmpty ||
+        !(const {'personal', 'session_token', 'cookie'}.contains(account.authType) ||
+            visibleSites.containsKey(account.connectorType))) return;
+    final management = (await _gatewayFuture).accountManagement;
+    final groups = await management.listModelGroups();
+    final ids = groups.map((group) => group.id).toSet();
+    final mapped = groups.expand((group) => group.members)
+        .where((member) => member.accountId == account.id)
+        .map((member) => member.upstreamModelId).toSet();
+    for (final model in account.models) {
+      if (model.capabilities['chat'] != true ||
+          model.capabilities['streaming'] != true ||
+          !mapped.add(model.upstreamModelId)) continue;
+      final id = stableLlmModelGroupId(account.id, model.id);
+      if (!ids.add(id)) continue;
+      await management.saveModelGroup(AiGatewayModelGroup(
+        id: id,
+        displayName: model.displayName,
+        members: [AiGatewayModelGroupMember(
+          accountId: account.id,
+          localModelId: model.id,
+          upstreamModelId: model.upstreamModelId,
+        )],
+      ));
+    }
+  }
+
+  Future<_ManagementData?> _afterSave(AiGatewayAccount saved, {bool initial = false}) async {
     // A failed sync cannot roll back storage. Still refresh the local list.
     var syncFailed = false;
+    if (initial) {
+      try {
+        await _createInitialGroups(saved);
+      } catch (_) {
+        syncFailed = true;
+      }
+    }
     try {
       await widget.onAccountSaved?.call(saved);
       await _showOpenAiPlanWelcomeIfNeeded(saved);
@@ -1448,6 +1483,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         );
       }
       if (!initial) {
+        if (account.models.isEmpty) await _createInitialGroups(updated);
         await _reload();
         onChanged();
       }
