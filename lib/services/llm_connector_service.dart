@@ -6338,6 +6338,7 @@ class LlmAccountConnectorService {
   }
 
   static bool _catalogImpliesToolSupport(String connectorType, String modelId) {
+    if (connectorType == 'deepseek' && modelId == 'deepseek-flash') return true;
     if (regionalApiRoutes.containsKey(connectorType)) {
       return RegExp(
         r'^(glm-[45]|minimax-m[23]|deepseek-chat|deepseek-v[34]|kimi-k2|qwen3|qwen-(plus|max|turbo))([.-]|$)',
