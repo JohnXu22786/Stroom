@@ -87,6 +87,7 @@ abstract class PersonalOAuthExchange
       'grant_type': 'refresh_token',
       'client_id': clientId,
       'refresh_token': refresh,
+      if (provider == 'claude') 'scope': scope,
       if (provider == 'gemini' && grant['client_secret'] is String)
         'client_secret': grant['client_secret'],
     });

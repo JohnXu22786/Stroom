@@ -162,6 +162,7 @@ void main() {
                 r.data['grant_type'] == 'refresh_token') {
               renewals++;
               expect(r.data['refresh_token'], 'first');
+              expect(r.data['scope'], claude ? 'user:profile user:inference' : null);
               h.resolve(
                 Response(
                   requestOptions: r,
