@@ -383,9 +383,15 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       ),
     );
     if (saved == null || !mounted) return;
+    final l10n = AppLocalizations.of(context);
+    if (saved.authType == 'session_token' && saved.models.isEmpty &&
+        const {'syntx', 'twinmind', 'copilot-web', 'promptql', 'chatplayground', 'adapta-web'}.contains(saved.connectorType)) {
+      final refreshed = await _refreshModels(saved, l10n, () {}, initial: true);
+      if (mounted && refreshed != null) await _afterSave(refreshed);
+      return;
+    }
     final data = await _afterSave(saved);
     if (!mounted || data == null) return;
-    final l10n = AppLocalizations.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(l10n?.llmAccountSaved ?? '账号已保存'),
@@ -1359,11 +1365,12 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
     );
   }
 
-  Future<void> _refreshModels(
+  Future<AiGatewayAccount?> _refreshModels(
     AiGatewayAccount account,
     AppLocalizations? l10n,
-    VoidCallback onChanged,
-  ) async {
+    VoidCallback onChanged, {
+    bool initial = false,
+  }) async {
     try {
       final gateway = await _gatewayFuture;
       final discovered = await gateway.modelDiscovery.discoverModels(
@@ -1423,9 +1430,18 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
           if (!subscription && !websiteCatalog && !discoveredIds.contains(old.upstreamModelId)) old,
       ];
       // Personal discovery already committed the verified catalog atomically.
+      var updated = account;
+      if (initial) {
+        final current = (await gateway.accountManagement.listAccounts())
+            .where((item) => item.id == account.id).firstOrNull;
+        if (current == null || current.connectorType != account.connectorType ||
+            current.credentialRef != account.credentialRef) return null;
+        if (current.models.isNotEmpty) return current;
+        updated = current;
+      }
       if (account.authType != 'personal') {
-        await gateway.accountManagement.saveAccount(
-          _copyAccount(account, models: refreshed),
+        updated = await gateway.accountManagement.saveAccount(
+          _copyAccount(updated, models: refreshed),
         );
       }
       await _reload();
@@ -1439,8 +1455,10 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
           ),
         );
       }
+      return updated;
     } catch (_) {
       if (mounted) _showError(l10n?.llmAccountUiFailedTo ?? '模型目录刷新失败，请检查账号后重试。');
+      return initial ? account : null;
     }
   }
 
