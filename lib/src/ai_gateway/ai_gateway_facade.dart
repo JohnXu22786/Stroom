@@ -192,9 +192,9 @@ class LlmChatRoutingRuntime implements AiGatewayFacade {
         .split(',').map((id) => id.trim()).where((id) => id.isNotEmpty).toSet();
     final accountService = LlmAccountConnectorService(
       personalAdapters: [
-        if (!kIsWeb && claudeClient.trim().isNotEmpty && personalPlans.isNotEmpty)
+        if (!kIsWeb && claudeClient.trim().isNotEmpty)
           PersonalClaude(claudeClient.trim(), Dio(), personalPlans: personalPlans),
-        if (!kIsWeb && geminiClient.trim().isNotEmpty && personalTiers.isNotEmpty)
+        if (!kIsWeb && geminiClient.trim().isNotEmpty)
           PersonalCodeAssist(geminiClient.trim(), Dio(), personalTierIds: personalTiers),
       ],
       preferences: preferences,

@@ -7,7 +7,7 @@ import 'llm_connector_service.dart';
 import 'personal_oauth_exchange.dart';
 import 'personal_sse.dart';
 
-/// Requires an approved application and an explicit organization/tier pair.
+/// An explicit plan list overrides the built-in personal organization types.
 class PersonalClaude extends PersonalOAuthExchange with PersonalSseAdapter {
   PersonalClaude(super.clientId, super.http, {required this.personalPlans});
   final Set<String> personalPlans;
@@ -69,7 +69,10 @@ class PersonalClaude extends PersonalOAuthExchange with PersonalSseAdapter {
         orgId.trim().isEmpty ||
         type is! String ||
         tier is! String ||
-        !personalPlans.contains('$type/$tier')) {
+        tier.trim().isEmpty ||
+        (personalPlans.isEmpty
+            ? !const {'claude_pro', 'claude_max'}.contains(type)
+            : !personalPlans.contains('$type/$tier'))) {
       throw const LlmAccountConnectorException();
     }
     final rows = (await read('/v1/models'))['data'];
