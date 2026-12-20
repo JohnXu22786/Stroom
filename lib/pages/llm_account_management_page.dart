@@ -9141,7 +9141,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }.contains(widget.account?.connectorType)) {
         modelConfig.remove('apiProtocolOverride');
       }
-      if (const {'uc', 'venice-web', 'kimi-web', 'deepseek-web', 'chatgpt-web', 'zai-web', 'doubao-web', 'tinycms-web','maxai','deepseek-browser','tencent-aistudio-web','chatgpt-web-codex', 'copilot-m365-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, museBase, geminiWebBase, claudeWebBase, arenaBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
+      if (visibleSites.containsKey(_connectorType) || const {'uc', 'venice-web', 'kimi-web', 'deepseek-web', 'copilot-m365-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, museBase, geminiWebBase, claudeWebBase, arenaBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
         capabilities['chat'] ??= true;
         capabilities['streaming'] ??= true;
       }

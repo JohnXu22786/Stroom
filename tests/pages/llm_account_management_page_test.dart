@@ -1,3 +1,4 @@
+import 'package:stroom/services/visible_chat.dart' show visibleSites;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -641,9 +642,9 @@ void main() {
     });
   }
 
-    for (final id in ['chatgpt-web','zai-web','doubao-web','tinycms-web','maxai','tencent-aistudio-web','chatgpt-web-codex','deepseek-browser'])
+    for (final id in visibleSites.keys)
     testWidgets('$id foreground picker dark=$dark', (tester) async {
-      final site=id=='deepseek-browser'?'DeepSeek Browser':id=='chatgpt-web-codex'?'ChatGPT Web Codex':id=='tencent-aistudio-web'?'Tencent AI Studio':id=='tinycms-web'?'TinyCMS':id=='maxai'?'MaxAI':id=='doubao-web'?'Doubao Web':id=='zai-web'?'Z.ai Web':'ChatGPT Web';
+      final site = visibleSites[id]!;
       await tester.binding.setSurfaceSize(const Size(360, 740));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       final store = _MemoryCredentialStore();
