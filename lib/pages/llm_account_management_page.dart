@@ -1,4 +1,4 @@
-import 'package:stroom/services/visible_chat.dart' show visibleSites;
+import 'package:stroom/services/visible_chat.dart' show visibleSites, VisibleTurn;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -6968,7 +6968,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                             _authType == 'none'
                       ? l10n?.llmAccountGuideCustomNoAuth ??
                             'Enter the service base URL below. Use this option only if the service accepts requests without an API key.'
-                      : visibleSites.containsKey(_connectorType)
+                      : VisibleTurn.manualSites.containsKey(_connectorType) ? (Localizations.localeOf(context).languageCode=='zh'?'在内置网页手动发送并选中回答取回。':'Send manually in the browser and select the answer to import.') : visibleSites.containsKey(_connectorType)
                       ? Localizations.localeOf(context).languageCode == 'zh'
                           ? '每轮使用内置浏览器的当前账号，确认发送后自动取回回答。'
                           : 'Each turn uses the current browser account. Confirm sending to import the completed answer automatically.'
@@ -9141,7 +9141,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }.contains(widget.account?.connectorType)) {
         modelConfig.remove('apiProtocolOverride');
       }
-      if (const {'uc', 'venice-web', 'kimi-web', 'deepseek-web', 'chatgpt-web', 'zai-web', 'doubao-web', 'copilot-m365-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, museBase, geminiWebBase, claudeWebBase, arenaBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
+      if (const {'uc', 'venice-web', 'kimi-web', 'deepseek-web', 'chatgpt-web', 'zai-web', 'doubao-web', 'tinycms-web','maxai', 'copilot-m365-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, museBase, geminiWebBase, claudeWebBase, arenaBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
         capabilities['chat'] ??= true;
         capabilities['streaming'] ??= true;
       }

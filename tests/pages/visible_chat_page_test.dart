@@ -4,11 +4,12 @@ import 'package:stroom/pages/visible_chat_page.dart';
 import 'package:stroom/services/visible_chat.dart';
 
 void main() {
-  for (final site in ['chatgpt-web', 'zai-web', 'doubao-web'])
+  for (final site in visibleSites.keys)
     for (final dark in [true, false]) {
       testWidgets('$site foreground import dark=$dark', (tester) async {
         await tester.binding.setSurfaceSize(const Size(360, 740));
         addTearDown(() => tester.binding.setSurfaceSize(null));
+        final manual = VisibleTurn.manualSites.containsKey(site);
         var count = 0;
         final key = GlobalKey<NavigatorState>();
         await tester.pumpWidget(
@@ -34,6 +35,10 @@ void main() {
                   expect(source, contains('question'));
                   return true;
                 }
+                if (manual) {
+                  expect(source, contains(VisibleTurn.manualSites[site]!));
+                  return count == 2 ? null : 'answer';
+                }
                 expect(
                   source,
                   contains(
@@ -52,9 +57,9 @@ void main() {
         final result = open();
         await tester.pumpAndSettle();
         for (final label in [
-          'Confirm and send',
-          if (!dark) 'Import answer',
-          if (!dark) 'Import answer',
+          manual ? 'Fill draft' : 'Confirm and send',
+          if (manual || !dark) 'Import answer',
+          if (manual || !dark) 'Import answer',
         ]) {
           await tester.ensureVisible(find.text(label));
           await tester.pump();
@@ -64,7 +69,7 @@ void main() {
           if (count == 2)
             expect(find.textContaining('mismatch'), findsOneWidget);
         }
-        if (dark) {
+        if (dark && !manual) {
           await tester.pump(const Duration(seconds: 1));
           await tester.pump(const Duration(seconds: 1));
           await tester.pumpAndSettle();

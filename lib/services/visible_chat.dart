@@ -6,6 +6,8 @@ const visibleSites = {
   'chatgpt-web': 'ChatGPT Web',
   'zai-web': 'Z.ai Web',
   'doubao-web': 'Doubao Web',
+  'tinycms-web': 'TinyCMS',
+  'maxai': 'MaxAI',
 };
 
 typedef VisibleChat = Future<String?> Function(
@@ -20,7 +22,14 @@ class VisibleTurn {
   final String site;
   bool get zai => site == 'zai-web';
   bool get doubao => site == 'doubao-web';
-  String get origin => doubao
+  bool get manual => manualSites.containsKey(site);
+  static const manualSites = {
+    'tinycms-web': 'https://gov.freegpt.win',
+    'maxai': 'https://app.maxai.me',
+  };
+  String get origin => manual
+      ? manualSites[site]!
+      : doubao
       ? 'https://www.doubao.com/chat/'
       : zai
       ? 'https://chat.z.ai'
@@ -34,7 +43,14 @@ class VisibleTurn {
     const text = n => (n.querySelector('[data-testid="message_text_content"]') || n).innerText;
     return [window.stroomTurn,text(nodes[0]),text(nodes[1])];
   })()''';
-  String get readAnswer => doubao
+  String get readAnswer => manual
+      ? '''(() => {
+    if (location.origin !== '$origin' || window.stroomTurn !== ${jsonEncode(id)}) return null;
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed || selection.anchorNode?.parentElement?.closest('textarea,input,[contenteditable=true]')) return null;
+    return selection.toString().trim();
+  })()'''
+      : doubao
       ? _doubaoAnswer
       : zai
       ? _zaiAnswer
@@ -63,7 +79,18 @@ class VisibleTurn {
   String get _send => doubao
       ? '[data-testid="chat_input_send_button"]'
       : '#send-message-button';
-  String get fill => zai || doubao
+  String get fill => manual
+      ? '''(() => {
+    if (location.origin !== '$origin') return false;
+    const box = document.activeElement;
+    if (!(box instanceof HTMLTextAreaElement || box?.isContentEditable) ||
+        (box.value ?? box.innerText).trim()) return false;
+    if (!document.execCommand('insertText',false,${jsonEncode(prompt)})) return false;
+    window.stroomTurn = ${jsonEncode(id)};
+    window.getSelection()?.removeAllRanges();
+    return true;
+  })()'''
+      : zai || doubao
       ? '''(() => {
     if (location.origin !== '${Uri.parse(origin).origin}' || location.pathname !== '$_path' ||
         document.querySelector('$_messages')) return false;
@@ -112,6 +139,12 @@ class VisibleTurn {
   })()''';
 
   String? reply(Object? data) {
+    if (manual)
+      return data is String &&
+              data.trim().isNotEmpty &&
+              data.trim() != prompt.trim()
+          ? data.trim()
+          : null;
     if (data case [String marker, String question, String answer]) {
       String normalize(String s) => s.trim().replaceAll('\r\n', '\n');
       if (marker == id &&

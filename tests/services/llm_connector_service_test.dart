@@ -751,7 +751,7 @@ void main() {
     expect(await events.map((event) => event.text).join(), 'reply');
   });
 
-  for (final site in ['chatgpt-web','zai-web','doubao-web'])
+  for (final site in ['chatgpt-web','zai-web','doubao-web','tinycms-web','maxai'])
   test('$site visible turn routes only the matching answer', () async {
     platform.debugDefaultTargetPlatformOverride = platform.TargetPlatform.android;
     addTearDown(() {platform.debugDefaultTargetPlatformOverride=null; visibleChat=null;});
@@ -761,6 +761,7 @@ void main() {
       final turn=VisibleTurn(prompt,'new',site:site);
       expect(turn.reply(['old',prompt,'reply']),isNull);
       expect(turn.reply(['new','another','reply']),isNull);
+      if(turn.manual){expect(turn.reply(prompt),isNull);return turn.reply('reply');}
       return turn.reply(['new',prompt,'reply']);
     };
     final dio=Dio();
