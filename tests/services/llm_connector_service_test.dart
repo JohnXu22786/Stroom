@@ -548,6 +548,40 @@ void main() {
     expect(store.values,isEmpty);
   });
 
+  test('Claude Web routes temporary chat', () async {
+    final dio = Dio();
+    final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);
+    final draft = LlmAccount(
+      id: 'claude-web', displayName: 'Claude Web', connectorType: 'openai-compatibility', authType: 'cookie', status: LlmAccountStatus.ready,
+      endpointConfig: const {'baseUrl':'https://claude.ai/api'}, models: [_upstreamModel('claude-test')],
+    );
+    await expectLater(accounts.saveAccount(draft, secret: 'next-auth.session-token=mock'), throwsA(isA<LlmAccountConnectorException>()));
+    expect(await accounts.listAccounts(), isEmpty);
+    final saved = await accounts.saveAccount(draft, secret: 'sessionKey=mock; lastActiveOrg=11111111-2222-4333-8444-555555555555');
+    dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
+      expect(request.uri.toString(),startsWith('https://claude.ai/api/organizations/11111111-2222-4333-8444-555555555555/chat_conversations/'));
+      expect(request.uri.path,endsWith('/completion'));
+      expect(request.data['create_conversation_params']['is_temporary'],true);
+      expect(request.headers['Cookie'], 'sessionKey=mock; lastActiveOrg=11111111-2222-4333-8444-555555555555');
+      expect(request.data['model'], saved.models.single.upstreamModelId);
+      handler.resolve(Response(requestOptions: request, statusCode: 200,
+        headers: Headers.fromMap({'content-type': ['text/event-stream']}),
+        data: ResponseBody.fromString('data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"reply"}}\n\ndata: {"type":"message_stop"}\n\n', 200, headers: const {'content-type':['text/event-stream']})));
+    }));
+    final client = LlmConnectorHttpClient(accountService: accounts, dio: dio);
+    final group = LlmModelGroup(id: 'custom', displayName: 'Custom', members: [
+      LlmModelGroupMember(accountId: saved.id, localModelId: saved.models.single.id, upstreamModelId: 'claude-test'),
+    ]);
+    await accounts.saveModelGroup(group);
+    final runtime = LlmChatRoutingRuntime(accountService: accounts, connectorClient: client,
+      routingService: LlmRoutingService(accountService: accounts,
+        stateStore: LlmRoutingStateStore(preferences: accounts.preferences), concurrency: LlmConcurrencyReservations()));
+    final route = LlmRoutedChatProvider(runtime: Future.value(runtime), groupId: group.id,
+      localModelId: saved.models.single.id, endpointType: 'openai.chat_completions');
+    final events = route.chatStream(const [{'role':'user','content':'hello'}]);
+    expect(await events.map((event) => event.text).join(), 'reply');
+  });
+
   test('Arena routes only participant A', () async {
     final dio = Dio();
     final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);
