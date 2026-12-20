@@ -49,6 +49,31 @@ class _Gemini extends PersonalCodeAssist {
 }
 
 void main() {
+  test('Claude rejects a repeated model cursor without a partial catalog', () async {
+    final http = Dio();
+    var pages = 0;
+    http.interceptors.add(InterceptorsWrapper(onRequest: (r, handler) {
+      final profile = r.uri.path == '/api/oauth/profile';
+      if (!profile) pages++;
+      handler.resolve(Response<Map>(requestOptions: r, statusCode: 200, data: profile
+          ? {
+              'account': {'uuid': 'id'},
+              'organization': {'uuid': 'org', 'organization_type': 'claude_max', 'rate_limit_tier': 'max'},
+            }
+          : {
+              'data': [{'id': 'claude-test'}],
+              'last_id': 'claude-test',
+              'has_more': true,
+            }));
+    }));
+    final grant = jsonEncode({
+      'provider': 'claude', 'client_id': 'test', 'access_token': 'mock',
+      'expires_at': DateTime.now().toUtc().add(const Duration(hours: 1)).toIso8601String(),
+    });
+    await expectLater(_Claude(http, 'test').inspect(grant),
+        throwsA(isA<LlmAccountConnectorException>()));
+    expect(pages, 2);
+  });
   for (final id in [
     'personal',
     'free-tier',
@@ -277,10 +302,14 @@ void main() {
                   'rate_limit_tier': 'pro',
                 },
               },
+              '/v1/models' when r.uri.queryParameters['after_id'] == 'other' => {
+                'data': [{'id': model}, {'id': model}],
+                'has_more': false,
+              },
               '/v1/models' => {
-                'data': [
-                  {'id': model},
-                ],
+                'data': [{'id': 'other'}],
+                'last_id': 'other',
+                'has_more': true,
               },
               '/v1/userinfo' => {'sub': 'id'},
               '/v1internal:loadCodeAssist' => {
