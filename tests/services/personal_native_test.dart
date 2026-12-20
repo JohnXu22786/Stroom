@@ -142,7 +142,9 @@ void main() {
             if (r.uri.path.endsWith('/token')) {
               expect(
                 r.data['client_secret'],
-                !claude && fallback && !custom ? 'desktop-test' : null,
+                custom
+                    ? 'runtime-test'
+                    : (!claude && fallback ? 'desktop-test' : null),
               );
             }
             if (r.uri.path.endsWith(':retrieveUserQuota')) {
@@ -265,6 +267,7 @@ void main() {
       expect(build().needsPersonalClient(adapter.provider), !builtin);
       final saved = await build().connectPersonal(
         personalClientId: builtin ? null : client,
+        personalClientSecret: custom ? 'runtime-test' : null,
         fallbackProject: custom
             ? (fallback ? 'personal-project' : 'ignored-project')
             : null,
@@ -385,6 +388,8 @@ void main() {
       expect(updated['access_token'], 'renewed');
       expect(store.values.toString(), isNot(contains('desktop-test')));
       expect(prefs.values.toString(), isNot(contains('desktop-test')));
+      expect(prefs.values.toString(), isNot(contains('runtime-test')));
+      expect(updated['client_secret'], custom ? 'runtime-test' : null);
       final settings = await build().personalLoginSettings(
         restored.id,
         adapter.provider,

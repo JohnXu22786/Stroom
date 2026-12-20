@@ -728,6 +728,7 @@ class _LlmGatewayOAuthAuthorization
         cancelBrowser = closed;
         final saved = await _accounts.connectPersonal(
           personalClientId: configuration['personalClientId'],
+          personalClientSecret: configuration['personalClientSecret'],
           fallbackProject: account.connectorType == 'gemini' ? configuration['googleCloudProjectId'] : null,
           cancelToken: personalCancelToken,
           provider: account.connectorType,
