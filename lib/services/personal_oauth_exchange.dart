@@ -7,7 +7,10 @@ import 'llm_oauth_flow.dart';
 
 /// Native public clients only. The registration belongs to this application.
 abstract class PersonalOAuthExchange
-    implements PersonalInferenceAdapter, PersonalCallbackExchange {
+    implements
+        PersonalInferenceAdapter,
+        PersonalCallbackExchange,
+        RenewablePersonalGrant {
   @override
   final String clientId;
   final Dio http;
@@ -47,19 +50,43 @@ abstract class PersonalOAuthExchange
         code.isEmpty) {
       throw const LlmAccountConnectorException();
     }
+    return _exchange({
+      'grant_type': 'authorization_code',
+      'client_id': clientId,
+      'redirect_uri': attempt.redirectUri.toString(),
+      'code': code,
+      'code_verifier': attempt.codeVerifier,
+      if (provider == 'claude') 'state': attempt.state,
+    });
+  }
+
+  @override
+  Future<String> renewIfExpired(String credential) async {
+    final grant = jsonDecode(credential);
+    if (grant['provider'] != provider || grant['client_id'] != clientId) {
+      throw const LlmAccountConnectorException();
+    }
+    final refresh = grant['refresh_token'];
+    if (refresh == null ||
+        DateTime.parse(grant['expires_at']).isAfter(DateTime.now()))
+      return credential;
+    if (refresh is! String || refresh.trim().isEmpty) {
+      throw const LlmAccountConnectorException();
+    }
+    return _exchange({
+      'grant_type': 'refresh_token',
+      'client_id': clientId,
+      'refresh_token': refresh,
+    });
+  }
+
+  Future<String> _exchange(Map<String, String> fields) async {
     final claude = provider == 'claude';
     final response = await http.postUri<Object?>(
       claude
           ? Uri.https('platform.claude.com', '/v1/oauth/token')
           : Uri.https('oauth2.googleapis.com', '/token'),
-      data: {
-        'grant_type': 'authorization_code',
-        'client_id': clientId,
-        'redirect_uri': attempt.redirectUri.toString(),
-        'code': code,
-        'code_verifier': attempt.codeVerifier,
-        if (claude) 'state': attempt.state,
-      },
+      data: fields,
       options: Options(
         followRedirects: false,
         contentType: claude
@@ -84,7 +111,12 @@ abstract class PersonalOAuthExchange
                 !granted.split(' ').toSet().containsAll(scope.split(' '))))) {
       throw const LlmAccountConnectorException();
     }
+    final refresh = data['refresh_token'] ?? fields['refresh_token'];
+    if (refresh != null && (refresh is! String || refresh.trim().isEmpty)) {
+      throw const LlmAccountConnectorException();
+    }
     return jsonEncode({
+      if (refresh != null) 'refresh_token': refresh,
       'provider': provider,
       'client_id': clientId,
       'access_token': token,

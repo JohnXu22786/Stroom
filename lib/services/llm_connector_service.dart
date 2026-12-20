@@ -1287,6 +1287,10 @@ abstract interface class PersonalInferenceAdapter {
 }
 
 /// Some OAuth providers require the original state during token exchange.
+abstract interface class RenewablePersonalGrant {
+  Future<String> renewIfExpired(String credential);
+}
+
 abstract interface class PersonalCallbackExchange {
   Future<String> exchangeCallback(LlmOAuthAuthorizationAttempt attempt, String code);
 }
@@ -1343,6 +1347,33 @@ class LlmAccountConnectorService {
 
   bool supportsPersonalGrant(String provider) =>
       _personalProviders.contains(provider) && _personalAdapters.containsKey(provider);
+
+  final _personalRenewals = <String, Future<String>>{};
+
+  Future<String> _renewGrant(String ref, String source,
+      PersonalInferenceAdapter adapter) async {
+    final saved = jsonDecode(source);
+    final previous = saved['credential'] as String;
+    final next = await (adapter as RenewablePersonalGrant)
+        .renewIfExpired(previous).timeout(_personalStepTimeout);
+    if (next == previous) return previous;
+    final access = await adapter.inspect(next).timeout(_personalStepTimeout);
+    access.validate();
+    if (access.subject != saved['subject'] || !access.personalInference) {
+      throw const LlmAccountConnectorException();
+    }
+    final lease = await LlmAccountMigrationService.acquireCredentialTransaction();
+    try {
+      if (await credentialStore.read(ref) != source) {
+        throw const LlmAccountConnectorException();
+      }
+      saved['credential'] = next;
+      await credentialStore.write(ref, jsonEncode(saved));
+      return next;
+    } finally {
+      lease.release();
+    }
+  }
 
   Future<LlmAccount?> connectPersonal({
     required String provider,
@@ -1440,12 +1471,16 @@ class LlmAccountConnectorService {
       throw const LlmAccountConnectorException();
     }
     try {
-      final data = jsonDecode((await pending(credentialStore.read(ref)))!);
+      final source = (await pending(credentialStore.read(ref)))!;
+      final data = jsonDecode(source);
       if (data['account'] != account.id ||
           data['provider'] != account.connectorType) {
         throw const LlmAccountConnectorException();
       }
-      final credential = data['credential'] as String;
+      final credential = adapter is RenewablePersonalGrant
+          ? await pending(_personalRenewals.putIfAbsent(ref, () =>
+              _renewGrant(ref, source, adapter).whenComplete(() { _personalRenewals.remove(ref); })))
+          : data['credential'] as String;
       final sequence = ++_inspectionSequence;
       final PersonalAccess access;
       try {
