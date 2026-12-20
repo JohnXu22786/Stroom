@@ -25,6 +25,7 @@ LlmOAuthAuthorizationAttempt startGraphChatAuthorization({
   required String tenantId,
   required String clientId,
   required Uri redirectUri,
+  bool allowRenewal = false,
 }) {
   if (!_guid.hasMatch(tenantId) ||
       !_guid.hasMatch(clientId) ||
@@ -38,7 +39,7 @@ LlmOAuthAuthorizationAttempt startGraphChatAuthorization({
       '/$tenantId/oauth2/v2.0/authorize',
     ),
     clientId: clientId,
-    scope: _scope,
+    scope: allowRenewal ? '$_scope offline_access' : _scope,
   );
 }
 
@@ -47,7 +48,34 @@ final class GraphChatGrant {
   final String accessToken;
   final DateTime expiresAt;
   final String tenantId;
-  GraphChatGrant._(this.accessToken, this.expiresAt, this.tenantId);
+  final String _clientId;
+  String? _refreshToken;
+  bool get canRenew => _refreshToken != null;
+  GraphChatGrant._(
+    this.accessToken,
+    this.expiresAt,
+    this.tenantId,
+    this._clientId,
+    this._refreshToken,
+  );
+
+  Future<GraphChatGrant> renew(http.Client client) async {
+    final refresh = _refreshToken;
+    if (refresh == null) throw const LlmOAuthFlowException();
+    _refreshToken = null;
+    return _requestGrant(
+      client,
+      tenantId,
+      _clientId,
+      {
+        'grant_type': 'refresh_token',
+        'refresh_token': refresh,
+        'scope': _scope,
+      },
+      allowRenewal: true,
+      previous: refresh,
+    );
+  }
 }
 
 Future<GraphChatGrant> exchangeGraphChatCode(
@@ -63,10 +91,35 @@ Future<GraphChatGrant> exchangeGraphChatCode(
         !_guid.hasMatch(tenant) ||
         tenant.toLowerCase() == '9188040d-6c67-4c5b-b112-36a304b66dad' ||
         !_guid.hasMatch(attempt.existingClientId ?? '') ||
-        uri.queryParameters['scope'] != _scope) {
+        !{
+          _scope,
+          '$_scope offline_access',
+        }.contains(uri.queryParameters['scope'])) {
       throw const LlmOAuthFlowException();
     }
     final result = attempt.consumeCallback(callback);
+    final scope = uri.queryParameters['scope']!;
+    return await _requestGrant(client, tenant, attempt.existingClientId!, {
+      'grant_type': 'authorization_code',
+      'code': result.code,
+      'redirect_uri': attempt.redirectUri.toString(),
+      'code_verifier': attempt.codeVerifier,
+      'scope': scope,
+    }, allowRenewal: scope != _scope);
+  } catch (_) {
+    throw const LlmOAuthFlowException();
+  }
+}
+
+Future<GraphChatGrant> _requestGrant(
+  http.Client client,
+  String tenant,
+  String clientId,
+  Map<String, String> fields, {
+  required bool allowRenewal,
+  String? previous,
+}) async {
+  try {
     final started = DateTime.now().toUtc();
     final request =
         http.Request(
@@ -77,14 +130,7 @@ Future<GraphChatGrant> exchangeGraphChatCode(
             ),
           )
           ..followRedirects = false
-          ..bodyFields = {
-            'client_id': attempt.existingClientId!,
-            'grant_type': 'authorization_code',
-            'code': result.code,
-            'redirect_uri': attempt.redirectUri.toString(),
-            'code_verifier': attempt.codeVerifier,
-            'scope': _scope,
-          };
+          ..bodyFields = {'client_id': clientId, ...fields};
     const timeout = Duration(seconds: 30);
     final response = await client.send(request).timeout(timeout);
     if (response.statusCode != 200 ||
@@ -102,8 +148,9 @@ Future<GraphChatGrant> exchangeGraphChatCode(
         in response.stream
             .where((chunk) => chunk.isNotEmpty)
             .timeout(timeout)) {
-      if (part.length + bytes.length > 65536)
+      if (part.length + bytes.length > 65536) {
         throw const LlmOAuthFlowException();
+      }
       bytes.add(part);
     }
     final payload = jsonDecode(utf8.decode(bytes.takeBytes()));
@@ -127,7 +174,20 @@ Future<GraphChatGrant> exchangeGraphChatCode(
                 scopes.contains(s) ||
                 scopes.contains('https://graph.microsoft.com/$s'),
           )) {
-        return GraphChatGrant._(token, expiry, tenant);
+        final refresh = allowRenewal
+            ? payload['refresh_token'] ?? previous
+            : null;
+        if (refresh != null &&
+            (refresh is! String || !RegExp(r'^[!-~]+$').hasMatch(refresh))) {
+          throw const LlmOAuthFlowException();
+        }
+        return GraphChatGrant._(
+          token,
+          expiry,
+          tenant,
+          clientId,
+          refresh as String?,
+        );
       }
     }
   } catch (_) {
