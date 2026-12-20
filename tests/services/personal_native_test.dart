@@ -131,6 +131,7 @@ void main() {
       late String state, challenge;
       var calls = 0;
       var renewals = 0;
+      int? rejection;
       final model = claude ? 'claude-test' : 'gemini-test';
       dio.interceptors.add(
         InterceptorsWrapper(
@@ -161,6 +162,11 @@ void main() {
             if (r.uri.path.endsWith('/token') &&
                 r.data['grant_type'] == 'refresh_token') {
               renewals++;
+              if (rejection != null) {
+                h.resolve(Response(requestOptions: r, statusCode: rejection,
+                  data: {'error': rejection == 400 ? 'invalid_grant' : 'temporarily_unavailable'}));
+                return;
+              }
               expect(r.data['refresh_token'], 'first');
               expect(r.data['scope'], claude ? 'user:profile user:inference' : null);
               h.resolve(
@@ -411,11 +417,22 @@ void main() {
       savedSecret['credential'] = jsonEncode(grant);
       store.values[key] = jsonEncode(savedSecret);
       final refreshed = build();
+      for (final status in [503, 400]) {
+        rejection = status;
+        await expectLater(refreshed.discoverModels(restored, refreshRemote: true),
+            throwsA(isA<LlmAccountConnectorException>()));
+        expect(store.values[key], jsonEncode(savedSecret));
+        expect((await refreshed.getAccount(restored.id))!.status,
+            status == 400 ? LlmAccountStatus.needsAttention : LlmAccountStatus.ready);
+      }
+      rejection = null;
+      renewals = 0;
       await Future.wait([
         for (var i = 0; i < 2; i++)
           refreshed.discoverModels(restored, refreshRemote: true),
       ]);
       expect(renewals, 1);
+      expect((await refreshed.getAccount(restored.id))!.status, LlmAccountStatus.ready);
       final updated = jsonDecode(jsonDecode(store.values[key]!)['credential']);
       expect(updated['refresh_token'], claude ? 'second' : 'first');
       expect(updated['access_token'], 'renewed');

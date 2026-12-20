@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
+import 'llm_connector_authentication.dart';
 import 'llm_connector_service.dart';
 import 'llm_oauth_flow.dart';
 
@@ -106,12 +107,18 @@ abstract class PersonalOAuthExchange
       },
       options: Options(
         followRedirects: false,
+        validateStatus: (status) => status == 200 || status == 400,
         contentType: claude
             ? Headers.jsonContentType
             : Headers.formUrlEncodedContentType,
       ),
     );
     final data = response.data;
+    if (fields['grant_type'] == 'refresh_token' &&
+        response.statusCode == 400 && data is Map &&
+        data['error'] == 'invalid_grant') {
+      throw const LlmConnectorAuthenticationRequired();
+    }
     if (response.statusCode != 200 || data is! Map || data['error'] != null) {
       throw const LlmAccountConnectorException();
     }
