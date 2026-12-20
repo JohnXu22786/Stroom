@@ -130,6 +130,16 @@ void main() {
               final path = request.uri.pathSegments.last;
               paths.add(path);
               if (path == stage) {
+                if (stage == 'completion' && status == 403) {
+                  expect(request.validateStatus(403), isTrue);
+                  handler.resolve(Response<ResponseBody>(
+                    requestOptions: request,
+                    statusCode: 403,
+                    headers: Headers.fromMap({'content-type': ['application/json']}),
+                    data: ResponseBody.fromString('{}', 403),
+                  ));
+                  return;
+                }
                 handler.reject(
                   DioException(
                     requestOptions: request,

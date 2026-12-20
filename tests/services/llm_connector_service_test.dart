@@ -797,8 +797,10 @@ void main() {
     expect(adapter.availableModels(entries), hasLength(1));
   });
 
-  for (final (expired, createStatus) in [(false, 200), (true, 200), (true, 403)])
-  test('DeepSeek Web sends the saved session only to chat.deepseek.com expired=$expired create=$createStatus', () async {
+  for (final (expired, createStatus, completionDenied) in [
+    (false, 200, false), (true, 200, false), (true, 403, false), (true, 200, true),
+  ])
+  test('DeepSeek Web sends the saved session only to chat.deepseek.com expired=$expired create=$createStatus completion=$completionDenied', () async {
     final dio = Dio();
     final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);
     final saved = await accounts.saveAccount(LlmAccount(
@@ -824,7 +826,13 @@ void main() {
       }
       final exchangedAt = paths.lastIndexOf('/api/v0/users/current') + 1;
       expect(request.headers['Authorization'], 'Bearer turn-$exchangedAt');
-      if (expired && paths.length == 2) {
+      if (completionDenied && paths.length == 3) {
+        handler.resolve(Response<ResponseBody>(requestOptions: request, statusCode: 403,
+          headers: Headers.fromMap({'content-type': ['application/json; charset=utf-8']}),
+          data: ResponseBody.fromString(jsonEncode({'code': 40003}), 403)));
+        return;
+      }
+      if (expired && !completionDenied && paths.length == 2) {
         handler.resolve(Response(requestOptions: request, statusCode: createStatus, data: {'code':40003}));
         return;
       }
@@ -863,7 +871,7 @@ void main() {
     final events = route.chatStream(const [{'role':'user','content':'hello'}]);
     expect(await events.map((event) => event.text).join(), 'reply');
     final turn = ['/api/v0/users/current','/api/v0/chat_session/create','/api/v0/chat/completion','/api/v0/chat_session/delete'];
-    final first = [if (expired) ...turn.take(2), ...turn];
+    final first = [if (expired) ...turn.take(completionDenied ? 4 : 2), ...turn];
     expect(paths, first);
     final config = buildLlmModelGroupProviderConfigs(accounts: [saved], groups: [group]).single;
     final entries = ProviderEntriesState(entries: [
