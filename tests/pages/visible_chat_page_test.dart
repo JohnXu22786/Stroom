@@ -33,6 +33,8 @@ void main() {
               evaluate: (source) async {
                 if (count++ == 0) {
                   expect(source, contains('question'));
+                  if (site == 'chatgpt-web-codex')
+                    expect(source, contains('aria-valuenow'));
                   return true;
                 }
                 if (manual) {

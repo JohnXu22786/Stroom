@@ -133,6 +133,7 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
     'tinycms-web',
     'maxai',
     'tencent-aistudio-web',
+    'chatgpt-web-codex',
     'deepseek-web',
     'm365-graph',
     'uc',
