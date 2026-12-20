@@ -6203,6 +6203,16 @@ esac
           expect(partial, ['why', 'yes']);
         }
         expect(transport.requestCount, 6);
+        transport.chunks.add('data: {"p":"response/status","v":"FINISHED"}\n\n');
+        for (final provider in providers) {
+          await expectLater(
+            provider.chatStream(prompt, extraParams: const {
+              'modalities': ['text', 'image'],
+            }).toList(),
+            throwsA(isA<AiGatewayExecutionException>()),
+          );
+          expect(transport.requestCount, 6);
+        }
       }
     }
   });
