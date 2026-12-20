@@ -8171,6 +8171,62 @@ void main() {
     expect(modelsField.controller!.text, contains('grok-3'));
   });
 
+  testWidgets('DeepSeek detail refresh persists Flash alias capabilities', (
+    tester,
+  ) async {
+    final dio = Dio()
+      ..httpClientAdapter = _FunctionalAdapter((options) async {
+        expect(options.uri.toString(), 'https://api.deepseek.com/models');
+        return ResponseBody.fromString(
+          '{"data":[{"id":"deepseek-flash"}]}',
+          200,
+          headers: const {'content-type': ['application/json']},
+        );
+      });
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+      dio: dio,
+    );
+    await service.saveAccount(
+      LlmAccount(
+        id: 'flash-account',
+        connectorType: 'deepseek',
+        authType: 'api_key',
+        displayName: 'DeepSeek',
+        models: const [
+          LlmUpstreamModel(
+            id: 'saved',
+            upstreamModelId: 'deepseek-v4-flash',
+            displayName: 'My Flash',
+            capabilities: {'chat': true, 'streaming': true, 'tools': false},
+          ),
+        ],
+      ),
+      secret: 'fixture-key',
+    );
+    await tester.pumpWidget(
+      MaterialApp(home: LlmAccountManagementPage(gateway: _testGateway(service))),
+    );
+    await tester.pumpAndSettle();
+    await _openFirstManagementDetail(tester);
+    final refresh = find.text('刷新目录').first;
+    await tester.ensureVisible(refresh);
+    await tester.pumpAndSettle();
+    await tester.tap(refresh);
+    await tester.pumpAndSettle();
+    final account = await service.getAccount('flash-account');
+    final legacy = account!.models.singleWhere((m) => m.id == 'saved');
+    expect(legacy.displayName, 'My Flash');
+    expect(legacy.capabilities['vision'], isTrue);
+    expect(legacy.capabilities['tools'], isFalse);
+    final current = account.models.singleWhere(
+      (m) => m.upstreamModelId == 'deepseek-flash',
+    );
+    expect(current.capabilities['tools'], isTrue);
+    expect(current.capabilities['vision'], isTrue);
+  });
+
   testWidgets(
     'Devin account editor starts OAuth separately from token import',
     (tester) async {
