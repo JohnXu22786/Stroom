@@ -75,8 +75,11 @@ abstract class PersonalOAuthExchange
     }
     final refresh = grant['refresh_token'];
     if (refresh == null ||
-        DateTime.parse(grant['expires_at']).isAfter(DateTime.now()))
+        DateTime.parse(grant['expires_at']).isAfter(
+          DateTime.now().toUtc().add(const Duration(minutes: 1)),
+        )) {
       return credential;
+    }
     if (refresh is! String || refresh.trim().isEmpty) {
       throw const LlmAccountConnectorException();
     }
