@@ -12,13 +12,14 @@ import '../services/visible_chat.dart';
 
 VisibleChat browserChat(GlobalKey<NavigatorState> key) {
   bool active = false;
-  return (site, prompt, token) async {
+  return (site, accountName, prompt, token) async {
     final navigator = key.currentState;
     if (active || navigator == null || token.isCancelled) return null;
     active = true;
     try {
       final route = MaterialPageRoute<String>(
         builder: (_) => VisibleChatPage(
+          accountName: accountName,
           turn: VisibleTurn(prompt, const Uuid().v4(), site: site),
         ),
       );
@@ -34,9 +35,10 @@ VisibleChat browserChat(GlobalKey<NavigatorState> key) {
 
 class VisibleChatPage extends StatefulWidget {
   final VisibleTurn turn;
+  final String accountName;
   @visibleForTesting
   final Future<Object?> Function(String)? evaluate;
-  const VisibleChatPage({super.key, required this.turn, this.evaluate});
+  const VisibleChatPage({super.key, required this.turn, required this.accountName, this.evaluate});
   @override
   State<VisibleChatPage> createState() => _VisibleChatPageState();
 }
@@ -116,6 +118,12 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
   @override
   Widget build(BuildContext context) {
     final zh = Localizations.localeOf(context).languageCode == 'zh';
+    final identity = Text(
+      zh ? '请核对网页登录账号。Stroom 账号为 ${widget.accountName}' : 'Check the website login. Stroom account: ${widget.accountName}',
+      maxLines: 3,
+      overflow: TextOverflow.ellipsis,
+      style: Theme.of(context).textTheme.bodySmall,
+    );
     if (external ||
         (widget.evaluate == null &&
             !hasAccountWebView(defaultTargetPlatform))) {
@@ -127,6 +135,7 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              identity,
               Text(
                 zh ? '手动复制所需的对话内容，到网站发送，再粘贴回答。' : 'Copy the context you want to share, send it on the website, then paste the answer.',
               ),
@@ -183,6 +192,7 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
       body: SafeArea(
         child: Column(
           children: [
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: identity),
             Expanded(
               child: widget.evaluate != null
                   ? const SizedBox()
