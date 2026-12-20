@@ -23,6 +23,86 @@ void main() {
     clientId: app,
     redirectUri: target ?? redirect,
   );
+  for (final scenario in [
+    'default',
+    'rotate',
+    'revoke',
+    'reuse',
+    'malformed',
+  ]) {
+    test('Graph renewal $scenario', () async {
+      final attempt = startGraphChatAuthorization(
+        tenantId: tenant,
+        clientId: client,
+        redirectUri: redirect,
+        allowRenewal: scenario != 'default',
+      );
+      expect(
+        attempt.authorizationUri.queryParameters['scope']!
+            .split(' ')
+            .contains('offline_access'),
+        scenario != 'default',
+      );
+      final sent = <http.Request>[];
+      final mock = MockClient((request) async {
+        sent.add(request);
+        return http.Response(
+          jsonEncode({
+            'token_type': 'Bearer',
+            'expires_in': 3600,
+            'access_token': 'access-${sent.length}',
+            'scope': sent.length > 1 && scenario == 'revoke'
+                ? 'Chat.Read'
+                : graphChatPermissions.join(' '),
+            if (sent.length == 1)
+              'refresh_token': 'first'
+            else if (scenario != 'reuse')
+              'refresh_token': scenario == 'malformed' ? '' : 'next',
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final grant = await exchangeGraphChatCode(
+        mock,
+        attempt,
+        redirect.replace(
+          queryParameters: {'state': attempt.state, 'code': 'mock'},
+        ),
+      );
+      final denied = throwsA(isA<LlmOAuthFlowException>());
+      if (scenario == 'default') {
+        expect(grant.canRenew, isFalse);
+        await expectLater(grant.renew(mock), denied);
+        expect(sent, hasLength(1));
+        return;
+      }
+      expect(grant.canRenew, isTrue);
+      if (scenario == 'revoke' || scenario == 'malformed') {
+        await expectLater(grant.renew(mock), denied);
+        expect(grant.canRenew, isFalse);
+        return;
+      }
+      final first = grant.renew(mock);
+      await expectLater(grant.renew(mock), denied);
+      final fresh = await first;
+      expect(fresh.accessToken, 'access-2');
+      await fresh.renew(mock);
+      expect(sent, hasLength(3));
+      expect(sent[1].bodyFields['refresh_token'], 'first');
+      expect(
+        sent.last.bodyFields['refresh_token'],
+        scenario == 'rotate' ? 'next' : 'first',
+      );
+      for (final request in sent.skip(1)) {
+        expect(request.url, sent.first.url);
+        expect(request.bodyFields['grant_type'], 'refresh_token');
+        expect(request.bodyFields['client_id'], client);
+        expect(request.bodyFields.containsKey('code'), isFalse);
+        expect(request.followRedirects, isFalse);
+      }
+    });
+  }
   for (final mode in [
     'ok',
     'qualified',
