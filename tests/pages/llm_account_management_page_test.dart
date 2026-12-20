@@ -409,6 +409,8 @@ void main() {
     service.discoveredModels.complete(const [
       LlmUpstreamModel(id: 'new', upstreamModelId: 'claude-sonnet', displayName: 'Sonnet',
           capabilities: {'chat': true, 'streaming': true}),
+      LlmUpstreamModel(id: 'fresh', upstreamModelId: 'claude-new', displayName: 'Fresh',
+          capabilities: {'chat': true, 'streaming': true}),
     ]);
     await tester.pumpWidget(MaterialApp(
       home: LlmAccountManagementPage(gateway: _testGateway(service)),
@@ -419,7 +421,11 @@ void main() {
     await tester.ensureVisible(refresh);
     await tester.tap(refresh);
     await tester.pumpAndSettle();
-    final model = (await service.listAccounts()).single.models.single;
+    final models = (await service.listAccounts()).single.models;
+    expect(models.map((m) => m.id), unorderedEquals(['kept', 'fresh']));
+    final model = models.firstWhere((m) => m.id == 'kept');
+    final group = (await service.listModelGroups()).single;
+    expect(group.members.single.upstreamModelId, 'claude-new');
     expect(model.id, 'kept');
     expect(model.displayName, 'Custom');    expect(model.capabilities['chat'], isTrue);
     expect(model.capabilities['streaming'], isTrue);
@@ -2355,8 +2361,9 @@ void main() {
       addTearDown(() => UrlLauncherPlatform.instance = original);
       UrlLauncherPlatform.instance = _ConsoleLauncher()..supported = true;
       final prefs = _MemoryPreferences();
+      final adapter = _AvailablePersonal(provider);
       final service = LlmAccountConnectorService(
-        personalAdapters: [_AvailablePersonal(provider)],
+        personalAdapters: [adapter],
         preferences: prefs,
         credentialStore: _MemoryCredentialStore(),
       );
@@ -2389,6 +2396,14 @@ void main() {
       expect(saved.models.single.upstreamModelId, 'allowed');
       await expectInitialCatalog(service);
       expect(saved.displayName, isNotEmpty);
+      adapter.expanded = true;
+      await _openManagementDetail(tester, saved.displayName);
+      final refresh = find.text('刷新目录').first;
+      await tester.ensureVisible(refresh);
+      await tester.tap(refresh);
+      await tester.pumpAndSettle();
+      expect((await service.listAccounts()).single.models, hasLength(2));
+      await expectInitialCatalog(service);
       expect(prefs.values.toString(), isNot(contains('private-grant')));
       expect(find.byKey(ValueKey('llm_personal_$provider')), findsNothing);
     });
@@ -12819,9 +12834,13 @@ class _AvailablePersonal extends Fake implements PersonalInferenceAdapter {
     subject: 'member',
     personalInference: credential == 'private-grant',
     expiresAt: DateTime.now().add(const Duration(hours: 1)),
-    models: [LlmUpstreamModel(id: 'local', upstreamModelId: 'allowed', displayName: 'Allowed',
+    models: [
+      if (expanded) LlmUpstreamModel(id: 'fresh', upstreamModelId: 'fresh', displayName: 'Fresh',
+          capabilities: const {'chat': true, 'streaming': true}),
+      LlmUpstreamModel(id: 'local', upstreamModelId: 'allowed', displayName: 'Allowed',
         capabilities: const {'chat': true, 'streaming': true})],
   );
+  bool expanded = false;
   _AvailablePersonal(this.provider);
   @override
   final String provider;
