@@ -62,7 +62,7 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
       if (!filled) {
         filled = value == true;
         failed = !filled;
-        if (filled) {
+        if (filled && !widget.turn.manual) {
           timer = Timer.periodic(const Duration(seconds: 1), (t) {
             if (t.tick >= 300) {
               t.cancel();
@@ -116,7 +116,15 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
                   child: Column(
                     children: [
                       Text(
-                        filled
+                        widget.turn.manual
+                            ? (filled
+                                  ? (zh
+                                        ? '在网页发送，完成后选中回答并取回。'
+                                        : 'Send on the site, then select the completed answer and import it.')
+                                  : (zh
+                                        ? '在新对话中点选空白输入框。将填入对话上下文。'
+                                        : 'Focus an empty chat box in a new chat. The draft includes conversation context.'))
+                            : filled
                             ? (zh
                                   ? '回答完成后将自动返回。若草稿未发送，可在网页中发送原文。'
                                   : 'Completed answers return automatically. If the draft remains, send it unchanged.')
@@ -138,6 +146,8 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
                         child: Text(
                           filled
                               ? (zh ? '取回回答' : 'Import answer')
+                              : widget.turn.manual
+                              ? (zh ? '填入提问' : 'Fill draft')
                               : (zh ? '确认并发送' : 'Confirm and send'),
                         ),
                       ),
