@@ -26,14 +26,7 @@ Future<String> createM365GraphConversation(
   status: 201,
   accept: Headers.jsonContentType,
   decode: (body) async {
-    final bytes = BytesBuilder(copy: false);
-    await for (final chunk in body.stream.timeout(
-      const Duration(seconds: 30),
-    )) {
-      if (bytes.length + chunk.length > 65536) throw const FormatException();
-      bytes.add(chunk);
-    }
-    final result = jsonDecode(utf8.decode(bytes.takeBytes()));
+    final result = await _readJson(body, 65536);
     if (result
         case {'id': String id, 'status': 'active', 'turnCount': int count}
         when count == 0 &&
@@ -55,6 +48,7 @@ Future<String> sendM365GraphTurn(
   required int expectedTurn,
   required String prompt,
   required String timeZone,
+  bool stream = true,
   required CancelToken token,
 }) async {
   void checkCancelled() {
@@ -73,20 +67,34 @@ Future<String> sendM365GraphTurn(
   return _request(
     authorizedClient,
     token,
-    path: '/$conversationId/chatOverStream',
+    path: '/$conversationId/${stream ? 'chatOverStream' : 'chat'}',
     data: {
       'message': {'text': prompt},
       'locationHint': {'timeZone': timeZone},
     },
     status: 200,
-    accept: 'text/event-stream',
+    accept: stream ? 'text/event-stream' : Headers.jsonContentType,
     decode: (body) => m365GraphReply(
-      m365GraphEvents(body.stream),
+      stream
+          ? m365GraphEvents(body.stream)
+          : Stream.fromFuture(_readJson(body, 16 * 1024 * 1024)),
       conversationId: conversationId,
       expectedTurn: expectedTurn,
       prompt: prompt,
     ),
   );
+}
+
+Future<Object?> _readJson(ResponseBody body, int limit) async {
+  final bytes = BytesBuilder();
+  await for (final chunk
+      in body.stream
+          .where((chunk) => chunk.isNotEmpty)
+          .timeout(const Duration(seconds: 30))) {
+    if (bytes.length + chunk.length > limit) throw const FormatException();
+    bytes.add(chunk);
+  }
+  return jsonDecode(utf8.decode(bytes.takeBytes()));
 }
 
 Future<String> _request(

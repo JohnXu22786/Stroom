@@ -103,6 +103,10 @@ void main() {
   }
   for (final scenario in [
     'success',
+    'sync',
+    'sync malformed',
+    'sync stale',
+    'sync sse',
     'redirect',
     'expired',
     'forbidden',
@@ -116,6 +120,7 @@ void main() {
     'truncated',
   ]) {
     test('Graph HTTP $scenario', () async {
+      final sync = scenario.startsWith('sync');
       final dio = Dio();
       addTearDown(() => dio.close(force: true));
       final token = CancelToken();
@@ -134,7 +139,7 @@ void main() {
             };
             final headers = {
               'content-type': [
-                scenario == 'json'
+                scenario == 'json' || (sync && scenario != 'sync sse')
                     ? 'application/json'
                     : 'text/event-stream; charset=utf-8',
               ],
@@ -159,7 +164,11 @@ void main() {
                 statusCode: code,
                 headers: Headers.fromMap(headers),
                 data: ResponseBody.fromString(
-                  scenario == 'truncated'
+                  scenario == 'sync malformed'
+                      ? 'private-demo'
+                      : sync
+                      ? event
+                      : scenario == 'truncated'
                       ? 'data: private-demo'
                       : 'data: $event\n\n',
                   code,
@@ -173,12 +182,17 @@ void main() {
       final result = sendM365GraphTurn(
         dio,
         conversationId: scenario == 'invalid' ? '../' : id,
-        expectedTurn: scenario == 'bad turn' ? 0 : 1,
+        stream: !sync,
+        expectedTurn: scenario == 'sync stale'
+            ? 2
+            : scenario == 'bad turn'
+            ? 0
+            : 1,
         prompt: scenario == 'blank' ? ' ' : 'question',
         timeZone: scenario == 'timezone' ? '' : 'Asia/Taipei',
         token: token,
       );
-      if (scenario == 'success') {
+      if (scenario == 'success' || scenario == 'sync') {
         expect(await result, 'answer');
       } else {
         await expectLater(
@@ -213,11 +227,16 @@ void main() {
       final request = sent.single;
       expect(
         request.uri.toString(),
-        'https://graph.microsoft.com/beta/copilot/conversations/$id/chatOverStream',
+        sync
+            ? 'https://graph.microsoft.com/beta/copilot/conversations/$id/chat'
+            : 'https://graph.microsoft.com/beta/copilot/conversations/$id/chatOverStream',
       );
       expect(request.followRedirects, isFalse);
       expect(request.method, 'POST');
-      expect(request.headers['Accept'], 'text/event-stream');
+      expect(
+        request.headers['Accept'],
+        sync ? 'application/json' : 'text/event-stream',
+      );
       expect(request.data, {
         'message': {'text': 'question'},
         'locationHint': {'timeZone': 'Asia/Taipei'},
