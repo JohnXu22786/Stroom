@@ -154,7 +154,20 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
       );
     }
     return Scaffold(
-      appBar: AppBar(title: Text(widget.turn.title)),
+      appBar: AppBar(
+        title: Text(widget.turn.title),
+        actions: [
+          if (!widget.turn.codex && !filled && !busy)
+            IconButton(
+              tooltip: zh ? '改用外部浏览器' : 'Use external browser',
+              icon: const Icon(Icons.open_in_new),
+              onPressed: () => setState(() {
+                external = true;
+                failed = false;
+              }),
+            ),
+        ],
+      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -204,14 +217,6 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
                           style: TextStyle(
                             color: Theme.of(context).colorScheme.error,
                           ),
-                        ),
-                      if (failed && !filled && widget.turn.manual)
-                        TextButton(
-                          onPressed: () => setState(() {
-                            external = true;
-                            failed = false;
-                          }),
-                          child: Text(zh ? '改用外部浏览器' : 'Use external browser'),
                         ),
                       if (failed && filled && widget.turn.manual)
                         TextField(

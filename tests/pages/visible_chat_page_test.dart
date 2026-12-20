@@ -36,12 +36,16 @@ void main() {
           );
           await tester.pumpAndSettle();
           if (fallback) {
-            for (final label in ['Fill draft', 'Use external browser']) {
+            for (final label in [if (dark) 'Fill draft']) {
               await tester.ensureVisible(find.text(label));
               await tester.pumpAndSettle();
               await tester.tap(find.text(label));
               await tester.pumpAndSettle();
             }
+          }
+          if (fallback) {
+            await tester.tap(find.byTooltip('Use external browser'));
+            await tester.pumpAndSettle();
           }
           expect(find.byType(SelectableText), findsOneWidget);
           expect(find.text('Open website'), findsOneWidget);
@@ -113,6 +117,10 @@ void main() {
         );
         final result = open();
         await tester.pumpAndSettle();
+        expect(
+          find.byTooltip('Use external browser'),
+          site == 'chatgpt-web-codex' ? findsNothing : findsOneWidget,
+        );
         for (final label in [
           manual ? 'Fill draft' : 'Confirm and send',
           if (manual || !dark) 'Import answer',
@@ -123,6 +131,7 @@ void main() {
           await tester.tap(find.text(label));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 80));
+          expect(find.byTooltip('Use external browser'), findsNothing);
           if (count == 2 &&
               find.byType(VisibleChatPage).evaluate().isNotEmpty &&
               find.text('Paste answer').evaluate().isNotEmpty &&
