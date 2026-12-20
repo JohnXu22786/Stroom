@@ -681,12 +681,26 @@ void main() {
       expect(store.values,isEmpty);
     });
     for (final site in ['Microsoft 365 Copilot Web', 'Syntx', 'TwinMind', 'Microsoft Copilot Web', 'ChatPlayground', 'PromptQL', 'Adapta', 'UC', 'Venice Web', 'Kimi Web', 'DeepSeek Web']) {
-    testWidgets('$site stores a session token dark=$dark', (tester) async {
+    for (final offline in [false, if (site == 'Syntx') true])
+    testWidgets('$site stores a session token dark=$dark offline=$offline', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 740));
       addTearDown(() => tester.binding.setSurfaceSize(null));
+      final synced = <int>[];
       final store = _MemoryCredentialStore();
       final service = LlmAccountConnectorService(
         preferences: _MemoryPreferences(), credentialStore: store,
+        dio: Dio()..httpClientAdapter = _FunctionalAdapter((request) async {
+          if (offline) return ResponseBody.fromString('unavailable', 503);
+          final payload = switch (request.uri.host) {
+            'api.syntx.ai' => [{'id':'model','ai_name':'text'}],
+            'api.twinmind.com' => {'default_model': {'id':'model'}},
+            'app.chatplayground.ai' => [{'botId':'bot','group':'chat','modelName':'model','endpoint':'azure'}],
+            'data.prompt.ql.app' => {'data': {'llm_config':[{'id':'config','model_reference':'model','display_label':'Demo'}]}},
+            _ => throw StateError('Unexpected catalog host'),
+          };
+          return ResponseBody.fromString(jsonEncode(payload), 200,
+              headers: const {'content-type':['application/json']});
+        }),
       );
       await tester.pumpWidget(MaterialApp(
         theme: dark ? ThemeData.dark() : ThemeData.light(),
@@ -694,7 +708,8 @@ void main() {
           data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5)),
           child: child!,
         ),
-        home: LlmAccountManagementPage(gateway: _testGateway(service)),
+        home: LlmAccountManagementPage(gateway: _testGateway(service),
+          onAccountSaved: (account) async { synced.add(account.models.length); }),
       ));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('添加账号'));
@@ -732,6 +747,12 @@ void main() {
       if (id == 'kimi-web') expect(saved.models.single.upstreamModelId, 'k3');
       expect(saved.connectorType, id);
       expect(saved.authType, 'session_token');
+      expect(saved.models, offline ? isEmpty : isNotEmpty);
+      expect(synced, [saved.models.length]);
+      for (final model in saved.models) {
+        expect(model.capabilities['chat'], isTrue, reason: id);
+        expect(model.capabilities['streaming'], isTrue, reason: id);
+      }
       expect(store.values[saved.credentialRef], secret);
       if (id == 'uc') expect(saved.models.single.upstreamModelId, 'deepseek-r1');
       if (id == 'venice-web') expect(saved.models.single.upstreamModelId, 'qwen3-4b');
