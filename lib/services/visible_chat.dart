@@ -96,8 +96,23 @@ class VisibleTurn {
   String get fill => manual
       ? '''(() => {
     if (location.origin !== '$origin') return false;
-    const box = document.activeElement;
-    if (!(box instanceof HTMLTextAreaElement || box?.isContentEditable) ||
+    const editable = node => node instanceof HTMLTextAreaElement || node?.isContentEditable;
+    const usable = node => editable(node) && !node.disabled && !node.readOnly &&
+      !node.closest('[hidden],[inert],[aria-hidden=true],[aria-disabled=true],[aria-readonly=true]') &&
+      node.getClientRects().length && getComputedStyle(node).visibility === 'visible';
+    let box = document.activeElement;
+    if (box === document.body || box === document.documentElement) {
+      const candidates = [...document.querySelectorAll('textarea,[contenteditable=true],[contenteditable=plaintext-only]')]
+        .filter(usable);
+      if (candidates.length !== 1) return false;
+      box = candidates[0];
+      const hint = ['placeholder','aria-label','data-placeholder','data-testid','id']
+        .map(name => box.getAttribute(name) || '').join(' ');
+      if (!/(^|[^a-z])(chat|message|prompt|ask)([^a-z]|\$)|对话|消息|提问|聊天|询问/i.test(hint) ||
+          box.closest('form')?.querySelector('input[type=password]')) return false;
+      box.focus();
+    }
+    if (!usable(box) || document.activeElement !== box ||
         (box.value ?? box.innerText).trim()) return false;
     if (!document.execCommand('insertText',false,${jsonEncode(prompt)})) return false;
     window.stroomTurn = ${jsonEncode(id)};
