@@ -54,6 +54,7 @@ import 'uc_session.dart';
 import 'venice_web_chat.dart';
 import 'inner_ai_chat.dart';
 import 'syntx_chat.dart';
+import 'm365_web.dart';
 import 'twinmind_catalog.dart';
 import 'chatplayground_http.dart';
 import 'promptql_transport.dart';
@@ -674,6 +675,12 @@ abstract final class LlmConnectorRegistry {
       authTypes: {'session_token'},
     ),
     LlmConnectorDefinition(
+      id: 'copilot-m365-web',
+      displayName: 'Microsoft 365 Copilot Web',
+      protocol: LlmNativeProtocol.openAIChatCompletions,
+      authTypes: {'session_token'},
+    ),
+    LlmConnectorDefinition(
       id: 'twinmind',
       displayName: 'TwinMind',
       protocol: LlmNativeProtocol.openAIChatCompletions,
@@ -1030,7 +1037,7 @@ abstract final class LlmConnectorRegistry {
         'devin-cli-agentic' => 'devin.acp',
         'auggie' => 'auggie.cli',
         'cursor' => 'cursor.agent_connect_rpc',
-        'trae' || 'syntx' || 'twinmind' || 'copilot-web' || 'promptql' || 'chatplayground' || 'adapta-web' || 'venice-web' || 'kimi-web' || 'deepseek-web' || 'm365-graph' || 'uc' => 'openai',
+        'trae' || 'syntx' || 'copilot-m365-web' || 'twinmind' || 'copilot-web' || 'promptql' || 'chatplayground' || 'adapta-web' || 'venice-web' || 'kimi-web' || 'deepseek-web' || 'm365-graph' || 'uc' => 'openai',
         'bedrock' => 'openai',
         'openai-compatibility' ||
         'openai-api' ||
@@ -1099,13 +1106,19 @@ const _adaptaPrefix = 'stroom.llm.adapta.';
 const _promptQlPrefix = 'stroom.llm.promptql.';
 const _playgroundPrefix = 'stroom.llm.chatplayground.';
 const _copilotWebPrefix = 'stroom.llm.copilot-web.';
-const _websiteSessions = {'syntx', 'twinmind', 'copilot-web', 'promptql', 'chatplayground', 'adapta-web', 'venice-web', 'kimi-web', 'deepseek-web', 'uc'};
+const _m365Prefix = 'stroom.llm.m365web.';
+const _websiteSessions = {'copilot-m365-web', 'syntx', 'twinmind', 'copilot-web', 'promptql', 'chatplayground', 'adapta-web', 'venice-web', 'kimi-web', 'deepseek-web', 'uc'};
 bool _websiteSessionReference(String ref) =>
-    ref.startsWith(_syntxPrefix) || ref.startsWith(_twinMindPrefix) || ref.startsWith(_copilotWebPrefix) || ref.startsWith(_promptQlPrefix) || ref.startsWith(_playgroundPrefix) || ref.startsWith(_adaptaPrefix) || ref.startsWith(_deepSeekWebPrefix) || ref.startsWith(_kimiWebPrefix) || ref.startsWith(_venicePrefix) || ref.startsWith(_ucPrefix);
+    ref.startsWith(_m365Prefix) || ref.startsWith(_syntxPrefix) || ref.startsWith(_twinMindPrefix) || ref.startsWith(_copilotWebPrefix) || ref.startsWith(_promptQlPrefix) || ref.startsWith(_playgroundPrefix) || ref.startsWith(_adaptaPrefix) || ref.startsWith(_deepSeekWebPrefix) || ref.startsWith(_kimiWebPrefix) || ref.startsWith(_venicePrefix) || ref.startsWith(_ucPrefix);
 String _websiteSessionBinding(LlmAccount account) {
   if (!_websiteSessions.contains(account.connectorType) || account.authType != 'session_token' ||
       account.endpointConfig.isNotEmpty) {
     throw const LlmAccountConnectorException();
+  }
+  if (account.connectorType == 'copilot-m365-web') {
+    if (kIsWeb) throw const LlmAccountConnectorException();
+    final scope = jsonEncode([account.id, 'wss://substrate.office.com']);
+    return '$_m365Prefix${crypto.sha256.convert(utf8.encode(scope))}.';
   }
   if (account.connectorType == 'deepseek-web') {
     if (kIsWeb) throw const LlmAccountConnectorException();
@@ -2673,7 +2686,9 @@ class LlmAccountConnectorService {
       if (!refreshRemote && account.models.isNotEmpty) return account.models;
       try {
         Future<String> credential() => readWebsiteSession(account);
-        final models = account.connectorType == 'adapta-web'
+        final models = account.connectorType == 'copilot-m365-web'
+            ? const {'m365-web-chat': 'Microsoft 365 Chat'}
+            : account.connectorType == 'adapta-web'
             ? const {'adapta-one': 'Adapta One'}
             : account.connectorType == 'promptql'
             ? await promptQlCatalog(_dio, await credential(), () async { await credential(); })
@@ -7544,6 +7559,9 @@ class LlmAccountConnectorService {
 
   static void _validateCredential(LlmAccount account, String secret) {
     if (_websiteSessions.contains(account.connectorType)) {
+      if (account.connectorType == 'copilot-m365-web' && m365Route(secret) == null) {
+        throw const LlmAccountConnectorException();
+      }
       if (!RegExp(r'^[a-zA-Z0-9._~-]+$').hasMatch(secret)) {
         throw const LlmAccountConnectorException();
       }

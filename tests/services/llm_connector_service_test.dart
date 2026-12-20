@@ -708,7 +708,9 @@ void main() {
     expect(dio.options.headers['Authorization'], isNull);
   });
 
-  for (final site in ['promptql', 'syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web', 'uc','venice-web','kimi-web']) {
+  for (final site in ['copilot-m365-web', 'promptql', 'syntx', 'twinmind', 'copilot-web', 'chatplayground', 'adapta-web', 'uc','venice-web','kimi-web']) {
+    final m365 = site == 'copilot-m365-web';
+    const m365Token = 'mock.eyJvaWQiOiIxMTExMTExMS0yMjIyLTQzMzMtODQ0NC01NTU1NTU1NTU1NTUiLCJ0aWQiOiIxMTExMTExMS0yMjIyLTQzMzMtODQ0NC01NTU1NTU1NTU1NTUiLCJhdWQiOiJodHRwczovL3N1YnN0cmF0ZS5vZmZpY2UuY29tIiwiZXhwIjo0MTAyNDQ0ODAwLCJzY3AiOiJNMzY1Q2hhdC5SZWFkIHN5ZG5leS5yZWFkd3JpdGUifQ.mock';
     final pq = site == 'promptql';
     const pqToken = 'mock.eyJpc3MiOiJlbnJpY2gtdG9rZW4iLCJleHAiOjQxMDI0NDQ4MDAsImh0dHBzOi8vcHJvbXB0cWwuaGFzdXJhLmlvIjp7IngtaGFzdXJhLXByb2plY3QtaWQiOiJwcm9qZWN0In19.mock';
     final kimi = site == 'kimi-web';
@@ -724,11 +726,11 @@ void main() {
     final preferences = _MemoryPreferences();
     final dio = Dio();
     final accounts = LlmAccountConnectorService(preferences: preferences, credentialStore: _MemoryCredentials(), dio: dio);
-    final selected = pq ? base64Url.encode(utf8.encode(jsonEncode(['project','model','config']))) : kimi ? 'k3' : adapta ? 'adapta-one' : playground ? base64Url.encode(utf8.encode(jsonEncode(['bot','model','azure']))) : copilot ? 'copilot-chat' : 'model';
+    final selected = m365 ? 'm365-web-chat' : pq ? base64Url.encode(utf8.encode(jsonEncode(['project','model','config']))) : kimi ? 'k3' : adapta ? 'adapta-one' : playground ? base64Url.encode(utf8.encode(jsonEncode(['bot','model','azure']))) : copilot ? 'copilot-chat' : 'model';
     final saved = await accounts.saveAccount(LlmAccount(
       id:site,displayName:site,connectorType:site,authType:'session_token',status:LlmAccountStatus.ready,
       models:[LlmUpstreamModel(id:'model-model',upstreamModelId:selected,displayName:selected,capabilities:const {'chat':true,'streaming':true,'tools':true,'vision':true})],
-    ),secret:pq?pqToken:venice?veniceToken:uc?'mock.eyJ1aWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJleHAiOjQxMDI0NDQ4MDB9.mock':'mock');
+    ),secret:m365?m365Token:pq?pqToken:venice?veniceToken:uc?'mock.eyJ1aWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJleHAiOjQxMDI0NDQ4MDB9.mock':'mock');
     final calls = <RequestOptions>[];
     Completer<void>? firstPlaygroundText;
     var advertised = pq || playground ? 'model' : selected;
@@ -836,6 +838,13 @@ void main() {
     final client = LlmConnectorHttpClient(accountService: accounts,
         ucSocket: (uri, headers, timeout,{followRedirects=true}) async {
           calls.add(RequestOptions(path:uri.path));
+          if (m365) {
+            expect(uri.host,'substrate.office.com');
+            expect(uri.scheme,'wss');
+            expect(uri.queryParameters['access_token'],m365Token);
+            expect(followRedirects,isFalse);
+            return RealtimeChannelConnection(channel:_M365Socket(),abort:()async{},handshakeStatusCode:(_)=>null);
+          }
           final socket=_UcSocket(reject);
           return RealtimeChannelConnection(channel:socket,abort:()async{},handshakeStatusCode:(_)=>null);
         },
@@ -905,6 +914,12 @@ void main() {
       }).toList();
       firstPlaygroundText = null;
       expect(events.map((e) => e.text).join(), 'reply');
+    }
+    if (m365) {
+      expect(calls,hasLength(2));
+      expect((await accounts.discoverModels(saved,refreshRemote:true)).single.upstreamModelId,selected);
+      await expectLater(accounts.saveAccount(saved,secret:'mock.graph.mock'), throwsA(isA<LlmAccountConnectorException>()));
+      return;
     }
     expect(calls,hasLength(pq ? 6 : kimi || venice || uc || adapta || copilot ? 2 : twin || playground ? 4 : 8));
     if (pq) {
@@ -15624,6 +15639,21 @@ class _UcSink extends _ReplySink {
   void add(dynamic data) {
     expect(jsonDecode(data)['model'],'model');
     expect(jsonDecode(data)['user_identifier'],'00000000-0000-4000-8000-000000000001');
+  }
+}
+class _M365Socket extends _ReplySocket {
+  @override
+  final sink = _M365Sink();
+  @override
+  Stream<String> get stream => Stream.fromIterable([
+    '{}\x1e', '{"type":2,"item":{"result":{"value":"Success","message":"reply"}}}\x1e{"type":3}\x1e',
+  ]);
+}
+class _M365Sink extends _ReplySink {
+  @override
+  void add(dynamic data) {
+    final frame=jsonDecode((data as String).split('\x1e').first);
+    if(frame['type']==4) expect(frame['arguments'][0]['message']['text'],contains('hello'));
   }
 }
 class _ReplySocket extends Fake implements WebSocketChannel {
