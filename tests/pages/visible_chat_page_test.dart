@@ -63,6 +63,36 @@ void main() {
         ),
       );
   }
+  for (final accepted in [true, false]) {
+    testWidgets('confirm foreground draft accepted=$accepted', (tester) async {
+      final key = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(MaterialApp(navigatorKey: key, home: const Scaffold()));
+      final turn = VisibleTurn('question', 'turn', site: 'deepseek-browser');
+      final calls = <String>[];
+      final result = key.currentState!.push<String>(MaterialPageRoute(
+        builder: (_) => VisibleChatPage(turn: turn, evaluate: (script) async {
+          calls.add(script);
+          if (script == turn.fill) return true;
+          if (script == turn.sendDraft) return accepted;
+          return 'answer';
+        }),
+      ));
+      await tester.pumpAndSettle();
+      for (final label in ['Fill draft', 'Confirm and send']) {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Confirm and send'), findsNothing);
+      if (accepted) {
+        await tester.pump(const Duration(seconds: 1));
+      } else {
+        await tester.tap(find.text('Import answer'));
+      }
+      await tester.pumpAndSettle();
+      expect(calls, [turn.fill, turn.sendDraft, turn.answerScript(allowSelection: !accepted)]);
+      expect(await result, 'answer');
+    });
+  }
   for (final site in visibleSites.keys)
     for (final dark in [true, false]) {
       testWidgets('$site foreground import dark=$dark', (tester) async {

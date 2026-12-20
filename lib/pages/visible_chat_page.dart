@@ -53,8 +53,13 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
     super.dispose();
   }
 
-  Future<void> act({bool automatic = false}) async {
+  bool sendAttempted = false;
+  bool sent = false;
+
+  Future<void> act({bool automatic = false, bool send = false}) async {
     if (busy || ModalRoute.of(context)?.isCurrent != true) return;
+    if (send && (!filled || sendAttempted)) return;
+    if (automatic && widget.turn.manual && (failed || pasted.trim().isNotEmpty)) return;
     if (widget.turn.manual && filled && pasted.trim().isNotEmpty) {
       final reply = widget.turn.reply(pasted);
       if (reply != null) Navigator.pop(context, reply);
@@ -65,15 +70,22 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
       failed = false;
     });
     try {
-      final source = filled ? widget.turn.readAnswer : widget.turn.fill;
+      if (send) sendAttempted = true;
+      final source = send ? widget.turn.sendDraft : filled
+          ? widget.turn.answerScript(allowSelection: !automatic)
+          : widget.turn.fill;
       final value =
           await (widget.evaluate?.call(source) ??
               controller?.evaluateJavascript(source: source));
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-      if (!filled) {
-        filled = value == true;
-        failed = !filled;
-        if (filled && !widget.turn.manual) {
+      if (!filled || send) {
+        if (send) {
+          sent = value == true;
+        } else {
+          filled = value == true;
+        }
+        failed = send ? !sent : !filled;
+        if (sent || (filled && !widget.turn.manual)) {
           timer = Timer.periodic(const Duration(seconds: 1), (t) {
             if (t.tick >= 300) {
               t.cancel();
@@ -193,11 +205,11 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
                           zh ? '请打开模型菜单，选择推理强度并保持滑块可见。' : 'Open the model menu, select reasoning effort and keep the slider visible.',
                         ),
                       Text(
-                        widget.turn.manual
+                        widget.turn.manual && !sent
                             ? (filled
                                   ? (zh
-                                        ? '在网页发送，完成后取回回答。如未识别，请先选中回答。'
-                                        : 'Send on the site, then import the completed answer. If needed, select it first.')
+                                        ? '确认发送或在网页发送。若未自动返回，请选中回答并取回。'
+                                        : 'Confirm or send on the site. If needed, select the answer and import it.')
                                   : (zh
                                         ? '在新对话中填入含上下文的草稿。如未识别输入框，请先点选空白聊天框。'
                                         : 'Fill a new chat with the conversation context. If needed, focus the empty chat box first.'))
@@ -217,6 +229,11 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
                           style: TextStyle(
                             color: Theme.of(context).colorScheme.error,
                           ),
+                        ),
+                      if (widget.turn.manual && filled && !sendAttempted && !failed)
+                        OutlinedButton(
+                          onPressed: busy ? null : () => act(send: true),
+                          child: Text(zh ? '确认并发送' : 'Confirm and send'),
                         ),
                       if (failed && filled && widget.turn.manual)
                         TextField(

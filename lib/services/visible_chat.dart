@@ -57,10 +57,30 @@ class VisibleTurn {
     const text = n => (n.querySelector('[data-testid="message_text_content"]') || n).innerText;
     return [window.stroomTurn,text(nodes[0]),text(nodes[1])];
   })()''';
-  String get readAnswer => manual
+  String get sendDraft => '''(() => {
+    if (location.origin !== '$origin' || window.stroomEmptyTurn !== ${jsonEncode(id)} ||
+        window.stroomTurn !== window.stroomEmptyTurn || window.stroomSent === window.stroomTurn ||
+        document.querySelector('[data-message-author-role],[data-message-role]')) return false;
+    const box = window.stroomDraft;
+    if (!box?.isConnected || !box.getClientRects().length || box.disabled || box.readOnly ||
+        (box.value ?? box.innerText) !== ${jsonEncode(prompt)}) return false;
+    const form = box.closest('form');
+    if (!form || form.querySelector('input[type=password]')) return false;
+    const buttons = [...form.querySelectorAll('button')].filter(b =>
+      b.getClientRects().length && getComputedStyle(b).visibility === 'visible' &&
+      !b.matches(':disabled,[aria-disabled=true]') && b.form === form &&
+      ['send','send message','发送','发送消息'].includes((b.getAttribute('aria-label') || b.innerText).trim().toLowerCase()));
+    if (buttons.length !== 1) return false;
+    window.stroomSent = window.stroomTurn;
+    buttons[0].click();
+    return true;
+  })()''';
+
+  String get readAnswer => answerScript(allowSelection: true);
+  String answerScript({required bool allowSelection}) => manual
       ? '''(() => {
     if (location.origin !== '$origin' || window.stroomTurn !== ${jsonEncode(id)}) return null;
-    const selection = window.getSelection();
+    const selection = $allowSelection ? window.getSelection() : null;
     if (selection && !selection.isCollapsed) {
       const editor = 'textarea,input,[contenteditable=true],[contenteditable=plaintext-only]';
       if ([selection.anchorNode,selection.focusNode].some(n => n?.parentElement?.closest(editor))) return null;
@@ -128,6 +148,7 @@ class VisibleTurn {
         (box.value ?? box.innerText).trim()) return false;
     if (!document.execCommand('insertText',false,${jsonEncode(prompt)})) return false;
     window.stroomTurn = ${jsonEncode(id)};
+    window.stroomDraft = box;
     window.stroomEmptyTurn = document.querySelector('[data-message-author-role],[data-message-role]') ? null : window.stroomTurn;
     window.getSelection()?.removeAllRanges();
     return true;
