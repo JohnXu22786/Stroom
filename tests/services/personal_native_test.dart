@@ -169,10 +169,15 @@ void main() {
         preferences: prefs,
         credentialStore: store,
         dio: dio,
-        personalAdapters: [adapter],
+        personalFactories: {adapter.provider: (id) {
+          expect(id, 'client');
+          return adapter;
+        }},
       );
       final redirect = Uri.parse('http://127.0.0.1:5321/auth/callback');
+      expect(build().needsPersonalClient(adapter.provider), isTrue);
       final saved = await build().connectPersonal(
+        personalClientId: 'client',
         fallbackProject: custom
             ? (fallback ? 'personal-project' : 'ignored-project')
             : null,

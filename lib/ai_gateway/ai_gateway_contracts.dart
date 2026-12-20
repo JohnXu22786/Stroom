@@ -538,6 +538,10 @@ abstract interface class GraphGrantAvailability {
   bool get supportsGraphGrant;
 }
 
+abstract interface class PersonalClientConfiguration {
+  bool needsPersonalClient(String provider);
+}
+
 /// Optional capability for registered personal inference grants.
 abstract interface class PersonalGrantAvailability {
   bool supportsPersonalGrant(String provider);

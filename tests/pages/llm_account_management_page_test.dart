@@ -2263,8 +2263,9 @@ void main() {
         preferences: prefs,
         credentialStore: _MemoryCredentialStore(),
       );
+      final prompt = provider == 'claude';
       final gateway = _testGateway(service,
-          oauthAuthorization: _PickerAuthorization(service, provider));
+          oauthAuthorization: _PickerAuthorization(service, provider)..promptClient = prompt);
       await tester.pumpWidget(MaterialApp(
         home: LlmAccountManagementPage(gateway: gateway),
       ));
@@ -2277,6 +2278,12 @@ void main() {
       expect(find.text('个人订阅 · 使用浏览器登录'), findsOneWidget);
       await tester.tap(find.byKey(ValueKey('llm_personal_$provider')));
       await tester.pumpAndSettle();
+      if (prompt) {
+        await tester.enterText(find.byKey(const ValueKey('personal_client_id')), 'app.example');
+        await tester.pump();
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+      }
       await tester.tap(find.text('System browser'));
       await tester.pumpAndSettle();
       final saved = (await service.listAccounts()).single;
@@ -2300,7 +2307,7 @@ void main() {
         preferences: prefs,
         credentialStore: _MemoryCredentialStore(),
       );
-      final auth = _PickerAuthorization(service, provider);
+      final auth = _PickerAuthorization(service, provider)..promptClient = true;
       final gateway = _testGateway(service, oauthAuthorization: auth);
       await tester.pumpWidget(MaterialApp(
         theme: dark ? ThemeData.dark() : ThemeData.light(),
@@ -2326,6 +2333,13 @@ void main() {
       await tester.pump();
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
+      final client = find.byKey(const ValueKey('personal_client_id'));
+      for (final id in ['bad id', 'app.example']) {
+        await tester.enterText(client, id);
+        await tester.pump();
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+      }
       await tester.tap(find.text('System browser'));
       await tester.pumpAndSettle();
       expect(auth.project,'my-project-123');
@@ -12600,7 +12614,10 @@ class _DelayedModelDiscoveryService extends LlmAccountConnectorService {
 }
 
 class _PickerAuthorization extends _RecordingOAuthAuthorization
-    implements PersonalGrantAvailability, GraphGrantAvailability {
+    implements PersonalGrantAvailability, GraphGrantAvailability, PersonalClientConfiguration {
+  bool promptClient = false;
+  @override
+  bool needsPersonalClient(String provider) => promptClient;
   @override
   bool get supportsGraphGrant => provider=='m365-graph';
   _PickerAuthorization(this.service, this.provider);
@@ -12632,6 +12649,7 @@ class _PickerAuthorization extends _RecordingOAuthAuthorization
     expect(openExternalAuthorization, isNotNull);
     expect(account.connectorType, provider);
     final target = Uri.parse('http://127.0.0.1:31337/auth/callback');
+    if (promptClient) expect(configuration['personalClientId'], 'app.example');
     project = configuration['googleCloudProjectId'];
     observed = personalCancelToken;
     if (provider == 'm365-graph') {
