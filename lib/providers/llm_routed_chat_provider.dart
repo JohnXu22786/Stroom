@@ -126,6 +126,7 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
     'venice-web',
     'promptql',
     'kimi-web',
+    'chatgpt-web',
     'deepseek-web',
     'm365-graph',
     'uc',
@@ -769,6 +770,7 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                     : protocolId,
                 personal: candidate.account.authType == 'personal',
           nativeEvents: candidate.account.authType == 'personal' ||
+                    candidate.account.connectorType == 'chatgpt-web' ||
                     candidate.account.connectorType == 'm365-graph' ||
                     LlmConnectorRegistry.isTextOnlyWebsiteSession(candidate.account.connectorType) ||
                     (candidate.account.authType == 'cookie' &&

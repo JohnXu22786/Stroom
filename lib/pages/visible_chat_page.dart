@@ -1,0 +1,153 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:uuid/uuid.dart';
+
+import '../services/visible_chat.dart';
+
+VisibleChat browserChat(GlobalKey<NavigatorState> key) {
+  bool active = false;
+  return (prompt, token) async {
+    final navigator = key.currentState;
+    if (active || navigator == null || token.isCancelled) return null;
+    active = true;
+    try {
+      final route = MaterialPageRoute<String>(
+        builder: (_) =>
+            VisibleChatPage(turn: VisibleTurn(prompt, const Uuid().v4())),
+      );
+      token.whenCancel.then((_) {
+        if (route.isActive) navigator.removeRoute(route);
+      });
+      return await navigator.push(route);
+    } finally {
+      active = false;
+    }
+  };
+}
+
+class VisibleChatPage extends StatefulWidget {
+  final VisibleTurn turn;
+  @visibleForTesting
+  final Future<Object?> Function(String)? evaluate;
+  const VisibleChatPage({super.key, required this.turn, this.evaluate});
+  @override
+  State<VisibleChatPage> createState() => _VisibleChatPageState();
+}
+
+class _VisibleChatPageState extends State<VisibleChatPage> {
+  InAppWebViewController? controller;
+  bool filled = false, busy = false, failed = false;
+  Timer? timer;
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> act({bool automatic = false}) async {
+    if (busy || ModalRoute.of(context)?.isCurrent != true) return;
+    setState(() {
+      busy = true;
+      failed = false;
+    });
+    try {
+      final source = filled ? VisibleTurn.snapshot : widget.turn.fill;
+      final value =
+          await (widget.evaluate?.call(source) ??
+              controller?.evaluateJavascript(source: source));
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      if (!filled) {
+        filled = value == true;
+        failed = !filled;
+        if (filled) {
+          timer = Timer.periodic(const Duration(seconds: 1), (t) {
+            if (t.tick >= 300) {
+              t.cancel();
+              return;
+            }
+            unawaited(act(automatic: true));
+          });
+        }
+        return;
+      }
+      final reply = widget.turn.reply(value);
+      if (reply != null) {
+        timer?.cancel();
+        Navigator.pop(context, reply);
+      } else if (!automatic) {
+        failed = true;
+      }
+    } catch (_) {
+      failed = true;
+    } finally {
+      if (mounted)
+        setState(() {
+          busy = false;
+        });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final zh = Localizations.localeOf(context).languageCode == 'zh';
+    return Scaffold(
+      appBar: AppBar(title: const Text('ChatGPT Web')),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: widget.evaluate != null
+                  ? const SizedBox()
+                  : InAppWebView(
+                      initialUrlRequest: URLRequest(
+                        url: WebUri('https://chatgpt.com/'),
+                      ),
+                      onWebViewCreated: (c) => controller = c,
+                    ),
+            ),
+            Flexible(
+              fit: FlexFit.loose,
+              child: SingleChildScrollView(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    children: [
+                      Text(
+                        filled
+                            ? (zh
+                                  ? '回答完成后将自动返回。若草稿未发送，可在网页中发送原文。'
+                                  : 'Completed answers return automatically. If the draft remains, send it unchanged.')
+                            : (zh
+                                  ? '确认当前账号，打开空白新对话。填入内容包含对话上下文。'
+                                  : 'Check the current account and open a new chat. The draft includes conversation context.'),
+                      ),
+                      if (failed)
+                        Text(
+                          zh
+                              ? '页面尚未就绪或对话不匹配。'
+                              : 'Page not ready or conversation mismatch.',
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      FilledButton(
+                        onPressed: busy ? null : act,
+                        child: Text(
+                          filled
+                              ? (zh ? '取回回答' : 'Import answer')
+                              : (zh ? '确认并发送' : 'Confirm and send'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
