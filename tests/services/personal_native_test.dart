@@ -43,6 +43,69 @@ class _Gemini extends PersonalCodeAssist {
 }
 
 void main() {
+  for (final id in [
+    'personal',
+    'free-tier',
+    'legacy-tier',
+    'standard-tier',
+    'unmapped',
+  ]) {
+    test('Gemini currentTier mapping $id', () async {
+      final dio = Dio();
+      var quota = false;
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (r, h) {
+            final data = switch (r.uri.path) {
+              '/v1/userinfo' => {'sub': 'id'},
+              '/v1internal:loadCodeAssist' => {
+                'currentTier': {'id': id},
+                'cloudaicompanionProject': 'example-project',
+              },
+              '/v1internal:retrieveUserQuota' => {
+                'buckets': [
+                  {'modelId': 'gemini-test'},
+                ],
+              },
+              _ => throw StateError('unexpected endpoint'),
+            };
+            quota = r.uri.path.endsWith(':retrieveUserQuota');
+            h.resolve(
+              Response<Map>(requestOptions: r, statusCode: 200, data: data),
+            );
+          },
+        ),
+      );
+      final grant = jsonEncode({
+        'provider': 'gemini',
+        'client_id': 'client',
+        'access_token': 'mock',
+        'expires_at': DateTime.utc(2099).toIso8601String(),
+      });
+      Future<PersonalAccess> inspect(Set<String> tiers) => PersonalCodeAssist(
+        'client',
+        dio,
+        personalTierIds: tiers,
+      ).inspect(grant);
+      await expectLater(
+        inspect({}),
+        throwsA(isA<LlmAccountConnectorException>()),
+      );
+      expect(quota, isFalse);
+      final result = inspect({
+        'personal',
+        'free-tier',
+        'legacy-tier',
+        'standard-tier',
+      });
+      if (id == 'personal') {
+        expect((await result).models.single.upstreamModelId, 'gemini-test');
+      } else {
+        await expectLater(result, throwsA(isA<LlmAccountConnectorException>()));
+      }
+      expect(quota, id == 'personal');
+    });
+  }
   for (final (claude, fallback, custom) in [
     (true, false, false),
     (false, false, true),
