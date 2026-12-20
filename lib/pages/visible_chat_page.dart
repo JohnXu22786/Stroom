@@ -8,14 +8,15 @@ import '../services/visible_chat.dart';
 
 VisibleChat browserChat(GlobalKey<NavigatorState> key) {
   bool active = false;
-  return (prompt, token) async {
+  return (site, prompt, token) async {
     final navigator = key.currentState;
     if (active || navigator == null || token.isCancelled) return null;
     active = true;
     try {
       final route = MaterialPageRoute<String>(
-        builder: (_) =>
-            VisibleChatPage(turn: VisibleTurn(prompt, const Uuid().v4())),
+        builder: (_) => VisibleChatPage(
+          turn: VisibleTurn(prompt, const Uuid().v4(), site: site),
+        ),
       );
       token.whenCancel.then((_) {
         if (route.isActive) navigator.removeRoute(route);
@@ -53,7 +54,7 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
       failed = false;
     });
     try {
-      final source = filled ? VisibleTurn.snapshot : widget.turn.fill;
+      final source = filled ? widget.turn.readAnswer : widget.turn.fill;
       final value =
           await (widget.evaluate?.call(source) ??
               controller?.evaluateJavascript(source: source));
@@ -93,7 +94,7 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
   Widget build(BuildContext context) {
     final zh = Localizations.localeOf(context).languageCode == 'zh';
     return Scaffold(
-      appBar: AppBar(title: const Text('ChatGPT Web')),
+      appBar: AppBar(title: Text(widget.turn.title)),
       body: SafeArea(
         child: Column(
           children: [
@@ -102,7 +103,7 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
                   ? const SizedBox()
                   : InAppWebView(
                       initialUrlRequest: URLRequest(
-                        url: WebUri('https://chatgpt.com/'),
+                        url: WebUri(widget.turn.origin),
                       ),
                       onWebViewCreated: (c) => controller = c,
                     ),

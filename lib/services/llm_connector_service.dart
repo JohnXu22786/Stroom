@@ -424,6 +424,8 @@ abstract final class LlmConnectorRegistry {
   static List<LlmConnectorDefinition> get all => [
     if (hasAccountWebView(defaultTargetPlatform))
       const LlmConnectorDefinition(id:'chatgpt-web',displayName:'ChatGPT Web',protocol:LlmNativeProtocol.openAIChatCompletions,authTypes:{'none'}),
+    if (hasAccountWebView(defaultTargetPlatform))
+      const LlmConnectorDefinition(id:'zai-web',displayName:'Z.ai Web',protocol:LlmNativeProtocol.openAIChatCompletions,authTypes:{'none'}),
     ..._definitions,
   ];
   static const List<LlmConnectorDefinition> _definitions = [
@@ -1045,7 +1047,7 @@ abstract final class LlmConnectorRegistry {
         'devin-cli-agentic' => 'devin.acp',
         'auggie' => 'auggie.cli',
         'cursor' => 'cursor.agent_connect_rpc',
-        'trae' || 'syntx' || 'copilot-m365-web' || 'twinmind' || 'copilot-web' || 'promptql' || 'chatplayground' || 'adapta-web' || 'venice-web' || 'kimi-web' || 'deepseek-web' || 'chatgpt-web' || 'm365-graph' || 'uc' => 'openai',
+        'trae' || 'syntx' || 'copilot-m365-web' || 'twinmind' || 'copilot-web' || 'promptql' || 'chatplayground' || 'adapta-web' || 'venice-web' || 'kimi-web' || 'deepseek-web' || 'chatgpt-web' || 'zai-web' || 'm365-graph' || 'uc' => 'openai',
         'bedrock' => 'openai',
         'openai-compatibility' ||
         'openai-api' ||
@@ -7522,9 +7524,9 @@ class LlmAccountConnectorService {
       authType == 'aws_credentials';
 
   static void _validateAccount(LlmAccount account) {
-    if (account.connectorType == 'chatgpt-web' && (account.credentialRef != null ||
+    if (const {'chatgpt-web','zai-web'}.contains(account.connectorType) && (account.credentialRef != null ||
         account.endpointConfig.isNotEmpty || account.models.length != 1 ||
-        account.models.single.upstreamModelId != 'chatgpt-web')) {
+        account.models.single.upstreamModelId != account.connectorType)) {
       throw const LlmAccountConnectorException();
     }
     if (account.connectorType == 'deepseek-web' && (account.models.isEmpty ||

@@ -262,11 +262,12 @@ class LlmConnectorHttpClient {
             storedAccount.endpointConfig['baseUrl'] != account.endpointConfig['baseUrl'])) {
       throw const LlmConnectorAuthenticationRequired();
     }
-    if (storedAccount.connectorType == 'chatgpt-web') {
+    final site = storedAccount.connectorType;
+    if (const {'chatgpt-web','zai-web'}.contains(site)) {
       final open = visibleChat;
-      if (open == null || !stream || modelId != 'chatgpt-web' || body is! Map ||
+      if (open == null || !stream || modelId != site || body is! Map ||
           body['model'] != modelId || storedAccount.authType != 'none' ||
-          LlmConnectorRegistry.find('chatgpt-web') == null ||
+          LlmConnectorRegistry.find(site) == null ||
           !storedAccount.models.any((m) => m.upstreamModelId == modelId)) {
         throw const LlmConnectorHttpException();
       }
@@ -275,7 +276,7 @@ class LlmConnectorHttpClient {
         final token = cancelToken ?? CancelToken();
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();
         await onRequestSent?.call();
-        final reply = await open(prompt, token);
+        final reply = await open(site, prompt, token);
         if (reply == null || token.isCancelled) throw const LlmConnectorRequestCancelled();
         yield AIStreamEvent(reply);
       }
