@@ -24,6 +24,7 @@ import '../services/huggingchat_client.dart';
 import '../services/kimi_web_chat.dart';
 import '../services/yuanbao_chat.dart';
 import '../services/notrack_chat.dart';
+import '../services/blackbox_web.dart';
 import '../services/hyperagent_chat.dart';
 import '../services/poe_web_http.dart';
 import '../services/notion_web_http.dart';
@@ -6351,6 +6352,18 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 });
                 return;
               }
+              if (value == 'blackbox-web|cookie') {
+                _handleConnectorSelection('custom-openai-endpoint|cookie');
+                setState(() {
+                  _credential.clear();
+                  _models.text = blackboxModel;
+                  _endpoint.text = blackboxBase;
+                  _apiProtocol = 'openai.chat_completions';
+                  _suggestName('Blackbox');
+                  _step = _AccountStep.configure;
+                });
+                return;
+              }
               if (value == 'poe-web|cookie') {
                 _handleConnectorSelection('custom-openai-endpoint|cookie');
                 setState(() {
@@ -7530,6 +7543,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   !(_authType == 'oauth' &&
                   (oauthLimitation != null || _connectorType == 'qoder'))) ...[
                 const SizedBox(height: 8),
+                if (cookie && _endpoint.text.trim() == blackboxBase)
+                  const Text('next-auth.session-token=…; validated=…'),
                 if (cookie && _endpoint.text.trim() == notionBase) ...[
                   Text(AppLocalizations.of(context)?.llmNotionRetention ??
                       'Each message saves a new conversation in your Notion workspace.'),
@@ -8985,7 +9000,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }.contains(widget.account?.connectorType)) {
         modelConfig.remove('apiProtocolOverride');
       }
-      if (const {'uc', 'venice-web', 'kimi-web', 'deepseek-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, notrackBase, hyperAgentBase, poeWebBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
+      if (const {'uc', 'venice-web', 'kimi-web', 'deepseek-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
         capabilities['chat'] ??= true;
         capabilities['streaming'] ??= true;
       }
@@ -10738,6 +10753,15 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         title: const ConstrainedText('HyperAgent', maxLines: 1),
         subtitle: const Text('Cookie · Sonnet / Opus / Fable'),
         onTap: () => select('hyperagent|cookie'),
+      ));
+    }
+    if (matchesCookie('blackbox blackbox-web cookie', const [blackboxModel])) {
+      add('Blackbox', 'blackbox-web', ListTile(
+        key: const ValueKey('llm_blackbox_cookie'),
+        leading: const Icon(Icons.cookie_outlined, size: 30),
+        title: const ConstrainedText('Blackbox', maxLines: 1),
+        subtitle: const Text('Cookie · validated'),
+        onTap: () => select('blackbox-web|cookie'),
       ));
     }
     if (matchesCookie('poe web poe-web cookie assistant', const [poeWebModel])) {

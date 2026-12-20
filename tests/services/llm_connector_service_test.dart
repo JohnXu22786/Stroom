@@ -497,6 +497,38 @@ void main() {
     expect(paths,['/api/threads','/api/threads/t','/api/threads/t/chat']);
   });
 
+  test('Blackbox sends the saved Cookie and validation separately', () async {
+    final dio = Dio();
+    final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);
+    final draft = LlmAccount(
+      id: 'blackbox', displayName: 'Blackbox', connectorType: 'openai-compatibility', authType: 'cookie', status: LlmAccountStatus.ready,
+      endpointConfig: const {'baseUrl':'https://app.blackbox.ai/api'}, models: [_upstreamModel('blackbox-default')],
+    );
+    await expectLater(accounts.saveAccount(draft, secret: 'next-auth.session-token=mock'), throwsA(isA<LlmAccountConnectorException>()));
+    expect(await accounts.listAccounts(), isEmpty);
+    final saved = await accounts.saveAccount(draft, secret: 'next-auth.session-token=mock; validated=test');
+    dio.interceptors.add(InterceptorsWrapper(onRequest: (request, handler) {
+      expect(request.uri.toString(), 'https://app.blackbox.ai/api/chat');
+      expect(request.headers['Cookie'], 'next-auth.session-token=mock');
+      expect(request.data['validated'], 'test');
+      handler.resolve(Response(requestOptions: request, statusCode: 200,
+        headers: Headers.fromMap({'content-type': ['text/plain']}),
+        data: ResponseBody.fromString('reply', 200, headers: const {'content-type':['text/plain']})));
+    }));
+    final client = LlmConnectorHttpClient(accountService: accounts, dio: dio);
+    final group = LlmModelGroup(id: 'custom', displayName: 'Custom', members: [
+      LlmModelGroupMember(accountId: saved.id, localModelId: saved.models.single.id, upstreamModelId: 'blackbox-default'),
+    ]);
+    await accounts.saveModelGroup(group);
+    final runtime = LlmChatRoutingRuntime(accountService: accounts, connectorClient: client,
+      routingService: LlmRoutingService(accountService: accounts,
+        stateStore: LlmRoutingStateStore(preferences: accounts.preferences), concurrency: LlmConcurrencyReservations()));
+    final route = LlmRoutedChatProvider(runtime: Future.value(runtime), groupId: group.id,
+      localModelId: saved.models.single.id, endpointType: 'openai.chat_completions');
+    final events = route.chatStream(const [{'role':'user','content':'hello'}]);
+    expect(await events.map((event) => event.text).join(), 'reply');
+  });
+
   test('Poe Web sends the saved Cookie to Assistant', () async {
     final dio = Dio();
     final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);

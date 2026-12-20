@@ -38,6 +38,7 @@ import 'huggingchat_client.dart';
 import 'kimi_web_chat.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
+import 'blackbox_web.dart';
 import 'hyperagent_chat.dart';
 import 'poe_web_http.dart' show poeWebBase;
 import 'dola_web_chat.dart';
@@ -2689,7 +2690,7 @@ class LlmAccountConnectorService {
         }
       }
       // The developer catalog cannot establish Studio model access.
-      if (base == zenMuxStudioBase || base == yuanbaoBase || base == notrackBase || base == hyperAgentBase || base == poeWebBase || base == dolaBase || base == grokBase || base == perplexityBase || base == vercelBase || base == t3Base) {
+      if (base == zenMuxStudioBase || base == yuanbaoBase || base == notrackBase || base == blackboxBase || base == hyperAgentBase || base == poeWebBase || base == dolaBase || base == grokBase || base == perplexityBase || base == vercelBase || base == t3Base) {
         return account.models;
       }
     } else if (account.credentialRef?.startsWith(_CookieAuth.prefix) == true) {
@@ -7488,6 +7489,9 @@ class LlmAccountConnectorService {
     }
     if (account.authType == 'cookie') {
       _CookieAuth.value(secret);
+      if (account.endpointConfig['baseUrl'] == blackboxBase && blackboxSession(secret) == null) {
+        throw const LlmAccountConnectorException();
+      }
       if (account.endpointConfig['baseUrl'] == poeWebBase &&
           (!secret.startsWith('p-b=') || secret.length <= 4 || secret.contains(';'))) {
         throw const LlmAccountConnectorException();

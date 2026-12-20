@@ -11,6 +11,7 @@ import 'deepseek_chat_request.dart';
 import 'huggingchat_client.dart';
 import 'yuanbao_chat.dart';
 import 'notrack_chat.dart';
+import 'blackbox_web.dart';
 import 'hyperagent_chat.dart';
 import 'poe_web_http.dart';
 import 'dola_web_chat.dart';
@@ -85,7 +86,7 @@ class LlmConnectorResponse {
 /// path, authentication headers, and request body; no protocol conversion is
 /// performed here.
 class LlmConnectorHttpClient {
-  static const nativeCookieEvents = {conolBase, huggingChatBase, yuanbaoBase, notrackBase, hyperAgentBase, poeWebBase, innerAiBase, notionBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base};
+  static const nativeCookieEvents = {conolBase, huggingChatBase, yuanbaoBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, innerAiBase, notionBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base};
   final LlmAccountConnectorService accountService;
   final Dio _dio;
   final Future<RealtimeChannelConnection> Function(Uri,Map<String,String>,Duration,{bool followRedirects}) ucSocket;
@@ -439,7 +440,7 @@ class LlmConnectorHttpClient {
         throw const LlmConnectorHttpException();
       }
       final prompt = conolPrompt(body);
-      final t3Messages = const {t3Base, vercelBase}.contains(cookieBase) ? [
+      final t3Messages = const {t3Base, vercelBase, blackboxBase}.contains(cookieBase) ? [
         for (final m in body['messages'] as List)
           <String,String>{'role': m['role'] as String, 'content': m['content'] as String},
       ] : null;
@@ -481,6 +482,12 @@ class LlmConnectorHttpClient {
         if (token.isCancelled) throw const LlmConnectorRequestCancelled();
         await onRequestSent?.call();
         try {
+          if (cookieBase == blackboxBase) {
+            if (modelId != blackboxModel) throw const LlmConnectorHttpException();
+            yield* sendBlackbox(client: _dio, secret: (await headers())['Cookie']!,
+              token: token, messages: t3Messages!);
+            return;
+          }
           if (cookieBase == hyperAgentBase) {
             yield* sendHyperAgent(client: _dio, headers: headers, token: token,
               prompt: prompt, model: modelId,
