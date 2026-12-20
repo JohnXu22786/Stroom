@@ -665,7 +665,10 @@ void main() {
       await tester.enterText(find.byType(TextField).first, site.toLowerCase());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.byKey(ValueKey('llm_connector_choice_$id')));
+      final choice=find.byKey(ValueKey('llm_connector_choice_$id'));
+      final manual=const {'maxai','tinycms-web','tencent-aistudio-web'}.contains(id);
+      expect(find.descendant(of:choice,matching:find.text(manual?'Send and import manually':'Confirm each turn')),findsOneWidget);
+      await tester.tap(choice);
       await tester.pumpAndSettle();
       await tester.tap(saveAction());
       await tester.pumpAndSettle();
