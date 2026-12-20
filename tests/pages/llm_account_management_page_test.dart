@@ -727,7 +727,8 @@ void main() {
           child: child!,
         ),
         home: LlmAccountManagementPage(gateway: _testGateway(service),
-          onAccountSaved: (account) async { synced.add(account.models.length); }),
+          onAccountSaved: (account) async { synced.add(account.models.length); },
+          onConfigurationChanged: () async { synced.add(-1); }),
       ));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('添加账号'));
@@ -766,7 +767,7 @@ void main() {
       expect(saved.connectorType, id);
       expect(saved.authType, 'session_token');
       expect(saved.models, offline ? isEmpty : isNotEmpty);
-      expect(synced, [saved.models.length]);
+      expect(synced, [saved.models.length, -1]);
       for (final model in saved.models) {
         expect(model.capabilities['chat'], isTrue, reason: id);
         expect(model.capabilities['streaming'], isTrue, reason: id);

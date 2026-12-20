@@ -1447,8 +1447,10 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
           _copyAccount(updated, models: refreshed),
         );
       }
-      await _reload();
-      onChanged();
+      if (!initial) {
+        await _reload();
+        onChanged();
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
