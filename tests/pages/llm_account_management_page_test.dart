@@ -2404,10 +2404,16 @@ void main() {
       );
       final auth = _PickerAuthorization(service, provider)..promptClient = true;
       final gateway = _testGateway(service, oauthAuthorization: auth);
+      var picks = 0;
       await tester.pumpWidget(MaterialApp(
         theme: dark ? ThemeData.dark() : ThemeData.light(),
         builder: (context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5)),child:child!),
-        home: LlmAccountManagementPage(gateway: gateway),
+        home: LlmAccountManagementPage(gateway: gateway,
+          pickGoogleRegistration: () async => switch (picks++) {
+            0 => null,
+            1 => jsonEncode({'web': {'client_id': 'other'}}),
+            _ => jsonEncode({'installed': {'client_id': 'app.example', 'client_secret': 'runtime-test'}}),
+          }),
       ));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('添加账号'));
@@ -2431,8 +2437,20 @@ void main() {
       final client = find.byKey(const ValueKey('personal_client_id'));
       final secret = find.byKey(const ValueKey('personal_client_secret'));
       expect(tester.widget<TextField>(secret).obscureText, isTrue);
-      await tester.enterText(secret,'runtime-test');
-      for (final id in ['bad id', 'app.example']) {
+      await tester.enterText(secret, dark ? 'manual-test' : 'runtime-test');
+      if (dark) {
+        final pick = find.byKey(const ValueKey('google_registration_json'));
+        for (var attempt = 0; attempt < 3; attempt++) {
+          await tester.ensureVisible(pick);
+          await tester.pumpAndSettle();
+          await tester.tap(pick);
+          await tester.pumpAndSettle();
+          if (attempt < 2) {
+            final input = find.descendant(of: secret, matching: find.byType(EditableText));
+            expect(tester.widget<EditableText>(input).controller.text, 'manual-test');
+          }
+        }
+      } else for (final id in ['bad id', 'app.example']) {
         await tester.enterText(client, id);
         await tester.pump();
         await tester.testTextInput.receiveAction(TextInputAction.done);

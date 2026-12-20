@@ -223,6 +223,8 @@ List<AiGatewayUpstreamModel> _pinnedZcodeModels(String accountId) => [
 
 class LlmAccountManagementPage extends StatefulWidget {
   final AiGatewayFacade? gateway;
+  @visibleForTesting
+  final Future<String?> Function()? pickGoogleRegistration;
   final Future<void> Function()? onConfigurationChanged;
   final Future<void> Function(AiGatewayAccount account)? onAccountSaved;
   final Future<void> Function(AiGatewayAccount account)? onAccountDeleted;
@@ -230,6 +232,7 @@ class LlmAccountManagementPage extends StatefulWidget {
   const LlmAccountManagementPage({
     super.key,
     this.gateway,
+    this.pickGoogleRegistration,
     this.onConfigurationChanged,
     this.onAccountSaved,
     this.onAccountDeleted,
@@ -801,11 +804,48 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
           auth is PersonalClientConfiguration &&
           (auth as PersonalClientConfiguration).needsPersonalClient(provider)) {
         var value = '';
+        var importing = false;
+        var invalidFile = false;
         clientId = await showDialog<String>(context: context, builder: (context) =>
           StatefulBuilder(builder: (context, update) {
             final labels = MaterialLocalizations.of(context);
             final valid = RegExp(r'^[A-Za-z0-9._-]{1,256}$').hasMatch(value);
-            void submit() { if (valid) Navigator.pop(context, value); }
+            void submit() { if (valid && !importing) Navigator.pop(context, value); }
+            Future<void> importRegistration() async {
+              update(() { importing = true; invalidFile = false; });
+              try {
+                final picker = widget.pickGoogleRegistration;
+                final String? contents;
+                if (picker != null) {
+                  contents = await picker();
+                } else {
+                  final file = await FilePicker.pickFile(
+                    type: FileType.custom, allowedExtensions: const ['json'],
+                  );
+                  if (file == null) return;
+                  if ((await file.length() ?? 0) > 65536) throw const FormatException();
+                  final bytes = await file.readAsBytes();
+                  if (bytes.length > 65536) throw const FormatException();
+                  contents = utf8.decode(bytes);
+                }
+                if (contents == null || !context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
+                final data = jsonDecode(contents);
+                final desktop = data is Map ? data['installed'] : null;
+                if (desktop is! Map) throw const FormatException();
+                final id = desktop['client_id'];
+                final secret = desktop['client_secret'];
+                if (id is! String || !RegExp(r'^[A-Za-z0-9._-]{1,256}$').hasMatch(id) ||
+                    (secret != null && (secret is! String || secret.trim().isEmpty))) {
+                  throw const FormatException();
+                }
+                clientSecret = (secret as String?)?.trim();
+                Navigator.pop(context, id);
+              } catch (_) {
+                invalidFile = true;
+              } finally {
+                if (context.mounted) update(() => importing = false);
+              }
+            }
             return AlertDialog(
               scrollable: true,
               title: Text(provider == 'claude' ? 'Claude OAuth' : 'Gemini OAuth'),
@@ -820,6 +860,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
                 onSubmitted: (_) => submit(),
                 ),
                 if (provider == 'gemini') TextField(
+                  enableIMEPersonalizedLearning: false,
                   key: const ValueKey('personal_client_secret'),
                   obscureText: true,
                   autocorrect: false,
@@ -829,6 +870,16 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
                   )),
                   onChanged: (text) => clientSecret = text.trim(),
                   onSubmitted: (_) => submit(),
+                ),
+                if (provider == 'gemini') TextButton.icon(
+                  key: const ValueKey('google_registration_json'),
+                  onPressed: importing ? null : importRegistration,
+                  icon: const Icon(Icons.upload_file),
+                  label: Text(AppLocalizations.of(context)?.llmAccountGuideChooseJson ?? 'Choose JSON file'),
+                ),
+                if (invalidFile) Text(
+                  AppLocalizations.of(context)?.llmAccountGuideInvalidJson ?? 'Invalid JSON',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ]),
               actions: [
