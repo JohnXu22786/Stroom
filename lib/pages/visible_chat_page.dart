@@ -1,4 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -12,13 +17,14 @@ import '../services/visible_chat.dart';
 
 VisibleChat browserChat(GlobalKey<NavigatorState> key) {
   bool active = false;
-  return (site, accountName, prompt, token) async {
+  return (site, accountId, accountName, prompt, token) async {
     final navigator = key.currentState;
     if (active || navigator == null || token.isCancelled) return null;
     active = true;
     try {
       final route = MaterialPageRoute<String>(
         builder: (_) => VisibleChatPage(
+          accountId: accountId,
           accountName: accountName,
           turn: VisibleTurn(prompt, const Uuid().v4(), site: site),
         ),
@@ -35,13 +41,17 @@ VisibleChat browserChat(GlobalKey<NavigatorState> key) {
 
 class VisibleChatPage extends StatefulWidget {
   final VisibleTurn turn;
+  final String accountId;
   final String accountName;
   @visibleForTesting
   final Future<Object?> Function(String)? evaluate;
-  const VisibleChatPage({super.key, required this.turn, required this.accountName, this.evaluate});
+  const VisibleChatPage({super.key, required this.turn, required this.accountId, required this.accountName, this.evaluate});
   @override
   State<VisibleChatPage> createState() => _VisibleChatPageState();
 }
+
+String foregroundProfileKey(String site, String accountId) =>
+    sha256.convert(utf8.encode(jsonEncode([site, accountId]))).toString();
 
 class _VisibleChatPageState extends State<VisibleChatPage> {
   InAppWebViewController? controller;
@@ -49,9 +59,54 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
   Timer? timer;
   bool external = false;
   String pasted = '';
+  WebViewEnvironment? environment;
+  bool initializing = false, profileFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows && widget.evaluate == null) {
+      initializing = true;
+      timer = Timer(const Duration(seconds: 15), () {
+        if (mounted && initializing && !external) setState(() {
+          initializing = false;
+          profileFailed = true;
+        });
+      });
+      unawaited(_prepareProfile());
+    }
+  }
+
+  Future<void> _prepareProfile() async {
+    try {
+      final root = await getApplicationSupportDirectory();
+      if (!mounted || external || profileFailed) return;
+      final folder = path.join(root.path, 'foreground-profiles',
+          foregroundProfileKey(widget.turn.site, widget.accountId));
+      final created = await WebViewEnvironment.create(
+        settings: WebViewEnvironmentSettings(userDataFolder: folder),
+      );
+      timer?.cancel();
+      if (!mounted || external || profileFailed) {
+        await created.dispose();
+        return;
+      }
+      setState(() {
+        environment = created;
+        initializing = false;
+      });
+    } catch (_) {
+      if (mounted && !external) setState(() {
+        initializing = false;
+        profileFailed = true;
+      });
+    }
+  }
+
   @override
   void dispose() {
     timer?.cancel();
+    unawaited(environment?.dispose());
     super.dispose();
   }
 
@@ -196,14 +251,19 @@ class _VisibleChatPageState extends State<VisibleChatPage> {
             Expanded(
               child: widget.evaluate != null
                   ? const SizedBox()
+                  : initializing
+                  ? const Center(child: CircularProgressIndicator())
+                  : profileFailed
+                  ? Center(child: Text(zh ? '无法打开独立浏览器，请返回后重试。' : 'Could not open the account browser. Go back and retry.'))
                   : InAppWebView(
+                      webViewEnvironment: environment,
                       initialUrlRequest: URLRequest(
                         url: WebUri(widget.turn.origin),
                       ),
                       onWebViewCreated: (c) => controller = c,
                     ),
             ),
-            Flexible(
+            if (!initializing && !profileFailed) Flexible(
               fit: FlexFit.loose,
               child: SingleChildScrollView(
                 child: Padding(

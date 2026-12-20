@@ -15,6 +15,7 @@ const visibleSites = {
 
 typedef VisibleChat = Future<String?> Function(
   String site,
+  String accountId,
   String accountName,
   String prompt,
   CancelToken token,

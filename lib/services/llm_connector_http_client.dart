@@ -288,7 +288,7 @@ class LlmConnectorHttpClient {
         await checkAccount();
         await onRequestSent?.call();
         await checkAccount();
-        final reply = await open(site, accountName, prompt, token);
+        final reply = await open(site, account.id, accountName, prompt, token);
         if (reply == null || token.isCancelled) throw const LlmConnectorRequestCancelled();
         await checkAccount();
         yield AIStreamEvent(reply);

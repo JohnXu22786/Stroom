@@ -4,6 +4,26 @@ import 'package:stroom/pages/visible_chat_page.dart';
 import 'package:stroom/services/visible_chat.dart';
 
 void main() {
+  test('Windows profile keys separate accounts and sites', () {
+    final key = foregroundProfileKey('maxai', '../account');
+    expect(key, matches(RegExp(r'^[0-9a-f]{64}$')));
+    expect(key, foregroundProfileKey('maxai', '../account'));
+    expect(key, isNot(foregroundProfileKey('maxai', 'account')));
+    expect(key, isNot(foregroundProfileKey('tinycms-web', '../account')));
+  });
+
+  testWidgets('Windows environment failure keeps shared browser closed', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: VisibleChatPage(
+      accountId: 'work', accountName: 'Work',
+      turn: VisibleTurn('question', 'id', site: 'maxai'),
+    )));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Could not open the account browser'), findsOneWidget);
+    expect(find.text('Fill draft'), findsNothing);
+    await tester.tap(find.byTooltip('Use external browser'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open website'), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
   for (final dark in [false, true]) {
     for (final fallback in [false, true])
       testWidgets(
@@ -28,7 +48,7 @@ void main() {
           );
           final reply = key.currentState!.push(
             MaterialPageRoute<String>(
-              builder: (_) => VisibleChatPage(accountName: 'Work',
+              builder: (_) => VisibleChatPage(accountId: 'local', accountName: 'Work',
                 turn: VisibleTurn('question', 'id', site: 'deepseek-browser'),
                 evaluate: fallback ? (_) async => false : null,
               ),
@@ -73,7 +93,7 @@ void main() {
       final turn = VisibleTurn('question', 'turn', site: 'deepseek-browser');
       final calls = <String>[];
       final result = key.currentState!.push<String>(MaterialPageRoute(
-        builder: (_) => VisibleChatPage(accountName: 'Work',turn: turn, evaluate: (script) async {
+        builder: (_) => VisibleChatPage(accountId: 'local', accountName: 'Work',turn: turn, evaluate: (script) async {
           calls.add(script);
           if (script == turn.fill) return true;
           if (script == turn.sendDraft) return accepted;
@@ -120,7 +140,7 @@ void main() {
         );
         Future<String?> open() => key.currentState!.push(
           MaterialPageRoute<String>(
-            builder: (_) => VisibleChatPage(accountName: 'Work',
+            builder: (_) => VisibleChatPage(accountId: 'local', accountName: 'Work',
               turn: VisibleTurn('question', 'id', site: site),
               evaluate: (source) async {
                 if (count++ == 0) {
