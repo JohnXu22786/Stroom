@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -76,23 +75,11 @@ Future<String> sendPoeWeb({
       throw StateError('Unexpected Poe response');
     }
     final bytes = BytesBuilder(copy: false);
-    final chunks = StreamIterator(stream);
-    final cancellation = token.whenCancel.asStream().listen((_) {
-      // A transport close failure must not mask the user's cancellation.
-      unawaited(chunks.cancel().catchError((Object _) {}));
-    });
-    try {
-      while (await chunks.moveNext()) {
-        check();
-        final chunk = chunks.current;
-        if (bytes.length + chunk.length > 8 * 1024 * 1024) {
-          throw StateError('Oversized Poe response');
-        }
-        bytes.add(chunk);
+    await for (final chunk in cancellableResponse(stream, token)) {
+      if (bytes.length + chunk.length > 8 * 1024 * 1024) {
+        throw StateError('Oversized Poe response');
       }
-    } finally {
-      await cancellation.cancel();
-      await chunks.cancel();
+      bytes.add(chunk);
     }
     check();
     return poeWebText(
