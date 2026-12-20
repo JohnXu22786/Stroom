@@ -92,7 +92,11 @@ class PersonalCodeAssist extends PersonalOAuthExchange
               ? fallback
               : null)
         : assigned;
-    final paid = profile['paidTier'];
+    // currentTier also covers non-personal accounts. Only use it when
+    // explicitly mapped by the configured personal tier list.
+    final paid =
+        profile['paidTier'] ??
+        (personalTierIds.isNotEmpty ? profile['currentTier'] : null);
     if (project is! String ||
         project.trim().isEmpty ||
         paid is! Map ||
