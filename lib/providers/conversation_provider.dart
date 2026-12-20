@@ -15,6 +15,7 @@ import '../models/chat_message.dart';
 import '../models/tool_call.dart';
 import '../services/app_log_service.dart';
 import '../services/attachment_storage.dart';
+import '../services/attachment_recovery.dart';
 import '../services/storage_service.dart';
 import '../utils/web_file_store.dart';
 import 'assistant_provider.dart';
@@ -621,7 +622,7 @@ typedef AttachmentRelink = ({
   String conversationId,
   String? messageId,
   Attachment before,
-  Attachment after
+  Attachment? after
 });
 final attachmentRelinkProvider =
     StateProvider<AttachmentRelink?>((ref) => null);
@@ -820,6 +821,147 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
       unawaited(_persistActiveId());
     }
     if (mounted) _syncTemporaryTimer();
+  }
+
+  Future<void> recoverAttachments() async {
+    final session = AttachmentRecovery();
+    try {
+      await ready;
+      if (!mounted || !_loadHasRun || _unparsedConversationRecords.isNotEmpty) {
+        return;
+      }
+      final entries = <RecoveryEntry>[];
+      final originals = <AttachmentJson,
+          ({Conversation chat, String? message, int index, Attachment file})>{};
+      void capture(
+          Conversation c, String? message, int index, Attachment file) {
+        final json = file.toMap(includeBase64Data: true);
+        entries.add((file: json, conversation: c.id));
+        originals[json] = (chat: c, message: message, index: index, file: file);
+      }
+
+      for (final c in [...state]) {
+        var count = 0;
+        for (final m in c.messages) {
+          for (final file in m.attachments) {
+            capture(c, m.id, count, file);
+          }
+          if (++count % 256 == 0) await Future<void>.delayed(Duration.zero);
+        }
+        for (final file in c.draftAttachments) {
+          capture(c, null, -1, file);
+        }
+      }
+      if (entries.isEmpty || !mounted || !session.current) return;
+      await AttachmentRecovery.run(
+          session: session,
+          live: entries,
+          apply: (changes) {
+            // Serialize only the selected fields into the latest on-disk
+            // snapshot. Do not invoke the normal stripped-history fallback.
+            final write = _persistQueue.then((_) async {
+              final prefs = await SharedPreferences.getInstance();
+              final source = prefs.getString('conversations');
+              if (!mounted || !session.current || source == null) return;
+              final generation = _persistRequestGeneration;
+              final edits = <RecoveryKey, RecoveryEdit>{};
+              var currentChats = state.toSet();
+              bool stillCurrent(AttachmentJson before) {
+                final original = originals[before]!;
+                final c = original.chat;
+                if (!mounted ||
+                    !currentChats.contains(c) ||
+                    original.file.base64Data != before['base64Data']) {
+                  return false;
+                }
+                return original.message == null
+                    ? c.draftAttachments.contains(original.file)
+                    : original.index < c.messages.length &&
+                        c.messages[original.index].id == original.message &&
+                        c.messages[original.index].attachments
+                            .contains(original.file);
+              }
+
+              changes.removeWhere((a, _) => !stillCurrent(a));
+              for (final change in changes.entries) {
+                final o = originals[change.key]!;
+                edits[(o.chat.id, o.message, o.file.id)] =
+                    (before: change.key, after: change.value);
+              }
+              if (edits.isEmpty || edits.length != changes.length) return;
+              final (next, matched) =
+                  await session.patchSnapshot(source, edits);
+              changes.removeWhere((a, _) {
+                final o = originals[a]!;
+                return !matched.contains((o.chat.id, o.message, o.file.id));
+              });
+              if (changes.isEmpty) return;
+              await session.revalidate(changes.values);
+              if (!mounted) return;
+              currentChats = state.toSet();
+              if (!mounted ||
+                  !session.current ||
+                  generation != _persistRequestGeneration ||
+                  prefs.getString('conversations') != source ||
+                  !changes.keys.every(stillCurrent)) return;
+              try {
+                if (!await prefs.setString('conversations', next)) {
+                  throw StateError('Recovery save failed');
+                }
+              } catch (_) {
+                // The legacy plugin updates its memory cache before writing.
+                if (prefs.getString('conversations') == next) {
+                  await prefs.reload();
+                }
+                rethrow;
+              }
+              if (!mounted || generation != _persistRequestGeneration) return;
+              currentChats = state.toSet();
+              final copied = <Conversation>{};
+              final events = <AttachmentRelink>[];
+              for (final change in changes.entries) {
+                if (!stillCurrent(change.key)) continue;
+                final o = originals[change.key]!;
+                final c = o.chat;
+                final i = o.index;
+                final updated = [
+                  ...(i < 0 ? c.draftAttachments : c.messages[i].attachments)
+                ];
+                final after = change.value == null
+                    ? null
+                    : (Attachment.fromMap(change.value!)
+                      ..compressedCachePersisted =
+                          o.file.compressedCachePersisted);
+                if (after == null) {
+                  updated.remove(o.file);
+                } else {
+                  updated[updated.indexOf(o.file)] = after;
+                }
+                if (i < 0) {
+                  c.draftAttachments = updated;
+                } else {
+                  if (copied.add(c)) c.messages = [...c.messages];
+                  c.messages[i] =
+                      c.messages[i].withRecoveredAttachments(updated);
+                }
+                events.add((
+                  conversationId: c.id,
+                  messageId: o.message,
+                  before: o.file,
+                  after: after
+                ));
+              }
+              for (final event in events) {
+                _ref.read(attachmentRelinkProvider.notifier).state = event;
+              }
+              if (mounted) state = [...state];
+            });
+            _persistQueue = write.catchError((Object _) {});
+            return write;
+          });
+    } catch (error) {
+      debugPrint('Attachment recovery deferred: ${error.runtimeType}');
+    }
   }
 
   /// Replace only the exact object inspected before the asynchronous picker.

@@ -140,15 +140,25 @@ class AttachmentStorage {
     }
   }
 
+  static Future<String> get _storagePath async =>
+      p.join((await getApplicationDocumentsDirectory()).path, _storageDirName);
+
+  // A new directory cannot establish what was missing before it existed.
+  static final _createdRoots = <String>{};
+  static bool createdThisSession(String root) => _createdRoots.contains(root);
+
+  static Future<void> ensureRoot(Directory directory) async {
+    if (!await directory.exists()) {
+      _createdRoots.add(directory.path);
+      await directory.create(recursive: true);
+    }
+  }
+
   static Future<String> get _storageDir async {
     if (kIsWeb) return '';
     try {
-      final appDir = await getApplicationDocumentsDirectory();
-      final dir = p.join(appDir.path, _storageDirName);
-      final d = Directory(dir);
-      if (!await d.exists()) {
-        await d.create(recursive: true);
-      }
+      final dir = await _storagePath;
+      await ensureRoot(Directory(dir));
       return dir;
     } catch (e) {
       await AppLogService.error('AttachmentStorage', '获取存储目录失败', e);
@@ -264,7 +274,7 @@ class AttachmentStorage {
         );
         return _checkMaxBytes(fallback, maxBytes);
       }
-      final dir = await _storageDir;
+      final dir = await _storagePath;
       final name = p.basename(storagePath);
       final filePath = p.join(dir, name);
       final file = File(filePath);
@@ -298,7 +308,7 @@ class AttachmentStorage {
   /// Returns the native attachment path without materializing its bytes.
   static Future<String?> nativeFilePath(String storagePath) async {
     if (kIsWeb) return null;
-    final dir = await _storageDir;
+    final dir = await _storagePath;
     final path = p.join(dir, p.basename(storagePath));
     return await File(path).exists() ? path : null;
   }
@@ -321,7 +331,7 @@ class AttachmentStorage {
         }
         return true;
       }
-      final dir = await _storageDir;
+      final dir = await _storagePath;
       final name = p.basename(storagePath);
       final filePath = p.join(dir, name);
       final file = File(filePath);
@@ -571,7 +581,7 @@ class AttachmentStorage {
         bytes = await WebFileStore.read(storagePath);
       } else {
         // 只读路径不创建目录：避免"删除后又被读操作重建空目录"
-        final base = await _storageDir;
+        final base = await _storagePath;
         final file = File(p.join(
             base, _compressedCacheDirName, safeConversationId, '$hash.$ext'));
         bytes = await file.exists() ? await file.readAsBytes() : null;
@@ -628,7 +638,7 @@ class AttachmentStorage {
             deleted = true;
           }
         } else {
-          final base = await _storageDir;
+          final base = await _storagePath;
           final file = File(p.join(
               base, _compressedCacheDirName, safeConversationId, '$hash.$ext'));
           if (await file.exists()) {
@@ -652,7 +662,7 @@ class AttachmentStorage {
           '$_compressedCacheDirName/$conversationId/');
       return;
     }
-    final base = await _storageDir;
+    final base = await _storagePath;
     final dir =
         Directory(p.join(base, _compressedCacheDirName, conversationId));
     if (await dir.exists()) {

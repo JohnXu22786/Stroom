@@ -12,6 +12,20 @@ import 'package:stroom/startup/startup_sequence_controller.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('stage four leaves attachment work until the app has opened', () async {
+    SharedPreferences.setMockInitialValues({
+      'data_format_versions': jsonEncode(DataParts.currentVersions),
+      'conversations': '[]',
+    });
+    final controller = StartupSequenceController();
+    addTearDown(controller.dispose);
+    final outcome = await controller.run();
+    expect(outcome.failure, isNull);
+    expect(outcome.block, isNull);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.containsKey('attachmentRecoveryVersion'), isFalse);
+  });
+
   test(
     'streams the version-safety block before later startup checks',
     () async {

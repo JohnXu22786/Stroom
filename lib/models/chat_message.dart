@@ -802,6 +802,18 @@ class ChatMessage {
     }
   }
 
+  ChatMessage withRecoveredAttachments(List<Attachment> updated) {
+    final remaining = updated.map((file) => file.id).toSet();
+    final removed =
+        attachments.map((file) => file.id).toSet().difference(remaining);
+    return copyWith(
+      attachments: updated,
+      orderedParts: orderedParts
+          ?.where((part) => !removed.contains(part.attachmentId))
+          .toList(),
+    );
+  }
+
   /// 创建消息副本，允许替换任意字段。
   /// 主要用于上下文管理（prune）时重建带压缩标记的消息。
   ChatMessage copyWith({
