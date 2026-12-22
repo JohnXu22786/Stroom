@@ -246,7 +246,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get systemAssistantSettingsIntro =>
-      'Configure un modèle et une invite distincts pour la génération automatique des titres et la synthèse du contexte. Par défaut, le modèle de la conversation en cours et les invites intégrées sont utilisés.';
+      'Par défaut, le modèle de la conversation en cours et les invites intégrées sont utilisés.';
 
   @override
   String get systemAssistantTitleName => 'Assistant de génération de titres';
@@ -900,44 +900,20 @@ class AppLocalizationsFr extends AppLocalizations {
   String get settingsBackupRestore => 'Sauvegarde et restauration';
 
   @override
-  String get settingsBackupRestoreDescription =>
-      'Exporter ou importer les données de l’application';
-
-  @override
   String get settingsCookies => 'Cookies et données de navigation';
-
-  @override
-  String get settingsCookiesDescription =>
-      'Gérer les cookies persistants et le stockage du navigateur';
 
   @override
   String get settingsAppLogs => 'Journaux de l’application';
 
   @override
-  String get settingsAppLogsDescription =>
-      'Consulter les journaux d’exécution de l’application';
-
-  @override
   String get settingsThemeDisplay => 'Thème et affichage';
-
-  @override
-  String get settingsThemeDisplayDescription =>
-      'Mode sombre et langue d’affichage';
 
   @override
   String get settingsTaskNotifications => 'Notifications de fin de tâche';
 
   @override
-  String get settingsTaskNotificationsDescription =>
-      'Vérifier l’autorisation de notification et les paramètres système, et consulter le guide des notifications';
-
-  @override
   String get settingsBackgroundOptimization =>
       'Optimisation de l’exécution en arrière-plan';
-
-  @override
-  String get settingsBackgroundOptimizationDescription =>
-      'Vérifier l’environnement système et l’état du service en arrière-plan, et consulter les conseils d’optimisation';
 
   @override
   String get aboutVersionInfo => 'Afficher les informations de version';
@@ -1014,10 +990,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get contextToolPruneTitle =>
       'Élaguer automatiquement les résultats des outils (Prune)';
-
-  @override
-  String get contextToolPruneDescription =>
-      'Remplacer automatiquement les anciens résultats des outils qui dépassent le seuil par des espaces réservés afin de libérer du stockage et du contexte.';
 
   @override
   String get contextCompactionTriggerSettings =>
@@ -12726,7 +12698,7 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
 
   @override
   String get systemAssistantSettingsIntro =>
-      'Configure un modèle et une invite distincts pour la génération automatique des titres et la synthèse du contexte. Par défaut, le modèle de la conversation en cours et les invites intégrées sont utilisés.';
+      'Par défaut, le modèle de la conversation en cours et les invites intégrées sont utilisés.';
 
   @override
   String get systemAssistantTitleName => 'Assistant de génération de titres';
@@ -13380,44 +13352,20 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   String get settingsBackupRestore => 'Sauvegarde et restauration';
 
   @override
-  String get settingsBackupRestoreDescription =>
-      'Exporter ou importer les données de l’application';
-
-  @override
   String get settingsCookies => 'Cookies et données de navigation';
-
-  @override
-  String get settingsCookiesDescription =>
-      'Gérer les cookies persistants et le stockage du navigateur';
 
   @override
   String get settingsAppLogs => 'Journaux de l’application';
 
   @override
-  String get settingsAppLogsDescription =>
-      'Consulter les journaux d’exécution de l’application';
-
-  @override
   String get settingsThemeDisplay => 'Thème et affichage';
-
-  @override
-  String get settingsThemeDisplayDescription =>
-      'Mode sombre et langue d’affichage';
 
   @override
   String get settingsTaskNotifications => 'Notifications de fin de tâche';
 
   @override
-  String get settingsTaskNotificationsDescription =>
-      'Vérifier l’autorisation de notification et les paramètres système, et consulter le guide des notifications';
-
-  @override
   String get settingsBackgroundOptimization =>
       'Optimisation de l’exécution en arrière-plan';
-
-  @override
-  String get settingsBackgroundOptimizationDescription =>
-      'Vérifier l’environnement système et l’état du service en arrière-plan, et consulter les conseils d’optimisation';
 
   @override
   String get aboutVersionInfo => 'Afficher les informations de version';
@@ -13494,10 +13442,6 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   @override
   String get contextToolPruneTitle =>
       'Élaguer automatiquement les résultats des outils (Prune)';
-
-  @override
-  String get contextToolPruneDescription =>
-      'Remplacer automatiquement les anciens résultats des outils qui dépassent le seuil par des espaces réservés afin de libérer du stockage et du contexte.';
 
   @override
   String get contextCompactionTriggerSettings =>

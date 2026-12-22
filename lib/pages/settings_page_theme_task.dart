@@ -10,7 +10,6 @@ extension _SettingsPageThemeTaskExt on _SettingsPageState {
       _buildListTile(
         leading: const Icon(Icons.palette_outlined, color: Colors.deepPurple),
         title: AppLocalizations.of(context)!.settingsThemeDisplay,
-        subtitle: AppLocalizations.of(context)!.settingsThemeDisplayDescription,
         trailing: const Icon(Icons.chevron_right),
         onTap: () {
           Navigator.push(
@@ -32,8 +31,6 @@ extension _SettingsPageThemeTaskExt on _SettingsPageState {
     return _buildListTile(
       leading: Icon(Icons.notifications_active, color: Colors.blue),
       title: AppLocalizations.of(context)!.settingsTaskNotifications,
-      subtitle:
-          AppLocalizations.of(context)!.settingsTaskNotificationsDescription,
       trailing: const Icon(Icons.chevron_right),
       onTap: () {
         Navigator.push(
@@ -48,8 +45,6 @@ extension _SettingsPageThemeTaskExt on _SettingsPageState {
     return _buildListTile(
       leading: const Icon(Icons.speed, color: Colors.teal),
       title: AppLocalizations.of(context)!.settingsBackgroundOptimization,
-      subtitle: AppLocalizations.of(context)!
-          .settingsBackgroundOptimizationDescription,
       trailing: const Icon(Icons.chevron_right),
       onTap: () {
         Navigator.push(

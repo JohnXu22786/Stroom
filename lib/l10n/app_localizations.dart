@@ -1555,23 +1555,11 @@ abstract class AppLocalizations {
   /// **'Backup and Restore'**
   String get settingsBackupRestore;
 
-  /// No description provided for @settingsBackupRestoreDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Export or import app data'**
-  String get settingsBackupRestoreDescription;
-
   /// No description provided for @settingsCookies.
   ///
   /// In en, this message translates to:
   /// **'Cookies and Browser Data'**
   String get settingsCookies;
-
-  /// No description provided for @settingsCookiesDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Manage persistent cookies and browser storage'**
-  String get settingsCookiesDescription;
 
   /// No description provided for @settingsAppLogs.
   ///
@@ -1579,23 +1567,11 @@ abstract class AppLocalizations {
   /// **'App Logs'**
   String get settingsAppLogs;
 
-  /// No description provided for @settingsAppLogsDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'View app runtime logs'**
-  String get settingsAppLogsDescription;
-
   /// No description provided for @settingsThemeDisplay.
   ///
   /// In en, this message translates to:
   /// **'Theme and Display'**
   String get settingsThemeDisplay;
-
-  /// No description provided for @settingsThemeDisplayDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Dark mode and display language'**
-  String get settingsThemeDisplayDescription;
 
   /// No description provided for @settingsTaskNotifications.
   ///
@@ -1603,23 +1579,11 @@ abstract class AppLocalizations {
   /// **'Task Completion Notifications'**
   String get settingsTaskNotifications;
 
-  /// No description provided for @settingsTaskNotificationsDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Check notification permission and system settings, and view the notification guide'**
-  String get settingsTaskNotificationsDescription;
-
   /// No description provided for @settingsBackgroundOptimization.
   ///
   /// In en, this message translates to:
   /// **'Background Operation Optimization'**
   String get settingsBackgroundOptimization;
-
-  /// No description provided for @settingsBackgroundOptimizationDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Check system environment and background service status, and view optimization guidance'**
-  String get settingsBackgroundOptimizationDescription;
 
   /// No description provided for @aboutVersionInfo.
   ///
@@ -1746,12 +1710,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Automatically prune tool results (Prune)'**
   String get contextToolPruneTitle;
-
-  /// No description provided for @contextToolPruneDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Automatically replace old tool results above the threshold with placeholders to free storage and context.'**
-  String get contextToolPruneDescription;
 
   /// No description provided for @contextCompactionTriggerSettings.
   ///

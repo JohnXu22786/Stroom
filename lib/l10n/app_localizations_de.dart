@@ -247,7 +247,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get systemAssistantSettingsIntro =>
-      'Konfiguriere ein separates Modell und einen Prompt für die automatische Titelerstellung und Kontextverdichtung. Standardmäßig werden das aktuelle Chatmodell und die integrierten Prompts verwendet.';
+      'Standardmäßig werden das aktuelle Chatmodell und die integrierten Prompts verwendet.';
 
   @override
   String get systemAssistantTitleName => 'Assistent für Titelerstellung';
@@ -898,45 +898,21 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsBackupRestore => 'Sichern und wiederherstellen';
 
   @override
-  String get settingsBackupRestoreDescription =>
-      'App-Daten exportieren oder importieren';
-
-  @override
   String get settingsCookies => 'Cookies und Browserdaten';
-
-  @override
-  String get settingsCookiesDescription =>
-      'Dauerhafte Cookies und Browserspeicher verwalten';
 
   @override
   String get settingsAppLogs => 'App-Protokolle';
 
   @override
-  String get settingsAppLogsDescription =>
-      'Laufzeitprotokolle der App anzeigen';
-
-  @override
   String get settingsThemeDisplay => 'Design und Anzeige';
-
-  @override
-  String get settingsThemeDisplayDescription =>
-      'Dunkelmodus und Anzeigesprache';
 
   @override
   String get settingsTaskNotifications =>
       'Benachrichtigungen zum Aufgabenabschluss';
 
   @override
-  String get settingsTaskNotificationsDescription =>
-      'Benachrichtigungsberechtigung und Systemeinstellungen prüfen und die Anleitung zu Benachrichtigungen anzeigen';
-
-  @override
   String get settingsBackgroundOptimization =>
       'Optimierung der Hintergrundaktivität';
-
-  @override
-  String get settingsBackgroundOptimizationDescription =>
-      'Prüfe die Systemumgebung und den Status des Hintergrunddienstes und zeige Hinweise zur Optimierung an';
 
   @override
   String get aboutVersionInfo => 'Versionsinformationen anzeigen';
@@ -1013,10 +989,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get contextToolPruneTitle =>
       'Werkzeugergebnisse automatisch kürzen (Prune)';
-
-  @override
-  String get contextToolPruneDescription =>
-      'Ersetze ältere Werkzeugergebnisse oberhalb des Grenzwerts automatisch durch Platzhalter, um Speicherplatz und Kontext freizugeben.';
 
   @override
   String get contextCompactionTriggerSettings =>
@@ -12666,7 +12638,7 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
 
   @override
   String get systemAssistantSettingsIntro =>
-      'Konfiguriere ein separates Modell und einen Prompt für die automatische Titelerstellung und Kontextverdichtung. Standardmäßig werden das aktuelle Chatmodell und die integrierten Prompts verwendet.';
+      'Standardmäßig werden das aktuelle Chatmodell und die integrierten Prompts verwendet.';
 
   @override
   String get systemAssistantTitleName => 'Assistent für Titelerstellung';
@@ -13317,45 +13289,21 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String get settingsBackupRestore => 'Sichern und wiederherstellen';
 
   @override
-  String get settingsBackupRestoreDescription =>
-      'App-Daten exportieren oder importieren';
-
-  @override
   String get settingsCookies => 'Cookies und Browserdaten';
-
-  @override
-  String get settingsCookiesDescription =>
-      'Dauerhafte Cookies und Browserspeicher verwalten';
 
   @override
   String get settingsAppLogs => 'App-Protokolle';
 
   @override
-  String get settingsAppLogsDescription =>
-      'Laufzeitprotokolle der App anzeigen';
-
-  @override
   String get settingsThemeDisplay => 'Design und Anzeige';
-
-  @override
-  String get settingsThemeDisplayDescription =>
-      'Dunkelmodus und Anzeigesprache';
 
   @override
   String get settingsTaskNotifications =>
       'Benachrichtigungen zum Aufgabenabschluss';
 
   @override
-  String get settingsTaskNotificationsDescription =>
-      'Benachrichtigungsberechtigung und Systemeinstellungen prüfen und die Anleitung zu Benachrichtigungen anzeigen';
-
-  @override
   String get settingsBackgroundOptimization =>
       'Optimierung der Hintergrundaktivität';
-
-  @override
-  String get settingsBackgroundOptimizationDescription =>
-      'Prüfe die Systemumgebung und den Status des Hintergrunddienstes und zeige Hinweise zur Optimierung an';
 
   @override
   String get aboutVersionInfo => 'Versionsinformationen anzeigen';
@@ -13432,10 +13380,6 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   @override
   String get contextToolPruneTitle =>
       'Werkzeugergebnisse automatisch kürzen (Prune)';
-
-  @override
-  String get contextToolPruneDescription =>
-      'Ersetze ältere Werkzeugergebnisse oberhalb des Grenzwerts automatisch durch Platzhalter, um Speicherplatz und Kontext freizugeben.';
 
   @override
   String get contextCompactionTriggerSettings =>

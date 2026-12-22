@@ -246,7 +246,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get systemAssistantSettingsIntro =>
-      'Configure um modelo e um prompt separados para gerar títulos automaticamente e resumir o contexto. Por padrão, são usados o modelo da conversa atual e os prompts integrados.';
+      'Por padrão, são usados o modelo da conversa atual e os prompts integrados.';
 
   @override
   String get systemAssistantTitleName => 'Assistente de geração de títulos';
@@ -894,44 +894,21 @@ class AppLocalizationsPt extends AppLocalizations {
   String get settingsBackupRestore => 'Backup e restauração';
 
   @override
-  String get settingsBackupRestoreDescription =>
-      'Exportar ou importar dados do app';
-
-  @override
   String get settingsCookies => 'Cookies e dados do navegador';
-
-  @override
-  String get settingsCookiesDescription =>
-      'Gerenciar cookies persistentes e armazenamento do navegador';
 
   @override
   String get settingsAppLogs => 'Registros do app';
 
   @override
-  String get settingsAppLogsDescription => 'Ver registros de execução do app';
-
-  @override
   String get settingsThemeDisplay => 'Tema e exibição';
-
-  @override
-  String get settingsThemeDisplayDescription =>
-      'Modo escuro e idioma de exibição';
 
   @override
   String get settingsTaskNotifications =>
       'Notificações de conclusão de tarefas';
 
   @override
-  String get settingsTaskNotificationsDescription =>
-      'Verifique a permissão de notificações e as configurações do sistema, e consulte o guia de notificações';
-
-  @override
   String get settingsBackgroundOptimization =>
       'Otimização da execução em segundo plano';
-
-  @override
-  String get settingsBackgroundOptimizationDescription =>
-      'Verifique o ambiente do sistema e o estado do serviço em segundo plano, e consulte as orientações de otimização';
 
   @override
   String get aboutVersionInfo => 'Ver informações da versão';
@@ -1008,10 +985,6 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get contextToolPruneTitle =>
       'Remover automaticamente resultados de ferramentas (Prune)';
-
-  @override
-  String get contextToolPruneDescription =>
-      'Substitui automaticamente resultados antigos de ferramentas que ultrapassam o limite por marcadores, liberando armazenamento e espaço de contexto.';
 
   @override
   String get contextCompactionTriggerSettings =>
@@ -12660,7 +12633,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get systemAssistantSettingsIntro =>
-      'Configure um modelo e um prompt separados para gerar títulos automaticamente e resumir o contexto. Por padrão, são usados o modelo da conversa atual e os prompts integrados.';
+      'Por padrão, são usados o modelo da conversa atual e os prompts integrados.';
 
   @override
   String get systemAssistantTitleName => 'Assistente de geração de títulos';
@@ -13308,44 +13281,21 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get settingsBackupRestore => 'Backup e restauração';
 
   @override
-  String get settingsBackupRestoreDescription =>
-      'Exportar ou importar dados do app';
-
-  @override
   String get settingsCookies => 'Cookies e dados do navegador';
-
-  @override
-  String get settingsCookiesDescription =>
-      'Gerenciar cookies persistentes e armazenamento do navegador';
 
   @override
   String get settingsAppLogs => 'Registros do app';
 
   @override
-  String get settingsAppLogsDescription => 'Ver registros de execução do app';
-
-  @override
   String get settingsThemeDisplay => 'Tema e exibição';
-
-  @override
-  String get settingsThemeDisplayDescription =>
-      'Modo escuro e idioma de exibição';
 
   @override
   String get settingsTaskNotifications =>
       'Notificações de conclusão de tarefas';
 
   @override
-  String get settingsTaskNotificationsDescription =>
-      'Verifique a permissão de notificações e as configurações do sistema, e consulte o guia de notificações';
-
-  @override
   String get settingsBackgroundOptimization =>
       'Otimização da execução em segundo plano';
-
-  @override
-  String get settingsBackgroundOptimizationDescription =>
-      'Verifique o ambiente do sistema e o estado do serviço em segundo plano, e consulte as orientações de otimização';
 
   @override
   String get aboutVersionInfo => 'Ver informações da versão';
@@ -13422,10 +13372,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get contextToolPruneTitle =>
       'Remover automaticamente resultados de ferramentas (Prune)';
-
-  @override
-  String get contextToolPruneDescription =>
-      'Substitui automaticamente resultados antigos de ferramentas que ultrapassam o limite por marcadores, liberando armazenamento e espaço de contexto.';
 
   @override
   String get contextCompactionTriggerSettings =>

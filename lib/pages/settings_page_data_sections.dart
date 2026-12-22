@@ -17,7 +17,6 @@ extension _SettingsPageDataSectionsExt on _SettingsPageState {
     return _buildListTile(
       leading: const Icon(Icons.backup, color: Colors.teal),
       title: AppLocalizations.of(context)!.settingsBackupRestore,
-      subtitle: AppLocalizations.of(context)!.settingsBackupRestoreDescription,
       trailing: const Icon(Icons.chevron_right),
       onTap: () {
         Navigator.push(
@@ -32,7 +31,6 @@ extension _SettingsPageDataSectionsExt on _SettingsPageState {
     return _buildListTile(
       leading: const Icon(Icons.cookie, color: Colors.orange),
       title: AppLocalizations.of(context)!.settingsCookies,
-      subtitle: AppLocalizations.of(context)!.settingsCookiesDescription,
       trailing: const Icon(Icons.chevron_right),
       onTap: () {
         Navigator.push(
@@ -47,7 +45,6 @@ extension _SettingsPageDataSectionsExt on _SettingsPageState {
     return _buildListTile(
       leading: const Icon(Icons.article, color: Colors.blueGrey),
       title: AppLocalizations.of(context)!.settingsAppLogs,
-      subtitle: AppLocalizations.of(context)!.settingsAppLogsDescription,
       trailing: const Icon(Icons.chevron_right),
       onTap: () {
         Navigator.push(
