@@ -17,6 +17,8 @@ Stroom currently acts as an **MCP client**. `McpClient` discovers and calls tool
 
 Stroom does not currently host an MCP server. The in-app chat also has a separate local tool registry: `ChatService.registerTool` is used for built-in tools such as web search and first-party tools, and for direct HTTP search tools. See `lib/services/chat_service_tools.dart` and `lib/services/chat_adapter_http_tools.dart`.
 
+The separate [student MCP tools roadmap](roadmap/v0.7-mcp.md) tracks reviewed npm tools, the mobile runtime baseline, permission checks, and staged host evaluation. Its survey and mobile measurement PRs are open proposals, not merged evidence.
+
 ### Delivery status
 
 - PR #1436 is merged to `v0.7` as `1ab1fc82a992b2ab79d15641dbe9f71dfb6fb65a`. It adds persisted, conversation-scoped `todowrite`; `stroom_media_list`, `stroom_ocr`, and `stroom_asr`; `stroom_tts`; and `stroom_taskflow_list`, `stroom_taskflow_run`, `stroom_taskflow_status`, and `stroom_taskflow_control`.
