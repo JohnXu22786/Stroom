@@ -13,6 +13,8 @@ extension _ChatPageStreamingExt on _ChatPageState {
     _attachedStreamManager = manager;
     _attachedStreamConvId = convId;
     _attachedStreamMsgId = msgId;
+    // Keep the identity through cleanup, including streams resumed on re-entry.
+    _pendingReplyRead = (conversationId: convId, messageId: msgId);
   }
 
   void _registerContinuationHandler(
@@ -276,7 +278,6 @@ extension _ChatPageStreamingExt on _ChatPageState {
     if (!_isStreamingActive) return;
     final msgId = _streamingMsgId;
     final convId = ref.read(activeConversationIdProvider);
-    _markReplyReadIfVisible(conversationId: convId, messageId: msgId);
     AppLogService.info('ChatPage',
         '[STREAM-COMPLETION] _handleStreamCompletion: detected background stream completion for msgId=$msgId');
 
@@ -492,16 +493,6 @@ extension _ChatPageStreamingExt on _ChatPageState {
       rethrow;
     }
     final finalMsg = result.assistantMessage;
-    if (!result.cancelled &&
-        !result.failed &&
-        finalMsg != null &&
-        !finalMsg.isError &&
-        !finalMsg.isStreaming) {
-      _markReplyReadIfVisible(
-        conversationId: effectiveConvId,
-        messageId: finalMsg.id,
-      );
-    }
     _detachStreamPageFor(effectiveConvId, aiMsgId);
 
     if (!mounted) return result;

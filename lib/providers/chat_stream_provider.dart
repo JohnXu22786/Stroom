@@ -110,3 +110,14 @@ final streamingToolCallRoundStartsProvider =
 /// changed.
 final streamingConversationsProvider =
     StateProvider<Set<String>>((ref) => <String>{});
+
+/// Final live content that can be seen before the history write starts.
+/// The manager applies the acknowledgement only after a successful reply.
+typedef FinishingReply = ({
+  String messageId,
+  bool hasText,
+  void Function() acknowledge,
+});
+
+final finishingReplyProvider =
+    StateProvider.family<FinishingReply?, String>((ref, convId) => null);
