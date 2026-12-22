@@ -337,7 +337,11 @@ void main() {
         {'role': 'user', 'content': 'ask'},
       ]).toList();
       expect(events.map((event) => event.text).join(), 'streamed');
-      expect(sent, [model.upstreamModelId, model.upstreamModelId]);
+      final taskEvents = await provider.chatStream(const [
+        {'role': 'user', 'content': 'ask'},
+      ]).toList();
+      expect(taskEvents.map((event) => event.text).join(), 'streamed');
+      expect(sent, List.filled(3, model.upstreamModelId));
       sent.clear();
     }
     if (preset != 'omniroute') {
@@ -751,75 +755,33 @@ void main() {
     expect(await events.map((event) => event.text).join(), 'reply');
   });
 
-  for (final site in visibleSites.keys)
-  test('$site visible turn routes only the matching answer', () async {
-    platform.debugDefaultTargetPlatformOverride = platform.TargetPlatform.android;
-    addTearDown(() {platform.debugDefaultTargetPlatformOverride=null; visibleChat=null;});
-    var turns = 0;
-    visibleChat=(provider,accountId,accountName,prompt,token) async {
-      expect(accountId, 'browser');
-      expect(accountName, 'Web');
-      turns++;
-      expect(provider,site);
-      expect(prompt,contains('hello'));
-      final turn=VisibleTurn(prompt,'new',site:site);
-      expect(turn.reply(['old',prompt,'reply']),isNull);
-      expect(turn.reply(['new','another','reply']),isNull);
-      if(turn.manual){expect(turn.reply(prompt),isNull);return turn.reply('reply');}
-      return turn.reply(['new',prompt,'reply']);
-    };
-    final dio=Dio();
-    final accounts = LlmAccountConnectorService(preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: dio);
-    final saved=await accounts.saveAccount(LlmAccount(id:'browser',displayName:'Web',connectorType:site,authType:'none',status:LlmAccountStatus.ready,models:[LlmUpstreamModel(id:'model-$site', upstreamModelId:site,displayName:site,
-        capabilities:const {'chat':true, 'streaming':true})]));
-    final client = LlmConnectorHttpClient(accountService: accounts, dio: dio);
-    final group = LlmModelGroup(id: 'custom', displayName: 'Custom', members: [
-      LlmModelGroupMember(accountId: saved.id, localModelId: saved.models.single.id, upstreamModelId: site),
-    ]);
-    await accounts.saveModelGroup(group);
-    final runtime = LlmChatRoutingRuntime(accountService: accounts, connectorClient: client,
-      routingService: LlmRoutingService(accountService: accounts,
-        stateStore: LlmRoutingStateStore(preferences: accounts.preferences), concurrency: LlmConcurrencyReservations()));
-    final route = LlmRoutedChatProvider(runtime: Future.value(runtime), groupId: group.id,
-      localModelId: saved.models.single.id, endpointType: 'openai.chat_completions');
-    final events = route.chatStream(const [{'role':'user','content':'hello'}]);
-    expect(await events.map((event) => event.text).join(), 'reply');
-    final config = buildLlmModelGroupProviderConfigs(accounts: [saved], groups: [group]).single;
-    final entries = ProviderEntriesState(entries: [
-      ProviderEntry(id: 'custom', type: 'llm', name: 'Custom', configs: [config]),
-    ]);
-    final adapter = ChatAdapter(routingRuntime: Future.value(runtime))..configure(entries);
-    addTearDown(adapter.dispose);
-    final service = adapter.getOrCreateService('$site-task', entriesState: entries,
-        modelReference: {'configId': config.id, 'modelId': config.models.single.id});
-    // ignore: invalid_use_of_visible_for_testing_member
-    final task = service!.provider!.chatStream(const [{'role':'user','content':'hello'}]);
-    expect(await task.map((event) => event.text).join(), 'reply');
-    expect(turns, 2);
-    expect(adapter.availableModels(entries), hasLength(1));
-    Future<Stream> pending() async {
-      final response = await client.request(account: saved, modelId: site, stream: true,
-          body: {'model': site, 'messages': [{'role':'user','content':'hello'}]});
-      return response.body as Stream;
-    }
-    final paused = await pending();
-    await accounts.saveAccount(LlmAccount(id: saved.id, displayName: saved.displayName,
-        connectorType: site, authType: 'none', status: LlmAccountStatus.paused, models: saved.models));
-    await expectLater(paused.toList(), throwsA(isA<LlmConnectorRequestCancelled>()));
-    expect(turns, 2);
-    await accounts.saveAccount(saved);
-    visibleChat = (_, _, _, _, _) async {
-      turns++;
-      await accounts.deleteAccount(saved.id);
-      return 'stale';
-    };
-    final queued = await pending();
-    final active = await pending();
-    for (final stream in [active, queued]) {
-      await expectLater(stream.toList(), throwsA(isA<LlmConnectorRequestCancelled>()));
-    }
-    expect(turns, 3);
-  });
+  for (final site in visibleSites.keys) {
+    test('$site legacy records remain removable and unavailable', () async {
+      final preferences = _MemoryPreferences();
+      final legacy = LlmAccount(
+        id: 'old', displayName: 'Legacy', connectorType: site, authType: 'none',
+        status: LlmAccountStatus.ready,
+      );
+      preferences.values[LlmAccountMigrationService.accountsPreferenceKey] =
+          jsonEncode({'version': 1, 'items': [legacy.toMap()]});
+      final accounts = LlmAccountConnectorService(
+        preferences: preferences, credentialStore: _MemoryCredentials(), dio: Dio());
+      expect((await accounts.listAccounts()).single.status, LlmAccountStatus.needsAttention);
+      await accounts.deleteAccount(legacy.id);
+      expect(await accounts.listAccounts(), isEmpty);
+    });
+    test('$site cannot be added as a foreground account', () async {
+      expect(LlmConnectorRegistry.all.any((entry) => entry.id == site), isFalse);
+      final accounts = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(), credentialStore: _MemoryCredentials(), dio: Dio());
+      await expectLater(accounts.saveAccount(LlmAccount(
+        id: 'browser', displayName: 'Web', connectorType: site, authType: 'none',
+        status: LlmAccountStatus.ready, models: [LlmUpstreamModel(
+          id: 'model-$site', upstreamModelId: site, displayName: site,
+          capabilities: const {'chat': true, 'streaming': true})])),
+        throwsA(isA<LlmAccountConnectorException>()));
+    });
+  }
 
   for (final (expired, createStatus, completionDenied) in [
     (false, 200, false), (true, 200, false), (true, 403, false), (true, 200, true),

@@ -702,19 +702,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       final choice=find.byKey(ValueKey('llm_connector_choice_$id'));
-      final manual=const {'maxai','tinycms-web','tencent-aistudio-web','deepseek-browser'}.contains(id);
-      expect(find.descendant(of:choice,matching:find.text(manual?'Confirm or send manually':'Confirm each turn')),findsOneWidget);
-      await tester.tap(choice);
-      await tester.pumpAndSettle();
-      await tester.tap(saveAction());
-      await tester.pumpAndSettle();
-      final saved = (await service.listAccounts()).single;
-      expect(saved.models.single.upstreamModelId, id);
-      expect(saved.models.single.capabilities['streaming'], isTrue);
-      expect(saved.models.single.capabilities['chat'], isTrue);
-      expect(saved.credentialRef,isNull);
-      await expectInitialCatalog(service);
-      expect(store.values,isEmpty);
+      expect(choice, findsNothing);
+      expect(await service.listAccounts(), isEmpty);
     });
     for (final site in ['Microsoft 365 Copilot Web', 'Syntx', 'TwinMind', 'Microsoft Copilot Web', 'ChatPlayground', 'PromptQL', 'Adapta', 'UC', 'Venice Web', 'Kimi Web', 'DeepSeek Web']) {
     for (final offline in [false, if (site == 'Syntx') true])
