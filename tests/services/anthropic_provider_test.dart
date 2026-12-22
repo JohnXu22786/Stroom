@@ -241,6 +241,35 @@ void main() {
       expect(body['temperature'], 0.7);
     });
 
+    test('temperature 与 top_p 同时配置时省略 top_p', () {
+      final body = provider.buildBody(
+        [
+          {'role': 'user', 'content': 'hi'},
+        ],
+        model: 'claude-3-5-sonnet',
+        temperature: 0.7,
+        extraParams: {'top_p': 0.8},
+      );
+
+      expect(body['temperature'], 0.7);
+      expect(body, isNot(contains('top_p')));
+
+      final topPOnlyBody = provider.buildBody(
+        const [],
+        model: 'claude-3-5-sonnet',
+        extraParams: {'top_p': 0.8},
+      );
+      expect(topPOnlyBody['top_p'], 0.8);
+
+      final extraParamsTemperatureBody = provider.buildBody(
+        const [],
+        model: 'claude-3-5-sonnet',
+        extraParams: {'temperature': 0.6, 'top_p': 0.8},
+      );
+      expect(extraParamsTemperatureBody['temperature'], 0.6);
+      expect(extraParamsTemperatureBody, isNot(contains('top_p')));
+    });
+
     test('tools 使用 Anthropic 形状（name/input_schema）', () {
       final body = provider.buildBody(
         [

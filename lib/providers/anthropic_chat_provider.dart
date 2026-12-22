@@ -188,6 +188,8 @@ class AnthropicChatProvider extends BaseChatProvider {
     Map<String, dynamic>? extraParams,
   }) {
     final thinking = _hasExtendedThinking(extraParams);
+    final sendsTemperature = !thinking &&
+        (temperature != null || extraParams?['temperature'] != null);
     return {
       'model': model ?? defaultParams['model'],
       // Anthropic 官方要求 max_tokens 必填
@@ -200,7 +202,9 @@ class AnthropicChatProvider extends BaseChatProvider {
       if (tools != null && tools.isNotEmpty) 'tools': tools,
       if (extraParams != null) ...{
         for (final entry in extraParams.entries)
-          if (!thinking || entry.key != 'temperature') entry.key: entry.value,
+          if ((!thinking || entry.key != 'temperature') &&
+              !(sendsTemperature && entry.key == 'top_p'))
+            entry.key: entry.value,
       },
     };
   }
