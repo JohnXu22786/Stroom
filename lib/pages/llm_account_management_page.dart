@@ -1,4 +1,3 @@
-import 'package:stroom/services/visible_chat.dart' show visibleSites, VisibleTurn;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -416,8 +415,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
     Set<String> previousIds = const {},
   }) async {
     if (account.models.isEmpty ||
-        !(const {'personal', 'session_token', 'cookie'}.contains(account.authType) ||
-            visibleSites.containsKey(account.connectorType))) return;
+        !const {'personal', 'session_token', 'cookie'}.contains(account.authType)) return;
     final management = (await _gatewayFuture).accountManagement;
     final groups = await management.listModelGroups();
     final ids = groups.map((group) => group.id).toSet();
@@ -7084,10 +7082,6 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                             _authType == 'none'
                       ? l10n?.llmAccountGuideCustomNoAuth ??
                             'Enter the service base URL below. Use this option only if the service accepts requests without an API key.'
-                      : visibleSites.containsKey(_connectorType) && !hasAccountWebView(defaultTargetPlatform) ? (Localizations.localeOf(context).languageCode=='zh'?'手动复制提问到浏览器发送，再粘贴回答。':'Copy the prompt into your browser and paste the answer manually.') : VisibleTurn.manualSites.containsKey(_connectorType) ? (Localizations.localeOf(context).languageCode=='zh'?'填入草稿后确认发送。如网页不支持，请手动发送并选中回答取回。':'Fill the draft and confirm. If unavailable, send on the site and select the answer to import.') : visibleSites.containsKey(_connectorType)
-                      ? Localizations.localeOf(context).languageCode == 'zh'
-                          ? '每轮使用内置浏览器的当前账号，确认发送后自动取回回答。'
-                          : 'Each turn uses the current browser account. Confirm sending to import the completed answer automatically.'
                       : _connectorType == 'kilocode' && _authType == 'none'
                       ? l10n?.llmAccountGuideAnonymous ??
                             'This mode needs no credential; only confirmed free models are available.'
@@ -8901,9 +8895,6 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     if (_connectorType == 'copilot-m365-web' && modelLines.isEmpty) {
       modelLines.add(['m365-web-chat']);
     }
-    if (visibleSites.containsKey(_connectorType)) {
-      modelLines..clear()..add([_connectorType]);
-    }
     if (_connectorType == 'deepseek-web' && modelLines.isEmpty) {
       modelLines.addAll([['standard'], ['expert']]);
     }
@@ -9257,7 +9248,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
       }.contains(widget.account?.connectorType)) {
         modelConfig.remove('apiProtocolOverride');
       }
-      if (visibleSites.containsKey(_connectorType) || const {'uc', 'venice-web', 'kimi-web', 'deepseek-web', 'copilot-m365-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, museBase, geminiWebBase, claudeWebBase, arenaBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
+      if (const {'uc', 'venice-web', 'kimi-web', 'deepseek-web', 'copilot-m365-web'}.contains(_connectorType) || _authType == 'cookie' && const {zenMuxStudioBase, yuanbaoBase, museBase, geminiWebBase, claudeWebBase, arenaBase, notrackBase, blackboxBase, hyperAgentBase, poeWebBase, dolaBase, grokBase, perplexityBase, vercelBase, t3Base}.contains(endpoint)) {
         capabilities['chat'] ??= true;
         capabilities['streaming'] ??= true;
       }
@@ -11478,14 +11469,7 @@ class _ConnectorChoiceCard extends StatelessWidget {
         (visibleAuthTypes.length == 1 || provider.id == 'codex') &&
         provider.id != 'codex-app-server' &&
         (provider.id != 'codex' || allowUnavailableAuth);
-    final zhBrowser = Localizations.localeOf(context).languageCode == 'zh';
-    final modeLabel = !visibleSites.containsKey(provider.id)
-        ? authLabel
-        : !hasAccountWebView(defaultTargetPlatform)
-        ? (zhBrowser ? '浏览器手动转交' : 'Manual browser handoff')
-        : VisibleTurn.manualSites.containsKey(provider.id)
-        ? (zhBrowser ? '确认或手动发送' : 'Confirm or send manually')
-        : (zhBrowser ? '前台确认发送' : 'Confirm each turn');
+    final modeLabel = authLabel;
     final multiple = visibleAuthTypes.length > 1 && onAuthSelected != null;
     final tile = ListTile(
       key: ValueKey('llm_connector_choice_${provider.id}'),

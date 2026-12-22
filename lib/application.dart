@@ -1,5 +1,3 @@
-import 'pages/visible_chat_page.dart';
-import 'services/visible_chat.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'
@@ -85,7 +83,6 @@ class _ApplicationState extends ConsumerState<Application>
   @override
   void initState() {
     super.initState();
-    visibleChat = browserChat(_navigatorKey);
     WidgetsBinding.instance.addObserver(this);
     unawaited(ref.read(localeProvider.notifier).load());
 
@@ -166,7 +163,6 @@ class _ApplicationState extends ConsumerState<Application>
 
   @override
   void dispose() {
-    visibleChat = null;
     _macOSMenuService?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     startupReadyNotifier.removeListener(_onStartupReady);

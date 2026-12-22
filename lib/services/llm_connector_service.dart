@@ -6,7 +6,6 @@ import 'dart:io';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'account_browser.dart' show hasAccountWebView;
 import 'package:googleapis_auth/googleapis_auth.dart'
     show ServiceAccountCredentials;
 import 'package:uuid/uuid.dart';
@@ -423,12 +422,7 @@ abstract final class LlmConnectorRegistry {
     caseSensitive: false,
   ).hasMatch(modelId);
 
-  static List<LlmConnectorDefinition> get all => [
-    for (final site in visibleSites.entries)
-      if (site.key != 'chatgpt-web-codex' || hasAccountWebView(defaultTargetPlatform))
-        LlmConnectorDefinition(id:site.key,displayName:site.value,protocol:LlmNativeProtocol.openAIChatCompletions,authTypes:{'none'}),
-    ..._definitions,
-  ];
+  static List<LlmConnectorDefinition> get all => [..._definitions];
   static const List<LlmConnectorDefinition> _definitions = [
     LlmConnectorDefinition(
       id: 'oneminai',
@@ -1048,7 +1042,6 @@ abstract final class LlmConnectorRegistry {
         'devin-cli-agentic' => 'devin.acp',
         'auggie' => 'auggie.cli',
         'cursor' => 'cursor.agent_connect_rpc',
-        final site when visibleSites.containsKey(site) => 'openai',
         'trae' || 'syntx' || 'copilot-m365-web' || 'twinmind' || 'copilot-web' || 'promptql' || 'chatplayground' || 'adapta-web' || 'venice-web' || 'kimi-web' || 'deepseek-web' || 'm365-graph' || 'uc' => 'openai',
         'bedrock' => 'openai',
         'openai-compatibility' ||
@@ -1911,7 +1904,8 @@ class LlmAccountConnectorService {
                     observed.ref == account.credentialRef));
         final rejected = (account.authType == 'cookie' || _websiteSessions.contains(account.connectorType)) &&
             _rejectedWebsiteCredentials.contains(account.credentialRef);
-        if (!rejected && !unavailablePersonal && !expiredQoder && !poeGrantExpired(account)) {
+        if (!visibleSites.containsKey(account.connectorType) &&
+            !rejected && !unavailablePersonal && !expiredQoder && !poeGrantExpired(account)) {
           continue;
         }
         accounts[index] = LlmAccount(
@@ -7546,9 +7540,7 @@ class LlmAccountConnectorService {
       authType == 'aws_credentials';
 
   static void _validateAccount(LlmAccount account) {
-    if (visibleSites.containsKey(account.connectorType) && (account.credentialRef != null ||
-        account.endpointConfig.isNotEmpty || account.models.length != 1 ||
-        account.models.single.upstreamModelId != account.connectorType)) {
+    if (visibleSites.containsKey(account.connectorType)) {
       throw const LlmAccountConnectorException();
     }
     if (account.connectorType == 'deepseek-web' && (account.models.isEmpty ||

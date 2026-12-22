@@ -1,4 +1,3 @@
-import 'package:stroom/services/visible_chat.dart' show visibleSites;
 import 'dart:async';
 import '../services/llm_connector_service.dart' show LlmConnectorRegistry;
 import 'dart:convert';
@@ -127,7 +126,6 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
     'venice-web',
     'promptql',
     'kimi-web',
-          ...visibleSites.keys,
     'deepseek-web',
     'm365-graph',
     'uc',
@@ -771,7 +769,6 @@ class LlmRoutedChatProvider extends BaseChatProvider {
                     : protocolId,
                 personal: candidate.account.authType == 'personal',
           nativeEvents: candidate.account.authType == 'personal' ||
-                    visibleSites.containsKey(candidate.account.connectorType) ||
                     candidate.account.connectorType == 'm365-graph' ||
                     LlmConnectorRegistry.isTextOnlyWebsiteSession(candidate.account.connectorType) ||
                     (candidate.account.authType == 'cookie' &&

@@ -262,38 +262,8 @@ class LlmConnectorHttpClient {
             storedAccount.endpointConfig['baseUrl'] != account.endpointConfig['baseUrl'])) {
       throw const LlmConnectorAuthenticationRequired();
     }
-    final site = storedAccount.connectorType;
-    if (visibleSites.containsKey(site)) {
-      final open = visibleChat;
-      if (open == null || !stream || modelId != site || body is! Map ||
-          body['model'] != modelId || storedAccount.authType != 'none' ||
-          LlmConnectorRegistry.find(site) == null ||
-          !storedAccount.models.any((m) => m.upstreamModelId == modelId)) {
-        throw const LlmConnectorHttpException();
-      }
-      final accountName = storedAccount.displayName;
-      final prompt = conolPrompt(body);
-      Stream<AIStreamEvent> answer() async* {
-        final token = cancelToken ?? CancelToken();
-        if (token.isCancelled) throw const LlmConnectorRequestCancelled();
-        Future<void> checkAccount() async {
-          final current = await accountService.getAccount(account.id);
-          if (token.isCancelled || current == null || current.connectorType != site ||
-              current.authType != 'none' || current.status == LlmAccountStatus.paused ||
-              current.status == LlmAccountStatus.needsAttention ||
-              !current.models.any((m) => m.upstreamModelId == modelId)) {
-            throw const LlmConnectorRequestCancelled();
-          }
-        }
-        await checkAccount();
-        await onRequestSent?.call();
-        await checkAccount();
-        final reply = await open(site, account.id, accountName, prompt, token);
-        if (reply == null || token.isCancelled) throw const LlmConnectorRequestCancelled();
-        await checkAccount();
-        yield AIStreamEvent(reply);
-      }
-      return LlmConnectorResponse(statusCode: 200, body: answer(), observation: LlmConnectorObservation());
+    if (visibleSites.containsKey(storedAccount.connectorType)) {
+      throw const LlmConnectorHttpException();
     }
     if (storedAccount.connectorType == 'm365-graph') {
       final session = accountService.graphSession(account.id);
