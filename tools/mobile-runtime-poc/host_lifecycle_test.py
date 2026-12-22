@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Host-side smoke check for the isolated npm lifecycle bridge prototype."""
 import os
+import json
 import shutil
 import subprocess
 import tempfile
@@ -23,6 +24,24 @@ shim_check = subprocess.run(
 print(shim_check.stdout.rstrip())
 if shim_check.returncode != 0:
     raise SystemExit("UTF-8 compatibility shim slice behavior failed")
+benchmark = subprocess.run(
+    [shutil.which("node"), str(root / "runtime-benchmark.cjs")],
+    text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False,
+)
+print(benchmark.stdout.rstrip())
+if benchmark.returncode != 0:
+    raise SystemExit("Runtime benchmark fixture failed")
+try:
+    benchmark_result = json.loads(next(
+        line for line in benchmark.stdout.splitlines() if line.startswith("{")
+    ))
+except (IndexError, StopIteration, json.JSONDecodeError) as error:
+    raise SystemExit("Runtime benchmark did not emit a JSON measurement") from error
+if (benchmark_result.get("marker") != "MOBILE_RUNTIME_BENCHMARK_V1" or
+        benchmark_result.get("fixtureBytes") != 1024 * 1024 or
+        benchmark_result.get("concurrentTasks") != 8 or
+        benchmark_result.get("rssBytes", 0) <= 0):
+    raise SystemExit("Runtime benchmark measurements failed validation")
 cases = {
     "javascript": (True, "MOBILE_LIFECYCLE_JS_PASS", "JS lifecycle ran in Node Mobile"),
     "async-javascript": (True, "MOBILE_LIFECYCLE_ASYNC_JS_PASS", "Async JS lifecycle ran in Node Mobile"),

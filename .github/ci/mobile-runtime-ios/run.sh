@@ -76,6 +76,7 @@ run_node() {
   run_capture "$log" "$seconds" xcrun simctl launch --console-pty \
     --terminate-running-process "$device" "$bundle_id" "$@"
   status=$?
+  run_finished_ns=$(python3 -c 'import time; print(time.monotonic_ns())')
   set -e
   cat "$log"
   if [[ $status -ne 0 ]] || ! python3 "$script_dir/check_log_marker.py" "$log" "$required_marker"
@@ -102,3 +103,32 @@ for lifecycle_case in javascript async-javascript async-exit async-exit-default 
     'RESULT:PASS' 180 \
     -p "$lifecycle_expression"
 done
+
+benchmark_started=$(python3 -c 'import time; print(time.monotonic_ns())')
+run_node runtime-benchmark 'MOBILE_RUNTIME_BENCHMARK_V1 RESULT:PASS' 30 \
+  -p "(()=>{let fs=require('node:fs');eval(new TextDecoder().decode(fs.readFileSync('$shim')));return require('$container/Documents/test/mobile-runtime-poc/runtime-benchmark.cjs')})()"
+benchmark_finished=$run_finished_ns
+python3 - "$benchmark_started" "$benchmark_finished" <<'PY'
+import sys
+elapsed_ms = (int(sys.argv[2]) - int(sys.argv[1])) / 1_000_000
+print(f'MOBILE_RUNTIME_HOST_LAUNCH_TO_MARKER_MS value={elapsed_ms:.1f}')
+PY
+fixture_size_kib=$(du -sk "$fixture/node_modules" | awk 'NR == 1 { print $1 }')
+if [[ ! "$fixture_size_kib" =~ ^[0-9]+$ ]]; then
+  echo 'Unable to measure installed fixture size.' >&2
+  exit 1
+fi
+echo "MOBILE_RUNTIME_INSTALLED_FIXTURE_KIB value=$fixture_size_kib"
+lifecycle_root="$container/Documents/test/mobile-runtime-poc"
+rm -rf "$lifecycle_root"/lifecycle-install-* "$fixture/node_modules" "$fixture/.npm" "$cache"
+for lifecycle_dir in "$lifecycle_root"/lifecycle-install-*; do
+  if [[ -e "$lifecycle_dir" ]]; then
+    echo 'MOBILE_RUNTIME_FIXTURE_CLEANUP_FAIL lifecycle installation directory remains' >&2
+    exit 1
+  fi
+done
+if [[ -e "$fixture/node_modules" || -e "$fixture/.npm" || -e "$cache" ]]; then
+  echo 'MOBILE_RUNTIME_FIXTURE_CLEANUP_FAIL runtime fixture data remains' >&2
+  exit 1
+fi
+echo 'MOBILE_RUNTIME_FIXTURE_CLEANUP_PASS'
