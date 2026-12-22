@@ -242,7 +242,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get systemAssistantSettingsIntro =>
-      '자동 제목 생성과 대화 요약에 사용할 별도의 모델과 프롬프트를 설정합니다. 기본적으로 현재 채팅 모델과 내장 프롬프트를 사용합니다.';
+      '기본적으로 현재 채팅 모델과 내장 프롬프트를 사용합니다.';
 
   @override
   String get systemAssistantTitleName => '제목 생성 어시스턴트';
@@ -862,39 +862,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsBackupRestore => '백업 및 복원';
 
   @override
-  String get settingsBackupRestoreDescription => '앱 데이터 내보내기 또는 가져오기';
-
-  @override
   String get settingsCookies => '쿠키 및 브라우저 데이터';
-
-  @override
-  String get settingsCookiesDescription => '영구 쿠키와 브라우저 저장 공간 관리';
 
   @override
   String get settingsAppLogs => '앱 로그';
 
   @override
-  String get settingsAppLogsDescription => '앱 실행 로그 보기';
-
-  @override
   String get settingsThemeDisplay => '테마 및 디스플레이';
-
-  @override
-  String get settingsThemeDisplayDescription => '다크 모드 및 표시 언어';
 
   @override
   String get settingsTaskNotifications => '작업 완료 알림';
 
   @override
-  String get settingsTaskNotificationsDescription =>
-      '알림 권한과 시스템 설정을 확인하고 알림 안내 보기';
-
-  @override
   String get settingsBackgroundOptimization => '백그라운드 동작 최적화';
-
-  @override
-  String get settingsBackgroundOptimizationDescription =>
-      '시스템 환경과 백그라운드 서비스 상태를 확인하고 최적화 안내 보기';
 
   @override
   String get aboutVersionInfo => '버전 정보 보기';
@@ -967,10 +947,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get contextToolPruneTitle => '도구 결과 자동 정리(Prune)';
-
-  @override
-  String get contextToolPruneDescription =>
-      '기준을 초과한 오래된 도구 결과를 자리표시자로 자동 대체해 저장 공간과 컨텍스트를 확보합니다.';
 
   @override
   String get contextCompactionTriggerSettings => '요약 시작 조건 설정';
@@ -12163,7 +12139,7 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get systemAssistantSettingsIntro =>
-      '자동 제목 생성과 대화 요약에 사용할 별도의 모델과 프롬프트를 설정합니다. 기본적으로 현재 채팅 모델과 내장 프롬프트를 사용합니다.';
+      '기본적으로 현재 채팅 모델과 내장 프롬프트를 사용합니다.';
 
   @override
   String get systemAssistantTitleName => '제목 생성 어시스턴트';
@@ -12783,39 +12759,19 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String get settingsBackupRestore => '백업 및 복원';
 
   @override
-  String get settingsBackupRestoreDescription => '앱 데이터 내보내기 또는 가져오기';
-
-  @override
   String get settingsCookies => '쿠키 및 브라우저 데이터';
-
-  @override
-  String get settingsCookiesDescription => '영구 쿠키와 브라우저 저장 공간 관리';
 
   @override
   String get settingsAppLogs => '앱 로그';
 
   @override
-  String get settingsAppLogsDescription => '앱 실행 로그 보기';
-
-  @override
   String get settingsThemeDisplay => '테마 및 디스플레이';
-
-  @override
-  String get settingsThemeDisplayDescription => '다크 모드 및 표시 언어';
 
   @override
   String get settingsTaskNotifications => '작업 완료 알림';
 
   @override
-  String get settingsTaskNotificationsDescription =>
-      '알림 권한과 시스템 설정을 확인하고 알림 안내 보기';
-
-  @override
   String get settingsBackgroundOptimization => '백그라운드 동작 최적화';
-
-  @override
-  String get settingsBackgroundOptimizationDescription =>
-      '시스템 환경과 백그라운드 서비스 상태를 확인하고 최적화 안내 보기';
 
   @override
   String get aboutVersionInfo => '버전 정보 보기';
@@ -12888,10 +12844,6 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
 
   @override
   String get contextToolPruneTitle => '도구 결과 자동 정리(Prune)';
-
-  @override
-  String get contextToolPruneDescription =>
-      '기준을 초과한 오래된 도구 결과를 자리표시자로 자동 대체해 저장 공간과 컨텍스트를 확보합니다.';
 
   @override
   String get contextCompactionTriggerSettings => '요약 시작 조건 설정';

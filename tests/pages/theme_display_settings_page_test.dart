@@ -477,7 +477,8 @@ void main() {
       optimizationIcon.color,
     }, hasLength(3));
 
-    expect(find.text('深色模式、显示语言'), findsOneWidget);
+    expect(find.text('主题与显示'), findsOneWidget);
+    expect(find.text('深色模式、显示语言'), findsNothing);
     await tester.tap(find.text('主题与显示'));
     await tester.pumpAndSettle();
 

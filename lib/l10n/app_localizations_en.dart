@@ -245,7 +245,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get systemAssistantSettingsIntro =>
-      'Configure a separate model and prompt for automatic title generation and context compaction. By default, the current chat model and built-in prompts are used.';
+      'By default, the current chat model and built-in prompts are used.';
 
   @override
   String get systemAssistantTitleName => 'Title Generation Assistant';
@@ -887,42 +887,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsBackupRestore => 'Backup and Restore';
 
   @override
-  String get settingsBackupRestoreDescription => 'Export or import app data';
-
-  @override
   String get settingsCookies => 'Cookies and Browser Data';
-
-  @override
-  String get settingsCookiesDescription =>
-      'Manage persistent cookies and browser storage';
 
   @override
   String get settingsAppLogs => 'App Logs';
 
   @override
-  String get settingsAppLogsDescription => 'View app runtime logs';
-
-  @override
   String get settingsThemeDisplay => 'Theme and Display';
-
-  @override
-  String get settingsThemeDisplayDescription =>
-      'Dark mode and display language';
 
   @override
   String get settingsTaskNotifications => 'Task Completion Notifications';
 
   @override
-  String get settingsTaskNotificationsDescription =>
-      'Check notification permission and system settings, and view the notification guide';
-
-  @override
   String get settingsBackgroundOptimization =>
       'Background Operation Optimization';
-
-  @override
-  String get settingsBackgroundOptimizationDescription =>
-      'Check system environment and background service status, and view optimization guidance';
 
   @override
   String get aboutVersionInfo => 'View version information';
@@ -999,10 +977,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get contextToolPruneTitle =>
       'Automatically prune tool results (Prune)';
-
-  @override
-  String get contextToolPruneDescription =>
-      'Automatically replace old tool results above the threshold with placeholders to free storage and context.';
 
   @override
   String get contextCompactionTriggerSettings => 'Compaction Trigger Settings';
@@ -12492,7 +12466,7 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get systemAssistantSettingsIntro =>
-      'Configure a separate model and prompt for automatic title generation and context compaction. By default, the current chat model and built-in prompts are used.';
+      'By default, the current chat model and built-in prompts are used.';
 
   @override
   String get systemAssistantTitleName => 'Title Generation Assistant';
@@ -13134,42 +13108,20 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String get settingsBackupRestore => 'Backup and Restore';
 
   @override
-  String get settingsBackupRestoreDescription => 'Export or import app data';
-
-  @override
   String get settingsCookies => 'Cookies and Browser Data';
-
-  @override
-  String get settingsCookiesDescription =>
-      'Manage persistent cookies and browser storage';
 
   @override
   String get settingsAppLogs => 'App Logs';
 
   @override
-  String get settingsAppLogsDescription => 'View app runtime logs';
-
-  @override
   String get settingsThemeDisplay => 'Theme and Display';
-
-  @override
-  String get settingsThemeDisplayDescription =>
-      'Dark mode and display language';
 
   @override
   String get settingsTaskNotifications => 'Task Completion Notifications';
 
   @override
-  String get settingsTaskNotificationsDescription =>
-      'Check notification permission and system settings, and view the notification guide';
-
-  @override
   String get settingsBackgroundOptimization =>
       'Background Operation Optimization';
-
-  @override
-  String get settingsBackgroundOptimizationDescription =>
-      'Check system environment and background service status, and view optimization guidance';
 
   @override
   String get aboutVersionInfo => 'View version information';
@@ -13246,10 +13198,6 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   @override
   String get contextToolPruneTitle =>
       'Automatically prune tool results (Prune)';
-
-  @override
-  String get contextToolPruneDescription =>
-      'Automatically replace old tool results above the threshold with placeholders to free storage and context.';
 
   @override
   String get contextCompactionTriggerSettings => 'Compaction Trigger Settings';

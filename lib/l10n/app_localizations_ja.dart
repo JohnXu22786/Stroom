@@ -239,7 +239,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get systemAssistantSettingsIntro =>
-      '別のモデルを構成し、タイトルの自動生成とコンテキストの圧縮を求めるプロンプトを表示します。デフォルトでは、現在のチャット モデルと組み込みプロンプトが使用されます。';
+      'デフォルトでは、現在のチャット モデルと組み込みプロンプトが使用されます。';
 
   @override
   String get systemAssistantTitleName => 'タイトル生成アシスタント';
@@ -849,39 +849,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsBackupRestore => 'バックアップと復元';
 
   @override
-  String get settingsBackupRestoreDescription => 'アプリデータのエクスポートまたはインポート';
-
-  @override
   String get settingsCookies => 'Cookie とブラウザデータ';
-
-  @override
-  String get settingsCookiesDescription => '永続的な Cookie とブラウザのストレージを管理する';
 
   @override
   String get settingsAppLogs => 'アプリのログ';
 
   @override
-  String get settingsAppLogsDescription => 'アプリの実行時ログを表示する';
-
-  @override
   String get settingsThemeDisplay => 'テーマと表示';
-
-  @override
-  String get settingsThemeDisplayDescription => 'ダークモードと表示言語';
 
   @override
   String get settingsTaskNotifications => 'タスク完了通知';
 
   @override
-  String get settingsTaskNotificationsDescription =>
-      '通知の許可とシステム設定を確認し、通知ガイドを表示します';
-
-  @override
   String get settingsBackgroundOptimization => 'バックグラウンド操作の最適化';
-
-  @override
-  String get settingsBackgroundOptimizationDescription =>
-      'システム環境やバックグラウンドサービスの状態を確認し、最適化ガイダンスを表示します';
 
   @override
   String get aboutVersionInfo => 'バージョン情報を表示する';
@@ -954,10 +934,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get contextToolPruneTitle => 'ツールの結果を自動的にプルーニングする (Prune)';
-
-  @override
-  String get contextToolPruneDescription =>
-      'しきい値を超える古いツールの結果をプレースホルダーに自動的に置き換えて、ストレージとコンテキストを解放します。';
 
   @override
   String get contextCompactionTriggerSettings => '圧縮トリガーの設定';
@@ -12168,7 +12144,7 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get systemAssistantSettingsIntro =>
-      '別のモデルを構成し、タイトルの自動生成とコンテキストの圧縮を求めるプロンプトを表示します。デフォルトでは、現在のチャット モデルと組み込みプロンプトが使用されます。';
+      'デフォルトでは、現在のチャット モデルと組み込みプロンプトが使用されます。';
 
   @override
   String get systemAssistantTitleName => 'タイトル生成アシスタント';
@@ -12778,39 +12754,19 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String get settingsBackupRestore => 'バックアップと復元';
 
   @override
-  String get settingsBackupRestoreDescription => 'アプリデータのエクスポートまたはインポート';
-
-  @override
   String get settingsCookies => 'Cookie とブラウザデータ';
-
-  @override
-  String get settingsCookiesDescription => '永続的な Cookie とブラウザのストレージを管理する';
 
   @override
   String get settingsAppLogs => 'アプリのログ';
 
   @override
-  String get settingsAppLogsDescription => 'アプリの実行時ログを表示する';
-
-  @override
   String get settingsThemeDisplay => 'テーマと表示';
-
-  @override
-  String get settingsThemeDisplayDescription => 'ダークモードと表示言語';
 
   @override
   String get settingsTaskNotifications => 'タスク完了通知';
 
   @override
-  String get settingsTaskNotificationsDescription =>
-      '通知の許可とシステム設定を確認し、通知ガイドを表示します';
-
-  @override
   String get settingsBackgroundOptimization => 'バックグラウンド操作の最適化';
-
-  @override
-  String get settingsBackgroundOptimizationDescription =>
-      'システム環境やバックグラウンドサービスの状態を確認し、最適化ガイダンスを表示します';
 
   @override
   String get aboutVersionInfo => 'バージョン情報を表示する';
@@ -12883,10 +12839,6 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
 
   @override
   String get contextToolPruneTitle => 'ツールの結果を自動的にプルーニングする (Prune)';
-
-  @override
-  String get contextToolPruneDescription =>
-      'しきい値を超える古いツールの結果をプレースホルダーに自動的に置き換えて、ストレージとコンテキストを解放します。';
 
   @override
   String get contextCompactionTriggerSettings => '圧縮トリガーの設定';

@@ -245,7 +245,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get systemAssistantSettingsIntro =>
-      'اضبط نموذجًا ومطالبة منفصلين لإنشاء العناوين تلقائيًا واختصار السياق. افتراضيًا، يُستخدم نموذج المحادثة الحالي والمطالبات المدمجة.';
+      'افتراضيًا، يُستخدم نموذج المحادثة الحالي والمطالبات المدمجة.';
 
   @override
   String get systemAssistantTitleName => 'مساعد إنشاء العناوين';
@@ -913,41 +913,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsBackupRestore => 'النسخ الاحتياطي والاستعادة';
 
   @override
-  String get settingsBackupRestoreDescription =>
-      'تصدير بيانات التطبيق أو استيرادها';
-
-  @override
   String get settingsCookies => 'ملفات تعريف الارتباط وبيانات المتصفح';
-
-  @override
-  String get settingsCookiesDescription =>
-      'إدارة ملفات تعريف الارتباط الدائمة ومخزن المتصفح';
 
   @override
   String get settingsAppLogs => 'سجلات التطبيق';
 
   @override
-  String get settingsAppLogsDescription => 'عرض سجلات تشغيل التطبيق';
-
-  @override
   String get settingsThemeDisplay => 'المظهر والعرض';
-
-  @override
-  String get settingsThemeDisplayDescription => 'الوضع الداكن ولغة العرض';
 
   @override
   String get settingsTaskNotifications => 'إشعارات اكتمال المهمة';
 
   @override
-  String get settingsTaskNotificationsDescription =>
-      'التحقق من إذن الإشعارات وإعدادات النظام، والاطلاع على دليل الإشعارات';
-
-  @override
   String get settingsBackgroundOptimization => 'تحسين التشغيل في الخلفية';
-
-  @override
-  String get settingsBackgroundOptimizationDescription =>
-      'التحقق من بيئة النظام وحالة خدمة الخلفية، والاطلاع على إرشادات التحسين';
 
   @override
   String get aboutVersionInfo => 'عرض معلومات الإصدار';
@@ -1023,10 +1001,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get contextToolPruneTitle => 'تنظيف نتائج الأدوات تلقائيًا (Prune)';
-
-  @override
-  String get contextToolPruneDescription =>
-      'استبدال نتائج الأدوات القديمة التي تتجاوز الحد تلقائيًا بعناصر نائبة لتوفير مساحة التخزين والسياق.';
 
   @override
   String get contextCompactionTriggerSettings => 'إعدادات بدء اختصار السياق';
@@ -12604,7 +12578,7 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get systemAssistantSettingsIntro =>
-      'اضبط نموذجًا ومطالبة منفصلين لإنشاء العناوين تلقائيًا واختصار السياق. افتراضيًا، يُستخدم نموذج المحادثة الحالي والمطالبات المدمجة.';
+      'افتراضيًا، يُستخدم نموذج المحادثة الحالي والمطالبات المدمجة.';
 
   @override
   String get systemAssistantTitleName => 'مساعد إنشاء العناوين';
@@ -13272,41 +13246,19 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String get settingsBackupRestore => 'النسخ الاحتياطي والاستعادة';
 
   @override
-  String get settingsBackupRestoreDescription =>
-      'تصدير بيانات التطبيق أو استيرادها';
-
-  @override
   String get settingsCookies => 'ملفات تعريف الارتباط وبيانات المتصفح';
-
-  @override
-  String get settingsCookiesDescription =>
-      'إدارة ملفات تعريف الارتباط الدائمة ومخزن المتصفح';
 
   @override
   String get settingsAppLogs => 'سجلات التطبيق';
 
   @override
-  String get settingsAppLogsDescription => 'عرض سجلات تشغيل التطبيق';
-
-  @override
   String get settingsThemeDisplay => 'المظهر والعرض';
-
-  @override
-  String get settingsThemeDisplayDescription => 'الوضع الداكن ولغة العرض';
 
   @override
   String get settingsTaskNotifications => 'إشعارات اكتمال المهمة';
 
   @override
-  String get settingsTaskNotificationsDescription =>
-      'التحقق من إذن الإشعارات وإعدادات النظام، والاطلاع على دليل الإشعارات';
-
-  @override
   String get settingsBackgroundOptimization => 'تحسين التشغيل في الخلفية';
-
-  @override
-  String get settingsBackgroundOptimizationDescription =>
-      'التحقق من بيئة النظام وحالة خدمة الخلفية، والاطلاع على إرشادات التحسين';
 
   @override
   String get aboutVersionInfo => 'عرض معلومات الإصدار';
@@ -13382,10 +13334,6 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
 
   @override
   String get contextToolPruneTitle => 'تنظيف نتائج الأدوات تلقائيًا (Prune)';
-
-  @override
-  String get contextToolPruneDescription =>
-      'استبدال نتائج الأدوات القديمة التي تتجاوز الحد تلقائيًا بعناصر نائبة لتوفير مساحة التخزين والسياق.';
 
   @override
   String get contextCompactionTriggerSettings => 'إعدادات بدء اختصار السياق';

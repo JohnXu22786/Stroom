@@ -229,7 +229,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get systemAssistantSettingsIntro =>
-      '为标题生成和上下文压缩自动任务分别配置模型与提示词。默认使用对话页当前模型和内置提示词。';
+      '默认使用对话页当前模型和内置提示词。';
 
   @override
   String get systemAssistantTitleName => '标题生成助手';
@@ -825,38 +825,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsBackupRestore => '数据备份与恢复';
 
   @override
-  String get settingsBackupRestoreDescription => '导出或导入应用数据';
-
-  @override
   String get settingsCookies => 'Cookies与浏览器数据';
-
-  @override
-  String get settingsCookiesDescription => '管理持久化的Cookies和浏览器存储数据';
 
   @override
   String get settingsAppLogs => '应用日志';
 
   @override
-  String get settingsAppLogsDescription => '查看应用运行日志';
-
-  @override
   String get settingsThemeDisplay => '主题与显示';
-
-  @override
-  String get settingsThemeDisplayDescription => '深色模式、显示语言';
 
   @override
   String get settingsTaskNotifications => '任务完成通知';
 
   @override
-  String get settingsTaskNotificationsDescription => '检测通知权限与系统设置，查看通知指南';
-
-  @override
   String get settingsBackgroundOptimization => '后台运行优化';
-
-  @override
-  String get settingsBackgroundOptimizationDescription =>
-      '检测系统环境与后台服务状态，查看优化教程';
 
   @override
   String get aboutVersionInfo => '查看版本信息';
@@ -929,9 +910,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get contextToolPruneTitle => '工具结果自动清理 (Prune)';
-
-  @override
-  String get contextToolPruneDescription => '旧工具结果超过阈值时自动压缩为占位符，释放存储与上下文';
 
   @override
   String get contextCompactionTriggerSettings => '压缩触发设置';
@@ -11828,7 +11806,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get systemAssistantSettingsIntro =>
-      '为标题生成和上下文压缩自动任务分别配置模型与提示词。默认使用对话页当前模型和内置提示词。';
+      '默认使用对话页当前模型和内置提示词。';
 
   @override
   String get systemAssistantTitleName => '标题生成助手';
@@ -12424,38 +12402,19 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get settingsBackupRestore => '数据备份与恢复';
 
   @override
-  String get settingsBackupRestoreDescription => '导出或导入应用数据';
-
-  @override
   String get settingsCookies => 'Cookies与浏览器数据';
-
-  @override
-  String get settingsCookiesDescription => '管理持久化的Cookies和浏览器存储数据';
 
   @override
   String get settingsAppLogs => '应用日志';
 
   @override
-  String get settingsAppLogsDescription => '查看应用运行日志';
-
-  @override
   String get settingsThemeDisplay => '主题与显示';
-
-  @override
-  String get settingsThemeDisplayDescription => '深色模式、显示语言';
 
   @override
   String get settingsTaskNotifications => '任务完成通知';
 
   @override
-  String get settingsTaskNotificationsDescription => '检测通知权限与系统设置，查看通知指南';
-
-  @override
   String get settingsBackgroundOptimization => '后台运行优化';
-
-  @override
-  String get settingsBackgroundOptimizationDescription =>
-      '检测系统环境与后台服务状态，查看优化教程';
 
   @override
   String get aboutVersionInfo => '查看版本信息';
@@ -12528,9 +12487,6 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
 
   @override
   String get contextToolPruneTitle => '工具结果自动清理 (Prune)';
-
-  @override
-  String get contextToolPruneDescription => '旧工具结果超过阈值时自动压缩为占位符，释放存储与上下文';
 
   @override
   String get contextCompactionTriggerSettings => '压缩触发设置';
