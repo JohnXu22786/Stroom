@@ -22,8 +22,10 @@ import 'package:stroom/models/assistant.dart'
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/models/tool_call.dart';
 import 'package:stroom/providers/chat_api_provider.dart';
+import 'package:stroom/providers/anthropic_chat_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/chat_service.dart';
+import 'package:stroom/services/chat_protocol.dart';
 part 'chat_service_request_test_p1.dart';
 part 'chat_service_request_test_p2.dart';
 part 'chat_service_request_test_p3.dart';

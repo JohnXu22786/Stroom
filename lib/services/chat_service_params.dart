@@ -89,6 +89,11 @@ extension _ChatServiceParamsExt on ChatService {
     Map<String, String>? customParamValues,
   }) {
     final result = <String, dynamic>{};
+    // frequency_penalty, presence_penalty and seed belong to Chat Completions.
+    // Keep custom params untouched, but don't synthesize these built-ins for
+    // protocols whose official APIs reject them.
+    final includeOpenAiOnlyParams =
+        _protocol.name != 'responses' && _protocol.name != 'anthropic';
     final providerFlatJsonMaps = <String>{};
     final providerJsonMaps = <String>{};
     final providerNestedParamNames = <String>{};
@@ -127,17 +132,17 @@ extension _ChatServiceParamsExt on ChatService {
       }
       // Frequency penalty
       final frequencyPenalty = pc['frequencyPenalty'];
-      if (frequencyPenalty is num) {
+      if (includeOpenAiOnlyParams && frequencyPenalty is num) {
         result['frequency_penalty'] = frequencyPenalty.toDouble();
       }
       // Presence penalty
       final presencePenalty = pc['presencePenalty'];
-      if (presencePenalty is num) {
+      if (includeOpenAiOnlyParams && presencePenalty is num) {
         result['presence_penalty'] = presencePenalty.toDouble();
       }
       // Seed
       final seed = pc['seed'];
-      if (seed is num) {
+      if (includeOpenAiOnlyParams && seed is num) {
         result['seed'] = seed.toInt();
       }
 
@@ -243,17 +248,17 @@ extension _ChatServiceParamsExt on ChatService {
     }
     // Frequency penalty
     final mFrequencyPenalty = tc['frequencyPenalty'];
-    if (mFrequencyPenalty is num) {
+    if (includeOpenAiOnlyParams && mFrequencyPenalty is num) {
       result['frequency_penalty'] = mFrequencyPenalty.toDouble();
     }
     // Presence penalty
     final mPresencePenalty = tc['presencePenalty'];
-    if (mPresencePenalty is num) {
+    if (includeOpenAiOnlyParams && mPresencePenalty is num) {
       result['presence_penalty'] = mPresencePenalty.toDouble();
     }
     // Seed
     final mSeed = tc['seed'];
-    if (mSeed is num) {
+    if (includeOpenAiOnlyParams && mSeed is num) {
       result['seed'] = mSeed.toInt();
     }
 
@@ -349,13 +354,13 @@ extension _ChatServiceParamsExt on ChatService {
       if (as.enableTopP) {
         result['top_p'] = as.topP;
       }
-      if (as.enableFrequencyPenalty) {
+      if (includeOpenAiOnlyParams && as.enableFrequencyPenalty) {
         result['frequency_penalty'] = as.frequencyPenalty;
       }
-      if (as.enablePresencePenalty) {
+      if (includeOpenAiOnlyParams && as.enablePresencePenalty) {
         result['presence_penalty'] = as.presencePenalty;
       }
-      if (as.enableSeed && as.seed != null) {
+      if (includeOpenAiOnlyParams && as.enableSeed && as.seed != null) {
         result['seed'] = as.seed;
       }
     }
