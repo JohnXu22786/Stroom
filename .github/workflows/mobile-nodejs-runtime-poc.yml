@@ -30,7 +30,7 @@ jobs:
       - name: Check out Stroom POC scripts
         uses: actions/checkout@v4
 
-      - name: Check out nodejs-mobile v18.20.4
+      - name: Check out Node Mobile sample harness v18.20.4
         uses: actions/checkout@v4
         with:
           repository: nodejs-mobile/nodejs-mobile
@@ -54,7 +54,7 @@ jobs:
           sdkmanager \
             'platforms;android-26' \
             'build-tools;30.0.2' \
-            'ndk;27.2.12479018' \
+            'ndk;29.0.14206865' \
             'cmake;3.10.2.4988404'
 
       - name: Set up Java 11 for upstream Gradle 6.7.1
@@ -63,14 +63,22 @@ jobs:
           distribution: temurin
           java-version: '11'
 
-      - name: Prepare official Node library and POC fixtures
+      - name: Prepare community Node 26 library and POC fixtures
         run: |
           curl --fail --location --retry 8 --retry-all-errors --retry-delay 5 --retry-max-time 600 \
-            https://github.com/nodejs-mobile/nodejs-mobile/releases/download/v18.20.4/nodejs-mobile-v18.20.4-android.zip \
-            --output "$RUNNER_TEMP/nodejs-mobile-android.zip"
+            https://github.com/RockinChaos/nodejs-mobile/releases/download/v26.15.1/nodejs-mobile-v26.15.1-android.zip \
+            --output "$RUNNER_TEMP/nodejs-mobile-v26.15.1-android.zip"
           printf '%s  %s\n' \
-            bd7321eaa1a7602fbe0bb87302df2d79d87835cf4363fbdd17c350dbb485c2af \
-            "$RUNNER_TEMP/nodejs-mobile-android.zip" | sha256sum --check
+            e1b3bdfce9171c69efad3fd6785cecd6c4161ed709a7684a41c50a1d123f2b7c \
+            "$RUNNER_TEMP/nodejs-mobile-v26.15.1-android.zip" | sha256sum --check
+          unzip -p "$RUNNER_TEMP/nodejs-mobile-v26.15.1-android.zip" build-info.json | python3 -c '
+          import json, sys
+          info = json.load(sys.stdin)
+          source = info["source"]
+          assert source["version"] == "26.15.1" and source["tag"] == "v26.15.1"
+          assert source["commit"] == "941629326e97614302fbb7094fc4881da338ca26"
+          assert {item["target"] for item in info["slices"]} == {"arm64-v8a", "armeabi-v7a", "x86_64"}
+          '
           curl --fail --location --retry 8 --retry-all-errors --retry-delay 5 --retry-max-time 600 \
             https://registry.npmjs.org/npm/-/npm-10.8.2.tgz \
             --output "$RUNNER_TEMP/npm-10.8.2.tgz"
@@ -82,13 +90,12 @@ jobs:
             -C nodejs-mobile/test/npm/package
           for abi in arm64-v8a armeabi-v7a x86_64; do
             mkdir -p "nodejs-mobile/out_android/$abi"
-            unzip -p "$RUNNER_TEMP/nodejs-mobile-android.zip" "bin/$abi/libnode.so" \
+            unzip -p "$RUNNER_TEMP/nodejs-mobile-v26.15.1-android.zip" "bin/$abi/libnode.so" \
               > "nodejs-mobile/out_android/$abi/libnode.so"
             du -k "nodejs-mobile/out_android/$abi/libnode.so"
           done
           cp tools/mobile-runtime-poc/runtime-check.cjs nodejs-mobile/test/runtime-check.cjs
           mkdir -p nodejs-mobile/test/mobile-runtime-poc
-          cp tools/mobile-runtime-poc/compatibility-shim.cjs nodejs-mobile/test/mobile-runtime-poc/
           cp -R tools/mobile-runtime-poc/npm-fixture nodejs-mobile/test/mobile-runtime-poc/
           cp tools/mobile-runtime-poc/npm-lifecycle-bridge.cjs nodejs-mobile/test/mobile-runtime-poc/
           cp tools/mobile-runtime-poc/run-lifecycle-install.cjs nodejs-mobile/test/mobile-runtime-poc/
@@ -98,6 +105,13 @@ jobs:
           from pathlib import Path
 
           # Replace the upstream unconditional AtExitHook sentinel with the POC's bounded marker polling.
+          android_gradle = Path("nodejs-mobile/tools/mobile-test/android/testnode/app/build.gradle")
+          gradle_source = android_gradle.read_text()
+          if gradle_source.count('ndkVersion "24.0.8215888"') != 1:
+              raise SystemExit("Unexpected upstream Node Mobile Android NDK pin")
+          android_gradle.write_text(gradle_source.replace(
+              'ndkVersion "24.0.8215888"', 'ndkVersion "29.0.14206865"'))
+
           path = Path("nodejs-mobile/tools/mobile-test/android/testnode/app/src/main/cpp/native-lib.cpp")
           source = path.read_text()
           replacements = [
@@ -181,6 +195,5 @@ jobs:
             adb install nodejs-mobile/tools/mobile-test/android/testnode/app/build/outputs/apk/debug/app-debug.apk
             cp tools/mobile-runtime-poc/run-nodejs-mobile.sh "$RUNNER_TEMP/run-nodejs-mobile.sh"
             cp tools/mobile-runtime-poc/logcat_runtime_marker.py "$RUNNER_TEMP/logcat_runtime_marker.py"
-            cp tools/mobile-runtime-poc/compatibility-shim.cjs "$RUNNER_TEMP/compatibility-shim.cjs"
             chmod +x "$RUNNER_TEMP/run-nodejs-mobile.sh"
             "$RUNNER_TEMP/run-nodejs-mobile.sh"

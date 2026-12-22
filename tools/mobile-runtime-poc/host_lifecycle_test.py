@@ -13,17 +13,17 @@ npm_cli_value = os.environ.get("STROOM_TEST_NPM_CLI")
 npm_cli = Path(npm_cli_value) if npm_cli_value else Path(shutil.which("npm")).resolve()
 bridge = root / "npm-lifecycle-bridge.cjs"
 fixtures = root / "lifecycle-fixtures"
-shim_check = subprocess.run(
-    [shutil.which("node"), "--require", str(root / "compatibility-shim.cjs"), "-e",
+native_utf8_check = subprocess.run(
+    [shutil.which("node"), "-e",
      "const assert=require('node:assert/strict');const b=Buffer.from('abc');"
      "assert.equal(b.toString('utf8',1,2),'b');"
      "assert.equal(b.toLocaleString('utf8',1,2),'b');"
      "assert.equal(b.toString('hex',1,2),'62')"],
     text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False,
 )
-print(shim_check.stdout.rstrip())
-if shim_check.returncode != 0:
-    raise SystemExit("UTF-8 compatibility shim slice behavior failed")
+print(native_utf8_check.stdout.rstrip())
+if native_utf8_check.returncode != 0:
+    raise SystemExit("Native UTF-8 Buffer slice behavior failed")
 benchmark = subprocess.run(
     [shutil.which("node"), str(root / "runtime-benchmark.cjs")],
     text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False,

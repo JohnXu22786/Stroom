@@ -40,10 +40,13 @@ assert.deepEqual(execute(roundTripBuffer()), [
   'RESULT:PASS',
 ]);
 
-assert.deepEqual(execute(roundTripBuffer({ failDecode: true })), [
-  'IOS_RAW_UTF8_RANGEERROR:RangeError:Index out of range',
-  'RESULT:PASS',
-]);
+const decodeOutput = [];
+assert.throws(() => vm.runInNewContext(source, {
+  Buffer: roundTripBuffer({ failDecode: true }),
+  RangeError,
+  console: { log: (message) => decodeOutput.push(message) },
+}), /Index out of range/);
+assert.equal(decodeOutput.includes('RESULT:PASS'), false);
 
 const output = [];
 assert.throws(() => vm.runInNewContext(source, {

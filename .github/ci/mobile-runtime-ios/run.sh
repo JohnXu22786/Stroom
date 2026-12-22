@@ -62,11 +62,9 @@ fi
 container=$(xcrun simctl get_app_container "$device" "$bundle_id" data)
 fixture="$container/Documents/test/mobile-runtime-poc/npm-fixture"
 npm="$container/Documents/test/npm/package/bin/npm-cli.js"
-shim="$container/Documents/test/mobile-runtime-poc/compatibility-shim.cjs"
 cache="$container/Documents/.npm-cache"
 test -f "$fixture/package-lock.json"
 test -f "$npm"
-test -f "$shim"
 
 run_node() {
   local label=$1 required_marker=$2 seconds=$3
@@ -86,19 +84,18 @@ run_node() {
   fi
 }
 
-raw_expression="console.log('IOS_NODE_RUNTIME_'+process.version),$(cat "$script_dir/raw_utf8_check.js")"
-raw_markers=$'IOS_RAW_UTF8_ROUNDTRIP:5374726f6f6d20e5ada6e4b9a020f09f9982\nIOS_RAW_UTF8_RANGEERROR:RangeError:Index out of range'
-run_node raw-runtime "$raw_markers" 60 -p "$raw_expression"
+raw_expression="(()=>{if(process.version!=='v26.15.1')throw new Error('Unexpected Node runtime '+process.version);console.log('IOS_NODE_RUNTIME_'+process.version);$(cat "$script_dir/raw_utf8_check.js")})()"
+run_node raw-runtime 'IOS_RAW_UTF8_ROUNDTRIP:5374726f6f6d20e5ada6e4b9a020f09f9982' 60 -p "$raw_expression"
 
-npm_expression="(()=>{let fs=require('node:fs');let source=new TextDecoder().decode(fs.readFileSync('$shim'));eval(source);process.argv=['node','$npm','ci','--prefix','$fixture','--cache','$cache','--no-audit','--no-fund','--progress=false','--registry=https://registry.npmjs.org','--replace-registry-host=always','--fetch-retries=0'];process.on('exit',()=>process.stdout.write('\\nIOS_NPM_CI_PROCESS_EXIT:'+String(process.exitCode||0)+'\\n'));return require('$npm')})()"
+npm_expression="(()=>{process.argv=['node','$npm','ci','--prefix','$fixture','--cache','$cache','--no-audit','--no-fund','--progress=false','--registry=https://registry.npmjs.org','--replace-registry-host=always','--fetch-retries=0'];process.on('exit',()=>process.stdout.write('\\nIOS_NPM_CI_PROCESS_EXIT:'+String(process.exitCode||0)+'\\n'));return require('$npm')})()"
 run_node npm-ci IOS_NPM_CI_PROCESS_EXIT:0 360 -p "$npm_expression"
 
-verify_expression="(()=>{let fs=require('node:fs');let source=new TextDecoder().decode(fs.readFileSync('$shim'));eval(source);return require('$fixture/verify-install.cjs')})()"
+verify_expression="require('$fixture/verify-install.cjs')"
 run_node npm-typescript-mcp MCP_IN_MEMORY_INITIALIZE_LIST_CALL_PASS 120 -p "$verify_expression"
 
 runner="$container/Documents/test/mobile-runtime-poc/run-lifecycle-install.cjs"
 for lifecycle_case in javascript async-javascript async-exit async-exit-default async-failure sync-exit async-timeout inline-js core-js typescript child-process native-command; do
-  lifecycle_expression="(()=>{let fs=require('node:fs');eval(new/**/TextDecoder().decode(fs.readFileSync('$shim')));globalThis.__STROOM_LIFECYCLE_CASE='$lifecycle_case';return/**/require('$runner')})()"
+  lifecycle_expression="(()=>{globalThis.__STROOM_LIFECYCLE_CASE='$lifecycle_case';return/**/require('$runner')})()"
   run_node "lifecycle-$lifecycle_case" \
     'RESULT:PASS' 180 \
     -p "$lifecycle_expression"
@@ -106,7 +103,7 @@ done
 
 benchmark_started=$(python3 -c 'import time; print(time.monotonic_ns())')
 run_node runtime-benchmark 'MOBILE_RUNTIME_BENCHMARK_V1 RESULT:PASS' 30 \
-  -p "(()=>{let fs=require('node:fs');eval(new TextDecoder().decode(fs.readFileSync('$shim')));return require('$container/Documents/test/mobile-runtime-poc/runtime-benchmark.cjs')})()"
+  -p "require('$container/Documents/test/mobile-runtime-poc/runtime-benchmark.cjs')"
 benchmark_finished=$run_finished_ns
 python3 - "$benchmark_started" "$benchmark_finished" <<'PY'
 import sys
