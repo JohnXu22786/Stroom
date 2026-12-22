@@ -54,7 +54,7 @@ jobs:
           sdkmanager \
             'platforms;android-26' \
             'build-tools;30.0.2' \
-            'ndk;27.2.12479018' \
+            'ndk;29.0.14206865' \
             'cmake;3.10.2.4988404'
 
       - name: Set up Java 11 for upstream Gradle 6.7.1
@@ -105,6 +105,13 @@ jobs:
           from pathlib import Path
 
           # Replace the upstream unconditional AtExitHook sentinel with the POC's bounded marker polling.
+          android_gradle = Path("nodejs-mobile/tools/mobile-test/android/testnode/app/build.gradle")
+          gradle_source = android_gradle.read_text()
+          if gradle_source.count('ndkVersion "24.0.8215888"') != 1:
+              raise SystemExit("Unexpected upstream Node Mobile Android NDK pin")
+          android_gradle.write_text(gradle_source.replace(
+              'ndkVersion "24.0.8215888"', 'ndkVersion "29.0.14206865"'))
+
           path = Path("nodejs-mobile/tools/mobile-test/android/testnode/app/src/main/cpp/native-lib.cpp")
           source = path.read_text()
           replacements = [
