@@ -89,6 +89,7 @@ class StartupCheckProgress {
 @immutable
 class StartupCheckOutcome {
   final bool didMigrate;
+  final bool checkAttachments;
   final String? warning;
   final String? failure;
   final String? blockedMessage;
@@ -96,6 +97,7 @@ class StartupCheckOutcome {
 
   const StartupCheckOutcome({
     this.didMigrate = false,
+    this.checkAttachments = false,
     this.warning,
     this.failure,
     this.blockedMessage,
@@ -149,6 +151,7 @@ class StartupSequenceController {
       throw StateError('StartupSequenceController can only run once.');
     }
     _hasRun = true;
+    AttachmentRecovery.setStartupChecksPassed(false);
     final l10n = _localizations();
     final stopwatch = Stopwatch()..start();
 
@@ -230,7 +233,9 @@ class StartupSequenceController {
       if (repairResult.repaired) {
         debugPrint('[StartupSequenceController] Data restored from snapshot');
       }
-      unawaited(DataSafetyManager.cleanupOrphans().catchError((_) {}));
+      // An old unreferenced file can be the only surviving renamed copy.
+      unawaited(DataSafetyManager.cleanupOrphans(includeAttachments: false)
+          .catchError((_) {}));
 
       _publish(l10n.startupProgressFormatVersion, '1/5');
       await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -389,23 +394,6 @@ class StartupSequenceController {
         }
       }
 
-      // Run only after version, safety and integrity gates and before the
-      // conversation notifier can load an earlier snapshot.
-      if (!allIssues
-          .any((issue) => issue.severity == StartupIssueSeverity.error)) {
-        try {
-          await AttachmentRecovery.run();
-        } on StartupPreferencesUnavailable {
-          rethrow;
-        } catch (error) {
-          // Leave the checkpoint unset. A storage failure must not lock
-          // the user out of conversations or turn into a missing marker.
-          debugPrint('Attachment migration deferred: ${error.runtimeType}');
-          warning = [warning, l10n.attachmentCheckFailed]
-              .whereType<String>()
-              .join('\n');
-        }
-      }
       final remaining = _minimumDisplayMs - stopwatch.elapsedMilliseconds;
       if (remaining > 0) {
         await Future<void>.delayed(Duration(milliseconds: remaining));
@@ -420,8 +408,14 @@ class StartupSequenceController {
         isWorking: false,
       );
       await StartupUpdateAttempt.clear();
+      final safe = !allIssues
+          .any((issue) => issue.severity == StartupIssueSeverity.error);
+      AttachmentRecovery.setStartupChecksPassed(safe);
       return StartupCheckOutcome(
         didMigrate: migrationResult.needsMigration,
+        // The entire scan, including preference reads, publication and
+        // checkpoints, belongs after the application is interactive.
+        checkAttachments: safe,
         warning: warning,
       );
     } catch (error, stack) {

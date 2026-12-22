@@ -163,6 +163,7 @@ Widget _composer({
   String? conversationId = 'conv-1',
   String initialDraftText = '',
   List<Attachment> initialDraftAttachments = const [],
+  Brightness brightness = Brightness.light,
   String? editingMessageId,
   String? editingMessageText,
   List<Attachment>? editingMessageAttachments,
@@ -171,6 +172,7 @@ Widget _composer({
   return UncontrolledProviderScope(
     container: container,
     child: MaterialApp(
+      theme: ThemeData(brightness: brightness),
       locale: const Locale('zh', 'CN'),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [
@@ -852,6 +854,76 @@ void main() {
       expect(saved.draftAttachments.single.missingOriginal, isFalse);
     });
 
+    testWidgets('a missing marker keeps the pending image payload',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 840);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final old = Attachment(
+          id: 'missing',
+          base64Data: 'AQID',
+          fileName: 'draft.txt',
+          mimeType: 'text/plain',
+          fileType: 'document',
+          hash: 'hash',
+          storagePath: 'attachments/old.txt',
+          fileSize: 3);
+      final container = _buildContainer();
+      final key = GlobalKey<ChatComposerWidgetState>();
+      await tester.pumpWidget(_composer(
+          brightness: Brightness.dark,
+          key: key,
+          container: container,
+          editingMessageId: 'm1',
+          editingMessageText: 'old',
+          editingMessageAttachments: [old],
+          onSend: (_, __) {}));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), 'edited text');
+      container.read(attachmentRelinkProvider.notifier).state = (
+        conversationId: 'conv-1',
+        messageId: 'm1',
+        before: old,
+        after: old.copyWith(missingOriginal: true)
+      );
+      await tester.pump();
+      expect(key.currentState!.pendingAttachmentsForTesting.single.base64Data,
+          'AQID');
+      expect(find.text('edited text'), findsOneWidget);
+    });
+    testWidgets('automatic detachment preserves unsaved editor text',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 840);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final old = Attachment(
+          id: 'missing',
+          fileName: 'draft.txt',
+          mimeType: 'text/plain',
+          fileType: 'document',
+          hash: 'hash',
+          storagePath: 'attachments/old.txt',
+          fileSize: 3);
+      final container = _buildContainer();
+      final key = GlobalKey<ChatComposerWidgetState>();
+      await tester.pumpWidget(_composer(
+          brightness: Brightness.dark,
+          key: key,
+          container: container,
+          editingMessageId: 'm1',
+          editingMessageText: 'old',
+          editingMessageAttachments: [old],
+          onSend: (_, __) {}));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), 'edited text');
+      container.read(attachmentRelinkProvider.notifier).state =
+          (conversationId: 'conv-1', messageId: 'm1', before: old, after: null);
+      await tester.pump();
+      expect(key.currentState!.pendingAttachmentsForTesting, isEmpty);
+      expect(find.text('edited text'), findsOneWidget);
+    });
     testWidgets(
         'a relink updates the open message editor without resetting text',
         (tester) async {

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart' show SystemNavigator;
 
 import '../l10n/app_localizations.dart';
 import '../providers/locale_provider.dart';
+import '../providers/conversation_provider.dart';
 
 import 'app_restart.dart';
 import 'startup_sequence_controller.dart';
@@ -134,6 +135,9 @@ class _StartupAppState extends ConsumerState<StartupApp>
     if (outcome.didMigrate) await _showRestartDialog();
     if (!mounted) return;
     await _prepareApplicationAndFadeOut();
+    if (mounted && outcome.checkAttachments) {
+      unawaited(ref.read(conversationsProvider.notifier).recoverAttachments());
+    }
   }
 
   /// Starts the fade-out transition to the main app.

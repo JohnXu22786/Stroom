@@ -416,7 +416,7 @@ class DataSafetyManager {
   /// 只清理私有目录中"磁盘上有、但当前数据引用清单里没有"的文件，
   /// 且修改时间超过 [orphanGracePeriod]（3 天缓冲，防误删正在写入或
   /// 用户可能恢复的文件）。绝不触碰手动备份目录（用户主动导出的数据）。
-  static Future<void> cleanupOrphans() async {
+  static Future<void> cleanupOrphans({bool includeAttachments = true}) async {
     if (kIsWeb) return;
     try {
       final appDir = await AppStorage.directory;
@@ -489,7 +489,7 @@ class DataSafetyManager {
 
       // 扫描附件与媒体目录
       final dirsToScan = [
-        p.join(appDir, 'attachments'),
+        if (includeAttachments) p.join(appDir, 'attachments'),
         p.join(appDir, 'pictures'),
         p.join(appDir, 'tts_audio'),
         p.join(appDir, 'videos'),
@@ -585,7 +585,8 @@ class DataSafetyManager {
           compressedCacheRoot.path,
           followLinks: false,
         );
-        if (attachmentsType == FileSystemEntityType.directory &&
+        if (includeAttachments &&
+            attachmentsType == FileSystemEntityType.directory &&
             cacheRootType == FileSystemEntityType.directory) {
           final conversations =
               await compressedCacheRoot.list(followLinks: false).toList();

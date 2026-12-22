@@ -331,6 +331,9 @@ void main() {
       await fresh.writeAsString('x');
       await fresh.setLastModified(DateTime.now());
 
+      await DataSafetyManager.cleanupOrphans(includeAttachments: false);
+      expect(await orphan.exists(), isTrue,
+          reason: 'An old file can be a renamed recovery candidate');
       await DataSafetyManager.cleanupOrphans();
 
       expect(await referenced.exists(), isTrue, reason: '被引用的文件不能删');

@@ -305,6 +305,16 @@ class BackupService {
       if (isCancelled != null && isCancelled()) {
         throw const BackupCancelledException();
       }
+      // Rollback snapshots must preserve raw preferences without projecting
+      // repairs into the very snapshot needed to undo a restore.
+      if (attachmentCheck == null &&
+          !skipMissingSelectedFiles &&
+          !useStartupPreferenceAdapter) {
+        attachmentCheck = await checkExportAttachments(selection);
+        if (attachmentCheck != null && attachmentCheck.issueCount > 0) {
+          throw const FileSystemException('Attachment verification incomplete');
+        }
+      }
       // 使用流式写入：逐个文件处理并直接写入磁盘，
       // 峰值内存从 O(总备份大小) 降低到 O(最大单文件大小)。
       await _createBackupStreaming(
@@ -1052,7 +1062,7 @@ class BackupService {
           }
         }
         if (selection.chatRecordsAndAttachments) {
-          attachmentCheck?.applyTo(chatData);
+          await attachmentCheck?.applyTo(chatData);
           jsonFiles['chat_data.json'] = jsonEncode(chatData);
         }
         if (selection.settings) {
@@ -1388,7 +1398,8 @@ class BackupService {
           attachmentCheck?.files.keys ?? await collectAttachmentPaths();
       for (final storagePath in attachmentPaths) {
         if (!storagePath.startsWith('attachments/')) continue;
-        if (attachmentCheck != null && !useStreaming) {
+        if (attachmentCheck != null &&
+            (!useStreaming || attachmentCheck.requiresMemory(storagePath))) {
           memoryFiles[storagePath] =
               await attachmentCheck.readVerified(storagePath);
           continue;
@@ -2480,7 +2491,7 @@ class BackupService {
     }
 
     if (selection.chatRecordsAndAttachments) {
-      attachmentCheck?.applyTo(chatData);
+      await attachmentCheck?.applyTo(chatData);
       addStringToArchive(archive, 'chat_data.json', jsonEncode(chatData));
     }
     if (selection.settings) {
@@ -2812,6 +2823,26 @@ class BackupService {
     bool skipRollbackSnapshot = false,
     bool skipAnkiMigrationMarkerInvalidation = false,
     bool replaceBrowserCookiesExactly = false,
+  }) =>
+      AttachmentRecovery.duringRestore(() => _restoreFromBytesImpl(bytes,
+          selection: selection,
+          onProgress: onProgress,
+          skipPostRestoreMigration: skipPostRestoreMigration,
+          skipMissingCategories: skipMissingCategories,
+          skipRollbackSnapshot: skipRollbackSnapshot,
+          skipAnkiMigrationMarkerInvalidation:
+              skipAnkiMigrationMarkerInvalidation,
+          replaceBrowserCookiesExactly: replaceBrowserCookiesExactly));
+
+  static Future<List<String>> _restoreFromBytesImpl(
+    Uint8List bytes, {
+    void Function(double progress)? onProgress,
+    BackupSelection selection = BackupSelection.all,
+    bool skipPostRestoreMigration = false,
+    bool skipMissingCategories = false,
+    bool skipRollbackSnapshot = false,
+    bool skipAnkiMigrationMarkerInvalidation = false,
+    bool replaceBrowserCookiesExactly = false,
   }) async {
     onProgress?.call(0.0);
     await _yieldToEventLoop();
@@ -3060,6 +3091,32 @@ class BackupService {
   /// 峰值内存 O(最大元数据文件 + 分块缓冲)，不随备份体积增长 ——
   /// 手动导入含数百 MB 视频的备份不再 OOM（与旧自动备份的流式创建对称）。
   static Future<List<String>> _restoreFromZipFile(
+    String zipPath, {
+    void Function(double progress)? onProgress,
+    BackupSelection selection = BackupSelection.all,
+    bool skipPostRestoreMigration = false,
+    bool skipMissingCategories = false,
+    bool trustEmptyLegacyTaskPayloads = false,
+    bool useStartupPreferenceAdapter = false,
+    bool skipAnkiMigrationMarkerInvalidation = false,
+    bool skipAnkiSyncIndexClear = false,
+    bool skipRollbackSnapshot = false,
+    bool replaceBrowserCookiesExactly = false,
+  }) =>
+      AttachmentRecovery.duringRestore(() => _restoreFromZipFileImpl(zipPath,
+          selection: selection,
+          onProgress: onProgress,
+          skipPostRestoreMigration: skipPostRestoreMigration,
+          skipMissingCategories: skipMissingCategories,
+          trustEmptyLegacyTaskPayloads: trustEmptyLegacyTaskPayloads,
+          useStartupPreferenceAdapter: useStartupPreferenceAdapter,
+          skipAnkiMigrationMarkerInvalidation:
+              skipAnkiMigrationMarkerInvalidation,
+          skipAnkiSyncIndexClear: skipAnkiSyncIndexClear,
+          skipRollbackSnapshot: skipRollbackSnapshot,
+          replaceBrowserCookiesExactly: replaceBrowserCookiesExactly));
+
+  static Future<List<String>> _restoreFromZipFileImpl(
     String zipPath, {
     void Function(double progress)? onProgress,
     BackupSelection selection = BackupSelection.all,

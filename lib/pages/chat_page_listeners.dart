@@ -608,9 +608,15 @@ extension _ChatPageListenersExt on _ChatPageState {
           a.storagePath == event.before.storagePath &&
           a.hash == event.before.hash);
       if (slot < 0) return;
-      final updated = [...message.attachments]..[slot] = event.after;
+      final updated = [...message.attachments];
+      final replacement = event.after;
+      if (replacement == null) {
+        updated.removeAt(slot);
+      } else {
+        updated[slot] = replacement;
+      }
       setState(() {
-        _history[index] = message.copyWith(attachments: updated);
+        _history[index] = message.withRecoveredAttachments(updated);
         if (_editingMessageId == message.id)
           _editingMessageAttachments = updated;
       });

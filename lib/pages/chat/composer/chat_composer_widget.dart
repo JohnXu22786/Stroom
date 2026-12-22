@@ -640,10 +640,22 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
           a.storagePath == event.before.storagePath &&
           a.hash == event.before.hash);
       if (index < 0) return;
-      final updated = Attachment.fromMap(event.after.toMap());
+      final replacement = event.after;
+      if (replacement == null) {
+        setState(() {
+          _pendingAttachments.removeAt(index);
+          _pendingImageBytes.remove(event.before.id);
+        });
+        return;
+      }
+      final updated =
+          Attachment.fromMap(replacement.toMap(includeBase64Data: true));
+      if (updated.missingOriginal) {
+        updated.base64Data ??= _pendingAttachments[index].base64Data;
+      }
       setState(() {
         _pendingAttachments[index] = updated;
-        _pendingImageBytes.remove(updated.id);
+        if (!updated.missingOriginal) _pendingImageBytes.remove(updated.id);
       });
       if (!updated.missingOriginal) {
         unawaited(_restoreDraftAttachmentPayload(updated));

@@ -304,15 +304,26 @@ class WebFileStore {
         _prefixBytes(value, maxBytes);
   }
 
+  /// Read only Blob metadata when narrowing a recovery search by size.
+  static Future<int?> attachmentLength(String key) async {
+    if (_testMode) return _inMemoryStore[key]?.length;
+    final txn = (await _database).transaction('files', idbModeReadOnly);
+    final value = await txn.objectStore('files').getObject(key);
+    await txn.completed;
+    return _byteLength(value);
+  }
+
+  static int? _byteLength(dynamic value) => switch (value) {
+        _ when blob_store.isBlob(value) => blob_store.blobByteLength(value),
+        ByteBuffer buffer => buffer.lengthInBytes,
+        TypedData data => data.lengthInBytes,
+        List<int> bytes => bytes.length,
+        _ => null,
+      };
+
   static Future<void> _checkReadLimit(dynamic value, int? maxBytes) async {
     if (maxBytes == null) return;
-    final byteLength = switch (value) {
-      _ when blob_store.isBlob(value) => blob_store.blobByteLength(value),
-      ByteBuffer buffer => buffer.lengthInBytes,
-      TypedData data => data.lengthInBytes,
-      List<int> bytes => bytes.length,
-      _ => null,
-    };
+    final byteLength = _byteLength(value);
     if (byteLength != null && byteLength > maxBytes) {
       final headerBytes =
           await blob_store.readBlobPrefix(value, 32) ?? _prefixBytes(value, 32);
