@@ -2308,6 +2308,42 @@ void main() {
     });
   }
 
+  for (final provider in ['claude', 'gemini']) {
+    for (final dark in [false, true]) {
+      testWidgets('prefer $provider login on compact picker dark=$dark', (tester) async {
+        final original = UrlLauncherPlatform.instance;
+        addTearDown(() => UrlLauncherPlatform.instance = original);
+        UrlLauncherPlatform.instance = _ConsoleLauncher()..supported = true;
+        await tester.binding.setSurfaceSize(const Size(360, 740));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final service = LlmAccountConnectorService(
+          personalAdapters: [_AvailablePersonal(provider)],
+          preferences: _MemoryPreferences(), credentialStore: _MemoryCredentialStore(),
+        );
+        await tester.pumpWidget(MaterialApp(
+          theme: dark ? ThemeData.dark() : ThemeData.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(1.5)),
+            child: child!,
+          ),
+          home: LlmAccountManagementPage(gateway: _testGateway(service,
+            oauthAuthorization: _PickerAuthorization(service, provider))),
+        ));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('添加账号'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).first, provider);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        final login = find.byKey(ValueKey('llm_personal_$provider'));
+        final gateway = find.byKey(ValueKey('llm_service_preset_$provider-gateway'));
+        expect(tester.getTopLeft(login).dy, lessThan(tester.getTopLeft(gateway).dy));
+        expect(login.hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
   for (final provider in ['claude', 'gemini', 'deepseek', 'moonshot']) {
     testWidgets('closing picker cancels pending $provider login', (tester) async {
       final original = UrlLauncherPlatform.instance;

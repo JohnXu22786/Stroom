@@ -10905,13 +10905,13 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
                       .toLowerCase()
                       .contains(query)));
     }).toList();
-    final groups = <String, List<({String name, String id, Widget row})>>{};
+    final groups = <String, List<({String name, String id, Widget row, bool login})>>{};
     const more = 'more-providers';
     final moreLabel = MaterialLocalizations.of(context).moreButtonTooltip;
     const custom = 'openai-compatibility';
-    void add(String name, String id, Widget row) {
+    void add(String name, String id, Widget row, {bool login = false}) {
       final vendor = id == custom ? '' : _featuredBrand(id) ?? more;
-      (groups[vendor] ??= []).add((name: name, id: id, row: row));
+      (groups[vendor] ??= []).add((name: name, id: id, row: row, login: login));
     }
 
     var explainedCookie = false;
@@ -11114,7 +11114,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
             title: Text(entry.value),
             subtitle: Text(zh ? '工作或学校账号 · 需要 Copilot 许可证。允许离线访问邮件、聊天、频道、人员、站点、会议记录和外部项目。每次发送都会保留一个新会话。' : 'Work or school account with a Copilot license. Grants offline access to mail, chats, channels, people, sites, transcripts and external items. Each message creates a retained conversation.'),
             onTap: () => select('m365-graph|graph_delegated'),
-          ));
+          ), login: true);
         }
         continue;
       }
@@ -11132,7 +11132,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
           onPressed: () => select('gemini|personal-project'),
         ) : null,
         onTap: () => select('${entry.key}|personal'),
-      ));
+      ), login: true);
     }
 
     for (final entry in _compatibleDefaults.entries) {
@@ -11211,6 +11211,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
           : groups[_selectedVendor]!;
       final prioritizeGateways = _isWebOrPhone(context);
       options.sort((a, b) {
+        if (a.login != b.login) return a.login ? -1 : 1;
         if (prioritizeGateways && isGatewayPreset(a.id) != isGatewayPreset(b.id)) {
           return isGatewayPreset(a.id) ? -1 : 1;
         }
