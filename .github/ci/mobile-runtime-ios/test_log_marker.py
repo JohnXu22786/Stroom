@@ -17,14 +17,15 @@ class MarkerMatchingTests(unittest.TestCase):
         self.assertTrue(contains_marker(f"\x1b[1G\x1b[0K\n{marker} value=42\n", marker))
         self.assertFalse(contains_marker(f"{marker}suffix\n", marker))
 
-    def test_only_one_of_the_explicit_raw_utf8_outcomes_matches(self):
-        markers = (
-            "IOS_RAW_UTF8_ROUNDTRIP:5374726f6f6d20e5ada6e4b9a020f09f9982\n"
-            "IOS_RAW_UTF8_RANGEERROR:RangeError:Index out of range"
-        )
+    def test_raw_utf8_range_error_does_not_pass(self):
+        marker = "IOS_RAW_UTF8_ROUNDTRIP:5374726f6f6d20e5ada6e4b9a020f09f9982"
+        self.assertFalse(contains_marker(
+            "IOS_RAW_UTF8_RANGEERROR:RangeError:Index out of range\n", marker
+        ))
 
-        self.assertTrue(contains_marker("IOS_RAW_UTF8_RANGEERROR:RangeError:Index out of range\n", markers))
-        self.assertFalse(contains_marker("IOS_RAW_UTF8_RANGEERROR:RangeError:other\n", markers))
+    def test_runtime_version_marker_does_not_stand_in_for_utf8_result(self):
+        marker = "IOS_RAW_UTF8_ROUNDTRIP:5374726f6f6d20e5ada6e4b9a020f09f9982"
+        self.assertFalse(contains_marker("IOS_NODE_RUNTIME_v26.15.1\n", marker))
 
 
 if __name__ == "__main__":

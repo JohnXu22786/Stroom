@@ -61,7 +61,6 @@ const tempPath = path.join(target, '.tmp')
 fs.mkdirSync(tempPath, { recursive: true })
 const runtimeFiles = path.resolve(__dirname, '../..')
 const npmCli = path.join(runtimeFiles, 'test/npm/package/bin/npm-cli.js')
-const shim = path.join(__dirname, 'compatibility-shim.cjs')
 const bridge = path.join(__dirname, 'npm-lifecycle-bridge.cjs')
 const sucrase = path.join(__dirname, 'npm-fixture/node_modules/sucrase')
 const diagnostics = []
@@ -83,8 +82,6 @@ process.stderr.write = function (chunk, ...args) {
   return originalStderrWrite.call(this, chunk, ...args)
 }
 
-// Bootstrap the UTF-8 shim before reading the bridge or npm's modules.
-eval(new TextDecoder('utf-8').decode(fs.readFileSync(shim)))
 process.env.STROOM_NPM_CLI = npmCli
 process.env.STROOM_SUCRASE_MODULE = sucrase
 process.env.STROOM_LIFECYCLE_MARKER = markerPath

@@ -9,7 +9,6 @@ component='nodejsmobile.test.testnode/nodejsmobile.test.testnode.MainActivity'
 files='/data/user/0/nodejsmobile.test.testnode/files'
 fixture="$files/test/mobile-runtime-poc/npm-fixture"
 npm="$files/test/npm/package/bin/npm-cli.js"
-shim="$files/test/mobile-runtime-poc/compatibility-shim.cjs"
 registry=${MOBILE_RUNTIME_NPM_REGISTRY:-https://registry.npmjs.org}
 
 adb wait-for-device
@@ -111,25 +110,22 @@ run_node() {
   echo "MOBILE_RUNTIME_HOST_LAUNCH_TO_MARKER_MS label=$label value=$((launch_finished_ms-launch_started_ms))"
 }
 
-runtime_args="-p (console.log('NODE_RUNTIME_PASS_'+process.version),console.log('RESULT:PASS'))"
-run_node 'Node runtime version' "$runtime_args" 'NODE_RUNTIME_PASS_v18.20.4'
+runtime_args="-p (()=>{if(process.version!=='v26.15.1')throw/**/Error('NODE_VERSION_MISMATCH_'+process.version);console.log('NODE_RUNTIME_PASS_'+process.version);console.log('RESULT:PASS')})()"
+run_node 'Node runtime version' "$runtime_args" 'NODE_RUNTIME_PASS_v26.15.1'
 # Probe before npm ci without importing the not-yet-installed dependencies.
-raw_args="-p (()=>{const/**/s=String.fromCodePoint(83,116,114,111,111,109,32,23398,20064,32,128578);const/**/b=Buffer.from(s,'utf8');let/**/v;try{v=b.toString('utf8')}catch(e){if(e.name!=='RangeError'||e.message!=='Index'+String.fromCharCode(32)+'out'+String.fromCharCode(32)+'of'+String.fromCharCode(32)+'range')throw/**/e;console.log('ANDROID_RAW_UTF8_RANGEERROR');return/**/console.log('ANDROID_RAW_UTF8_CHECKED_RESULT:PASS')}if(v!==s)throw/**/Error('UTF8_MISMATCH');const/**/hex=Buffer.from(v,'utf8').toString('hex');if(hex!=='5374726f6f6d20e5ada6e4b9a020f09f9982')throw/**/Error('HEX_MISMATCH');console.log('ANDROID_RAW_UTF8_ROUNDTRIP:'+hex);console.log('ANDROID_RAW_UTF8_CHECKED_RESULT:PASS')})()"
+raw_args="-p (()=>{const/**/s=String.fromCodePoint(83,116,114,111,111,109,32,23398,20064,32,128578);const/**/b=Buffer.from(s,'utf8');const/**/v=b.toString('utf8');if(v!==s)throw/**/Error('UTF8_MISMATCH');const/**/hex=Buffer.from(v,'utf8').toString('hex');if(hex!=='5374726f6f6d20e5ada6e4b9a020f09f9982')throw/**/Error('HEX_MISMATCH');console.log('ANDROID_RAW_UTF8_ROUNDTRIP:'+hex);console.log('ANDROID_RAW_UTF8_CHECKED_RESULT:PASS')})()"
 run_node 'Unpatched UTF-8 round trip' "$raw_args" 'ANDROID_RAW_UTF8_CHECKED_RESULT:PASS' 45
 
 adb shell run-as "$package" rm -rf "$fixture/node_modules" "$fixture/.npm" "$files/.npm-cache"
-shim_args="-p (()=>{console.log('SHIM_BOOTSTRAP_BEGIN');let/**/source=new/**/TextDecoder().decode(require('node:fs').readFileSync('$shim'));console.log('SHIM_SOURCE_READ:'+source.length);eval(source);console.log('SHIM_BOOTSTRAP_EVAL_DONE');console.log('RESULT:PASS')})()"
-run_node 'Load committed UTF-8 shim from app-private storage' "$shim_args" 'SHIM_BOOTSTRAP_EVAL_DONE' 120
-
-npm_args="-p (()=>{console.log('NPM_BOOTSTRAP_BEGIN');let/**/source=new/**/TextDecoder().decode(require('node:fs').readFileSync('$shim'));console.log('NPM_SHIM_SOURCE_READ:'+source.length);eval(source);console.log('NPM_BOOTSTRAP_EVAL_DONE');process.argv=['node','$npm','ci','--prefix','$fixture','--cache','$files/.npm-cache','--no-audit','--no-fund','--registry=$registry','--replace-registry-host=always','--fetch-retries=0'];process.on('exit',()=>{console.log('NPM_CI_PROCESS_EXIT:'+String(process.exitCode||0));console.log('RESULT:PASS')});return/**/require('$npm')})()"
+npm_args="-p (()=>{process.argv=['node','$npm','ci','--prefix','$fixture','--cache','$files/.npm-cache','--no-audit','--no-fund','--registry=$registry','--replace-registry-host=always','--fetch-retries=0'];process.on('exit',()=>{console.log('NPM_CI_PROCESS_EXIT:'+String(process.exitCode||0));console.log('RESULT:PASS')});return/**/require('$npm')})()"
 run_node 'Clean npm ci with committed lock and fast-uri override' "$npm_args" 'NPM_CI_PROCESS_EXIT:0' 300
 
-verify_args="-p (eval(new/**/TextDecoder().decode(require('node:fs').readFileSync('$shim'))),require('$fixture/verify-install.cjs'))"
+verify_args="-p require('$fixture/verify-install.cjs')"
 run_node 'Patched package, TypeScript, and MCP API checks' "$verify_args" 'MCP_IN_MEMORY_INITIALIZE_LIST_CALL_PASS' 120
 
 runner="$files/test/mobile-runtime-poc/run-lifecycle-install.cjs"
 for lifecycle_case in javascript async-javascript async-exit async-exit-default async-failure sync-exit async-timeout inline-js core-js typescript child-process native-command; do
-  lifecycle_expression="(()=>{let/**/fs=require('node:fs');eval(new/**/TextDecoder().decode(fs.readFileSync('$shim')));globalThis.__STROOM_LIFECYCLE_CASE='$lifecycle_case';return/**/require('$runner')})()"
+  lifecycle_expression="(()=>{globalThis.__STROOM_LIFECYCLE_CASE='$lifecycle_case';return/**/require('$runner')})()"
   expected_app_result=pass
   case "$lifecycle_case" in
     async-exit-default|async-failure|async-timeout|child-process|native-command)
@@ -141,7 +137,7 @@ for lifecycle_case in javascript async-javascript async-exit async-exit-default 
     'RESULT:PASS' 180 "$expected_app_result"
 done
 
-benchmark_args="-p (eval(new/**/TextDecoder().decode(require('node:fs').readFileSync('$shim'))),require('$files/test/mobile-runtime-poc/runtime-benchmark.cjs'))"
+benchmark_args="-p require('$files/test/mobile-runtime-poc/runtime-benchmark.cjs')"
 run_node 'Runtime memory benchmark fixture' "$benchmark_args" \
   'MOBILE_RUNTIME_BENCHMARK_V1 RESULT:PASS' 30
 
