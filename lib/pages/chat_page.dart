@@ -139,34 +139,6 @@ class ChatPage extends ConsumerStatefulWidget {
   ConsumerState<ChatPage> createState() => _ChatPageState();
 }
 
-class _ChatRouteVisibilityProbe extends StatefulWidget {
-  const _ChatRouteVisibilityProbe({required this.onVisibilityChanged});
-
-  final ValueChanged<bool> onVisibilityChanged;
-
-  @override
-  State<_ChatRouteVisibilityProbe> createState() =>
-      _ChatRouteVisibilityProbeState();
-}
-
-class _ChatRouteVisibilityProbeState extends State<_ChatRouteVisibilityProbe> {
-  bool? _isVisible;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final isVisible = ModalRoute.of(context)?.isCurrent ?? true;
-    if (_isVisible == isVisible) return;
-    _isVisible = isVisible;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.onVisibilityChanged(isVisible);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => const SizedBox.shrink();
-}
-
 /// Combines the last persisted history with the in-memory history owned by an
 /// active background stream. The live snapshot wins for an existing message,
 /// while newly sent messages that have not reached persistence are appended.
@@ -193,66 +165,56 @@ List<ChatMessage> mergeStreamingHistory(
 
 class _ChatPageState extends ConsumerState<ChatPage>
     with WidgetsBindingObserver {
-  bool get _isChatRouteVisible {
-    if (!mounted ||
-        ModalRoute.of(context)?.isCurrent != true ||
-        !ChatTabVisibility.of(context) ||
-        !RootRouteVisibilityScope.of(context)) {
-      return false;
+  ({String conversationId, String messageId})? _pendingReplyRead;
+
+  bool _replyAvailableInChat(
+      Conversation conversation, String id, FinishingReply? finishing) {
+    final saved = conversation.completedReplyId == id;
+    if (!saved && finishing?.messageId != id) return false;
+    // Attachments need page history. Text, reasoning and tool cards can
+    // already be visible in live segments while persistence is pending.
+    final displayed = _history.lastOrNull;
+    if (saved && displayed?.id == id && displayed?.isStreaming == false) {
+      return true;
     }
-    return true;
+    final segments = _chatSegments[id];
+    if (segments == null) return false;
+    final reply = saved ? conversation.messages.last : null;
+    if (reply != null && reply.attachments.isNotEmpty) return false;
+    if (reply?.content.isNotEmpty ?? finishing!.hasText) {
+      return segments.any((segment) => segment is TextSegment);
+    }
+    return segments.any(
+        (segment) => segment is ReasoningSegment || segment is ToolCallSegment);
   }
 
-  void _markReplyReadIfVisible({
-    required String? conversationId,
-    required String? messageId,
-  }) {
-    if (!mounted || conversationId == null || messageId == null) {
-      return;
+  // Observe the nested route separately so modal transitions don't rebuild
+  // the whole chat. A final reply can be visible before the save future ends.
+  Widget _buildReplyReadProbe(BuildContext context) {
+    final pending = _pendingReplyRead;
+    if (pending != null && ModalRoute.isCurrentOf(context) == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted ||
+            _pendingReplyRead != pending ||
+            ModalRoute.isCurrentOf(context) != true ||
+            !ChatTabVisibility.of(context) ||
+            !RootRouteVisibilityScope.of(context) ||
+            ref.read(activeConversationIdProvider) != pending.conversationId) {
+          return;
+        }
+        _pendingReplyRead = null;
+        final finishing =
+            ref.read(finishingReplyProvider(pending.conversationId));
+        if (finishing?.messageId == pending.messageId) {
+          finishing!.acknowledge();
+        }
+        ref.read(conversationsProvider.notifier).markReplyRead(
+              pending.conversationId,
+              messageId: pending.messageId,
+            );
+      });
     }
-    if (ref.read(activeConversationIdProvider) != conversationId) {
-      return;
-    }
-    if (!_isChatRouteVisible) {
-      _pendingReplyReadOnVisible = (
-        conversationId: conversationId,
-        messageId: messageId,
-      );
-      return;
-    }
-    ref
-        .read(conversationsProvider.notifier)
-        .markReplyRead(conversationId, messageId: messageId);
-    if (_pendingReplyReadOnVisible?.messageId == messageId &&
-        _pendingReplyReadOnVisible?.conversationId == conversationId) {
-      _pendingReplyReadOnVisible = null;
-    }
-  }
-
-  ({String conversationId, String messageId})? _pendingReplyReadOnVisible;
-  bool _pendingReplyReadRetryScheduled = false;
-
-  void _retryPendingReplyReadWhenVisible() {
-    if (!mounted ||
-        _pendingReplyReadOnVisible == null ||
-        _pendingReplyReadRetryScheduled) {
-      return;
-    }
-    _pendingReplyReadRetryScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _pendingReplyReadRetryScheduled = false;
-      if (!mounted) return;
-      final pendingReplyRead = _pendingReplyReadOnVisible;
-      if (pendingReplyRead == null) return;
-      _markReplyReadIfVisible(
-        conversationId: pendingReplyRead.conversationId,
-        messageId: pendingReplyRead.messageId,
-      );
-    });
-  }
-
-  void _onChatRouteVisibilityChanged(bool isVisible) {
-    if (isVisible) _retryPendingReplyReadWhenVisible();
+    return const SizedBox.shrink();
   }
 
   InMemoryChatController? _controller;
@@ -644,10 +606,6 @@ class _ChatPageState extends ConsumerState<ChatPage>
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final activeId = ref.watch(activeConversationIdProvider);
-    final pendingReplyRead = _pendingReplyReadOnVisible;
-    if (isChatVisible && pendingReplyRead?.conversationId == activeId) {
-      _retryPendingReplyReadWhenVisible();
-    }
     final streamingConvs = ref.watch(streamingConversationsProvider);
     final isStreaming = activeId != null && streamingConvs.contains(activeId);
     final streamingMsgId =
@@ -905,6 +863,9 @@ class _ChatPageState extends ConsumerState<ChatPage>
             },
           );
 
+    final pending = _pendingReplyRead;
+    final finishing =
+        activeId == null ? null : ref.watch(finishingReplyProvider(activeId));
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -914,13 +875,19 @@ class _ChatPageState extends ConsumerState<ChatPage>
             child: pageLayout,
           ),
         ),
-        Positioned(
-          left: 0,
-          top: 0,
-          child: _ChatRouteVisibilityProbe(
-            onVisibilityChanged: _onChatRouteVisibilityChanged,
+        if (isChatVisible &&
+            !_isInitialChatLoadPending &&
+            !_pendingInitialScrollAdjustment &&
+            pending != null &&
+            pending.conversationId == activeId &&
+            currentConversation != null &&
+            _replyAvailableInChat(
+                currentConversation, pending.messageId, finishing))
+          Positioned(
+            left: 0,
+            top: 0,
+            child: Builder(builder: _buildReplyReadProbe),
           ),
-        ),
       ],
     );
   }

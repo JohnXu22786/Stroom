@@ -238,6 +238,25 @@ class Conversation {
   /// interpreted as read during migration.
   bool isManuallyUnread;
 
+  /// Only a successful reply at the end of the history can produce a new
+  /// unread indicator. A user message, partial reply or error cannot.
+  String? get completedReplyId {
+    final last = messages.lastOrNull;
+    if (last == null ||
+        last.role != 'assistant' ||
+        last.isStreaming ||
+        last.isError) {
+      return null;
+    }
+    return last.id;
+  }
+
+  bool isUnread({required bool isRunning}) {
+    final replyId = completedReplyId;
+    return isManuallyUnread ||
+        (!isRunning && replyId != null && replyId != lastReadMessageId);
+  }
+
   /// 最近一次请求的实际输入 token 数（来自 API 返回的 usage，非估算）。
   /// 用于标题栏下方的上下文显示与压缩触发判断。null = 尚无计量。
   int? lastInputTokens;
