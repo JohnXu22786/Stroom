@@ -190,6 +190,46 @@ const llmAccountShortcutPresets = <String, LlmProviderPreset>{
     displayName: 'OpenRouter',
     baseUrl: 'https://openrouter.ai/api/v1/chat/completions',
   ),
+  'megabrain-gateway': LlmProviderPreset(
+    id: 'megabrain-gateway',
+    displayName: 'MegaBrain · OmniRoute',
+    baseUrl: '',
+  ),
+  'mistral-vibe-gateway': LlmProviderPreset(
+    id: 'mistral-vibe-gateway',
+    displayName: 'Mistral Vibe · OmniRoute',
+    baseUrl: '',
+  ),
+  'minimax-code-gateway': LlmProviderPreset(
+    id: 'minimax-code-gateway',
+    displayName: 'MiniMax Code · OmniRoute',
+    baseUrl: '',
+  ),
+  'qwenwork-gateway': LlmProviderPreset(
+    id: 'qwenwork-gateway',
+    displayName: 'QwenWork · OmniRoute',
+    baseUrl: '',
+  ),
+  'qwenwork-enterprise-gateway': LlmProviderPreset(
+    id: 'qwenwork-enterprise-gateway',
+    displayName: 'QwenWork Enterprise · OmniRoute',
+    baseUrl: '',
+  ),
+  'freebuff-gateway': LlmProviderPreset(
+    id: 'freebuff-gateway',
+    displayName: 'Freebuff · OmniRoute',
+    baseUrl: '',
+  ),
+  'inf-code-gateway': LlmProviderPreset(
+    id: 'inf-code-gateway',
+    displayName: 'Inf Code · OmniRoute',
+    baseUrl: '',
+  ),
+  'codex-gateway': LlmProviderPreset(
+    id: 'codex-gateway',
+    displayName: 'Codex · OmniRoute',
+    baseUrl: '',
+  ),
   'claude-gateway': LlmProviderPreset(
     id: 'claude-gateway',
     displayName: 'Claude · OmniRoute / CLIProxyAPI',
@@ -253,7 +293,21 @@ const omniRouteWebAliases = {
   'notrack-web': 'ntw',
 };
 
-const subscriptionGateways = {'claude-gateway', 'gemini-gateway'};
+// OmniRoute b677395d registry. Keep upstream account selection explicit.
+const pairedGatewayRoutes = {
+  'megabrain-gateway': (name: 'MegaBrain', provider: 'megabrain', alias: 'mb'),
+  'mistral-vibe-gateway': (name: 'Mistral Vibe', provider: 'mistral-vibe', alias: 'mvibe'),
+  'minimax-code-gateway': (name: 'MiniMax Code', provider: 'minimax-code', alias: 'mmcode'),
+  'qwenwork-gateway': (name: 'QwenWork', provider: 'qwenwork', alias: 'qww'),
+  'qwenwork-enterprise-gateway': (name: 'QwenWork Enterprise', provider: 'qwenwork-enterprise', alias: 'qwwe'),
+  'freebuff-gateway': (name: 'Freebuff', provider: 'freebuff', alias: 'fb'),
+  'inf-code-gateway': (name: 'Inf Code', provider: 'inf-code', alias: 'infc'),
+  'codex-gateway': (name: 'Codex', provider: 'codex', alias: 'cx'),
+};
+
+final subscriptionGateways = Set.unmodifiable({
+  'claude-gateway', 'gemini-gateway', ...pairedGatewayRoutes.keys,
+});
 
 bool isGatewayPreset(Object? id) =>
     id == 'omniroute' || subscriptionGateways.contains(id);
@@ -271,6 +325,15 @@ bool _matchesGateway(Object? preset, String id, Object? owner) {
         (owner == null || owner == entry.key || owner == entry.value));
   }
   if (!subscriptionGateways.contains(preset)) return false;
+  final route = pairedGatewayRoutes[preset];
+  if (route != null) {
+    if (slash <= 0) return false;
+    final prefix = id.substring(0, slash);
+    bool accepts(Object? value) => value == route.provider || value == route.alias;
+    return accepts(prefix) && (owner == null || accepts(owner)) &&
+        id.substring(slash + 1).split('/').every((segment) =>
+            RegExp(r'^[a-zA-Z0-9_][a-zA-Z0-9._:+-]*$').hasMatch(segment));
+  }
   final claude = preset == 'claude-gateway';
   final model = id.substring(slash + 1);
   if (!RegExp(r'^[a-zA-Z0-9._:-]+$').hasMatch(model) ||

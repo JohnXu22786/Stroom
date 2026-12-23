@@ -5,7 +5,7 @@ import 'dart:math';
 import 'dart:math' as math;
 
 import 'package:dio/dio.dart' show CancelToken;
-import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -10734,7 +10734,7 @@ bool _isWebOrPhone(BuildContext context) =>
 bool _needsGatewayUrl(BuildContext context, String id) =>
     subscriptionGateways.contains(id) || id == 'omniroute' && _isWebOrPhone(context);
 
-const _compatibleDefaults = {
+final _compatibleDefaults = {
   'claude-gateway': (name: 'Claude', url: '', auth: 'api_key'),
   'gemini-gateway': (name: 'Gemini', url: '', auth: 'api_key'),
   'omniroute': (
@@ -10752,6 +10752,8 @@ const _compatibleDefaults = {
     url: 'http://localhost:1234/v1/chat/completions',
     auth: 'none',
   ),
+  for (final route in pairedGatewayRoutes.entries)
+    route.key: (name: route.value.name, url: '', auth: 'api_key'),
 };
 
 String _shortcutTitle(String id, AppLocalizations? l10n) {
@@ -11216,7 +11218,9 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
       final options = query.isNotEmpty
           ? groups.values.expand((items) => items).toList()
           : groups[_selectedVendor]!;
-      final prioritizeGateways = _isWebOrPhone(context);
+      final prioritizeGateways = _isWebOrPhone(context) &&
+          query != 'api_key' &&
+          query != _connectorAuthLabel('api_key', l10n: l10n).toLowerCase();
       options.sort((a, b) {
         if (a.login != b.login) return a.login ? -1 : 1;
         if (prioritizeGateways && isGatewayPreset(a.id) != isGatewayPreset(b.id)) {

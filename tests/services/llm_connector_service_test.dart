@@ -7,7 +7,8 @@ import 'package:http/testing.dart' as graph_mock;
 import 'package:stroom/services/m365_graph_auth.dart';
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:stroom/ai_gateway/realtime_channel_io.dart';
+import 'package:stroom/ai_gateway/realtime_channel_unsupported.dart'
+    if (dart.library.io) 'package:stroom/ai_gateway/realtime_channel_io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'package:dio/dio.dart';
@@ -133,6 +134,7 @@ void main() {
       'chatplayground': 'cpl',
       'notrack-web': 'ntw',
     };
+    final route = pairedGatewayRoutes[preset];
     final ids = [
       for (final entry in routes.entries) '${entry.value}/family/chat-model',
     ];
@@ -166,7 +168,13 @@ void main() {
                   'owned_by': entry.key,
                   'id': '${entry.value}/family/chat-model',
                 },
-              {'id': 'claude-web/opus', 'owned_by': 'claude-web'},
+              for (final provider in pairedGatewayRoutes.values) ...[
+                  {'id': '${provider.alias}/family/chat', 'owned_by': provider.provider},
+                  {'id': '${provider.provider}/chat', 'owned_by': provider.alias},
+                  {'id': '${provider.alias}/foreign', 'owned_by': 'combo'},
+                  {'id': '${provider.alias}/hidden', 'supported_in_api': false},
+                ],
+                {'id': 'claude-web/opus', 'owned_by': 'claude-web'},
               {'id': 'cw/hidden', 'supported_in_api': false},
               {'id': 'cw/batch', 'capabilities': {'streaming': false}},
               {
@@ -199,6 +207,10 @@ void main() {
         final body = jsonDecode(await utf8.decoder.bind(request).join());
         sent.add(body['model'] as String);
         expect(body['messages'].last['content'], 'ask');
+        if (route != null && sent.length > 1) {
+          expect(body['messages'].map((dynamic m) => m['content']),
+              ['first', 'reply', 'ask']);
+        }
         if (body['stream'] == true) {
           response.headers.contentType = ContentType('text', 'event-stream');
           response.write(
@@ -236,12 +248,13 @@ void main() {
         'cc/claude-sonnet', 'claude/opus', 'cw/claude-sonnet', 'claude-sonnet'],
       'gemini-gateway' => ['agy/gemini-pro',
         'antigravity/gemini-flash', 'gweb/gemini-flash', 'gemini-pro'],
+      _ when route != null => ['${route.alias}/family/chat', '${route.provider}/chat'],
       _ => [...ids, 'claude-web/opus', 'cw/gpt-5', 'gweb/gpt-5',
           'cw/claude-sonnet', 'gweb/gemini-flash'],
     });
     if (preset != 'omniroute') {
       expect(models.last.config['extensions']['openai-compatibility']['owned_by'],
-          preset == 'claude-gateway' ? 'anthropic' : 'google');
+          route?.alias ?? (preset == 'claude-gateway' ? 'anthropic' : 'google'));
     }
     final saved = await accounts.saveAccount(
       LlmAccount(
@@ -334,10 +347,14 @@ void main() {
         'reply',
       );
       final events = await chat.chatStream(const [
+        {'role': 'user', 'content': 'first'},
+        {'role': 'assistant', 'content': 'reply'},
         {'role': 'user', 'content': 'ask'},
       ]).toList();
       expect(events.map((event) => event.text).join(), 'streamed');
       final taskEvents = await provider.chatStream(const [
+        {'role': 'user', 'content': 'first'},
+        {'role': 'assistant', 'content': 'reply'},
         {'role': 'user', 'content': 'ask'},
       ]).toList();
       expect(taskEvents.map((event) => event.text).join(), 'streamed');
@@ -402,7 +419,7 @@ void main() {
     }
   }
 
-  for (final preset in ['omniroute', 'claude-gateway', 'gemini-gateway']) {
+  for (final preset in ['omniroute', ...subscriptionGateways]) {
     test('OmniRoute $preset discovery and serialized Chat and Task Flow',
         () => checkGateway(preset));
   }
