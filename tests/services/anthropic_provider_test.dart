@@ -230,6 +230,28 @@ void main() {
       expect((body['thinking'] as Map)['type'], 'enabled');
     });
 
+    test('extended thinking 开启时省略不兼容的 top_p', () {
+      final body = provider.buildBody(
+        [
+          {'role': 'user', 'content': 'hi'},
+        ],
+        model: 'claude-3-7-sonnet',
+        extraParams: {
+          'thinking': {'type': 'enabled', 'budget_tokens': 1024},
+          'top_p': 0.8,
+        },
+      );
+      expect(body['thinking'], isNotNull);
+      expect(body, isNot(contains('top_p')));
+
+      final topPOnlyBody = provider.buildBody(
+        const [],
+        model: 'claude-3-7-sonnet',
+        extraParams: {'top_p': 0.8},
+      );
+      expect(topPOnlyBody['top_p'], 0.8);
+    });
+
     test('无 extended thinking 时 temperature 透传', () {
       final body = provider.buildBody(
         [
