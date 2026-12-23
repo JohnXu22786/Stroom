@@ -9044,6 +9044,46 @@ void main() {
     expect(savedKey.endpointConfig, isNot(contains('apiKey')));
   });
 
+  testWidgets('MegaBrain starts its own device flow', (tester) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    final oauthAuthorization = _RecordingOAuthAuthorization();
+    final gateway = _testGateway(
+      service,
+      oauthAuthorization: oauthAuthorization,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(home: LlmAccountManagementPage(gateway: gateway)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    final provider = gateway.providerCatalog.findProvider('megabrain')!;
+    await selectConnector(tester, provider.id, 'oauth');
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('llm_account_name')),
+      'MegaBrain',
+    );
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.tap(saveAction().last);
+    await tester.pump();
+    await tester.pump();
+
+    expect(oauthAuthorization.kiloDeviceAuthorizationAccounts, hasLength(1));
+    expect(find.text('KILO-1234'), findsOneWidget);
+    expect(oauthAuthorization.kiloDeviceAuthorizationAccounts.single.connectorType,
+        'megabrain');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('Kilo Code OAuth launches its device-code authorization', (
     tester,
   ) async {

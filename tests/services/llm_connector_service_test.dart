@@ -10221,6 +10221,36 @@ void main() {
       expect(request.toString(), contains('api.example.test'));
     });
 
+    test('Vibe uses plan key on fixed HTTP route', () {
+      final request = builder.build(
+        account: _account('mv', 'mistral-vibe', authType: 'oauth'),
+        credential: jsonEncode({'access_token': 'mock'}),
+        modelId: 'mistral-vibe-cli-latest',
+        body: const {'model': 'mistral-vibe-cli-latest', 'messages': []},
+        stream: true,
+      );
+      expect(request.uri.toString(), 'https://api.mistral.ai/v1/chat/completions');
+      expect(request.headers['Authorization'], 'Bearer mock');
+    });
+
+    test('MegaBrain pins the free model and identifies Stroom', () {
+      final account = _account('mb', 'megabrain', authType: 'oauth');
+      final request = builder.build(
+        account: account,
+        credential: jsonEncode({'access_token': 'mock'}),
+        modelId: 'mb-auto/free',
+        body: const {'model': 'mb-auto/free', 'messages': []},
+        stream: true,
+      );
+      expect(request.uri.toString(), 'https://api.getmegabrain.com/api/openrouter/chat/completions');
+      expect(request.headers['Authorization'], 'Bearer mock');
+      expect(request.headers['X-KILOCODE-EDITORNAME'], 'Stroom');
+      expect(request.headers['X-KILOCODE-FEATURE'], isNull);
+      expect(() => builder.build(account: account, credential: 'mock',
+        modelId: 'other', body: const {'model': 'other', 'messages': []}),
+        throwsA(isA<LlmAccountConnectorException>()));
+    });
+
     test('Kilo Code separates anonymous free routing from account auth', () {
       final anonymous = builder.build(
         account: _account('kilo-anonymous', 'kilocode', authType: 'none'),

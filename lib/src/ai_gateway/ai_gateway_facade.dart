@@ -1167,13 +1167,23 @@ class _LlmGatewayOAuthAuthorization
   Future<AiGatewayOAuthDeviceAuthorization> beginKiloDeviceAuthorization(
     AiGatewayAccount account,
   ) async {
-    if (account.connectorType != 'kilocode' ||
+    if (!const {'kilocode', 'megabrain', 'mistral-vibe'}.contains(account.connectorType) ||
         account.authType != 'oauth' ||
         !LlmOAuthProviderPolicy.forProvider(account.connectorType).supported) {
       throw const AiGatewayOAuthException();
     }
     try {
-      final deviceCode = await _tokenClient.startKiloDeviceAuthorization();
+      if (account.connectorType == 'mistral-vibe') {
+        return _LlmKiloDeviceAuthorization(
+          account: account,
+          vibe: await _tokenClient.startVibeAuthorization(),
+          tokenClient: _tokenClient,
+          accountManagement: _accountManagement,
+        );
+      }
+      final deviceCode = await _tokenClient.startKiloDeviceAuthorization(
+        megaBrain: account.connectorType == 'megabrain',
+      );
       return _LlmKiloDeviceAuthorization(
         account: account,
         deviceCode: deviceCode,
@@ -1739,7 +1749,8 @@ class _LlmCursorOAuthAuthorization
 
 class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization {
   final AiGatewayAccount _account;
-  final LlmKiloDeviceCode _deviceCode;
+  final LlmKiloDeviceCode? _deviceCode;
+  final VibeAuthorization? _vibe;
   final LlmOAuthTokenClient _tokenClient;
   final _LlmGatewayAccountManagement _accountManagement;
   final CancelToken _cancelToken = CancelToken();
@@ -1749,31 +1760,33 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization {
 
   _LlmKiloDeviceAuthorization({
     required AiGatewayAccount account,
-    required LlmKiloDeviceCode deviceCode,
+    LlmKiloDeviceCode? deviceCode,
+    VibeAuthorization? vibe,
     required LlmOAuthTokenClient tokenClient,
     required _LlmGatewayAccountManagement accountManagement,
   })  : _account = account,
         _deviceCode = deviceCode,
+        _vibe = vibe,
         _tokenClient = tokenClient,
         _accountManagement = accountManagement {
     _completed = _complete();
   }
 
   @override
-  Uri get verificationUri => _deviceCode.verificationUri;
+  Uri get verificationUri => _vibe?.verificationUri ?? _deviceCode!.verificationUri;
 
   @override
-  Uri get verificationUriComplete => _deviceCode.verificationUriComplete;
+  Uri get verificationUriComplete => _vibe?.verificationUri ?? _deviceCode!.verificationUriComplete;
 
   @override
   bool get hasCompleteVerificationUri =>
-      _deviceCode.verificationUriComplete != _deviceCode.verificationUri;
+      _vibe != null || _deviceCode!.verificationUriComplete != _deviceCode.verificationUri;
 
   @override
-  String get userCode => _deviceCode.userCode;
+  String get userCode => _deviceCode?.userCode ?? '';
 
   @override
-  DateTime? get expiresAt => null;
+  DateTime? get expiresAt => _vibe?.expiresAt;
 
   @override
   bool get approvalReceived => _approvalReceived;
@@ -1796,20 +1809,26 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization {
 
   Future<AiGatewayAccount> _complete() async {
     try {
-      final tokenBundle = await _tokenClient.pollKiloDeviceAuthorization(
-        _deviceCode,
+      final tokenBundle = _vibe != null
+          ? await _tokenClient.pollVibeAuthorization(_vibe, cancelToken: _cancelToken)
+          : await _tokenClient.pollKiloDeviceAuthorization(
+        _deviceCode!,
         cancelToken: _cancelToken,
       );
       if (_cancelToken.isCancelled) throw const AiGatewayOAuthException();
       _markApprovalReceived();
-      final models = _account.models.isNotEmpty
+      final defaults = _vibe != null ? const ['mistral-vibe-cli-latest']
+          : _account.connectorType == 'megabrain'
+          ? const ['mb-auto/free']
+          : kPinnedKiloCodeModels;
+      final models = _account.models.isNotEmpty && _account.connectorType == 'kilocode'
           ? _account.models
           : [
-              for (var index = 0; index < kPinnedKiloCodeModels.length; index++)
+              for (var index = 0; index < defaults.length; index++)
                 AiGatewayUpstreamModel(
                   id: '${_account.id}:catalog:$index',
-                  upstreamModelId: kPinnedKiloCodeModels[index],
-                  displayName: kPinnedKiloCodeModels[index],
+                  upstreamModelId: defaults[index],
+                  displayName: defaults[index],
                   capabilities: const {'chat': true, 'streaming': true},
                   config: const {'catalogSource': 'provider_model_registry'},
                 ),

@@ -760,7 +760,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         if (route.isActive) navigator.removeRoute(route);
       }
     }
-    if (result.account.connectorType == 'kilocode') {
+    if (const {'kilocode', 'megabrain', 'mistral-vibe'}.contains(result.account.connectorType)) {
       return _showDeviceAuthorization(
         result.account,
         () => gateway.oauthAuthorization.beginKiloDeviceAuthorization(
@@ -3081,6 +3081,7 @@ class _DeviceAuthorizationDialogState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 12),
+              if (authorization.userCode.isNotEmpty)
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
@@ -3178,7 +3179,7 @@ class _DeviceAuthorizationDialogState
               if (!supportsInAppBrowser)
                 Text(l10n?.llmOAuthSystemOnly ??
                     'In-app sign-in is unavailable. Use the system browser.'),
-              Text(guidance),
+              if (authorization.userCode.isNotEmpty) Text(guidance),
               const SizedBox(height: 8),
               _deviceAuthorizationBrowserButtons(
                 l10n,
@@ -6779,6 +6780,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           'codex-app-server',
           'devin-cli-agentic',
           'kimi-coding',
+          'mistral-vibe',
+          'megabrain',
           'kilocode',
           'grok-cli',
           'xai-oauth',
@@ -7544,7 +7547,9 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                       _connectorType != 'aihorde' &&
                       _connectorType != 'uncloseai' &&
                       _connectorType != 'qoder' &&
-                      _connectorType != 'kilocode' &&
+                      _connectorType != 'mistral-vibe' &&
+                    _connectorType != 'megabrain' &&
+                    _connectorType != 'kilocode' &&
                       _connectorType != 'cline' &&
                       _connectorType != 'clinepass' &&
                       _connectorType != 'trae',
@@ -8149,6 +8154,8 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   onChanged:
                       _connectorType == 'devin-cli-agentic' ||
                           _connectorType == 'kimi-coding' ||
+                          _connectorType == 'mistral-vibe' ||
+                          _connectorType == 'megabrain' ||
                           _connectorType == 'kilocode' ||
                           _connectorType == 'grok-cli' ||
                           _connectorType == 'xai-oauth' ||
@@ -11935,7 +11942,9 @@ String _deviceAuthorizationProviderName(String connectorType) =>
       'codebuddy-cn' => 'CodeBuddy',
       'codebuddy-intl' => 'CodeBuddy International',
       'workbuddy' => 'WorkBuddy',
-      'kilocode' => 'Kilo Code',
+      'mistral-vibe' => 'Mistral Vibe',
+    'megabrain' => 'MegaBrain API · mb-auto/free',
+    'kilocode' => 'Kilo Code',
       'muse-code' => 'Meta Muse Code',
       final other => other,
     };

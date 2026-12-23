@@ -631,6 +631,42 @@ void main() {
     },
   );
 
+  for (final state in ['completed', 'expired', 'denied', 'cancel', 'foreign']) {
+    test('Vibe PKCE $state', () async {
+      final requests = <RequestOptions>[];
+      final dio = Dio()..httpClientAdapter = _OAuthAdapter((request) async {
+        requests.add(request);
+        final data = switch (requests.length) {
+          1 => {'process_id': 'p1',
+            'sign_in_url': 'https://console.mistral.ai/codestral/cli/authenticate?p=p1',
+            'poll_url': state == 'foreign' ? 'https://example.org/api/poll' : 'https://console.mistral.ai/api/poll'},
+          2 => {'status': state, 'exchange_token': 'proof'},
+          _ => {'api_key': 'mock-key'},
+        };
+        return ResponseBody.fromString(jsonEncode(data), 200);
+      });
+      final client = LlmOAuthTokenClient(dio: dio);
+      if (state == 'foreign') {
+        await expectLater(client.startVibeAuthorization(), throwsA(isA<LlmOAuthFlowException>()));
+        return;
+      }
+      final attempt = await client.startVibeAuthorization();
+      final cancel = CancelToken();
+      if (state == 'cancel') cancel.cancel();
+      final result = client.pollVibeAuthorization(attempt, cancelToken: cancel);
+      if (state != 'completed') {
+        await expectLater(result, throwsA(isA<LlmOAuthFlowException>()));
+        expect(requests.length, state == 'cancel' ? 1 : 2);
+        return;
+      }
+      expect((await result)['access_token'], 'mock-key');
+      expect(requests.last.uri.path, '/api/vibe/sign-in/p1/exchange');
+      expect(requests.first.data['code_challenge_method'], 'S256');
+      expect(requests.last.data['code_verifier'], hasLength(43));
+      expect(requests.every((r) => !r.followRedirects), isTrue);
+    });
+  }
+
   test(
     'Kilo Code device authorization uses its custom polling contract',
     () async {
@@ -668,6 +704,40 @@ void main() {
       expect(requests.last.headers['Authorization'], isNull);
     },
   );
+  test('MegaBrain pairs and polls only on its own service', () async {
+    final requests = <RequestOptions>[];
+    final dio = Dio()
+      ..httpClientAdapter = _OAuthAdapter((options) async {
+        requests.add(options);
+        if (options.method == 'POST') {
+          return ResponseBody.fromString(
+            jsonEncode({
+              'code': 'KILO-USER-CODE',
+              'verificationUrl': 'https://app.getmegabrain.com/device-auth',
+            }),
+            200,
+          );
+        }
+        return ResponseBody.fromString(
+          jsonEncode({'status': 'approved', 'token': 'kilo-access-token'}),
+          200,
+        );
+      });
+    final client = LlmOAuthTokenClient(dio: dio);
+
+    final code = await client.startKiloDeviceAuthorization(megaBrain: true);
+    final token = await client.pollKiloDeviceAuthorization(code);
+
+    expect(requests.map((request) => request.uri.toString()), [
+      'https://api.getmegabrain.com/api/device-auth/codes',
+      'https://api.getmegabrain.com/api/device-auth/codes/KILO-USER-CODE',
+    ]);
+    expect(code.userCode, 'KILO-USER-CODE');
+    expect(code.verificationUri.host, 'app.getmegabrain.com');
+    expect(token['access_token'], 'kilo-access-token');
+    expect(token, isNot(contains('refresh_token')));
+    expect(requests.last.headers['Authorization'], isNull);
+  });
 
   test(
     'Kilo Code device authorization rejects an expired poll response',

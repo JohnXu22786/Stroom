@@ -130,6 +130,8 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
     'm365-graph',
     'uc',
           'cloudflare-ai',
+          'mistral-vibe',
+          'megabrain',
           'kilocode',
           'vertex-partner',
           'opencode-go',

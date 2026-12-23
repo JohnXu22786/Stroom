@@ -88,6 +88,8 @@ class LlmOAuthProviderPolicy {
       supported: true,
     ),
     'qoder': LlmOAuthProviderPolicy._(providerId: 'qoder', supported: true),
+    'mistral-vibe': LlmOAuthProviderPolicy._(providerId: 'mistral-vibe', supported: true),
+    'megabrain': LlmOAuthProviderPolicy._(providerId: 'megabrain', supported: true),
     'kilocode': LlmOAuthProviderPolicy._(
       providerId: 'kilocode',
       supported: true,

@@ -251,6 +251,7 @@ Set<String> supportedApiProtocolsForSupplier(
     'codebuddy-intl' ||
     'workbuddy' ||
     'qoder' ||
+    'mistral-vibe' || 'megabrain' ||
     'kilocode' ||
     'trae' ||
     'cloudflare-ai' ||
