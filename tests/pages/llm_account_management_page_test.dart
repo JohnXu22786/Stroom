@@ -329,7 +329,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final modelId = switch (preset) {
+    final paired = pairedGatewayRoutes[preset];
+      final modelId = switch (preset) {
+        _ when paired != null => '${paired.alias}/chat',
       'claude-gateway' => 'cc/claude-sonnet',
       'gemini-gateway' => 'agy/gemini-pro',
       _ => 'deepseek-web/deepseek-chat',
@@ -352,6 +354,7 @@ void main() {
     await tester.tap(find.byTooltip('Add account'));
     await tester.pumpAndSettle();
     await tester.enterText(search, switch (preset) {
+        _ when paired != null => paired.name,
       'claude-gateway' => 'Claude subscription',
       'gemini-gateway' => 'Gemini subscription',
       _ => 'deepseek-web',
@@ -389,6 +392,9 @@ void main() {
     ('claude-gateway', TargetPlatform.macOS),
     ('gemini-gateway', TargetPlatform.linux),
     ('claude-gateway', TargetPlatform.windows),
+    for (final route in pairedGatewayRoutes.keys.indexed)
+      (route.$2, const [TargetPlatform.android, TargetPlatform.iOS,
+        TargetPlatform.linux, TargetPlatform.macOS, TargetPlatform.windows][route.$1 % 5]),
   ]) {
     testWidgets('OmniRoute $preset setup on $platform',
         (tester) => checkGatewayForm(tester, preset, platform));
