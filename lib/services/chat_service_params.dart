@@ -74,10 +74,9 @@ extension _ChatServiceParamsExt on ChatService {
   /// Rule: ALL enabled params from provider AND model are used.
   ///       If duplicate names, model's value wins.
   /// Assistant-level params take final precedence.
-  /// Reasoning params: the reasoning toggle (provider + model) is always
-  /// sent when filled (onValue/offValue per the reasoning switch); additional
-  /// reasoning params from both layers are sent only when [reasoning] is true
-  /// and a value was selected for them.
+  /// Reasoning toggle params from both layers are sent only when [reasoning]
+  /// is true. Additional reasoning params are also sent only when [reasoning]
+  /// is true and a value was selected for them.
   ///
   /// Custom params with invalid JSON values are omitted from the result (and
   /// NOT sent as quoted strings). The omission is logged so the user can
@@ -170,10 +169,8 @@ extension _ChatServiceParamsExt on ChatService {
       );
 
       // Provider-level reasoning params:
-      // - The reasoning toggle (isReasoningToggle=true) is ALWAYS sent when
-      //   filled, mirroring the model level below: onValue when reasoning
-      //   is on, offValue when off. Sending the off value explicitly lets
-      //   the API disable reasoning instead of leaving the toggle absent.
+      // - The reasoning toggle (isReasoningToggle=true) is sent only when
+      //   reasoning is on. When off, omission lets the API use its default.
       // - Additional reasoning params are only sent when reasoning is ON
       //   and a value was selected for them AND the param is usable
       //   ([ReasoningParam.isUsable]): a name-only param (no options,
@@ -193,7 +190,9 @@ extension _ChatServiceParamsExt on ChatService {
         }
       }
 
-      if (providerToggleParam != null && providerToggleParam.isFilledToggle) {
+      if (reasoning &&
+          providerToggleParam != null &&
+          providerToggleParam.isFilledToggle) {
         // boolean 类型开关没有开/关值（输入框隐藏）：空值按
         // 'true'/'false' 发送。
         final onValue = providerToggleParam.onValue;
@@ -284,9 +283,8 @@ extension _ChatServiceParamsExt on ChatService {
     );
 
     // Model-level reasoning params:
-    // - The reasoning toggle param (isReasoningToggle=true) controls the
-    //   overall reasoning on/off: when reasoning=true send onValue,
-    //   when reasoning=false send offValue.
+    // - The reasoning toggle param (isReasoningToggle=true) is sent only
+    //   when reasoning is on; when off it is omitted.
     //   If the toggle fields are all empty, skip it entirely (no toggle configured).
     // - Additional reasoning params (isReasoningToggle=false) are only sent
     //   when reasoning is ON and the param's own enabled flag is set.
@@ -304,7 +302,7 @@ extension _ChatServiceParamsExt on ChatService {
     }
 
     // Only send reasoning toggle if it exists AND is filled (has a paramName)
-    if (toggleParam != null && toggleParam.isFilledToggle) {
+    if (reasoning && toggleParam != null && toggleParam.isFilledToggle) {
       // boolean 类型开关没有开/关值（输入框隐藏）：空值按
       // 'true'/'false' 发送。
       final onValue = toggleParam.onValue;
