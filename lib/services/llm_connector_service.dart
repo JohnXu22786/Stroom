@@ -784,6 +784,20 @@ abstract final class LlmConnectorRegistry {
       modelCatalog: kPinnedQoderModels,
     ),
     LlmConnectorDefinition(
+      id: 'mistral-vibe',
+      displayName: 'Mistral Vibe',
+      protocol: LlmNativeProtocol.openAIChatCompletions,
+      authTypes: {'oauth'},
+      modelCatalog: ['mistral-vibe-cli-latest'],
+    ),
+    LlmConnectorDefinition(
+      id: 'megabrain',
+      displayName: 'MegaBrain API',
+      protocol: LlmNativeProtocol.openAIChatCompletions,
+      authTypes: {'oauth'},
+      modelCatalog: ['mb-auto/free'],
+    ),
+    LlmConnectorDefinition(
       id: 'kilocode',
       displayName: 'Kilo Code',
       protocol: LlmNativeProtocol.kiloCodeChatCompletions,
@@ -1030,6 +1044,7 @@ abstract final class LlmConnectorRegistry {
         'gitlab-duo' ||
         'zed-hosted' ||
         'qoder' ||
+        'mistral-vibe' || 'megabrain' ||
         'kilocode' => 'openai',
         'claude' => 'anthropic',
         'gemini' => 'google.gemini.generate_content',
@@ -3174,6 +3189,7 @@ class LlmAccountConnectorService {
       'github',
       'ghe-copilot',
       'zed-hosted',
+      'megabrain',
       'kilocode',
       'openference',
       'openference-api',
@@ -5203,6 +5219,7 @@ class LlmAccountConnectorService {
       'codebuddy-cn' => 'https://copilot.tencent.com/v2',
       'codebuddy-intl' => 'https://www.codebuddy.ai/v2',
       'workbuddy' => 'https://www.workbuddy.ai/v2',
+      'megabrain' => 'https://api.getmegabrain.com/api/openrouter',
       'kilocode' => 'https://api.kilo.ai/api/openrouter',
       'vertex' || 'vertex-partner' => _vertexBaseUrl(account.endpointConfig),
       'ollama' => null,
@@ -5210,6 +5227,7 @@ class LlmAccountConnectorService {
       _ => null,
     };
     final base =
+        account.connectorType == 'megabrain' ||
         account.connectorType == 'kilocode' ||
             account.connectorType == 'uncloseai'
         ? fallbackBase
@@ -5299,6 +5317,7 @@ class LlmAccountConnectorService {
     final usesGrokBuildOAuth =
         account.authType == 'oauth' && account.connectorType == 'grok-cli';
     final usesKiloOAuth =
+        account.authType == 'oauth' && account.connectorType == 'megabrain' ||
         account.authType == 'oauth' && account.connectorType == 'kilocode';
     final configuredHeaders = account.endpointConfig['headers'];
     if (configuredHeaders is Map) {
@@ -8207,6 +8226,16 @@ class LlmNativeRequestBuilder {
             !kPinnedKimiCodeModels.contains(modelId))) {
       throw const LlmAccountConnectorException();
     }
+    if (account.connectorType == 'mistral-vibe' &&
+        (account.authType != 'oauth' || modelId != 'mistral-vibe-cli-latest' ||
+            nativeFormat != null && nativeFormat != 'openai.chat_completions')) {
+      throw const LlmAccountConnectorException();
+    }
+    if (account.connectorType == 'megabrain' &&
+        (account.authType != 'oauth' || modelId != 'mb-auto/free' ||
+            nativeFormat != null && nativeFormat != 'openai.chat_completions')) {
+      throw const LlmAccountConnectorException();
+    }
     if (account.connectorType == 'kilocode' &&
         account.authType == 'none' &&
         !kKiloCodeAnonymousFreeModelIds.contains(modelId)) {
@@ -8392,6 +8421,7 @@ class LlmNativeRequestBuilder {
         ]);
         if (machineId != null) headers['x-client-machine-id'] = machineId;
         break;
+      case 'megabrain':
       case 'kilocode':
         headers['Authorization'] =
             'Bearer ${account.authType == 'none' ? 'anonymous' : secret}';
@@ -9085,6 +9115,8 @@ class LlmNativeRequestBuilder {
     'codex' ||
     'claude' ||
     'kimi-coding' ||
+    'mistral-vibe' ||
+    'megabrain' ||
     'kilocode' ||
     'kimi' ||
     'kimi-ai' ||
@@ -9499,6 +9531,12 @@ class LlmNativeRequestBuilder {
         };
       case 'qoder':
         baseUrl = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
+        path = '/chat/completions';
+      case 'mistral-vibe':
+        baseUrl = 'https://api.mistral.ai/v1';
+        path = '/chat/completions';
+      case 'megabrain':
+        baseUrl = 'https://api.getmegabrain.com/api/openrouter';
         path = '/chat/completions';
       case 'kilocode':
         baseUrl = 'https://api.kilo.ai/api/openrouter';
@@ -9994,6 +10032,8 @@ class LlmNativeRequestBuilder {
       'github' => host == 'api.githubcopilot.com',
       'ghe-copilot' => _validGheCopilotHost(host, account.endpointConfig),
       'qoder' => host == 'dashscope.aliyuncs.com',
+      'mistral-vibe' => host == 'api.mistral.ai',
+      'megabrain' => host == 'api.getmegabrain.com',
       'kilocode' => host == 'api.kilo.ai',
       'cline' || 'clinepass' => host == 'api.cline.bot',
       'grok-cli' => host == 'cli-chat-proxy.grok.com',

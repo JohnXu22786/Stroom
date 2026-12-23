@@ -1,10 +1,20 @@
 import 'dart:convert';
+import 'dart:math' show Random;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:jose/jose.dart';
 import 'package:crypto/crypto.dart';
 
 import 'llm_oauth_flow.dart';
+
+class VibeAuthorization {
+  final String _process;
+  final Uri verificationUri;
+  final Uri _poll;
+  final String _verifier;
+  final DateTime expiresAt;
+  const VibeAuthorization._(this._process, this.verificationUri, this._poll, this._verifier, this.expiresAt);
+}
 
 /// Exchanges one-use authorization codes and verifies provider identity data.
 /// Token values are returned only to the caller for immediate secure storage.
@@ -580,18 +590,89 @@ class LlmOAuthTokenClient {
     }
   }
 
-  Future<LlmKiloDeviceCode> startKiloDeviceAuthorization() async {
+  Future<VibeAuthorization> startVibeAuthorization() async {
+    final random = Random.secure();
+    final verifier = base64Url.encode(List.generate(32, (_) => random.nextInt(256))).replaceAll('=', '');
+    final challenge = base64Url.encode(sha256.convert(ascii.encode(verifier)).bytes).replaceAll('=', '');
+    try {
+      final result = await _dio.postUri<Object?>(
+        Uri.https('console.mistral.ai', '/api/vibe/sign-in'),
+        data: {'code_challenge': challenge, 'code_challenge_method': 'S256'},
+        options: Options(followRedirects: false),
+      );
+      final data = _jsonObject(result.data);
+      final process = _nonEmptyString(data['process_id']);
+      final signIn = Uri.parse(data['sign_in_url'] as String);
+      final poll = Uri.parse(data['poll_url'] as String);
+      for (final uri in [signIn, poll]) {
+        if (uri.origin != 'https://console.mistral.ai' || uri.userInfo.isNotEmpty || uri.hasFragment) {
+          throw const LlmOAuthFlowException();
+        }
+      }
+      const page = '/codestral/cli/authenticate';
+      if (process == null || !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(process) ||
+          !(signIn.path == page || signIn.path.startsWith('$page/')) ||
+          !poll.path.startsWith('/api/')) throw const LlmOAuthFlowException();
+      final now = DateTime.now();
+      final limit = now.add(const Duration(minutes: 15));
+      final expiry = DateTime.tryParse(data['expires_at'] as String? ?? '') ?? limit;
+      if (!expiry.isAfter(now)) throw const LlmOAuthFlowException();
+      return VibeAuthorization._(process, signIn, poll, verifier, expiry.isBefore(limit) ? expiry : limit);
+    } catch (_) {
+      throw const LlmOAuthFlowException();
+    }
+  }
+
+  Future<Map<String, dynamic>> pollVibeAuthorization(VibeAuthorization attempt,
+      {required CancelToken cancelToken}) async {
+    try {
+      while (!cancelToken.isCancelled && DateTime.now().isBefore(attempt.expiresAt)) {
+        final response = await _dio.getUri<Object?>(attempt._poll,
+            cancelToken: cancelToken, options: Options(followRedirects: false));
+        final data = _jsonObject(response.data);
+        if (data['status'] == 'pending' || data['status'] == null) {
+          await _waitForKiloPollingInterval(const Duration(seconds: 3), cancelToken);
+          continue;
+        }
+        final exchange = _nonEmptyString(data['exchange_token']);
+        if (data['status'] != 'completed' || exchange == null ||
+            !DateTime.now().isBefore(attempt.expiresAt)) break;
+        final issued = await _dio.postUri<Object?>(
+          Uri.https('console.mistral.ai', '/api/vibe/sign-in/${attempt._process}/exchange'),
+          data: {'exchange_token': exchange, 'code_verifier': attempt._verifier},
+          cancelToken: cancelToken, options: Options(followRedirects: false),
+        );
+        final key = _nonEmptyString(_jsonObject(issued.data)['api_key']);
+        if (key == null || cancelToken.isCancelled) break;
+        return {'access_token': key, 'token_type': 'Bearer'};
+      }
+    } catch (_) {
+      if (cancelToken.isCancelled) throw cancelToken.cancelError!;
+    }
+    throw const LlmOAuthFlowException();
+  }
+
+  Future<LlmKiloDeviceCode> startKiloDeviceAuthorization({
+    bool megaBrain = false,
+  }) async {
     try {
       final response = await _dio.postUri<Object?>(
-        Uri.https(_kiloHost, '/api/device-auth/codes'),
+        Uri.https(
+          megaBrain ? _megaBrainHost : _kiloHost,
+          '/api/device-auth/codes',
+        ),
         options: Options(
+          followRedirects: false,
           headers: const {'Content-Type': 'application/json'},
           responseType: ResponseType.json,
         ),
       );
       final data = _jsonObject(response.data);
       final code = _nonEmptyString(data['code']);
-      final verification = _kiloVerificationUri(data['verificationUrl']);
+      final verification = _kiloVerificationUri(
+        data['verificationUrl'],
+        megaBrain: megaBrain,
+      );
       if (code == null || verification == null) {
         throw const LlmOAuthFlowException();
       }
@@ -627,12 +708,15 @@ class LlmOAuthTokenClient {
         }
         firstPoll = false;
         final uri = Uri.https(
-          _kiloHost,
+          _isMegaBrainVerification(deviceCode.verificationUri)
+              ? _megaBrainHost
+              : _kiloHost,
           '/api/device-auth/codes/${Uri.encodeComponent(deviceCode.deviceCode)}',
         );
         final response = await _dio.getUri<Object?>(
           uri,
           options: Options(
+            followRedirects: false,
             headers: const {'Accept': 'application/json'},
             responseType: ResponseType.json,
             validateStatus: (status) => status != null,
@@ -668,12 +752,23 @@ class LlmOAuthTokenClient {
     }
   }
 
-  static Uri? _kiloVerificationUri(Object? value) {
+  static const _megaBrainHost = 'api.getmegabrain.com';
+
+  static bool _isMegaBrainVerification(Uri uri) => const {
+    'getmegabrain.com',
+    'www.getmegabrain.com',
+    'app.getmegabrain.com',
+  }.contains(uri.host);
+
+  static Uri? _kiloVerificationUri(Object? value, {required bool megaBrain}) {
     if (value is! String || value.trim().isEmpty) return null;
     final uri = Uri.tryParse(value.trim());
     if (uri == null ||
         uri.scheme != 'https' ||
-        uri.host.toLowerCase() != 'app.kilo.ai' ||
+        uri.port != 443 ||
+        (megaBrain
+            ? !_isMegaBrainVerification(uri)
+            : uri.host != 'app.kilo.ai') ||
         uri.userInfo.isNotEmpty ||
         uri.hasFragment) {
       return null;
