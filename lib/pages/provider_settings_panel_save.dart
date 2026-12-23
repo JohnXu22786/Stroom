@@ -222,6 +222,14 @@ extension _ProviderSettingsPanelSaveExt on _ProviderSettingsPanelState {
         );
         return false;
       }
+    } else if (_enableSeed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.modelSeedRequired),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return false;
     }
 
     return true;
