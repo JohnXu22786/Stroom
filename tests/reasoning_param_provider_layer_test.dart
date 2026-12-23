@@ -93,8 +93,7 @@ void main() {
       );
     }
 
-    test('provider toggle is omitted when global reasoning is OFF',
-        () async {
+    test('provider toggle is omitted when global reasoning is OFF', () async {
       final service = ChatService(
         provider: provider,
         modelConfig: plainModel(),
@@ -430,8 +429,7 @@ void main() {
           reason: '被模型力度参数遮蔽的供应商力度参数不得发送陈旧值');
     });
 
-    test('same-name provider and model toggles are omitted when off',
-        () async {
+    test('same-name provider and model toggles are omitted when off', () async {
       // 同名开关双写路径：provider 层先写、model 层后写 → 模型值生效。
       final service = ChatService(
         provider: provider,
