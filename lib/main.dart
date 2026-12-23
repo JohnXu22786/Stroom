@@ -217,18 +217,11 @@ void _initGlobalErrorHandling() {
   }
 }
 
-Widget _buildBootstrapLoadingScreen() {
-  return const MaterialApp(
-    home: Scaffold(
-      backgroundColor: Color(0xFF1E1E2E),
-      body: Center(
-        child: CircularProgressIndicator(
-          color: Color(0xFF89B4FA),
-        ),
-      ),
-    ),
-  );
-}
+@visibleForTesting
+Widget buildStartupAppRoot([Future<bool>? initializationComplete]) =>
+    ProviderScope(
+      child: StartupApp(initializationComplete: initializationComplete),
+    );
 
 Future<void> main() async {
   final startupClock = Stopwatch()..start();
@@ -237,17 +230,20 @@ Future<void> main() async {
 
   await runZonedGuarded(
     () async {
+      Completer<bool>? startupInitialization;
       try {
         WidgetsFlutterBinding.ensureInitialized();
         if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
           MacOSMenuService.installPlatformHandler();
         }
         // 桌面端：窗口管理器必须在 Flutter 首帧前拦截关闭事件。
-        // 在它完成后立即显示轻量加载页，再继续其余启动初始化。
+        // 窗口初始化完成后立即显示真正的启动页；其启动检查会等待
+        // 下方平台/Provider 初始化完成后再执行。
         if (DesktopAppService.isDesktopPlatform) {
           await DesktopAppService.instance.initialize();
         }
-        runApp(_buildBootstrapLoadingScreen());
+        startupInitialization = Completer<bool>();
+        runApp(buildStartupAppRoot(startupInitialization.future));
         registerBundledAssetLicenses();
         await BrowserProfileService.applyPendingAction();
         await AppLogService.info('App', '应用启动: Stroom');
@@ -274,13 +270,17 @@ Future<void> main() async {
         registerBuiltinProviderTypes();
 
         // 使用 StartupApp 作为入口，它会在启动页面完成后切换到 Application
-        runApp(const ProviderScope(child: StartupApp()));
+        startupInitialization.complete(true);
         await AppLogService.info(
           'App',
           '启动完成: elapsedMs=${startupClock.elapsedMilliseconds}',
         );
         await AppLogService.flush();
       } catch (e, s) {
+        if (startupInitialization != null &&
+            !startupInitialization.isCompleted) {
+          startupInitialization.complete(false);
+        }
         // If initialization fails, show an error screen
         debugPrint(
             '[GlobalError] App initialization failed: ${e.runtimeType}\n${_sanitizeDiagnosticText(s.toString())}');
