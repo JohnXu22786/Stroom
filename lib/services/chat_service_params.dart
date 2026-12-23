@@ -127,22 +127,26 @@ extension _ChatServiceParamsExt on ChatService {
       final pc = _providerConfig!.typeConfig;
       // Top P
       final topP = pc['topP'];
-      if (topP is num) {
+      if (pc['enableTopP'] == true && topP is num) {
         result['top_p'] = topP.toDouble();
       }
       // Frequency penalty
       final frequencyPenalty = pc['frequencyPenalty'];
-      if (includeOpenAiOnlyParams && frequencyPenalty is num) {
+      if (includeOpenAiOnlyParams &&
+          pc['enableFrequencyPenalty'] == true &&
+          frequencyPenalty is num) {
         result['frequency_penalty'] = frequencyPenalty.toDouble();
       }
       // Presence penalty
       final presencePenalty = pc['presencePenalty'];
-      if (includeOpenAiOnlyParams && presencePenalty is num) {
+      if (includeOpenAiOnlyParams &&
+          pc['enablePresencePenalty'] == true &&
+          presencePenalty is num) {
         result['presence_penalty'] = presencePenalty.toDouble();
       }
       // Seed
       final seed = pc['seed'];
-      if (includeOpenAiOnlyParams && seed is num) {
+      if (includeOpenAiOnlyParams && pc['enableSeed'] == true && seed is num) {
         result['seed'] = seed.toInt();
       }
 
@@ -243,22 +247,26 @@ extension _ChatServiceParamsExt on ChatService {
     final tc = _modelConfig!.typeConfig;
     // Top P
     final mTopP = tc['topP'];
-    if (mTopP is num) {
+    if (tc['enableTopP'] == true && mTopP is num) {
       result['top_p'] = mTopP.toDouble();
     }
     // Frequency penalty
     final mFrequencyPenalty = tc['frequencyPenalty'];
-    if (includeOpenAiOnlyParams && mFrequencyPenalty is num) {
+    if (includeOpenAiOnlyParams &&
+        tc['enableFrequencyPenalty'] == true &&
+        mFrequencyPenalty is num) {
       result['frequency_penalty'] = mFrequencyPenalty.toDouble();
     }
     // Presence penalty
     final mPresencePenalty = tc['presencePenalty'];
-    if (includeOpenAiOnlyParams && mPresencePenalty is num) {
+    if (includeOpenAiOnlyParams &&
+        tc['enablePresencePenalty'] == true &&
+        mPresencePenalty is num) {
       result['presence_penalty'] = mPresencePenalty.toDouble();
     }
     // Seed
     final mSeed = tc['seed'];
-    if (includeOpenAiOnlyParams && mSeed is num) {
+    if (includeOpenAiOnlyParams && tc['enableSeed'] == true && mSeed is num) {
       result['seed'] = mSeed.toInt();
     }
 

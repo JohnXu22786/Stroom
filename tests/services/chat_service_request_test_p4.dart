@@ -138,9 +138,13 @@ void chatServiceRequestGroup4() {
         ],
         typeConfig: {
           'frequencyPenalty': 0.2,
+          'enableFrequencyPenalty': true,
           'presencePenalty': 0.1,
+          'enablePresencePenalty': true,
           'seed': 123,
+          'enableSeed': true,
           'topP': 0.8,
+          'enableTopP': true,
         },
       );
       final modelConfig = ModelConfig(
@@ -148,9 +152,13 @@ void chatServiceRequestGroup4() {
         name: 'Test model',
         typeConfig: {
           'frequencyPenalty': 0.4,
+          'enableFrequencyPenalty': true,
           'presencePenalty': 0.3,
+          'enablePresencePenalty': true,
           'seed': 456,
+          'enableSeed': true,
           'topP': 0.9,
+          'enableTopP': true,
         },
       );
       final capture = _ParamCaptureProvider();
@@ -206,6 +214,46 @@ void chatServiceRequestGroup4() {
     }
   });
 
+  test('disabled provider and model built-in params are omitted', () async {
+    final providerConfig = ProviderConfigItem(
+      providerName: 'Test',
+      endpointType: 'openai',
+      typeConfig: {
+        'topP': 0.7,
+        'enableTopP': false,
+        'frequencyPenalty': 0.2,
+        'enableFrequencyPenalty': false,
+        'presencePenalty': 0.3,
+        'enablePresencePenalty': false,
+        'seed': 123,
+        'enableSeed': false,
+      },
+    );
+    final modelConfig = ModelConfig(
+      modelId: 'test-model',
+      name: 'Test model',
+      typeConfig: {
+        'topP': 0.8,
+        'frequencyPenalty': 0.4,
+        'presencePenalty': 0.5,
+        'seed': 456,
+      },
+    );
+    final capture = _ParamCaptureProvider();
+    final service = ChatService(
+      provider: capture,
+      modelConfig: modelConfig,
+      providerConfig: providerConfig,
+    );
+
+    await for (final _ in service.sendStream('Hi', history: [])) {}
+
+    for (final key in ['top_p', 'frequency_penalty', 'presence_penalty', 'seed']) {
+      expect(capture.capturedExtraParams, isNot(contains(key)),
+          reason: 'disabled provider/model built-in $key must be omitted');
+    }
+  });
+
   // ====================================================================
   // From chat_service_extra_params_test.dart
   // ====================================================================
@@ -229,9 +277,13 @@ void chatServiceRequestGroup4() {
           'temperature': 0.5,
           'enableTemperature': true,
           'topP': 0.95,
+          'enableTopP': true,
           'frequencyPenalty': 0.2,
+          'enableFrequencyPenalty': true,
           'presencePenalty': 0.1,
+          'enablePresencePenalty': true,
           'seed': 12345,
+          'enableSeed': true,
         },
       );
 
