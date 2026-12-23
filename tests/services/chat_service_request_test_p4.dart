@@ -248,7 +248,12 @@ void chatServiceRequestGroup4() {
 
     await for (final _ in service.sendStream('Hi', history: [])) {}
 
-    for (final key in ['top_p', 'frequency_penalty', 'presence_penalty', 'seed']) {
+    for (final key in [
+      'top_p',
+      'frequency_penalty',
+      'presence_penalty',
+      'seed'
+    ]) {
       expect(capture.capturedExtraParams, isNot(contains(key)),
           reason: 'disabled provider/model built-in $key must be omitted');
     }
