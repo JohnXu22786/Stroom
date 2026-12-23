@@ -18,6 +18,7 @@ void chatServiceRequestGroup6() {
           'context': 8192,
           'temperature': 0.7,
           'topP': 0.95,
+          'enableTopP': true,
         },
       );
 
@@ -48,6 +49,7 @@ void chatServiceRequestGroup6() {
           'temperature': 0.5,
           'enableTemperature': true,
           'topP': 0.95,
+          'enableTopP': true,
         },
       );
 
@@ -108,6 +110,7 @@ void chatServiceRequestGroup6() {
           'context': 8192,
           'temperature': 0.7,
           'frequencyPenalty': 0.2,
+          'enableFrequencyPenalty': true,
         },
       );
 
@@ -134,6 +137,7 @@ void chatServiceRequestGroup6() {
           'context': 8192,
           'temperature': 0.7,
           'presencePenalty': 0.1,
+          'enablePresencePenalty': true,
         },
       );
 
@@ -160,6 +164,7 @@ void chatServiceRequestGroup6() {
           'context': 8192,
           'temperature': 0.7,
           'seed': 99999,
+          'enableSeed': true,
         },
       );
 

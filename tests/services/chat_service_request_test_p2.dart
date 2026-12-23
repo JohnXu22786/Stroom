@@ -216,9 +216,13 @@ void chatServiceRequestGroup2() {
         typeConfig: {
           'context': 4096,
           'topP': 0.95,
+          'enableTopP': true,
           'frequencyPenalty': 0.2,
+          'enableFrequencyPenalty': true,
           'presencePenalty': 0.1,
+          'enablePresencePenalty': true,
           'seed': 12345,
+          'enableSeed': true,
           'enableTemperature': true,
           'temperature': 0.7,
           'enableMaxTokens': true,
@@ -296,6 +300,7 @@ void chatServiceRequestGroup2() {
         typeConfig: {
           'context': 4096,
           'topP': 0.9,
+          'enableTopP': true,
         },
         reasoningParams: [
           ReasoningParam(
