@@ -93,7 +93,7 @@ void main() {
       );
     }
 
-    test('provider toggle sends offValue when global reasoning is OFF',
+    test('provider toggle is omitted when global reasoning is OFF',
         () async {
       final service = ChatService(
         provider: provider,
@@ -113,11 +113,7 @@ void main() {
 
       final body = provider.lastRequestBody;
       expect(body, isNotNull);
-      // Off value must be sent explicitly — mirrors the model-level toggle
-      // behavior; leaving the toggle absent would not disable reasoning on
-      // providers that require an explicit off value.
-      expect(body!['thinking'], isA<Map>());
-      expect((body['thinking'] as Map)['type'], 'disabled');
+      expect(body!.containsKey('thinking'), isFalse);
     });
 
     test('provider toggle sends onValue when global reasoning is ON', () async {
@@ -204,8 +200,8 @@ void main() {
 
       final body = provider.lastRequestBody;
       expect(body, isNotNull);
-      // Toggle off value still sent, additional params dropped
-      expect(body!['thinking']['type'], 'disabled');
+      // Disabled toggle and additional reasoning params are omitted.
+      expect(body!.containsKey('thinking'), isFalse);
       expect(body.containsKey('reasoning_effort'), isFalse);
     });
 
@@ -434,7 +430,7 @@ void main() {
           reason: '被模型力度参数遮蔽的供应商力度参数不得发送陈旧值');
     });
 
-    test('provider toggle + model toggle with the same name: model wins',
+    test('same-name provider and model toggles are omitted when off',
         () async {
       // 同名开关双写路径：provider 层先写、model 层后写 → 模型值生效。
       final service = ChatService(
@@ -467,7 +463,7 @@ void main() {
 
       final body = provider.lastRequestBody;
       expect(body, isNotNull);
-      expect(body!['thinking']['type'], 'model_off');
+      expect(body!.containsKey('thinking'), isFalse);
     });
 
     test('assistant custom param overrides model reasoning param (3 layers)',
