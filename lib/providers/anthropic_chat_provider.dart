@@ -203,6 +203,7 @@ class AnthropicChatProvider extends BaseChatProvider {
       if (extraParams != null) ...{
         for (final entry in extraParams.entries)
           if ((!thinking || entry.key != 'temperature') &&
+              !(thinking && entry.key == 'top_p') &&
               !(sendsTemperature && entry.key == 'top_p'))
             entry.key: entry.value,
       },
