@@ -390,7 +390,8 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         const {'syntx', 'twinmind', 'copilot-web', 'promptql', 'chatplayground', 'adapta-web'}.contains(saved.connectorType);
     final cookieCatalog = saved.authType == 'cookie' &&
         const {conolBase, huggingChatBase, innerAiBase}.contains(saved.endpointConfig['baseUrl']);
-    if (saved.models.isEmpty && (sessionCatalog || cookieCatalog)) {
+    if (saved.models.isEmpty &&
+        (sessionCatalog || cookieCatalog || _usesGatewayCatalog(saved))) {
       final refreshed = await _refreshModels(saved, l10n, () {}, initial: true);
       if (mounted && refreshed != null) await _afterSave(refreshed, initial: true);
       return;
@@ -410,12 +411,18 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
     );
   }
 
+  bool _usesGatewayCatalog(AiGatewayAccount account) =>
+      account.connectorType == 'openai-compatibility' &&
+      account.authType == 'api_key' &&
+      isGatewayPreset(account.endpointConfig['providerPresetId']);
+
   Future<void> _createInitialGroups(
     AiGatewayAccount account, {
     Set<String> previousIds = const {},
   }) async {
     if (account.models.isEmpty ||
-        !const {'personal', 'session_token', 'cookie'}.contains(account.authType)) return;
+        (!_usesGatewayCatalog(account) &&
+            !const {'personal', 'session_token', 'cookie'}.contains(account.authType))) return;
     final management = (await _gatewayFuture).accountManagement;
     final groups = await management.listModelGroups();
     final ids = groups.map((group) => group.id).toSet();

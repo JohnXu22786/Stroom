@@ -329,10 +329,16 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final service = LlmAccountConnectorService(
-      preferences: _MemoryPreferences(),
-      credentialStore: _MemoryCredentialStore(),
-    );
+    final modelId = switch (preset) {
+      'claude-gateway' => 'cc/claude-sonnet',
+      'gemini-gateway' => 'agy/gemini-pro',
+      _ => 'deepseek-web/deepseek-chat',
+    };
+    final service = _DelayedModelDiscoveryService();
+    service.discoveredModels.complete([
+      LlmUpstreamModel(id: 'model', upstreamModelId: modelId, displayName: 'Chat',
+          capabilities: const {'chat': true, 'streaming': true}),
+    ]);
     await tester.pumpWidget(MaterialApp(
       theme: preset != 'gemini-gateway'
           ? ThemeData.dark().copyWith(platform: platform)
@@ -370,6 +376,8 @@ void main() {
     await tester.tap(saveAction().last);
     await tester.pumpAndSettle();
     final saved = (await service.listAccounts()).single;
+    expect(saved.models.map((model) => model.upstreamModelId), [modelId]);
+    await expectInitialCatalog(service);
     expect(saved.endpointConfig['providerPresetId'], preset);
     expect(saved.endpointConfig['baseUrl'], 'https://gateway.example/v1');
   }
