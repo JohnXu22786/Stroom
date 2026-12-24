@@ -84,9 +84,10 @@ Finder _navTab(String label) {
   );
 }
 
-Finder _mainNavDestination(String label) => _bottomNavigationBar.evaluate().isNotEmpty
-    ? _navTab(label)
-    : find.text(label);
+Finder _mainNavDestination(String label) =>
+    _bottomNavigationBar.evaluate().isNotEmpty
+        ? _navTab(label)
+        : find.text(label);
 
 Finder get _bottomNavigationBar =>
     find.byKey(const ValueKey('home-bottom-navigation'));
