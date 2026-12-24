@@ -1669,12 +1669,12 @@ void main() {
       expect(requests, hasLength(2));
       expect(requests.first.uri.host, 'auth.kimi.com');
       expect(requests.first.uri.path, '/api/oauth/device_authorization');
-      expect(requests.first.headers['X-Msh-Platform'], 'CLIProxyAPI');
+      expect(requests.first.headers['X-Msh-Platform'], 'Stroom');
       expect(requests.first.headers['X-Msh-Device-Id'], 'stroom-device-1');
       expect(deviceCode.userCode, 'ABCD-EFGH');
       expect(deviceCode.verificationUriComplete.host, 'www.kimi.com');
       expect(requests.last.uri.path, '/api/oauth/token');
-      expect(requests.last.headers['X-Msh-Platform'], 'CLIProxyAPI');
+      expect(requests.last.headers['X-Msh-Platform'], 'Stroom');
       expect(requests.last.data.toString(), contains('fixture-device-code'));
       expect(requests.last.data.toString(), contains('grant_type'));
       expect(requests.last.data.toString(), contains('device_code'));

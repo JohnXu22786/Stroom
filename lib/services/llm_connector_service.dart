@@ -4903,7 +4903,7 @@ class LlmAccountConnectorService {
           },
           contentType: formContentType,
           headers: {
-            'X-Msh-Platform': 'CLIProxyAPI',
+            'X-Msh-Platform': 'Stroom',
             'X-Msh-Version': 'stroom',
             'X-Msh-Device-Name': 'Stroom',
             'X-Msh-Device-Model': 'Stroom',
@@ -8514,7 +8514,7 @@ class LlmNativeRequestBuilder {
         ]);
         if (deviceId == null) throw const LlmAccountConnectorException();
         headers['Authorization'] = 'Bearer $secret';
-        headers['X-Msh-Platform'] = 'CLIProxyAPI';
+        headers['X-Msh-Platform'] = 'Stroom';
         headers['X-Msh-Version'] = 'stroom';
         headers['X-Msh-Device-Name'] = 'Stroom';
         headers['X-Msh-Device-Model'] = 'Stroom';
