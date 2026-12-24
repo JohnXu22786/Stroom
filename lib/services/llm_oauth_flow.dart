@@ -88,6 +88,12 @@ class LlmOAuthProviderPolicy {
       supported: true,
     ),
     'qoder': LlmOAuthProviderPolicy._(providerId: 'qoder', supported: true),
+    'qwenwork': LlmOAuthProviderPolicy._(providerId: 'qwenwork', supported: true),
+    'qwenwork-enterprise': LlmOAuthProviderPolicy._(providerId: 'qwenwork-enterprise', supported: true),
+    'inf-code': LlmOAuthProviderPolicy._(providerId: 'inf-code', supported: true),
+    'freebuff': LlmOAuthProviderPolicy._(providerId: 'freebuff', supported: true),
+    'minimax-code': LlmOAuthProviderPolicy._(providerId: 'minimax-code', supported: true),
+    'minimax-code-cn': LlmOAuthProviderPolicy._(providerId: 'minimax-code-cn', supported: true),
     'mistral-vibe': LlmOAuthProviderPolicy._(providerId: 'mistral-vibe', supported: true),
     'megabrain': LlmOAuthProviderPolicy._(providerId: 'megabrain', supported: true),
     'kilocode': LlmOAuthProviderPolicy._(

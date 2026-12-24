@@ -7,6 +7,8 @@ import 'package:dio/dio.dart';
 import '../models/llm_account.dart';
 import '../models/ai_stream_event.dart';
 import 'conol_chat.dart';
+import 'freebuff_run.dart';
+import 'qwenwork.dart';
 import 'visible_chat.dart';
 import 'deepseek_chat_request.dart';
 import 'huggingchat_client.dart';
@@ -1207,12 +1209,21 @@ class LlmConnectorHttpClient {
         final subscription = studio
             ? zenMuxStudioRequest(prepared.headers['Cookie'] as String)
             : null;
-        final response = await transport.requestUri<Object?>(
+        final run = storedAccount.connectorType == 'freebuff'
+            ? await FreebuffRun.start(transport, prepared.headers['Authorization'] as String,
+                modelId, requestCancelToken)
+            : null;
+        late final Response<Object?> response;
+        var accepted = false;
+        try {
+          response = await transport.requestUri<Object?>(
           subscription?.uri ?? prepared.uri,
-          data: prepared.body,
+          data: run == null ? prepared.body : {
+            ...prepared.body as Map, 'codebuff_metadata': run.metadata,
+          },
           options: Options(
             method: prepared.method,
-            headers: subscription == null ? prepared.headers : {
+            headers: run != null ? {...prepared.headers, ...run.headers} : subscription == null ? prepared.headers : {
               ...prepared.headers, ...subscription.headers,
             },
             // Keep the response streamed until its status is known so an
@@ -1220,6 +1231,9 @@ class LlmConnectorHttpClient {
             responseType: ResponseType.stream,
             validateStatus: (status) => status != null,
             followRedirects:
+                run == null && storedAccount.connectorType != 'inf-code' &&
+                !qwenWorkTypes.contains(storedAccount.connectorType) &&
+                !storedAccount.connectorType.startsWith('minimax-code') &&
                 storedAccount.authType != 'cookie' &&
                 !(storedAccount.connectorType == 'openai-compatibility' &&
                     featuredAccountPreset(storedAccount.endpointConfig) !=
@@ -1237,6 +1251,15 @@ class LlmConnectorHttpClient {
           cancelToken: requestCancelToken,
           onSendProgress: reportSendProgress,
         );
+          final payload = response.data;
+          if (run != null && payload is ResponseBody && (response.statusCode ?? 0) ~/ 100 == 2) {
+            payload.stream = run.observe(payload.stream);
+            unawaited(requestCancelToken.whenCancel.then((_) => run.finish(false)));
+            accepted = true;
+          }
+        } finally {
+          if (run != null && !accepted) unawaited(run.finish(false));
+        }
         // A response confirms dispatch, including when Dio did not report an
         // upload callback (for example, an empty request body).
         markRequestSent();
@@ -1594,7 +1617,9 @@ class LlmConnectorHttpClient {
               ? responseBody.stream
               : responseBody as Stream<List<int>>;
           final completed = Completer<LlmConnectorObservation>();
-          final normalizedSource = storedAccount.connectorType == 'zed-hosted'
+          final normalizedSource = qwenWorkTypes.contains(storedAccount.connectorType)
+              ? qwenWorkEvents(source)
+              : storedAccount.connectorType == 'zed-hosted'
               ? zedHostedCompletionEvents(source)
               : source;
           final chunks = _observeResponseStream(
@@ -1615,7 +1640,9 @@ class LlmConnectorHttpClient {
           );
         }
         final responseData = response.data;
-        final rawResponse = responseData is ResponseBody
+        final rawResponse = qwenWorkTypes.contains(storedAccount.connectorType) && responseData is ResponseBody
+            ? await _readResponseStream(qwenWorkEvents(responseData.stream))
+            : responseData is ResponseBody
             ? await _readResponseStream(responseData.stream)
             : responseData is Stream<List<int>>
                 ? await _readResponseStream(responseData)
@@ -1630,7 +1657,9 @@ class LlmConnectorHttpClient {
             !isSseResponse) {
           throw const LlmConnectorHttpException();
         }
-        final decoded = !stream &&
+        final decoded = qwenWorkTypes.contains(storedAccount.connectorType)
+            ? _bufferOpenAiChatSse(rawResponse)
+            : !stream &&
                 storedAccount.connectorType == 'codex' &&
                 storedAccount.authType == 'oauth' &&
                 isSseResponse

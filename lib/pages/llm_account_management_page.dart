@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../services/codex_app_server_service.dart' show CodexAppServerService;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -768,7 +769,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         if (route.isActive) navigator.removeRoute(route);
       }
     }
-    if (const {'kilocode', 'megabrain', 'mistral-vibe'}.contains(result.account.connectorType)) {
+    if (const {'kilocode', 'megabrain', 'mistral-vibe', 'qwenwork', 'qwenwork-enterprise', 'inf-code', 'freebuff', 'minimax-code', 'minimax-code-cn'}.contains(result.account.connectorType)) {
       return _showDeviceAuthorization(
         result.account,
         () => gateway.oauthAuthorization.beginKiloDeviceAuthorization(
@@ -6796,6 +6797,12 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           'devin-cli-agentic',
           'kimi-coding',
           'mistral-vibe',
+          'minimax-code',
+          'minimax-code-cn',
+          'qwenwork',
+          'qwenwork-enterprise',
+          'inf-code',
+          'freebuff',
           'megabrain',
           'kilocode',
           'grok-cli',
@@ -7280,6 +7287,14 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                         )
                       : null,
                 ),
+                if (_connectorType == 'codex-app-server' && !kIsWeb &&
+                    (Platform.isWindows || Platform.isLinux || Platform.isMacOS))
+                  OutlinedButton.icon(
+                    onPressed: _codexSigningIn ? null : _codexDeviceLogin,
+                    icon: const Icon(Icons.login),
+                    label: Text(Localizations.localeOf(context).languageCode == 'zh'
+                        ? 'Codex CLI 设备码登录' : 'Codex CLI device sign-in'),
+                  ),
                 ],
               ],
               if (_connectorType == 'devin-cli-agentic') ...[
@@ -7543,7 +7558,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                 const SizedBox(height: 8),
               ],
               if ((_details || custom || _isAzureConnector ||
-                      const {'ollama', 'ghe-copilot', 'gitlab-duo'}
+                      const {'ollama', 'ghe-copilot', 'gitlab-duo', 'qwenwork-enterprise'}
                           .contains(_connectorType)) &&
                   _connectorType != 'cloudflare-ai' &&
                   _connectorType != 'codex-app-server' &&
@@ -7562,6 +7577,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                       _connectorType != 'aihorde' &&
                       _connectorType != 'uncloseai' &&
                       _connectorType != 'qoder' &&
+                      _connectorType != 'qwenwork' &&
+                      _connectorType != 'inf-code' &&
+                      _connectorType != 'freebuff' &&
+                      !_connectorType.startsWith('minimax-code') &&
                       _connectorType != 'mistral-vibe' &&
                     _connectorType != 'megabrain' &&
                     _connectorType != 'kilocode' &&
@@ -8169,6 +8188,10 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                   onChanged:
                       _connectorType == 'devin-cli-agentic' ||
                           _connectorType == 'kimi-coding' ||
+                          _connectorType.startsWith('qwenwork') ||
+                          _connectorType == 'inf-code' ||
+                          _connectorType == 'freebuff' ||
+                          _connectorType.startsWith('minimax-code') ||
                           _connectorType == 'mistral-vibe' ||
                           _connectorType == 'megabrain' ||
                           _connectorType == 'kilocode' ||
@@ -8427,6 +8450,38 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _error = error.toString());
+    }
+  }
+
+  bool _codexSigningIn = false;
+
+  Future<void> _codexDeviceLogin() async {
+    if (_codexSigningIn) return;
+    setState(() => _codexSigningIn = true);
+    try {
+      final ok = await CodexAppServerService().deviceLogin((url, code) async {
+        if (!mounted) return false;
+        return await showDialog<bool>(context: context, builder: (ctx) {
+          final labels = MaterialLocalizations.of(ctx);
+          return AlertDialog(
+            scrollable: true,
+            title: const Text('Codex CLI'),
+            content: SelectableText(code),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(labels.cancelButtonLabel)),
+              TextButton(onPressed: () async {
+                await launchUrl(url, mode: LaunchMode.externalApplication);
+              }, child: Text(url.host)),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(labels.okButtonLabel)),
+            ],
+          );
+        }) ?? false;
+      });
+      if (mounted && ok) await _testCodexAppServer();
+    } catch (_) {
+      if (mounted) await _testCodexAppServer();
+    } finally {
+      if (mounted) setState(() => _codexSigningIn = false);
     }
   }
 
@@ -11958,6 +12013,12 @@ String _deviceAuthorizationProviderName(String connectorType) =>
       'codebuddy-cn' => 'CodeBuddy',
       'codebuddy-intl' => 'CodeBuddy International',
       'workbuddy' => 'WorkBuddy',
+      'qwenwork' => 'QwenWork',
+      'qwenwork-enterprise' => 'QwenWork Enterprise',
+      'minimax-code' => 'MiniMax Code',
+      'minimax-code-cn' => 'MiniMax Code CN',
+      'inf-code' => 'Inf Code',
+      'freebuff' => 'Freebuff',
       'mistral-vibe' => 'Mistral Vibe',
     'megabrain' => 'MegaBrain API · mb-auto/free',
     'kilocode' => 'Kilo Code',

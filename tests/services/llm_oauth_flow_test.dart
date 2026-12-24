@@ -8,7 +8,31 @@ import 'package:jose/jose.dart';
 import 'package:stroom/services/llm_oauth_flow.dart';
 import 'package:stroom/services/llm_oauth_token_client.dart';
 
+import 'package:stroom/services/qwenwork.dart';
+
 void main() {
+  test('Inf Code requires one matching state and one code', () {
+    const base = 'http://127.0.0.1:56124/callback?code=c&state=s';
+    expect(InfCodeGrant.callbackCode(Uri.parse(base), 's'), 'c');
+    expect(InfCodeGrant.callbackCode(Uri.parse(base), 'other'), isNull);
+    expect(InfCodeGrant.callbackCode(Uri.parse('$base&code=x'), 's'), isNull);
+  });
+
+  test('QwenWork binds each approval to its own tenant', () {
+    final personal = QwenWorkGrant('qwenwork', null).login;
+    final tenant = QwenWorkGrant('qwenwork-enterprise', 'https://work.example.org').login;
+    expect(personal.host, 'gateway.qwenwork.cn');
+    expect(tenant.host, 'work.example.org');
+    expect(tenant.queryParameters.containsKey('redirect_uri'), isFalse);
+    expect(tenant.queryParameters['challenge'], isNot(personal.queryParameters['challenge']));
+    expect(() => QwenWorkGrant('qwenwork-enterprise', 'http://work.example.org'), throwsFormatException);
+  });
+
+  test('QwenWork unwraps completion frames', () async {
+    final data = utf8.encode('data: {"body":{"choices":[]}}\n\ndata: [DONE]\n\n');
+    final output = await qwenWorkEvents(Stream<List<int>>.value(data)).transform(utf8.decoder).join();
+    expect(output, 'data: {"choices":[]}\n\ndata: [DONE]\n\n');
+  });
   test('only compatible callback OAuth offers in-app browser', () {
     expect(canUseInAppOAuthBrowser('devin'), isTrue);
     expect(canUseInAppOAuthBrowser('qoder'), isTrue);
@@ -630,6 +654,49 @@ void main() {
       );
     },
   );
+
+  test('Freebuff pairs only on a trusted browser origin', () async {
+    for (final valid in [true, false]) {
+      final dio = Dio()..httpClientAdapter = _OAuthAdapter((request) async {
+        expect(request.uri.host, 'freebuff.com');
+        return ResponseBody.fromString(jsonEncode({
+          'loginUrl': valid ? 'https://freebuff.com/login' : 'https://foreign.example/login',
+          'fingerprintHash': 'hash',
+          'expiresAt': DateTime.now().add(const Duration(minutes: 2)).millisecondsSinceEpoch,
+        }), 200, headers: {'content-type': ['application/json']});
+      });
+      final attempt = LlmOAuthTokenClient(dio: dio).startFreebuffAuthorization();
+      if (valid) {
+        expect((await attempt).verificationUri.host, 'freebuff.com');
+      } else {
+        await expectLater(attempt, throwsA(isA<LlmOAuthFlowException>()));
+      }
+    }
+  });
+
+  for (final china in [true, false]) {
+    test('MiniMax device grant binds region and challenge $china', () async {
+      final host = china ? 'account.minimax.cn' : 'account.minimax.io';
+      final requests = <RequestOptions>[];
+      final dio = Dio()..httpClientAdapter = _OAuthAdapter((request) async {
+        requests.add(request);
+        final data = requests.length == 1
+            ? {'device_code': 'device', 'user_code': 'CODE', 'interval': 1,
+               'verification_uri': 'https://$host/device'}
+            : {'access_token': 'access', 'refresh_token': 'refresh'};
+        return ResponseBody.fromString(jsonEncode(data), 200);
+      });
+      final client = LlmOAuthTokenClient(dio: dio);
+      final grant = await client.startMiniMaxAuthorization(clientId: 'test', china: china);
+      expect(grant.userCode, 'CODE');
+      final bundle = await client.pollMiniMaxAuthorization(grant, CancelToken());
+      expect(bundle['account_host'], host);
+      expect(requests.map((r) => r.uri.host), [host, host]);
+      expect(requests.first.data['code_challenge_method'], 'S256');
+      expect(requests.last.data['code_verifier'], hasLength(43));
+      expect(bundle, isNot(contains('code_verifier')));
+    });
+  }
 
   for (final state in ['completed', 'expired', 'denied', 'cancel', 'foreign']) {
     test('Vibe PKCE $state', () async {
