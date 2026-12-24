@@ -616,6 +616,10 @@ class ChatStreamManager {
         // 永不被消费，回复丢失）
       }
 
+      // A retry can send an earlier prefix of the visible conversation.
+      state.requestUser = requestHistory.reversed
+          .where((message) => message.role == 'user')
+          .firstOrNull;
       var streamHistory = List<ChatMessage>.from(requestHistory);
       var transportRetries = 0;
       var replyLengthAtLastContinuation = 0;

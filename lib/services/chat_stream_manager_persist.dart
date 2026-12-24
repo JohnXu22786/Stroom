@@ -23,7 +23,9 @@ extension _ChatStreamManagerPersistExt on ChatStreamManager {
     if (s.cancelledByUser) return;
     // 纯工具轮（无文本/推理但已有工具结果）也要持久化——并行执行时
     // 一轮的全部工具同时启动，崩溃会一次丢失所有工具卡片。
-    if (!s.hasTextContent &&
+    if (!s.hasPendingMedia &&
+        s.pendingTranscript == null &&
+        !s.hasTextContent &&
         !s.hasReasoningContent &&
         s.accumulatedToolCalls.isEmpty) {
       return;

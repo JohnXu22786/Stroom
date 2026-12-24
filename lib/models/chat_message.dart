@@ -981,6 +981,17 @@ class ChatMessage {
     }
   }
 
+  ChatMessage withInputTranscript(String input) {
+    final transcript = input.trim();
+    final text = content.trim();
+    if (transcript.isEmpty ||
+        text == transcript ||
+        text.endsWith('\n$transcript')) {
+      return this;
+    }
+    return copyWith(content: text.isEmpty ? transcript : '$text\n$transcript');
+  }
+
   /// 创建消息副本，允许替换任意字段。
   /// 主要用于上下文管理（prune）时重建带压缩标记的消息。
   ChatMessage copyWith({

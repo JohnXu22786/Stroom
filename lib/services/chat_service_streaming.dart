@@ -703,12 +703,10 @@ extension ChatServiceStreamingExt on ChatService {
     final index = history.lastIndexWhere((message) => message.role == 'user');
     if (index < 0) return;
     final message = history[index];
-    final content = message.content.trim();
-    if (content == transcript || content.endsWith(transcript)) return;
+    final updated = message.withInputTranscript(transcript);
+    if (identical(message, updated)) return;
     try {
-      history[index] = message.copyWith(
-        content: content.isEmpty ? transcript : '$content\n$transcript',
-      );
+      history[index] = updated;
     } on UnsupportedError {
       // Immutable history still exposes the transcript through the event.
     }

@@ -103,7 +103,9 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
         storedMessagesById.putIfAbsent(storedMessage.id, () => storedMessage);
       }
       state.history = state.historyOnSuccess!
-          .map((message) => storedMessagesById[message.id] ?? message)
+          .map((message) => identical(message, state.requestUser)
+              ? message
+              : storedMessagesById[message.id] ?? message)
           .toList();
     }
 

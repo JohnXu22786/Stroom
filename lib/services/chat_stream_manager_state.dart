@@ -113,6 +113,10 @@ class _ConversationStreamState {
   int _currentTextAppendCount = 0;
   final List<StringBuffer> _checkpointTextDeltas = [StringBuffer()];
   bool _checkpointBasePending = true;
+  ChatMessage? requestUser;
+  ChatMessage? pendingTranscript;
+  int _savedMediaCount = 0;
+  bool get hasPendingMedia => mediaAttachments.length > _savedMediaCount;
   final Set<String> _checkpointedHistoryMessageIds = {};
   final Set<String> _dirtyToolCallIds = {};
   int _toolCallTextStartOffset = 0;
@@ -432,7 +436,7 @@ class _ConversationStreamState {
     return delta;
   }
 
-  /// Capture only text and reasoning received since the previous durable
+  /// Capture changes received since the previous durable
   /// stream checkpoint. The returned offsets let startup replay these deltas
   /// over the last canonical conversation snapshot without serializing the
   /// complete response at every timer tick.
@@ -465,14 +469,26 @@ class _ConversationStreamState {
         'text': delta,
       });
     }
-    final historyMessages = _checkpointBasePending
-        ? const <Map<String, dynamic>>[]
-        : history
-            .where(
-              (message) => !_checkpointedHistoryMessageIds.contains(message.id),
-            )
-            .map((message) => message.toMap())
-            .toList();
+    final historyMessages = [
+      if (!_checkpointBasePending)
+        for (final message in history)
+          if (!_checkpointedHistoryMessageIds.contains(message.id) &&
+              message.id != pendingTranscript?.id)
+            message.toMap(),
+      if (pendingTranscript != null)
+        pendingTranscript!.copyWith(isStreaming: true).toMap(),
+      // Keep the ordered layout together since late media can sort before
+      // earlier text. Only newly stored attachments need a journal entry.
+      if (hasPendingMedia || (mediaAttachments.isNotEmpty && text.isNotEmpty))
+        ChatMessage(
+          id: streamingMsgId,
+          role: 'assistant',
+          content: '',
+          isStreaming: true,
+          attachments: mediaAttachments.sublist(_savedMediaCount),
+          contentParts: _orderedAssistantContentParts(this),
+        ).toMap(),
+    ];
     return {
       'conversationId': convId,
       'messageId': streamingMsgId ?? '',
@@ -506,6 +522,13 @@ class _ConversationStreamState {
     for (final raw in savedHistory is List ? savedHistory : const <dynamic>[]) {
       if (raw is Map && raw['id'] is String) {
         _checkpointedHistoryMessageIds.add(raw['id'] as String);
+        if (raw['isStreaming'] == true && raw['id'] == streamingMsgId) {
+          _savedMediaCount += (raw['attachments'] as List?)?.length ?? 0;
+        }
+        if (raw['id'] == pendingTranscript?.id &&
+            raw['content'] == pendingTranscript?.content) {
+          pendingTranscript = null;
+        }
       }
     }
     final savedToolCalls = checkpoint['toolCalls'];
