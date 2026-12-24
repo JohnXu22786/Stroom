@@ -190,6 +190,11 @@ const llmAccountShortcutPresets = <String, LlmProviderPreset>{
     displayName: 'OpenRouter',
     baseUrl: 'https://openrouter.ai/api/v1/chat/completions',
   ),
+  'deepseek-gateway': LlmProviderPreset(
+    id: 'deepseek-gateway',
+    displayName: 'DeepSeek · OmniRoute',
+    baseUrl: '',
+  ),
   'megabrain-gateway': LlmProviderPreset(
     id: 'megabrain-gateway',
     displayName: 'MegaBrain · OmniRoute',
@@ -295,6 +300,7 @@ const omniRouteWebAliases = {
 
 // OmniRoute b677395d registry. Keep upstream account selection explicit.
 const pairedGatewayRoutes = {
+  'deepseek-gateway': (name: 'DeepSeek', provider: 'deepseek-web', alias: 'ds-web'),
   'megabrain-gateway': (name: 'MegaBrain', provider: 'megabrain', alias: 'mb'),
   'mistral-vibe-gateway': (name: 'Mistral Vibe', provider: 'mistral-vibe', alias: 'mvibe'),
   'minimax-code-gateway': (name: 'MiniMax Code', provider: 'minimax-code', alias: 'mmcode'),
