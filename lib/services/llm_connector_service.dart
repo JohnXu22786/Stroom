@@ -478,6 +478,14 @@ abstract final class LlmConnectorRegistry {
       authTypes: {'oauth'},
     ),
     LlmConnectorDefinition(
+      id: 'codex-device',
+      displayName: 'Codex · Device Code',
+      protocol: LlmNativeProtocol.openAIResponses,
+      authTypes: {'oauth'},
+      modelCatalog: kPinnedCodexModels,
+      canRefreshCredentials: true,
+    ),
+    LlmConnectorDefinition(
       id: 'codex',
       displayName: 'OpenAI Codex',
       protocol: LlmNativeProtocol.openAIResponses,
@@ -787,6 +795,7 @@ abstract final class LlmConnectorRegistry {
     ),
     LlmConnectorDefinition(
       id: 'qwenwork',
+      canRefreshCredentials: true,
       displayName: 'QwenWork',
       protocol: LlmNativeProtocol.openAIChatCompletions,
       authTypes: {'oauth'},
@@ -801,6 +810,7 @@ abstract final class LlmConnectorRegistry {
     ),
     LlmConnectorDefinition(
       id: 'inf-code',
+      canRefreshCredentials: true,
       displayName: 'Inf Code',
       protocol: LlmNativeProtocol.openAIChatCompletions,
       authTypes: {'oauth'},
@@ -816,6 +826,7 @@ abstract final class LlmConnectorRegistry {
     ),
     LlmConnectorDefinition(
       id: 'minimax-code',
+      canRefreshCredentials: true,
       displayName: 'MiniMax Code',
       protocol: LlmNativeProtocol.anthropicMessages,
       authTypes: {'oauth'},
@@ -823,6 +834,7 @@ abstract final class LlmConnectorRegistry {
     ),
     LlmConnectorDefinition(
       id: 'minimax-code-cn',
+      canRefreshCredentials: true,
       displayName: 'MiniMax Code CN',
       protocol: LlmNativeProtocol.anthropicMessages,
       authTypes: {'oauth'},
@@ -1062,7 +1074,7 @@ abstract final class LlmConnectorRegistry {
 
   static String? chatAdapterEndpointType(String connectorType) =>
       switch (canonicalId(connectorType)) {
-        'codex' => 'openai',
+        'codex' || 'codex-device' => 'openai',
         'codex-app-server' => 'openai',
         'agy-cli' || 'gemini-cli' || 'claude-cli' || 'zcode-cli' => 'openai',
         'clova-studio' => 'clova.studio.chat',
@@ -4015,7 +4027,7 @@ class LlmAccountConnectorService {
                 headers: spec.headers,
                 contentType: spec.contentType,
                 responseType: ResponseType.json,
-                followRedirects: account.connectorType != 'amazon-q' &&
+                followRedirects: account.connectorType != 'codex-device' && account.connectorType != 'amazon-q' &&
                     account.connectorType != 'inf-code' &&
                     !account.connectorType.startsWith('minimax-code') &&
                     !qwenWorkTypes.contains(account.connectorType),
@@ -4105,6 +4117,23 @@ class LlmAccountConnectorService {
         final email = _firstString(accountData, const ['email_address']);
         if (accountId != null) updated['account_uuid'] = accountId;
         if (email != null) updated['email'] = email;
+      }
+      if (account.connectorType == 'codex-device' || account.connectorType == 'inf-code') {
+        final parts = accessToken.split('.');
+        if (parts.length == 3) {
+          final claims = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
+          final exp = claims is Map ? claims['exp'] : null;
+          if (exp is int) {
+            updated['expires_at'] = DateTime.fromMillisecondsSinceEpoch(exp * 1000, isUtc: true).toIso8601String();
+          }
+          if (account.connectorType == 'codex-device') {
+            final auth = claims['https://api.openai.com/auth'];
+            if (auth is! Map || auth['chatgpt_account_id'] != bundle['account_id']) {
+              throw const LlmAccountConnectorException();
+            }
+            updated['account_id'] = bundle['account_id'];
+          }
+        }
       }
       final claudeOrganization = tokenResponse?['organization'];
       if (account.connectorType == 'claude' && claudeOrganization is Map) {
@@ -4702,6 +4731,13 @@ class LlmAccountConnectorService {
           },
           contentType: Headers.jsonContentType,
           headers: const {'Accept': 'application/json'},
+        );
+      case 'codex-device':
+        return _LlmTokenRefreshRequest(
+          uri: Uri.https('auth.openai.com', '/oauth/token'),
+          body: {'client_id': CodexDeviceGrant.clientId, 'grant_type': 'refresh_token',
+            'refresh_token': refreshToken},
+          contentType: formContentType,
         );
       case 'codex':
         final clientId = _firstString(bundle, const ['client_id', 'clientId']);
@@ -8566,6 +8602,14 @@ class LlmNativeRequestBuilder {
           headers['Authorization'] = 'Bearer $secret';
         }
         break;
+      case 'codex-device':
+        final id = _credentialBundleString(credential, const ['account_id']);
+        if (account.authType != 'oauth' || id == null || secret.isEmpty ||
+            !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(id)) throw const LlmAccountConnectorException();
+        headers['ChatGPT-Account-Id'] = id;
+        headers['Authorization'] = 'Bearer $secret';
+        headers['originator'] = 'stroom';
+        break;
       case 'codex':
         if (account.authType == 'oauth') {
           final accountId = _credentialBundleString(credential, const [
@@ -8777,7 +8821,7 @@ class LlmNativeRequestBuilder {
       headers.putIfAbsent('anthropic-version', () => '2023-06-01');
     }
     final isChatGptPlan =
-        account.connectorType == 'codex' && account.authType == 'oauth';
+        const {'codex', 'codex-device'}.contains(account.connectorType) && account.authType == 'oauth';
     final upstreamStream =
         stream ||
         isChatGptPlan ||
@@ -8893,6 +8937,7 @@ class LlmNativeRequestBuilder {
           }
         }
       }
+      if (account.connectorType == 'codex-device') payload['instructions'] ??= '';
       payload['store'] = false;
       payload['stream'] = true;
       requestBody = payload;
@@ -9217,6 +9262,7 @@ class LlmNativeRequestBuilder {
     'bedrock' || 'ollama' => nativeFormat != null,
     'azure-ai' ||
     'azure-openai' ||
+    'codex-device' ||
     'codex' ||
     'claude' ||
     'kimi-coding' ||
@@ -9562,6 +9608,8 @@ class LlmNativeRequestBuilder {
       case 'gitlab-duo':
         baseUrl = _baseUrl(config, 'https://gitlab.com');
         path = '/api/v4/code_suggestions/completions';
+      case 'codex-device':
+        return Uri.https('chatgpt.com', '/backend-api/codex/responses');
       case 'codex':
         baseUrl = _baseUrl(config, 'https://api.openai.com/v1');
         path = '/responses';

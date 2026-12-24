@@ -769,7 +769,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
         if (route.isActive) navigator.removeRoute(route);
       }
     }
-    if (const {'kilocode', 'megabrain', 'mistral-vibe', 'qwenwork', 'qwenwork-enterprise', 'inf-code', 'freebuff', 'minimax-code', 'minimax-code-cn'}.contains(result.account.connectorType)) {
+    if (const {'kilocode', 'megabrain', 'mistral-vibe', 'qwenwork', 'qwenwork-enterprise', 'codex-device', 'inf-code', 'freebuff', 'minimax-code', 'minimax-code-cn'}.contains(result.account.connectorType)) {
       return _showDeviceAuthorization(
         result.account,
         () => gateway.oauthAuthorization.beginKiloDeviceAuthorization(
@@ -3183,7 +3183,11 @@ class _DeviceAuthorizationDialogState
               const SizedBox(height: 8),
               if (remaining != null && !approvalReceived)
                 Text(
-                  l10n?.llmDeviceAuthorizationExpiresIn(timeText!) ??
+                  widget.providerName == 'Freebuff'
+                      ? (Localizations.localeOf(context).languageCode == 'zh'
+                          ? '本次配对链接将在 $timeText 后失效。登录后的有效期由 Freebuff 决定。'
+                          : 'Pairing link expires in $timeText. Freebuff determines how long you stay signed in.')
+                      : l10n?.llmDeviceAuthorizationExpiresIn(timeText!) ??
                       'Code expires in $timeText',
                   key: const ValueKey('device_authorization_countdown'),
                 )
@@ -6801,6 +6805,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
           'minimax-code-cn',
           'qwenwork',
           'qwenwork-enterprise',
+          'codex-device',
           'inf-code',
           'freebuff',
           'megabrain',
@@ -7578,6 +7583,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                       _connectorType != 'uncloseai' &&
                       _connectorType != 'qoder' &&
                       _connectorType != 'qwenwork' &&
+                      _connectorType != 'codex-device' &&
                       _connectorType != 'inf-code' &&
                       _connectorType != 'freebuff' &&
                       !_connectorType.startsWith('minimax-code') &&
@@ -8189,6 +8195,7 @@ class _AccountEditorDialogState extends State<_AccountEditorDialog> {
                       _connectorType == 'devin-cli-agentic' ||
                           _connectorType == 'kimi-coding' ||
                           _connectorType.startsWith('qwenwork') ||
+                          _connectorType == 'codex-device' ||
                           _connectorType == 'inf-code' ||
                           _connectorType == 'freebuff' ||
                           _connectorType.startsWith('minimax-code') ||
@@ -12017,6 +12024,7 @@ String _deviceAuthorizationProviderName(String connectorType) =>
       'qwenwork-enterprise' => 'QwenWork Enterprise',
       'minimax-code' => 'MiniMax Code',
       'minimax-code-cn' => 'MiniMax Code CN',
+      'codex-device' => 'Codex',
       'inf-code' => 'Inf Code',
       'freebuff' => 'Freebuff',
       'mistral-vibe' => 'Mistral Vibe',

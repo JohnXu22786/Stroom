@@ -60,6 +60,7 @@ Set<String> llmRoutedChatSupportedConnectorTypes(String endpointType) =>
           ...regionalApiRoutes.keys,
           'openai-compatibility',
           'openai-api',
+          'codex-device',
           'codex',
           'codex-app-server',
           'xai',

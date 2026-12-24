@@ -11,6 +11,42 @@ import 'package:stroom/services/llm_oauth_token_client.dart';
 import 'package:stroom/services/qwenwork.dart';
 
 void main() {
+  test('Codex device authorization exchanges only matching PKCE challenges', () async {
+    for (final valid in [true, false]) {
+      var calls = 0;
+      final dio = Dio()..httpClientAdapter = _OAuthAdapter((request) async {
+        expect(request.uri.host, 'auth.openai.com');
+        expect(request.followRedirects, isFalse);
+        calls++;
+        final jwt = base64Url.encode(utf8.encode(jsonEncode({
+          'https://api.openai.com/auth': {'chatgpt_account_id': 'mock-account'},
+        })));
+        final body = switch (request.uri.path) {
+          '/api/accounts/deviceauth/usercode' => {'device_auth_id': 'device', 'usercode': 'ABCD', 'interval': '5'},
+          '/api/accounts/deviceauth/token' => {
+            'authorization_code': 'approval',
+            'code_verifier': 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk',
+            'code_challenge': valid ? 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM' : 'wrong',
+          },
+          '/oauth/token' => {'access_token': 'a.$jwt.c', 'refresh_token': 'refresh', 'expires_in': 3600},
+          _ => throw StateError('Unexpected endpoint'),
+        };
+        return ResponseBody.fromString(jsonEncode(body), 200, headers: {'content-type': ['application/json']});
+      });
+      final client = LlmOAuthTokenClient(dio: dio);
+      final grant = await client.startCodexDevice();
+      expect(grant.userCode, 'ABCD');
+      final result = client.pollCodexDevice(grant, CancelToken());
+      if (valid) {
+        expect((await result)['account_id'], 'mock-account');
+        expect(calls, 3);
+      } else {
+        await expectLater(result, throwsA(isA<LlmOAuthFlowException>()));
+        expect(calls, 2);
+      }
+    }
+  });
+
   test('Inf Code requires one matching state and one code', () {
     const base = 'http://127.0.0.1:56124/callback?code=c&state=s';
     expect(InfCodeGrant.callbackCode(Uri.parse(base), 's'), 'c');

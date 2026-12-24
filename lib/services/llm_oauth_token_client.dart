@@ -12,6 +12,17 @@ import 'llm_oauth_loopback.dart';
 const infCodeModels = ['deepseek-v4-pro', 'deepseek-v4-flash', 'qwen3.8-max',
   'qwen3.7-plus', 'glm-5.2', 'kimi-k3', 'minimax-m3'];
 
+class CodexDeviceGrant {
+  static const clientId = String.fromEnvironment('STROOM_CODEX_DEVICE_CLIENT_ID',
+      defaultValue: 'app_EMoamEEZ73f0CkXaXp7hrann');
+  final String _id;
+  final String userCode;
+  final Duration _interval;
+  final DateTime expiresAt;
+  Uri get login => Uri.https('auth.openai.com', '/codex/device');
+  CodexDeviceGrant._(this._id, this.userCode, this._interval, this.expiresAt);
+}
+
 class InfCodeGrant {
   final LlmOAuthLoopback _listener;
   final String _state;
@@ -643,6 +654,78 @@ class LlmOAuthTokenClient {
     } catch (_) {
       throw const LlmOAuthFlowException();
     }
+  }
+
+  Future<CodexDeviceGrant> startCodexDevice() async {
+    try {
+      final response = await _dio.postUri<Object?>(
+        Uri.https('auth.openai.com', '/api/accounts/deviceauth/usercode'),
+        data: {'client_id': CodexDeviceGrant.clientId},
+        options: Options(followRedirects: false, responseType: ResponseType.json),
+      );
+      final data = _jsonObject(response.data);
+      final interval = int.tryParse(data['interval'].toString()) ?? 5;
+      final expiry = int.tryParse(data['expires_in'].toString()) ?? 900;
+      if (expiry <= 0 || interval > 900) throw const LlmOAuthFlowException();
+      return CodexDeviceGrant._(
+        _nonEmptyString(data['device_auth_id'])!,
+        _nonEmptyString(data['user_code'] ?? data['usercode'])!,
+        Duration(seconds: interval > 0 ? interval : 5),
+        DateTime.now().add(Duration(seconds: expiry > 900 ? 900 : expiry)),
+      );
+    } catch (_) {
+      throw const LlmOAuthFlowException();
+    }
+  }
+
+  Future<Map<String, dynamic>> pollCodexDevice(CodexDeviceGrant grant, CancelToken cancel) async {
+    try {
+      while (!cancel.isCancelled && DateTime.now().isBefore(grant.expiresAt)) {
+        final response = await _dio.postUri<Object?>(
+          Uri.https('auth.openai.com', '/api/accounts/deviceauth/token'),
+          data: {'device_auth_id': grant._id, 'user_code': grant.userCode},
+          cancelToken: cancel,
+          options: Options(followRedirects: false, responseType: ResponseType.plain,
+              validateStatus: (s) => s == 200 || s == 403 || s == 404),
+        );
+        if (response.statusCode != 200) {
+          await _waitForKiloPollingInterval(grant._interval, cancel);
+          continue;
+        }
+        if (!DateTime.now().isBefore(grant.expiresAt)) break;
+        final data = _jsonObject(response.data);
+        final verifier = _nonEmptyString(data['code_verifier'])!;
+        final challenge = base64Url.encode(sha256.convert(ascii.encode(verifier)).bytes).replaceAll('=', '');
+        if (challenge != data['code_challenge']) throw const LlmOAuthFlowException();
+        final exchange = await _dio.postUri<Object?>(
+          Uri.https('auth.openai.com', '/oauth/token'), cancelToken: cancel,
+          data: {'grant_type': 'authorization_code', 'client_id': CodexDeviceGrant.clientId,
+            'code': _nonEmptyString(data['authorization_code'])!, 'code_verifier': verifier,
+            'redirect_uri': 'https://auth.openai.com/deviceauth/callback'},
+          options: Options(followRedirects: false, responseType: ResponseType.json,
+              contentType: Headers.formUrlEncodedContentType),
+        );
+        final token = _jsonObject(exchange.data);
+        final bundle = _credentialBundle(token);
+        // Routing metadata only. Authorization stays with the resource server.
+        final parts = (bundle['access_token'] as String).split('.');
+        if (parts.length != 3) throw const LlmOAuthFlowException();
+        final claims = _jsonObject(utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))));
+        final auth = claims['https://api.openai.com/auth'];
+        final account = auth is Map ? _nonEmptyString(auth['chatgpt_account_id']) : null;
+        if (account == null || !RegExp(r'^[a-zA-Z0-9_-]+$').hasMatch(account)) {
+          throw const LlmOAuthFlowException();
+        }
+        if (claims['exp'] is int) {
+          bundle['expires_at'] = DateTime.fromMillisecondsSinceEpoch(
+              (claims['exp'] as int) * 1000, isUtc: true).toIso8601String();
+        }
+        return bundle..['account_id'] = account..['client_id'] = CodexDeviceGrant.clientId;
+      }
+    } catch (_) {
+      if (cancel.isCancelled) throw cancel.cancelError!;
+    }
+    throw const LlmOAuthFlowException();
   }
 
   Future<Map<String, dynamic>> completeInfCode(

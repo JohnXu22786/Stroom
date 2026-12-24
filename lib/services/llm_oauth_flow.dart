@@ -90,6 +90,7 @@ class LlmOAuthProviderPolicy {
     'qoder': LlmOAuthProviderPolicy._(providerId: 'qoder', supported: true),
     'qwenwork': LlmOAuthProviderPolicy._(providerId: 'qwenwork', supported: true),
     'qwenwork-enterprise': LlmOAuthProviderPolicy._(providerId: 'qwenwork-enterprise', supported: true),
+    'codex-device': LlmOAuthProviderPolicy._(providerId: 'codex-device', supported: true),
     'inf-code': LlmOAuthProviderPolicy._(providerId: 'inf-code', supported: true),
     'freebuff': LlmOAuthProviderPolicy._(providerId: 'freebuff', supported: true),
     'minimax-code': LlmOAuthProviderPolicy._(providerId: 'minimax-code', supported: true),
