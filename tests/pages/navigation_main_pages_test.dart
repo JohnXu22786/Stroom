@@ -76,15 +76,17 @@ Future<void> _pumpPageAnimations(WidgetTester tester) async {
   }
 }
 
-/// Find a bottom navigation destination by its label. Scoped to the
-/// bottom navigation so page content carrying the same text (e.g. the chat
-/// page's "设置" API-config button) cannot make taps ambiguous.
+/// Find an app navigation destination by its accessible label.
 Finder _navTab(String label) {
   return find.descendant(
-    of: find.byKey(const ValueKey('home-bottom-navigation')),
-    matching: find.text(label),
+    of: _bottomNavigationBar,
+    matching: find.bySemanticsLabel(label),
   );
 }
+
+Finder _mainNavDestination(String label) => _bottomNavigationBar.evaluate().isNotEmpty
+    ? _navTab(label)
+    : find.text(label);
 
 Finder get _bottomNavigationBar =>
     find.byKey(const ValueKey('home-bottom-navigation'));
@@ -151,10 +153,10 @@ void main() {
       await _pumpPageAnimations(tester);
 
       // Bottom nav bar should contain exactly the 4 main destinations
-      expect(find.text('主页'), findsOneWidget);
-      expect(find.text('对话'), findsOneWidget);
-      expect(find.text('文件'), findsOneWidget);
-      expect(find.text('设置'), findsOneWidget);
+      expect(_navTab('主页'), findsOneWidget);
+      expect(_navTab('对话'), findsOneWidget);
+      expect(_navTab('文件'), findsOneWidget);
+      expect(_navTab('设置'), findsOneWidget);
 
       // No plus button should exist
       expect(find.byIcon(Icons.add), findsNothing);
@@ -171,21 +173,21 @@ void main() {
       expect(find.text('欢迎使用 Stroom'), findsOneWidget);
 
       // Tap "文件" in nav bar to go to Files page
-      await tester.tap(find.text('文件'));
+      await tester.tap(_mainNavDestination('文件'));
       await _pumpPageAnimations(tester);
 
       // Should see Files page content
-      expect(find.text('文件'), findsWidgets);
+      expect(_mainNavDestination('文件'), findsOneWidget);
 
       // Tap "设置" in nav bar to go to Settings page
-      await tester.tap(find.text('设置'));
+      await tester.tap(_mainNavDestination('设置'));
       await _pumpPageAnimations(tester);
 
       // Should see Settings page content
-      expect(find.text('设置'), findsWidgets);
+      expect(_mainNavDestination('设置'), findsOneWidget);
 
       // Tap "主页" in nav bar to go back to Home
-      await tester.tap(find.text('主页'));
+      await tester.tap(_mainNavDestination('主页'));
       await _pumpPageAnimations(tester);
 
       expect(find.text('欢迎使用 Stroom'), findsOneWidget);
@@ -236,11 +238,11 @@ void main() {
       await _pumpPageAnimations(tester);
 
       // Navigate to Files via nav bar
-      await tester.tap(find.text('文件'));
+      await tester.tap(_mainNavDestination('文件'));
       await _pumpPageAnimations(tester);
 
       // Verify on Files page
-      expect(find.text('文件'), findsWidgets);
+      expect(_mainNavDestination('文件'), findsOneWidget);
 
       // Simulate system back
       await _simulateBackButton(tester);
@@ -254,7 +256,7 @@ void main() {
       await _pumpPageAnimations(tester);
 
       // Navigate to Settings via nav bar
-      await tester.tap(find.text('设置'));
+      await tester.tap(_mainNavDestination('设置'));
       await _pumpPageAnimations(tester);
 
       // Simulate system back
@@ -293,14 +295,14 @@ void main() {
       expect(find.text('欢迎使用 Stroom'), findsOneWidget);
 
       // Go to Chat
-      await tester.tap(find.text('对话'));
+      await tester.tap(_mainNavDestination('对话'));
       await _pumpPageAnimations(tester);
       expect(find.text('选择助手'), findsOneWidget);
 
       // Go to Files
-      await tester.tap(find.text('文件'));
+      await tester.tap(_mainNavDestination('文件'));
       await _pumpPageAnimations(tester);
-      expect(find.text('文件'), findsWidgets);
+      expect(_mainNavDestination('文件'), findsOneWidget);
 
       // Press back — should go to Home (parent), NOT Chat (previous step)
       await _simulateBackButton(tester);
@@ -313,15 +315,15 @@ void main() {
       await _pumpPageAnimations(tester);
 
       // Go through multiple tabs
-      await tester.tap(find.text('对话'));
+      await tester.tap(_mainNavDestination('对话'));
       await _pumpPageAnimations(tester);
 
-      await tester.tap(find.text('文件'));
+      await tester.tap(_mainNavDestination('文件'));
       await _pumpPageAnimations(tester);
 
-      await tester.tap(find.text('设置'));
+      await tester.tap(_mainNavDestination('设置'));
       await _pumpPageAnimations(tester);
-      expect(find.text('设置'), findsWidgets);
+      expect(_mainNavDestination('设置'), findsOneWidget);
 
       // Press back — should go to Home (parent), not Files (previous step)
       await _simulateBackButton(tester);
@@ -335,12 +337,12 @@ void main() {
       await _pumpPageAnimations(tester);
 
       // First tap: go to Chat
-      await tester.tap(find.text('对话'));
+      await tester.tap(_mainNavDestination('对话'));
       await _pumpPageAnimations(tester);
       expect(find.text('选择助手'), findsOneWidget);
 
       // Second tap on same Chat tab: stay at assistant selection (already at home)
-      await tester.tap(find.text('对话'));
+      await tester.tap(_mainNavDestination('对话'));
       await _pumpPageAnimations(tester);
       expect(find.text('选择助手'), findsOneWidget);
     });
@@ -469,18 +471,18 @@ void main() {
       await _pumpPageAnimations(tester);
 
       // Enter chat page
-      await tester.tap(find.text('对话'));
+      await tester.tap(_mainNavDestination('对话'));
       await _pumpPageAnimations(tester);
       expect(find.text('选择助手'), findsOneWidget);
 
       // Switch to files
-      await tester.tap(find.text('文件'));
+      await tester.tap(_mainNavDestination('文件'));
       await _pumpPageAnimations(tester);
-      expect(find.text('文件'), findsWidgets);
+      expect(_mainNavDestination('文件'), findsOneWidget);
 
       // Switch back to chat - should still show assistant selection (state preserved)
       // Since we never navigated deeper into chat, it should still show assistant selection
-      await tester.tap(find.text('对话'));
+      await tester.tap(_mainNavDestination('对话'));
       await _pumpPageAnimations(tester);
       expect(find.text('选择助手'), findsOneWidget);
     });
@@ -680,14 +682,14 @@ void main() {
       // Tap "文件" in the rail to go to the Files page. Its root key proves
       // the Files page actually opened (the "文件" label itself would match
       // the rail even if navigation never happened).
-      await tester.tap(find.text('文件'));
+      await tester.tap(_mainNavDestination('文件'));
       await _pumpPageAnimations(tester);
       expect(find.byKey(const Key('files_page')), findsOneWidget);
 
       // Tap "设置" in the rail to go to the Settings page. Its "常规设置" section
       // header proves the Settings page actually opened (the "设置" label
       // itself would match the rail even if navigation never happened).
-      await tester.tap(find.text('设置'));
+      await tester.tap(_mainNavDestination('设置'));
       await _pumpPageAnimations(tester);
       expect(find.text('常规设置'), findsOneWidget);
     });
@@ -723,7 +725,7 @@ void main() {
 
       // Navigate to the Files page before rotating, so state survival is
       // verified across the resize
-      await tester.tap(find.text('文件'));
+      await tester.tap(_mainNavDestination('文件'));
       await _pumpPageAnimations(tester);
       expect(find.byKey(const Key('files_page')), findsOneWidget);
 
