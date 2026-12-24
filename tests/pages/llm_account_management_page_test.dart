@@ -8090,6 +8090,26 @@ void main() {
     );
   });
 
+  Future<void> saveDevinExecutable(WidgetTester tester) async {
+    final submit = find.byKey(const ValueKey('llm_account_submit'));
+    await tester.tap(submit);
+    await tester.pump();
+
+    // File hashing uses real I/O. Keep pumping until the editor closes or
+    // the save button becomes available again after a failed write.
+    bool saving() =>
+        submit.evaluate().isNotEmpty &&
+        tester.widget<FilledButton>(submit).onPressed == null;
+    for (var i = 0; i < 100 && saving(); i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    expect(saving(), isFalse);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('an existing Devin CLI executable can be explicitly reapproved', (
     tester,
   ) async {
@@ -8149,11 +8169,7 @@ void main() {
     await tester.ensureVisible(find.text('重新信任当前 CLI 可执行文件并更新 SHA-256'));
     await tester.tap(find.text('重新信任当前 CLI 可执行文件并更新 SHA-256'));
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      await tester.tap(saveAction());
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    });
-    await tester.pumpAndSettle();
+    await saveDevinExecutable(tester);
 
     final updated = (await service.listAccounts()).single;
     final currentApproval = (await tester.runAsync(
@@ -8336,11 +8352,7 @@ void main() {
     await tester.tap(find.text('我已从 Devin 官方渠道安装并信任此可执行文件'));
     await tester.pumpAndSettle();
     expect(find.byType(DropdownButtonFormField<AiGatewayAccountStatus>), findsNothing);
-    await tester.runAsync(() async {
-      await tester.tap(saveAction());
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    });
-    await tester.pumpAndSettle();
+    await saveDevinExecutable(tester);
 
     final account = (await service.listAccounts()).single;
     expect(localCli.loginAccounts.single.id, account.id);
@@ -8407,11 +8419,7 @@ void main() {
     await tester.pumpAndSettle();
 
     preferences.failNextSet = true;
-    await tester.runAsync(() async {
-      await tester.tap(saveAction());
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    });
-    await tester.pumpAndSettle();
+    await saveDevinExecutable(tester);
 
     expect(localCli.loginAccounts, hasLength(1));
     expect(localCli.logoutAccounts, hasLength(1));
@@ -8476,11 +8484,7 @@ void main() {
     await tester.ensureVisible(find.text('我已从 Devin 官方渠道安装并信任此可执行文件'));
     await tester.tap(find.text('我已从 Devin 官方渠道安装并信任此可执行文件'));
     await tester.pumpAndSettle();
-    await tester.runAsync(() async {
-      await tester.tap(saveAction());
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    });
-    await tester.pumpAndSettle();
+    await saveDevinExecutable(tester);
 
     expect(localCli.loginAccounts, hasLength(1));
     expect(localCli.loginAccounts.single.id, 'existing-ollama-account');
