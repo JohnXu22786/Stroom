@@ -2274,7 +2274,7 @@ class LlmOAuthTokenClient {
   }
 
   static Map<String, String> _kimiDeviceHeaders(String deviceId) => {
-        'X-Msh-Platform': 'CLIProxyAPI',
+        'X-Msh-Platform': 'Stroom',
         'X-Msh-Version': 'stroom',
         'X-Msh-Device-Name': 'Stroom',
         'X-Msh-Device-Model': 'Stroom',

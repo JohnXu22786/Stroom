@@ -11842,7 +11842,7 @@ void main() {
         chatCompletions.headers['Authorization'],
         'Bearer kimi-code-access',
       );
-      expect(chatCompletions.headers['X-Msh-Platform'], 'CLIProxyAPI');
+      expect(chatCompletions.headers['X-Msh-Platform'], 'Stroom');
       expect(chatCompletions.headers['X-Msh-Device-Id'], 'device-1');
       expect(chatCompletions.toString(), isNot(contains('kimi-code-access')));
     });
