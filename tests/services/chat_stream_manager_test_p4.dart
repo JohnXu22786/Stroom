@@ -1,6 +1,148 @@
 part of 'chat_stream_manager_test.dart';
 
+class _JournalDirectory extends PathProviderPlatform {
+  _JournalDirectory(this.path);
+  final String path;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => path;
+}
+
 void chatStreamManagerGroup4() {
+  test('historical retry appends speech once to the request user', () async {
+    SharedPreferences.setMockInitialValues({});
+    final manager = ChatStreamManager();
+    addTearDown(manager.dispose);
+    final prefix = [_userMsg('say hello', 'target')];
+    final later = _userMsg('later', 'later');
+    manager.adapter.forceService(_makeChatService(_MockProvider([
+      [
+        const AIStreamEvent('', inputTranscript: 'hello'),
+        const AIStreamEvent('', inputTranscript: 'hello'),
+        const AIStreamEvent('reply'),
+      ],
+    ])));
+    final result = await manager.startStreaming(
+      text: 'say hello',
+      convId: 'retry-audio',
+      history: [...prefix, later],
+      requestHistoryOverride: prefix,
+      historyOnSuccess: prefix,
+    );
+    expect(result.history.first.content, 'say hello\nhello');
+    expect(result.history.last.content, 'reply');
+  });
+
+  test('interrupted media and speech survive replay and final save', () async {
+    const id = 'media-stream';
+    SharedPreferences.setMockInitialValues({'active_conversation_id': id});
+    final directory = await Directory.systemTemp.createTemp('stream_replay');
+    final original = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _JournalDirectory(directory.path);
+    AppStorage.resetCache();
+    addTearDown(() async {
+      PathProviderPlatform.instance = original;
+      AppStorage.resetCache();
+      await directory.delete(recursive: true);
+    });
+    final repository = MemoryConversationRepository();
+    await repository.initialize();
+    addTearDown(repository.close);
+    final user = _userMsg('typed', 'voice');
+    await repository
+        .importConversation(ConversationRecordAdapter.fromLegacyMap({
+      'id': id,
+      'title': 'Media stream',
+      'messages': [user.toMap()],
+    }));
+    Future<ProviderContainer> open() async {
+      final container = ProviderContainer(overrides: [
+        conversationRepositoryProvider.overrideWithValue(repository),
+      ]);
+      addTearDown(container.dispose);
+      await container.read(conversationsProvider.notifier).ready;
+      return container;
+    }
+
+    final container = await open();
+    final manager = container.read(chatStreamManagerProvider);
+    addTearDown(manager.dispose);
+    final speech = Completer<void>();
+    final gate = Completer<void>();
+    final mixed = Completer<void>();
+    final provider = _MockProvider([
+      [
+        const AIStreamEvent('', inputTranscript: 'spoken'),
+        AIStreamEvent('', mediaAttachments: [
+          Attachment(
+              id: 'audio',
+              fileName: 'voice.wav',
+              mimeType: 'audio/wav',
+              fileType: 'audio',
+              hash: 'hash',
+              storagePath: 'voice.wav',
+              fileSize: 8),
+        ]),
+        const AIStreamEvent('after ', inputTranscript: 'again'),
+        const AIStreamEvent('complete'),
+      ],
+    ])
+      ..eventGates.addAll([speech, gate, mixed]);
+    manager.adapter.forceService(_makeChatService(provider));
+    final result = manager.startStreaming(
+      text: 'typed',
+      convId: id,
+      history: [user],
+      streamingMsgId: 'answer',
+    );
+    try {
+      final journal =
+          File('${directory.path}/conversation_stream_checkpoints.jsonl');
+      Future<void> waitForRecords(int count) async {
+        for (var i = 0; i < 90; i++) {
+          if (await journal.exists() &&
+              (await journal.readAsLines()).length >= count) return;
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+        fail('Missing journal record $count');
+      }
+
+      await waitForRecords(1);
+      final partial =
+          (await open()).read(conversationsProvider).single.messages;
+      expect(partial.single.content, 'typed\nspoken');
+      speech.complete();
+      await waitForRecords(2);
+      final recovered =
+          (await open()).read(conversationsProvider).single.messages;
+      expect(recovered.first.content, 'typed\nspoken');
+      expect(recovered.last.attachments.single.conversationId, id);
+      expect(recovered.last.contentParts!.single['attachmentId'], 'audio');
+      gate.complete();
+      await waitForRecords(3);
+      final resumed =
+          (await open()).read(conversationsProvider).single.messages;
+      expect(resumed.first.content, 'typed\nspoken\nagain');
+      expect(resumed.last.attachments.single.id, 'audio');
+      expect(resumed.last.content, 'after ');
+      expect(resumed.last.contentParts, [
+        {'type': 'attachment', 'attachmentId': 'audio'},
+        {'type': 'text', 'text': 'after '},
+      ]);
+    } finally {
+      if (!speech.isCompleted) speech.complete();
+      if (!gate.isCompleted) gate.complete();
+      mixed.complete();
+      await result;
+    }
+    final saved = (await open()).read(conversationsProvider).single.messages;
+    expect(saved.map((message) => message.id), ['voice', 'answer']);
+    expect(saved.first.content, 'typed\nspoken\nagain');
+    expect(saved.last.content, 'after complete');
+    expect(saved.last.attachments.single.id, 'audio');
+    expect(saved.last.contentParts!.last['text'], 'after complete');
+  });
+
   test('compaction history stays inside the request prefix', () {
     final requestHistory = [
       _userMsg('first request', 'u1'),

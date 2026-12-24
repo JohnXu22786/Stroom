@@ -9,23 +9,17 @@ extension _ChatStreamManagerEventsExt on ChatStreamManager {
     String convId,
   ) {
     switch (event) {
-      case InputTranscriptEvent _:
-        // The chat service records the transcript in its request history,
-        // but the manager owns the persisted stream history. Mirror it there
-        // so recognized speech remains on the user message.
-        final transcript = event.text.trim();
-        final userMessageIndex = state.history.lastIndexWhere(
-          (message) => message.role == 'user',
-        );
-        if (transcript.isNotEmpty && userMessageIndex >= 0) {
-          final userMessage = state.history[userMessageIndex];
-          final content = userMessage.content.trim();
-          if (content != transcript && !content.endsWith(transcript)) {
-            state.history[userMessageIndex] = userMessage.copyWith(
-              content: content.isEmpty ? transcript : '$content\n$transcript',
-            );
-          }
-        }
+      case InputTranscriptEvent e:
+        final user = state.requestUser;
+        if (user == null) break;
+        final updated = user.withInputTranscript(e.text);
+        if (identical(user, updated)) break;
+        state.requestUser = updated;
+        state.pendingTranscript = updated;
+        // Keep the original prefix intact until a retry or edit succeeds.
+        final target = state.historyOnSuccess ?? state.history;
+        final index = target.indexWhere((message) => message.id == user.id);
+        if (index >= 0) target[index] = updated;
         break;
       case MediaAttachmentsEvent e:
         final eventOrder = e.contentOrder;

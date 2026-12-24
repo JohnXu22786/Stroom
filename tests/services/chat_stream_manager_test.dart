@@ -1,4 +1,10 @@
 import 'dart:async';
+import 'dart:io';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:stroom/providers/conversation_provider.dart';
+import 'package:stroom/services/conversation_record_adapter.dart';
+import 'package:stroom/services/conversation_repository_memory.dart';
+import 'package:stroom/services/storage_service.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
@@ -39,6 +45,7 @@ class _MockProvider extends BaseChatProvider {
   final Completer<void>? firstCallStarted;
   final Completer<void>? secondCallStarted;
   final Completer<void>? secondCallGate;
+  final eventGates = <Completer<void>>[];
   bool throwAfterYield = false;
   Object? errorAfterYield;
   final Map<int, Object> errorsAfterCall = {};
@@ -89,6 +96,7 @@ class _MockProvider extends BaseChatProvider {
       if (waitForYield != null) await waitForYield!.future;
       for (final event in _rounds[_callCount - 1]) {
         yield event;
+        if (eventGates.isNotEmpty) await eventGates.removeAt(0).future;
       }
       if (errorsAfterCall[_callCount] != null) {
         throw errorsAfterCall[_callCount]!;

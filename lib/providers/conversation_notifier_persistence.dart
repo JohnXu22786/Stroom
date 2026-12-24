@@ -888,13 +888,42 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
             messageIndexes,
             unorderedMessageConversationIds.contains(conversationId),
           );
-          _mergeCheckpointHistoryMessages(
-            conversation,
-            record['historyMessages'],
-            deletedMessages[conversationId] ?? const <String>{},
-            messageIndexes,
-            unorderedMessageConversationIds.contains(conversationId),
-          );
+          // Streaming history entries carry only the changed request user
+          // and the assistant's media layout. Keep ordinary history insert-only.
+          final history = record['historyMessages'];
+          ChatMessage? media;
+          var hasTranscript = false;
+          if (history is List) {
+            final additions = <dynamic>[];
+            for (final raw in history) {
+              if (raw is! Map || raw['isStreaming'] != true) {
+                additions.add(raw);
+                continue;
+              }
+              final update =
+                  ChatMessage.fromMap(Map<String, dynamic>.from(raw));
+              if (update.role == 'assistant' && update.id == messageId) {
+                media = update;
+              } else if (update.role == 'user') {
+                hasTranscript = true;
+                final index = messageIndexes[update.id];
+                if (index == null) {
+                  additions.add(update.copyWith(isStreaming: false).toMap());
+                } else if (checkpointMetadataIsCurrent &&
+                    conversation.messages[index].role == 'user') {
+                  conversation.messages[index] = conversation.messages[index]
+                      .copyWith(content: update.content);
+                }
+              }
+            }
+            _mergeCheckpointHistoryMessages(
+              conversation,
+              additions,
+              deletedMessages[conversationId] ?? const <String>{},
+              messageIndexes,
+              unorderedMessageConversationIds.contains(conversationId),
+            );
+          }
           final existingIndex = messageIndexes[messageId] ?? -1;
           final existing = existingIndex < 0
               ? null
@@ -986,7 +1015,16 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
           final reasoningChanged = sections.reasoning.apply(
             record['reasoningDeltas'],
           );
+          if (hasTranscript &&
+              existing == null &&
+              media == null &&
+              !textChanged &&
+              !reasoningChanged &&
+              calls.isEmpty) {
+            continue;
+          }
           if (existing != null &&
+              media == null &&
               !textChanged &&
               !reasoningChanged &&
               !callsChanged &&
@@ -1003,6 +1041,15 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
             content: '',
             createdAt: existing?.createdAt ?? createdAt,
             isError: existing?.isError ?? false,
+            attachments: <String, Attachment>{
+              for (final attachment
+                  in existing?.attachments ?? const <Attachment>[])
+                attachment.id: attachment,
+              for (final attachment
+                  in media?.attachments ?? const <Attachment>[])
+                attachment.id: attachment,
+            }.values.toList(),
+            contentParts: media?.contentParts ?? existing?.contentParts,
             rawRequest: existing?.rawRequest,
             rawResponse: existing?.rawResponse,
             textSections: sections.text.sections.isEmpty
