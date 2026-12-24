@@ -134,7 +134,7 @@ void main() {
       expect(body!['thinking']['type'], 'enabled');
     });
 
-    test('reasoning toggle sends offValue when global toggle is OFF', () async {
+    test('reasoning toggle is omitted when global toggle is OFF', () async {
       final provider = _MockProvider();
       final modelConfig = ModelConfig(
         name: 'Test',
@@ -157,7 +157,7 @@ void main() {
 
       final body = provider.lastRequestBody;
       expect(body, isNotNull);
-      expect(body!['thinking']['type'], 'disabled');
+      expect(body!.containsKey('thinking'), isFalse);
     });
 
     test(
@@ -274,8 +274,8 @@ void main() {
 
       final body = provider.lastRequestBody;
       expect(body, isNotNull);
-      // Toggle always sent → offValue
-      expect(body!['thinking']['type'], 'disabled');
+      // Disabled toggle and additional reasoning params are omitted.
+      expect(body!.containsKey('thinking'), isFalse);
       // Additional params NOT sent when global toggle is OFF
       expect(body.containsKey('reasoning_effort'), false);
     });

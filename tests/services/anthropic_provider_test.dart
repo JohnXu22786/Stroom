@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/models/ai_stream_event.dart';
 import 'package:stroom/providers/anthropic_chat_provider.dart';
+import 'package:stroom/providers/chat_api_provider.dart';
 import 'package:stroom/providers/locale_provider.dart';
 
 class _ResponseAdapter implements HttpClientAdapter {
@@ -230,6 +231,53 @@ void main() {
       expect((body['thinking'] as Map)['type'], 'enabled');
     });
 
+    test('extended thinking 开启时省略不兼容的 top_p', () {
+      final body = provider.buildBody(
+        [
+          {'role': 'user', 'content': 'hi'},
+        ],
+        model: 'claude-3-7-sonnet',
+        extraParams: {
+          'thinking': {'type': 'enabled', 'budget_tokens': 1024},
+          'top_p': 0.8,
+        },
+      );
+      expect(body['thinking'], isNotNull);
+      expect(body, isNot(contains('top_p')));
+
+      final topPOnlyBody = provider.buildBody(
+        const [],
+        model: 'claude-3-7-sonnet',
+        extraParams: {'top_p': 0.8},
+      );
+      expect(topPOnlyBody['top_p'], 0.8);
+    });
+
+    test('extended thinking 开启时省略自定义 top_k', () {
+      final body = provider.buildBody(
+        const [],
+        model: 'claude-3-7-sonnet',
+        extraParams: {
+          'thinking': {'type': 'enabled', 'budget_tokens': 1024},
+          'top_k': 40,
+        },
+      );
+      expect(body, isNot(contains('top_k')));
+
+      final topKOnlyBody = provider.buildBody(
+        const [],
+        model: 'claude-3-7-sonnet',
+        extraParams: {'top_k': 40},
+      );
+      expect(topKOnlyBody['top_k'], 40);
+
+      final openAiBody = OpenAICompatibleChatProvider(
+        baseUrl: 'https://api.example.com/v1/chat/completions',
+        apiKey: 'test-key',
+      ).buildBody(const [], extraParams: {'top_k': 40});
+      expect(openAiBody['top_k'], 40);
+    });
+
     test('无 extended thinking 时 temperature 透传', () {
       final body = provider.buildBody(
         [
@@ -239,6 +287,35 @@ void main() {
         extraParams: {'temperature': 0.7},
       );
       expect(body['temperature'], 0.7);
+    });
+
+    test('temperature 与 top_p 同时配置时省略 top_p', () {
+      final body = provider.buildBody(
+        [
+          {'role': 'user', 'content': 'hi'},
+        ],
+        model: 'claude-3-5-sonnet',
+        temperature: 0.7,
+        extraParams: {'top_p': 0.8},
+      );
+
+      expect(body['temperature'], 0.7);
+      expect(body, isNot(contains('top_p')));
+
+      final topPOnlyBody = provider.buildBody(
+        const [],
+        model: 'claude-3-5-sonnet',
+        extraParams: {'top_p': 0.8},
+      );
+      expect(topPOnlyBody['top_p'], 0.8);
+
+      final extraParamsTemperatureBody = provider.buildBody(
+        const [],
+        model: 'claude-3-5-sonnet',
+        extraParams: {'temperature': 0.6, 'top_p': 0.8},
+      );
+      expect(extraParamsTemperatureBody['temperature'], 0.6);
+      expect(extraParamsTemperatureBody, isNot(contains('top_p')));
     });
 
     test('tools 使用 Anthropic 形状（name/input_schema）', () {

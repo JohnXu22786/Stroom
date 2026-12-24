@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import '../models/chat_message.dart';
 import '../models/tool_call.dart';
-import 'attachment_storage.dart';
 import 'chat_protocol.dart';
 import 'chat_service_shared.dart' show audioFormatFromMimeType;
 
@@ -41,13 +40,15 @@ class ResponsesProtocol implements ChatProtocol {
 
     final input = <Map<String, dynamic>>[];
     final fileInputLimit = maxFileInputBytes ?? maxUnconfiguredFileInputBytes;
+    final inlineAttachmentBodyLimit =
+        inlineAttachmentRequestBodyLimit(maxRequestBodyBytes);
     var remainingFileInputBytes = fileInputLimit;
     final currentUserMessageIndex = latestUserMessageIndex(history);
     final currentFileInputs = await preloadCurrentMessageFileInputs(
       history,
       currentUserMessageIndex,
       fileInputLimit,
-      maxRequestBodyBytes,
+      inlineAttachmentBodyLimit,
       currentMessageText: currentUserMessageIndex < 0
           ? null
           : contentCache?.contentFor(history[currentUserMessageIndex]) ??
@@ -70,7 +71,7 @@ class ResponsesProtocol implements ChatProtocol {
               _responsesAudioFormat(attachment.mimeType) != null),
     );
     final currentFileInputReserve = currentFileInputs.reservedBytes;
-    final attachmentBudget = RequestAttachmentBudget(maxRequestBodyBytes)
+    final attachmentBudget = RequestAttachmentBudget(inlineAttachmentBodyLimit)
       ..reserveCurrentBytes(
         currentFileInputs.reservedBodyBytes,
         currentPayloadBytes:
@@ -127,9 +128,10 @@ class ResponsesProtocol implements ChatProtocol {
             continue;
           }
           final outcome = currentFileInputs.imageOutcomes[att] ??
-              await readAttachmentBase64(
+              await readInlineImageAttachmentBase64(
                 att,
-                maxAllowedBytes: maxImageInputBytes,
+                attachmentBudget,
+                maxImageInputBytes: maxImageInputBytes,
               );
           switch (outcome.status) {
             case AttachmentReadStatus.tooLarge:
@@ -216,7 +218,8 @@ class ResponsesProtocol implements ChatProtocol {
               'Responses 格式不支持音频附件 ${att.fileName} (${att.mimeType})',
             );
           }
-          final outcome = await readAttachmentBase64(
+          final outcome = await readPreloadedAttachmentBase64(
+            currentFileInputs,
             att,
             maxAllowedBytes: localAttachmentReadLimit(
               attachmentBudget.maxRawBytes,
@@ -269,18 +272,15 @@ class ResponsesProtocol implements ChatProtocol {
             'text': unavailableAttachmentPlaceholder(att.fileName),
           });
         } else if (isTextAttachment(att)) {
-          final String? text;
-          try {
-            text = await readTextAttachmentContent(
-              att.fileName,
-              att.storagePath,
-              att.fileSize,
-              maxBytes: minNonNull(
-                attachmentBudget.maxTextBytes,
-                maxAttachmentSourceBytes,
-              ),
-            );
-          } on AttachmentTooLargeException {
+          final textOutcome = await readPreloadedTextAttachmentContent(
+            currentFileInputs,
+            att,
+            maxBytes: minNonNull(
+              attachmentBudget.maxTextBytes,
+              maxAttachmentSourceBytes,
+            ),
+          );
+          if (textOutcome.status == AttachmentReadStatus.tooLarge) {
             if (isCurrentUserMessage) {
               throw FormatException('文本附件 ${att.fileName} 超过 OpenAI 服务端请求体限制');
             }
@@ -290,6 +290,7 @@ class ResponsesProtocol implements ChatProtocol {
             });
             continue;
           }
+          final text = textOutcome.content;
           if (text == null) {
             if (isCurrentUserMessage) {
               throw FormatException('文本附件 ${att.fileName} 无法读取或不是有效 UTF-8');
@@ -317,13 +318,14 @@ class ResponsesProtocol implements ChatProtocol {
           final historyFileBudget = availableFileBytes > currentFileInputReserve
               ? availableFileBytes - currentFileInputReserve
               : 0;
-          final outcome = await readRawAttachmentBytesBounded(
-            att,
-            maxBytes: minNonNull(
-              attachmentBudget.maxRawBytes,
-              isCurrentUserMessage ? availableFileBytes : historyFileBudget,
-            ),
-          );
+          final outcome = currentFileInputs.takeRawAttachmentOutcome(att) ??
+              await readRawAttachmentBytesBounded(
+                att,
+                maxBytes: minNonNull(
+                  attachmentBudget.maxRawBytes,
+                  isCurrentUserMessage ? availableFileBytes : historyFileBudget,
+                ),
+              );
           if (outcome.status == AttachmentReadStatus.tooLarge) {
             if (isCurrentUserMessage) {
               throw FormatException('文件附件 ${att.fileName} 超过 Responses 服务端限制');

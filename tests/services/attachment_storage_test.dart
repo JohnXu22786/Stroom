@@ -6,7 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:stroom/services/attachment_storage.dart';
+import 'package:stroom/services/attachment_recovery.dart';
 import 'package:stroom/services/storage_service.dart';
+import 'package:stroom/utils/web_file_store.dart';
 
 /// 测试用 PathProvider：把"应用文档目录"指向临时目录，让
 /// AttachmentStorage 的磁盘读写落到真实临时文件上（无需平台通道）。
@@ -39,6 +41,44 @@ void main() {
     } catch (_) {
       // 非关键清理
     }
+  });
+
+  final bytes = Uint8List.fromList([1, 2, 3]);
+  final hash = AttachmentStorage.computeHash(bytes);
+  String history(String path) =>
+      '[{"messages":[{"attachments":[{"hash":"$hash","fileSize":3,"storagePath":"$path"}]}]}]';
+
+  test('attachment recovery verifies copies before restoring absent files',
+      () async {
+    const path = 'attachments/original.pdf';
+    final dir = await Directory(p.join(tmpRoot.path, 'attachments')).create();
+    final candidate = File(p.join(dir.path, 'renamed.pdf'));
+    await candidate.writeAsBytes([3, 2, 1]);
+    await AttachmentRecovery.repairSnapshot(history(path));
+    expect(await AttachmentStorage.readFile(path), isNull);
+    await candidate.writeAsBytes(bytes);
+    await AttachmentRecovery.repairSnapshot(history(path));
+    expect(await AttachmentStorage.readFile(path), bytes);
+    expect(await candidate.readAsBytes(), bytes);
+
+    WebFileStore.enableTestMode();
+    addTearDown(WebFileStore.disableTestMode);
+    await WebFileStore.write('temp_edited/renamed.pdf', bytes);
+    await AttachmentRecovery.repairSnapshot(history(path));
+    expect(await WebFileStore.read(path), bytes);
+  });
+
+  test('attachment recovery never overwrites files or follows external paths',
+      () async {
+    final path = await AttachmentStorage.saveFile(
+        'existing.pdf', Uint8List.fromList([4]));
+    await AttachmentStorage.saveFile('copy.pdf', bytes);
+    await AttachmentRecovery.repairSnapshot(history(path));
+    await AttachmentRecovery.repairSnapshot(
+        history('attachments/../escaped.pdf'));
+    expect(await AttachmentStorage.readFile(path), [4]);
+    expect(await File(p.join(tmpRoot.path, 'escaped.pdf')).exists(), isFalse);
+    expect(await AttachmentStorage.readFile('attachments/escaped.pdf'), isNull);
   });
 
   group('AttachmentStorage 保存路径唯一性', () {

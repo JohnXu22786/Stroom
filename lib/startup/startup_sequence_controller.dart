@@ -88,6 +88,7 @@ class StartupCheckProgress {
 @immutable
 class StartupCheckOutcome {
   final bool didMigrate;
+  final bool checkAttachments;
   final String? warning;
   final String? failure;
   final String? blockedMessage;
@@ -95,6 +96,7 @@ class StartupCheckOutcome {
 
   const StartupCheckOutcome({
     this.didMigrate = false,
+    this.checkAttachments = false,
     this.warning,
     this.failure,
     this.blockedMessage,
@@ -234,7 +236,8 @@ class StartupSequenceController {
       if (repairResult.repaired) {
         debugPrint('[StartupSequenceController] Data restored from snapshot');
       }
-      unawaited(DataSafetyManager.cleanupOrphans().catchError((_) {}));
+      unawaited(DataSafetyManager.cleanupOrphans(includeAttachments: false)
+          .catchError((_) {}));
 
       _publish(l10n.startupProgressFormatVersion, '1/5');
       await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -409,6 +412,8 @@ class StartupSequenceController {
       await StartupUpdateAttempt.clear();
       return StartupCheckOutcome(
         didMigrate: migrationResult.needsMigration,
+        checkAttachments: !allIssues
+            .any((issue) => issue.severity == StartupIssueSeverity.error),
         warning: warning,
       );
     } catch (error, stack) {

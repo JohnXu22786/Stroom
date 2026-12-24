@@ -9,6 +9,7 @@ import 'package:flutter/services.dart' show SystemNavigator;
 
 import '../l10n/app_localizations.dart';
 import '../providers/locale_provider.dart';
+import '../providers/conversation_provider.dart';
 
 import 'app_restart.dart';
 import 'startup_sequence_controller.dart';
@@ -38,7 +39,11 @@ import '../widgets/constrained_text.dart';
 /// Renders startup progress from [StartupSequenceController] and owns only
 /// UI actions such as the migration dialog and transition to the main app.
 class StartupApp extends ConsumerStatefulWidget {
-  const StartupApp({super.key});
+  const StartupApp({super.key, this.initializationComplete});
+
+  /// Completes after platform and provider startup setup has finished.
+  /// The startup screen can render while this work is in progress.
+  final Future<bool>? initializationComplete;
 
   @override
   ConsumerState<StartupApp> createState() => _StartupAppState();
@@ -108,6 +113,15 @@ class _StartupAppState extends ConsumerState<StartupApp>
     } catch (e) {
       debugPrint('[StartupApp] Failed to load locale preference: $e');
     }
+    final initializationComplete = widget.initializationComplete;
+    if (initializationComplete != null) {
+      try {
+        if (!await initializationComplete) return;
+      } catch (e) {
+        debugPrint('[StartupApp] Startup initialization failed: $e');
+        return;
+      }
+    }
     if (mounted) await _runStartupSequence();
   }
 
@@ -134,6 +148,9 @@ class _StartupAppState extends ConsumerState<StartupApp>
     if (outcome.didMigrate) await _showRestartDialog();
     if (!mounted) return;
     await _prepareApplicationAndFadeOut();
+    if (mounted && outcome.checkAttachments) {
+      unawaited(ref.read(conversationsProvider.notifier).recoverAttachments());
+    }
   }
 
   /// Starts the fade-out transition to the main app.

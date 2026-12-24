@@ -303,8 +303,11 @@ Stroom remains licensed under AGPL-3.0.
 - **Mermaid 11.16.1** is MIT-licensed. The license from its
   [`mermaid@11.16.1` release](https://github.com/mermaid-js/mermaid/blob/mermaid%4011.16.1/LICENSE)
   is retained at `assets/vendor/mermaid/LICENSE.txt`. The SHA-256 of the
-  checked-in `assets/vendor/mermaid.min.js` matches the exact
-  [`mermaid@11.16.1` npm tarball](https://registry.npmjs.org/mermaid/-/mermaid-11.16.1.tgz).
+  upstream `dist/mermaid.min.js` from the
+  [`mermaid@11.16.1` npm tarball](https://registry.npmjs.org/mermaid/-/mermaid-11.16.1.tgz)
+  is transpiled for Chrome 83 and combined with selected MIT-licensed
+  `core-js` 3.47.0 polyfills using `tool/mermaid-bundle/build.sh`. The
+  core-js license is included in the third-party license file.
   Its source map identifies 59 bundled package/version entries. Their complete
   upstream license files are retained in
   `assets/vendor/mermaid/THIRD-PARTY-LICENSES.txt` and shown on the in-app

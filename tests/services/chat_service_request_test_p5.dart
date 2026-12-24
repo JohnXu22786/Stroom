@@ -22,9 +22,13 @@ void chatServiceRequestGroup5() {
           'temperature': 0.5,
           'enableTemperature': true,
           'topP': 0.95,
+          'enableTopP': true,
           'frequencyPenalty': 0.2,
+          'enableFrequencyPenalty': true,
           'presencePenalty': 0.1,
+          'enablePresencePenalty': true,
           'seed': 12345,
+          'enableSeed': true,
         },
       );
 
@@ -55,6 +59,7 @@ void chatServiceRequestGroup5() {
           'context': 8192,
           'temperature': 0.5,
           'topP': 0.95,
+          'enableTopP': true,
         },
       );
 
@@ -83,6 +88,7 @@ void chatServiceRequestGroup5() {
           'temperature': 0.5,
           'enableTemperature': true,
           'topP': 0.95,
+          'enableTopP': true,
         },
       );
 
@@ -109,6 +115,7 @@ void chatServiceRequestGroup5() {
           'context': 8192,
           'temperature': 0.7,
           'topP': 0.95,
+          'enableTopP': true,
         },
       );
 
@@ -135,6 +142,7 @@ void chatServiceRequestGroup5() {
           'context': 8192,
           'temperature': 0.7,
           'topP': 0.95,
+          'enableTopP': true,
         },
       );
 
@@ -184,6 +192,7 @@ void chatServiceRequestGroup5() {
           'context': 8192,
           'temperature': 0.7,
           'frequencyPenalty': 0.2,
+          'enableFrequencyPenalty': true,
         },
       );
 
@@ -210,6 +219,7 @@ void chatServiceRequestGroup5() {
           'context': 8192,
           'temperature': 0.7,
           'presencePenalty': 0.1,
+          'enablePresencePenalty': true,
         },
       );
 
@@ -236,6 +246,7 @@ void chatServiceRequestGroup5() {
           'context': 8192,
           'temperature': 0.7,
           'seed': 99999,
+          'enableSeed': true,
         },
       );
 
@@ -297,9 +308,13 @@ void chatServiceRequestGroup5() {
           'temperature': 0.7,
           'enableTemperature': true,
           'topP': 0.9,
+          'enableTopP': true,
           'frequencyPenalty': 0.1,
+          'enableFrequencyPenalty': true,
           'presencePenalty': 0.0,
+          'enablePresencePenalty': true,
           'seed': 42,
+          'enableSeed': true,
         },
       );
 

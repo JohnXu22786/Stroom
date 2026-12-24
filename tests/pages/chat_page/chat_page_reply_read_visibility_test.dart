@@ -19,6 +19,7 @@ import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/chat_stream_manager.dart'
     show ChatStreamManager, StreamResult;
+import 'package:stroom/widgets/chat_conversation_state.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 class _ControlledStreamManager extends ChatStreamManager {
@@ -80,21 +81,48 @@ class _ControlledStreamManager extends ChatStreamManager {
     return _pending!.future;
   }
 
-  Future<void> finish(
-      {bool cancelled = false, bool includeReply = true}) async {
+  Future<void> finish({
+    bool cancelled = false,
+    bool includeReply = true,
+    Future<void>? cleanup,
+    Future<void>? checkpoint,
+    Attachment? image,
+    bool reasoningOnly = false,
+  }) async {
     final convId = _conversationId!;
     final message = includeReply
         ? ChatMessage(
             id: _messageId!,
             role: 'assistant',
-            content: 'Reply',
+            content: image == null && !reasoningOnly ? 'Reply' : '',
+            reasoningSections: reasoningOnly ? ['Thinking'] : null,
+            attachments: image == null ? const [] : [image],
+            isError: cancelled,
           )
         : null;
     completedMessageId = message?.id;
     final history = message == null ? _history : [..._history, message];
+    var seen = false;
+    if (checkpoint != null) {
+      ref!.read(finishingReplyProvider(convId).notifier).state = (
+        messageId: message!.id,
+        hasText: message.content.isNotEmpty,
+        acknowledge: () {
+          seen = true;
+        },
+      );
+      await checkpoint;
+    }
     await ref!
         .read(conversationsProvider.notifier)
         .updateMessages(convId, history);
+    if (cleanup != null) await cleanup;
+    if (seen) {
+      ref!
+          .read(conversationsProvider.notifier)
+          .markReplyRead(convId, messageId: message!.id);
+    }
+    ref!.read(finishingReplyProvider(convId).notifier).state = null;
     _conversationId = null;
     _messageId = null;
     ref!.read(streamingConversationsProvider.notifier).state = {
@@ -218,7 +246,10 @@ Widget _buildTestApp(
         return notifier;
       }),
       activeConversationIdProvider.overrideWith((ref) => _conversationId),
-      providerEntriesProvider.overrideWith((ref) => ProviderEntriesNotifier()),
+      providerEntriesProvider.overrideWith(
+        (ref) =>
+            ProviderEntriesNotifier()..state = const ProviderEntriesState(),
+      ),
     ],
     child: _TabVisibilityController(
       child: MaterialApp(
@@ -293,6 +324,123 @@ void main() {
     expect(conversation.isManuallyUnread, isTrue);
   });
 
+  for (final (reasoningOnly, beforeSave) in [
+    (false, false),
+    (true, false),
+    (false, true)
+  ]) {
+    testWidgets(
+        'returning to topics during ${beforeSave ? "checkpoint" : "cleanup"} keeps a visible ${reasoningOnly ? "reasoning" : "text"} reply read',
+        (tester) async {
+      final manager = _ControlledStreamManager();
+      await tester.pumpWidget(_buildTestApp(manager));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byKey(const ValueKey('open-chat'))),
+      );
+      container
+          .read(conversationsProvider.notifier)
+          .selectConversation(_conversationId);
+      await _startReply(tester);
+
+      if (reasoningOnly) {
+        container
+            .read(streamingReasoningSectionsProvider(_conversationId).notifier)
+            .state = ['Thinking', ''];
+      } else {
+        container
+            .read(streamingTextSectionsProvider(_conversationId).notifier)
+            .state = ['Reply'];
+      }
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      if (!reasoningOnly) {
+        expect(find.textContaining('Reply', findRichText: true), findsWidgets);
+      }
+      final cleanup = Completer<void>();
+      final finishing = manager.finish(
+        checkpoint: beforeSave ? cleanup.future : null,
+        cleanup: beforeSave ? null : cleanup.future,
+        reasoningOnly: reasoningOnly,
+      );
+      await tester.pump();
+      expect(
+          container.read(conversationsProvider).single.messages.last.id,
+          beforeSave
+              ? isNot(manager.completedMessageId)
+              : manager.completedMessageId);
+      Navigator.of(tester.element(find.byType(ChatPage))).pop();
+      await tester.pumpAndSettle();
+      cleanup.complete();
+      await finishing;
+      await tester.pump();
+
+      final conversation = container.read(conversationsProvider).single;
+      expect(conversation.isManuallyUnread, isFalse);
+      expect(conversation.isUnread(isRunning: false), isFalse);
+      expect(conversation.lastReadMessageId, manager.completedMessageId);
+    });
+  }
+
+  testWidgets(
+      'leaving before a buffered image reaches the bubble keeps it unread',
+      (tester) async {
+    final manager = _ControlledStreamManager();
+    await tester.pumpWidget(_buildTestApp(manager));
+    await _startReply(tester);
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    final cleanup = Completer<void>();
+    final finishing = manager.finish(
+      cleanup: cleanup.future,
+      image: Attachment(
+        fileName: 'reply.png',
+        mimeType: 'image/png',
+        fileType: 'image',
+        hash: 'generated-image',
+        storagePath: '/tmp/reply.png',
+        fileSize: 2048,
+      ),
+    );
+    await tester.pump();
+    expect(
+        container.read(conversationsProvider).single.messages.last.attachments,
+        hasLength(1));
+    Navigator.of(tester.element(find.byType(ChatPage))).pop();
+    await tester.pumpAndSettle();
+    cleanup.complete();
+    await finishing;
+    await tester.pump();
+    expect(container.read(conversationsProvider).single.lastReadMessageId,
+        'a-old');
+  });
+
+  testWidgets('partial and cancelled replies never advance the read marker',
+      (tester) async {
+    final manager = _ControlledStreamManager();
+    await tester.pumpWidget(_buildTestApp(manager));
+    await _startReply(tester);
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(ChatPage)));
+    final partial = ChatMessage(
+      id: manager.streamingMsgIdFor(_conversationId)!,
+      role: 'assistant',
+      content: 'Partial reply',
+      isStreaming: true,
+    );
+    await container.read(conversationsProvider.notifier).updateMessages(
+      _conversationId,
+      [...manager.historyFor(_conversationId), partial],
+    );
+    await tester.pump();
+    expect(container.read(conversationsProvider).single.lastReadMessageId,
+        'a-old');
+
+    await manager.finish(cancelled: true);
+    await tester.pumpAndSettle();
+    expect(container.read(conversationsProvider).single.lastReadMessageId,
+        'a-old');
+  });
+
   testWidgets('keeps a reply unread under a root navigator route', (
     tester,
   ) async {
@@ -348,6 +496,12 @@ void main() {
   ) async {
     final manager = _ControlledStreamManager();
     await tester.pumpWidget(_buildTestApp(manager));
+    final container = ProviderScope.containerOf(
+      tester.element(find.byKey(const ValueKey('open-chat'))),
+    );
+    container
+        .read(conversationsProvider.notifier)
+        .selectConversation(_conversationId);
     await _startReply(tester);
 
     Navigator.of(tester.element(find.byType(ChatPage))).pop();
@@ -359,10 +513,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
 
-    final selector = tester.element(find.byKey(const ValueKey('open-chat')));
-    final container = ProviderScope.containerOf(selector);
     final conversation = container.read(conversationsProvider).single;
     expect(conversation.lastReadMessageId, 'a-old');
+    expect(conversation.isManuallyUnread, isFalse);
+    expect(conversation.isUnread(isRunning: false), isTrue);
   });
 
   testWidgets('keeps a reply unread when the retained chat tab is hidden', (
@@ -551,6 +705,34 @@ void main() {
     );
     expect(
         container.read(conversationsProvider).single.isManuallyUnread, isTrue);
+  });
+
+  testWidgets(
+      'a reply completed between selection and re-entry waits for the loading overlay',
+      (tester) async {
+    final manager = _ControlledStreamManager();
+    await tester.pumpWidget(_buildTestApp(manager));
+    await _startReply(tester);
+    Navigator.of(tester.element(find.byType(ChatPage))).pop();
+    await tester.pumpAndSettle();
+    final selector = find.byKey(const ValueKey('open-chat'));
+    final container = ProviderScope.containerOf(tester.element(selector));
+    container
+        .read(conversationsProvider.notifier)
+        .selectConversation(_conversationId);
+    await tester.tap(selector);
+    await manager.finish();
+    await tester.pump();
+    expect(find.byType(ChatConversationStateView, skipOffstage: false),
+        findsWidgets);
+    expect(container.read(conversationsProvider).single.lastReadMessageId,
+        'a-old');
+
+    await tester.pumpAndSettle();
+    expect(find.byType(ChatConversationStateView, skipOffstage: false),
+        findsNothing);
+    expect(container.read(conversationsProvider).single.lastReadMessageId,
+        manager.completedMessageId);
   });
 
   testWidgets('marks a re-entered visible chat reply read on completion', (

@@ -74,10 +74,9 @@ extension _ChatServiceParamsExt on ChatService {
   /// Rule: ALL enabled params from provider AND model are used.
   ///       If duplicate names, model's value wins.
   /// Assistant-level params take final precedence.
-  /// Reasoning params: the reasoning toggle (provider + model) is always
-  /// sent when filled (onValue/offValue per the reasoning switch); additional
-  /// reasoning params from both layers are sent only when [reasoning] is true
-  /// and a value was selected for them.
+  /// Reasoning toggle params from both layers are sent only when [reasoning]
+  /// is true. Additional reasoning params are also sent only when [reasoning]
+  /// is true and a value was selected for them.
   ///
   /// Custom params with invalid JSON values are omitted from the result (and
   /// NOT sent as quoted strings). The omission is logged so the user can
@@ -89,6 +88,11 @@ extension _ChatServiceParamsExt on ChatService {
     Map<String, String>? customParamValues,
   }) {
     final result = <String, dynamic>{};
+    // frequency_penalty, presence_penalty and seed belong to Chat Completions.
+    // Keep custom params untouched, but don't synthesize these built-ins for
+    // protocols whose official APIs reject them.
+    final includeOpenAiOnlyParams =
+        _protocol.name != 'responses' && _protocol.name != 'anthropic';
     final providerFlatJsonMaps = <String>{};
     final providerJsonMaps = <String>{};
     final providerNestedParamNames = <String>{};
@@ -122,22 +126,26 @@ extension _ChatServiceParamsExt on ChatService {
       final pc = _providerConfig!.typeConfig;
       // Top P
       final topP = pc['topP'];
-      if (topP is num) {
+      if (pc['enableTopP'] == true && topP is num) {
         result['top_p'] = topP.toDouble();
       }
       // Frequency penalty
       final frequencyPenalty = pc['frequencyPenalty'];
-      if (frequencyPenalty is num) {
+      if (includeOpenAiOnlyParams &&
+          pc['enableFrequencyPenalty'] == true &&
+          frequencyPenalty is num) {
         result['frequency_penalty'] = frequencyPenalty.toDouble();
       }
       // Presence penalty
       final presencePenalty = pc['presencePenalty'];
-      if (presencePenalty is num) {
+      if (includeOpenAiOnlyParams &&
+          pc['enablePresencePenalty'] == true &&
+          presencePenalty is num) {
         result['presence_penalty'] = presencePenalty.toDouble();
       }
       // Seed
       final seed = pc['seed'];
-      if (seed is num) {
+      if (includeOpenAiOnlyParams && pc['enableSeed'] == true && seed is num) {
         result['seed'] = seed.toInt();
       }
 
@@ -161,10 +169,8 @@ extension _ChatServiceParamsExt on ChatService {
       );
 
       // Provider-level reasoning params:
-      // - The reasoning toggle (isReasoningToggle=true) is ALWAYS sent when
-      //   filled, mirroring the model level below: onValue when reasoning
-      //   is on, offValue when off. Sending the off value explicitly lets
-      //   the API disable reasoning instead of leaving the toggle absent.
+      // - The reasoning toggle (isReasoningToggle=true) is sent only when
+      //   reasoning is on. When off, omission lets the API use its default.
       // - Additional reasoning params are only sent when reasoning is ON
       //   and a value was selected for them AND the param is usable
       //   ([ReasoningParam.isUsable]): a name-only param (no options,
@@ -184,14 +190,12 @@ extension _ChatServiceParamsExt on ChatService {
         }
       }
 
-      if (providerToggleParam != null && providerToggleParam.isFilledToggle) {
-        // boolean 类型开关没有开/关值（输入框隐藏）：空值按
-        // 'true'/'false' 发送。
+      if (reasoning &&
+          providerToggleParam != null &&
+          providerToggleParam.isFilledToggle) {
         final onValue = providerToggleParam.onValue;
-        final offValue = providerToggleParam.offValue;
-        final toggleValue = reasoning
-            ? ((onValue?.trim().isNotEmpty ?? false) ? onValue! : 'true')
-            : ((offValue?.trim().isNotEmpty ?? false) ? offValue! : 'false');
+        final toggleValue =
+            (onValue?.trim().isNotEmpty ?? false) ? onValue! : 'true';
         ChatService._setReasoningParam(
           result,
           providerToggleParam,
@@ -238,22 +242,26 @@ extension _ChatServiceParamsExt on ChatService {
     final tc = _modelConfig!.typeConfig;
     // Top P
     final mTopP = tc['topP'];
-    if (mTopP is num) {
+    if (tc['enableTopP'] == true && mTopP is num) {
       result['top_p'] = mTopP.toDouble();
     }
     // Frequency penalty
     final mFrequencyPenalty = tc['frequencyPenalty'];
-    if (mFrequencyPenalty is num) {
+    if (includeOpenAiOnlyParams &&
+        tc['enableFrequencyPenalty'] == true &&
+        mFrequencyPenalty is num) {
       result['frequency_penalty'] = mFrequencyPenalty.toDouble();
     }
     // Presence penalty
     final mPresencePenalty = tc['presencePenalty'];
-    if (mPresencePenalty is num) {
+    if (includeOpenAiOnlyParams &&
+        tc['enablePresencePenalty'] == true &&
+        mPresencePenalty is num) {
       result['presence_penalty'] = mPresencePenalty.toDouble();
     }
     // Seed
     final mSeed = tc['seed'];
-    if (mSeed is num) {
+    if (includeOpenAiOnlyParams && tc['enableSeed'] == true && mSeed is num) {
       result['seed'] = mSeed.toInt();
     }
 
@@ -271,9 +279,8 @@ extension _ChatServiceParamsExt on ChatService {
     );
 
     // Model-level reasoning params:
-    // - The reasoning toggle param (isReasoningToggle=true) controls the
-    //   overall reasoning on/off: when reasoning=true send onValue,
-    //   when reasoning=false send offValue.
+    // - The reasoning toggle param (isReasoningToggle=true) is sent only
+    //   when reasoning is on; when off it is omitted.
     //   If the toggle fields are all empty, skip it entirely (no toggle configured).
     // - Additional reasoning params (isReasoningToggle=false) are only sent
     //   when reasoning is ON and the param's own enabled flag is set.
@@ -291,14 +298,10 @@ extension _ChatServiceParamsExt on ChatService {
     }
 
     // Only send reasoning toggle if it exists AND is filled (has a paramName)
-    if (toggleParam != null && toggleParam.isFilledToggle) {
-      // boolean 类型开关没有开/关值（输入框隐藏）：空值按
-      // 'true'/'false' 发送。
+    if (reasoning && toggleParam != null && toggleParam.isFilledToggle) {
       final onValue = toggleParam.onValue;
-      final offValue = toggleParam.offValue;
-      final toggleValue = reasoning
-          ? ((onValue?.trim().isNotEmpty ?? false) ? onValue! : 'true')
-          : ((offValue?.trim().isNotEmpty ?? false) ? offValue! : 'false');
+      final toggleValue =
+          (onValue?.trim().isNotEmpty ?? false) ? onValue! : 'true';
       ChatService._setReasoningParam(
         result,
         toggleParam,
@@ -349,13 +352,13 @@ extension _ChatServiceParamsExt on ChatService {
       if (as.enableTopP) {
         result['top_p'] = as.topP;
       }
-      if (as.enableFrequencyPenalty) {
+      if (includeOpenAiOnlyParams && as.enableFrequencyPenalty) {
         result['frequency_penalty'] = as.frequencyPenalty;
       }
-      if (as.enablePresencePenalty) {
+      if (includeOpenAiOnlyParams && as.enablePresencePenalty) {
         result['presence_penalty'] = as.presencePenalty;
       }
-      if (as.enableSeed && as.seed != null) {
+      if (includeOpenAiOnlyParams && as.enableSeed && as.seed != null) {
         result['seed'] = as.seed;
       }
     }

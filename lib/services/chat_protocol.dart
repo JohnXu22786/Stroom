@@ -176,8 +176,17 @@ class AttachmentReadOutcome {
 /// are known; the default body budget applies only when no provider cap is known.
 const int maxUnconfiguredRequestBodyBytes = 80 * 1000 * 1000;
 const int maxAttachmentSourceBytes = 50 * 1000 * 1000;
+
+/// Caps base64 and text attachment content materialized in one request on
+/// mobile clients, independently of the larger body limits of some providers.
+const int maxInlineAttachmentRequestBodyBytes = 10 * 1024 * 1024;
 const int maxUnconfiguredAttachmentBytes = maxAttachmentSourceBytes;
 const int maxUnconfiguredFileInputBytes = maxAttachmentSourceBytes;
+
+int inlineAttachmentRequestBodyLimit(int? providerLimit) => minNonNull(
+      providerLimit ?? maxUnconfiguredRequestBodyBytes,
+      maxInlineAttachmentRequestBodyBytes,
+    )!;
 
 class RequestAttachmentBudget {
   RequestAttachmentBudget(int? maxBytes)
@@ -216,6 +225,14 @@ class RequestAttachmentBudget {
   /// budget, before small JSON structure overhead is checked on the full body.
   int? get maxRawBytes =>
       _remainingBytes == null ? null : (_remainingBytes! * 3 ~/ 4);
+
+  int? maxBase64SourceBytes({int overheadBytes = 64}) {
+    final remaining = _remainingBytes;
+    if (remaining == null) return null;
+    final base64Bytes = remaining - overheadBytes - 2;
+    if (base64Bytes <= 0) return 0;
+    return (base64Bytes ~/ 4) * 3;
+  }
 
   /// Text content is sent as JSON text, without base64 expansion.
   int? get maxTextBytes => _remainingBytes;
@@ -479,6 +496,8 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
   Attachment att, {
   int maxBytes = imageCompressThresholdBytes,
   int? maxAllowedBytes,
+  int? maxSourceBytes,
+  Uint8List? sourceBytes,
 }) async {
   Uint8List? loadedBytes;
   if (att.fileType == 'image') {
@@ -486,7 +505,7 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
     // when provider limits are larger or undocumented.
     final imageSource = await readRawAttachmentBytesBounded(
       att,
-      maxBytes: maxAttachmentSourceBytes,
+      maxBytes: minNonNull(maxSourceBytes, maxAttachmentSourceBytes),
     );
     if (imageSource.status != AttachmentReadStatus.ok ||
         imageSource.bytes == null ||
@@ -497,19 +516,36 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
   } else {
     // Non-images have no compression path. Use the provider/request limit when
     // one applies, or the local attachment-source safety limit otherwise.
-    final outcome = await readRawAttachmentBytesBounded(
-      att,
-      maxBytes: localAttachmentReadLimit(maxAllowedBytes),
-    );
-    if (outcome.status == AttachmentReadStatus.tooLarge) {
-      return const AttachmentReadOutcome(AttachmentReadStatus.tooLarge, null);
+    if (sourceBytes != null) {
+      if (sourceBytes.isEmpty) {
+        return const AttachmentReadOutcome(
+          AttachmentReadStatus.unreadable,
+          null,
+        );
+      }
+      if (sourceBytes.length > maxAttachmentSourceBytes ||
+          (maxAllowedBytes != null && sourceBytes.length > maxAllowedBytes)) {
+        return const AttachmentReadOutcome(AttachmentReadStatus.tooLarge, null);
+      }
+      loadedBytes = sourceBytes;
+    } else {
+      final outcome = await readRawAttachmentBytesBounded(
+        att,
+        maxBytes: localAttachmentReadLimit(maxAllowedBytes),
+      );
+      if (outcome.status == AttachmentReadStatus.tooLarge) {
+        return const AttachmentReadOutcome(AttachmentReadStatus.tooLarge, null);
+      }
+      if (outcome.status != AttachmentReadStatus.ok ||
+          outcome.bytes == null ||
+          outcome.bytes!.isEmpty) {
+        return const AttachmentReadOutcome(
+          AttachmentReadStatus.unreadable,
+          null,
+        );
+      }
+      loadedBytes = outcome.bytes;
     }
-    if (outcome.status != AttachmentReadStatus.ok ||
-        outcome.bytes == null ||
-        outcome.bytes!.isEmpty) {
-      return const AttachmentReadOutcome(AttachmentReadStatus.unreadable, null);
-    }
-    loadedBytes = outcome.bytes;
   }
   if (loadedBytes == null || loadedBytes.isEmpty) {
     return const AttachmentReadOutcome(AttachmentReadStatus.unreadable, null);
@@ -607,6 +643,49 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
     AttachmentReadStatus.ok,
     b64,
     mimeType: mimeTypeOverride,
+  );
+}
+
+Future<AttachmentReadOutcome> readPreloadedAttachmentBase64(
+  CurrentMessageFileInputs fileInputs,
+  Attachment attachment, {
+  int? maxAllowedBytes,
+}) async {
+  final preloaded = fileInputs.rawAttachmentOutcomes[attachment];
+  if (preloaded == null) {
+    return readAttachmentBase64(
+      attachment,
+      maxAllowedBytes: maxAllowedBytes,
+    );
+  }
+  fileInputs.rawAttachmentOutcomes.remove(attachment);
+  if (preloaded.status != AttachmentReadStatus.ok || preloaded.bytes == null) {
+    return AttachmentReadOutcome(preloaded.status, null);
+  }
+  return readAttachmentBase64(
+    attachment,
+    maxAllowedBytes: maxAllowedBytes,
+    sourceBytes: preloaded.bytes,
+  );
+}
+
+Future<AttachmentReadOutcome> readInlineImageAttachmentBase64(
+  Attachment attachment,
+  RequestAttachmentBudget budget, {
+  int? maxImageInputBytes,
+}) async {
+  final maxAllowedBytes = minNonNull(
+    maxImageInputBytes,
+    budget.maxBase64SourceBytes(overheadBytes: 128),
+  );
+  if (maxAllowedBytes == 0) {
+    return const AttachmentReadOutcome(AttachmentReadStatus.tooLarge, null);
+  }
+  return readAttachmentBase64(
+    attachment,
+    maxBytes: minNonNull(imageCompressThresholdBytes, maxAllowedBytes)!,
+    maxAllowedBytes: maxAllowedBytes,
+    maxSourceBytes: maxAllowedBytes,
   );
 }
 
@@ -717,6 +796,13 @@ Future<String?> readTextAttachmentContent(
   }
 }
 
+class TextAttachmentReadOutcome {
+  const TextAttachmentReadOutcome(this.status, this.content);
+
+  final AttachmentReadStatus status;
+  final String? content;
+}
+
 /// 附件是否为文本类型（可读取内容）。
 bool isTextAttachment(Attachment att) {
   final ext = att.fileName.split('.').last.toLowerCase();
@@ -744,12 +830,56 @@ class CurrentMessageFileInputs {
     required this.reservedBodyBytes,
     required this.reservedCurrentAttachmentBodyBytes,
     this.imageOutcomes = const {},
+    this.rawAttachmentOutcomes = const {},
+    this.textAttachmentOutcomes = const {},
   });
 
   final int reservedBytes;
   final int reservedBodyBytes;
   final int reservedCurrentAttachmentBodyBytes;
   final Map<Attachment, AttachmentReadOutcome> imageOutcomes;
+  final Map<Attachment, RawAttachmentReadOutcome> rawAttachmentOutcomes;
+  final Map<Attachment, TextAttachmentReadOutcome> textAttachmentOutcomes;
+
+  TextAttachmentReadOutcome? takeTextAttachmentOutcome(Attachment attachment) {
+    final outcome = textAttachmentOutcomes[attachment];
+    if (outcome != null) textAttachmentOutcomes.remove(attachment);
+    return outcome;
+  }
+
+  RawAttachmentReadOutcome? takeRawAttachmentOutcome(Attachment attachment) {
+    final outcome = rawAttachmentOutcomes[attachment];
+    if (outcome != null) rawAttachmentOutcomes.remove(attachment);
+    return outcome;
+  }
+}
+
+Future<TextAttachmentReadOutcome> readPreloadedTextAttachmentContent(
+  CurrentMessageFileInputs fileInputs,
+  Attachment attachment, {
+  int? maxBytes,
+}) async {
+  final preloaded = fileInputs.takeTextAttachmentOutcome(attachment);
+  if (preloaded != null) return preloaded;
+  try {
+    final content = await readTextAttachmentContent(
+      attachment.fileName,
+      attachment.storagePath,
+      attachment.fileSize,
+      maxBytes: maxBytes,
+    );
+    return TextAttachmentReadOutcome(
+      content == null
+          ? AttachmentReadStatus.unreadable
+          : AttachmentReadStatus.ok,
+      content,
+    );
+  } on AttachmentTooLargeException {
+    return const TextAttachmentReadOutcome(
+      AttachmentReadStatus.tooLarge,
+      null,
+    );
+  }
 }
 
 /// Reserves non-attachment text and small message wrappers before historical
@@ -849,6 +979,8 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
   var reservedFileInputBytes = 0;
   var reservedCurrentAttachmentBodyBytes = 0;
   final imageOutcomes = <Attachment, AttachmentReadOutcome>{};
+  final rawAttachmentOutcomes = <Attachment, RawAttachmentReadOutcome>{};
+  final textAttachmentOutcomes = <Attachment, TextAttachmentReadOutcome>{};
   for (final attachment in history[currentUserMessageIndex].attachments) {
     if (includeAttachment != null && !includeAttachment(attachment)) {
       continue;
@@ -863,9 +995,19 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
           maxBytes: minNonNull(maxAttachmentSourceBytes, remainingBodyBytes),
         );
       } on AttachmentTooLargeException {
+        textAttachmentOutcomes[attachment] = const TextAttachmentReadOutcome(
+          AttachmentReadStatus.tooLarge,
+          null,
+        );
         remainingBodyBytes = 0;
         continue;
       }
+      textAttachmentOutcomes[attachment] = TextAttachmentReadOutcome(
+        text == null
+            ? AttachmentReadStatus.unreadable
+            : AttachmentReadStatus.ok,
+        text,
+      );
       if (text != null) {
         final renderedText = '以下为文件 ${attachment.fileName} 的内容:\n$text';
         // Protect the rendered text and its JSON content-part envelope as one
@@ -895,7 +1037,12 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
       }
       final outcome = await readAttachmentBase64(
         attachment,
+        maxBytes: minNonNull(imageCompressThresholdBytes, imageLimit)!,
         maxAllowedBytes: imageLimit,
+        maxSourceBytes: minNonNull(
+          maxAttachmentSourceBytes,
+          imageLimit! + 2 * imageCompressThresholdBytes,
+        ),
       );
       imageOutcomes[attachment] = outcome;
       if (outcome.status == AttachmentReadStatus.ok && outcome.base64 != null) {
@@ -930,6 +1077,7 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
       attachment,
       maxBytes: maxSourceBytes,
     );
+    rawAttachmentOutcomes[attachment] = outcome;
     final bytes = outcome.bytes;
     if (outcome.status == AttachmentReadStatus.ok &&
         bytes != null &&
@@ -965,6 +1113,8 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
     reservedBodyBytes: maxBodyBytes - remainingBodyBytes,
     reservedCurrentAttachmentBodyBytes: reservedCurrentAttachmentBodyBytes,
     imageOutcomes: imageOutcomes,
+    rawAttachmentOutcomes: rawAttachmentOutcomes,
+    textAttachmentOutcomes: textAttachmentOutcomes,
   );
 }
 

@@ -9,6 +9,86 @@ import 'package:stroom/services/chat_protocol.dart';
 
 void main() {
   group('ResponsesProtocol', () {
+    test('reuses preloaded current PDF bytes during request assembly',
+        () async {
+      addTearDown(
+        () => AttachmentStorage.readFileBoundedOverrideForTesting = null,
+      );
+      final payload = Uint8List(1024);
+      var reads = 0;
+      int? requestedMaxBytes;
+      AttachmentStorage.readFileBoundedOverrideForTesting = (
+        storagePath, {
+        required maxBytes,
+      }) async {
+        reads++;
+        requestedMaxBytes = maxBytes;
+        return payload;
+      };
+      final request = await ResponsesProtocol().buildRequest(
+        history: [
+          ChatMessage(
+            role: 'user',
+            content: 'current',
+            attachments: [
+              Attachment(
+                fileName: 'current.pdf',
+                mimeType: 'application/pdf',
+                fileType: 'document',
+                hash: 'current-pdf',
+                storagePath: '/unused/current.pdf',
+                fileSize: payload.length,
+              ),
+            ],
+          ),
+        ],
+        maxRequestBodyBytes: 512 * 1000 * 1000,
+      );
+
+      expect(reads, 1);
+      expect(
+        requestedMaxBytes,
+        lessThanOrEqualTo(10 * 1024 * 1024 * 3 ~/ 4),
+      );
+      expect(jsonEncode(request.messages), contains('current.pdf'));
+    });
+
+    test('reuses preloaded current text attachment during request assembly',
+        () async {
+      addTearDown(
+        () => AttachmentStorage.readFileBoundedOverrideForTesting = null,
+      );
+      var reads = 0;
+      AttachmentStorage.readFileBoundedOverrideForTesting = (
+        storagePath, {
+        required maxBytes,
+      }) async {
+        reads++;
+        return Uint8List.fromList(utf8.encode('attached text'));
+      };
+      final request = await ResponsesProtocol().buildRequest(
+        history: [
+          ChatMessage(
+            role: 'user',
+            content: 'current',
+            attachments: [
+              Attachment(
+                fileName: 'notes.txt',
+                mimeType: 'text/plain',
+                fileType: 'text',
+                hash: 'current-text',
+                storagePath: '/unused/notes.txt',
+                fileSize: 13,
+              ),
+            ],
+          ),
+        ],
+      );
+
+      expect(reads, 1);
+      expect(jsonEncode(request.messages), contains('attached text'));
+    });
+
     test('reserves historical filenames with the file payload', () async {
       final oldName = 'old-${'n' * 120}.pdf';
       final oldFile = Attachment(

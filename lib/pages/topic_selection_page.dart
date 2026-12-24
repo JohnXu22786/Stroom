@@ -905,14 +905,8 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
                                 final isFailed = !isRunning &&
                                     latestMessage?.role == 'assistant' &&
                                     latestMessage?.isError == true;
-                                final isUnread = topic.isManuallyUnread ||
-                                    (!isRunning &&
-                                        !isFailed &&
-                                        latestMessage?.role == 'assistant' &&
-                                        latestMessage?.isStreaming == false &&
-                                        latestMessage?.isError == false &&
-                                        latestMessage?.id !=
-                                            topic.lastReadMessageId);
+                                final isUnread =
+                                    topic.isUnread(isRunning: isRunning);
                                 final itemWidget = TopicItem(
                                   key: ValueKey('topic_${topic.id}'),
                                   topic: topic,

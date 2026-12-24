@@ -22,6 +22,29 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
       _pushToProvider(convId, streamingReasoningAppendProvider, reasoningTail);
     }
 
+    // The final segments are already public. Remember a visible frame even
+    // if the page goes away while the last checkpoint is being written.
+    var seenBeforeSave = false;
+    final replyId = state.streamingMsgId;
+    final hasLiveText = finalTextChunks.any((chunk) => chunk.isNotEmpty);
+    if (replyId != null &&
+        _streams[convId] == state &&
+        streamError == null &&
+        !state.cancelledByUser &&
+        state.generatedImages.isEmpty &&
+        state.mediaAttachments.isEmpty &&
+        (hasLiveText ||
+            state.accumulatedToolCalls.isNotEmpty ||
+            state.reasoningSections.any((section) => section.isNotEmpty))) {
+      _setProvider(finishingReplyProvider(convId), (
+        messageId: replyId,
+        hasText: hasLiveText,
+        acknowledge: () {
+          seenBeforeSave = true;
+        },
+      ));
+    }
+
     // Timer cancellation prevents future callbacks but does not wait for a
     // partial write already in progress. Let it finish before building the
     // full-history snapshot so the two large saves do not overlap.
@@ -295,6 +318,19 @@ extension _ChatStreamManagerFinalizeExt on ChatStreamManager {
         '[STREAM-MGR] save failed',
         e,
       );
+    }
+
+    if (_streams[convId] == state) {
+      _setProvider(finishingReplyProvider(convId), null);
+      if (seenBeforeSave &&
+          assistantMessage != null &&
+          !assistantMessage.isError &&
+          !state.cancelledByUser) {
+        _ref?.read(conversationsProvider.notifier).markReplyRead(
+              convId,
+              messageId: assistantMessage.id,
+            );
+      }
     }
 
     final streamStatus = wasCancelled

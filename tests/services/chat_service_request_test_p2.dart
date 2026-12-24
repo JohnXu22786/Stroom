@@ -94,6 +94,44 @@ void chatServiceRequestGroup2() {
       provider = _RequestCaptureProvider();
     });
 
+    test('provider reasoning toggle is omitted when off and sent when on',
+        () async {
+      final providerConfig = ProviderConfigItem(
+        providerName: 'Test Provider',
+        reasoningParams: [
+          ReasoningParam(
+            paramName: 'provider_thinking',
+            isReasoningToggle: true,
+            onValue: 'enabled',
+            offValue: 'disabled',
+          ),
+        ],
+      );
+      final modelConfig = ModelConfig(
+        modelId: 'test-model',
+        name: 'Test',
+        typeConfig: {'context': 4096},
+      );
+
+      final service = ChatService(
+        provider: provider,
+        modelConfig: modelConfig,
+        providerConfig: providerConfig,
+      );
+      await for (final _ in service.sendStream('Hi', history: [])) {}
+      expect(provider.capturedExtraParams?.containsKey('provider_thinking'),
+          isFalse,
+          reason: 'disabled provider reasoning must not be transmitted');
+
+      provider.reset();
+      await for (final _ in service.sendStream(
+        'Hi',
+        history: [],
+        reasoning: true,
+      )) {}
+      expect(provider.capturedExtraParams?['provider_thinking'], 'enabled');
+    });
+
     test(
         'sendStream includes reasoning params in _lastRequestBody when reasoning enabled',
         () async {
@@ -216,9 +254,13 @@ void chatServiceRequestGroup2() {
         typeConfig: {
           'context': 4096,
           'topP': 0.95,
+          'enableTopP': true,
           'frequencyPenalty': 0.2,
+          'enableFrequencyPenalty': true,
           'presencePenalty': 0.1,
+          'enablePresencePenalty': true,
           'seed': 12345,
+          'enableSeed': true,
           'enableTemperature': true,
           'temperature': 0.7,
           'enableMaxTokens': true,
@@ -296,6 +338,7 @@ void chatServiceRequestGroup2() {
         typeConfig: {
           'context': 4096,
           'topP': 0.9,
+          'enableTopP': true,
         },
         reasoningParams: [
           ReasoningParam(
@@ -338,8 +381,7 @@ void chatServiceRequestGroup2() {
       expect(lastBody['reasoning_effort'], equals('high'));
     });
 
-    test(
-        'sendStream _lastRequestBody includes no extra params when reasoning is off',
+    test('model reasoning toggle is omitted when off and sent when on',
         () async {
       final modelConfig = ModelConfig(
         modelId: 'test-model',
@@ -359,17 +401,19 @@ void chatServiceRequestGroup2() {
 
       final service = ChatService(provider: provider, modelConfig: modelConfig);
 
-      final events = <dynamic>[];
-      await for (final event in service.sendStream('Hi', history: [])) {
-        events.add(event);
-      }
+      await for (final _ in service.sendStream('Hi', history: [])) {}
+      expect(provider.capturedExtraParams?.containsKey('thinking'), isFalse,
+          reason: 'disabled model reasoning must not be transmitted');
 
-      final lastBody = service.lastRequestBody;
-      expect(lastBody, isNotNull);
-
-      // Not reasoning, so thinking should be 'disabled' (off value)
-      expect(lastBody!['thinking'], isA<Map>());
-      expect((lastBody['thinking'] as Map)['type'], equals('disabled'));
+      provider.reset();
+      await for (final _ in service.sendStream(
+        'Hi',
+        history: [],
+        reasoning: true,
+      )) {}
+      expect(provider.capturedExtraParams?['thinking'], isA<Map>());
+      expect((provider.capturedExtraParams!['thinking'] as Map)['type'],
+          'enabled');
     });
 
     test('sendStream _lastRequestBody includes custom params with typed values',
