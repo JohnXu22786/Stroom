@@ -465,11 +465,14 @@ class ChatService {
     ToolDefinition def,
     dynamic Function(Map<String, dynamic>)? handler, {
     dynamic Function(Map<String, dynamic>, Locale?)? localizedHandler,
+    dynamic Function(Map<String, dynamic>, Locale?, String?)?
+        contextualLocalizedHandler,
   }) {
     _toolRegistries[def.name] = {
       'definition': def,
       'handler': handler,
       'localizedHandler': localizedHandler,
+      'contextualLocalizedHandler': contextualLocalizedHandler,
     };
   }
 
