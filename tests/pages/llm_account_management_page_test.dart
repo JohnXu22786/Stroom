@@ -2335,6 +2335,55 @@ void main() {
     });
   }
 
+  for (final locale in [const Locale('de'), const Locale('ar')]) {
+    testWidgets('Graph consent wraps in the account picker ($locale)', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(360, 740));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final service = LlmAccountConnectorService(
+        preferences: _MemoryPreferences(),
+        credentialStore: _MemoryCredentialStore(),
+      );
+      final strings = lookupAppLocalizations(locale);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: locale,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          theme: locale.languageCode == 'de'
+              ? ThemeData.dark()
+              : ThemeData.light(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.5),
+            ),
+            child: child!,
+          ),
+          home: LlmAccountManagementPage(
+            gateway: _testGateway(
+              service,
+              oauthAuthorization: _PickerAuthorization(service, 'm365-graph'),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.tap(find.byTooltip(strings.llmAccountAdd));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.enterText(find.byType(TextField).first, 'm365-graph');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      final notice = find.textContaining(strings.llmRouteWorkAccount);
+      expect(notice, findsOneWidget);
+      expect(tester.widget<Text>(notice).maxLines, isNull);
+      expect(find.textContaining('retained conversation'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final dark in [false, true]) {
     const provider = 'm365-graph';
     testWidgets('closing picker cancels pending $provider login dark=$dark', (tester) async {
