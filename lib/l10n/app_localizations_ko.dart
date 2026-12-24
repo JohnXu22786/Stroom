@@ -10,6 +10,19 @@ class AppLocalizationsKo extends AppLocalizations {
   AppLocalizationsKo([String locale = 'ko']) : super(locale);
 
   @override
+  String get llmRouteSignIn => '로그인';
+
+  @override
+  String get llmRouteImport => '가져오기';
+
+  @override
+  String get llmRouteGateway => '게이트웨이';
+
+  @override
+  String get llmRouteWorkAccount =>
+      'Copilot 라이선스가 있는 회사 또는 학교 계정입니다. 메일, 채팅, 채널, 사용자, 사이트, 대화 기록 및 외부 항목에 대한 오프라인 액세스를 허용합니다. 메시지를 보낼 때마다 새 대화가 생성되어 보관됩니다.';
+
+  @override
   String get llmWebCookieHint =>
       '브라우저에서는 웹 앱이 Cookie 헤더를 설정할 수 없습니다. 모바일 또는 데스크톱 앱에서 계정을 추가하세요.';
 
@@ -75,7 +88,7 @@ class AppLocalizationsKo extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
-  String get llmCliLogin => 'Sign in with browser';
+  String get llmCliLogin => '브라우저로 로그인';
 
   @override
   String get llmCliWaiting => 'Complete sign-in in your browser…';
@@ -14132,6 +14145,19 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   AppLocalizationsKoKr() : super('ko_KR');
 
   @override
+  String get llmRouteSignIn => '로그인';
+
+  @override
+  String get llmRouteImport => '가져오기';
+
+  @override
+  String get llmRouteGateway => '게이트웨이';
+
+  @override
+  String get llmRouteWorkAccount =>
+      'Copilot 라이선스가 있는 회사 또는 학교 계정입니다. 메일, 채팅, 채널, 사용자, 사이트, 대화 기록 및 외부 항목에 대한 오프라인 액세스를 허용합니다. 메시지를 보낼 때마다 새 대화가 생성되어 보관됩니다.';
+
+  @override
   String get llmWebCookieHint =>
       '브라우저에서는 웹 앱이 Cookie 헤더를 설정할 수 없습니다. 모바일 또는 데스크톱 앱에서 계정을 추가하세요.';
 
@@ -14148,6 +14174,9 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   @override
   String get llmApiKeyBillingNotice =>
       '이 키는 API 할당량을 사용하며 요금이 발생할 수 있습니다. 개인 채팅 계정에 로그인할 수는 없습니다.';
+
+  @override
+  String get llmCliLogin => '브라우저로 로그인';
 
   @override
   String get galleryPermissionTitle => '사진 라이브러리 접근 권한 필요';

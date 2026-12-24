@@ -1,4 +1,8 @@
 {
+  "llmRouteSignIn": "Sign in",
+  "llmRouteImport": "Import",
+  "llmRouteGateway": "Gateway",
+  "llmRouteWorkAccount": "Work or school account with a Copilot license. Grants offline access to mail, chats, channels, people, sites, transcripts and external items. Each message creates a retained conversation.",
   "llmWebCookieHint": "Browsers prevent web apps from setting the Cookie header. Add this account in the mobile or desktop app.",
   "llmNotionRetention": "Each message saves a new conversation in your Notion workspace.",
   "llmPersonalSubscription": "Personal subscription",

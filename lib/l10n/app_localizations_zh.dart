@@ -10,6 +10,19 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get llmRouteSignIn => '登录';
+
+  @override
+  String get llmRouteImport => '导入';
+
+  @override
+  String get llmRouteGateway => '网关';
+
+  @override
+  String get llmRouteWorkAccount =>
+      '工作或学校账号 · 需要 Copilot 许可证。允许离线访问邮件、聊天、频道、人员、站点、会议记录和外部项目。每次发送都会保留一个新会话。';
+
+  @override
   String get llmWebCookieHint => '浏览器不允许网页手动设置 Cookie 请求头。请在手机或桌面应用中添加账号。';
 
   @override
@@ -13707,6 +13720,19 @@ class AppLocalizationsZh extends AppLocalizations {
 /// The translations for Chinese, as used in China (`zh_CN`).
 class AppLocalizationsZhCn extends AppLocalizationsZh {
   AppLocalizationsZhCn() : super('zh_CN');
+
+  @override
+  String get llmRouteSignIn => '登录';
+
+  @override
+  String get llmRouteImport => '导入';
+
+  @override
+  String get llmRouteGateway => '网关';
+
+  @override
+  String get llmRouteWorkAccount =>
+      '工作或学校账号 · 需要 Copilot 许可证。允许离线访问邮件、聊天、频道、人员、站点、会议记录和外部项目。每次发送都会保留一个新会话。';
 
   @override
   String get llmWebCookieHint => '浏览器不允许网页手动设置 Cookie 请求头。请在手机或桌面应用中添加账号。';

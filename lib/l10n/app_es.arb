@@ -1,4 +1,9 @@
 {
+  "llmCliLogin": "Iniciar sesión en el navegador",
+  "llmRouteSignIn": "Iniciar sesión",
+  "llmRouteImport": "Importar",
+  "llmRouteGateway": "Puerta de enlace",
+  "llmRouteWorkAccount": "Cuenta profesional o educativa con licencia de Copilot. Permite el acceso sin conexión al correo, chats, canales, personas, sitios, transcripciones y elementos externos. Cada mensaje crea una conversación que se conserva.",
   "llmWebCookieHint": "El navegador impide que las aplicaciones web definan el encabezado Cookie. Añade la cuenta en la aplicación móvil o de escritorio.",
   "llmNotionRetention": "Cada mensaje guarda una conversación nueva en tu espacio de Notion.",
   "llmPersonalSubscription": "Suscripción personal",

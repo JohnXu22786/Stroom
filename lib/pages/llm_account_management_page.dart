@@ -10858,32 +10858,67 @@ String _shortcutTitle(String id, AppLocalizations? l10n) {
       : name;
 }
 
-String? _featuredBrand(String id) => switch (id) {
-  'claude-gateway' || 'claude' || 'claude-cli' => 'Anthropic',
+String? _featuredBrand(String id) => switch (pairedGatewayRoutes[id]?.provider ?? id) {
+  'claude-gateway' || 'claude' || 'claude-web' || 'claude-cli' => 'Anthropic',
   'bedrock' => 'AWS Bedrock',
   'azure-ai' || 'azure-openai' => 'Azure',
-  'deepseek' => 'DeepSeek',
+  'deepseek' || 'deepseek-web' => 'DeepSeek',
   'doubao' || 'volcengine' || 'volcengine-agent-plan' ||
   'volcengine-coding-plan' || 'byteplus' => 'Doubao/Volcengine',
   'fireworks' => 'Fireworks AI',
   'github' || 'ghe-copilot' => 'GitHub Copilot',
-  'gemini-gateway' || 'agy-cli' || 'gemini-cli' || 'antigravity' || 'gemini' || 'gemini-interactions' || 'aistudio' ||
+  'gemini-gateway' || 'agy-cli' || 'gemini-cli' || 'antigravity' || 'gemini' || 'gemini-web' || 'gemini-interactions' || 'aistudio' ||
   'vertex' || 'vertex-partner' => 'Google',
   'groq' => 'Groq',
-  'huggingface' => 'Hugging Face',
-  'kimi' || 'kimi-coding' || 'kimi-ai' || 'kimi.ai' || 'moonshot' => 'Kimi',
-  'minimax' || 'minimax-cn' => 'MiniMax',
-  'codestral' || 'mistral' => 'Mistral',
+  'huggingface' || 'huggingchat' => 'Hugging Face',
+  'kimi' || 'kimi-web' || 'kimi-coding' || 'kimi-ai' || 'kimi.ai' || 'moonshot' => 'Kimi',
+  'minimax' || 'minimax-code' || 'minimax-code-cn' || 'minimax-cn' => 'MiniMax',
+  'codestral' || 'mistral' || 'mistral-vibe' => 'Mistral',
   'ollama' || 'ollama-cloud' => 'Ollama',
-  'codex' || 'codex-app-server' || 'openai-api' => 'OpenAI',
-  'qwen' || 'qwen-cloud' || 'qwen-cloud-token-plan' ||
+  'codex' || 'codex-device' || 'codex-app-server' || 'openai-api' => 'OpenAI',
+  'qwen' || 'qwenwork' || 'qwenwork-enterprise' || 'qwen-cloud' || 'qwen-cloud-token-plan' ||
   'alibaba' || 'alibaba-cn' => 'Qwen',
   'siliconflow' => 'SiliconFlow',
   'together' => 'Together AI',
-  'xai' || 'grok-cli' || 'xai-oauth' => 'xAI',
+  'xai' || 'grok-web' || 'grok-cli' || 'xai-oauth' => 'xAI',
   'glm' || 'glm-cn' || 'bigmodel' => 'Z.ai',
+  'copilot-web' || 'copilot-m365-web' || 'm365-graph' => 'Microsoft',
+  'codebuddy-cn' || 'codebuddy-intl' || 'workbuddy' => 'Tencent',
+  'meta' || 'muse-code' || 'muse-spark-web' => 'Meta',
+  'opencode-go' || 'opencode-zen' => 'OpenCode',
+  'openference' || 'openference-api' => 'Openference',
+  'cline' || 'clinepass' => 'Cline',
+  'devin' || 'devin-cli-agentic' => 'Devin',
+  'poe' || 'poe-web' => 'Poe',
+  'v0-web' || 'v0-vercel' || 'vercel-ai-gateway' => 'Vercel',
+  'iflytek' || 'sparkdesk' => 'iFlytek',
+  'kilocode' || 'kilo-gateway' => 'Kilo Code',
+  final route when route.startsWith('g4f-') => 'g4f.space',
+  'stepfun-cn' || 'stepfun-international' => 'StepFun',
+  'venice' || 'venice-web' => 'Venice',
+  'freebuff' || 'inf-code' || 'megabrain' =>
+    pairedGatewayRoutes[id]?.name ?? pairedGatewayRoutes['$id-gateway']?.name,
   _ => _compatibleDefaults[id]?.name,
 };
+
+String _pickerAuthLabel(String id, String type, AppLocalizations? l10n) {
+  final label = _connectorAuthLabel(type, l10n: l10n);
+  final importLabel = l10n?.llmRouteImport ?? '导入';
+  final signIn = l10n?.llmRouteSignIn ?? '登录';
+  if (_localCliConnectorIds.contains(id)) return 'CLI';
+  return switch (type) {
+    'graph_delegated' => '$signIn · Microsoft 365',
+    'oauth' when id == 'gemini' || id == 'aistudio' => '$signIn · API OAuth',
+    'oauth' when id == 'amazon-q' => '$importLabel · OAuth JSON',
+    'oauth' when id == 'codex' => '$signIn · ${l10n?.llmPersonalSubscription ?? '个人订阅'}',
+    'oauth' => '$signIn · OAuth',
+    'session_token' when id == 'trae' => '$signIn · $importLabel · $label',
+    'session_token' || 'cookie' || 'service_account' || 'aws_credentials' =>
+      '$importLabel · $label',
+    'pat' when id == 'qoder' => 'CLI · $label',
+    _ => label,
+  };
+}
 
 @visibleForTesting
 Widget webCookiePickerForTest() => _ConnectorPicker(
@@ -10922,6 +10957,8 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
 
   static const _searchAliases = <String, String>{
     'codex': 'chatgpt subscription plan gpt sub',
+    'codex-device': 'chatgpt device code',
+    'minimax-code': 'minimax code global international',
     'codex-app-server': 'chatgpt subscription plan local app server',
     'openai-api': 'gpt api platform developer api key',
     'openai-compatibility': 'custom endpoint openai compatible api',
@@ -10945,6 +10982,9 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final query = _search.text.trim().toLowerCase();
+    final importLabel = l10n?.llmRouteImport ?? '导入';
+    final signIn = l10n?.llmRouteSignIn ?? '登录';
+    final gatewayLabel = l10n?.llmRouteGateway ?? '网关';
     final matchesApiKey =
         'api_key api key ${_connectorAuthLabel('api_key', l10n: l10n)}'
             .toLowerCase()
@@ -10959,6 +10999,10 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
           (_featuredBrand(preset.id)?.toLowerCase().contains(query) ?? false);
     }).toList();
     final matches = widget.providers.where((provider) {
+      // New Graph accounts need the dedicated delegated sign-in above configuration.
+      if (provider.id == 'm365-graph' && !widget.allowUnavailableAuth) {
+        return false;
+      }
       final vendor = _connectorVendor(provider.id, provider.displayName);
       final isDesktopLocalCli = localCliRouteAvailable(
         isWeb: kIsWeb,
@@ -10983,7 +11027,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
       final authLabels = visibleAuthTypes
           .map(
             (type) => [
-              _connectorAuthLabel(type, l10n: l10n),
+              _pickerAuthLabel(provider.id, type, l10n),
               _authLabel(type, connectorType: provider.id, l10n: l10n),
               if (provider.id == 'gitlab-duo' && type == 'oauth')
                 l10n?.llmSignInProvider('GitLab') ?? 'GitLab OAuth',
@@ -11009,18 +11053,23 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
                       .toLowerCase()
                       .contains(query)));
     }).toList();
-    final groups = <String, List<({String name, String id, Widget row, bool login})>>{};
+    final groups = <String, List<({String name, String id, Widget row})>>{};
     const more = 'more-providers';
     final moreLabel = MaterialLocalizations.of(context).moreButtonTooltip;
     const custom = 'openai-compatibility';
-    void add(String name, String id, Widget row, {bool login = false}) {
+    void add(String name, String id, Widget row) {
       final vendor = id == custom ? '' : _featuredBrand(id) ?? more;
-      (groups[vendor] ??= []).add((name: name, id: id, row: row, login: login));
+      (groups[vendor] ??= []).add((name: name, id: id, row: row));
     }
 
     var explainedCookie = false;
-    bool matchesCookie(String terms, [Iterable<String> models = const []]) {
-      if (!terms.contains(query) && !models.contains(query)) return false;
+    bool matchesCookie(String id, String terms, [Iterable<String> models = const []]) {
+      if (!terms.contains(query) &&
+          !(_featuredBrand(id)?.toLowerCase().contains(query) ?? false) &&
+          !importLabel.toLowerCase().contains(query) &&
+          !models.contains(query)) {
+        return false;
+      }
       if (!widget.webCookiesUnavailable) return true;
       if (!explainedCookie && query.isNotEmpty) {
         explainedCookie = true;
@@ -11035,174 +11084,174 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
       return false;
     }
     final select = widget.onChanged;
-    if (matchesCookie('inner.ai innerai inner-ai cookie')) {
+    if (matchesCookie('inner-ai', 'inner.ai innerai inner-ai cookie')) {
       add('Inner.ai', 'inner-ai', ListTile(
         key: const ValueKey('llm_innerai_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
         title: const ConstrainedText('Inner.ai', maxLines: 1),
-        subtitle: const Text('token=… · platformapi.innerai.com · chatapi.innerai.com'),
+        subtitle: Text('$importLabel · Cookie · token=… · platformapi.innerai.com · chatapi.innerai.com'),
         onTap: () => select('inner-ai|cookie'),
       ));
     }
-    if (matchesCookie('notion ai notion-web cookie')) {
+    if (matchesCookie('notion-web', 'notion ai notion-web cookie')) {
       add('Notion AI', 'notion-web', ListTile(
         key: const ValueKey('llm_notion_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
         title: const ConstrainedText('Notion AI', maxLines: 1),
-        subtitle: const Text('Cookie'),
+        subtitle: Text('$importLabel · Cookie'),
         onTap: () => select('notion-web|cookie'),
       ));
     }
-    if (matchesCookie('dola dola-web cookie', dolaModels)) {
+    if (matchesCookie('dola-web', 'dola dola-web cookie', dolaModels)) {
       add('Dola', 'dola-web', ListTile(
         key: const ValueKey('llm_dola_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
         title: const ConstrainedText('Dola', maxLines: 1),
-        subtitle: const Text('Cookie · Speed / Deep Think'),
+        subtitle: Text('$importLabel · Cookie · Speed / Deep Think'),
         onTap: () => select('dola-web|cookie'),
       ));
     }
-    if (matchesCookie('v0 v0-web vercel cookie', vercelModelSuggestions)) {
+    if (matchesCookie('v0-web', 'v0 v0-web vercel cookie', vercelModelSuggestions)) {
       add('v0', 'v0-web', ListTile(
         key: const ValueKey('llm_v0_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
         title: const ConstrainedText('v0', maxLines: 1),
-        subtitle: const Text('Cookie · v0.dev'),
+        subtitle: Text('$importLabel · Cookie · v0.dev'),
         onTap: () => select('v0-web|cookie'),
       ));
     }
-    if (matchesCookie('t3 t3-web cookie', t3ModelSuggestions)) {
+    if (matchesCookie('t3-web', 't3 t3-web cookie', t3ModelSuggestions)) {
       add('T3', 't3-web', ListTile(
         key: const ValueKey('llm_t3_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
         title: const ConstrainedText('T3', maxLines: 1),
-        subtitle: const Text('Cookie · t3.chat'),
+        subtitle: Text('$importLabel · Cookie · t3.chat'),
         onTap: () => select('t3-web|cookie'),
       ));
     }
-    if (matchesCookie('grok grok-web cookie', grokModes)) {
+    if (matchesCookie('grok-web', 'grok grok-web cookie', grokModes)) {
       add('Grok', 'grok-web', ListTile(
         key: const ValueKey('llm_grok_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
         title: const ConstrainedText('Grok', maxLines: 1),
-        subtitle: const Text('Cookie · Fast / Expert / Heavy'),
+        subtitle: Text('$importLabel · Cookie · Fast / Expert / Heavy'),
         onTap: () => select('grok-web|cookie'),
       ));
     }
-    if (matchesCookie('perplexity perplexity-web cookie sonar', perplexityModels.keys)) {
+    if (matchesCookie('perplexity-web', 'perplexity perplexity-web cookie sonar', perplexityModels.keys)) {
       add('Perplexity', 'perplexity-web', ListTile(
         key: const ValueKey('llm_perplexity_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
         title: const ConstrainedText('Perplexity', maxLines: 1),
-        subtitle: Text('Cookie · ${l10n?.assistantWebSearch ?? '联网搜索'} · Auto / Sonar'),
+        subtitle: Text('$importLabel · Cookie · ${l10n?.assistantWebSearch ?? '联网搜索'} · Auto / Sonar'),
         onTap: () => select('perplexity-web|cookie'),
       ));
     }
-    if (matchesCookie('hyperagent cookie', const ['sonnet-latest','opus-latest','fable-latest'])) {
+    if (matchesCookie('hyperagent', 'hyperagent cookie', const ['sonnet-latest','opus-latest','fable-latest'])) {
       add('HyperAgent', 'hyperagent', ListTile(
         key: const ValueKey('llm_hyperagent_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
         title: const ConstrainedText('HyperAgent', maxLines: 1),
-        subtitle: const Text('Cookie · Sonnet / Opus / Fable'),
+        subtitle: Text('$importLabel · Cookie · Sonnet / Opus / Fable'),
         onTap: () => select('hyperagent|cookie'),
       ));
     }
-    if (matchesCookie('meta ai web muse-spark-web gateway.meta.ai cookie', const [])) {
+    if (matchesCookie('muse-spark-web', 'meta ai web muse-spark-web gateway.meta.ai cookie', const [])) {
       add('Meta AI Web', 'muse-spark-web', ListTile(
         key: const ValueKey('llm_muse_web_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
         title: const ConstrainedText('Meta AI Web', maxLines: 1),
-        subtitle: const Text('Cookie + Authorization · gateway.meta.ai'),
+        subtitle: Text('$importLabel · Cookie + Authorization · gateway.meta.ai'),
         onTap: () => select('muse-spark-web|cookie'),
       ));
     }
-    if (matchesCookie('gemini web gemini-web gemini.google.com cookie', const [])) {
+    if (matchesCookie('gemini-web', 'gemini web gemini-web gemini.google.com cookie', const [])) {
       add('Gemini Web', 'gemini-web', ListTile(
         key: const ValueKey('llm_gemini_web_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
         title: const ConstrainedText('Gemini Web', maxLines: 1),
-        subtitle: const Text('Cookie · gemini.google.com'),
+        subtitle: Text('$importLabel · Cookie · gemini.google.com'),
         onTap: () => select('gemini-web|cookie'),
       ));
     }
-    if (matchesCookie('claude web claude-web claude.ai cookie', const [])) {
+    if (matchesCookie('claude-web', 'claude web claude-web claude.ai cookie', const [])) {
       add('Claude Web', 'claude-web', ListTile(
         key: const ValueKey('llm_claude_web_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
         title: const ConstrainedText('Claude Web', maxLines: 1),
-        subtitle: const Text('Cookie · claude.ai'),
+        subtitle: Text('$importLabel · Cookie · claude.ai'),
         onTap: () => select('claude-web|cookie'),
       ));
     }
-    if (matchesCookie('arena lmarena arena.ai cookie', const [])) {
+    if (matchesCookie('lmarena', 'arena lmarena arena.ai cookie', const [])) {
       add('Arena', 'lmarena', ListTile(
         key: const ValueKey('llm_arena_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
         title: const ConstrainedText('Arena', maxLines: 1),
-        subtitle: const Text('Cookie · Model UUID'),
+        subtitle: Text('$importLabel · Cookie · Model UUID'),
         onTap: () => select('lmarena|cookie'),
       ));
     }
-    if (matchesCookie('blackbox blackbox-web cookie', const [blackboxModel])) {
+    if (matchesCookie('blackbox-web', 'blackbox blackbox-web cookie', const [blackboxModel])) {
       add('Blackbox', 'blackbox-web', ListTile(
         key: const ValueKey('llm_blackbox_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
         title: const ConstrainedText('Blackbox', maxLines: 1),
-        subtitle: const Text('Cookie · validated'),
+        subtitle: Text('$importLabel · Cookie · validated'),
         onTap: () => select('blackbox-web|cookie'),
       ));
     }
-    if (matchesCookie('poe web poe-web cookie assistant', const [poeWebModel])) {
+    if (matchesCookie('poe-web', 'poe web poe-web cookie assistant', const [poeWebModel])) {
       add('Poe Web', 'poe-web', ListTile(
         key: const ValueKey('llm_poe_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
         title: const ConstrainedText('Poe Web', maxLines: 1),
-        subtitle: const Text('Cookie · p-b · Assistant'),
+        subtitle: Text('$importLabel · Cookie · p-b · Assistant'),
         onTap: () => select('poe-web|cookie'),
       ));
     }
-    if (matchesCookie('notrack notrack-web cookie', const [notrackModel])) {
+    if (matchesCookie('notrack-web', 'notrack notrack-web cookie', const [notrackModel])) {
       add('Notrack', 'notrack-web', ListTile(
         key: const ValueKey('llm_notrack_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
         title: const ConstrainedText('Notrack', maxLines: 1),
-        subtitle: const Text('Cookie · Notrack C'),
+        subtitle: Text('$importLabel · Cookie · Notrack C'),
         onTap: () => select('notrack-web|cookie'),
       ));
     }
-    if (matchesCookie('yuanbao yuanbao-web 腾讯元宝 cookie', yuanbaoModelIds)) {
+    if (matchesCookie('yuanbao-web', 'yuanbao yuanbao-web 腾讯元宝 cookie', yuanbaoModelIds)) {
       add('Yuanbao', 'yuanbao-web', ListTile(
         key: const ValueKey('llm_yuanbao_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
         title: const ConstrainedText('Yuanbao', maxLines: 1),
-        subtitle: const Text('Cookie'),
+        subtitle: Text('$importLabel · Cookie'),
         onTap: () => select('yuanbao-web|cookie'),
       ));
     }
-    if (matchesCookie('huggingchat hugging face cookie')) {
+    if (matchesCookie('huggingchat', 'huggingchat hugging face cookie')) {
       add('HuggingChat', 'huggingchat', ListTile(
         key: const ValueKey('llm_huggingchat_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
         title: const ConstrainedText('HuggingChat', maxLines: 1),
-        subtitle: const Text('Cookie'),
+        subtitle: Text('$importLabel · Cookie'),
         onTap: () => select('huggingchat|cookie'),
       ));
     }
-    if (matchesCookie('conol conol-web cookie')) {
+    if (matchesCookie('conol-web', 'conol conol-web cookie')) {
       add('Conol', 'conol-web', ListTile(
         key: const ValueKey('llm_conol_cookie'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
         title: const ConstrainedText('Conol', maxLines: 1),
-        subtitle: const Text('Cookie'),
+        subtitle: Text('$importLabel · Cookie'),
         onTap: () => select('conol-web|cookie'),
       ));
     }
-    if (matchesCookie('zenmux studio zenmux-free cookie', studioModelSuggestions)) {
+    if (matchesCookie('zenmux-free', 'zenmux studio zenmux-free cookie', studioModelSuggestions)) {
       add('ZenMux Studio', 'zenmux-free', ListTile(
         key: const ValueKey('llm_zenmux_studio'),
         leading: const Icon(Icons.cookie_outlined, size: 30),
         title: const ConstrainedText('ZenMux Studio', maxLines: 1),
-        subtitle: const Text('Cookie (ctoken)'),
+        subtitle: Text('$importLabel · Cookie (ctoken)'),
         onTap: () => select('zenmux-free|cookie'),
       ));
     }
@@ -11210,20 +11259,21 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
     final browserLogin = l10n?.llmCliLogin ?? '使用浏览器登录';
     for (final entry in widget.personalProviders.entries) {
       if (entry.key == 'm365-graph') {
-        if ('microsoft 365 copilot graph work school 组织'.contains(query)) {
-          final zh = Localizations.localeOf(context).languageCode == 'zh';
+        final workLabel = l10n?.llmRouteWorkAccount ??
+            'Work or school account with a Copilot license. Grants offline access to mail, chats, channels, people, sites, transcripts and external items. Each message creates a retained conversation.';
+        if ('microsoft 365 copilot m365-graph graph_delegated work school 组织 $signIn $workLabel'.toLowerCase().contains(query)) {
           add(entry.value, entry.key, ListTile(
             key: const ValueKey('llm_graph_work'),
             leading: const Icon(Icons.business_outlined),
             title: Text(entry.value),
-            subtitle: Text(zh ? '工作或学校账号 · 需要 Copilot 许可证。允许离线访问邮件、聊天、频道、人员、站点、会议记录和外部项目。每次发送都会保留一个新会话。' : 'Work or school account with a Copilot license. Grants offline access to mail, chats, channels, people, sites, transcripts and external items. Each message creates a retained conversation.'),
+            subtitle: Text('$signIn · $workLabel'),
             onTap: () => select('m365-graph|graph_delegated'),
-          ), login: true);
+          ));
         }
         continue;
       }
       final name = '${entry.value} OAuth';
-      if (!'$name $personalLabel $browserLogin personal subscription'.toLowerCase().contains(query)) continue;
+      if (!'$name ${_featuredBrand(entry.key) ?? ''} $personalLabel $browserLogin $signIn personal subscription'.toLowerCase().contains(query)) continue;
       add(name, entry.key, ListTile(
         key: ValueKey('llm_personal_${entry.key}'),
         leading: _ConnectorBrandIcon(providerId: entry.key, size: 30),
@@ -11236,7 +11286,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
           onPressed: () => select('gemini|personal-project'),
         ) : null,
         onTap: () => select('${entry.key}|personal'),
-      ), login: true);
+      ));
     }
 
     for (final entry in _compatibleDefaults.entries) {
@@ -11254,7 +11304,10 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
         ].join(' '),
         _ => '',
       };
-      final text = '$aliases $name ${entry.key} ${defaults.url} $auth '
+      final route = isGatewayPreset(entry.key)
+          ? gatewayLabel
+          : _connectorAuthLabel(auth, l10n: l10n);
+      final text = '$route ${_featuredBrand(entry.key) ?? ''} $aliases $name ${entry.key} ${defaults.url} $auth '
           '${_connectorAuthLabel(auth, l10n: l10n)}';
       if (!text.toLowerCase().contains(query)) continue;
       add(
@@ -11266,9 +11319,12 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
           selected: widget.selectedId == entry.key,
           trailing: widget.selectedId == entry.key ? const Icon(Icons.check) : null,
           title: ConstrainedText(name, maxLines: 1),
-          subtitle: _needsGatewayUrl(context, entry.key)
-              ? null
-              : ConstrainedText(Uri.parse(defaults.url).authority, maxLines: 1),
+          subtitle: ConstrainedText(
+            _needsGatewayUrl(context, entry.key)
+                ? route
+                : '$route · ${Uri.parse(defaults.url).authority}',
+            maxLines: 1,
+          ),
           onTap: () => select(entry.key),
         ),
       );
@@ -11301,7 +11357,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
           leading: const Icon(Icons.cloud_outlined),
           title: ConstrainedText(preset.displayName, maxLines: 1),
           subtitle: ConstrainedText(
-            Uri.tryParse(preset.baseUrl)?.host ?? preset.id,
+            "${_connectorAuthLabel('api_key', l10n: l10n)} · ${Uri.tryParse(preset.baseUrl)?.host ?? preset.id}",
             maxLines: 1,
           ),
           trailing: widget.selectedId == value ? const Icon(Icons.check) : null,
@@ -11314,14 +11370,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
       final options = query.isNotEmpty
           ? groups.values.expand((items) => items).toList()
           : groups[_selectedVendor]!;
-      final prioritizeGateways = _isWebOrPhone(context) &&
-          query != 'api_key' &&
-          query != _connectorAuthLabel('api_key', l10n: l10n).toLowerCase();
       options.sort((a, b) {
-        if (a.login != b.login) return a.login ? -1 : 1;
-        if (prioritizeGateways && isGatewayPreset(a.id) != isGatewayPreset(b.id)) {
-          return isGatewayPreset(a.id) ? -1 : 1;
-        }
         if ((a.id == query) != (b.id == query)) {
           return a.id == query ? -1 : 1;
         }
@@ -11524,12 +11573,11 @@ class _ConnectorChoiceCard extends StatelessWidget {
           ..sort();
     final authLabel = visibleAuthTypes
         .map((type) {
-          final label = provider.id == 'codex' && type == 'oauth'
-              ? l10n?.llmChatGptSubscription ?? 'ChatGPT subscription'
-              : _connectorAuthLabel(type, l10n: l10n);
-          return provider.authTypeLimitations.containsKey(type)
-              ? '$label · ${l10n?.llmAccountUiAuthUnavailable ?? 'Unavailable'}'
-              : label;
+          if (provider.authTypeLimitations.containsKey(type)) {
+            final label = _connectorAuthLabel(type, l10n: l10n);
+            return '$label · ${l10n?.llmAccountUiAuthUnavailable ?? 'Unavailable'}';
+          }
+          return _pickerAuthLabel(provider.id, type, l10n);
         })
         .join(' · ');
     final isDesktopLocalCli = localCliRouteAvailable(
@@ -11545,8 +11593,7 @@ class _ConnectorChoiceCard extends StatelessWidget {
         : null;
     final alternative = _localCliAlternative(provider.id);
     final alternativeLabel = switch (provider.id) {
-      'codex-app-server' =>
-        l10n?.llmChatGptSubscription ?? 'ChatGPT subscription',
+      'codex-app-server' => l10n?.llmSignInProvider('ChatGPT') ?? '登录 ChatGPT',
       'agy-cli' || 'gemini-cli' => 'Gemini API Key',
       'claude-cli' => 'Anthropic API Key',
       'zcode-cli' => 'Qwen Cloud Token Plan',
@@ -11573,11 +11620,7 @@ class _ConnectorChoiceCard extends StatelessWidget {
         })
         .map((type) => _authLabel(type, connectorType: provider.id, l10n: l10n))
         .toList();
-    final showAuth =
-        (visibleAuthTypes.length == 1 || provider.id == 'codex') &&
-        provider.id != 'codex-app-server' &&
-        (provider.id != 'codex' || allowUnavailableAuth);
-    final modeLabel = authLabel;
+    final showAuth = visibleAuthTypes.isNotEmpty;
     final multiple = visibleAuthTypes.length > 1 && onAuthSelected != null;
     final tile = ListTile(
       key: ValueKey('llm_connector_choice_${provider.id}'),
@@ -11604,7 +11647,7 @@ class _ConnectorChoiceCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (showAuth) Text(modeLabel),
+                if (showAuth) Text(authLabel),
                 if (unavailableReason != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
@@ -11634,10 +11677,7 @@ class _ConnectorChoiceCard extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                       ),
                       child: Text(
-                        l10n?.llmAccountUiLocalCliAlternative(
-                              alternativeLabel,
-                            ) ??
-                            'Use $alternativeLabel instead',
+                        alternativeLabel,
                         softWrap: true,
                       ),
                     ),
@@ -11817,31 +11857,35 @@ class _ConnectorBrandIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final mark = switch (providerId) {
+    final mark = switch (pairedGatewayRoutes[providerId]?.provider ?? providerId) {
       'codex' ||
+      'codex-device' ||
       'codex-app-server' ||
       'openai-api' ||
       'openai-compatibility' => 'assets/images/providers/openai.svg',
-      'claude-gateway' || 'claude' || 'claude-cli' => 'assets/images/providers/anthropic.svg',
-      'deepseek' => 'assets/images/providers/deepseek.svg',
+      'claude-gateway' || 'claude-web' || 'claude' || 'claude-cli' => 'assets/images/providers/anthropic.svg',
+      'deepseek' || 'deepseek-web' => 'assets/images/providers/deepseek.svg',
       'kimi' ||
+      'kimi-web' ||
       'kimi-coding' ||
       'kimi-ai' ||
       'kimi.ai' ||
       'moonshot' => 'assets/images/providers/moonshot.svg',
-      'minimax' || 'minimax-cn' => 'assets/images/providers/minimax.svg',
+      'minimax' || 'minimax-cn' || 'minimax-code' || 'minimax-code-cn' => 'assets/images/providers/minimax.svg',
       'qwen' ||
+      'qwenwork' ||
+      'qwenwork-enterprise' ||
       'qwen-cloud' ||
       'qwen-cloud-token-plan' => 'assets/images/providers/alibaba_cloud.svg',
       'ollama' => 'assets/images/providers/ollama.svg',
-      'gemini-gateway' || 'agy-cli' || 'gemini-cli' || 'antigravity' ||
+      'gemini-gateway' || 'gemini-web' || 'agy-cli' || 'gemini-cli' || 'antigravity' ||
       'gemini' ||
       'gemini-interactions' ||
       'aistudio' ||
       'vertex' ||
       'vertex-partner' => 'assets/images/providers/google.svg',
       'bedrock' || 'amazon-q' => 'assets/images/providers/amazonaws.svg',
-      'xai' || 'grok-cli' || 'xai-oauth' => 'assets/images/providers/xai.svg',
+      'xai' || 'grok-web' || 'grok-cli' || 'xai-oauth' => 'assets/images/providers/xai.svg',
       'azure-ai' ||
       'azure-openai' => 'assets/images/providers/microsoftazure.svg',
       _ => null,
@@ -11933,6 +11977,7 @@ class _ConnectorBrandIcon extends StatelessWidget {
 String _connectorVendor(String id, String displayName) {
   const vendorById = <String, String>{
     'codex': 'OpenAI',
+    'codex-device': 'OpenAI',
     'codex-app-server': 'OpenAI',
     'openai-api': 'OpenAI',
     'openai-compatibility': 'OpenAI',
@@ -11956,6 +12001,8 @@ String _connectorVendor(String id, String displayName) {
     'xai-oauth': 'xAI',
     'minimax': 'MiniMax',
     'minimax-cn': 'MiniMax',
+    'minimax-code': 'MiniMax',
+    'minimax-code-cn': 'MiniMax',
     'qwen': 'Alibaba Cloud',
     'qwen-cloud': 'Alibaba Cloud',
     'qwen-cloud-token-plan': 'Alibaba Cloud',

@@ -10,6 +10,19 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
+  String get llmRouteSignIn => 'تسجيل الدخول';
+
+  @override
+  String get llmRouteImport => 'استيراد';
+
+  @override
+  String get llmRouteGateway => 'بوابة';
+
+  @override
+  String get llmRouteWorkAccount =>
+      'حساب عمل أو مدرسة بترخيص Copilot. يسمح بالوصول دون اتصال إلى البريد والمحادثات والقنوات والأشخاص والمواقع والنصوص والعناصر الخارجية. تنشئ كل رسالة محادثة جديدة تُحفظ.';
+
+  @override
   String get llmWebCookieHint =>
       'تمنع المتصفحات تطبيقات الويب من ضبط ترويسة Cookie. أضف الحساب في تطبيق الهاتف أو سطح المكتب.';
 
@@ -76,7 +89,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
-  String get llmCliLogin => 'Sign in with browser';
+  String get llmCliLogin => 'تسجيل الدخول عبر المتصفح';
 
   @override
   String get llmCliWaiting => 'Complete sign-in in your browser…';
@@ -14664,6 +14677,19 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   AppLocalizationsArSa() : super('ar_SA');
 
   @override
+  String get llmRouteSignIn => 'تسجيل الدخول';
+
+  @override
+  String get llmRouteImport => 'استيراد';
+
+  @override
+  String get llmRouteGateway => 'بوابة';
+
+  @override
+  String get llmRouteWorkAccount =>
+      'حساب عمل أو مدرسة بترخيص Copilot. يسمح بالوصول دون اتصال إلى البريد والمحادثات والقنوات والأشخاص والمواقع والنصوص والعناصر الخارجية. تنشئ كل رسالة محادثة جديدة تُحفظ.';
+
+  @override
   String get llmWebCookieHint =>
       'تمنع المتصفحات تطبيقات الويب من ضبط ترويسة Cookie. أضف الحساب في تطبيق الهاتف أو سطح المكتب.';
 
@@ -14681,6 +14707,9 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   @override
   String get llmApiKeyBillingNotice =>
       'يستخدم هذا المفتاح حصة واجهة API وقد تترتب عليه رسوم. لا يتيح تسجيل الدخول إلى حساب الدردشة الشخصي.';
+
+  @override
+  String get llmCliLogin => 'تسجيل الدخول عبر المتصفح';
 
   @override
   String get galleryPermissionTitle => 'يلزم السماح بالوصول إلى مكتبة الصور';

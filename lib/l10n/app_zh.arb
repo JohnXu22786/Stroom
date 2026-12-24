@@ -1,4 +1,8 @@
 {
+  "llmRouteSignIn": "登录",
+  "llmRouteImport": "导入",
+  "llmRouteGateway": "网关",
+  "llmRouteWorkAccount": "工作或学校账号 · 需要 Copilot 许可证。允许离线访问邮件、聊天、频道、人员、站点、会议记录和外部项目。每次发送都会保留一个新会话。",
   "llmWebCookieHint": "浏览器不允许网页手动设置 Cookie 请求头。请在手机或桌面应用中添加账号。",
   "llmNotionRetention": "每次发送都会在 Notion 工作区保存一个新对话。",
   "llmPersonalSubscription": "个人订阅",
