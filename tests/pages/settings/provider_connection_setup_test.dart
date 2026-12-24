@@ -39,6 +39,7 @@ void main() {
   Future<void> tapProviderPreset(WidgetTester tester, String id) async {
     final preset = find.byKey(ValueKey('provider_preset_$id'));
     await tester.ensureVisible(preset);
+    await tester.pump();
     await tester.tap(preset);
     await tester.pumpAndSettle();
   }

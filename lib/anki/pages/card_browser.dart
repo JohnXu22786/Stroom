@@ -21,6 +21,7 @@ class AnkiCardBrowser extends ConsumerStatefulWidget {
 
 class _AnkiCardBrowserState extends ConsumerState<AnkiCardBrowser> {
   final _searchCtl = TextEditingController();
+  final _searchHintStates = MaterialStatesController();
   List<Card> _allCards = [];
   List<Card> _filtered = [];
   Map<int, Note>? _searchableNotes;
@@ -164,8 +165,12 @@ class _AnkiCardBrowserState extends ConsumerState<AnkiCardBrowser> {
             padding: const EdgeInsets.all(12),
             child: TextField(
               controller: _searchCtl,
+              statesController: _searchHintStates,
               decoration: InputDecoration(
-                hintText: l10n.ankiBrowserSearchHint,
+                hint: ConstrainedInputHint(
+                  l10n.ankiBrowserSearchHint,
+                  statesController: _searchHintStates,
+                ),
                 prefixIcon: const Icon(Icons.search),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
@@ -298,6 +303,7 @@ class _AnkiCardBrowserState extends ConsumerState<AnkiCardBrowser> {
   @override
   void dispose() {
     _searchCtl.dispose();
+    _searchHintStates.dispose();
     super.dispose();
   }
 }

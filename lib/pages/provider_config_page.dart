@@ -1104,31 +1104,53 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
             padding: const EdgeInsets.all(16),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
-                Row(
-                  children: [
-                    Text(
-                      isBuiltinWebSearch
-                          ? AppLocalizations.of(context)!.providerBuiltinTools
-                          : AppLocalizations.of(context)!
-                              .providerConfigurationHeading,
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final l10n = AppLocalizations.of(context)!;
+                    final title = isBuiltinWebSearch
+                        ? l10n.providerBuiltinTools
+                        : l10n.providerConfigurationHeading;
+                    final textScale =
+                        MediaQuery.textScalerOf(context).scale(18) / 18;
+                    final compact = constraints.maxWidth < 420 * textScale;
+                    final heading = Text(
+                      title,
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w600,
                         color: cs.primary,
                       ),
-                    ),
-                    const Spacer(),
-                    if (!isBuiltinWebSearch)
-                      TextButton.icon(
-                        icon: const Icon(Icons.add, size: 18),
-                        label: ConstrainedText(
-                          AppLocalizations.of(context)!.builtInPromptAdd,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        onPressed: _addConfig,
+                    );
+                    if (isBuiltinWebSearch) return heading;
+
+                    final addButton = TextButton.icon(
+                      icon: const Icon(Icons.add, size: 18),
+                      label: ConstrainedText(
+                        l10n.builtInPromptAdd,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                  ],
+                      onPressed: _addConfig,
+                    );
+                    if (compact) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          heading,
+                          Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: addButton,
+                          ),
+                        ],
+                      );
+                    }
+                    return Row(
+                      children: [
+                        Expanded(child: heading),
+                        addButton,
+                      ],
+                    );
+                  },
                 ),
               ]),
             ),
@@ -1402,9 +1424,31 @@ class _McpConfigCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final availableWidth = MediaQuery.sizeOf(context).width;
+    final compactActions = availableWidth < 520;
+    final stackBadges = availableWidth < 480;
     // Keep provider rows neutral and consistent with the rest of settings.
     final Color backgroundColor =
         isDark ? cs.surfaceContainerHigh : cs.surfaceContainerLow;
+    final badgeStyle = TextStyle(fontSize: 11, color: cs.onSurfaceVariant);
+    final badges = <Widget>[
+      if (isVendor)
+        Text(
+          AppLocalizations.of(context)!.providerBuiltinBadge,
+          style: badgeStyle,
+        ),
+      if (integrationType.isNotEmpty) Text(integrationType, style: badgeStyle),
+    ];
+    final providerNameWidget = ConstrainedText(
+      providerName,
+      style: TextStyle(
+        fontWeight: FontWeight.w600,
+        color: cs.onSurface,
+        fontSize: 14,
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -1428,53 +1472,34 @@ class _McpConfigCard extends StatelessWidget {
                 children: [
                   dragHandle,
                   const SizedBox(width: 8),
-                  Icon(
-                    leadIcon,
-                    color: isMcp ? cs.primary : iconColor,
-                    size: 22,
-                  ),
-                  const SizedBox(width: 14),
+                  if (availableWidth >= 400) ...[
+                    Icon(
+                      leadIcon,
+                      color: isMcp ? cs.primary : iconColor,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 14),
+                  ],
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: ConstrainedText(
-                                providerName,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  color: cs.onSurface,
-                                  fontSize: 14,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (isVendor) ...[
-                              const SizedBox(width: 6),
-                              Text(
-                                AppLocalizations.of(context)!
-                                    .providerBuiltinBadge,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: cs.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                            if (integrationType.isNotEmpty) ...[
-                              const SizedBox(width: 6),
-                              Text(
-                                integrationType,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: cs.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
+                        if (stackBadges) ...[
+                          providerNameWidget,
+                          if (badges.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Wrap(spacing: 6, runSpacing: 2, children: badges),
                           ],
-                        ),
+                        ] else
+                          Row(
+                            children: [
+                              Expanded(child: providerNameWidget),
+                              if (badges.isNotEmpty) ...[
+                                const SizedBox(width: 6),
+                                Wrap(spacing: 6, children: badges),
+                              ],
+                            ],
+                          ),
                         const SizedBox(height: 4),
                         ConstrainedText(
                           subtitle,
@@ -1513,57 +1538,129 @@ class _McpConfigCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (onSettings != null)
-                    IconButton(
-                      icon: Icon(
-                        settingsIcon,
-                        size: 20,
-                        color: cs.onSurfaceVariant,
-                      ),
-                      onPressed: onSettings,
-                      tooltip: settingsTooltip ??
-                          AppLocalizations.of(context)!.appSettings,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  if (onTest != null)
-                    IconButton(
-                      icon: const Icon(Icons.network_check, size: 20),
-                      onPressed: onTest,
-                      tooltip: AppLocalizations.of(context)!
-                          .providerConnectivityTest,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  if (onMove != null) ...[
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: Icon(
-                        Icons.drive_file_move_outline,
-                        size: 20,
-                        color: cs.onSurfaceVariant,
-                      ),
-                      onPressed: onMove,
-                      tooltip: AppLocalizations.of(context)!
-                          .providerMoveGroupTooltip,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
-                  ],
-                  if (onDelete != null) ...[
-                    const SizedBox(width: 4),
-                    IconButton(
-                      icon: Icon(
-                        Icons.delete_outline,
-                        size: 20,
-                        color: cs.error,
-                      ),
-                      onPressed: onDelete,
+                  if (compactActions &&
+                      (onSettings != null ||
+                          onTest != null ||
+                          onMove != null ||
+                          onDelete != null))
+                    PopupMenuButton<String>(
+                      icon: const Icon(Icons.more_vert, size: 20),
                       tooltip:
-                          AppLocalizations.of(context)!.providerDeleteTooltip,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                    ),
+                          AppLocalizations.of(context)!.providerGroupActions,
+                      onSelected: (action) {
+                        switch (action) {
+                          case 'settings':
+                            onSettings?.call();
+                          case 'test':
+                            onTest?.call();
+                          case 'move':
+                            onMove?.call();
+                          case 'delete':
+                            onDelete?.call();
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        if (onSettings != null)
+                          PopupMenuItem(
+                            value: 'settings',
+                            child: ConstrainedText(
+                              settingsTooltip ??
+                                  AppLocalizations.of(context)!.appSettings,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        if (onTest != null)
+                          PopupMenuItem(
+                            value: 'test',
+                            child: ConstrainedText(
+                              AppLocalizations.of(context)!
+                                  .providerConnectivityTest,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        if (onMove != null)
+                          PopupMenuItem(
+                            value: 'move',
+                            child: ConstrainedText(
+                              AppLocalizations.of(context)!
+                                  .providerMoveGroupTooltip,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        if (onDelete != null &&
+                            (onSettings != null ||
+                                onTest != null ||
+                                onMove != null))
+                          const PopupMenuDivider(),
+                        if (onDelete != null)
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: ConstrainedText(
+                              AppLocalizations.of(context)!
+                                  .providerDeleteTooltip,
+                              style: TextStyle(color: cs.error),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                    )
+                  else ...[
+                    if (onSettings != null)
+                      IconButton(
+                        icon: Icon(
+                          settingsIcon,
+                          size: 20,
+                          color: cs.onSurfaceVariant,
+                        ),
+                        onPressed: onSettings,
+                        tooltip: settingsTooltip ??
+                            AppLocalizations.of(context)!.appSettings,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                      ),
+                    if (onTest != null)
+                      IconButton(
+                        icon: const Icon(Icons.network_check, size: 20),
+                        onPressed: onTest,
+                        tooltip: AppLocalizations.of(context)!
+                            .providerConnectivityTest,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                      ),
+                    if (onMove != null) ...[
+                      const SizedBox(width: 8),
+                      IconButton(
+                        icon: Icon(
+                          Icons.drive_file_move_outline,
+                          size: 20,
+                          color: cs.onSurfaceVariant,
+                        ),
+                        onPressed: onMove,
+                        tooltip: AppLocalizations.of(context)!
+                            .providerMoveGroupTooltip,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                      ),
+                    ],
+                    if (onDelete != null) ...[
+                      const SizedBox(width: 4),
+                      IconButton(
+                        icon: Icon(
+                          Icons.delete_outline,
+                          size: 20,
+                          color: cs.error,
+                        ),
+                        onPressed: onDelete,
+                        tooltip:
+                            AppLocalizations.of(context)!.providerDeleteTooltip,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(),
+                      ),
+                    ],
                   ],
                   if (onEnabledChanged != null)
                     Semantics(

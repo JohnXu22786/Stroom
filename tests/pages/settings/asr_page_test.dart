@@ -224,6 +224,29 @@ void main() {
         '../../../docs/images/ui-guidelines/asr-empty-state/asr-empty-state-de-DE-320x560-scale2-light.png',
       ),
     );
+    tester.view.physicalSize = const Size(320, 440);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('asr-compact-scroll')), findsOneWidget);
+    await tester.ensureVisible(guidanceFinder);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('short ASR keeps the inset selector scrollable at its breakpoint',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (final width in [412.0, 418.0, 425.0]) {
+      tester.view.physicalSize = Size(width, 297);
+      await tester.pumpWidget(_buildEmptyStateLayoutTestApp(
+        locale: const Locale('de', 'DE'),
+        textScale: 1,
+      ));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('asr-compact-scroll')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('fitting German empty state remains centered', (tester) async {
@@ -338,6 +361,13 @@ void main() {
             '../../../docs/ui-constrained-text-qa/asr-page-model-selector/asr-model-selector-pt-BR-320x1200-scale2_5-dark.png',
           ),
         );
+        tester.view.physicalSize = const Size(320, 560);
+        await tester.pumpAndSettle();
+        final scroll = find.byKey(const ValueKey('asr-compact-scroll'));
+        expect(scroll, findsOneWidget);
+        await tester.drag(scroll, const Offset(0, -800));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
       },
     );
 
@@ -776,6 +806,88 @@ void main() {
 
       expect(find.textContaining('选择音频文件失败'), findsOneWidget);
       expect(find.text('损坏的录音'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('short ASR reveals validation failure after Start',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 480);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final originalPicker = FilePickerPlatform.instance;
+      FilePickerPlatform.instance = _AudioInputFilePicker(Uint8List.fromList([
+        ...'RIFF'.codeUnits,
+        38,
+        0,
+        0,
+        0,
+        ...'WAVEfmt '.codeUnits,
+        16,
+        0,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0x40,
+        0x1f,
+        0,
+        0,
+        0x80,
+        0x3e,
+        0,
+        0,
+        2,
+        0,
+        16,
+        0,
+        ...'data'.codeUnits,
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+      ]));
+      addTearDown(() => FilePickerPlatform.instance = originalPicker);
+      await tester.pumpWidget(_buildTestApp(entries: []));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('录音选择'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('系统音频文件'));
+      await tester.tap(find.text('系统音频文件'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('开始识别'));
+      await tester.tap(find.text('开始识别'));
+      await tester.pumpAndSettle();
+      expect(find.text('请先在设置中配置音频转写供应商和模型').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('short ASR viewport keeps local file actions reachable', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 320);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final originalPicker = FilePickerPlatform.instance;
+      FilePickerPlatform.instance =
+          _AudioInputFilePicker(_truncatedWaveBytes());
+      addTearDown(() => FilePickerPlatform.instance = originalPicker);
+      await tester.pumpWidget(_buildTestApp(entries: [_createAsrEntry()]));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('asr-compact-scroll')), findsOneWidget);
+      await tester.ensureVisible(find.text('录音选择'));
+      await tester.tap(find.text('录音选择'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('系统音频文件'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('系统音频文件'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('选择音频文件失败'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

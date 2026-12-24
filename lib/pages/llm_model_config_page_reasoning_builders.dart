@@ -40,44 +40,9 @@ extension _ReasoningBuildersExt on _LlmModelConfigPageState {
 
   /// 添加力度值：弹出输入框，输入后作为勾选块出现（默认选中）。
   Future<void> _addEffortBlockWithDialog() async {
-    final controller = TextEditingController();
     final value = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: ConstrainedText(
-          AppLocalizations.of(context)!.reasoningAddEffortValue,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            hintText: AppLocalizations.of(context)!.reasoningEffortExample,
-            border: OutlineInputBorder(),
-            isDense: true,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: ConstrainedText(
-              AppLocalizations.of(context)!.batchDlgCancel,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          TextButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
-            child: ConstrainedText(
-              AppLocalizations.of(context)!.batchDlgConfirm,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      ),
+      builder: (_) => const _ReasoningEffortValueDialog(),
     );
     if (value == null || value.isEmpty || !mounted) return;
     setState(() {
@@ -171,26 +136,39 @@ extension _ReasoningBuildersExt on _LlmModelConfigPageState {
               ],
             ),
             const SizedBox(height: 8),
-            TextFormField(
-              initialValue: toggle.paramName,
-              decoration: InputDecoration(
-                label: _reasoningFieldLabel(
-                  AppLocalizations.of(context)!
-                      .reasoningParameterNameSource(_paramSourceLabel(toggle)),
+            MergeSemantics(
+              child: Semantics(
+                hint: AppLocalizations.of(context)!.reasoningNameExample,
+                child: TextFormField(
+                  statesController: _hintStatesForReasoning(toggle, 'name'),
+                  initialValue: toggle.paramName,
+                  decoration: InputDecoration(
+                    label: _reasoningFieldLabel(
+                      AppLocalizations.of(context)!
+                          .reasoningParameterNameSource(
+                              _paramSourceLabel(toggle)),
+                    ),
+                    hint: ExcludeSemantics(
+                      child: ConstrainedInputHint(
+                        AppLocalizations.of(context)!.reasoningNameExample,
+                        statesController:
+                            _hintStatesForReasoning(toggle, 'name'),
+                      ),
+                    ),
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                    errorText: isToggleDuplicate
+                        ? AppLocalizations.of(context)!
+                            .modelParamDuplicate(toggle.paramName.trim())
+                        : null,
+                    errorStyle: const TextStyle(fontSize: 11),
+                  ),
+                  onChanged: (v) {
+                    toggle.paramName = v;
+                    setState(() {});
+                  },
                 ),
-                hintText: AppLocalizations.of(context)!.reasoningNameExample,
-                border: const OutlineInputBorder(),
-                isDense: true,
-                errorText: isToggleDuplicate
-                    ? AppLocalizations.of(context)!
-                        .modelParamDuplicate(toggle.paramName.trim())
-                    : null,
-                errorStyle: const TextStyle(fontSize: 11),
               ),
-              onChanged: (v) {
-                toggle.paramName = v;
-                setState(() {});
-              },
             ),
             const SizedBox(height: 8),
             // 布尔类型开关与推理力度一致：无需配置开/关值，聊天面板
@@ -207,40 +185,74 @@ extension _ReasoningBuildersExt on _LlmModelConfigPageState {
               Row(
                 children: [
                   Expanded(
-                    child: TextFormField(
-                      initialValue: toggle.onValue ?? '',
-                      decoration: InputDecoration(
-                        label: _reasoningFieldLabel(
-                          AppLocalizations.of(context)!.reasoningOnValue,
+                    child: MergeSemantics(
+                      child: Semantics(
+                        hint: AppLocalizations.of(context)!.reasoningOnExample,
+                        child: TextFormField(
+                          initialValue: toggle.onValue ?? '',
+                          statesController: _hintStatesForReasoning(
+                            toggle,
+                            'on',
+                          ),
+                          decoration: InputDecoration(
+                            label: _reasoningFieldLabel(
+                              AppLocalizations.of(context)!.reasoningOnValue,
+                            ),
+                            hint: ExcludeSemantics(
+                              child: ConstrainedInputHint(
+                                AppLocalizations.of(context)!
+                                    .reasoningOnExample,
+                                statesController: _hintStatesForReasoning(
+                                  toggle,
+                                  'on',
+                                ),
+                              ),
+                            ),
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          onChanged: (v) {
+                            toggle.onValue = v;
+                            setState(() {});
+                          },
                         ),
-                        hintText:
-                            AppLocalizations.of(context)!.reasoningOnExample,
-                        border: const OutlineInputBorder(),
-                        isDense: true,
                       ),
-                      onChanged: (v) {
-                        toggle.onValue = v;
-                        setState(() {});
-                      },
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: TextFormField(
-                      initialValue: toggle.offValue ?? '',
-                      decoration: InputDecoration(
-                        label: _reasoningFieldLabel(
-                          AppLocalizations.of(context)!.reasoningOffValue,
+                    child: MergeSemantics(
+                      child: Semantics(
+                        hint: AppLocalizations.of(context)!.reasoningOffExample,
+                        child: TextFormField(
+                          initialValue: toggle.offValue ?? '',
+                          statesController: _hintStatesForReasoning(
+                            toggle,
+                            'off',
+                          ),
+                          decoration: InputDecoration(
+                            label: _reasoningFieldLabel(
+                              AppLocalizations.of(context)!.reasoningOffValue,
+                            ),
+                            hint: ExcludeSemantics(
+                              child: ConstrainedInputHint(
+                                AppLocalizations.of(context)!
+                                    .reasoningOffExample,
+                                statesController: _hintStatesForReasoning(
+                                  toggle,
+                                  'off',
+                                ),
+                              ),
+                            ),
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          onChanged: (v) {
+                            toggle.offValue = v;
+                            setState(() {});
+                          },
                         ),
-                        hintText:
-                            AppLocalizations.of(context)!.reasoningOffExample,
-                        border: const OutlineInputBorder(),
-                        isDense: true,
                       ),
-                      onChanged: (v) {
-                        toggle.offValue = v;
-                        setState(() {});
-                      },
                     ),
                   ),
                 ],
@@ -346,27 +358,40 @@ extension _ReasoningBuildersExt on _LlmModelConfigPageState {
               ],
             ),
             const SizedBox(height: 8),
-            TextFormField(
-              initialValue: effort.paramName,
-              readOnly: false,
-              decoration: InputDecoration(
-                label: _reasoningFieldLabel(
-                  AppLocalizations.of(context)!
-                      .reasoningParameterNameSource(_paramSourceLabel(effort)),
+            MergeSemantics(
+              child: Semantics(
+                hint: AppLocalizations.of(context)!.reasoningNameExample,
+                child: TextFormField(
+                  statesController: _hintStatesForReasoning(effort, 'name'),
+                  initialValue: effort.paramName,
+                  readOnly: false,
+                  decoration: InputDecoration(
+                    label: _reasoningFieldLabel(
+                      AppLocalizations.of(context)!
+                          .reasoningParameterNameSource(
+                              _paramSourceLabel(effort)),
+                    ),
+                    hint: ExcludeSemantics(
+                      child: ConstrainedInputHint(
+                        AppLocalizations.of(context)!.reasoningNameExample,
+                        statesController:
+                            _hintStatesForReasoning(effort, 'name'),
+                      ),
+                    ),
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                    errorText: isDuplicate
+                        ? AppLocalizations.of(context)!
+                            .modelParamDuplicate(effort.paramName.trim())
+                        : null,
+                    errorStyle: const TextStyle(fontSize: 11),
+                  ),
+                  onChanged: (v) {
+                    effort.paramName = v;
+                    setState(() {});
+                  },
                 ),
-                hintText: AppLocalizations.of(context)!.reasoningNameExample,
-                border: const OutlineInputBorder(),
-                isDense: true,
-                errorText: isDuplicate
-                    ? AppLocalizations.of(context)!
-                        .modelParamDuplicate(effort.paramName.trim())
-                    : null,
-                errorStyle: const TextStyle(fontSize: 11),
               ),
-              onChanged: (v) {
-                effort.paramName = v;
-                setState(() {});
-              },
             ),
             const SizedBox(height: 8),
             // 参数值区按类型区分：
@@ -382,34 +407,48 @@ extension _ReasoningBuildersExt on _LlmModelConfigPageState {
                 ),
               )
             else if (effort.type == 'json')
-              TextFormField(
-                initialValue:
-                    effort.options.isNotEmpty ? effort.options.first : '',
-                readOnly: false,
-                maxLines: 5,
-                decoration: InputDecoration(
-                  label: _reasoningFieldLabel(
-                    AppLocalizations.of(context)!.reasoningJsonValue,
-                  ),
-                  hintText: AppLocalizations.of(context)!
+              MergeSemantics(
+                child: Semantics(
+                  hint: AppLocalizations.of(context)!
                       .reasoningJsonExample('{"thinking": {"budget": 1024}}'),
-                  border: const OutlineInputBorder(),
-                  alignLabelWithHint: true,
-                  errorText: _jsonValueError(
-                    effort.options.isNotEmpty ? effort.options.first : '',
-                  )
-                      ? AppLocalizations.of(context)!.codeEditorInvalidFormat
-                      : null,
-                  errorStyle: const TextStyle(fontSize: 11),
+                  child: TextFormField(
+                    statesController: _hintStatesForReasoning(effort, 'json'),
+                    initialValue:
+                        effort.options.isNotEmpty ? effort.options.first : '',
+                    readOnly: false,
+                    maxLines: 5,
+                    decoration: InputDecoration(
+                      label: _reasoningFieldLabel(
+                        AppLocalizations.of(context)!.reasoningJsonValue,
+                      ),
+                      hint: ExcludeSemantics(
+                        child: ConstrainedInputHint(
+                          AppLocalizations.of(context)!.reasoningJsonExample(
+                              '{"thinking": {"budget": 1024}}'),
+                          statesController:
+                              _hintStatesForReasoning(effort, 'json'),
+                        ),
+                      ),
+                      border: const OutlineInputBorder(),
+                      alignLabelWithHint: true,
+                      errorText: _jsonValueError(
+                        effort.options.isNotEmpty ? effort.options.first : '',
+                      )
+                          ? AppLocalizations.of(context)!
+                              .codeEditorInvalidFormat
+                          : null,
+                      errorStyle: const TextStyle(fontSize: 11),
+                    ),
+                    onChanged: (v) {
+                      final text = v.trim();
+                      // 赋值而非就地清空：sync 可能已把 options 替换为
+                      // const []（boolean 类型切到 json 后），clear() 会抛
+                      // UnsupportedError。
+                      effort.options = text.isNotEmpty ? [text] : const [];
+                      setState(() {});
+                    },
+                  ),
                 ),
-                onChanged: (v) {
-                  final text = v.trim();
-                  // 赋值而非就地清空：sync 可能已把 options 替换为
-                  // const []（boolean 类型切到 json 后），clear() 会抛
-                  // UnsupportedError。
-                  effort.options = text.isNotEmpty ? [text] : const [];
-                  setState(() {});
-                },
               )
             else ...[
               Text(
@@ -482,7 +521,25 @@ extension _ReasoningBuildersExt on _LlmModelConfigPageState {
               .toList(),
           onChanged: (v) {
             if (v != null) {
-              setState(() => param.type = v);
+              setState(() {
+                if (param.isEffortParam) {
+                  param.type = v;
+                  return;
+                }
+                final previousType = param.type;
+                if (previousType == 'json') {
+                  _syncJsonValueIntoAdditionalOptionBlocks(param);
+                } else {
+                  _saveAdditionalOptionBlocks(param);
+                }
+                if (v == 'json') {
+                  _additionalJsonInitialValues[param] =
+                      param.options.isEmpty ? null : param.options.first;
+                } else if (v != 'boolean') {
+                  _initializeAdditionalOptionBlocks(param);
+                }
+                param.type = v;
+              });
             }
           },
         ),
@@ -507,49 +564,83 @@ extension _ReasoningBuildersExt on _LlmModelConfigPageState {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                // 卡片间拖拽把手（附加参数排序）
-                _buildDragHandle(index: displayIndex),
-                const SizedBox(width: 2),
-                Expanded(
-                  child: TextFormField(
-                    initialValue: param.paramName,
-                    decoration: InputDecoration(
-                      label: _reasoningFieldLabel(
-                        AppLocalizations.of(context)!
-                            .reasoningParameterNameSource(
-                          _paramSourceLabel(param),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final stackHeader = constraints.maxWidth < 440 ||
+                    MediaQuery.textScalerOf(context).scale(1) > 1.3;
+                final nameField = MergeSemantics(
+                  child: Semantics(
+                    hint: AppLocalizations.of(context)!.reasoningNameExample,
+                    child: TextFormField(
+                      statesController: _hintStatesForReasoning(param, 'name'),
+                      initialValue: param.paramName,
+                      decoration: InputDecoration(
+                        label: _reasoningFieldLabel(
+                          AppLocalizations.of(context)!
+                              .reasoningParameterNameSource(
+                            _paramSourceLabel(param),
+                          ),
                         ),
+                        border: const OutlineInputBorder(),
+                        isDense: true,
+                        hint: ExcludeSemantics(
+                          child: ConstrainedInputHint(
+                            AppLocalizations.of(context)!.reasoningNameExample,
+                            statesController:
+                                _hintStatesForReasoning(param, 'name'),
+                          ),
+                        ),
+                        errorText: isDuplicate
+                            ? AppLocalizations.of(context)!
+                                .modelParamDuplicate(param.paramName.trim())
+                            : null,
+                        errorStyle: const TextStyle(fontSize: 11),
                       ),
-                      border: const OutlineInputBorder(),
-                      isDense: true,
-                      hintText:
-                          AppLocalizations.of(context)!.reasoningNameExample,
-                      errorText: isDuplicate
-                          ? AppLocalizations.of(context)!
-                              .modelParamDuplicate(param.paramName.trim())
-                          : null,
-                      errorStyle: const TextStyle(fontSize: 11),
+                      onChanged: (v) {
+                        param.paramName = v;
+                        setState(() {});
+                      },
                     ),
-                    onChanged: (v) {
-                      param.paramName = v;
-                      setState(() {});
-                    },
                   ),
-                ),
-                const SizedBox(width: 4),
-                _buildTypeDropdown(param, cs),
-                const SizedBox(width: 4),
-                // 供应商传递下来的附加参数不允许删除（只可取消勾选/
-                // 排序）；模型自己添加的参数保留删除按钮。
-                if (!_isReasoningParamInherited(param))
-                  IconButton(
-                    icon: const Icon(Icons.delete, color: Colors.red, size: 20),
-                    onPressed: () => _removeReasoningParam(actualIndex),
-                    tooltip: AppLocalizations.of(context)!.modelParamDelete,
-                  ),
-              ],
+                );
+                final deleteButton = _isReasoningParamInherited(param)
+                    ? null
+                    : IconButton(
+                        icon: Icon(Icons.delete, color: cs.error, size: 20),
+                        onPressed: () => _removeReasoningParam(actualIndex),
+                        tooltip: AppLocalizations.of(context)!.modelParamDelete,
+                      );
+                if (stackHeader) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          _buildDragHandle(index: displayIndex),
+                          const SizedBox(width: 2),
+                          Expanded(child: nameField),
+                          if (deleteButton != null) deleteButton,
+                        ],
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 26, top: 6),
+                        child: _buildTypeDropdown(param, cs),
+                      ),
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    _buildDragHandle(index: displayIndex),
+                    const SizedBox(width: 2),
+                    Expanded(child: nameField),
+                    const SizedBox(width: 4),
+                    _buildTypeDropdown(param, cs),
+                    const SizedBox(width: 4),
+                    if (deleteButton != null) deleteButton,
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 8),
             // 参数值区按类型区分：string/number → 勾选块（与推理力度
@@ -564,33 +655,47 @@ extension _ReasoningBuildersExt on _LlmModelConfigPageState {
                 ),
               )
             else if (param.type == 'json')
-              TextFormField(
-                initialValue:
-                    param.options.isNotEmpty ? param.options.first : '',
-                maxLines: 5,
-                decoration: InputDecoration(
-                  label: _reasoningFieldLabel(
-                    AppLocalizations.of(context)!.reasoningJsonValue,
-                  ),
-                  hintText: AppLocalizations.of(context)!
+              MergeSemantics(
+                child: Semantics(
+                  hint: AppLocalizations.of(context)!
                       .reasoningJsonExample('{"thinking": {"budget": 1024}}'),
-                  border: const OutlineInputBorder(),
-                  alignLabelWithHint: true,
-                  errorText: _jsonValueError(
-                    param.options.isNotEmpty ? param.options.first : '',
-                  )
-                      ? AppLocalizations.of(context)!.codeEditorInvalidFormat
-                      : null,
-                  errorStyle: const TextStyle(fontSize: 11),
+                  child: TextFormField(
+                    statesController: _hintStatesForReasoning(param, 'json'),
+                    initialValue:
+                        param.options.isNotEmpty ? param.options.first : '',
+                    maxLines: 5,
+                    decoration: InputDecoration(
+                      label: _reasoningFieldLabel(
+                        AppLocalizations.of(context)!.reasoningJsonValue,
+                      ),
+                      hint: ExcludeSemantics(
+                        child: ConstrainedInputHint(
+                          AppLocalizations.of(context)!.reasoningJsonExample(
+                              '{"thinking": {"budget": 1024}}'),
+                          statesController:
+                              _hintStatesForReasoning(param, 'json'),
+                        ),
+                      ),
+                      border: const OutlineInputBorder(),
+                      alignLabelWithHint: true,
+                      errorText: _jsonValueError(
+                        param.options.isNotEmpty ? param.options.first : '',
+                      )
+                          ? AppLocalizations.of(context)!
+                              .codeEditorInvalidFormat
+                          : null,
+                      errorStyle: const TextStyle(fontSize: 11),
+                    ),
+                    onChanged: (v) {
+                      final text = v.trim();
+                      // 赋值而非就地清空：sync 可能已把 options 替换为
+                      // const []（boolean 类型切到 json 后），clear() 会抛
+                      // UnsupportedError。
+                      param.options = text.isNotEmpty ? [text] : const [];
+                      setState(() {});
+                    },
+                  ),
                 ),
-                onChanged: (v) {
-                  final text = v.trim();
-                  // 赋值而非就地清空：sync 可能已把 options 替换为
-                  // const []（boolean 类型切到 json 后），clear() 会抛
-                  // UnsupportedError。
-                  param.options = text.isNotEmpty ? [text] : const [];
-                  setState(() {});
-                },
               )
             else ...[
               Text(
@@ -632,4 +737,76 @@ extension _ReasoningBuildersExt on _LlmModelConfigPageState {
       ),
     );
   }
+}
+
+class _ReasoningEffortValueDialog extends StatefulWidget {
+  const _ReasoningEffortValueDialog();
+
+  @override
+  State<_ReasoningEffortValueDialog> createState() =>
+      _ReasoningEffortValueDialogState();
+}
+
+class _ReasoningEffortValueDialogState
+    extends State<_ReasoningEffortValueDialog> {
+  final TextEditingController _controller = TextEditingController();
+  final WidgetStatesController _hintStates = WidgetStatesController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _hintStates.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
+    return AlertDialog(
+      title: ConstrainedText(
+        strings.reasoningAddEffortValue,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      content: MergeSemantics(
+        child: Semantics(
+          hint: strings.reasoningEffortExample,
+          child: TextField(
+            controller: _controller,
+            statesController: _hintStates,
+            autofocus: true,
+            onSubmitted: (_) => _confirm(),
+            decoration: InputDecoration(
+              hint: ConstrainedInputHint(
+                strings.reasoningEffortExample,
+                statesController: _hintStates,
+              ),
+              border: const OutlineInputBorder(),
+              isDense: true,
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: ConstrainedText(
+            strings.batchDlgCancel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        TextButton(
+          onPressed: _confirm,
+          child: ConstrainedText(
+            strings.batchDlgConfirm,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _confirm() => Navigator.pop(context, _controller.text.trim());
 }

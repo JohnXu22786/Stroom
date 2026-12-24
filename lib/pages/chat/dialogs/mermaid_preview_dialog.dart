@@ -378,6 +378,25 @@ class _MermaidPreviewDialogContentState
     }
   }
 
+  Future<void> _enableZoomQueue(InAppWebViewController controller) async {
+    if (!mounted || controller != _webViewController) return;
+    try {
+      // Both renderers hold DOM and toolbar zooms until the host has drained
+      // its initial operation queue, even when it has no pending operations.
+      await controller.evaluateJavascript(
+        source: 'window.applyZoomOperationsAfterFit([])',
+      );
+    } catch (_) {
+      if (mounted && controller == _webViewController) {
+        _scheduleZoomReadinessRetry();
+      }
+      return;
+    }
+    if (!mounted || controller != _webViewController) return;
+    _canApplyZoomDeltasAfterFit = true;
+    await _flushPendingZoomDeltas(controller);
+  }
+
   Future<void> _checkZoomReadiness() async {
     final controller = _webViewController;
     if (controller == null || _hasError) return;
@@ -404,8 +423,7 @@ class _MermaidPreviewDialogContentState
         return;
       }
 
-      _canApplyZoomDeltasAfterFit = true;
-      await _flushPendingZoomDeltas(controller);
+      await _enableZoomQueue(controller);
     } catch (_) {
       // The page may still be loading. Queued deltas schedule another
       // readiness check; later taps can also request an immediate check.
@@ -606,8 +624,7 @@ class _MermaidPreviewDialogContentState
                     _readyFallbackTimer?.cancel();
                     _zoomReadinessRetryTimer?.cancel();
                     _zoomReadinessRetryTimer = null;
-                    _canApplyZoomDeltasAfterFit = true;
-                    unawaited(_flushPendingZoomDeltas(ctrl));
+                    unawaited(_enableZoomQueue(ctrl));
                     setState(() {
                       _isLoading = false;
                       if (kIsWeb &&

@@ -4,6 +4,7 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/provider_settings_panel.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/asr_service.dart';
+import 'package:stroom/widgets/constrained_text.dart';
 
 void main() {
   testWidgets('LLM reasoning controls reflow below their labels at 320 px', (
@@ -226,7 +227,10 @@ void main() {
           expect(labelRect.right, lessThanOrEqualTo(dialogRect.right));
         }
         final customParamsHeader = tester.getRect(
-          find.text(localizations.chatCustomParameters),
+          find.ancestor(
+            of: find.text(localizations.chatCustomParameters),
+            matching: find.byType(ConstrainedText),
+          ),
         );
         final addCustomParamButton = tester.getRect(
           find.ancestor(

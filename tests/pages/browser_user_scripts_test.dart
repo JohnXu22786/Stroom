@@ -489,7 +489,10 @@ run();
     fetchCompleter.complete(
       '// ==UserScript==\n// @name Preview test\n// ==/UserScript==\nconsole.log("preview");',
     );
-    await tester.pumpAndSettle();
+    // The code preview can contain animated constrained labels, so wait for
+    // the fetch result without waiting for every marquee ticker to stop.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     final preview = tester.widget<InputDecorator>(
       find.byType(InputDecorator).last,
     );

@@ -1000,6 +1000,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('请重新选择模型'), findsOneWidget);
 
+      await tester.ensureVisible(find.byType(DropdownButton<int>));
+      await tester.pumpAndSettle();
       await tester.tap(find.byType(DropdownButton<int>));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Test ASR | ASR').last);
@@ -1358,7 +1360,13 @@ void main() {
     await tester.pumpAndSettle();
 
     const hint = 'https://example.com/audio.mp3';
-    final field = find.byType(TextField).last;
+    final hintWidget = find.byWidgetPredicate(
+      (widget) => widget is ConstrainedInputHint && widget.data == hint,
+    );
+    final field = find.ancestor(
+      of: hintWidget,
+      matching: find.byType(TextField),
+    );
     final editable = find.descendant(
       of: field,
       matching: find.byType(EditableText),

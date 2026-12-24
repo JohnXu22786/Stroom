@@ -14,6 +14,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/models/assistant.dart';
 import 'package:stroom/models/chat_message.dart';
+import 'package:stroom/models/stroom_conversation.dart';
+import 'package:stroom/services/conversation_repository.dart';
+import 'package:stroom/services/conversation_record_adapter.dart';
+import 'package:stroom/services/conversation_repository_memory.dart';
 import 'package:stroom/pages/conversations_page.dart';
 import 'package:stroom/pages/topic_selection_page.dart';
 import 'package:stroom/providers/assistant_provider.dart';
@@ -31,12 +35,14 @@ class _DocumentsPathProvider extends PathProviderPlatform {
 }
 
 class _GatedDocumentsPathProvider extends PathProviderPlatform {
-  _GatedDocumentsPathProvider(this.path);
-
-  final Future<String?> path;
+  final started = Completer<void>();
+  final path = Completer<String?>();
 
   @override
-  Future<String?> getApplicationDocumentsPath() => path;
+  Future<String?> getApplicationDocumentsPath() {
+    if (!started.isCompleted) started.complete();
+    return path.future;
+  }
 }
 
 class _RollbackObserver {
@@ -134,12 +140,25 @@ Directory _blockConversationJournal() {
   return root;
 }
 
-Widget _app({
-  required Widget home,
-  List<Conversation>? conversations,
-}) =>
+class _FailingRetainedHistory extends MemoryConversationRepository {
+  bool fail = false;
+
+  @override
+  Future<List<StroomMessage>> getMessages(
+    String conversationId, {
+    int offset = 0,
+    int limit = 50,
+  }) {
+    if (fail) throw StateError('simulated retained history read failure');
+    return super.getMessages(conversationId, offset: offset, limit: limit);
+  }
+}
+
+Widget _app({required Widget home, MemoryConversationRepository? repository}) =>
     ProviderScope(
       overrides: [
+        if (repository != null)
+          conversationRepositoryProvider.overrideWithValue(repository),
         assistantProvider.overrideWith((ref) {
           final notifier = AssistantsNotifier();
           notifier.state = [
@@ -153,12 +172,6 @@ Widget _app({
           return notifier;
         }),
         selectedAssistantIdProvider.overrideWith((ref) => 'assistant'),
-        conversationsInitialLoadProvider.overrideWith((ref) async {}),
-        conversationsProvider.overrideWith((ref) {
-          final notifier = ConversationsNotifier(ref);
-          notifier.state = conversations ?? [_conversation()];
-          return notifier;
-        }),
       ],
       child: MaterialApp(
         locale: const Locale('en', 'US'),
@@ -217,7 +230,9 @@ void main() {
 
   setUp(() {
     originalPathProvider = PathProviderPlatform.instance;
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'conversations': jsonEncode([_conversation().toMap()]),
+    });
     AttachmentStorage.resetOverridesForTesting();
   });
 
@@ -710,21 +725,21 @@ void main() {
         }
         return true;
       };
+      SharedPreferences.setMockInitialValues({
+        'conversations': jsonEncode([
+          _conversation().toMap(),
+          _conversationSharingFile(
+            id: 'delete-test-shared',
+            storagePath: 'attachments/file.txt',
+          ).toMap(),
+          _conversationSharingFile(
+            id: 'delete-test-retained',
+            storagePath: 'temp_edited/file.txt',
+          ).toMap(),
+        ]),
+      });
       await tester.pumpWidget(
-        _app(
-          home: const TopicSelectionPage(),
-          conversations: [
-            _conversation(),
-            _conversationSharingFile(
-              id: 'delete-test-shared',
-              storagePath: 'attachments/file.txt',
-            ),
-            _conversationSharingFile(
-              id: 'delete-test-retained',
-              storagePath: 'temp_edited/file.txt',
-            ),
-          ],
-        ),
+        _app(home: const TopicSelectionPage()),
       );
       await _pumpUi(tester);
       final rollback = _RollbackObserver(
@@ -758,17 +773,106 @@ void main() {
     },
   );
 
+  test('failed delete journal keeps the latest page and sequence order',
+      () async {
+    final root = _blockConversationJournal();
+    addTearDown(() => root.deleteSync(recursive: true));
+    SharedPreferences.setMockInitialValues({'active_conversation_id': 'paged'});
+    final repository = MemoryConversationRepository();
+    await repository.initialize();
+    addTearDown(repository.close);
+    await repository
+        .importConversation(ConversationRecordAdapter.fromLegacyMap({
+      'id': 'paged',
+      'title': 'Paged',
+      'messages': [
+        for (var i = 0; i < 21; i++)
+          ChatMessage(id: 'm$i', role: 'user', content: 'item $i').toMap(),
+      ],
+    }));
+    final container = ProviderContainer(overrides: [
+      conversationRepositoryProvider.overrideWithValue(repository),
+      activeConversationIdProvider.overrideWith((ref) => 'paged'),
+    ]);
+    addTearDown(container.dispose);
+    final notifier = container.read(conversationsProvider.notifier);
+    await notifier.ready;
+    await notifier.reloadLatestMessagePage('paged');
+    final window =
+        notifier.currentConversations.single.messages.map((m) => m.id).toList();
+    expect(window, hasLength(20));
+    expect(await notifier.deleteConversation('paged', cleanupFiles: false),
+        isFalse);
+    expect(
+        notifier.currentConversations.single.messages.map((m) => m.id), window);
+    expect(await notifier.batchDelete(['paged'], cleanupFiles: false), isFalse);
+    expect(
+        notifier.currentConversations.single.messages.map((m) => m.id), window);
+    Directory(p.join(root.path, _journalName)).deleteSync();
+    expect(await notifier.persistSnapshotForAttachmentCleanup(), isTrue);
+    expect((await repository.getMessages('paged')).map((m) => m.id),
+        ['m0', ...window]);
+  });
+
+  testWidgets('retained read failure reports why deletion was stopped',
+      (tester) async {
+    final root = Directory.systemTemp.createTempSync('stroom_delete_test_');
+    PathProviderPlatform.instance = _DocumentsPathProvider(root.path);
+    AppStorage.resetCache();
+    addTearDown(() => root.deleteSync(recursive: true));
+    final repository = _FailingRetainedHistory();
+    await repository.initialize();
+    addTearDown(repository.close);
+    SharedPreferences.setMockInitialValues({});
+    for (final record in [
+      _conversation(),
+      _conversationSharingFile(
+          id: 'retained', storagePath: 'attachments/file.txt'),
+    ]) {
+      await repository.importConversation(
+        ConversationRecordAdapter.fromLegacyMap({
+          ...record.toMap(),
+          'messages':
+              record.messages.map((message) => message.toMap()).toList(),
+        }),
+      );
+    }
+    final deleted = <String>[];
+    AttachmentStorage.deleteFileOverrideForTesting = (path) async {
+      deleted.add(path);
+      return true;
+    };
+    await tester.pumpWidget(
+        _app(home: const ConversationsPage(), repository: repository));
+    await _pumpUi(tester);
+    final journal = File(p.join(root.path, _journalName));
+    final before = journal.existsSync() ? journal.readAsStringSync() : '';
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await _pumpUi(tester);
+    await tester.tap(find.text('Delete').last);
+    await _pumpUi(tester);
+    repository.fail = true;
+    await tester.tap(find.widgetWithText(TextButton, 'Delete').last);
+    await _pumpUi(tester);
+    expect(
+        find.text('Delete failed: Failed to read file data'), findsOneWidget);
+    expect(find.text('Delete test'), findsOneWidget);
+    expect(find.text('Delete test shared'), findsOneWidget);
+    expect(deleted, isEmpty);
+    expect(journal.existsSync() ? journal.readAsStringSync() : '', before);
+  });
+
   testWidgets(
     'conversation deletion still cleans files if the page is disposed',
     (tester) async {
       final root = Directory.systemTemp.createTempSync('stroom_delete_test_');
-      final documentsPath = Completer<String?>();
-      PathProviderPlatform.instance =
-          _GatedDocumentsPathProvider(documentsPath.future);
+      PathProviderPlatform.instance = _DocumentsPathProvider(root.path);
       AppStorage.resetCache();
       addTearDown(() => root.deleteSync(recursive: true));
       final deletedPaths = <String>[];
       final cleanupComplete = Completer<void>();
+      AttachmentStorage.readFileOverrideForTesting =
+          (_) async => Uint8List.fromList([1, 2, 3]);
       AttachmentStorage.deleteFileOverrideForTesting = (path) async {
         deletedPaths.add(path);
         if (deletedPaths.length == 2 && !cleanupComplete.isCompleted) {
@@ -782,10 +886,13 @@ void main() {
       await _pumpUi(tester);
       await tester.tap(find.text('Delete').last);
       await _pumpUi(tester);
+      final journal = _GatedDocumentsPathProvider();
+      PathProviderPlatform.instance = journal;
+      AppStorage.resetCache();
       await tester.tap(find.widgetWithText(TextButton, 'Delete').last);
-      await tester.pump();
+      await _awaitSignal(tester, journal.started);
       await tester.pumpWidget(const SizedBox.shrink());
-      documentsPath.complete(root.path);
+      journal.path.complete(root.path);
       await _awaitSignal(tester, cleanupComplete);
       await _pumpUi(tester);
 

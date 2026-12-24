@@ -257,6 +257,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       _selectedImages.length != _requiredRetryImageCount;
 
   bool _useOriginalImageQuality = false;
+  final _errorBannerKey = GlobalKey();
   String? _errorMessageValue;
   String? _lastImageImportErrorMessage;
   bool _isRetryImageResetWarning = false;
@@ -692,43 +693,40 @@ class _OcrPageState extends ConsumerState<OcrPage> {
             ),
         ],
       ),
-      body: Column(
-        children: [
-          // Model selector (nicely styled)
-          _buildModelSelector(cs),
+      body: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Model selector (nicely styled)
+            _buildModelSelector(cs),
 
-          // Instruction selector (below the model selector)
-          _buildInstructionSelector(cs),
+            // Instruction selector (below the model selector)
+            _buildInstructionSelector(cs),
 
-          // Batch mode
-          _buildBatchOptions(cs),
+            // Batch mode
+            _buildBatchOptions(cs),
 
-          // Photo source buttons
-          _buildPhotoSourceBar(cs),
+            // Photo source buttons
+            _buildPhotoSourceBar(cs),
 
-          // Image preview area
-          Expanded(
-            child: _selectedImages.isEmpty
-                ? LayoutBuilder(
-                    builder: (context, constraints) => SingleChildScrollView(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: constraints.maxHeight,
-                        ),
-                        child: _buildEmptyState(cs),
-                      ),
-                    ),
-                  )
-                : _buildImageGrid(cs),
-          ),
+            // Image preview area
+            if (_selectedImages.isEmpty)
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 240),
+                child: _buildEmptyState(cs),
+              )
+            else
+              SizedBox(
+                height: 360,
+                child: _buildImageGrid(cs),
+              ),
 
-          // Error message
-          if (_errorMessage != null) _buildErrorBanner(cs),
-
-          // Processing indicator or action button
-          _buildBottomBar(cs),
-        ],
+            // Error message
+            if (_errorMessage != null) _buildErrorBanner(cs),
+          ],
+        ),
       ),
+      bottomNavigationBar: _buildBottomBar(cs),
     );
   }
 
@@ -821,22 +819,21 @@ class _OcrPageState extends ConsumerState<OcrPage> {
             border: Border.all(color: cs.error.withValues(alpha: 0.3)),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(
-            children: [
-              Icon(Icons.warning_amber_rounded, size: 20, color: cs.error),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  AppLocalizations.of(context)!.ocrModelLabel,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: cs.onSurfaceVariant,
-                  ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final stacked = constraints.maxWidth < 360 ||
+                  MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+              final label = ConstrainedText(
+                AppLocalizations.of(context)!.ocrModelLabel,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: cs.onSurfaceVariant,
                 ),
-              ),
-              const SizedBox(width: 4),
-              TextButton(
+              );
+              final configure = TextButton(
                 onPressed: () {
                   final entryId = _getFirstOcrEntryId(ref);
                   if (entryId != null) {
@@ -865,8 +862,28 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-              ),
-            ],
+              );
+              final heading = Row(
+                children: [
+                  Icon(Icons.warning_amber_rounded, size: 20, color: cs.error),
+                  const SizedBox(width: 10),
+                  Expanded(child: label),
+                  if (!stacked) const SizedBox(width: 4),
+                  if (!stacked) configure,
+                ],
+              );
+              if (!stacked) return heading;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  heading,
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: configure,
+                  ),
+                ],
+              );
+            },
           ),
         ),
       );
@@ -1327,62 +1344,64 @@ class _OcrPageState extends ConsumerState<OcrPage> {
   Widget _buildPhotoSourceBar(ColorScheme cs) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      child: Column(
-        children: [
-          Row(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final stacked = constraints.maxWidth < 420 ||
+              MediaQuery.textScalerOf(context).scale(1) >= 1.5;
+          Widget sourceButton({
+            required IconData icon,
+            required String label,
+            required VoidCallback? onPressed,
+          }) =>
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: ElevatedButton.icon(
+                  onPressed: onPressed,
+                  style: ElevatedButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                  ),
+                  icon: Icon(icon, size: 20),
+                  label: ConstrainedText(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              );
+          final camera = sourceButton(
+            icon: Icons.camera_alt_outlined,
+            label: AppLocalizations.of(context)!.ocrTakePhoto,
+            onPressed: _isImageSelectionLocked ? null : _showCameraChoicePanel,
+          );
+          final album = sourceButton(
+            icon: Icons.photo_library_outlined,
+            label: AppLocalizations.of(context)!.ocrChooseFromAlbum,
+            onPressed: _isImageSelectionLocked ? null : _showAlbumChoicePanel,
+          );
+          if (stacked) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [camera, const SizedBox(height: 8), album],
+            );
+          }
+          return Row(
             children: [
-              Expanded(
-                child: SizedBox(
-                  height: 48,
-                  child: ElevatedButton.icon(
-                    onPressed:
-                        _isImageSelectionLocked ? null : _showCameraChoicePanel,
-                    style: ElevatedButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    icon: const Icon(Icons.camera_alt_outlined, size: 20),
-                    label: ConstrainedText(
-                      AppLocalizations.of(context)!.ocrTakePhoto,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-              ),
+              Expanded(child: camera),
               const SizedBox(width: 12),
-              Expanded(
-                child: SizedBox(
-                  height: 48,
-                  child: ElevatedButton.icon(
-                    onPressed:
-                        _isImageSelectionLocked ? null : _showAlbumChoicePanel,
-                    style: ElevatedButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    icon: const Icon(Icons.photo_library_outlined, size: 20),
-                    label: ConstrainedText(
-                      AppLocalizations.of(context)!.ocrChooseFromAlbum,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-              ),
+              Expanded(child: album),
             ],
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -1782,6 +1801,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
 
   Widget _buildErrorBanner(ColorScheme cs) {
     return Container(
+      key: _errorBannerKey,
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       color: cs.errorContainer,
@@ -1905,50 +1925,52 @@ class _OcrPageState extends ConsumerState<OcrPage> {
               ),
             SizedBox(
               width: double.infinity,
-              height: 48,
-              child: FilledButton.icon(
-                onPressed: _selectedImages.isEmpty ||
-                        _ocrStarting ||
-                        _isProcessing ||
-                        _isImageImportPending ||
-                        _isRetryImagesLoading ||
-                        _retryImagesUnavailable ||
-                        _retryImageCountMismatch ||
-                        _legacyModelConfirmationPending
-                    ? null
-                    : _startOcr,
-                icon: _ocrStarting || _isProcessing
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.text_snippet, size: 20),
-                label: ConstrainedText(
-                  _ocrStarting
-                      ? AppLocalizations.of(context)!.ocrPreparingImages
-                      : _isProcessing
-                          ? _isPreparingRetryData
-                              ? AppLocalizations.of(context)!
-                                  .ocrSavingRetryImages
-                              : AppLocalizations.of(context)!.ocrRecognizing
-                          : _isRetryImagesLoading
-                              ? AppLocalizations.of(context)!
-                                  .ocrReadingRetryImages
-                              : _isImageImportPending
-                                  ? AppLocalizations.of(context)!
-                                      .ocrImportingImages
-                                  : AppLocalizations.of(context)!
-                                      .ocrStartRecognition,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: FilledButton.icon(
+                  onPressed: _selectedImages.isEmpty ||
+                          _ocrStarting ||
+                          _isProcessing ||
+                          _isImageImportPending ||
+                          _isRetryImagesLoading ||
+                          _retryImagesUnavailable ||
+                          _retryImageCountMismatch ||
+                          _legacyModelConfirmationPending
+                      ? null
+                      : _startOcr,
+                  icon: _ocrStarting || _isProcessing
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.text_snippet, size: 20),
+                  label: ConstrainedText(
+                    _ocrStarting
+                        ? AppLocalizations.of(context)!.ocrPreparingImages
+                        : _isProcessing
+                            ? _isPreparingRetryData
+                                ? AppLocalizations.of(context)!
+                                    .ocrSavingRetryImages
+                                : AppLocalizations.of(context)!.ocrRecognizing
+                            : _isRetryImagesLoading
+                                ? AppLocalizations.of(context)!
+                                    .ocrReadingRetryImages
+                                : _isImageImportPending
+                                    ? AppLocalizations.of(context)!
+                                        .ocrImportingImages
+                                    : AppLocalizations.of(context)!
+                                        .ocrStartRecognition,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ),
@@ -2254,6 +2276,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
   /// Pick images from the app's album.
   Future<void> _pickFromAppAlbum() async {
     var importGeneration = _imageImportGeneration;
+    final mode = _imageImportMode;
     var importPending = false;
     final previousImportCommit = _imageImportCommitTail;
     final albumCommit = Completer<void>();
@@ -2277,6 +2300,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
           entry.key,
           entry.value,
           importGeneration: importGeneration,
+          mode: mode,
         )) {
           loadedCount++;
         }
@@ -2314,12 +2338,24 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     String fileName,
     Uint8List data, {
     required int importGeneration,
+    required OcrImageImportMode mode,
   }) async {
     if (!mounted || importGeneration != _imageImportGeneration) return false;
     try {
-      final payload = await _prepareImagePayload(data);
+      var payload = await _prepareImagePayload(data);
       if (!mounted || importGeneration != _imageImportGeneration) {
         return false;
+      }
+      if (mode == OcrImageImportMode.standard) {
+        payload = await applyOcrImageImportQuality(
+          payload,
+          maxWidth: mode.maxWidth,
+          maxHeight: mode.maxHeight,
+          imageQuality: mode.imageQuality,
+        );
+        if (!mounted || importGeneration != _imageImportGeneration) {
+          return false;
+        }
       }
       setState(() {
         _selectedImages.add(
@@ -2703,6 +2739,22 @@ class _OcrPageState extends ConsumerState<OcrPage> {
   }
 
   Future<void> _startOcr() async {
+    try {
+      await _runOcr();
+    } finally {
+      if (mounted && _errorMessage != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final banner = _errorBannerKey.currentContext;
+          if (banner != null) {
+            unawaited(Scrollable.ensureVisible(banner));
+          }
+        });
+      }
+    }
+  }
+
+  Future<void> _runOcr() async {
     if (_ocrStarting || _isProcessing) return;
     if (_isImageImportPending) {
       setState(

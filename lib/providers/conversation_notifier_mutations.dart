@@ -41,19 +41,15 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     final deletedById = {
       for (final conversation in deleted) conversation.id: conversation,
     };
-    for (
-      var originalIndex = 0;
-      originalIndex < original.length;
-      originalIndex++
-    ) {
+    for (var originalIndex = 0;
+        originalIndex < original.length;
+        originalIndex++) {
       final conversation = deletedById[original[originalIndex].id];
       if (conversation == null) continue;
       var insertionIndex = -1;
-      for (
-        var previousIndex = originalIndex - 1;
-        previousIndex >= 0;
-        previousIndex--
-      ) {
+      for (var previousIndex = originalIndex - 1;
+          previousIndex >= 0;
+          previousIndex--) {
         final currentIndex = restored.indexWhere(
           (item) => item.id == original[previousIndex].id,
         );
@@ -63,11 +59,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
         }
       }
       if (insertionIndex < 0) {
-        for (
-          var nextIndex = originalIndex + 1;
-          nextIndex < original.length;
-          nextIndex++
-        ) {
+        for (var nextIndex = originalIndex + 1;
+            nextIndex < original.length;
+            nextIndex++) {
           insertionIndex = restored.indexWhere(
             (item) => item.id == original[nextIndex].id,
           );
@@ -80,6 +74,36 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       restored.insert(insertionIndex, conversation);
     }
     return pinnedFirstStable(restored);
+  }
+
+  /// Include unopened conversations, earlier pages, drafts and pending edits.
+  /// A partial scan must never authorize file deletion.
+  Future<Set<String>?> retainedAttachmentPaths(
+    Iterable<Conversation> retained, {
+    (String, String)? excludingMessage,
+  }) async {
+    final paths = <String>{};
+    try {
+      for (final conversation in retained) {
+        if (_repositoryReady) {
+          final messages = await _readAllRepositoryMessages(conversation.id);
+          for (final message in messages) {
+            if ((conversation.id, message.id) == excludingMessage) continue;
+            paths.addAll(message.attachments.map((item) => item.storagePath));
+          }
+        }
+        for (final message in conversation.messages) {
+          if ((conversation.id, message.id) == excludingMessage) continue;
+          paths.addAll(message.attachments.map((item) => item.storagePath));
+        }
+        paths.addAll(
+            conversation.draftAttachments.map((item) => item.storagePath));
+      }
+    } catch (error) {
+      debugPrint('Failed to read retained attachments: $error');
+      return null;
+    }
+    return mounted ? paths : null;
   }
 
   Future<Map<String, List<ChatMessage>>> _messagesBeforeConversationDeletion(
@@ -194,9 +218,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     final assistant = assistantId == null
         ? null
         : _ref
-              .read(assistantProvider)
-              .where((a) => a.id == assistantId)
-              .firstOrNull;
+            .read(assistantProvider)
+            .where((a) => a.id == assistantId)
+            .firstOrNull;
     final hasToolDefaults = assistant?.defaultToolNames != null;
     final conv = Conversation(
       id: id,
@@ -236,7 +260,12 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
 
   /// Deletes a conversation by [id]. If it was the active conversation, clears
   /// the active selection.
-  Future<bool> deleteConversation(String id) async {
+  Future<bool> deleteConversation(String id, {bool cleanupFiles = true}) async {
+    // Deletion is a destructive persistence operation. Do not let a caller
+    // race the notifier's initial load and then have the checked save refuse
+    // to persist because `_loadHasRun` is still false.
+    await ready;
+    if (!mounted) return false;
     final original = List<Conversation>.from(state);
     final deleted = state.where((c) => c.id == id).toList();
     if (deleted.isEmpty) return false;
@@ -250,6 +279,7 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       return false;
     }
     final deletedAt = _nextConversationCheckpointTime([id]);
+    if (!mounted) return false;
     state = state.where((c) => c.id != id).toList();
     try {
       await _appendJournalBarrier({
@@ -266,7 +296,12 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       return false;
     }
     _conversationDeletionTimestamps[id] = deletedAt;
-    if (!mounted) return true;
+    if (!mounted) {
+      if (!cleanupFiles) {
+        _hydrateDeletedConversations(deleted, messagesByConversationId);
+      }
+      return true;
+    }
     _syncTemporaryTimer();
     final previousActiveConversationId = _ref.read(
       activeConversationIdProvider,
@@ -290,13 +325,34 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       _ref.read(activeConversationIdProvider.notifier).state = null;
       await _persistActiveId();
     }
-    for (final conversation in deleted) {
-      await _cleanupConversationFiles(
-        conversation,
-        repositoryMessages: messagesByConversationId[conversation.id],
-      );
+    if (!cleanupFiles) {
+      _hydrateDeletedConversations(deleted, messagesByConversationId);
+    } else {
+      for (final conversation in deleted) {
+        await _cleanupConversationFiles(
+          conversation,
+          repositoryMessages: messagesByConversationId[conversation.id],
+        );
+      }
     }
     return true;
+  }
+
+  // The UI owns rollback-capable cleanup in this case. Its detached records
+  // need older pages both for file discovery and for recovery after a failure.
+  void _hydrateDeletedConversations(
+    List<Conversation> deleted,
+    Map<String, List<ChatMessage>> snapshots,
+  ) {
+    for (final conversation in deleted) {
+      final messages = <String, ChatMessage>{
+        for (final message
+            in snapshots[conversation.id] ?? const <ChatMessage>[])
+          message.id: message,
+        for (final message in conversation.messages) message.id: message,
+      };
+      conversation.messages = messages.values.toList();
+    }
   }
 
   /// Restores conversations removed by a delete flow whose file cleanup failed.
@@ -495,8 +551,7 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     var markedRead = false;
     for (final conversation in state) {
       if (conversation.id != id) continue;
-      markedRead =
-          _markLatestAssistantMessageRead(
+      markedRead = _markLatestAssistantMessageRead(
             conversation,
             clearManualUnread: true,
           ) ||
@@ -688,7 +743,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
   }
 
   /// Deletes multiple conversations by [ids]. Also clears active if included.
-  Future<bool> batchDelete(List<String> ids) async {
+  Future<bool> batchDelete(List<String> ids, {bool cleanupFiles = true}) async {
+    await ready;
+    if (!mounted) return false;
     final original = List<Conversation>.from(state);
     final idSet = ids.toSet();
     final deleted = state.where((c) => idSet.contains(c.id)).toList();
@@ -705,13 +762,13 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     final deletedAt = _nextConversationCheckpointTime(
       deleted.map((conversation) => conversation.id),
     );
+    if (!mounted) return false;
     state = state.where((c) => !idSet.contains(c.id)).toList();
     try {
       await _appendJournalBarrier({
         'kind': 'conversationsDeleted',
-        'conversationIds': deleted
-            .map((conversation) => conversation.id)
-            .toList(),
+        'conversationIds':
+            deleted.map((conversation) => conversation.id).toList(),
         'deletedAt': deletedAt.toIso8601String(),
       });
     } catch (error) {
@@ -725,7 +782,12 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     for (final conversation in deleted) {
       _conversationDeletionTimestamps[conversation.id] = deletedAt;
     }
-    if (!mounted) return true;
+    if (!mounted) {
+      if (!cleanupFiles) {
+        _hydrateDeletedConversations(deleted, messagesByConversationId);
+      }
+      return true;
+    }
     _syncTemporaryTimer();
     final previousActiveConversationId = _ref.read(
       activeConversationIdProvider,
@@ -749,11 +811,15 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       _ref.read(activeConversationIdProvider.notifier).state = null;
       await _persistActiveId();
     }
-    for (final conversation in deleted) {
-      await _cleanupConversationFiles(
-        conversation,
-        repositoryMessages: messagesByConversationId[conversation.id],
-      );
+    if (!cleanupFiles) {
+      _hydrateDeletedConversations(deleted, messagesByConversationId);
+    } else {
+      for (final conversation in deleted) {
+        await _cleanupConversationFiles(
+          conversation,
+          repositoryMessages: messagesByConversationId[conversation.id],
+        );
+      }
     }
     return true;
   }
@@ -768,9 +834,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
       (m) => m.role == 'user',
       orElse: () => conv.messages.first,
     );
-    final firstAssistant = conv.messages
-        .where((m) => m.role == 'assistant')
-        .firstOrNull;
+    final firstAssistant =
+        conv.messages.where((m) => m.role == 'assistant').firstOrNull;
 
     String combined = firstUser.content.trim().isNotEmpty
         ? firstUser.content
@@ -778,9 +843,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
     if (firstAssistant != null) {
       combined += ' - ${firstAssistant.content}';
     }
-    final title = combined.length > 60
-        ? '${combined.substring(0, 60)}…'
-        : combined;
+    final title =
+        combined.length > 60 ? '${combined.substring(0, 60)}…' : combined;
 
     state = state.map((c) {
       if (c.id != id) return c;
@@ -815,9 +879,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
           .where((id) => _hasStreamCheckpoint(conversationId, id))
           .toList();
       if (!_streamCheckpointKeyIndexIsCurrent) {
-        final uncertainIds = allRemovedIds
-            .where((id) => !removedIds.contains(id))
-            .toList();
+        final uncertainIds =
+            allRemovedIds.where((id) => !removedIds.contains(id)).toList();
         if (uncertainIds.isNotEmpty) {
           _pendingUnindexedMessageDeletionIds
               .putIfAbsent(conversationId, () => <String>{})
@@ -849,9 +912,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
               .expand((conversation) => conversation.messages)
               .map((message) => message.id)
               .toSet();
-          final restoredDuringDelete = removedIds
-              .where(latestIds.contains)
-              .toList();
+          final restoredDuringDelete =
+              removedIds.where(latestIds.contains).toList();
           if (restoredDuringDelete.isNotEmpty) {
             await _appendMessageRestorations(
               conversationId,
@@ -901,9 +963,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
               );
             }
           } else if (mounted && latest != null) {
-            final latestIds = latest.messages
-                .map((message) => message.id)
-                .toSet();
+            final latestIds =
+                latest.messages.map((message) => message.id).toSet();
             final restoredIds = removedIds
                 .where((messageId) => latestIds.contains(messageId))
                 .toList();
@@ -1012,11 +1073,11 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
         .firstOrNull;
     if (conversation != null) {
       checkpoint['updatedAt'] = checkpointUpdatedAt!.toIso8601String();
-      checkpoint['conversationCreatedAt'] = conversation.createdAt
-          .toIso8601String();
+      checkpoint['conversationCreatedAt'] =
+          conversation.createdAt.toIso8601String();
       checkpoint['isTemporary'] = conversation.isTemporary;
-      checkpoint['temporaryExpiresAt'] = conversation.temporaryExpiresAt
-          ?.toIso8601String();
+      checkpoint['temporaryExpiresAt'] =
+          conversation.temporaryExpiresAt?.toIso8601String();
       checkpoint['temporaryExpiryVersion'] =
           conversation.temporaryExpiryVersion;
       checkpoint['temporaryPausedRemainingMilliseconds'] =
@@ -1049,9 +1110,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
           (m) => m.role == 'user',
           orElse: () => messages.first,
         );
-        final firstAssistant = messages
-            .where((m) => m.role == 'assistant')
-            .firstOrNull;
+        final firstAssistant =
+            messages.where((m) => m.role == 'assistant').firstOrNull;
 
         String combined = firstUser.content.trim().isNotEmpty
             ? firstUser.content
@@ -1059,9 +1119,8 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
         if (firstAssistant != null) {
           combined += ' - ${firstAssistant.content}';
         }
-        c.title = combined.length > 60
-            ? '${combined.substring(0, 60)}…'
-            : combined;
+        c.title =
+            combined.length > 60 ? '${combined.substring(0, 60)}…' : combined;
         // 标记为自动生成：流完成后由标题助手用 AI 标题覆盖
         c.titleAutoGenerated = true;
       }

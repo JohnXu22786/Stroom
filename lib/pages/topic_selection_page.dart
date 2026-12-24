@@ -427,17 +427,31 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
         .where((conversation) => !selectedIds.contains(conversation.id))
         .toList();
     final activeConversationId = ref.read(activeConversationIdProvider);
-    final deleted = await notifier.batchDelete(selectedIds.toList());
+    final persistedPaths =
+        await notifier.retainedAttachmentPaths(fallbackCurrentConversations);
+    if (persistedPaths == null) {
+      if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(
+                  l10n.fileManagerDeleteFailed(l10n.textStorageReadFailed))),
+        );
+      }
+      return;
+    }
+    final deleted =
+        await notifier.batchDelete(selectedIds.toList(), cleanupFiles: false);
     if (deleted) {
       final deletedConversations =
           convs.where((conv) => selectedIds.contains(conv.id)).toList();
       final currentConversations = notifier.mounted
           ? notifier.currentConversations
           : fallbackCurrentConversations;
-      final retainedPaths = currentConversations
-          .expand(_conversationAttachmentPaths)
-          .expand(AttachmentStorage.deletionIdentities)
-          .toSet();
+      final retainedPaths = {
+        ...persistedPaths,
+        ...currentConversations.expand(_conversationAttachmentPaths),
+      }.expand(AttachmentStorage.deletionIdentities).toSet();
       final failedPaths = await _cleanupConversationFiles(
         deletedConversations,
         notifier: notifier,
@@ -519,15 +533,29 @@ class _TopicSelectionPageState extends ConsumerState<TopicSelectionPage> {
     final fallbackCurrentConversations =
         convs.where((conversation) => conversation.id != topic.id).toList();
     final activeConversationId = ref.read(activeConversationIdProvider);
-    final deleted = await notifier.deleteConversation(topic.id);
+    final persistedPaths =
+        await notifier.retainedAttachmentPaths(fallbackCurrentConversations);
+    if (persistedPaths == null) {
+      if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(
+                  l10n.fileManagerDeleteFailed(l10n.textStorageReadFailed))),
+        );
+      }
+      return;
+    }
+    final deleted =
+        await notifier.deleteConversation(topic.id, cleanupFiles: false);
     if (deleted) {
       final currentConversations = notifier.mounted
           ? notifier.currentConversations
           : fallbackCurrentConversations;
-      final retainedPaths = currentConversations
-          .expand(_conversationAttachmentPaths)
-          .expand(AttachmentStorage.deletionIdentities)
-          .toSet();
+      final retainedPaths = {
+        ...persistedPaths,
+        ...currentConversations.expand(_conversationAttachmentPaths),
+      }.expand(AttachmentStorage.deletionIdentities).toSet();
       final failedPaths = await _cleanupConversationFiles(
         [conv],
         notifier: notifier,

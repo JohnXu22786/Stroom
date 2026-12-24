@@ -14,8 +14,6 @@
 //  2. Tapping a non-editing top-bar control (outside the group) blurs the
 //     composer — the app-wide blur still applies outside the chat message area.
 //  3. Tapping the conversation title opens the rename dialog and saves edits.
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride, TargetPlatform;
 import 'package:flutter/material.dart';
@@ -33,6 +31,9 @@ import 'package:stroom/pages/chat/composer/chat_composer_widget.dart';
 import 'package:stroom/pages/chat_page.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
+import 'package:stroom/services/conversation_record_adapter.dart';
+import 'package:stroom/services/conversation_repository.dart';
+import 'package:stroom/services/conversation_repository_memory.dart';
 import 'package:stroom/widgets/tap_outside_unfocus.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
@@ -73,31 +74,40 @@ Future<void> pumpChat(
   double textScale = 1,
   Key? captureKey,
 }) async {
-  final messages = _testMessages(6);
   SharedPreferences.setMockInitialValues({
-    'conversations': jsonEncode([
-      {
-        'id': 'test-conv-id',
-        'title': 'Test Conversation',
-        'createdAt': DateTime(2025, 1, 1).toIso8601String(),
-        'updatedAt': DateTime(2025, 1, 1).toIso8601String(),
-        'messages': messages.map((m) => m.toMap()).toList(),
-        'isPinned': false,
-        'sortOrder': 0,
-      }
-    ]),
+    'active_conversation_id': 'test-conv-id',
   });
-
+  final messages = _testMessages(6);
+  final repository = MemoryConversationRepository();
+  await repository.initialize();
+  await repository.importConversation(
+    ConversationRecordAdapter.fromLegacyMap({
+      'id': 'test-conv-id',
+      'title': 'Test Conversation',
+      'createdAt': DateTime(2025, 1, 1).toIso8601String(),
+      'updatedAt': DateTime(2025, 1, 1).toIso8601String(),
+      'messages': messages.map((m) => m.toMap()).toList(),
+      'isPinned': false,
+      'sortOrder': 0,
+    }),
+  );
+  addTearDown(repository.close);
+  final container = ProviderContainer(
+    overrides: [
+      conversationRepositoryProvider.overrideWithValue(repository),
+      activeConversationIdProvider.overrideWith((ref) => 'test-conv-id'),
+      providerEntriesProvider.overrideWith((ref) {
+        return ProviderEntriesNotifier();
+      }),
+    ],
+  );
+  addTearDown(container.dispose);
+  await container.read(conversationsProvider.notifier).ready;
   await tester.pumpWidget(
     RepaintBoundary(
       key: captureKey,
-      child: ProviderScope(
-        overrides: [
-          activeConversationIdProvider.overrideWith((ref) => 'test-conv-id'),
-          providerEntriesProvider.overrideWith((ref) {
-            return ProviderEntriesNotifier();
-          }),
-        ],
+      child: UncontrolledProviderScope(
+        container: container,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           locale: locale,
@@ -150,6 +160,15 @@ bool composerFocused(WidgetTester tester) {
 void main() {
   setUpAll(loadRound14QaFonts);
   group('ChatPage tap-outside blur', () {
+    var previousDeterministicCursor = false;
+    setUp(() {
+      previousDeterministicCursor = EditableText.debugDeterministicCursor;
+      EditableText.debugDeterministicCursor = true;
+    });
+    tearDown(() {
+      EditableText.debugDeterministicCursor = previousDeterministicCursor;
+    });
+
     testWidgets('rename hint remains native with large localized text', (
       tester,
     ) async {
@@ -231,11 +250,20 @@ void main() {
 
         // Tap a top-bar control that does not open another text field. It is
         // outside the composer's tap-region group, so the app-wide blur fires.
-        await tester.tap(find.byTooltip('临时对话'));
+        await tester.tap(find.byIcon(Icons.timer_outlined));
         await tester.pump();
-        expect(composerFocused(tester), isFalse,
-            reason: 'tapping the top bar must blur the composer like any '
-                'other outside-tap in the app');
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(
+          composerFocused(tester),
+          isFalse,
+          reason: 'tapping the top bar must blur the composer like any '
+              'other outside-tap in the app',
+        );
+        // The temporary toggle owns a periodic countdown timer. Return the
+        // seeded conversation to its normal state so the test leaves no timer.
+        await tester.tap(find.byIcon(Icons.timer));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
       });
     });
 
@@ -260,6 +288,7 @@ void main() {
         await tester.enterText(renameField, 'Renamed Conversation');
         await tester.tap(find.widgetWithText(TextButton, '确定'));
         await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
 
         expect(find.text('Renamed Conversation'), findsOneWidget);
       });

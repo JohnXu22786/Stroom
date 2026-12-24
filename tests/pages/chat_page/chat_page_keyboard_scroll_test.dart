@@ -21,7 +21,6 @@
 //  6. Desktop platforms (no soft keyboard) never scroll on focus.
 //  7. Tapping while already at the bottom has no side effects.
 //  8. An empty conversation survives input tap + keyboard open/close.
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,6 +34,7 @@ import 'package:stroom/pages/chat_page.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/conversation_repository_memory.dart';
+import 'package:stroom/services/conversation_record_adapter.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 
 /// Test messages alternating user/assistant roles.
@@ -80,23 +80,25 @@ Future<ProviderContainer> pumpChat(
 }) async {
   final messages = _testMessages(messageCount);
   SharedPreferences.setMockInitialValues({
-    'conversations': jsonEncode([
-      {
-        'id': 'test-conv-id',
-        'title': 'Test Conversation',
-        'createdAt': DateTime(2025, 1, 1).toIso8601String(),
-        'updatedAt': DateTime(2025, 1, 1).toIso8601String(),
-        'messages': messages.map((m) => m.toMap()).toList(),
-        'isPinned': false,
-        'sortOrder': 0,
-      }
-    ]),
+    'active_conversation_id': 'test-conv-id',
   });
+  final repository = MemoryConversationRepository();
+  await repository.initialize();
+  await repository.importConversation(
+    ConversationRecordAdapter.fromLegacyMap({
+      'id': 'test-conv-id',
+      'title': 'Test Conversation',
+      'createdAt': DateTime(2025, 1, 1).toIso8601String(),
+      'updatedAt': DateTime(2025, 1, 1).toIso8601String(),
+      'messages': messages.map((message) => message.toMap()).toList(),
+      'isPinned': false,
+      'sortOrder': 0,
+    }),
+  );
+  addTearDown(repository.close);
   final container = ProviderContainer(
     overrides: [
-      conversationRepositoryProvider.overrideWithValue(
-        MemoryConversationRepository(),
-      ),
+      conversationRepositoryProvider.overrideWithValue(repository),
       activeConversationIdProvider.overrideWith((ref) => 'test-conv-id'),
       providerEntriesProvider.overrideWith((ref) => ProviderEntriesNotifier()),
     ],

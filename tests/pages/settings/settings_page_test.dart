@@ -23,6 +23,7 @@ import 'package:stroom/providers/context_management_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/theme_provider.dart';
 import 'package:stroom/providers/update_provider.dart';
+import 'package:stroom/services/llm_credential_store.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
 /// Builds the SettingsPage test app without notification override.
@@ -30,12 +31,20 @@ import 'package:stroom/widgets/constrained_text.dart';
 Widget _buildSettingsTestApp({
   Locale locale = const Locale('zh', 'CN'),
   UpdateNotifier? updateNotifier,
+  bool useDeterministicProviderLoader = false,
 }) {
   return ProviderScope(
     overrides: [
       themeProvider.overrideWith((ref) => ThemeNotifier()),
       providerEntriesProvider.overrideWith((ref) {
-        final notifier = ProviderEntriesNotifier();
+        final notifier = ProviderEntriesNotifier(
+          credentialStore: useDeterministicProviderLoader
+              ? _SettingsMemoryCredentialStore()
+              : null,
+          gatewayFactory: useDeterministicProviderLoader
+              ? () async => throw StateError('No model-group overlay in test')
+              : null,
+        );
         // load() is normally called in the provider factory, so we call it here too.
         notifier.load();
         return notifier;
@@ -54,6 +63,21 @@ Widget _buildSettingsTestApp({
       home: const SettingsPage(),
     ),
   );
+}
+
+class _SettingsMemoryCredentialStore implements LlmCredentialStore {
+  final Map<String, String> _values = {};
+
+  @override
+  Future<void> delete(String reference) async => _values.remove(reference);
+
+  @override
+  Future<String?> read(String reference) async => _values[reference];
+
+  @override
+  Future<void> write(String reference, String secret) async {
+    _values[reference] = secret;
+  }
 }
 
 Future<void> _scrollSettingsToEnd(WidgetTester tester) async {
@@ -517,6 +541,11 @@ void main() {
 
   group('SettingsPage - 压缩触发设置面板', () {
     Future<void> openCompactionPanel(WidgetTester tester) async {
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(SettingsPage)),
+      );
+      await container.read(providerEntriesProvider.notifier).ready;
+      await tester.pumpAndSettle();
       final title = AppLocalizations.of(
         tester.element(find.byType(SettingsPage)),
       )!
@@ -540,7 +569,8 @@ void main() {
         'provider_entries': _llmEntryWithModels(),
       });
 
-      await tester.pumpWidget(_buildSettingsTestApp());
+      await tester.pumpWidget(
+          _buildSettingsTestApp(useDeterministicProviderLoader: true));
       await tester.pumpAndSettle();
 
       await openCompactionPanel(tester);
@@ -578,7 +608,10 @@ void main() {
       });
 
       await tester.pumpWidget(
-        _buildSettingsTestApp(locale: const Locale('de', 'DE')),
+        _buildSettingsTestApp(
+          locale: const Locale('de', 'DE'),
+          useDeterministicProviderLoader: true,
+        ),
       );
       await tester.pumpAndSettle();
       await openCompactionPanel(tester);
@@ -660,7 +693,8 @@ void main() {
         'provider_entries': _llmEntryWithModels(),
       });
 
-      await tester.pumpWidget(_buildSettingsTestApp());
+      await tester.pumpWidget(
+          _buildSettingsTestApp(useDeterministicProviderLoader: true));
       await tester.pumpAndSettle();
       await openCompactionPanel(tester);
 
@@ -740,7 +774,8 @@ void main() {
         'provider_entries': _llmEntryWithModels(),
       });
 
-      await tester.pumpWidget(_buildSettingsTestApp());
+      await tester.pumpWidget(
+          _buildSettingsTestApp(useDeterministicProviderLoader: true));
       await tester.pumpAndSettle();
       await openCompactionPanel(tester);
 
@@ -771,7 +806,8 @@ void main() {
 
       SharedPreferences.setMockInitialValues({});
 
-      await tester.pumpWidget(_buildSettingsTestApp());
+      await tester.pumpWidget(
+          _buildSettingsTestApp(useDeterministicProviderLoader: true));
       await tester.pumpAndSettle();
       await openCompactionPanel(tester);
 
@@ -806,7 +842,8 @@ void main() {
         'provider_entries': _llmEntryWithModels(),
       });
 
-      await tester.pumpWidget(_buildSettingsTestApp());
+      await tester.pumpWidget(
+          _buildSettingsTestApp(useDeterministicProviderLoader: true));
       await tester.pumpAndSettle();
       await openCompactionPanel(tester);
 

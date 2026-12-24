@@ -311,7 +311,7 @@ Set<String> disabledMcpToolNames(ProviderEntriesState state) {
 final providerEntriesProvider =
     StateNotifierProvider<ProviderEntriesNotifier, ProviderEntriesState>((ref) {
   final notifier = ProviderEntriesNotifier();
-  notifier._loading = notifier.load();
+  notifier.load();
   return notifier;
 });
 
@@ -346,7 +346,13 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     return run;
   }
 
-  Future<void> load() async {
+  Future<void> load() {
+    final loading = _load();
+    _loading = loading;
+    return loading;
+  }
+
+  Future<void> _load() async {
     _lastLoadSucceeded = false;
     _providerEntriesSourceUnreadable = false;
     _loadedProviderEntriesSourceJson = null;

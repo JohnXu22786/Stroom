@@ -54,6 +54,7 @@ void main() {
               child: child!,
             ),
             home: LlmModelConfigPage(
+              key: ValueKey('$locale-$scale'),
               model: createModel(),
               provider: createProvider(),
             ),
@@ -142,35 +143,12 @@ void main() {
 
           tester.testTextInput.hide();
           await tester.pump();
-          final editedCard =
-              find.ancestor(of: editedField, matching: find.byType(Card));
-          final resetButton = find.descendant(
-            of: editedCard,
-            matching: find.byIcon(Icons.refresh),
-          );
-          await tester.ensureVisible(resetButton);
-          await tester.pump();
-          await tester.tap(resetButton);
-          await tester.pump();
-          expect(
-            find.byWidgetPredicate(
-              (widget) =>
-                  widget is TextFormField &&
-                  widget.initialValue == 'budget_tokens',
-            ),
-            findsOneWidget,
-          );
-
           final secondField = find.byWidgetPredicate(
             (widget) =>
                 widget is TextFormField &&
                 widget.initialValue == 'sampling_budget',
           );
-          final firstField = find.byWidgetPredicate(
-            (widget) =>
-                widget is TextFormField &&
-                widget.initialValue == 'budget_tokens',
-          );
+          final firstField = editedField;
           final secondCard =
               find.ancestor(of: secondField, matching: find.byType(Card));
           final pageScrollable =

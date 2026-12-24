@@ -1564,6 +1564,7 @@ void main() {
         expect(notifier.tasksForTest, isEmpty);
         expect(find.text('查看详细错误'), findsOneWidget);
 
+        expect(find.text('查看详细错误').hitTestable(), findsOneWidget);
         await tester.tap(find.text('查看详细错误'));
         await tester.pumpAndSettle();
         expect(find.text('错误详情'), findsOneWidget);
@@ -1573,6 +1574,9 @@ void main() {
         expect(find.textContaining('imageData'), findsNothing);
 
         await tester.tap(find.byIcon(Icons.close).last);
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.byType(DropdownButton<int>).first);
         await tester.pumpAndSettle();
 
         await tester.tap(find.byType(DropdownButton<int>).first);
@@ -1645,10 +1649,14 @@ void main() {
 
       await tester.tap(find.text('开始识别'));
       await tester.pumpAndSettle();
+      expect(find.text('查看详细错误').hitTestable(), findsOneWidget);
       await tester.tap(find.text('查看详细错误'));
       await tester.pumpAndSettle();
       expect(find.textContaining('StateError'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.close).last);
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.byType(DropdownButton<int>).first);
       await tester.pumpAndSettle();
 
       await tester.tap(find.byType(DropdownButton<int>).first);
@@ -1660,6 +1668,7 @@ void main() {
       await tester.tap(find.text('开始识别'));
       await tester.pumpAndSettle();
       expect(find.text('second preparation failure'), findsOneWidget);
+      expect(find.text('查看详细错误').hitTestable(), findsOneWidget);
       await tester.tap(find.text('查看详细错误'));
       await tester.pumpAndSettle();
       expect(find.textContaining('FormatException'), findsOneWidget);
@@ -3519,12 +3528,17 @@ void main() {
           );
           expect(notifier.tasksForTest, isEmpty);
 
+          await tester
+              .ensureVisible(find.byKey(const ValueKey('ocr_grid_item_0')));
+          await tester.pumpAndSettle();
           final corruptImageRect = tester.getRect(
             find.byKey(const ValueKey('ocr_grid_item_0')),
           );
           await tester.tapAt(
             Offset(corruptImageRect.right - 12, corruptImageRect.top + 12),
           );
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(find.text('相册选择'));
           await tester.pumpAndSettle();
           await tester.tap(find.text('相册选择'));
           await tester.pumpAndSettle();
@@ -3888,6 +3902,8 @@ void main() {
         expect(concurrency, findsOneWidget);
         expect(tester.getRect(concurrency).right, lessThanOrEqualTo(584));
 
+        await tester.ensureVisible(find.text('Ergebnisse zusammenführen'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Ergebnisse zusammenführen'));
         await tester.pump(const Duration(milliseconds: 300));
         tester.view.physicalSize = const Size(600, 1000);
@@ -3899,6 +3915,10 @@ void main() {
             ],
             locale: const Locale('de', 'DE'),
           ),
+        );
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.text('Jedes Bild einzeln erkennen'),
         );
         await tester.pumpAndSettle();
         await tester.tap(find.text('Jedes Bild einzeln erkennen'));
@@ -4042,7 +4062,7 @@ void main() {
         await tester.pumpAndSettle();
         final englishSelector = find.byKey(const Key('ocr_batch_mode'));
         expect(
-          tester.widget<RadioGroup<OcrBatchMode>>(englishSelector),
+          tester.widget<SegmentedButton<OcrBatchMode>>(englishSelector),
           isNotNull,
         );
         expect(tester.takeException(), isNull);
@@ -5960,7 +5980,9 @@ void main() {
         await tester.tap(find.text('开始识别'));
         await tester.pumpAndSettle();
         const unrelatedError = '请先在设置中配置 OCR 供应商和模型';
-        expect(find.text(unrelatedError), findsOneWidget);
+        expect(find.text(unrelatedError).hitTestable(), findsOneWidget);
+        await tester.ensureVisible(find.text('相册选择'));
+        await tester.pumpAndSettle();
 
         if (laterImport == 'camera') {
           await tester.tap(find.text('拍照识别'));

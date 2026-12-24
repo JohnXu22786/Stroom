@@ -344,9 +344,8 @@ void main() {
     final renderEditable = _findRenderEditable(
       tester.renderObject(find.byType(EditableText)),
     );
-    final firstLineTop = renderEditable
-        .getLocalRectForCaret(const TextPosition(offset: 0))
-        .top;
+    final firstLineTop =
+        renderEditable.getLocalRectForCaret(const TextPosition(offset: 0)).top;
     final nextLineTop = renderEditable
         .getLocalRectForCaret(TextPosition(offset: longLine.length + 1))
         .top;
@@ -504,8 +503,9 @@ void main() {
 
       final number = find.text('1234');
       expect(number, findsOneWidget);
-      final gutter =
-          find.ancestor(of: number, matching: find.byType(OverflowBox)).first;
+      final gutter = find.byKey(
+        const ValueKey('code-editor-line-number-gutter'),
+      );
       final gutterWidth = tester.getSize(gutter).width;
       final actualNumber = TextPainter(
         text: const TextSpan(

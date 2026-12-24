@@ -92,6 +92,8 @@ class _LlmModelConfigPageState extends State<LlmModelConfigPage> {
   /// The selected option when an additional parameter entered JSON editing.
   /// Used to reconcile a JSON edit back into its option block on type change.
   final Map<ReasoningParam, String?> _additionalJsonInitialValues = {};
+  final Map<(ReasoningParam, String), WidgetStatesController>
+      _reasoningHintStates = {};
 
   /// 自定义参数（CustomParam）选项的勾选集合（照搬推理力度块交互，
   /// 默认全选；保存时 options = 勾选的选项）。
@@ -739,8 +741,16 @@ class _LlmModelConfigPageState extends State<LlmModelConfigPage> {
     _contextController.dispose();
     _maxTokensController.dispose();
     _seedController.dispose();
+    for (final states in _reasoningHintStates.values) {
+      states.dispose();
+    }
     super.dispose();
   }
+
+  WidgetStatesController _hintStatesForReasoning(
+          ReasoningParam param, String field) =>
+      _reasoningHintStates
+          .putIfAbsent((param, field), WidgetStatesController.new);
 
   // ===================================================================
   // Build

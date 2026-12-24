@@ -263,6 +263,27 @@ void main() {
       );
     }
 
+    Future<void> checkSemanticHint(String hint) async {
+      final field = find
+          .ancestor(
+            of: find
+                .byWidgetPredicate(
+                  (widget) =>
+                      widget is ConstrainedInputHint && widget.data == hint,
+                )
+                .first,
+            matching: find.byType(TextFormField),
+          )
+          .first;
+      await tester.ensureVisible(field);
+      await tester.pumpAndSettle();
+      final editable =
+          find.descendant(of: field, matching: find.byType(EditableText));
+      expect(tester.getSemantics(editable).hint, hint);
+    }
+
+    await checkSemanticHint(l10n.reasoningNameExample);
+    await tester.ensureVisible(onValueTextField);
     await tester.tap(onValueTextField);
     await tester.enterText(onValueTextField, 'active');
     await tester.pump();
@@ -285,6 +306,7 @@ void main() {
     final jsonField = find.byWidgetPredicate(
       (widget) => widget is ConstrainedInputHint && widget.data == jsonHint,
     );
+    await checkSemanticHint(jsonHint);
     await tester.ensureVisible(jsonField.first);
     await tester.pumpAndSettle();
     expect(
@@ -1338,7 +1360,7 @@ void main() {
       );
     });
 
-    testWidgets('resetting to JSON discards converted option block state', (
+    testWidgets('switching through JSON preserves string option blocks', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(320, 640);
@@ -1367,23 +1389,16 @@ void main() {
 
       final saved = await _pumpAndSave(
         tester,
+        disableAnimations: true,
         model: model,
         beforeSave: (tester) async {
           await _selectAdditionalParamType(tester, 'mode', '字符串');
           await _addAdditionalParamOption(tester, 'mode', 'pending');
-          final card = find
-              .ancestor(of: find.text('mode'), matching: find.byType(Card))
-              .first;
-          final resetButton = find.descendant(
-            of: card,
-            matching: find.byIcon(Icons.refresh),
-          );
-          await _scrollToReasoning(tester, resetButton);
-          await tester.tap(resetButton);
-          await tester.pumpAndSettle();
+          await _selectAdditionalParamType(tester, 'mode', 'JSON');
+          expect(find.text('pending'), findsNothing);
           await _selectAdditionalParamType(tester, 'mode', '字符串');
           expect(find.text('{"mode":"original"}'), findsOneWidget);
-          expect(find.text('pending'), findsNothing);
+          expect(find.text('pending'), findsOneWidget);
           expect(tester.takeException(), isNull);
         },
       );
@@ -1391,11 +1406,11 @@ void main() {
       expect(saved, isNotNull);
       expect(
         saved!.reasoningParams.firstWhere((p) => p.paramName == 'mode').options,
-        ['{"mode":"original"}'],
+        ['{"mode":"original"}', 'pending'],
       );
     });
 
-    testWidgets('resetting a newly added reasoning param clears its values', (
+    testWidgets('deleting a newly added reasoning param clears its values', (
       tester,
     ) async {
       final model = ModelConfig(
@@ -1431,11 +1446,12 @@ void main() {
           .ancestor(of: find.text('new_mode'), matching: find.byType(Card))
           .first;
       await tester.tap(
-        find.descendant(of: card, matching: find.byIcon(Icons.refresh)),
+        find.descendant(of: card, matching: find.byIcon(Icons.delete)),
       );
       await tester.pumpAndSettle();
 
       expect(find.text('pending'), findsNothing);
+      expect(find.text('new_mode'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

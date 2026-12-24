@@ -865,24 +865,29 @@ extension _ChatPageUiExt on _ChatPageState {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       color:
           Theme.of(context).colorScheme.errorContainer.withValues(alpha: 0.3),
-      child: Row(
-        children: [
-          Icon(
-            Icons.warning_amber_rounded,
-            size: 16,
-            color: Theme.of(context).colorScheme.error,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              AppLocalizations.of(context)!.chatApiMissingSettings,
-              style: TextStyle(
-                fontSize: 12,
-                color: Theme.of(context).colorScheme.onErrorContainer,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final colors = Theme.of(context).colorScheme;
+          final message = Row(
+            children: [
+              Icon(
+                Icons.warning_amber_rounded,
+                size: 16,
+                color: colors.error,
               ),
-            ),
-          ),
-          TextButton(
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  AppLocalizations.of(context)!.chatApiMissingSettings,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: colors.onErrorContainer,
+                  ),
+                ),
+              ),
+            ],
+          );
+          final settingsButton = TextButton(
             onPressed: _navigateToProviderConfig,
             style: TextButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -893,13 +898,31 @@ extension _ChatPageUiExt on _ChatPageState {
               AppLocalizations.of(context)!.appSettings,
               style: TextStyle(
                 fontSize: 12,
-                color: Theme.of(context).colorScheme.error,
+                color: colors.error,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-          ),
-        ],
+          );
+          if (constraints.maxWidth < 420) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                message,
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: settingsButton,
+                ),
+              ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: message),
+              settingsButton,
+            ],
+          );
+        },
       ),
     );
   }

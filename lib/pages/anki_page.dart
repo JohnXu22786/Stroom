@@ -175,9 +175,13 @@ class AnkiDroidPage extends ConsumerWidget {
         ),
         content: TextField(
           controller: c,
+          statesController: hintStates,
           autofocus: true,
           decoration: InputDecoration(
-            hintText: l10n.ankiDeckNameHint,
+            hint: ConstrainedInputHint(
+              l10n.ankiDeckNameHint,
+              statesController: hintStates,
+            ),
             border: OutlineInputBorder(),
           ),
         ),
@@ -416,6 +420,7 @@ class AnkiDroidPage extends ConsumerWidget {
                 const SizedBox(height: 12),
                 TextField(
                   controller: tc,
+                  statesController: tagsHintStates,
                   decoration: InputDecoration(
                     label: ConstrainedText(
                       AppLocalizations.of(ctx)!.ankiTagsLabel,
@@ -423,7 +428,10 @@ class AnkiDroidPage extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     border: OutlineInputBorder(),
-                    hintText: AppLocalizations.of(ctx)!.ankiTagsHint,
+                    hint: ConstrainedInputHint(
+                      AppLocalizations.of(ctx)!.ankiTagsHint,
+                      statesController: tagsHintStates,
+                    ),
                   ),
                 ),
               ],
