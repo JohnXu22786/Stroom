@@ -377,9 +377,12 @@ class _SimpleModelConfigPageState extends State<SimpleModelConfigPage> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          hintText: localizedParamTypeDefaultValueHint(
-                            AppLocalizations.of(context)!,
-                            param.paramType,
+                          hint: ConstrainedInputHint(
+                            localizedParamTypeDefaultValueHint(
+                              AppLocalizations.of(context)!,
+                              param.paramType,
+                            ),
+                            statesController: hintStates,
                           ),
                           border: const OutlineInputBorder(),
                           isDense: true,

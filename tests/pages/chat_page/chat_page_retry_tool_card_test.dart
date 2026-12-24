@@ -34,8 +34,12 @@ import 'package:stroom/providers/chat_manager_provider.dart';
 import 'package:stroom/providers/chat_stream_provider.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
+import 'package:stroom/providers/assistant_provider.dart';
+import 'chat_test_provider_entries.dart';
 import 'package:stroom/services/chat_stream_manager.dart'
     show ChatStreamManager, StreamResult;
+import 'package:stroom/services/conversation_record_adapter.dart';
+import 'package:stroom/services/conversation_repository_memory.dart';
 import 'package:stroom/widgets/llm/tool_call_card.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
@@ -210,8 +214,7 @@ ChatMessage _assistantWithToolCard() {
   );
 }
 
-Widget _buildTestApp(_ImmediateStreamManager manager) {
-  SharedPreferences.setMockInitialValues({});
+Future<Widget> _buildTestApp(_ImmediateStreamManager manager) async {
   final conversation = Conversation(
     id: 'test-conv',
     title: 'Test',
@@ -227,19 +230,28 @@ Widget _buildTestApp(_ImmediateStreamManager manager) {
       _assistantWithToolCard(),
     ],
   );
+  return _buildChatApp(conversation, (ref) => manager..attachRef(ref));
+}
+
+Future<Widget> _buildChatApp(
+  Conversation conversation,
+  ChatStreamManager Function(Ref) createManager,
+) async {
+  SharedPreferences.setMockInitialValues(
+      {'active_conversation_id': conversation.id});
+  final repository = MemoryConversationRepository();
+  await repository.initialize();
+  await repository.importConversation(
+    ConversationRecordAdapter.fromLegacyMap(conversation.toMap()),
+  );
+  addTearDown(repository.close);
   return ProviderScope(
     overrides: [
-      chatStreamManagerProvider.overrideWith((ref) {
-        manager.attachRef(ref);
-        return manager;
-      }),
-      conversationsProvider.overrideWith((ref) {
-        final notifier = ConversationsNotifier(ref);
-        notifier.state = [conversation];
-        return notifier;
-      }),
+      conversationRepositoryProvider.overrideWithValue(repository),
+      chatStreamManagerProvider.overrideWith(createManager),
       activeConversationIdProvider.overrideWith((ref) => 'test-conv'),
-      providerEntriesProvider.overrideWith((ref) => ProviderEntriesNotifier()),
+      assistantProvider.overrideWith((ref) => AssistantsNotifier()),
+      providerEntriesProvider.overrideWith((ref) => ChatTestProviderEntries()),
     ],
     child: const MaterialApp(
         locale: const Locale('zh', 'CN'),
@@ -277,15 +289,16 @@ void main() {
   });
 
   tearDown(() {
-    VisibilityDetectorController.instance.updateInterval =
-        const Duration(milliseconds: 500);
+    VisibilityDetectorController.instance.updateInterval = const Duration(
+      milliseconds: 500,
+    );
   });
 
   testWidgets(
       'regenerating an assistant reply removes its collapsed tool call card',
       (tester) async {
     final manager = _ImmediateStreamManager();
-    await tester.pumpWidget(_buildTestApp(manager));
+    await tester.pumpWidget(await _buildTestApp(manager));
     await _pumpLoaded(tester);
 
     // Precondition: the old reply's collapsed card is visible.
@@ -325,7 +338,7 @@ void main() {
       'editing a user message and resending removes the collapsed tool '
       'call card of the reply below it', (tester) async {
     final manager = _ImmediateStreamManager();
-    await tester.pumpWidget(_buildTestApp(manager));
+    await tester.pumpWidget(await _buildTestApp(manager));
     await _pumpLoaded(tester);
 
     expect(find.byType(ToolCallCard), findsOneWidget);
@@ -366,7 +379,6 @@ void main() {
     // running → completed → collapse → finalize) instead of being loaded
     // from persistence.
     final manager = _LiveStreamManager();
-    SharedPreferences.setMockInitialValues({});
     final conversation = Conversation(
       id: 'test-conv',
       title: 'Test',
@@ -381,32 +393,9 @@ void main() {
         ),
       ],
     );
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        chatStreamManagerProvider.overrideWith((ref) {
-          manager.attachRef(ref);
-          return manager;
-        }),
-        conversationsProvider.overrideWith((ref) {
-          final notifier = ConversationsNotifier(ref);
-          notifier.state = [conversation];
-          return notifier;
-        }),
-        activeConversationIdProvider.overrideWith((ref) => 'test-conv'),
-        providerEntriesProvider
-            .overrideWith((ref) => ProviderEntriesNotifier()),
-      ],
-      child: const MaterialApp(
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          home: ChatPage()),
-    ));
+    await tester.pumpWidget(
+      await _buildChatApp(conversation, (ref) => manager..attachRef(ref)),
+    );
     await _pumpLoaded(tester);
 
     // Send a message → the live stream starts (blocks on the manager).
@@ -588,7 +577,6 @@ void main() {
     // History: u1, a1 (with collapsed tool card), u2, a2. Retrying a1 must
     // delete a1 AND everything below it — no stale card may survive.
     final manager = _ImmediateStreamManager();
-    SharedPreferences.setMockInitialValues({});
     final conversation = Conversation(
       id: 'test-conv',
       title: 'Test',
@@ -616,32 +604,9 @@ void main() {
         ),
       ],
     );
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        chatStreamManagerProvider.overrideWith((ref) {
-          manager.attachRef(ref);
-          return manager;
-        }),
-        conversationsProvider.overrideWith((ref) {
-          final notifier = ConversationsNotifier(ref);
-          notifier.state = [conversation];
-          return notifier;
-        }),
-        activeConversationIdProvider.overrideWith((ref) => 'test-conv'),
-        providerEntriesProvider
-            .overrideWith((ref) => ProviderEntriesNotifier()),
-      ],
-      child: const MaterialApp(
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          home: ChatPage()),
-    ));
+    await tester.pumpWidget(
+      await _buildChatApp(conversation, (ref) => manager..attachRef(ref)),
+    );
     await _pumpLoaded(tester);
 
     expect(find.text('web_search'), findsOneWidget, reason: '重试前应显示旧回复的折叠工具卡片');
@@ -678,7 +643,6 @@ void main() {
     // only removes messages found in _history — the stopped reply's message
     // (and its collapsed tool card) survives as a ghost.
     final manager = _LiveStreamManager();
-    SharedPreferences.setMockInitialValues({});
     final conversation = Conversation(
       id: 'test-conv',
       title: 'Test',
@@ -693,32 +657,9 @@ void main() {
         ),
       ],
     );
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        chatStreamManagerProvider.overrideWith((ref) {
-          manager.attachRef(ref);
-          return manager;
-        }),
-        conversationsProvider.overrideWith((ref) {
-          final notifier = ConversationsNotifier(ref);
-          notifier.state = [conversation];
-          return notifier;
-        }),
-        activeConversationIdProvider.overrideWith((ref) => 'test-conv'),
-        providerEntriesProvider
-            .overrideWith((ref) => ProviderEntriesNotifier()),
-      ],
-      child: const MaterialApp(
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          home: ChatPage()),
-    ));
+    await tester.pumpWidget(
+      await _buildChatApp(conversation, (ref) => manager..attachRef(ref)),
+    );
     await _pumpLoaded(tester);
 
     // Send a message → live stream starts.
@@ -870,7 +811,6 @@ void main() {
     // controller). Then retry a1: the truncation must remove BOTH a1 and the
     // stopped orphan message — no ghost card may survive.
     final manager = _LiveStreamManager();
-    SharedPreferences.setMockInitialValues({});
     final conversation = Conversation(
       id: 'test-conv',
       title: 'Test',
@@ -886,32 +826,9 @@ void main() {
         _assistantWithToolCard(),
       ],
     );
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        chatStreamManagerProvider.overrideWith((ref) {
-          manager.attachRef(ref);
-          return manager;
-        }),
-        conversationsProvider.overrideWith((ref) {
-          final notifier = ConversationsNotifier(ref);
-          notifier.state = [conversation];
-          return notifier;
-        }),
-        activeConversationIdProvider.overrideWith((ref) => 'test-conv'),
-        providerEntriesProvider
-            .overrideWith((ref) => ProviderEntriesNotifier()),
-      ],
-      child: const MaterialApp(
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          home: ChatPage()),
-    ));
+    await tester.pumpWidget(
+      await _buildChatApp(conversation, (ref) => manager..attachRef(ref)),
+    );
     await _pumpLoaded(tester);
     expect(find.text('web_search'), findsOneWidget, reason: '前置：a1 的折叠工具卡片应可见');
 
@@ -1040,7 +957,6 @@ void main() {
     // The delete button on a stopped partial reply used to be a no-op (the
     // message is not in _history) — its tool card lingered forever.
     final manager = _LiveStreamManager();
-    SharedPreferences.setMockInitialValues({});
     final conversation = Conversation(
       id: 'test-conv',
       title: 'Test',
@@ -1055,32 +971,9 @@ void main() {
         ),
       ],
     );
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        chatStreamManagerProvider.overrideWith((ref) {
-          manager.attachRef(ref);
-          return manager;
-        }),
-        conversationsProvider.overrideWith((ref) {
-          final notifier = ConversationsNotifier(ref);
-          notifier.state = [conversation];
-          return notifier;
-        }),
-        activeConversationIdProvider.overrideWith((ref) => 'test-conv'),
-        providerEntriesProvider
-            .overrideWith((ref) => ProviderEntriesNotifier()),
-      ],
-      child: const MaterialApp(
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          home: ChatPage()),
-    ));
+    await tester.pumpWidget(
+      await _buildChatApp(conversation, (ref) => manager..attachRef(ref)),
+    );
     await _pumpLoaded(tester);
 
     // Send → stream → tool card + partial text → STOP.

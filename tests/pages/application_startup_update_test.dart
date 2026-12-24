@@ -9,12 +9,15 @@ import 'package:stroom/providers/locale_provider.dart';
 import 'package:stroom/providers/update_provider.dart';
 import 'package:stroom/providers/theme_provider.dart';
 
+var _updateApiRequestCount = 0;
+
 /// Creates a mock [Dio] that returns the given [jsonResponse] wrapped in
 /// a list (matching the [/releases] array response from the unified endpoint).
 Dio _createMockDio(String jsonResponse, {int statusCode = 200}) {
   final dio = Dio(BaseOptions());
   dio.interceptors.add(InterceptorsWrapper(
     onRequest: (options, handler) {
+      _updateApiRequestCount++;
       handler.resolve(
         Response(
           requestOptions: options,
@@ -135,10 +138,26 @@ Future<void> _pumpThroughStartup(WidgetTester tester,
   }
   expect(localeLoaded, isTrue, reason: 'saved app locale should load');
 
+  final requestCountBeforeStartup = _updateApiRequestCount;
   startupReadyNotifier.value = true;
   await tester.pump();
-  // Process post-frame callback → _performStartupChecks starts
-  await tester.pump(const Duration(milliseconds: 100));
+  // Wait for the startup update request to complete instead of assuming a
+  // fixed delay is enough. The test Dio runs through the same async startup
+  // path as the app, and disposing the provider while it is still loading
+  // can otherwise make later tests fail nondeterministically.
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(Application)),
+  );
+  var checkFinished = false;
+  for (var i = 0; i < 100 && !checkFinished; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 25)),
+    );
+    await tester.pump(const Duration(milliseconds: 25));
+    checkFinished = _updateApiRequestCount > requestCountBeforeStartup &&
+        !container.read(updateProvider).isChecking;
+  }
+  expect(checkFinished, isTrue, reason: 'startup update check should finish');
   await tester.pump();
 
   // Update dialog should appear if new version available
@@ -210,15 +229,15 @@ void main() {
     testWidgets('shows update dialog on startup when new version available',
         (tester) async {
       final dio = _createMockDio(
-        _githubRelease('v0.2.14',
-            body: 'New features', assets: _allPlatformAssets('v0.2.14')),
+        _githubRelease('v0.5.6',
+            body: 'New features', assets: _allPlatformAssets('v0.5.6')),
       );
 
       await _pumpThroughStartup(tester, dio: dio);
 
       // The update dialog should appear
       expect(find.text('发现新版本'), findsOneWidget);
-      expect(find.text('最新版本: 0.2.14'), findsOneWidget);
+      expect(find.text('最新版本: 0.5.6'), findsOneWidget);
       expect(find.text('立即更新'), findsOneWidget);
       expect(find.text('跳过此版本'), findsOneWidget);
       expect(find.text('稍后提醒'), findsOneWidget);
@@ -228,7 +247,7 @@ void main() {
         'shows no dialog on startup when current version matches latest',
         (tester) async {
       final dio = _createMockDio(
-        _githubRelease('v0.2.13'), // Same as the installed test version.
+        _githubRelease('v0.5.5'), // Same as the installed test version.
       );
 
       await _pumpThroughStartup(tester, dio: dio);
@@ -240,12 +259,11 @@ void main() {
     testWidgets('shows no dialog on startup when version was skipped',
         (tester) async {
       final dio = _createMockDio(
-        _githubRelease('v0.2.14'),
+        _githubRelease('v0.5.6'),
       );
 
-      await _pumpThroughStartup(tester, dio: dio, extraPrefs: {
-        'update_skipped_version': '0.2.14',
-      });
+      await _pumpThroughStartup(tester,
+          dio: dio, extraPrefs: {'update_skipped_version': '0.5.6'});
 
       // No dialog should appear (version was skipped)
       expect(find.text('发现新版本'), findsNothing);
@@ -254,7 +272,7 @@ void main() {
     testWidgets('shows no dialog on startup when API call fails',
         (tester) async {
       final dio = _createMockDio(
-        _githubRelease('v0.2.14'),
+        _githubRelease('v0.5.6'),
         statusCode: 500,
       );
 

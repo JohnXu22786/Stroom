@@ -203,7 +203,7 @@ class _StartupDataSafetyBlockPageState
               ),
             ),
             SizedBox(width: 12),
-            Text(l10n.startupSafetyCheckingUpdates),
+            Expanded(child: Text(l10n.startupSafetyCheckingUpdates)),
           ],
         ),
         duration: Duration(days: 1),

@@ -81,7 +81,9 @@ Widget _buildResponsiveSettingsRow(
         maxLines: 1,
       )..layout();
       const rowGap = 16.0;
-      final fitsSideBySide = constraints.hasBoundedWidth &&
+      final useDesktopRow = MediaQuery.sizeOf(context).width >= 800;
+      final fitsSideBySide = useDesktopRow &&
+          constraints.hasBoundedWidth &&
           constraints.maxWidth >=
               labelPainter.width + rowGap + minimumControlWidth;
       if (!fitsSideBySide) {

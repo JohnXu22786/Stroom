@@ -13,11 +13,53 @@ import 'package:stroom/pages/assistant/assistant_shared.dart'
     as assistant_shared;
 import 'package:stroom/pages/assistant_selection_page.dart';
 import 'package:stroom/providers/assistant_provider.dart';
+import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/utils/emojis.dart'
     show EmojiCategories, EmojiCategoryType;
 import 'package:stroom/widgets/constrained_text.dart';
 import '../qa/round11_hint_measurement.dart';
 import 'package:stroom/widgets/llm/assistant_avatar.dart';
+
+class _SeededProviderEntriesNotifier extends ProviderEntriesNotifier {
+  _SeededProviderEntriesNotifier(List<ProviderEntry> entries) : super() {
+    state = ProviderEntriesState(entries: entries);
+  }
+}
+
+ProviderConfigItem _assistantTestConfig(List<String> modelIds) =>
+    ProviderConfigItem(
+      id: 'openai-test',
+      providerName: 'OpenAI',
+      host: 'https://api.openai.com/v1',
+      key: 'test-key',
+      models: [for (final id in modelIds) ModelConfig(name: id, modelId: id)],
+    );
+
+List<ProviderEntry> _assistantTestEntries(
+  List<String> modelIds, {
+  bool duplicateFirstModel = false,
+}) =>
+    [
+      ProviderEntry(
+        id: 'test_llm',
+        type: 'llm',
+        name: 'LLM供应商',
+        configs: [
+          _assistantTestConfig(modelIds),
+          if (duplicateFirstModel)
+            ProviderConfigItem(
+              id: 'openai-duplicate',
+              providerName: 'OpenAI',
+              host: 'https://api.openai.com/v1',
+              key: 'test-key-2',
+              models: [
+                ModelConfig(name: modelIds.first, modelId: modelIds.first),
+                ModelConfig(name: modelIds.last, modelId: modelIds.last),
+              ],
+            ),
+        ],
+      ),
+    ];
 
 /// Creates a test app wrapped in ProviderScope with optional overrides.
 Widget createTestApp({
@@ -2478,6 +2520,14 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            providerEntriesProvider.overrideWith(
+              (ref) => _SeededProviderEntriesNotifier(
+                _assistantTestEntries([
+                  'gpt-4o',
+                  'claude-3.5-sonnet',
+                ], duplicateFirstModel: true),
+              ),
+            ),
             assistantProvider.overrideWith((ref) {
               final notifier = AssistantsNotifier();
               notifier.createAssistant(name: '助手编辑', prompt: 'P1');
@@ -2588,6 +2638,11 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            providerEntriesProvider.overrideWith(
+              (ref) => _SeededProviderEntriesNotifier(
+                _assistantTestEntries(['gpt-4o', 'claude-3.5-sonnet']),
+              ),
+            ),
             assistantProvider.overrideWith((ref) {
               final notifier = AssistantsNotifier();
               notifier.createAssistant(name: '助手编辑', prompt: 'P1');
@@ -2668,6 +2723,15 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            providerEntriesProvider.overrideWith(
+              (ref) => _SeededProviderEntriesNotifier(
+                _assistantTestEntries([
+                  'gpt-4o',
+                  'claude-3.5-sonnet',
+                  'gemini-2.0-flash',
+                ]),
+              ),
+            ),
             assistantProvider.overrideWith((ref) {
               final notifier = AssistantsNotifier();
               notifier.createAssistant(name: '助手编辑', prompt: 'P1');

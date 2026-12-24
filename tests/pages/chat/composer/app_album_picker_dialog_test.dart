@@ -516,6 +516,9 @@ void main() {
         expect(picker.result(), isNull);
 
         await tester.tap(find.byKey(const Key('album_picker_clear_btn')));
+        await tester.pump();
+        expect(picker.result(), isNull);
+        await tester.tap(find.byKey(const Key('album_picker_confirm_btn')));
         await _pumpUntil(tester, () => picker.result() != null);
         expect(picker.result(), isEmpty);
 

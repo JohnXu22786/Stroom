@@ -533,8 +533,8 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       // Keep model context complete without expanding the chat's display
       // history, while preferring current in-memory edits over persisted
       // copies of the same messages.
-      final fullRequestHistory = await conversationsNotifier
-          .loadFullMessagesForContext(convId);
+      final fullRequestHistory =
+          await conversationsNotifier.loadFullMessagesForContext(convId);
       if (!mounted ||
           ref.read(activeConversationIdProvider) != convId ||
           sendConversationChanged) {
@@ -660,6 +660,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       // manager's persisted messages. Post-stream code in _startStreaming may
       // not execute reliably if the widget was disposed or an async error
       // occurred during background streaming.
+      if (!mounted) return result;
       await _syncHistoryFromProvider(capturedConvId: convId);
       if (!mounted || ref.read(activeConversationIdProvider) != convId) {
         return result;
@@ -671,7 +672,7 @@ extension _ChatPagePersistenceExt on _ChatPageState {
           ?.messages;
       final committedIds =
           committedMessages?.map((message) => message.id).toSet() ??
-          const <String>{};
+              const <String>{};
       if (requestHistoryForSend.every(
         (message) => committedIds.contains(message.id),
       )) {

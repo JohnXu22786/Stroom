@@ -194,7 +194,14 @@ void main() {
       if (scale > 1) {
         final inputDropdown = find.byType(DropdownButton<IOType>);
         expect(inputDropdown, findsOneWidget);
-        await tester.tap(inputDropdown);
+        expect(tester.getSemantics(inputDropdown).label, contains('Text'));
+        final node = Focus.of(tester.element(find.text('Text')));
+        final dropdownFocus = [node, ...node.ancestors]
+            .firstWhere((focus) => focus.canRequestFocus);
+        dropdownFocus.requestFocus();
+        await tester.pump();
+        expect(dropdownFocus.hasFocus, isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pump(const Duration(milliseconds: 300));
         expect(find.text('Audio'), findsOneWidget);
         await tester.tap(find.text('Audio'));

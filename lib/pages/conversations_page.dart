@@ -244,17 +244,31 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
         .where((conversation) => !selectedIds.contains(conversation.id))
         .toList();
     final activeConversationId = ref.read(activeConversationIdProvider);
-    final deleted = await notifier.batchDelete(selectedIds.toList());
+    final persistedPaths =
+        await notifier.retainedAttachmentPaths(fallbackCurrentConversations);
+    if (persistedPaths == null) {
+      if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(
+                  l10n.fileManagerDeleteFailed(l10n.textStorageReadFailed))),
+        );
+      }
+      return;
+    }
+    final deleted =
+        await notifier.batchDelete(selectedIds.toList(), cleanupFiles: false);
     if (deleted) {
       final deletedConversations =
           convs.where((conv) => selectedIds.contains(conv.id)).toList();
       final currentConversations = notifier.mounted
           ? notifier.currentConversations
           : fallbackCurrentConversations;
-      final retainedPaths = currentConversations
-          .expand(_conversationAttachmentPaths)
-          .expand(AttachmentStorage.deletionIdentities)
-          .toSet();
+      final retainedPaths = {
+        ...persistedPaths,
+        ...currentConversations.expand(_conversationAttachmentPaths),
+      }.expand(AttachmentStorage.deletionIdentities).toSet();
       final failedPaths = await _cleanupConversationFiles(
         deletedConversations,
         notifier: notifier,
@@ -329,15 +343,28 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
     final fallbackCurrentConversations =
         convs.where((conversation) => conversation.id != id).toList();
     final activeConversationId = ref.read(activeConversationIdProvider);
-    final deleted = await notifier.deleteConversation(id);
+    final persistedPaths =
+        await notifier.retainedAttachmentPaths(fallbackCurrentConversations);
+    if (persistedPaths == null) {
+      if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(
+                  l10n.fileManagerDeleteFailed(l10n.textStorageReadFailed))),
+        );
+      }
+      return;
+    }
+    final deleted = await notifier.deleteConversation(id, cleanupFiles: false);
     if (deleted) {
       final currentConversations = notifier.mounted
           ? notifier.currentConversations
           : fallbackCurrentConversations;
-      final retainedPaths = currentConversations
-          .expand(_conversationAttachmentPaths)
-          .expand(AttachmentStorage.deletionIdentities)
-          .toSet();
+      final retainedPaths = {
+        ...persistedPaths,
+        ...currentConversations.expand(_conversationAttachmentPaths),
+      }.expand(AttachmentStorage.deletionIdentities).toSet();
       final failedPaths = await _cleanupConversationFiles(
         [conv],
         notifier: notifier,
@@ -621,9 +648,18 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
               backgroundColor: cs.error,
               foregroundColor: cs.onError,
               icon: const Icon(Icons.delete),
-              label: Text(
-                AppLocalizations.of(context)!
-                    .conversationDeleteCount(_selectedIds.length),
+              label: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: (MediaQuery.sizeOf(context).width - 120)
+                      .clamp(0.0, double.infinity)
+                      .toDouble(),
+                ),
+                child: ConstrainedText(
+                  AppLocalizations.of(context)!
+                      .conversationDeleteCount(_selectedIds.length),
+                  style: Theme.of(context).textTheme.labelLarge,
+                  maxLines: 1,
+                ),
               ),
             )
           : null,
@@ -665,17 +701,16 @@ class _ConversationsPageState extends ConsumerState<ConversationsPage> {
                       conv.temporaryPausedRemainingMilliseconds,
                 )
               : null;
-          final countdownText =
-              conv.temporaryPausedRemainingMilliseconds == null
-                  ? formatTemporaryCountdown(
-                      expiresAt?.difference(DateTime.now()) ?? Duration.zero,
-                    )
-                  : formatTemporaryCountdown(
-                      Duration(
-                        milliseconds:
-                            conv.temporaryPausedRemainingMilliseconds!,
-                      ),
-                    );
+          final countdownText = conv.temporaryPausedRemainingMilliseconds ==
+                  null
+              ? formatTemporaryCountdown(
+                  expiresAt?.difference(DateTime.now()) ?? Duration.zero,
+                )
+              : formatTemporaryCountdown(
+                  Duration(
+                    milliseconds: conv.temporaryPausedRemainingMilliseconds!,
+                  ),
+                );
           final stackCountdown = hasCountdown &&
               TemporaryCountdownCapsule.measuredWidth(context, countdownText) +
                       48 >

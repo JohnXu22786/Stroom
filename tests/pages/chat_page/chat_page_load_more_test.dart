@@ -23,6 +23,8 @@ import 'package:stroom/providers/chat_manager_provider.dart';
 import 'package:stroom/providers/chat_stream_provider.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
+import 'package:stroom/providers/assistant_provider.dart';
+import 'chat_test_provider_entries.dart';
 import 'package:stroom/services/chat_stream_manager.dart'
     show ChatStreamManager, StreamResult;
 import 'package:stroom/services/conversation_repository.dart';
@@ -639,8 +641,8 @@ void main() {
                 content: index == 60
                     ? '```dart\nneedle-code-only\n```'
                     : index == 70
-                    ? 'Newer plain text needle-code-only match'
-                    : 'Ordinary message $index',
+                        ? 'Newer plain text needle-code-only match'
+                        : 'Ordinary message $index',
                 createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
               ).toMap(),
           ],
@@ -1189,9 +1191,9 @@ void main() {
           activeConversationIdProvider.overrideWith(
             (ref) => 'paged-edit-read-failure',
           ),
-          providerEntriesProvider.overrideWith((ref) {
-            return ProviderEntriesNotifier();
-          }),
+          assistantProvider.overrideWith((ref) => AssistantsNotifier()),
+          providerEntriesProvider
+              .overrideWith((ref) => ChatTestProviderEntries()),
         ],
       );
       addTearDown(container.dispose);
@@ -1239,7 +1241,9 @@ void main() {
       expect(find.text('发送失败'), findsOneWidget);
       final persistedIds = (await repository.getMessages(
         'paged-edit-read-failure',
-      )).map((message) => message.id).toSet();
+      ))
+          .map((message) => message.id)
+          .toSet();
       expect(persistedIds, contains('read-failure-44'));
       final chat = tester.widget<Chat>(find.byType(Chat));
       expect(
@@ -1288,9 +1292,9 @@ void main() {
             conversationRepositoryProvider.overrideWithValue(repository),
             chatStreamManagerProvider.overrideWith((ref) => manager),
             activeConversationIdProvider.overrideWith((ref) => 'paged-edit'),
-            providerEntriesProvider.overrideWith((ref) {
-              return ProviderEntriesNotifier();
-            }),
+            assistantProvider.overrideWith((ref) => AssistantsNotifier()),
+            providerEntriesProvider
+                .overrideWith((ref) => ChatTestProviderEntries()),
           ],
         );
         addTearDown(container.dispose);
@@ -1380,9 +1384,9 @@ void main() {
             activeConversationIdProvider.overrideWith(
               (ref) => 'paged-edit-failure',
             ),
-            providerEntriesProvider.overrideWith((ref) {
-              return ProviderEntriesNotifier();
-            }),
+            assistantProvider.overrideWith((ref) => AssistantsNotifier()),
+            providerEntriesProvider
+                .overrideWith((ref) => ChatTestProviderEntries()),
           ],
         );
         addTearDown(container.dispose);
@@ -1423,7 +1427,9 @@ void main() {
 
         final persistedIds = (await repository.getMessages(
           'paged-edit-failure',
-        )).map((message) => message.id).toSet();
+        ))
+            .map((message) => message.id)
+            .toSet();
         expect(persistedIds, contains('f10'));
         expect(persistedIds, contains('f44'));
         await tester.pumpWidget(const SizedBox.shrink());
@@ -1474,9 +1480,9 @@ void main() {
             activeConversationIdProvider.overrideWith(
               (ref) => 'paged-edit-save-failure',
             ),
-            providerEntriesProvider.overrideWith((ref) {
-              return ProviderEntriesNotifier();
-            }),
+            assistantProvider.overrideWith((ref) => AssistantsNotifier()),
+            providerEntriesProvider
+                .overrideWith((ref) => ChatTestProviderEntries()),
           ],
         );
         addTearDown(container.dispose);
@@ -1521,9 +1527,8 @@ void main() {
         final persistedMessages = await repository.getMessages(
           'paged-edit-save-failure',
         );
-        final persistedIds = persistedMessages
-            .map((message) => message.id)
-            .toSet();
+        final persistedIds =
+            persistedMessages.map((message) => message.id).toSet();
         expect(
           persistedIds,
           containsAll([for (var index = 0; index < 45; index++) 's$index']),
@@ -1552,7 +1557,9 @@ void main() {
         );
         final idsAfterLaterPageSave = (await repository.getMessages(
           'paged-edit-save-failure',
-        )).map((message) => message.id).toSet();
+        ))
+            .map((message) => message.id)
+            .toSet();
         expect(
           idsAfterLaterPageSave,
           containsAll([for (var index = 0; index < 45; index++) 's$index']),
@@ -1623,9 +1630,9 @@ void main() {
             conversationRepositoryProvider.overrideWithValue(repository),
             chatStreamManagerProvider.overrideWith((ref) => manager),
             activeConversationIdProvider.overrideWith((ref) => 'switch-old'),
-            providerEntriesProvider.overrideWith((ref) {
-              return ProviderEntriesNotifier();
-            }),
+            assistantProvider.overrideWith((ref) => AssistantsNotifier()),
+            providerEntriesProvider
+                .overrideWith((ref) => ChatTestProviderEntries()),
           ],
         );
         addTearDown(container.dispose);
@@ -1781,7 +1788,9 @@ void main() {
         expect(journalWriteFailed, isTrue);
         final persistedIds = (await repository.getMessages(
           'paged-edit-journal-failure',
-        )).map((message) => message.id).toSet();
+        ))
+            .map((message) => message.id)
+            .toSet();
         expect(
           persistedIds,
           containsAll([for (var index = 0; index < 45; index++) 'j$index']),
@@ -2331,15 +2340,14 @@ void main() {
                 role: index == 5 || index == 6
                     ? 'assistant'
                     : index.isEven
-                    ? 'user'
-                    : 'assistant',
+                        ? 'user'
+                        : 'assistant',
                 content: index == 6
                     ? 'Repeated paged text'
                     : 'Message $index content',
                 createdAt: DateTime(2025, 1, 1).add(Duration(hours: index)),
-                reasoningSections: index == 5
-                    ? ['Reasoning for paged message']
-                    : null,
+                reasoningSections:
+                    index == 5 ? ['Reasoning for paged message'] : null,
                 toolCalls: index == 5
                     ? [
                         ToolCallData(
@@ -2434,18 +2442,16 @@ void main() {
       }
 
       chat = tester.widget<Chat>(find.byType(Chat));
-      final latestWindowIds = chat.chatController.messages
-          .map((message) => message.id)
-          .toList();
+      final latestWindowIds =
+          chat.chatController.messages.map((message) => message.id).toList();
       // The loaded page and sent response must not introduce duplicate rows.
       expect(latestWindowIds.toSet(), hasLength(latestWindowIds.length));
 
       await dragToTop(tester);
       await tester.pump(const Duration(milliseconds: 600));
       chat = tester.widget<Chat>(find.byType(Chat));
-      final pagedIds = chat.chatController.messages
-          .map((message) => message.id)
-          .toList();
+      final pagedIds =
+          chat.chatController.messages.map((message) => message.id).toList();
       expect(pagedIds.toSet(), hasLength(pagedIds.length));
       expect(pagedIds, contains('m6'));
       expect(pagedIds, contains('m25'));
@@ -2581,8 +2587,7 @@ void main() {
         expect(
           find.byKey(loadMoreIndicatorKey),
           findsOneWidget,
-          reason:
-              'spinner must stay visible at least 500ms after the '
+          reason: 'spinner must stay visible at least 500ms after the '
               'load finished',
         );
 
@@ -2597,8 +2602,7 @@ void main() {
         expect(
           chat.chatController.messages.length,
           35,
-          reason:
-              'the older-messages page was inserted after the '
+          reason: 'the older-messages page was inserted after the '
               'minimum display window',
         );
 
@@ -2606,7 +2610,8 @@ void main() {
       },
     );
 
-    testWidgets('no-more-content hint appears only after reaching the top with '
+    testWidgets(
+        'no-more-content hint appears only after reaching the top with '
         'nothing left to load', (tester) async {
       await pumpConversation(tester, messageCount: 35);
 
@@ -2661,8 +2666,7 @@ void main() {
         expect(
           find.text(noMoreMessagesText),
           findsOneWidget,
-          reason:
-              'reaching the top of a fully loaded conversation shows '
+          reason: 'reaching the top of a fully loaded conversation shows '
               'the hint',
         );
 
@@ -2670,7 +2674,8 @@ void main() {
       },
     );
 
-    testWidgets('short conversation: no hint on entry; hint appears only after '
+    testWidgets(
+        'short conversation: no hint on entry; hint appears only after '
         'the user pulls at the top', (tester) async {
       // Fewer messages than one page: everything is loaded from the start,
       // so reaching the top means "no more content" — but only after the
@@ -2691,8 +2696,7 @@ void main() {
       expect(
         find.text(noMoreMessagesText),
         findsOneWidget,
-        reason:
-            'pull at the top of a fully-loaded conversation shows '
+        reason: 'pull at the top of a fully-loaded conversation shows '
             'the hint',
       );
 

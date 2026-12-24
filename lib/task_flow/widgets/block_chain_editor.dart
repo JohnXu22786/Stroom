@@ -206,35 +206,33 @@ class BlockChainEditor extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: cs.tertiary.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final titleStyle = TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: cs.onSurface,
+                    );
+                    final titlePainter = TextPainter(
+                      text: TextSpan(
+                        text: strings.taskFlowUiInitialInput,
+                        style: titleStyle,
                       ),
-                      child: const Icon(
-                        Icons.input,
-                        size: 18,
-                        color: Colors.blueGrey,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        AppLocalizations.of(context)!.taskFlowUiInitialInput,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: cs.onSurface,
-                        ),
-                      ),
-                    ),
-                    Container(
+                      textDirection: Directionality.of(context),
+                      textScaler: MediaQuery.textScalerOf(context),
+                    )..layout();
+                    final useExpandedText =
+                        MediaQuery.textScalerOf(context).scale(1) >= 2 &&
+                            titlePainter.width + 120 > constraints.maxWidth;
+                    titlePainter.dispose();
+                    final inputTypeDropdown = Container(
+                      width: (84.0 * MediaQuery.textScalerOf(context).scale(1))
+                          .clamp(
+                              0.0,
+                              constraints.maxWidth *
+                                  (useExpandedText ? 1.0 : .55)),
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
+                        horizontal: 4,
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
@@ -250,16 +248,19 @@ class BlockChainEditor extends StatelessWidget {
                           // selectable. The value must exist in items.
                           value: inputType.userFacing,
                           isDense: true,
+                          isExpanded: true,
+                          menuWidth: constraints.maxWidth,
                           icon: Icon(
                             Icons.arrow_drop_down,
                             size: 18,
                             color: cs.primary,
                           ),
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: cs.primary,
-                          ),
+                          style:
+                              Theme.of(context).textTheme.bodyMedium!.copyWith(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                    color: cs.primary,
+                                  ),
                           onChanged: (type) {
                             if (type != null) {
                               onInputTypeChanged(type);
@@ -277,8 +278,44 @@ class BlockChainEditor extends StatelessWidget {
                           }).toList(),
                         ),
                       ),
-                    ),
-                  ],
+                    );
+                    final title = Text(
+                      strings.taskFlowUiInitialInput,
+                      style: titleStyle,
+                    );
+                    final titleRow = Row(
+                      children: [
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: cs.tertiary.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(
+                            Icons.input,
+                            size: 18,
+                            color: Colors.blueGrey,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(child: title),
+                        if (!useExpandedText) inputTypeDropdown,
+                      ],
+                    );
+                    if (!useExpandedText) return titleRow;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        titleRow,
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: inputTypeDropdown,
+                        ),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -336,18 +373,24 @@ class BlockChainEditor extends StatelessWidget {
             final textScale = MediaQuery.textScalerOf(context).scale(1);
             final shouldStack = showTemporaryOutputControl &&
                 constraints.maxWidth < 420 * textScale;
-            final addBlockButton = SizedBox(
-              height: 44,
+            final addBlockButton = ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
               child: OutlinedButton.icon(
                 onPressed: () => _showAddBlockSheet(context),
                 icon: const Icon(Icons.add, size: 18),
                 label: ConstrainedText(
                   AppLocalizations.of(context)!.taskFlowUiAddBlock,
                   style: TextStyle(fontSize: 14),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
                 style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),

@@ -77,9 +77,8 @@ extension _ChatPageEditingExt on _ChatPageState {
     InMemoryChatController? controller,
   }) async {
     final targetController = controller ?? _controller;
-    final ctrlMsg = targetController?.messages
-        .where((m) => m.id == messageId)
-        .firstOrNull;
+    final ctrlMsg =
+        targetController?.messages.where((m) => m.id == messageId).firstOrNull;
     if (ctrlMsg != null) {
       await targetController?.removeMessage(ctrlMsg);
     }
@@ -269,7 +268,7 @@ extension _ChatPageEditingExt on _ChatPageState {
       String? replacementUserMessageId;
       // Keep the complete old transcript durable while the replacement is
       // in flight. The request sees only the prefix before the edited turn;
-      // on success the manager replaces the old tail, while an error or stop
+      // only the complete snapshot below may replace the old tail. A stop
       // appends the failed attempt after the untouched transcript.
       StreamResult? result;
       try {
@@ -319,9 +318,9 @@ extension _ChatPageEditingExt on _ChatPageState {
           try {
             completeSnapshotSaved = await conversationsNotifier
                 .updateMessagesFromCompleteSnapshot(originalConversationId, [
-                  ...completeHistory.take(completeIndex),
-                  ...result.history.skip(replacementUserIndex),
-                ]);
+              ...completeHistory.take(completeIndex),
+              ...result.history.skip(replacementUserIndex),
+            ]);
           } catch (error) {
             await AppLogService.error(
               'ChatPage',
@@ -334,9 +333,9 @@ extension _ChatPageEditingExt on _ChatPageState {
             try {
               priorHistoryRestored = await conversationsNotifier
                   .updateMessagesFromCompleteSnapshot(
-                    originalConversationId,
-                    completeHistory,
-                  );
+                originalConversationId,
+                completeHistory,
+              );
             } catch (error) {
               await AppLogService.error(
                 'ChatPage',
@@ -346,11 +345,11 @@ extension _ChatPageEditingExt on _ChatPageState {
             }
             if (priorHistoryRestored) {
               try {
-                final pageLoaded = await conversationsNotifier
-                    .loadMessagesAroundMessage(
-                      originalConversationId,
-                      messageId,
-                    );
+                final pageLoaded =
+                    await conversationsNotifier.loadMessagesAroundMessage(
+                  originalConversationId,
+                  messageId,
+                );
                 if (pageLoaded) {
                   await _syncHistoryFromProvider(
                     capturedConvId: originalConversationId,
@@ -398,6 +397,10 @@ extension _ChatPageEditingExt on _ChatPageState {
             if (isOriginalConversationActive()) setState(() {});
             return;
           }
+        }
+        if (isOriginalConversationActive()) {
+          await _syncHistoryFromProvider(
+              capturedConvId: originalConversationId);
         }
         await _discardReplacedSuffixCaches(
           detachedSuffix,
@@ -532,7 +535,7 @@ extension _ChatPageEditingExt on _ChatPageState {
               ?.messages;
           final committedIds =
               committedMessages?.map((message) => message.id).toSet() ??
-              const <String>{};
+                  const <String>{};
           if (historyForSuccess.every(
             (message) => committedIds.contains(message.id),
           )) {
@@ -579,10 +582,8 @@ extension _ChatPageEditingExt on _ChatPageState {
     // message, and removing them mid-stream would cause null-assert crashes.
     if (messageId == _streamingMsgId) return;
     final activeId = ref.read(activeConversationIdProvider);
-    if (activeId != null &&
-        ref.read(streamingConversationsProvider).contains(activeId)) {
-      return;
-    }
+    if (activeId == null ||
+        ref.read(streamingConversationsProvider).contains(activeId)) return;
     final index = _history.indexWhere((m) => m.id == messageId);
     // 孤儿消息：只存在于 controller/缓存、不在 _history 中（如 Stop 掉
     // 的部分回复）。直接移除 controller 项与缓存——否则其工具卡片会
@@ -599,14 +600,13 @@ extension _ChatPageEditingExt on _ChatPageState {
     Future<void> restoreHistory() async {
       var persisted = false;
       try {
-        persisted = activeId != null &&
-            await ref
-                .read(conversationsProvider.notifier)
-                .restoreMessagesChecked(
-              activeId,
-              historyBeforeDelete,
-              restoredIds: [messageId],
-            );
+        persisted = await ref
+            .read(conversationsProvider.notifier)
+            .restoreMessagesChecked(
+          activeId,
+          historyBeforeDelete,
+          restoredIds: [messageId],
+        );
       } finally {
         if (mounted &&
             ref.read(activeConversationIdProvider) == activeId &&
@@ -641,15 +641,42 @@ extension _ChatPageEditingExt on _ChatPageState {
     }
 
     final attachmentsToDelete = <Attachment>[];
-    for (final att in msg.attachments) {
-      final isReferencedElsewhere = _history.asMap().entries.any(
-            (entry) =>
-                entry.key != index &&
-                entry.value.attachments.any(
-                  (a) => a.storagePath == att.storagePath,
-                ),
+    final retained = <String>{};
+    if (msg.attachments.isNotEmpty) {
+      final notifier = ref.read(conversationsProvider.notifier);
+      final paths = await notifier.retainedAttachmentPaths(
+        notifier.currentConversations,
+        excludingMessage: (activeId, messageId),
+      );
+      if (paths == null) {
+        if (mounted && ref.read(activeConversationIdProvider) == activeId) {
+          final l10n = AppLocalizations.of(context)!;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                  l10n.fileManagerDeleteFailed(l10n.textStorageReadFailed)),
+            ),
           );
-      if (!isReferencedElsewhere) {
+        }
+        return;
+      }
+      retained.addAll(paths.expand(AttachmentStorage.deletionIdentities));
+      for (final message in _history) {
+        if (message.id == messageId) continue;
+        for (final attachment in message.attachments) {
+          retained.addAll(
+              AttachmentStorage.deletionIdentities(attachment.storagePath));
+        }
+      }
+    }
+    if (!mounted ||
+        ref.read(activeConversationIdProvider) != activeId ||
+        index >= _history.length ||
+        _history[index] != msg ||
+        ref.read(streamingConversationsProvider).contains(activeId)) return;
+    for (final att in msg.attachments) {
+      if (!AttachmentStorage.deletionIdentities(att.storagePath)
+          .any(retained.contains)) {
         attachmentsToDelete.add(att);
       }
     }

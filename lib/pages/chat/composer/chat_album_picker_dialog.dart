@@ -267,6 +267,7 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
       _selectionOrder.clear();
       _pendingSelections.clear();
       _pendingReads.clear();
+      _confirmingSelection = false;
       _confirmationFailedRead = false;
     });
     _notifyPendingSelectionChanged();
@@ -283,9 +284,9 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
         Future.wait<void>(List<Future<void>>.of(_pendingReads.values)),
         _pendingSelectionChanged.future,
       ]);
-      if (!mounted || _isClosing) return;
+      if (!mounted || _isClosing || !_confirmingSelection) return;
     }
-    if (!mounted || _isClosing) return;
+    if (!mounted || _isClosing || !_confirmingSelection) return;
     if (_confirmationFailedRead) {
       setState(() {
         _confirmingSelection = false;

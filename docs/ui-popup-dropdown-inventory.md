@@ -39,7 +39,7 @@ Yuanbao, Kimi Web, Venice Web, T3, v0, UC and ZenMux Studio share a checked mode
 | anki page | [`396`](../lib/pages/anki_page.dart#L396) |
 | conversations page | [`496`](../lib/pages/conversations_page.dart#L496) |
 | ocr page | [`609`](../lib/pages/ocr_page.dart#L609), [`1269`](../lib/pages/ocr_page.dart#L1269) |
-| provider config page | [`1372`](../lib/pages/provider_config_page.dart#L1372) |
+| provider config page | [`1546`](../lib/pages/provider_config_page.dart#L1546), [`1761`](../lib/pages/provider_config_page.dart#L1761) |
 | task list shared | [`165`](../lib/pages/task_list_shared.dart#L165), [`223`](../lib/pages/task_list_shared.dart#L223), [`271`](../lib/pages/task_list_shared.dart#L271), [`320`](../lib/pages/task_list_shared.dart#L320) |
 | synthesis task card | [`213`](../lib/pages/unified_task_list/synthesis_task_card.dart#L213), [`275`](../lib/pages/unified_task_list/synthesis_task_card.dart#L275), [`332`](../lib/pages/unified_task_list/synthesis_task_card.dart#L332), [`385`](../lib/pages/unified_task_list/synthesis_task_card.dart#L385) |
 | unified task list page | [`331`](../lib/pages/unified_task_list_page.dart#L331) |

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/app_localizations.dart';
@@ -332,7 +333,9 @@ class CodeEditorField extends StatefulWidget {
 
 class _CodeEditorFieldState extends State<CodeEditorField> {
   final ScrollController _scrollController = ScrollController();
+  final GlobalKey _textFieldKey = GlobalKey();
   double _scrollOffset = 0;
+  bool _actualLineMeasurementPending = false;
   String? _lineHeightText;
   double? _lineHeightWidth;
   double? _lineHeightFontScale;
@@ -370,6 +373,71 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
     if (mounted) setState(() {});
   }
 
+  void _scheduleActualLineMeasurement(List<String> lines, String text) {
+    if (_actualLineMeasurementPending) {
+      return;
+    }
+    _actualLineMeasurementPending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _actualLineMeasurementPending = false;
+      if (!mounted || widget.controller.text != text) return;
+      final context = _textFieldKey.currentContext;
+      if (context == null) return;
+      RenderEditable? editable;
+      void visit(RenderObject object) {
+        if (object is RenderEditable) {
+          editable = object;
+          return;
+        }
+        object.visitChildren((child) {
+          if (editable == null) visit(child);
+        });
+      }
+
+      final renderObject = context.findRenderObject();
+      if (renderObject != null) visit(renderObject);
+      final renderEditable = editable;
+      if (renderEditable == null || !renderEditable.hasSize) return;
+
+      final measured = <double>[];
+      var textOffset = 0;
+      for (final line in lines) {
+        if (line.isEmpty) {
+          measured.add(renderEditable.preferredLineHeight);
+        } else {
+          final lineEnd = textOffset + line.length;
+          var visualOffset = textOffset;
+          var visualLines = 0;
+          while (visualOffset <= lineEnd) {
+            final boundary = renderEditable.getLineAtOffset(
+              TextPosition(offset: visualOffset),
+            );
+            visualLines++;
+            if (boundary.extentOffset >= lineEnd ||
+                boundary.extentOffset <= visualOffset) {
+              break;
+            }
+            visualOffset = boundary.extentOffset;
+          }
+          measured.add(visualLines * renderEditable.preferredLineHeight);
+        }
+        textOffset += line.length + 1;
+      }
+      if (measured.length != _lineHeights.length ||
+          measured.asMap().entries.any(
+                (entry) => (entry.value - _lineHeights[entry.key]).abs() > 0.5,
+              )) {
+        setState(() {
+          _lineHeights = measured;
+          _totalLineHeight = measured.fold<double>(
+            0,
+            (sum, height) => sum + height,
+          );
+        });
+      }
+    });
+  }
+
   void _onScrolled() {
     if (!mounted) return;
     final offset =
@@ -396,6 +464,7 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
       return _lineHeights;
     }
 
+    _scheduleActualLineMeasurement(lines, text);
     _lineHeightText = text;
     _lineHeightWidth = width;
     _lineHeightFontScale = fontScale;
@@ -430,7 +499,6 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
     final lines = widget.controller.text.split('\n');
     final lineCount = lines.length;
     final digitCount = lineCount.toString().length;
-    final lineNumWidth = (digitCount * 8.0 + 20.0).clamp(36.0, 80.0);
     const textTopPadding = 11.0; // 与 contentPadding 顶部一致
     const editorStyle = TextStyle(
       fontFamily: 'monospace',
@@ -443,14 +511,29 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
         // Match TextField's available text width, including its horizontal
         // padding and the caret's reserved margin, so soft wraps consume the
         // same number of visual rows in the gutter and editor.
-        const textFieldChromeWidth = 16.0 + 3.0;
-        final textWidth = (constraints.maxWidth -
-                lineNumWidth -
-                1.0 -
-                textFieldChromeWidth)
-            .clamp(1.0, double.infinity);
         final textScaler = MediaQuery.textScalerOf(context);
         final textDirection = Directionality.of(context);
+        final lineNumberPainter = TextPainter(
+          text: TextSpan(
+            text: List<String>.filled(digitCount, '8').join(),
+            style: const TextStyle(
+              fontFamily: 'monospace',
+              fontSize: 12,
+              height: 1.3,
+            ),
+          ),
+          textDirection: textDirection,
+          textScaler: textScaler,
+        )..layout();
+        final lineNumWidth =
+            (lineNumberPainter.width + 12).clamp(52.0, 220.0).toDouble();
+        lineNumberPainter.dispose();
+        final textWidth =
+            (constraints.maxWidth - lineNumWidth - 1.0 - 16.0 - 3.0).clamp(
+          1.0,
+          double.infinity,
+        );
+
         final lineHeights = _measureLineHeights(
           lines,
           text: widget.controller.text,
@@ -468,6 +551,7 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
           children: [
             // 行号列
             SizedBox(
+              key: const ValueKey('code-editor-line-number-gutter'),
               width: lineNumWidth,
               height: height,
               child: ClipRect(
@@ -517,6 +601,7 @@ class _CodeEditorFieldState extends State<CodeEditorField> {
             // 可编辑文本区
             Expanded(
               child: TextField(
+                key: _textFieldKey,
                 controller: widget.controller,
                 scrollController: _scrollController,
                 maxLines: null,
@@ -615,8 +700,10 @@ Future<void> showJsonValueEditorDialog(
                 // 标题栏
                 LayoutBuilder(
                   builder: (ctx, constraints) {
-                    final headerScale = MediaQuery.textScalerOf(ctx).scale(18) / 18;
-                    final compactHeader = constraints.maxWidth < 260 * headerScale;
+                    final headerScale =
+                        MediaQuery.textScalerOf(ctx).scale(18) / 18;
+                    final compactHeader =
+                        constraints.maxWidth < 260 * headerScale;
                     return Row(
                       children: [
                         Icon(
@@ -663,13 +750,11 @@ Future<void> showJsonValueEditorDialog(
                                 Icons.format_align_left,
                                 size: 16,
                               ),
-                              tooltip: AppLocalizations.of(ctx)!
-                                  .codeEditorFormat,
+                              tooltip:
+                                  AppLocalizations.of(ctx)!.codeEditorFormat,
                               visualDensity: VisualDensity.compact,
                               onPressed: (liveError == null &&
-                                      editingController.text
-                                          .trim()
-                                          .isNotEmpty)
+                                      editingController.text.trim().isNotEmpty)
                                   ? () => setDlgState(formatPretty)
                                   : null,
                             )
@@ -721,9 +806,8 @@ Future<void> showJsonValueEditorDialog(
                       Expanded(
                         child: Container(
                           decoration: BoxDecoration(
-                            color: Theme.of(ctx)
-                                .colorScheme
-                                .surfaceContainerHigh,
+                            color:
+                                Theme.of(ctx).colorScheme.surfaceContainerHigh,
                             border: Border.all(
                               color: Theme.of(ctx).colorScheme.outlineVariant,
                             ),
