@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stroom/widgets/constrained_text.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/home_page.dart';
-import 'package:stroom/widgets/constrained_text.dart';
 
 void main() {
-  testWidgets('narrow bottom navigation reveals the complete German label', (
+  testWidgets('icon-only bottom navigation exposes localized tab labels', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(320, 640);
@@ -28,22 +28,12 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 1100));
 
-    final settingsLabel = find.byWidgetPredicate(
-      (widget) => widget is ConstrainedText && widget.data == 'Einstellungen',
-    );
-    expect(settingsLabel, findsOneWidget);
-    expect(
-      tester.getSemantics(settingsLabel).label,
-      'Einstellungen\nTab 4 von 4',
-    );
-    expect(tester.getSize(settingsLabel).width, 80);
-    expect(
-      find.descendant(of: settingsLabel, matching: find.byType(ClipRect)),
-      findsOneWidget,
-      reason: 'the narrow destination must use the clipped-label reveal path',
-    );
+    final settingsTab = find.bySemanticsLabel('Einstellungen');
+    expect(settingsTab, findsOneWidget);
+    expect(tester.getSemantics(settingsTab).label, 'Einstellungen');
 
-    await tester.tap(find.text('Dateien'));
+    final filesTab = find.bySemanticsLabel('Dateien');
+    await tester.tap(filesTab);
     await tester.pump();
     expect(container.read(selectedPageProvider), AppPage.files);
 
@@ -60,22 +50,9 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 1100));
 
-    final portugueseSettingsLabel = find.byWidgetPredicate(
-      (widget) => widget is ConstrainedText && widget.data == 'Configurações',
-    );
-    expect(portugueseSettingsLabel, findsOneWidget);
-    expect(
-      find.descendant(
-        of: portugueseSettingsLabel,
-        matching: find.byType(ClipRect),
-      ),
-      findsOneWidget,
-      reason: 'the Brazilian Portuguese preview label must actually overflow',
-    );
-    expect(
-      tester.getSemantics(portugueseSettingsLabel).label,
-      contains('Configurações'),
-    );
+    final portugueseSettingsTab = find.bySemanticsLabel('Configurações');
+    expect(portugueseSettingsTab, findsOneWidget);
+    expect(tester.getSemantics(portugueseSettingsTab).label, 'Configurações');
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -95,13 +72,10 @@ void main() {
     );
     await tester.pump();
 
-    final scaledSettingsLabel = find.byWidgetPredicate(
-      (widget) => widget is ConstrainedText && widget.data == 'Configurações',
+    expect(
+      find.bySemanticsLabel('Configurações'),
+      findsOneWidget,
     );
-    final navigationBar = find
-        .ancestor(of: scaledSettingsLabel, matching: find.byType(Material))
-        .first;
-    expect(tester.getSize(navigationBar).height, greaterThan(80));
     expect(tester.takeException(), isNull);
   });
 

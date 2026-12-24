@@ -1,43 +1,33 @@
 part of 'home_page.dart';
 
-/// The Material NavigationBar only accepts String labels. This equivalent
-/// destination layout keeps its Material 3 sizing, colors and selection
-/// indicator while allowing the shared constrained label to reveal overflow.
+/// Icon-only bottom navigation using the Phosphor regular and fill designs.
 class _HomeBottomNavigationBar extends StatelessWidget {
   const _HomeBottomNavigationBar({
     required this.selectedIndex,
     required this.labels,
-    required this.icons,
     required this.onDestinationSelected,
   });
 
   final int selectedIndex;
   final List<String> labels;
-  final List<IconData> icons;
   final ValueChanged<int> onDestinationSelected;
+
+  static const _iconNames = ['home', 'chat', 'files', 'settings'];
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final labelStyle = theme.textTheme.labelMedium!;
-    final localizations = MaterialLocalizations.of(context);
-    final labelMetrics = TextPainter(
-      text: TextSpan(text: 'M', style: labelStyle),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final navigationBarHeight = math.max(80.0, 64.0 + labelMetrics.height);
+    final colors = Theme.of(context).colorScheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final duration =
+        reduceMotion ? Duration.zero : const Duration(milliseconds: 200);
 
     return Material(
-      color: colors.surfaceContainer,
-      elevation: 3,
-      shadowColor: Colors.transparent,
+      color: colors.surface,
+      elevation: 0,
       surfaceTintColor: Colors.transparent,
       child: SafeArea(
         child: SizedBox(
-          height: navigationBarHeight,
+          height: 88,
           child: Semantics(
             key: const ValueKey('home-bottom-navigation'),
             role: SemanticsRole.tabBar,
@@ -47,72 +37,48 @@ class _HomeBottomNavigationBar extends StatelessWidget {
               children: [
                 for (var index = 0; index < labels.length; index++)
                   Expanded(
-                    child: MergeSemantics(
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Semantics(
-                            role: SemanticsRole.tab,
-                            label: labels[index],
-                            selected: selectedIndex == index,
-                            button: true,
-                            child: Tooltip(
-                              message: labels[index],
-                              excludeFromSemantics: true,
-                              verticalOffset: 42,
-                              preferBelow: false,
-                              child: InkWell(
-                                customBorder: const StadiumBorder(),
-                                onTap: () => onDestinationSelected(index),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    AnimatedContainer(
-                                      duration: const Duration(
-                                        milliseconds: 500,
-                                      ),
-                                      width: 64,
-                                      height: 32,
-                                      decoration: BoxDecoration(
-                                        color: selectedIndex == index
-                                            ? colors.secondaryContainer
-                                            : Colors.transparent,
-                                        borderRadius: BorderRadius.circular(16),
-                                      ),
-                                      child: Icon(
-                                        icons[index],
-                                        color: selectedIndex == index
-                                            ? colors.onSecondaryContainer
-                                            : colors.onSurfaceVariant,
-                                        size: 24,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    ExcludeSemantics(
-                                      child: ConstrainedText(
-                                        labels[index],
-                                        style: labelStyle.copyWith(
-                                          color: selectedIndex == index
-                                              ? colors.onSurface
-                                              : colors.onSurfaceVariant,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        textAlign: TextAlign.center,
-                                      ),
-                                    ),
-                                  ],
+                    child: Semantics(
+                      role: SemanticsRole.tab,
+                      label: labels[index],
+                      selected: selectedIndex == index,
+                      button: true,
+                      onTap: () => onDestinationSelected(index),
+                      excludeSemantics: true,
+                      child: InkResponse(
+                        containedInkWell: true,
+                        radius: 36,
+                        onTap: () => onDestinationSelected(index),
+                        child: Center(
+                          child: AnimatedContainer(
+                            duration: duration,
+                            width: 66,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: selectedIndex == index
+                                  ? colors.surfaceContainerHighest
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Center(
+                              child: AnimatedSwitcher(
+                                duration: duration,
+                                child: SvgPicture.asset(
+                                  'assets/icons/phosphor/${_iconNames[index]}_${selectedIndex == index ? 'fill' : 'regular'}.svg',
+                                  key: ValueKey('$index-$selectedIndex'),
+                                  width: 24,
+                                  height: 24,
+                                  colorFilter: ColorFilter.mode(
+                                    selectedIndex == index
+                                        ? colors.onSurface
+                                        : colors.onSurfaceVariant,
+                                    BlendMode.srcIn,
+                                  ),
+                                  semanticsLabel: labels[index],
                                 ),
                               ),
                             ),
                           ),
-                          Semantics(
-                            label: localizations.tabLabel(
-                              tabIndex: index + 1,
-                              tabCount: labels.length,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -233,7 +199,6 @@ extension _HomePageNavigationExt on _HomePageState {
     return _HomeBottomNavigationBar(
       selectedIndex: selectedPage.index,
       labels: AppPage.values.map(_getPageTitle).toList(),
-      icons: AppPage.values.map(_getPageIcon).toList(),
       onDestinationSelected: (index) {
         final newPage = AppPage.values[index];
         final currentPage = ref.read(selectedPageProvider);
