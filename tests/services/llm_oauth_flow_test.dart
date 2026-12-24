@@ -11,6 +11,29 @@ import 'package:stroom/services/llm_oauth_token_client.dart';
 import 'package:stroom/services/qwenwork.dart';
 
 void main() {
+  test('Inf Code mobile consumes one redirect without binding a port', () async {
+    final grant = await InfCodeGrant.start(inApp: true);
+    final query = grant.login.queryParameters;
+    final callback = Uri.parse(query['redirect']!).replace(queryParameters: {
+      'state': query['state']!, 'code': 'first',
+    });
+    var calls = 0;
+    final dio = Dio()..httpClientAdapter = _OAuthAdapter((request) async {
+      calls++;
+      expect(request.data, {'code': 'first'});
+      return ResponseBody.fromString(
+        '{"access_token":"mock","refresh_token":"refresh","expires_in":3600}', 200,
+        headers: {'content-type': ['application/json']},
+      );
+    });
+    final result = LlmOAuthTokenClient(dio: dio).completeInfCode(grant, CancelToken());
+    expect(grant.handleRedirect(callback.replace(port: 1234)), isFalse);
+    expect(grant.handleRedirect(callback), isTrue);
+    expect(grant.handleRedirect(callback.replace(query: 'code=second')), isTrue);
+    expect((await result)['access_token'], 'mock');
+    expect(calls, 1);
+  });
+
   test('Codex device authorization exchanges only matching PKCE challenges', () async {
     for (final valid in [true, false]) {
       var calls = 0;

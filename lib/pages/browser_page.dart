@@ -435,6 +435,7 @@ Future<String> _fetchUserscript(String sourceUrl) async {
 
 class BrowserPage extends StatefulWidget {
   final String initialUrl;
+  final bool Function(Uri)? oauthRedirectHandler;
   final Uri? oauthCallbackUri;
   final bool oauthCallbackWaitForResponse;
   final bool recoveryMode;
@@ -448,6 +449,7 @@ class BrowserPage extends StatefulWidget {
   const BrowserPage({
     super.key,
     this.initialUrl = 'https://www.google.com',
+    this.oauthRedirectHandler,
     this.oauthCallbackUri,
     this.oauthCallbackWaitForResponse = false,
     this.recoveryMode = false,
@@ -1293,6 +1295,11 @@ class _BrowserPageState extends State<BrowserPage> {
                         },
                         onLoadStart: (controller, url) {
                           final parsedUrl = Uri.tryParse(url.toString());
+                          if (widget.sensitiveNavigation && parsedUrl != null &&
+                              widget.oauthRedirectHandler?.call(parsedUrl) == true) {
+                            unawaited(controller.stopLoading());
+                            return;
+                          }
                           final callbackUrl = widget.oauthCallbackUri;
                           if (callbackUrl != null &&
                               parsedUrl != null &&
@@ -1427,6 +1434,11 @@ class _BrowserPageState extends State<BrowserPage> {
                         },
                         shouldOverrideUrlLoading: (controller, action) async {
                           if (action.isForMainFrame) {
+                            final uri = action.request.url;
+                            if (widget.sensitiveNavigation && uri != null &&
+                                widget.oauthRedirectHandler?.call(uri) == true) {
+                              return NavigationActionPolicy.CANCEL;
+                            }
                             _cancelPendingMainFrameError();
                             _activeNavigationUrl = trackBrowserPageRedirectUrl(
                               action.request.url?.toString(),

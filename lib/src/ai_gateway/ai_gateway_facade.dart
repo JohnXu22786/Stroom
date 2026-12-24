@@ -1186,7 +1186,9 @@ class _LlmGatewayOAuthAuthorization
       if (account.connectorType == 'inf-code') {
         return _LlmKiloDeviceAuthorization(
           account: account,
-          infCode: await InfCodeGrant.start(),
+          infCode: await InfCodeGrant.start(
+            inApp: !kIsWeb && const {TargetPlatform.android, TargetPlatform.iOS}.contains(defaultTargetPlatform),
+          ),
           tokenClient: _tokenClient,
           accountManagement: _accountManagement,
         );
@@ -1793,7 +1795,11 @@ class _LlmCursorOAuthAuthorization
   }
 }
 
-class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization {
+class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization, InAppDeviceRedirect {
+  @override
+  bool Function(Uri)? get redirectHandler =>
+      _infCode?.inApp == true ? _infCode!.handleRedirect : null;
+
   final AiGatewayAccount _account;
   final LlmKiloDeviceCode? _deviceCode;
   final VibeAuthorization? _vibe;
