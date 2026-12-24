@@ -95,6 +95,17 @@ void main() {
     expect(requests, 0);
   });
 
+  test('DeepSeek gateway separates website, API and unrelated catalogs', () {
+    bool eligible(String id, String owner) => isOmniRouteChatModel(
+      id, {'owned_by': owner}, preset: 'deepseek-gateway',
+    );
+    expect(eligible('ds-web/deepseek-chat', 'deepseek-web'), isTrue);
+    expect(eligible('deepseek-web/chat', 'ds-web'), isTrue);
+    expect(eligible('deepseek-chat', 'deepseek'), isFalse);
+    expect(eligible('ds-web/chat', 'combo'), isFalse);
+    expect(eligible('cw/chat', 'ds-web'), isFalse);
+  });
+
   Future<void> checkGateway(String preset) async {
     const routes = {
       'chatgpt-web': 'chatgpt-web',
@@ -163,12 +174,13 @@ void main() {
             'object': 'list',
             'data': [
               for (final entry in routes.entries)
-                {
+                if (preset != 'deepseek-gateway' || entry.key != 'deepseek-web') {
                   'object': 'model',
                   'owned_by': entry.key,
                   'id': '${entry.value}/family/chat-model',
                 },
-              for (final provider in pairedGatewayRoutes.values) ...[
+              for (final provider in pairedGatewayRoutes.values)
+                if (provider.provider != 'deepseek-web' || preset == 'deepseek-gateway') ...[
                   {'id': '${provider.alias}/family/chat', 'owned_by': provider.provider},
                   {'id': '${provider.provider}/chat', 'owned_by': provider.alias},
                   {'id': '${provider.alias}/foreign', 'owned_by': 'combo'},

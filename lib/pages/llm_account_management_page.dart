@@ -538,7 +538,15 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       ),
     );
     if (saved == null || !mounted) return false;
-    await _afterSave(saved);
+    if (_usesGatewayCatalog(saved) && saved.models.isEmpty) {
+      final refreshed = await _refreshModels(
+        saved, AppLocalizations.of(context), () {}, initial: true,
+      );
+      if (!mounted || refreshed == null) return false;
+      await _afterSave(refreshed, initial: true);
+    } else {
+      await _afterSave(saved);
+    }
     onChanged?.call();
     return true;
   }
@@ -1493,7 +1501,7 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
             final capabilities = Map<String, dynamic>.from(item.capabilities);
             if (old != null) {
               for (final entry in old.capabilities.entries) {
-                if (websiteCatalog && (entry.key == 'chat' || entry.key == 'streaming')) {
+                if ((websiteCatalog || subscription) && (entry.key == 'chat' || entry.key == 'streaming')) {
                   continue;
                 }
                 if (entry.key != 'supportedApiProtocols' &&
@@ -1531,11 +1539,18 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       ];
       // Personal discovery already committed the verified catalog atomically.
       var updated = account;
-      if (initial || account.authType == 'personal') {
+      if (initial || account.authType == 'personal' || _usesGatewayCatalog(account)) {
         final current = (await gateway.accountManagement.listAccounts())
             .where((item) => item.id == account.id).firstOrNull;
         if (current == null || current.connectorType != account.connectorType ||
             current.credentialRef != account.credentialRef) return null;
+        // A slow response must not restore the old gateway after an edit.
+        if (_usesGatewayCatalog(account) &&
+            (current.authType != account.authType ||
+                current.endpointConfig['providerPresetId'] != account.endpointConfig['providerPresetId'] ||
+                current.endpointConfig['baseUrl'] != account.endpointConfig['baseUrl'])) {
+          return null;
+        }
         if (initial && current.models.isNotEmpty) return current;
         updated = current;
       }
@@ -3780,7 +3795,7 @@ String _accountActionLabel(AiGatewayAccount account, AppLocalizations? l10n) {
     return l10n?.llmReauthorize ?? '重新授权';
   }
   if (account.status == AiGatewayAccountStatus.needsAttention &&
-      (account.hasCredential || account.authType == 'api-key')) {
+      (account.hasCredential || account.authType == 'api_key' || account.authType == 'api-key')) {
     return l10n?.llmAccountUiEditCredentials ?? '更新 API 凭据';
   }
   return l10n?.llmAccountUiEditAccount ?? '编辑账号';
@@ -11156,6 +11171,7 @@ class _ConnectorPickerState extends State<_ConnectorPicker> {
       final auth = defaults.auth;
       final name = _shortcutTitle(entry.key, l10n);
       final aliases = switch (entry.key) {
+        'deepseek-gateway' => 'DeepSeek OmniRoute gateway ds-web deepseek-web',
         'claude-gateway' => 'Anthropic Claude subscription gateway OmniRoute CLIProxyAPI cc cw claude-web Cookie',
         'gemini-gateway' => 'Google Gemini subscription gateway OmniRoute CLIProxyAPI Antigravity agy gweb gemini-web Cookie',
         'omniroute' => [
