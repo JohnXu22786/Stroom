@@ -10,6 +10,19 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get llmRouteSignIn => 'Connexion';
+
+  @override
+  String get llmRouteImport => 'Importation';
+
+  @override
+  String get llmRouteGateway => 'Passerelle';
+
+  @override
+  String get llmRouteWorkAccount =>
+      'Compte professionnel ou scolaire avec licence Copilot. Autorise l’accès hors connexion aux e-mails, conversations, canaux, personnes, sites, transcriptions et éléments externes. Chaque message crée une conversation qui est conservée.';
+
+  @override
   String get llmWebCookieHint =>
       'Le navigateur empêche les applications web de définir l’en-tête Cookie. Ajoutez ce compte dans l’application mobile ou de bureau.';
 
@@ -76,7 +89,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
-  String get llmCliLogin => 'Sign in with browser';
+  String get llmCliLogin => 'Se connecter avec le navigateur';
 
   @override
   String get llmCliWaiting => 'Complete sign-in in your browser…';
@@ -14821,6 +14834,19 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   AppLocalizationsFrFr() : super('fr_FR');
 
   @override
+  String get llmRouteSignIn => 'Connexion';
+
+  @override
+  String get llmRouteImport => 'Importation';
+
+  @override
+  String get llmRouteGateway => 'Passerelle';
+
+  @override
+  String get llmRouteWorkAccount =>
+      'Compte professionnel ou scolaire avec licence Copilot. Autorise l’accès hors connexion aux e-mails, conversations, canaux, personnes, sites, transcriptions et éléments externes. Chaque message crée une conversation qui est conservée.';
+
+  @override
   String get llmWebCookieHint =>
       'Le navigateur empêche les applications web de définir l’en-tête Cookie. Ajoutez ce compte dans l’application mobile ou de bureau.';
 
@@ -14838,6 +14864,9 @@ class AppLocalizationsFrFr extends AppLocalizationsFr {
   @override
   String get llmApiKeyBillingNotice =>
       'Cette clé utilise le quota de l’API et peut entraîner des frais. Elle ne vous connecte pas à votre compte de chat personnel.';
+
+  @override
+  String get llmCliLogin => 'Se connecter avec le navigateur';
 
   @override
   String get galleryPermissionTitle => 'Accès à la photothèque requis';

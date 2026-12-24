@@ -10,6 +10,19 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get llmRouteSignIn => 'ログイン';
+
+  @override
+  String get llmRouteImport => 'インポート';
+
+  @override
+  String get llmRouteGateway => 'ゲートウェイ';
+
+  @override
+  String get llmRouteWorkAccount =>
+      'Copilot ライセンスのある職場または学校のアカウント。メール、チャット、チャネル、ユーザー、サイト、文字起こし、外部アイテムへのオフラインアクセスを許可します。送信ごとに新しい会話が作成され、保存されます。';
+
+  @override
   String get llmWebCookieHint =>
       'ブラウザーではウェブアプリが Cookie ヘッダーを設定できません。モバイル版またはデスクトップ版でアカウントを追加してください。';
 
@@ -75,7 +88,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
-  String get llmCliLogin => 'Sign in with browser';
+  String get llmCliLogin => 'ブラウザでログイン';
 
   @override
   String get llmCliWaiting => 'Complete sign-in in your browser…';
@@ -14157,6 +14170,19 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   AppLocalizationsJaJp() : super('ja_JP');
 
   @override
+  String get llmRouteSignIn => 'ログイン';
+
+  @override
+  String get llmRouteImport => 'インポート';
+
+  @override
+  String get llmRouteGateway => 'ゲートウェイ';
+
+  @override
+  String get llmRouteWorkAccount =>
+      'Copilot ライセンスのある職場または学校のアカウント。メール、チャット、チャネル、ユーザー、サイト、文字起こし、外部アイテムへのオフラインアクセスを許可します。送信ごとに新しい会話が作成され、保存されます。';
+
+  @override
   String get llmWebCookieHint =>
       'ブラウザーではウェブアプリが Cookie ヘッダーを設定できません。モバイル版またはデスクトップ版でアカウントを追加してください。';
 
@@ -14173,6 +14199,9 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   @override
   String get llmApiKeyBillingNotice =>
       'このキーは API の利用枠を使用し、料金が発生する場合があります。個人のチャットアカウントにはログインできません。';
+
+  @override
+  String get llmCliLogin => 'ブラウザでログイン';
 
   @override
   String get galleryPermissionTitle => '写真ライブラリへのアクセスが必要です';

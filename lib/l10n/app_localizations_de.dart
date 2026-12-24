@@ -10,6 +10,19 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get llmRouteSignIn => 'Anmeldung';
+
+  @override
+  String get llmRouteImport => 'Import';
+
+  @override
+  String get llmRouteGateway => 'Gateway';
+
+  @override
+  String get llmRouteWorkAccount =>
+      'Geschäfts- oder Schulkonto mit Copilot-Lizenz. Gewährt Offlinezugriff auf E-Mails, Chats, Kanäle, Personen, Websites, Transkripte und externe Elemente. Jede Nachricht erstellt eine neue gespeicherte Unterhaltung.';
+
+  @override
   String get llmWebCookieHint =>
       'Browser erlauben Web-Apps nicht, den Cookie-Header zu setzen. Füge das Konto in der Mobil- oder Desktop-App hinzu.';
 
@@ -76,7 +89,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
-  String get llmCliLogin => 'Sign in with browser';
+  String get llmCliLogin => 'Im Browser anmelden';
 
   @override
   String get llmCliWaiting => 'Complete sign-in in your browser…';
@@ -14749,6 +14762,19 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   AppLocalizationsDeDe() : super('de_DE');
 
   @override
+  String get llmRouteSignIn => 'Anmeldung';
+
+  @override
+  String get llmRouteImport => 'Import';
+
+  @override
+  String get llmRouteGateway => 'Gateway';
+
+  @override
+  String get llmRouteWorkAccount =>
+      'Geschäfts- oder Schulkonto mit Copilot-Lizenz. Gewährt Offlinezugriff auf E-Mails, Chats, Kanäle, Personen, Websites, Transkripte und externe Elemente. Jede Nachricht erstellt eine neue gespeicherte Unterhaltung.';
+
+  @override
   String get llmWebCookieHint =>
       'Browser erlauben Web-Apps nicht, den Cookie-Header zu setzen. Füge das Konto in der Mobil- oder Desktop-App hinzu.';
 
@@ -14766,6 +14792,9 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   @override
   String get llmApiKeyBillingNotice =>
       'Dieser Schlüssel nutzt das API-Kontingent und kann Kosten verursachen. Er meldet dich nicht bei deinem persönlichen Chatkonto an.';
+
+  @override
+  String get llmCliLogin => 'Im Browser anmelden';
 
   @override
   String get galleryPermissionTitle =>

@@ -10,6 +10,19 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get llmRouteSignIn => 'Sign in';
+
+  @override
+  String get llmRouteImport => 'Import';
+
+  @override
+  String get llmRouteGateway => 'Gateway';
+
+  @override
+  String get llmRouteWorkAccount =>
+      'Work or school account with a Copilot license. Grants offline access to mail, chats, channels, people, sites, transcripts and external items. Each message creates a retained conversation.';
+
+  @override
   String get llmWebCookieHint =>
       'Browsers prevent web apps from setting the Cookie header. Add this account in the mobile or desktop app.';
 
@@ -14542,6 +14555,19 @@ class AppLocalizationsEn extends AppLocalizations {
 /// The translations for English, as used in the United States (`en_US`).
 class AppLocalizationsEnUs extends AppLocalizationsEn {
   AppLocalizationsEnUs() : super('en_US');
+
+  @override
+  String get llmRouteSignIn => 'Sign in';
+
+  @override
+  String get llmRouteImport => 'Import';
+
+  @override
+  String get llmRouteGateway => 'Gateway';
+
+  @override
+  String get llmRouteWorkAccount =>
+      'Work or school account with a Copilot license. Grants offline access to mail, chats, channels, people, sites, transcripts and external items. Each message creates a retained conversation.';
 
   @override
   String get llmWebCookieHint =>

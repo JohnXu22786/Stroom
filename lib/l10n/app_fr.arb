@@ -1,4 +1,9 @@
 {
+  "llmCliLogin": "Se connecter avec le navigateur",
+  "llmRouteSignIn": "Connexion",
+  "llmRouteImport": "Importation",
+  "llmRouteGateway": "Passerelle",
+  "llmRouteWorkAccount": "Compte professionnel ou scolaire avec licence Copilot. Autorise l’accès hors connexion aux e-mails, conversations, canaux, personnes, sites, transcriptions et éléments externes. Chaque message crée une conversation qui est conservée.",
   "llmWebCookieHint": "Le navigateur empêche les applications web de définir l’en-tête Cookie. Ajoutez ce compte dans l’application mobile ou de bureau.",
   "llmNotionRetention": "Chaque message enregistre une nouvelle conversation dans votre espace Notion.",
   "llmPersonalSubscription": "Abonnement personnel",

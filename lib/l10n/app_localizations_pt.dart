@@ -10,6 +10,19 @@ class AppLocalizationsPt extends AppLocalizations {
   AppLocalizationsPt([String locale = 'pt']) : super(locale);
 
   @override
+  String get llmRouteSignIn => 'Entrar';
+
+  @override
+  String get llmRouteImport => 'Importar';
+
+  @override
+  String get llmRouteGateway => 'Gateway';
+
+  @override
+  String get llmRouteWorkAccount =>
+      'Conta profissional ou escolar com licença do Copilot. Permite acesso offline a e-mails, chats, canais, pessoas, sites, transcrições e itens externos. Cada mensagem cria uma conversa que é guardada.';
+
+  @override
   String get llmWebCookieHint =>
       'O navegador impede que aplicativos web definam o cabeçalho Cookie. Adicione a conta no aplicativo móvel ou para computador.';
 
@@ -76,7 +89,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
-  String get llmCliLogin => 'Sign in with browser';
+  String get llmCliLogin => 'Entrar pelo navegador';
 
   @override
   String get llmCliWaiting => 'Complete sign-in in your browser…';
@@ -14734,6 +14747,19 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   AppLocalizationsPtBr() : super('pt_BR');
 
   @override
+  String get llmRouteSignIn => 'Entrar';
+
+  @override
+  String get llmRouteImport => 'Importar';
+
+  @override
+  String get llmRouteGateway => 'Gateway';
+
+  @override
+  String get llmRouteWorkAccount =>
+      'Conta profissional ou escolar com licença do Copilot. Permite acesso offline a e-mails, chats, canais, pessoas, sites, transcrições e itens externos. Cada mensagem cria uma conversa que é guardada.';
+
+  @override
   String get llmWebCookieHint =>
       'O navegador impede que aplicativos web definam o cabeçalho Cookie. Adicione a conta no aplicativo móvel ou para computador.';
 
@@ -14751,6 +14777,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get llmApiKeyBillingNotice =>
       'Esta chave usa a cota da API e pode gerar cobranças. Ela não conecta você à sua conta pessoal de chat.';
+
+  @override
+  String get llmCliLogin => 'Entrar pelo navegador';
 
   @override
   String get galleryPermissionTitle =>

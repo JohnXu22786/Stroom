@@ -196,7 +196,7 @@ void main() {
     await openEditor(tester);
     await tester.enterText(find.byType(TextField).first, 'perplexity');
     await tester.pumpAndSettle();
-    expect(find.text('Cookie · Web search · Auto / Sonar'), findsOneWidget);
+    expect(find.text('Import · Cookie · Web search · Auto / Sonar'), findsOneWidget);
   });
 
   final console = find.text('Open official key console');
@@ -582,7 +582,7 @@ void main() {
       } else {
         await tester.pumpAndSettle();
       }
-      if (search) expect(find.text('Cookie · 联网搜索 · Auto / Sonar'), findsOneWidget);
+      if (search) expect(find.text('导入 · Cookie · 联网搜索 · Auto / Sonar'), findsOneWidget);
       await tester.tap(find.byKey(ValueKey(site == 'Meta AI Web' ? 'llm_muse_web_cookie' : site == 'Gemini Web' ? 'llm_gemini_web_cookie' : site == 'Claude Web' ? 'llm_claude_web_cookie' : 'llm_${site.toLowerCase()}_cookie')));
       if (grok || v0) {
         await tester.pump();
@@ -1544,6 +1544,62 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('brand searches include imports and related preset groups', (tester) async {
+    await openEditor(tester);
+    final list = tester.widget<ListView>(find.byKey(const PageStorageKey('')));
+    final rows = list.childrenDelegate as SliverChildListDelegate;
+    final keys = rows.children.map((row) => row.key).toList();
+    expect(keys.last, const ValueKey('llm_connector_more'));
+    expect(keys, containsAllInOrder(const [
+      ValueKey('llm_connector_company_g4f_space'),
+      ValueKey('llm_connector_company_iflytek'),
+      ValueKey('llm_connector_company_microsoft'),
+      ValueKey('llm_connector_company_vercel'),
+    ]));
+    for (final (brand, key) in const [
+      ('Anthropic', 'llm_claude_web_cookie'),
+      ('xAI', 'llm_grok_cookie'),
+      ('Microsoft', 'llm_connector_choice_copilot-m365-web'),
+    ]) {
+      await searchPicker(tester, brand);
+      expect(find.byKey(ValueKey(key)), findsOneWidget);
+      expect(find.byKey(const ValueKey('llm_connector_choice_m365-graph')), findsNothing);
+      expect(find.byKey(const ValueKey('llm_graph_work')), findsNothing);
+    }
+  });
+
+  testWidgets('MiniMax groups both Code regions and the gateway', (tester) async {
+    final service = LlmAccountConnectorService(
+      preferences: _MemoryPreferences(),
+      credentialStore: _MemoryCredentialStore(),
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: LlmAccountManagementPage(gateway: _testGateway(service)),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('添加账号'));
+    await tester.pumpAndSettle();
+    final group = find.byKey(const ValueKey('llm_connector_company_minimax'));
+    await tester.scrollUntilVisible(
+      group,
+      400,
+      scrollable: find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      ).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(group);
+    await tester.pumpAndSettle();
+    for (final id in ['minimax', 'minimax-cn', 'minimax-code', 'minimax-code-cn']) {
+      expect(find.byKey(ValueKey('llm_connector_choice_$id')), findsOneWidget);
+    }
+    expect(find.byKey(const ValueKey('llm_service_preset_minimax-code-gateway')), findsOneWidget);
+    await searchPicker(tester, 'minimax-code-cn');
+    expect(find.byKey(const ValueKey('llm_connector_choice_minimax-code-cn')), findsOneWidget);
+    expect(find.byKey(const ValueKey('llm_connector_choice_minimax-code')), findsNothing);
+  });
+
   testWidgets('connector browser puts custom endpoint first', (tester) async {
     final service = LlmAccountConnectorService(
       preferences: _MemoryPreferences(),
@@ -1654,7 +1710,12 @@ void main() {
       );
       expect(find.text('ChatGPT subscription'), findsOneWidget);
       expect(find.text('Local Codex CLI'), findsOneWidget);
-      expect(find.text('OAuth'), findsNothing);
+      expect(find.byKey(const ValueKey('llm_connector_choice_codex-device')), findsOneWidget);
+      expect(find.byKey(const ValueKey('llm_service_preset_codex-gateway')), findsOneWidget);
+      expect(find.descendant(
+        of: find.byKey(const ValueKey('llm_connector_choice_codex')),
+        matching: find.text('OAuth'),
+      ), findsNothing);
       await tester.enterText(
         find.byKey(const ValueKey('llm_connector_picker_search')),
         'codex',
@@ -2262,6 +2323,14 @@ void main() {
       final tile = find.byKey(const ValueKey('llm_personal_claude'));
       expect(tile.hitTestable(), findsOneWidget);
       expect(find.descendant(of: tile, matching: find.textContaining(label)), findsOneWidget);
+      if (german) {
+        await tester.enterText(search, 'Anmeldung');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 450));
+        final results = tester.widget<ListView>(find.byKey(const ValueKey('anmeldung')));
+        final rows = results.childrenDelegate as SliverChildListDelegate;
+        expect(rows.children.map((row) => row.key), contains(const ValueKey('llm_personal_claude')));
+      }
       expect(tester.takeException(), isNull);
     });
   }
@@ -2300,11 +2369,20 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
       expect(find.textContaining('retained conversation'),findsOneWidget);
+      await tester.enterText(search, 'm365-graph');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(find.byKey(const ValueKey('llm_connector_choice_m365-graph')), findsNothing);
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
-      await tester.ensureVisible(find.byKey(const ValueKey('llm_graph_work')));
-      await tester.tap(find.byKey(const ValueKey('llm_graph_work')).hitTestable());
+      final workTitle = find.descendant(
+        of: find.byKey(const ValueKey('llm_graph_work')),
+        matching: find.text('Microsoft 365 Copilot'),
+      );
+      await tester.ensureVisible(workTitle);
+      await tester.pump();
+      await tester.tap(workTitle.hitTestable());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
       await tester.tap(find.text('System browser'));
@@ -2324,7 +2402,7 @@ void main() {
 
   for (final provider in ['claude', 'gemini']) {
     for (final dark in [false, true]) {
-      testWidgets('prefer $provider login on compact picker dark=$dark', (tester) async {
+      testWidgets('neutral $provider routes on compact picker dark=$dark', (tester) async {
         final original = UrlLauncherPlatform.instance;
         addTearDown(() => UrlLauncherPlatform.instance = original);
         UrlLauncherPlatform.instance = _ConsoleLauncher()..supported = true;
@@ -2351,8 +2429,22 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
         final login = find.byKey(ValueKey('llm_personal_$provider'));
         final gateway = find.byKey(ValueKey('llm_service_preset_$provider-gateway'));
-        expect(tester.getTopLeft(login).dy, lessThan(tester.getTopLeft(gateway).dy));
-        expect(login.hitTestable(), findsOneWidget);
+        final direct = find.byKey(ValueKey('llm_connector_choice_$provider'));
+        final results = find.descendant(
+          of: find.byKey(ValueKey(provider)),
+          matching: find.byType(Scrollable),
+        ).first;
+        final directOffset = tester.getTopLeft(direct).dy;
+        for (final route in [login, gateway]) {
+          await tester.scrollUntilVisible(route, 120, scrollable: results);
+          await tester.pump();
+          final scroll = tester.state<ScrollableState>(results);
+          final offset = tester.getTopLeft(route).dy + scroll.position.pixels;
+          if (route == gateway || provider == 'claude') {
+            expect(directOffset, lessThan(offset));
+          }
+          expect(route.hitTestable(), findsOneWidget);
+        }
         expect(tester.takeException(), isNull);
       });
     }
@@ -2464,7 +2556,7 @@ void main() {
       var picks = 0;
       await tester.pumpWidget(MaterialApp(
         theme: dark ? ThemeData.dark() : ThemeData.light(),
-        builder: (context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5)),child:child!),
+        builder: (context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1.5), disableAnimations: true),child:child!),
         home: LlmAccountManagementPage(gateway: gateway,
           pickGoogleRegistration: () async => switch (picks++) {
             0 => null,

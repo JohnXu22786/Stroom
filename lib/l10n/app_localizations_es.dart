@@ -10,6 +10,19 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
+  String get llmRouteSignIn => 'Iniciar sesión';
+
+  @override
+  String get llmRouteImport => 'Importar';
+
+  @override
+  String get llmRouteGateway => 'Puerta de enlace';
+
+  @override
+  String get llmRouteWorkAccount =>
+      'Cuenta profesional o educativa con licencia de Copilot. Permite el acceso sin conexión al correo, chats, canales, personas, sitios, transcripciones y elementos externos. Cada mensaje crea una conversación que se conserva.';
+
+  @override
   String get llmWebCookieHint =>
       'El navegador impide que las aplicaciones web definan el encabezado Cookie. Añade la cuenta en la aplicación móvil o de escritorio.';
 
@@ -76,7 +89,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Code Assist requires interactive Google sign-in in a desktop terminal. Text only.';
 
   @override
-  String get llmCliLogin => 'Sign in with browser';
+  String get llmCliLogin => 'Iniciar sesión en el navegador';
 
   @override
   String get llmCliWaiting => 'Complete sign-in in your browser…';
@@ -14776,6 +14789,19 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   AppLocalizationsEsEs() : super('es_ES');
 
   @override
+  String get llmRouteSignIn => 'Iniciar sesión';
+
+  @override
+  String get llmRouteImport => 'Importar';
+
+  @override
+  String get llmRouteGateway => 'Puerta de enlace';
+
+  @override
+  String get llmRouteWorkAccount =>
+      'Cuenta profesional o educativa con licencia de Copilot. Permite el acceso sin conexión al correo, chats, canales, personas, sitios, transcripciones y elementos externos. Cada mensaje crea una conversación que se conserva.';
+
+  @override
   String get llmWebCookieHint =>
       'El navegador impide que las aplicaciones web definan el encabezado Cookie. Añade la cuenta en la aplicación móvil o de escritorio.';
 
@@ -14793,6 +14819,9 @@ class AppLocalizationsEsEs extends AppLocalizationsEs {
   @override
   String get llmApiKeyBillingNotice =>
       'Esta clave usa la cuota de la API y puede generar cargos. No inicia sesión en tu cuenta personal de chat.';
+
+  @override
+  String get llmCliLogin => 'Iniciar sesión en el navegador';
 
   @override
   String get galleryPermissionTitle =>

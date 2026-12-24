@@ -1,4 +1,9 @@
 {
+  "llmCliLogin": "브라우저로 로그인",
+  "llmRouteSignIn": "로그인",
+  "llmRouteImport": "가져오기",
+  "llmRouteGateway": "게이트웨이",
+  "llmRouteWorkAccount": "Copilot 라이선스가 있는 회사 또는 학교 계정입니다. 메일, 채팅, 채널, 사용자, 사이트, 대화 기록 및 외부 항목에 대한 오프라인 액세스를 허용합니다. 메시지를 보낼 때마다 새 대화가 생성되어 보관됩니다.",
   "llmWebCookieHint": "브라우저에서는 웹 앱이 Cookie 헤더를 설정할 수 없습니다. 모바일 또는 데스크톱 앱에서 계정을 추가하세요.",
   "llmNotionRetention": "메시지를 보낼 때마다 Notion 워크스페이스에 새 대화가 저장됩니다.",
   "llmPersonalSubscription": "개인 구독",

@@ -121,6 +121,30 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @llmRouteSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get llmRouteSignIn;
+
+  /// No description provided for @llmRouteImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get llmRouteImport;
+
+  /// No description provided for @llmRouteGateway.
+  ///
+  /// In en, this message translates to:
+  /// **'Gateway'**
+  String get llmRouteGateway;
+
+  /// No description provided for @llmRouteWorkAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Work or school account with a Copilot license. Grants offline access to mail, chats, channels, people, sites, transcripts and external items. Each message creates a retained conversation.'**
+  String get llmRouteWorkAccount;
+
   /// No description provided for @llmWebCookieHint.
   ///
   /// In en, this message translates to:
