@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stroom/widgets/constrained_text.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/home_page.dart';
 
@@ -30,7 +31,8 @@ void main() {
     final settingsTab = find.descendant(
       of: find.byKey(const ValueKey('home-bottom-navigation')),
       matching: find.byWidgetPredicate(
-        (widget) => widget is Semantics && widget.label == 'Einstellungen',
+        (widget) =>
+            widget is Semantics && widget.properties.label == 'Einstellungen',
       ),
     );
     expect(settingsTab, findsOneWidget);
@@ -39,7 +41,7 @@ void main() {
     final filesTab = find.descendant(
       of: find.byKey(const ValueKey('home-bottom-navigation')),
       matching: find.byWidgetPredicate(
-        (widget) => widget is Semantics && widget.label == 'Dateien',
+        (widget) => widget is Semantics && widget.properties.label == 'Dateien',
       ),
     );
     await tester.tap(filesTab);
@@ -62,7 +64,8 @@ void main() {
     final portugueseSettingsTab = find.descendant(
       of: find.byKey(const ValueKey('home-bottom-navigation')),
       matching: find.byWidgetPredicate(
-        (widget) => widget is Semantics && widget.label == 'Configurações',
+        (widget) =>
+            widget is Semantics && widget.properties.label == 'Configurações',
       ),
     );
     expect(portugueseSettingsTab, findsOneWidget);
@@ -90,7 +93,8 @@ void main() {
       find.descendant(
         of: find.byKey(const ValueKey('home-bottom-navigation')),
         matching: find.byWidgetPredicate(
-          (widget) => widget is Semantics && widget.label == 'Configurações',
+          (widget) =>
+              widget is Semantics && widget.properties.label == 'Configurações',
         ),
       ),
       findsOneWidget,
