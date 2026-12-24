@@ -38,12 +38,7 @@ void main() {
     expect(settingsTab, findsOneWidget);
     expect(tester.getSemantics(settingsTab).label, 'Einstellungen');
 
-    final filesTab = find.descendant(
-      of: find.byKey(const ValueKey('home-bottom-navigation')),
-      matching: find.byWidgetPredicate(
-        (widget) => widget is Semantics && widget.properties.label == 'Dateien',
-      ),
-    );
+    final filesTab = find.bySemanticsLabel('Dateien');
     await tester.tap(filesTab);
     await tester.pump();
     expect(container.read(selectedPageProvider), AppPage.files);
