@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' show Random;
 import 'package:dio/dio.dart';
@@ -24,25 +25,38 @@ class CodexDeviceGrant {
 }
 
 class InfCodeGrant {
-  final LlmOAuthLoopback _listener;
+  final LlmOAuthLoopback? _listener;
+  final _redirect = Completer<Uri>();
+  bool _closed = false;
+  bool get inApp => _listener == null;
+
+  bool handleRedirect(Uri uri) {
+    if (!inApp || uri.scheme != 'http' || uri.host != '127.0.0.1' ||
+        uri.port != 56124 || uri.path != '/callback') return false;
+    if (!_closed && !_redirect.isCompleted && DateTime.now().isBefore(expiresAt)) {
+      _redirect.complete(uri);
+    }
+    return true;
+  }
+
   final String _state;
   final expiresAt = DateTime.now().add(const Duration(minutes: 5));
   InfCodeGrant._(this._listener, this._state);
 
-  static Future<InfCodeGrant> start() async {
+  static Future<InfCodeGrant> start({bool inApp = false}) async {
     final random = Random.secure();
     final state = base64Url.encode(List.generate(32, (_) => random.nextInt(256)));
-    return InfCodeGrant._(await LlmOAuthLoopback.bind('/callback', port: 56124), state);
+    return InfCodeGrant._(inApp ? null : await LlmOAuthLoopback.bind('/callback', port: 56124), state);
   }
 
   Uri get login => Uri.https('www.tokensinfinity.com', '/infcode/login', {
-    'loginType': '', 'type': 'editor', 'redirect': _listener.redirectUri.toString(),
+    'loginType': '', 'type': 'editor', 'redirect': _listener?.redirectUri.toString() ?? 'http://127.0.0.1:56124/callback',
     'scope': 'profile', 'state': _state, 'client_id': 'infcode',
   });
 
   static String? callbackCode(Uri callback, String state) {
     final params = callback.queryParametersAll;
-    if (callback.origin != 'http://127.0.0.1:56124' || callback.path != '/callback' ||
+    if (callback.scheme != 'http' || callback.userInfo.isNotEmpty || callback.origin != 'http://127.0.0.1:56124' || callback.path != '/callback' ||
         callback.hasFragment || params.containsKey('error') || params['state']?.length != 1 ||
         params['state']!.single != state || params['code']?.length != 1) return null;
     final code = params['code']!.single.trim();
@@ -733,11 +747,11 @@ class LlmOAuthTokenClient {
     final listener = grant._listener;
     try {
       final callback = await Future.any<Uri>([
-        listener.nextCallback(),
+        listener?.nextCallback() ?? grant._redirect.future,
         cancel.whenCancel.then<Uri>((error) => throw error),
       ]).timeout(grant.expiresAt.difference(DateTime.now()));
       final code = InfCodeGrant.callbackCode(callback, grant._state);
-      await listener.respond(accepted: code != null && !cancel.isCancelled);
+      await listener?.respond(accepted: code != null && !cancel.isCancelled);
       if (code == null || cancel.isCancelled) throw const LlmOAuthFlowException();
       final result = await _dio.postUri<Object?>(
         Uri.https('www.tokensinfinity.com', '/acode/v1/login_by_authcode'),
@@ -756,7 +770,8 @@ class LlmOAuthTokenClient {
     } catch (_) {
       throw const LlmOAuthFlowException();
     } finally {
-      await listener.close();
+      grant._closed = true;
+      await listener?.close();
     }
   }
 

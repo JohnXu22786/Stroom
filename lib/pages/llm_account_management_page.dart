@@ -2798,6 +2798,7 @@ class _DeviceAuthorizationDialogState
                 'Open ${widget.providerName} in Stroom',
             buttonLabel: l10n?.llmDeviceAuthorizationInAppShort ?? 'In Stroom',
           ),
+        if (_redirectHandler == null)
         _browserButton(
           key: const ValueKey('device_authorization_open_system'),
           onPressed: enabled ? _openSystem : null,
@@ -2901,12 +2902,18 @@ class _DeviceAuthorizationDialogState
         : complete;
   }
 
+  bool Function(Uri)? get _redirectHandler {
+    final auth = _authorization;
+    return auth is InAppDeviceRedirect ? (auth as InAppDeviceRedirect).redirectHandler : null;
+  }
+
   Future<void> _openInApp() async {
     setState(() => _openError = null);
     final navigator = Navigator.of(context);
     final route = MaterialPageRoute<bool>(
       builder: (_) => BrowserPage(
         initialUrl: _openUri.toString(),
+        oauthRedirectHandler: _redirectHandler,
         sensitiveNavigation: true,
         closeOnInitialUrlFailure: true,
       ),
@@ -3073,7 +3080,11 @@ class _DeviceAuthorizationDialogState
               'Waiting for ${widget.providerName}…');
     final supportsInAppBrowser =
         hasAccountWebView(Theme.of(context).platform);
-    final guidance = completeAvailable
+    final guidance = _redirectHandler != null
+        ? (Localizations.localeOf(context).languageCode == 'zh'
+            ? '在 Stroom 内完成 Inf Code 授权，成功后将自动返回。'
+            : 'Authorize Inf Code in Stroom. This page will close automatically after approval.')
+        : completeAvailable
         ? (l10n?.llmDeviceAuthorizationCompleteLink(widget.providerName) ??
               'Open the ${widget.providerName} link; it may fill in the code automatically.')
         : (l10n?.llmDeviceAuthorizationPasteCode(widget.providerName) ??

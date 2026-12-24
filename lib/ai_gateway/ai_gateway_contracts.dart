@@ -605,6 +605,10 @@ abstract interface class AiGatewayOAuthAuthorization {
 
 /// Public, non-secret progress for a provider device-code login. Token values
 /// stay behind the Gateway and are saved directly to secure storage.
+abstract interface class InAppDeviceRedirect {
+  bool Function(Uri)? get redirectHandler;
+}
+
 abstract interface class AiGatewayOAuthDeviceAuthorization {
   Uri get verificationUri;
   Uri get verificationUriComplete;
