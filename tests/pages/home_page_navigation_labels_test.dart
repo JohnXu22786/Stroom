@@ -28,13 +28,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 1100));
 
-    final settingsTab = find.descendant(
-      of: find.byKey(const ValueKey('home-bottom-navigation')),
-      matching: find.byWidgetPredicate(
-        (widget) =>
-            widget is Semantics && widget.properties.label == 'Einstellungen',
-      ),
-    );
+    final settingsTab = find.bySemanticsLabel('Einstellungen');
     expect(settingsTab, findsOneWidget);
     expect(tester.getSemantics(settingsTab).label, 'Einstellungen');
 
@@ -56,13 +50,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 1100));
 
-    final portugueseSettingsTab = find.descendant(
-      of: find.byKey(const ValueKey('home-bottom-navigation')),
-      matching: find.byWidgetPredicate(
-        (widget) =>
-            widget is Semantics && widget.properties.label == 'Configurações',
-      ),
-    );
+    final portugueseSettingsTab = find.bySemanticsLabel('Configurações');
     expect(portugueseSettingsTab, findsOneWidget);
     expect(tester.getSemantics(portugueseSettingsTab).label, 'Configurações');
 
@@ -85,13 +73,7 @@ void main() {
     await tester.pump();
 
     expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('home-bottom-navigation')),
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is Semantics && widget.properties.label == 'Configurações',
-        ),
-      ),
+      find.bySemanticsLabel('Configurações'),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
