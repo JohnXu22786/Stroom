@@ -1231,7 +1231,7 @@ class LlmConnectorHttpClient {
             responseType: ResponseType.stream,
             validateStatus: (status) => status != null,
             followRedirects:
-                run == null && storedAccount.connectorType != 'inf-code' &&
+                run == null && storedAccount.connectorType != 'codex-device' && storedAccount.connectorType != 'inf-code' &&
                 !qwenWorkTypes.contains(storedAccount.connectorType) &&
                 !storedAccount.connectorType.startsWith('minimax-code') &&
                 storedAccount.authType != 'cookie' &&
@@ -1628,7 +1628,7 @@ class LlmConnectorHttpClient {
             headerObservation,
             completed,
             requireResponsesCompletion:
-                storedAccount.connectorType == 'codex' &&
+                const {'codex', 'codex-device'}.contains(storedAccount.connectorType) &&
                     storedAccount.authType == 'oauth',
           );
           return LlmConnectorResponse(
@@ -1652,7 +1652,7 @@ class LlmConnectorHttpClient {
                 ?.toLowerCase()
                 .contains('text/event-stream') ??
             false;
-        if (storedAccount.connectorType == 'codex' &&
+        if (const {'codex', 'codex-device'}.contains(storedAccount.connectorType) &&
             storedAccount.authType == 'oauth' &&
             !isSseResponse) {
           throw const LlmConnectorHttpException();
@@ -1660,7 +1660,7 @@ class LlmConnectorHttpClient {
         final decoded = qwenWorkTypes.contains(storedAccount.connectorType)
             ? _bufferOpenAiChatSse(rawResponse)
             : !stream &&
-                storedAccount.connectorType == 'codex' &&
+                const {'codex', 'codex-device'}.contains(storedAccount.connectorType) &&
                 storedAccount.authType == 'oauth' &&
                 isSseResponse
             ? _bufferOpenAiResponsesSse(rawResponse, requireCompleted: true)

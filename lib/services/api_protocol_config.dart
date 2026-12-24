@@ -116,7 +116,7 @@ String firstNonEmptyProtocol(Iterable<String?> values) {
 
 String builtinDefaultApiProtocolForConnector(String? connectorType) =>
     switch (connectorType) {
-      'codex' || 'codex-app-server' => 'openai.responses',
+      'codex-device' || 'codex' || 'codex-app-server' => 'openai.responses',
       'xai' ||
       'grok-cli' ||
       'xai-oauth' ||
@@ -288,7 +288,7 @@ Set<String> supportedApiProtocolsForSupplier(
     'muse-code' =>
       'openai.responses',
     'vertex' ||
-    'codex' ||
+    'codex-device' || 'codex' ||
     'antigravity' ||
     'devin' =>
       supplierProtocol,

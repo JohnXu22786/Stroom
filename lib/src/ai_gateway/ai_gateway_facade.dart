@@ -1169,12 +1169,20 @@ class _LlmGatewayOAuthAuthorization
   Future<AiGatewayOAuthDeviceAuthorization> beginKiloDeviceAuthorization(
     AiGatewayAccount account,
   ) async {
-    if (!const {'kilocode', 'megabrain', 'mistral-vibe', ...qwenWorkTypes, 'inf-code', 'freebuff', 'minimax-code', 'minimax-code-cn'}.contains(account.connectorType) ||
+    if (!const {'kilocode', 'megabrain', 'mistral-vibe', ...qwenWorkTypes, 'codex-device', 'inf-code', 'freebuff', 'minimax-code', 'minimax-code-cn'}.contains(account.connectorType) ||
         account.authType != 'oauth' ||
         !LlmOAuthProviderPolicy.forProvider(account.connectorType).supported) {
       throw const AiGatewayOAuthException();
     }
     try {
+      if (account.connectorType == 'codex-device') {
+        return _LlmKiloDeviceAuthorization(
+          account: account,
+          codex: await _tokenClient.startCodexDevice(),
+          tokenClient: _tokenClient,
+          accountManagement: _accountManagement,
+        );
+      }
       if (account.connectorType == 'inf-code') {
         return _LlmKiloDeviceAuthorization(
           account: account,
@@ -1793,6 +1801,7 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization {
   final FreebuffGrant? _freebuff;
   final QwenWorkGrant? _qwen;
   final InfCodeGrant? _infCode;
+  final CodexDeviceGrant? _codex;
   final LlmOAuthTokenClient _tokenClient;
   final _LlmGatewayAccountManagement _accountManagement;
   final CancelToken _cancelToken = CancelToken();
@@ -1808,6 +1817,7 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization {
     FreebuffGrant? freebuff,
     QwenWorkGrant? qwen,
     InfCodeGrant? infCode,
+    CodexDeviceGrant? codex,
     required LlmOAuthTokenClient tokenClient,
     required _LlmGatewayAccountManagement accountManagement,
   })  : _account = account,
@@ -1817,26 +1827,27 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization {
         _freebuff = freebuff,
         _qwen = qwen,
         _infCode = infCode,
+        _codex = codex,
         _tokenClient = tokenClient,
         _accountManagement = accountManagement {
     _completed = _complete();
   }
 
   @override
-  Uri get verificationUri => _infCode?.login ?? _qwen?.login ?? _freebuff?.verificationUri ?? _miniMax?.verificationUri ?? _vibe?.verificationUri ?? _deviceCode!.verificationUri;
+  Uri get verificationUri => _codex?.login ?? _infCode?.login ?? _qwen?.login ?? _freebuff?.verificationUri ?? _miniMax?.verificationUri ?? _vibe?.verificationUri ?? _deviceCode!.verificationUri;
 
   @override
-  Uri get verificationUriComplete => _infCode?.login ?? _qwen?.login ?? _freebuff?.verificationUri ?? _miniMax?.verificationUriComplete ?? _vibe?.verificationUri ?? _deviceCode!.verificationUriComplete;
+  Uri get verificationUriComplete => _codex?.login ?? _infCode?.login ?? _qwen?.login ?? _freebuff?.verificationUri ?? _miniMax?.verificationUriComplete ?? _vibe?.verificationUri ?? _deviceCode!.verificationUriComplete;
 
   @override
   bool get hasCompleteVerificationUri =>
       _infCode != null || _qwen != null || _freebuff != null || _vibe != null || verificationUriComplete != verificationUri;
 
   @override
-  String get userCode => _miniMax?.userCode ?? _deviceCode?.userCode ?? '';
+  String get userCode => _codex?.userCode ?? _miniMax?.userCode ?? _deviceCode?.userCode ?? '';
 
   @override
-  DateTime? get expiresAt => _infCode?.expiresAt ?? _qwen?.expiresAt ?? _freebuff?.expiresAt ?? _miniMax?.expiresAt ?? _vibe?.expiresAt;
+  DateTime? get expiresAt => _codex?.expiresAt ?? _infCode?.expiresAt ?? _qwen?.expiresAt ?? _freebuff?.expiresAt ?? _miniMax?.expiresAt ?? _vibe?.expiresAt;
 
   @override
   bool get approvalReceived => _approvalReceived;
@@ -1859,7 +1870,9 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization {
 
   Future<AiGatewayAccount> _complete() async {
     try {
-      final tokenBundle = _infCode != null
+      final tokenBundle = _codex != null
+          ? await _tokenClient.pollCodexDevice(_codex, _cancelToken)
+          : _infCode != null
           ? await _tokenClient.completeInfCode(_infCode, _cancelToken)
           : _qwen != null
           ? await _tokenClient.pollQwenWorkAuthorization(_qwen, _cancelToken)
@@ -1875,7 +1888,7 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization {
       );
       if (_cancelToken.isCancelled) throw const AiGatewayOAuthException();
       _markApprovalReceived();
-      final defaults = _infCode != null ? infCodeModels : _qwen != null
+      final defaults = _codex != null ? kPinnedCodexModels : _infCode != null ? infCodeModels : _qwen != null
           ? (tokenBundle['qwork'] as Map).keys.cast<String>().toList()
           : _freebuff != null ? freebuffAgents.keys.toList()
           : _miniMax != null
