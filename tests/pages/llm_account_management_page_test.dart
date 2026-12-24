@@ -575,16 +575,16 @@ void main() {
       };
       final query = dark ? modelQueries[site] : null;
       await tester.enterText(find.byType(TextField).first, query ?? site.toLowerCase());
-      if (grok || v0) {
+      if (grok || v0 || poe) {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
-        await tester.ensureVisible(find.byKey(ValueKey(v0 ? 'llm_v0_cookie' : 'llm_grok_cookie')));
+        await tester.ensureVisible(find.byKey(ValueKey('llm_${site.toLowerCase()}_cookie')));
       } else {
         await tester.pumpAndSettle();
       }
       if (search) expect(find.text('导入 · Cookie · 联网搜索 · Auto / Sonar'), findsOneWidget);
       await tester.tap(find.byKey(ValueKey(site == 'Meta AI Web' ? 'llm_muse_web_cookie' : site == 'Gemini Web' ? 'llm_gemini_web_cookie' : site == 'Claude Web' ? 'llm_claude_web_cookie' : 'llm_${site.toLowerCase()}_cookie')));
-      if (grok || v0) {
+      if (grok || v0 || poe) {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         expect(cookieField, findsOneWidget);
