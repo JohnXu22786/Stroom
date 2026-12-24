@@ -28,6 +28,8 @@ import '../utils/xxhash64.dart';
 import 'agentrouter_claude_version_resolver.dart';
 import 'ai_horde_connector.dart';
 import 'llm_oauth_flow.dart';
+import 'freebuff_run.dart';
+import 'qwenwork.dart';
 import 'llm_oauth_token_client.dart';
 import 'devin_connect_rpc.dart';
 import 'qoder_cli_service.dart';
@@ -784,6 +786,49 @@ abstract final class LlmConnectorRegistry {
       modelCatalog: kPinnedQoderModels,
     ),
     LlmConnectorDefinition(
+      id: 'qwenwork',
+      displayName: 'QwenWork',
+      protocol: LlmNativeProtocol.openAIChatCompletions,
+      authTypes: {'oauth'},
+      modelCatalog: [],
+    ),
+    LlmConnectorDefinition(
+      id: 'qwenwork-enterprise',
+      displayName: 'QwenWork Enterprise',
+      protocol: LlmNativeProtocol.openAIChatCompletions,
+      authTypes: {'oauth'},
+      modelCatalog: [],
+    ),
+    LlmConnectorDefinition(
+      id: 'inf-code',
+      displayName: 'Inf Code',
+      protocol: LlmNativeProtocol.openAIChatCompletions,
+      authTypes: {'oauth'},
+      modelCatalog: infCodeModels,
+    ),
+    LlmConnectorDefinition(
+      id: 'freebuff',
+      displayName: 'Freebuff',
+      protocol: LlmNativeProtocol.openAIChatCompletions,
+      authTypes: {'oauth'},
+      modelCatalog: ['deepseek/deepseek-v4-flash', 'deepseek/deepseek-v4-pro',
+        'openai/gpt-5.6-luna', 'minimax/minimax-m3', 'mimo/mimo-v2.5', 'z-ai/glm-5.2'],
+    ),
+    LlmConnectorDefinition(
+      id: 'minimax-code',
+      displayName: 'MiniMax Code',
+      protocol: LlmNativeProtocol.anthropicMessages,
+      authTypes: {'oauth'},
+      modelCatalog: ['MiniMax-M3.1-Flash', 'MiniMax-M3'],
+    ),
+    LlmConnectorDefinition(
+      id: 'minimax-code-cn',
+      displayName: 'MiniMax Code CN',
+      protocol: LlmNativeProtocol.anthropicMessages,
+      authTypes: {'oauth'},
+      modelCatalog: ['MiniMax-M3.1-Flash', 'MiniMax-M3'],
+    ),
+    LlmConnectorDefinition(
       id: 'mistral-vibe',
       displayName: 'Mistral Vibe',
       protocol: LlmNativeProtocol.openAIChatCompletions,
@@ -1044,9 +1089,9 @@ abstract final class LlmConnectorRegistry {
         'gitlab-duo' ||
         'zed-hosted' ||
         'qoder' ||
-        'mistral-vibe' || 'megabrain' ||
+        'qwenwork' || 'qwenwork-enterprise' || 'inf-code' || 'freebuff' || 'mistral-vibe' || 'megabrain' ||
         'kilocode' => 'openai',
-        'claude' => 'anthropic',
+        'minimax-code' || 'minimax-code-cn' || 'claude' => 'anthropic',
         'gemini' => 'google.gemini.generate_content',
         'aistudio' => 'google.gemini.generate_content',
         'gemini-interactions' => 'google.gemini.interactions',
@@ -3970,7 +4015,10 @@ class LlmAccountConnectorService {
                 headers: spec.headers,
                 contentType: spec.contentType,
                 responseType: ResponseType.json,
-                followRedirects: account.connectorType != 'amazon-q',
+                followRedirects: account.connectorType != 'amazon-q' &&
+                    account.connectorType != 'inf-code' &&
+                    !account.connectorType.startsWith('minimax-code') &&
+                    !qwenWorkTypes.contains(account.connectorType),
               ),
               cancelToken: cancelToken,
             );
@@ -3999,6 +4047,7 @@ class LlmAccountConnectorService {
         'access_token',
         'accessToken',
         if (account.connectorType == 'trae') 'Token',
+        if (qwenWorkTypes.contains(account.connectorType)) ...['token', 'device_token'],
       ]);
       if (accessToken == null) throw const LlmAccountConnectorException();
       final xaiRefreshScope =
@@ -4779,6 +4828,31 @@ class LlmAccountConnectorService {
             'grant_type': 'refresh_token',
             'refresh_token': refreshToken,
           },
+          contentType: formContentType,
+        );
+      case 'inf-code':
+        return _LlmTokenRefreshRequest(
+          uri: Uri.https('www.tokensinfinity.com', '/acode/v1/refresh_token'),
+          body: {'refresh_token': refreshToken, 'rotate_refresh': true},
+          contentType: 'application/json',
+        );
+      case 'qwenwork' || 'qwenwork-enterprise':
+        final host = qwenWorkHost(account.connectorType, account.endpointConfig['baseUrl']);
+        if (host != bundle['account_host']) return null;
+        return _LlmTokenRefreshRequest(
+          uri: Uri.https(host, '/api/v1/deviceToken/refresh'),
+          body: {'refresh_token': refreshToken, 'target': 'c'},
+          contentType: 'application/json',
+        );
+      case 'minimax-code' || 'minimax-code-cn':
+        final client = _firstString(bundle, const ['client_id']);
+        final host = _firstString(bundle, const ['account_host']);
+        if (client == null || host == null ||
+            host != (account.connectorType == 'minimax-code-cn'
+                ? 'account.minimax.cn' : 'account.minimax.io')) return null;
+        return _LlmTokenRefreshRequest(
+          uri: Uri.https(host, '/oauth2/token'),
+          body: {'client_id': client, 'grant_type': 'refresh_token', 'refresh_token': refreshToken},
           contentType: formContentType,
         );
       case 'kimi-coding':
@@ -8139,6 +8213,16 @@ class LlmNativeRequestBuilder {
         body: jsonEncode(envelope),
       );
     }
+    if (qwenWorkTypes.contains(account.connectorType)) {
+      if (account.authType != 'oauth' || credential == null || body is! Map ||
+          !account.models.any((model) => model.upstreamModelId == modelId)) {
+        throw const LlmAccountConnectorException();
+      }
+      final host = qwenWorkHost(account.connectorType, account.endpointConfig['baseUrl']);
+      final request = qwenWorkChat(host, jsonDecode(credential) as Map, modelId, body, conversationId);
+      return LlmPreparedNativeRequest(uri: request.uri, method: 'POST',
+          headers: request.headers, body: request.body);
+    }
     if (account.connectorType == 'cursor') {
       final accessToken = _credentialBundleString(credential, const [
         'access_token',
@@ -8421,11 +8505,32 @@ class LlmNativeRequestBuilder {
         ]);
         if (machineId != null) headers['x-client-machine-id'] = machineId;
         break;
+      case 'inf-code':
+        if (account.authType != 'oauth' || !infCodeModels.contains(modelId)) {
+          throw const LlmAccountConnectorException();
+        }
+        headers['Authorization'] = 'Bearer $secret';
+        break;
+      case 'freebuff':
+        if (account.authType != 'oauth' || !freebuffAgents.containsKey(modelId)) {
+          throw const LlmAccountConnectorException();
+        }
+        headers['Authorization'] = 'Bearer $secret';
+        break;
       case 'megabrain':
       case 'kilocode':
         headers['Authorization'] =
             'Bearer ${account.authType == 'none' ? 'anonymous' : secret}';
         headers['X-KILOCODE-EDITORNAME'] = 'Stroom';
+        break;
+      case 'minimax-code' || 'minimax-code-cn':
+        if (account.authType != 'oauth' ||
+            !const {'MiniMax-M3.1-Flash', 'MiniMax-M3'}.contains(modelId) ||
+            (nativeFormat != null && nativeFormat != 'anthropic')) {
+          throw const LlmAccountConnectorException();
+        }
+        headers['Authorization'] = 'Bearer $secret';
+        headers['anthropic-version'] = '2023-06-01';
         break;
       case 'claude':
         if (nativeFormat == 'openai.chat_completions') {
@@ -9115,6 +9220,10 @@ class LlmNativeRequestBuilder {
     'codex' ||
     'claude' ||
     'kimi-coding' ||
+    'minimax-code' ||
+    'minimax-code-cn' ||
+    'inf-code' ||
+    'freebuff' ||
     'mistral-vibe' ||
     'megabrain' ||
     'kilocode' ||
@@ -9456,6 +9565,9 @@ class LlmNativeRequestBuilder {
       case 'codex':
         baseUrl = _baseUrl(config, 'https://api.openai.com/v1');
         path = '/responses';
+      case 'minimax-code' || 'minimax-code-cn':
+        baseUrl = 'https://agent.minimax.io';
+        path = '/mavis/api/v1/llm/v1/messages';
       case 'claude':
         baseUrl = _baseUrl(config, 'https://api.anthropic.com');
         path = switch (nativeFormat) {
@@ -9531,6 +9643,12 @@ class LlmNativeRequestBuilder {
         };
       case 'qoder':
         baseUrl = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
+        path = '/chat/completions';
+      case 'inf-code':
+        baseUrl = 'https://www.tokensinfinity.com/acode/v1';
+        path = '/chat/completions';
+      case 'freebuff':
+        baseUrl = 'https://www.codebuff.com/api/v1';
         path = '/chat/completions';
       case 'mistral-vibe':
         baseUrl = 'https://api.mistral.ai/v1';
@@ -10032,6 +10150,9 @@ class LlmNativeRequestBuilder {
       'github' => host == 'api.githubcopilot.com',
       'ghe-copilot' => _validGheCopilotHost(host, account.endpointConfig),
       'qoder' => host == 'dashscope.aliyuncs.com',
+      'minimax-code' || 'minimax-code-cn' => host == 'agent.minimax.io',
+      'inf-code' => host == 'www.tokensinfinity.com',
+      'freebuff' => host == 'www.codebuff.com',
       'mistral-vibe' => host == 'api.mistral.ai',
       'megabrain' => host == 'api.getmegabrain.com',
       'kilocode' => host == 'api.kilo.ai',

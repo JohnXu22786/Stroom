@@ -13,6 +13,8 @@ import '../../ai_gateway/ai_gateway_realtime_session.dart';
 import '../../models/llm_account.dart';
 import '../../services/llm_account_migration_service.dart';
 import '../../services/llm_connector_service.dart';
+import '../../services/freebuff_run.dart';
+import '../../services/qwenwork.dart';
 import '../../services/personal_code_assist.dart';
 import '../../services/personal_claude.dart';
 import '../../services/llm_provider_preset_catalog.dart';
@@ -1167,12 +1169,48 @@ class _LlmGatewayOAuthAuthorization
   Future<AiGatewayOAuthDeviceAuthorization> beginKiloDeviceAuthorization(
     AiGatewayAccount account,
   ) async {
-    if (!const {'kilocode', 'megabrain', 'mistral-vibe'}.contains(account.connectorType) ||
+    if (!const {'kilocode', 'megabrain', 'mistral-vibe', ...qwenWorkTypes, 'inf-code', 'freebuff', 'minimax-code', 'minimax-code-cn'}.contains(account.connectorType) ||
         account.authType != 'oauth' ||
         !LlmOAuthProviderPolicy.forProvider(account.connectorType).supported) {
       throw const AiGatewayOAuthException();
     }
     try {
+      if (account.connectorType == 'inf-code') {
+        return _LlmKiloDeviceAuthorization(
+          account: account,
+          infCode: await InfCodeGrant.start(),
+          tokenClient: _tokenClient,
+          accountManagement: _accountManagement,
+        );
+      }
+      if (qwenWorkTypes.contains(account.connectorType)) {
+        return _LlmKiloDeviceAuthorization(
+          account: account,
+          qwen: QwenWorkGrant(account.connectorType, account.endpointConfig['baseUrl']),
+          tokenClient: _tokenClient,
+          accountManagement: _accountManagement,
+        );
+      }
+      if (account.connectorType == 'freebuff') {
+        return _LlmKiloDeviceAuthorization(
+          account: account,
+          freebuff: await _tokenClient.startFreebuffAuthorization(),
+          tokenClient: _tokenClient,
+          accountManagement: _accountManagement,
+        );
+      }
+      if (account.connectorType.startsWith('minimax-code')) {
+        return _LlmKiloDeviceAuthorization(
+          account: account,
+          miniMax: await _tokenClient.startMiniMaxAuthorization(
+            clientId: const String.fromEnvironment('STROOM_MINIMAX_CODE_CLIENT_ID',
+                defaultValue: 'mcode-public'),
+            china: account.connectorType == 'minimax-code-cn',
+          ),
+          tokenClient: _tokenClient,
+          accountManagement: _accountManagement,
+        );
+      }
       if (account.connectorType == 'mistral-vibe') {
         return _LlmKiloDeviceAuthorization(
           account: account,
@@ -1751,6 +1789,10 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization {
   final AiGatewayAccount _account;
   final LlmKiloDeviceCode? _deviceCode;
   final VibeAuthorization? _vibe;
+  final MiniMaxDeviceGrant? _miniMax;
+  final FreebuffGrant? _freebuff;
+  final QwenWorkGrant? _qwen;
+  final InfCodeGrant? _infCode;
   final LlmOAuthTokenClient _tokenClient;
   final _LlmGatewayAccountManagement _accountManagement;
   final CancelToken _cancelToken = CancelToken();
@@ -1762,31 +1804,39 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization {
     required AiGatewayAccount account,
     LlmKiloDeviceCode? deviceCode,
     VibeAuthorization? vibe,
+    MiniMaxDeviceGrant? miniMax,
+    FreebuffGrant? freebuff,
+    QwenWorkGrant? qwen,
+    InfCodeGrant? infCode,
     required LlmOAuthTokenClient tokenClient,
     required _LlmGatewayAccountManagement accountManagement,
   })  : _account = account,
         _deviceCode = deviceCode,
         _vibe = vibe,
+        _miniMax = miniMax,
+        _freebuff = freebuff,
+        _qwen = qwen,
+        _infCode = infCode,
         _tokenClient = tokenClient,
         _accountManagement = accountManagement {
     _completed = _complete();
   }
 
   @override
-  Uri get verificationUri => _vibe?.verificationUri ?? _deviceCode!.verificationUri;
+  Uri get verificationUri => _infCode?.login ?? _qwen?.login ?? _freebuff?.verificationUri ?? _miniMax?.verificationUri ?? _vibe?.verificationUri ?? _deviceCode!.verificationUri;
 
   @override
-  Uri get verificationUriComplete => _vibe?.verificationUri ?? _deviceCode!.verificationUriComplete;
+  Uri get verificationUriComplete => _infCode?.login ?? _qwen?.login ?? _freebuff?.verificationUri ?? _miniMax?.verificationUriComplete ?? _vibe?.verificationUri ?? _deviceCode!.verificationUriComplete;
 
   @override
   bool get hasCompleteVerificationUri =>
-      _vibe != null || _deviceCode!.verificationUriComplete != _deviceCode.verificationUri;
+      _infCode != null || _qwen != null || _freebuff != null || _vibe != null || verificationUriComplete != verificationUri;
 
   @override
-  String get userCode => _deviceCode?.userCode ?? '';
+  String get userCode => _miniMax?.userCode ?? _deviceCode?.userCode ?? '';
 
   @override
-  DateTime? get expiresAt => _vibe?.expiresAt;
+  DateTime? get expiresAt => _infCode?.expiresAt ?? _qwen?.expiresAt ?? _freebuff?.expiresAt ?? _miniMax?.expiresAt ?? _vibe?.expiresAt;
 
   @override
   bool get approvalReceived => _approvalReceived;
@@ -1809,7 +1859,15 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization {
 
   Future<AiGatewayAccount> _complete() async {
     try {
-      final tokenBundle = _vibe != null
+      final tokenBundle = _infCode != null
+          ? await _tokenClient.completeInfCode(_infCode, _cancelToken)
+          : _qwen != null
+          ? await _tokenClient.pollQwenWorkAuthorization(_qwen, _cancelToken)
+          : _freebuff != null
+          ? await _tokenClient.pollFreebuffAuthorization(_freebuff, _cancelToken)
+          : _miniMax != null
+          ? await _tokenClient.pollMiniMaxAuthorization(_miniMax, _cancelToken)
+          : _vibe != null
           ? await _tokenClient.pollVibeAuthorization(_vibe, cancelToken: _cancelToken)
           : await _tokenClient.pollKiloDeviceAuthorization(
         _deviceCode!,
@@ -1817,7 +1875,12 @@ class _LlmKiloDeviceAuthorization implements AiGatewayOAuthDeviceAuthorization {
       );
       if (_cancelToken.isCancelled) throw const AiGatewayOAuthException();
       _markApprovalReceived();
-      final defaults = _vibe != null ? const ['mistral-vibe-cli-latest']
+      final defaults = _infCode != null ? infCodeModels : _qwen != null
+          ? (tokenBundle['qwork'] as Map).keys.cast<String>().toList()
+          : _freebuff != null ? freebuffAgents.keys.toList()
+          : _miniMax != null
+          ? const ['MiniMax-M3.1-Flash', 'MiniMax-M3']
+          : _vibe != null ? const ['mistral-vibe-cli-latest']
           : _account.connectorType == 'megabrain'
           ? const ['mb-auto/free']
           : kPinnedKiloCodeModels;

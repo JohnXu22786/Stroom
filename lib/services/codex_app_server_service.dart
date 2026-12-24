@@ -644,6 +644,41 @@ class CodexAppServerService {
   })  : processLauncher = processLauncher ?? IoCodexAppServerProcessLauncher(),
         socketConnector = socketConnector ?? IoCodexAppServerSocketConnector();
 
+  Future<bool> deviceLogin(Future<bool> Function(Uri, String) prompt) async {
+    final session = await _start();
+    final rpc = session.rpc;
+    String? pending;
+    try {
+      await rpc.request('initialize', {
+        'clientInfo': {'name': 'stroom', 'title': 'Stroom', 'version': '0.6'},
+        'capabilities': null,
+      });
+      if (await _readAccount(rpc) == CodexAppServerStatus.authenticated) return true;
+      final result = await rpc.request('account/login/start', {'type': 'chatgptDeviceCode'});
+      if (result is! Map || result['type'] != 'chatgptDeviceCode') throw const FormatException();
+      pending = result['loginId'] as String;
+      final url = Uri.parse(result['verificationUrl'] as String);
+      final code = result['userCode'] as String;
+      if (url.origin != 'https://auth.openai.com' || url.userInfo.isNotEmpty ||
+          url.path != '/codex/device' || code.isEmpty) throw const FormatException();
+      if (!await prompt(url, code)) return false;
+      if (await _readAccount(rpc) != CodexAppServerStatus.authenticated) {
+        throw const FormatException();
+      }
+      pending = null;
+      return true;
+    } finally {
+      if (pending != null) {
+        try {
+          await rpc.request('account/login/cancel', {'loginId': pending});
+        } catch (_) {
+          // The server can already have expired this attempt.
+        }
+      }
+      await session.close();
+    }
+  }
+
   Future<CodexAppServerStatusResult> status() async {
     try {
       final session = await _start();

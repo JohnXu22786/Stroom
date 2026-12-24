@@ -123,7 +123,7 @@ String builtinDefaultApiProtocolForConnector(String? connectorType) =>
       'meta' ||
       'muse-code' =>
         'openai.responses',
-      'claude' => 'anthropic.messages',
+      'minimax-code' || 'minimax-code-cn' || 'claude' => 'anthropic.messages',
       'clova-studio' => 'clova.studio.chat',
       'gemini' || 'aistudio' || 'vertex' => 'google.gemini.generate_content',
       'antigravity' => kAntigravityProtocolId,
@@ -227,6 +227,7 @@ Set<String> supportedApiProtocolsForSupplier(
   final builtinProtocols = switch (connectorType) {
     'openai-api' => const {'openai.chat_completions', 'openai.responses'},
     'azure-ai' || 'azure-openai' || 'bedrock' => kCustomHttpApiProtocols,
+    'minimax-code' || 'minimax-code-cn' => const {'anthropic.messages'},
     'claude' => const {'anthropic.messages', 'openai.chat_completions'},
     'gemini' || 'aistudio' => const {
       'google.gemini.generate_content',
@@ -251,7 +252,7 @@ Set<String> supportedApiProtocolsForSupplier(
     'codebuddy-intl' ||
     'workbuddy' ||
     'qoder' ||
-    'mistral-vibe' || 'megabrain' ||
+    'qwenwork' || 'qwenwork-enterprise' || 'inf-code' || 'freebuff' || 'mistral-vibe' || 'megabrain' ||
     'kilocode' ||
     'trae' ||
     'cloudflare-ai' ||

@@ -6,6 +6,61 @@ import 'package:jose/jose.dart';
 import 'package:crypto/crypto.dart';
 
 import 'llm_oauth_flow.dart';
+import 'qwenwork.dart';
+import 'llm_oauth_loopback.dart';
+
+const infCodeModels = ['deepseek-v4-pro', 'deepseek-v4-flash', 'qwen3.8-max',
+  'qwen3.7-plus', 'glm-5.2', 'kimi-k3', 'minimax-m3'];
+
+class InfCodeGrant {
+  final LlmOAuthLoopback _listener;
+  final String _state;
+  final expiresAt = DateTime.now().add(const Duration(minutes: 5));
+  InfCodeGrant._(this._listener, this._state);
+
+  static Future<InfCodeGrant> start() async {
+    final random = Random.secure();
+    final state = base64Url.encode(List.generate(32, (_) => random.nextInt(256)));
+    return InfCodeGrant._(await LlmOAuthLoopback.bind('/callback', port: 56124), state);
+  }
+
+  Uri get login => Uri.https('www.tokensinfinity.com', '/infcode/login', {
+    'loginType': '', 'type': 'editor', 'redirect': _listener.redirectUri.toString(),
+    'scope': 'profile', 'state': _state, 'client_id': 'infcode',
+  });
+
+  static String? callbackCode(Uri callback, String state) {
+    final params = callback.queryParametersAll;
+    if (callback.origin != 'http://127.0.0.1:56124' || callback.path != '/callback' ||
+        callback.hasFragment || params.containsKey('error') || params['state']?.length != 1 ||
+        params['state']!.single != state || params['code']?.length != 1) return null;
+    final code = params['code']!.single.trim();
+    return code.isEmpty ? null : code;
+  }
+}
+
+class FreebuffGrant {
+  final Uri verificationUri;
+  final DateTime expiresAt;
+  final Uri _status;
+  const FreebuffGrant._(this.verificationUri, this.expiresAt, this._status);
+}
+
+class MiniMaxDeviceGrant {
+  final String _host;
+  final String _clientId;
+  final String _deviceCode;
+  final String _verifier;
+  final String userCode;
+  final Uri verificationUri;
+  final Uri verificationUriComplete;
+  final DateTime expiresAt;
+  final int _interval;
+
+  const MiniMaxDeviceGrant._(this._host, this._clientId, this._deviceCode,
+      this._verifier, this.userCode, this.verificationUri,
+      this.verificationUriComplete, this.expiresAt, this._interval);
+}
 
 class VibeAuthorization {
   final String _process;
@@ -588,6 +643,190 @@ class LlmOAuthTokenClient {
     } catch (_) {
       throw const LlmOAuthFlowException();
     }
+  }
+
+  Future<Map<String, dynamic>> completeInfCode(
+      InfCodeGrant grant, CancelToken cancel) async {
+    final listener = grant._listener;
+    try {
+      final callback = await Future.any<Uri>([
+        listener.nextCallback(),
+        cancel.whenCancel.then<Uri>((error) => throw error),
+      ]).timeout(grant.expiresAt.difference(DateTime.now()));
+      final code = InfCodeGrant.callbackCode(callback, grant._state);
+      await listener.respond(accepted: code != null && !cancel.isCancelled);
+      if (code == null || cancel.isCancelled) throw const LlmOAuthFlowException();
+      final result = await _dio.postUri<Object?>(
+        Uri.https('www.tokensinfinity.com', '/acode/v1/login_by_authcode'),
+        data: {'code': code}, cancelToken: cancel,
+        options: Options(followRedirects: false, responseType: ResponseType.json),
+      );
+      final token = _jsonObject(result.data);
+      final bundle = _credentialBundle(token);
+      final parts = (bundle['access_token'] as String).split('.');
+      if (parts.length == 3 && !bundle.containsKey('expires_at')) {
+        final exp = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))))['exp'];
+        if (exp is int) bundle['expires_at'] = DateTime.fromMillisecondsSinceEpoch(
+            exp * 1000, isUtc: true).toIso8601String();
+      }
+      return bundle;
+    } catch (_) {
+      throw const LlmOAuthFlowException();
+    } finally {
+      await listener.close();
+    }
+  }
+
+  Future<Map<String, dynamic>> pollQwenWorkAuthorization(
+      QwenWorkGrant grant, CancelToken cancel) async {
+    while (!cancel.isCancelled && DateTime.now().isBefore(grant.expiresAt)) {
+      await _waitForKiloPollingInterval(const Duration(seconds: 3), cancel);
+      final bundle = await grant.poll(_dio, cancel);
+      if (bundle != null && !cancel.isCancelled) return bundle;
+    }
+    throw const LlmOAuthFlowException();
+  }
+
+  Future<FreebuffGrant> startFreebuffAuthorization() async {
+    try {
+      final random = Random.secure();
+      final fingerprint = 'stroom-${base64Url.encode(List.generate(18, (_) => random.nextInt(256)))}';
+      final response = await _dio.postUri<Object?>(
+        Uri.https('freebuff.com', '/api/auth/cli/code'),
+        data: {'fingerprintId': fingerprint},
+        options: Options(followRedirects: false, responseType: ResponseType.json),
+      );
+      final data = _jsonObject(response.data);
+      final login = Uri.parse(data['loginUrl'] as String);
+      final expiry = data['expiresAt'].toString();
+      final millis = int.tryParse(expiry);
+      final end = millis == null ? DateTime.parse(expiry) : DateTime.fromMillisecondsSinceEpoch(millis);
+      final hash = _nonEmptyString(data['fingerprintHash']);
+      if (!const {'https://freebuff.com', 'https://www.freebuff.com', 'https://www.codebuff.com', 'https://codebuff.com'}.contains(login.origin) ||
+          login.userInfo.isNotEmpty || hash == null || !end.isAfter(DateTime.now())) {
+        throw const LlmOAuthFlowException();
+      }
+      return FreebuffGrant._(login, end, Uri.https('freebuff.com', '/api/auth/cli/status', {
+        'fingerprintId': fingerprint, 'fingerprintHash': hash, 'expiresAt': expiry,
+      }));
+    } catch (_) {
+      throw const LlmOAuthFlowException();
+    }
+  }
+
+  Future<Map<String, dynamic>> pollFreebuffAuthorization(
+      FreebuffGrant grant, CancelToken cancelToken) async {
+    try {
+      while (!cancelToken.isCancelled && DateTime.now().isBefore(grant.expiresAt)) {
+        await _waitForKiloPollingInterval(const Duration(seconds: 5), cancelToken);
+        if (!DateTime.now().isBefore(grant.expiresAt)) break;
+        final response = await _dio.getUri<Object?>(grant._status,
+          options: Options(followRedirects: false, responseType: ResponseType.json,
+              validateStatus: (s) => s == 200 || s == 404),
+          cancelToken: cancelToken,
+        );
+        if (response.statusCode == 404) continue;
+        final data = _jsonObject(response.data);
+        if (data['error'] != null || cancelToken.isCancelled ||
+            !DateTime.now().isBefore(grant.expiresAt)) break;
+        final user = data['user'];
+        final token = user is Map ? _nonEmptyString(user['authToken']) : null;
+        if (token != null) return {'access_token': token};
+      }
+    } catch (_) {
+      if (cancelToken.isCancelled) throw cancelToken.cancelError!;
+    }
+    throw const LlmOAuthFlowException();
+  }
+
+  Future<Map<String, dynamic>> _miniMaxForm(String host, String path,
+      Map<String, String> data, {CancelToken? cancelToken}) async {
+    final response = await _dio.postUri<Object?>(Uri.https(host, path),
+      data: data,
+      cancelToken: cancelToken,
+      options: Options(
+        followRedirects: false,
+        contentType: Headers.formUrlEncodedContentType,
+        validateStatus: (s) => s == 200 || s == 400,
+      ),
+    );
+    final result = _jsonObject(response.data);
+    if (response.statusCode != 200 && result['error'] == null) {
+      throw const LlmOAuthFlowException();
+    }
+    return result;
+  }
+
+  Future<MiniMaxDeviceGrant> startMiniMaxAuthorization({
+    required String clientId,
+    required bool china,
+  }) async {
+    if (clientId.trim().isEmpty) throw const LlmOAuthFlowException();
+    final host = china ? 'account.minimax.cn' : 'account.minimax.io';
+    final random = Random.secure();
+    final verifier = base64Url.encode(List.generate(32, (_) => random.nextInt(256))).replaceAll('=', '');
+    final challenge = base64Url.encode(sha256.convert(ascii.encode(verifier)).bytes).replaceAll('=', '');
+    try {
+      final data = await _miniMaxForm(host, '/oauth2/device/code', {
+        'client_id': clientId,
+        'audience': 'agent-backend',
+        'scope': 'agent.default',
+        'code_challenge_method': 'S256',
+        'code_challenge': challenge,
+      });
+      final device = _nonEmptyString(data['device_code']);
+      final user = _nonEmptyString(data['user_code']);
+      final expiry = int.tryParse('${data['expires_in']}') ?? 300;
+      final interval = int.tryParse('${data['interval']}') ?? 5;
+      if (data['error'] != null || device == null || user == null ||
+          expiry <= 0 || interval <= 0 || interval > expiry) {
+        throw const LlmOAuthFlowException();
+      }
+      Uri checked(String url) {
+        final uri = Uri.parse(url);
+        if (uri.origin != 'https://$host' || uri.userInfo.isNotEmpty || uri.hasFragment) {
+          throw const LlmOAuthFlowException();
+        }
+        return uri;
+      }
+      final page = checked(data['verification_uri'] as String);
+      final complete = _nonEmptyString(data['verification_uri_complete']);
+      return MiniMaxDeviceGrant._(host, clientId, device, verifier, user,
+          page, complete == null ? page : checked(complete),
+          DateTime.now().add(Duration(seconds: expiry)), interval);
+    } catch (_) {
+      throw const LlmOAuthFlowException();
+    }
+  }
+
+  Future<Map<String, dynamic>> pollMiniMaxAuthorization(
+      MiniMaxDeviceGrant grant, CancelToken cancelToken) async {
+    var seconds = grant._interval;
+    try {
+      while (!cancelToken.isCancelled && DateTime.now().isBefore(grant.expiresAt)) {
+        await _waitForKiloPollingInterval(Duration(seconds: seconds), cancelToken);
+        if (cancelToken.isCancelled || !DateTime.now().isBefore(grant.expiresAt)) break;
+        final result = await _miniMaxForm(grant._host, '/oauth2/token', {
+          'grant_type': 'urn:ietf:params:oauth:grant-type:device_code',
+          'client_id': grant._clientId,
+          'device_code': grant._deviceCode,
+          'code_verifier': grant._verifier,
+        }, cancelToken: cancelToken);
+        if (result['error'] == 'authorization_pending') continue;
+        if (result['error'] == 'slow_down') {
+          seconds += 5;
+          continue;
+        }
+        if (result['error'] != null || cancelToken.isCancelled ||
+            !DateTime.now().isBefore(grant.expiresAt)) break;
+        return _credentialBundle({'expires_in': 3600, ...result})
+          ..['client_id'] = grant._clientId
+          ..['account_host'] = grant._host;
+      }
+    } catch (_) {
+      if (cancelToken.isCancelled) throw cancelToken.cancelError!;
+    }
+    throw const LlmOAuthFlowException();
   }
 
   Future<VibeAuthorization> startVibeAuthorization() async {
