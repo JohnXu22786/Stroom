@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import '../models/chat_message.dart';
 import '../models/tool_call.dart';
-import 'attachment_storage.dart';
 import 'chat_protocol.dart';
 
 // ============================================================================
@@ -38,12 +37,14 @@ class AnthropicProtocol implements ChatProtocol {
     RequestContentCache? contentCache,
   }) async {
     final result = <Map<String, dynamic>>[];
+    final inlineAttachmentBodyLimit =
+        inlineAttachmentRequestBodyLimit(maxRequestBodyBytes);
     final currentUserMessageIndex = latestUserMessageIndex(history);
     final currentFileInputs = await preloadCurrentMessageFileInputs(
       history,
       currentUserMessageIndex,
       maxUnconfiguredFileInputBytes,
-      maxRequestBodyBytes,
+      inlineAttachmentBodyLimit,
       currentMessageText: currentUserMessageIndex < 0
           ? null
           : contentCache?.contentFor(history[currentUserMessageIndex]) ??
@@ -66,7 +67,7 @@ class AnthropicProtocol implements ChatProtocol {
               attachment.fileType != 'file' &&
               attachment.fileType != 'document'),
     );
-    final attachmentBudget = RequestAttachmentBudget(maxRequestBodyBytes)
+    final attachmentBudget = RequestAttachmentBudget(inlineAttachmentBodyLimit)
       ..reserveCurrentBytes(
         currentFileInputs.reservedBodyBytes,
         currentPayloadBytes:
@@ -169,11 +170,13 @@ class AnthropicProtocol implements ChatProtocol {
             // ── 图片 / 文档（PDF 等）: 官方 image/document 块 ──
             final outcome = att.fileType == 'image'
                 ? currentFileInputs.imageOutcomes[att] ??
-                    await readAttachmentBase64(
+                    await readInlineImageAttachmentBase64(
                       att,
-                      maxAllowedBytes: maxImageInputBytes,
+                      attachmentBudget,
+                      maxImageInputBytes: maxImageInputBytes,
                     )
-                : await readAttachmentBase64(
+                : await readPreloadedAttachmentBase64(
+                    currentFileInputs,
                     att,
                     maxAllowedBytes: localAttachmentReadLimit(
                       attachmentBudget.maxRawBytes,
@@ -288,18 +291,15 @@ class AnthropicProtocol implements ChatProtocol {
           } else {
             // ── 文本类文件：读取内容 ──
             if (isTextAttachment(att)) {
-              final String? textContent;
-              try {
-                textContent = await readTextAttachmentContent(
-                  att.fileName,
-                  att.storagePath,
-                  att.fileSize,
-                  maxBytes: minNonNull(
-                    attachmentBudget.maxTextBytes,
-                    maxAttachmentSourceBytes,
-                  ),
-                );
-              } on AttachmentTooLargeException {
+              final textOutcome = await readPreloadedTextAttachmentContent(
+                currentFileInputs,
+                att,
+                maxBytes: minNonNull(
+                  attachmentBudget.maxTextBytes,
+                  maxAttachmentSourceBytes,
+                ),
+              );
+              if (textOutcome.status == AttachmentReadStatus.tooLarge) {
                 if (isCurrentUserMessage) {
                   throw FormatException(
                     '文本附件 ${att.fileName} 超过 Anthropic 服务端请求体限制',
@@ -311,6 +311,7 @@ class AnthropicProtocol implements ChatProtocol {
                 });
                 continue;
               }
+              final textContent = textOutcome.content;
               if (textContent != null) {
                 final fileText = '以下为文件 ${att.fileName} 的内容:\n$textContent';
                 if (!attachmentBudget.reserveJsonString(fileText)) {
@@ -338,7 +339,8 @@ class AnthropicProtocol implements ChatProtocol {
             } else {
               // 非文本且非 image/audio/video 分类的（如 application/octet-stream）：
               // 仅 PDF 可走 document 块（官方白名单），其余降级占位。
-              final outcome = await readAttachmentBase64(
+              final outcome = await readPreloadedAttachmentBase64(
+                currentFileInputs,
                 att,
                 maxAllowedBytes: localAttachmentReadLimit(
                   attachmentBudget.maxRawBytes,

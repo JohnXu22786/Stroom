@@ -124,6 +124,141 @@ void chatServiceRequestGroup4() {
     });
   });
 
+  test('built-in generation params are protocol-aware in generated bodies',
+      () async {
+    Future<Map<String, dynamic>> bodyFor(
+      String endpointType, {
+      ChatProtocol? protocol,
+    }) async {
+      final providerConfig = ProviderConfigItem(
+        providerName: 'Test',
+        endpointType: endpointType,
+        customParams: [
+          CustomParam(paramName: 'vendor_mode', defaultValue: 'enabled'),
+        ],
+        typeConfig: {
+          'frequencyPenalty': 0.2,
+          'enableFrequencyPenalty': true,
+          'presencePenalty': 0.1,
+          'enablePresencePenalty': true,
+          'seed': 123,
+          'enableSeed': true,
+          'topP': 0.8,
+          'enableTopP': true,
+        },
+      );
+      final modelConfig = ModelConfig(
+        modelId: 'test-model',
+        name: 'Test model',
+        typeConfig: {
+          'frequencyPenalty': 0.4,
+          'enableFrequencyPenalty': true,
+          'presencePenalty': 0.3,
+          'enablePresencePenalty': true,
+          'seed': 456,
+          'enableSeed': true,
+          'topP': 0.9,
+          'enableTopP': true,
+        },
+      );
+      final capture = _ParamCaptureProvider();
+      final service = ChatService(
+        provider: capture,
+        modelConfig: modelConfig,
+        providerConfig: providerConfig,
+        endpointType: endpointType,
+        protocol: protocol,
+      );
+      await for (final _ in service.sendStream('Hi', history: [])) {}
+
+      final extraParams = capture.capturedExtraParams;
+      final effectiveEndpointType = protocol?.name ?? endpointType;
+      if (effectiveEndpointType == 'anthropic') {
+        return AnthropicChatProvider(
+          baseUrl: 'https://api.example.test/v1/messages',
+          apiKey: 'test-key',
+        ).buildBody(const [], model: 'test-model', extraParams: extraParams);
+      }
+      return OpenAICompatibleChatProvider(
+        baseUrl: effectiveEndpointType == 'responses'
+            ? 'https://api.example.test/v1/responses'
+            : 'https://api.example.test/v1/chat/completions',
+        apiKey: 'test-key',
+        endpointType: effectiveEndpointType,
+      ).buildBody(const [], model: 'test-model', extraParams: extraParams);
+    }
+
+    for (final endpointType in ['responses', 'anthropic']) {
+      final body = await bodyFor(endpointType);
+      expect(body['top_p'], 0.9, reason: '$endpointType keeps supported top_p');
+      expect(body['vendor_mode'], 'enabled',
+          reason: '$endpointType keeps explicit custom provider params');
+      for (final key in ['frequency_penalty', 'presence_penalty', 'seed']) {
+        expect(body, isNot(contains(key)),
+            reason: '$endpointType must omit unsupported $key');
+      }
+    }
+
+    final chatCompletionsBody = await bodyFor('openai');
+    expect(chatCompletionsBody['top_p'], 0.9);
+    expect(chatCompletionsBody['frequency_penalty'], 0.4);
+    expect(chatCompletionsBody['presence_penalty'], 0.3);
+    expect(chatCompletionsBody['seed'], 456);
+
+    final overriddenResponsesBody = await bodyFor(
+      'openai',
+      protocol: const ResponsesProtocol(),
+    );
+    for (final key in ['frequency_penalty', 'presence_penalty', 'seed']) {
+      expect(overriddenResponsesBody, isNot(contains(key)));
+    }
+  });
+
+  test('disabled provider and model built-in params are omitted', () async {
+    final providerConfig = ProviderConfigItem(
+      providerName: 'Test',
+      endpointType: 'openai',
+      typeConfig: {
+        'topP': 0.7,
+        'enableTopP': false,
+        'frequencyPenalty': 0.2,
+        'enableFrequencyPenalty': false,
+        'presencePenalty': 0.3,
+        'enablePresencePenalty': false,
+        'seed': 123,
+        'enableSeed': false,
+      },
+    );
+    final modelConfig = ModelConfig(
+      modelId: 'test-model',
+      name: 'Test model',
+      typeConfig: {
+        'topP': 0.8,
+        'frequencyPenalty': 0.4,
+        'presencePenalty': 0.5,
+        'seed': 456,
+      },
+    );
+    final capture = _ParamCaptureProvider();
+    final service = ChatService(
+      provider: capture,
+      modelConfig: modelConfig,
+      providerConfig: providerConfig,
+    );
+
+    await for (final _ in service.sendStream('Hi', history: [])) {}
+
+    for (final key in [
+      'top_p',
+      'frequency_penalty',
+      'presence_penalty',
+      'seed'
+    ]) {
+      expect(capture.capturedExtraParams, isNot(contains(key)),
+          reason: 'disabled provider/model built-in $key must be omitted');
+    }
+  });
+
   // ====================================================================
   // From chat_service_extra_params_test.dart
   // ====================================================================
@@ -147,9 +282,13 @@ void chatServiceRequestGroup4() {
           'temperature': 0.5,
           'enableTemperature': true,
           'topP': 0.95,
+          'enableTopP': true,
           'frequencyPenalty': 0.2,
+          'enableFrequencyPenalty': true,
           'presencePenalty': 0.1,
+          'enablePresencePenalty': true,
           'seed': 12345,
+          'enableSeed': true,
         },
       );
 

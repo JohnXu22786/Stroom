@@ -18,6 +18,7 @@ import 'package:unorm_dart/unorm_dart.dart' as unorm;
 import 'package:uuid/uuid.dart';
 
 import 'backup_location_manager.dart';
+import 'attachment_recovery.dart';
 import 'backup_service_shared.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/backup_operation_error_dialog.dart';
@@ -1107,6 +1108,13 @@ class BackupService {
           }
         }
         if (selection.chatRecordsAndAttachments) {
+          if (selection.includeMediaFiles &&
+              !skipMissingSelectedFiles &&
+              chatData['conversations'] is String) {
+            await AttachmentRecovery.repairSnapshot(
+                chatData['conversations'] as String);
+            checkCancelled();
+          }
           jsonFiles['chat_data.json'] = jsonEncode(chatData);
         }
         if (selection.settings) {
@@ -2395,6 +2403,7 @@ class BackupService {
     void Function(double progress)? onProgress,
     bool Function()? isCancelled,
     BackupSelection selection = BackupSelection.all,
+    bool repairAttachments = true,
   }) async {
     void checkCancelled() {
       if (isCancelled != null && isCancelled()) {
@@ -2510,6 +2519,13 @@ class BackupService {
     }
 
     if (selection.chatRecordsAndAttachments) {
+      if (repairAttachments &&
+          selection.includeMediaFiles &&
+          chatData['conversations'] is String) {
+        await AttachmentRecovery.repairSnapshot(
+            chatData['conversations'] as String);
+        checkCancelled();
+      }
       addStringToArchive(archive, 'chat_data.json', jsonEncode(chatData));
     }
     if (selection.settings) {
@@ -2970,7 +2986,10 @@ class BackupService {
 
     final rollbackBytes = skipRollbackSnapshot
         ? null
-        : await _buildBackupBytes(selection: restoreSelection);
+        : await _buildBackupBytes(
+            selection: restoreSelection,
+            repairAttachments: false,
+          );
     final webStoreJournal =
         skipRollbackSnapshot || !(kIsWeb || WebFileStore.isTestMode)
         ? null

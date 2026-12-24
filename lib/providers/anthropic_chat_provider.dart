@@ -159,7 +159,15 @@ class AnthropicChatProvider extends BaseChatProvider {
     final bodyExtraParams = extraParams == null
         ? null
         : Map<String, dynamic>.from(extraParams);
-    if (thinking) bodyExtraParams?.remove('temperature');
+    if (thinking) {
+      bodyExtraParams?.remove('temperature');
+      bodyExtraParams?.remove('top_k');
+    }
+    if (thinking ||
+        temperature != null ||
+        bodyExtraParams?['temperature'] != null) {
+      bodyExtraParams?.remove('top_p');
+    }
     return {
       'model': model ?? defaultParams['model'],
       // Anthropic 官方要求 max_tokens 必填

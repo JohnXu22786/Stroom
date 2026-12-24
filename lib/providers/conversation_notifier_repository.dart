@@ -7,6 +7,42 @@ part of 'conversation_provider.dart';
 const int _conversationRepositoryMessagePageSize = 20;
 
 extension ConversationsNotifierRepository on ConversationsNotifier {
+  Future<void> recoverAttachments() async {
+    try {
+      await ready;
+    } catch (_) {
+      // A failed repository load leaves no reliable reference set to scan.
+      return;
+    }
+    if (mounted) await AttachmentRecovery.repairHistory(_attachmentBatches());
+  }
+
+  // Read history one page at a time without replacing the visible window.
+  Stream<List<Map<String, dynamic>>> _attachmentBatches() async* {
+    final repository = _conversationRepository;
+    for (final conversation in List.of(state)) {
+      if (!mounted) return;
+      yield conversation.draftAttachments.map((item) => item.toMap()).toList();
+      if (!_repositoryReady || repository == null) {
+        for (final message in List.of(conversation.messages)) {
+          yield message.attachments.map((item) => item.toMap()).toList();
+        }
+        continue;
+      }
+      for (var offset = 0; mounted; offset += 50) {
+        final page = await repository.getMessages(conversation.id,
+            offset: offset, limit: 50);
+        yield [
+          for (final row in page)
+            for (final attachment
+                in _legacyMessageFromRepository(row).attachments)
+              attachment.toMap(),
+        ];
+        if (page.length < 50) break;
+      }
+    }
+  }
+
   Future<void> _loadFromConversationRepository() async {
     final preferences = await SharedPreferences.getInstance();
     await _loadStreamJournalMarkers(preferences);

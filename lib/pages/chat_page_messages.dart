@@ -611,6 +611,18 @@ extension _ChatPageMessagesExt on _ChatPageState {
       // covers them.)
       final isInitialEntryOrSwitch =
           _loadedConversationId != activeId || _history.isEmpty;
+      // The stream can finish after topic selection but before this page
+      // attaches. Check the history we actually loaded when the list appears.
+      final replyId = conv?.completedReplyId;
+      if (isInitialEntryOrSwitch &&
+          !_isStreamingActive &&
+          conv != null &&
+          !conv.isManuallyUnread &&
+          replyId != null &&
+          replyId != conv.lastReadMessageId &&
+          loadedHistory.lastOrNull?.id == replyId) {
+        _pendingReplyRead = (conversationId: activeId, messageId: replyId);
+      }
       _loadedConversationId = activeId;
       _pendingInitialScrollAdjustment =
           isInitialEntryOrSwitch || _pendingInitialScrollAdjustment;

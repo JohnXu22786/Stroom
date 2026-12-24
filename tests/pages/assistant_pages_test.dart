@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -732,6 +733,84 @@ void main() {
       expect(findEmojiGrid(), findsOneWidget);
     });
 
+    testWidgets(
+        'assistant forms use phone width and keep focused input '
+        'reachable above the keyboard on resize', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final edit in [false, true]) {
+        tester.view.physicalSize = const Size(360, 720);
+        await tester.pumpWidget(
+          createTestApp(
+            darkMode: edit,
+            assistants: [Assistant(name: '测试助手', prompt: 'P1')],
+          ),
+        );
+        await tester.pumpAndSettle();
+        if (edit) {
+          await tester.tap(find.byIcon(Icons.more_vert).first);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('编辑'));
+        } else {
+          await tester.tap(find.byIcon(Icons.add));
+        }
+        await tester.pumpAndSettle();
+        final prompt = find.widgetWithText(TextField, '系统提示词');
+        expect(tester.getSize(prompt).width, greaterThanOrEqualTo(304));
+        await tester.tap(prompt);
+        await tester.enterText(prompt, 'draft');
+        for (final (size, keyboard, scale, top) in [
+          (const Size(360, 720), 340.0, 1.0, 0.0),
+          (const Size(320, 640), 360.0, 1.0, 0.0),
+          (const Size(800, 380), 210.0, 1.0, 0.0),
+          (const Size(800, 360), 240.0, 1.0, 0.0),
+          (const Size(800, 360), 228.0, 2.0, 12.0),
+        ]) {
+          tester.view.padding = FakeViewPadding(top: top);
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          tester.view.physicalSize = size;
+          tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+          expect(find.text(edit ? '编辑助手' : '新建助手'), findsOneWidget);
+          if (size.height - keyboard < 320) {
+            expect(find.byIcon(Icons.close).hitTestable(), findsOneWidget);
+          }
+          final input = find.descendant(
+            of: prompt,
+            matching: find.byType(EditableText),
+          );
+          final editable = tester.state<EditableTextState>(input);
+          expect(editable.widget.focusNode.hasFocus, isTrue);
+          final RenderEditable render = editable.renderEditable;
+          final caret = render.getLocalRectForCaret(
+            editable.widget.controller.selection.extent,
+          );
+          final viewport = tester.getRect(find.ancestor(
+            of: prompt,
+            matching: find.byType(SingleChildScrollView),
+          ));
+          expect(viewport.height,
+              greaterThanOrEqualTo(render.preferredLineHeight));
+          expect(render.localToGlobal(caret.topLeft).dy,
+              greaterThanOrEqualTo(viewport.top));
+          expect(render.localToGlobal(caret.bottomLeft).dy,
+              lessThanOrEqualTo(viewport.bottom));
+          expect(viewport.bottom, lessThanOrEqualTo(size.height - keyboard));
+        }
+        tester.platformDispatcher.clearTextScaleFactorTestValue();
+        tester.view.resetPadding();
+        tester.view.resetViewInsets();
+        tester.view.physicalSize = const Size(1440, 900);
+        await tester.pumpAndSettle();
+        expect(tester.getSize(prompt).width, inInclusiveRange(540, 800));
+        expect(tester.widget<TextField>(prompt).controller!.text, 'draft');
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    });
+
     testWidgets('edit dialog system prompt field fills the remaining height', (
       tester,
     ) async {
@@ -829,7 +908,7 @@ void main() {
         'edit dialog on a very short window falls back to a scrollable '
         'layout without overflow', (tester) async {
       // Short window: the fixed rows + expanded prompt would overflow, so
-      // the editor must switch to its scrollable fallback layout.
+      // the form must remain scrollable.
       tester.view.physicalSize = const Size(800, 380);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -846,9 +925,7 @@ void main() {
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
 
-      // No overflow exception was thrown; the editor switched to its
-      // scrollable fallback layout inside the dialog (the prompt field's
-      // ancestor), and all fields remain reachable.
+      // The prompt scrolls with the rest of the form.
       expect(
         find.ancestor(
           of: find.widgetWithText(TextField, '系统提示词'),
@@ -861,12 +938,8 @@ void main() {
       expect(find.text('保存'), findsOneWidget);
     });
 
-    testWidgets(
-        'large text scale on a medium window also uses the fallback '
-        'layout (scaled threshold)', (tester) async {
-      // 560dp window is above the unscaled fill threshold (540), but with
-      // system font scaling 2.0 the fixed rows would overflow the fill
-      // layout — the scaled threshold must switch to the scrollable fallback.
+    testWidgets('large text on a medium window keeps the form scrollable',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 560);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -885,7 +958,7 @@ void main() {
       await tester.tap(find.text('编辑'));
       await tester.pumpAndSettle();
 
-      // No overflow exception; the prompt lives in the scrollable fallback.
+      // The form can scroll independently of the save action.
       expect(
         find.ancestor(
           of: find.widgetWithText(TextField, '系统提示词'),
@@ -1682,7 +1755,9 @@ void main() {
         await tester.tap(find.text('Bearbeiten'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Parameter'));
-        await tester.pumpAndSettle();
+        // Long parameter labels can keep their reveal animation running.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
         final heading = find.text('Benutzerdefinierte Parameter');
         final headingRow =
             find.ancestor(of: heading, matching: find.byType(Row)).first;
@@ -1691,7 +1766,8 @@ void main() {
           greaterThan(tester.getSize(headingRow).width * 0.6),
         );
         await tester.binding.setSurfaceSize(const Size(320, 640));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
 
         expect(
           find.textContaining('Wenn aktiviert, haben Assistentenparameter'),
@@ -2476,9 +2552,11 @@ void main() {
       await tester.drag(find.byType(TabBar).first, const Offset(-300, 0));
       await tester.pumpAndSettle();
       await tester.tap(find.text('默认设置'));
-      await tester.pumpAndSettle();
+      // Wait for the tab transition without waiting on looping labels.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
 
-      // 打开即渲染两个批量按钮；若有 RenderFlex 溢出，pumpAndSettle 会抛异常
+      // 打开即渲染两个批量按钮；同时检查 RenderFlex 溢出
       expect(find.text('全部启用'), findsOneWidget);
       expect(find.text('全部关闭'), findsOneWidget);
       expect(tester.takeException(), isNull);

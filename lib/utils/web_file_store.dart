@@ -120,6 +120,22 @@ class WebFileStore {
     return _db!;
   }
 
+  /// Check and publish in one transaction so a late repair cannot replace
+  /// an attachment written while its candidate was being verified.
+  static Future<void> addAttachmentIfAbsent(String key, Uint8List data) async {
+    if (_testMode) {
+      _inMemoryStore.putIfAbsent(key, () => Uint8List.fromList(data));
+      return;
+    }
+    final db = await _database;
+    final txn = db.transaction('files', idbModeReadWrite);
+    final store = txn.objectStore('files');
+    if (await store.count(key) == 0) {
+      await store.add(_storedValue(key, data), key);
+    }
+    await txn.completed;
+  }
+
   /// 写入文件
   static Future<void> write(
     String key,

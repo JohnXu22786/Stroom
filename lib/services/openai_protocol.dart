@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import '../models/chat_message.dart';
 import '../models/tool_call.dart';
-import 'attachment_storage.dart';
 import 'chat_protocol.dart';
 import 'chat_service_shared.dart' show audioFormatFromMimeType, imageExtension;
 
@@ -39,13 +38,15 @@ class OpenAIProtocol implements ChatProtocol {
   }) async {
     final result = <Map<String, dynamic>>[];
     final fileInputLimit = maxFileInputBytes ?? maxUnconfiguredFileInputBytes;
+    final inlineAttachmentBodyLimit =
+        inlineAttachmentRequestBodyLimit(maxRequestBodyBytes);
     var remainingFileInputBytes = fileInputLimit;
     final currentUserMessageIndex = latestUserMessageIndex(history);
     final currentFileInputs = await preloadCurrentMessageFileInputs(
       history,
       currentUserMessageIndex,
       fileInputLimit,
-      maxRequestBodyBytes,
+      inlineAttachmentBodyLimit,
       currentMessageText: currentUserMessageIndex < 0
           ? null
           : contentCache?.contentFor(history[currentUserMessageIndex]) ??
@@ -67,7 +68,7 @@ class OpenAIProtocol implements ChatProtocol {
               isSupportedImageAttachmentMimeType(attachment.mimeType)),
     );
     final currentFileInputReserve = currentFileInputs.reservedBytes;
-    final attachmentBudget = RequestAttachmentBudget(maxRequestBodyBytes)
+    final attachmentBudget = RequestAttachmentBudget(inlineAttachmentBodyLimit)
       ..reserveCurrentBytes(
         currentFileInputs.reservedBodyBytes,
         currentPayloadBytes:
@@ -149,9 +150,10 @@ class OpenAIProtocol implements ChatProtocol {
               continue;
             }
             final outcome = currentFileInputs.imageOutcomes[att] ??
-                await readAttachmentBase64(
+                await readInlineImageAttachmentBase64(
                   att,
-                  maxAllowedBytes: maxImageInputBytes,
+                  attachmentBudget,
+                  maxImageInputBytes: maxImageInputBytes,
                 );
             switch (outcome.status) {
               case AttachmentReadStatus.tooLarge:
@@ -244,7 +246,8 @@ class OpenAIProtocol implements ChatProtocol {
                 'OpenAI 格式不支持音频附件 ${att.fileName} (${att.mimeType})',
               );
             }
-            final outcome = await readAttachmentBase64(
+            final outcome = await readPreloadedAttachmentBase64(
+              currentFileInputs,
               att,
               maxAllowedBytes: localAttachmentReadLimit(
                 attachmentBudget.maxRawBytes,
@@ -294,7 +297,8 @@ class OpenAIProtocol implements ChatProtocol {
           } else if (att.fileType == 'video') {
             // ── Video files: send as video_url with base64 data URI ──
             // OpenRouter supports the `video_url` content type for video files.
-            final outcome = await readAttachmentBase64(
+            final outcome = await readPreloadedAttachmentBase64(
+              currentFileInputs,
               att,
               maxAllowedBytes: localAttachmentReadLimit(
                 attachmentBudget.maxRawBytes,
@@ -344,18 +348,15 @@ class OpenAIProtocol implements ChatProtocol {
             });
           } else {
             if (isTextAttachment(att)) {
-              final String? textContent;
-              try {
-                textContent = await readTextAttachmentContent(
-                  att.fileName,
-                  att.storagePath,
-                  att.fileSize,
-                  maxBytes: minNonNull(
-                    attachmentBudget.maxTextBytes,
-                    maxAttachmentSourceBytes,
-                  ),
-                );
-              } on AttachmentTooLargeException {
+              final textOutcome = await readPreloadedTextAttachmentContent(
+                currentFileInputs,
+                att,
+                maxBytes: minNonNull(
+                  attachmentBudget.maxTextBytes,
+                  maxAttachmentSourceBytes,
+                ),
+              );
+              if (textOutcome.status == AttachmentReadStatus.tooLarge) {
                 if (isCurrentUserMessage) {
                   throw FormatException(
                     '文本附件 ${att.fileName} 超过 OpenAI 服务端请求体限制',
@@ -367,6 +368,7 @@ class OpenAIProtocol implements ChatProtocol {
                 });
                 continue;
               }
+              final textContent = textOutcome.content;
               if (textContent != null) {
                 final fileText = '以下为文件 ${att.fileName} 的内容:\n$textContent';
                 if (!attachmentBudget.reserveJsonString(fileText)) {
@@ -400,13 +402,14 @@ class OpenAIProtocol implements ChatProtocol {
               final historyFileBudget = remaining > currentFileInputReserve
                   ? remaining - currentFileInputReserve
                   : 0;
-              final outcome = await readRawAttachmentBytesBounded(
-                att,
-                maxBytes: minNonNull(
-                  attachmentBudget.maxRawBytes,
-                  isCurrentUserMessage ? remaining : historyFileBudget,
-                ),
-              );
+              final outcome = currentFileInputs.takeRawAttachmentOutcome(att) ??
+                  await readRawAttachmentBytesBounded(
+                    att,
+                    maxBytes: minNonNull(
+                      attachmentBudget.maxRawBytes,
+                      isCurrentUserMessage ? remaining : historyFileBudget,
+                    ),
+                  );
               final bytes = outcome.bytes;
               if (bytes != null && bytes.isNotEmpty) {
                 final remaining = remainingFileInputBytes;

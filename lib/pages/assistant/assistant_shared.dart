@@ -254,11 +254,8 @@ class _EmojiPickerPanel extends StatelessWidget {
 /// Shared form for the assistant create/edit dialogs: emoji square + name
 /// row, description, and the system prompt editor.
 ///
-/// When the window is tall enough the system prompt expands to fill all
-/// remaining space. On very short windows the fixed rows above the prompt
-/// would overflow the dialog (an [Expanded] shrinks to zero but never
-/// reflows its fixed siblings), so a scrollable layout with a fixed-height
-/// prompt is used instead — the dialog can never overflow.
+/// Keep the same scroll view and fields mounted when the keyboard opens.
+/// The prompt fills spare height and the form scrolls at its minimum height.
 class AssistantEditorFields extends StatelessWidget {
   final TextEditingController nameController;
   final TextEditingController descriptionController;
@@ -281,12 +278,6 @@ class AssistantEditorFields extends StatelessWidget {
     this.descriptionHint,
   });
 
-  /// Windows below this height use the scrollable fallback layout.
-  /// Scaled by the text scale factor: the fixed rows above the prompt grow
-  /// with font scaling, so the fill layout needs proportionally more height
-  /// to avoid overflowing (e.g. accessibility text scaling on short windows).
-  static const double minFillWindowHeight = 540;
-
   Widget _promptField(AppLocalizations strings) => TextField(
         controller: promptController,
         decoration: InputDecoration(
@@ -306,10 +297,6 @@ class AssistantEditorFields extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
-    final fillPrompt =
-        media.size.height >= minFillWindowHeight * media.textScaler.scale(1.0);
-
     final fields = <Widget>[
       Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -330,7 +317,6 @@ class AssistantEditorFields extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                hintText: nameHint,
                 border: const OutlineInputBorder(),
               ),
             ),
@@ -348,33 +334,52 @@ class AssistantEditorFields extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          hintText: descriptionHint,
           border: const OutlineInputBorder(),
         ),
       ),
       const SizedBox(height: 12),
     ];
 
-    if (fillPrompt) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ...fields,
-          Expanded(child: _promptField(AppLocalizations.of(context)!)),
-        ],
-      );
-    }
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ...fields,
-          SizedBox(
-            height: 180,
-            child: _promptField(AppLocalizations.of(context)!),
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        // Rotation can shrink the viewport while the keyboard inset decreases.
+        // In that case EditableText does not automatically reveal the caret.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!context.mounted) return;
+          final focus = FocusManager.instance.primaryFocus?.context;
+          if (focus?.findAncestorWidgetOfExactType<AssistantEditorFields>() !=
+              this) {
+            return;
+          }
+          final input = focus?.findAncestorStateOfType<EditableTextState>();
+          if (input != null && input.widget.controller.selection.isValid) {
+            input.bringIntoView(input.widget.controller.selection.extent);
+          }
+        });
+        // Scroll the vertical insets away before clipping a scaled input line.
+        const padding = EdgeInsets.only(top: 12, bottom: 16);
+        return SingleChildScrollView(
+          padding: padding,
+          child: ConstrainedBox(
+            constraints:
+                BoxConstraints(minHeight: bounds.deflate(padding).maxHeight),
+            child: IntrinsicHeight(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ...fields,
+                  Expanded(
+                    child: SizedBox(
+                      height: 180,
+                      child: _promptField(AppLocalizations.of(context)!),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

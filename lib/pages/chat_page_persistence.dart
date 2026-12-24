@@ -661,6 +661,9 @@ extension _ChatPagePersistenceExt on _ChatPageState {
       // not execute reliably if the widget was disposed or an async error
       // occurred during background streaming.
       await _syncHistoryFromProvider(capturedConvId: convId);
+      if (!mounted || ref.read(activeConversationIdProvider) != convId) {
+        return result;
+      }
       final committedMessages = ref
           .read(conversationsProvider)
           .where((conversation) => conversation.id == convId)

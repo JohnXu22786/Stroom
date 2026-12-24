@@ -532,19 +532,14 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
   /// without clearing the conversation's explicit manual-unread override.
   void markReplyRead(String id, {required String messageId}) {
     final conversation = state.where((item) => item.id == id).firstOrNull;
-    final latestAssistant = conversation?.messages
-        .where((message) => message.role == 'assistant')
-        .lastOrNull;
-    if (latestAssistant == null ||
-        latestAssistant.id != messageId ||
-        latestAssistant.isError ||
-        latestAssistant.isStreaming) {
+    if (conversation == null ||
+        conversation.completedReplyId != messageId ||
+        conversation.lastReadMessageId == messageId) {
       return;
     }
-    if (_markLatestAssistantMessageRead(conversation)) {
-      state = List<Conversation>.from(state);
-      _persist();
-    }
+    conversation.lastReadMessageId = messageId;
+    state = List<Conversation>.from(state);
+    _persist();
   }
 
   /// Renames a conversation.
