@@ -4,6 +4,7 @@
 // No naming conflicts between sources for this file.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart' show Locale;
@@ -19,6 +20,7 @@ import 'package:stroom/providers/locale_provider.dart'
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/chat_adapter.dart';
 import 'package:stroom/services/chat_service.dart';
+import 'package:stroom/services/todo_tool_service.dart';
 part 'chat_service_tools_test_p1.dart';
 part 'chat_service_tools_test_p2.dart';
 part 'chat_service_tools_test_p3.dart';
@@ -127,6 +129,56 @@ void main() {
         chinese.toolResultMcpMissingTool('服务器', 'search'), startsWith('错误：'));
     expect(chinese.toolResultMcpAliasedConflict('search'), startsWith('错误：'));
   });
+  test('parallel Todo tool calls keep each conversation isolated', () async {
+    final adapter = ChatAdapter();
+    addTearDown(adapter.dispose);
+    // ignore: invalid_use_of_visible_for_testing_member
+    addTearDown(TodoToolService.reset);
+    adapter.initializeBuiltinTools(const ProviderEntriesState());
+
+    Future<String?> run(String id, {String? task}) async {
+      final provider = _MockToolCallProvider([
+        [
+          {
+            'id': 'call_$id',
+            'type': 'function',
+            'function': {
+              'name': 'todowrite',
+              'arguments': jsonEncode({
+                if (task != null)
+                  'todos': [
+                    {'content': task, 'status': 'pending', 'priority': 'high'},
+                  ],
+              }),
+            },
+          },
+        ],
+      ]);
+      final service = ChatService(
+        provider: provider,
+        modelConfig: _createMockModelConfig(),
+        conversationId: id,
+      );
+      addTearDown(service.dispose);
+      final events = await service
+          .sendStreamWithTools(
+            'Run tool',
+            history: [ChatMessage(role: 'user', content: 'Run tool')],
+            tools: TodoToolService.toolDefinitions,
+          )
+          .toList();
+      return events.whereType<ToolCallCompleteEvent>().single.result;
+    }
+
+    await Future.wait(
+        [run('a', task: 'Buy milk'), run('b', task: 'Book train')]);
+    final reads = await Future.wait([run('a'), run('b')]);
+    expect(reads[0], contains('Buy milk'));
+    expect(reads[0], isNot(contains('Book train')));
+    expect(reads[1], contains('Book train'));
+    expect(reads[1], isNot(contains('Buy milk')));
+  });
+
   chatServiceToolsGroup1();
   chatServiceToolsGroup2();
   chatServiceToolsGroup3();
