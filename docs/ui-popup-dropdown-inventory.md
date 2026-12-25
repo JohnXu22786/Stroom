@@ -15,7 +15,7 @@ Counts below come from tracked Dart files at the documentation baseline (`84f78a
 | `tool/` | 1 | Utility source |
 | **Total** | **1108** | **645 production files in guide scope** |
 
-The production census found **27** `PopupMenuButton`, **1** `showMenu`, **33** legacy `DropdownButton` / `DropdownButtonFormField`, and **2** `OverlayEntry` owners. There are no production call sites for `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, or `RawAutocomplete`. The [UI guidelines](ui-guidelines.md) explain component selection, shared styling, and review expectations.
+The production census found **25** `PopupMenuButton`, **1** `showMenu`, **33** legacy `DropdownButton` / `DropdownButtonFormField`, and **2** `OverlayEntry` owners. There are no production call sites for `DropdownMenu`, `MenuAnchor`, `MenuItemButton`, `Autocomplete`, or `RawAutocomplete`. The [UI guidelines](ui-guidelines.md) explain component selection, shared styling, and review expectations.
 
 ## Shared menu styling
 
@@ -37,8 +37,9 @@ Line links below are source locations at this inventory baseline. Refresh them a
 | ocr page | [`609`](../lib/pages/ocr_page.dart#L609), [`1269`](../lib/pages/ocr_page.dart#L1269) |
 | provider config page | [`1372`](../lib/pages/provider_config_page.dart#L1372) |
 | task list shared | [`165`](../lib/pages/task_list_shared.dart#L165), [`223`](../lib/pages/task_list_shared.dart#L223), [`271`](../lib/pages/task_list_shared.dart#L271), [`320`](../lib/pages/task_list_shared.dart#L320) |
-| synthesis task card | [`213`](../lib/pages/unified_task_list/synthesis_task_card.dart#L213), [`275`](../lib/pages/unified_task_list/synthesis_task_card.dart#L275), [`332`](../lib/pages/unified_task_list/synthesis_task_card.dart#L332), [`385`](../lib/pages/unified_task_list/synthesis_task_card.dart#L385) |
-| unified task list page | [`331`](../lib/pages/unified_task_list_page.dart#L331) |
+| synthesis task card | [`148`](../lib/pages/unified_task_list/synthesis_task_card.dart#L148) |
+| task flow execution card | [`744`](../lib/pages/unified_task_list/task_flow_card.dart#L744) |
+| unified task list page | [`711`](../lib/pages/unified_task_list_page.dart#L711) |
 | catcatch policy menu | [`32`](../lib/task_flow/widgets/catcatch_policy_menu.dart#L32) |
 | flow block card | [`393`](../lib/task_flow/widgets/flow_block_card.dart#L393) |
 | batch rename dialog | [`457`](../lib/widgets/batch_rename_dialog.dart#L457), [`573`](../lib/widgets/batch_rename_dialog.dart#L573), [`710`](../lib/widgets/batch_rename_dialog.dart#L710) |

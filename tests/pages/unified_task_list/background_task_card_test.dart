@@ -46,6 +46,34 @@ Future<void> _pumpCards(
 }
 
 void main() {
+  testWidgets('summary counts only successful OCR pages', (tester) async {
+    final task = BackgroundTask(
+        id: 'scan',
+        title: 'Scan',
+        type: BackgroundTaskType.ocr,
+        status: TaskStatus.running,
+        createdAt: DateTime.now(),
+        ocrPageOutcomes: const [
+          OcrPageOutcome(
+              imageIndex: 0,
+              status: OcrPageOutcomeStatus.succeeded,
+              text: 'First page'),
+          OcrPageOutcome(imageIndex: 1, status: OcrPageOutcomeStatus.failed),
+          OcrPageOutcome(imageIndex: 2, status: OcrPageOutcomeStatus.running),
+          OcrPageOutcome(imageIndex: 3, status: OcrPageOutcomeStatus.pending),
+        ]);
+    await _pumpCards(tester, [(task, null)], const Locale('en'));
+    await tester.tap(find.text('Scan'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('1 / 4'), findsOneWidget);
+    expect(
+        tester
+            .widget<LinearProgressIndicator>(
+                find.byType(LinearProgressIndicator))
+            .value,
+        .25);
+  });
+
   testWidgets('OCR page outcomes reflow without losing labels or errors', (
     tester,
   ) async {

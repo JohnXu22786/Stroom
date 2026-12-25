@@ -338,7 +338,12 @@ void main() {
         container.read(taskFlowExecutionRestoreStatusProvider.notifier).state =
             FlowExecutionRestoreStatus.ready;
         await tester.pump();
-        expect(tester.widget<TextButton>(delete).onPressed, isNotNull);
+        await tester.tap(find.byIcon(Icons.more_vert));
+        await tester.pumpAndSettle();
+        final item = find.widgetWithText(PopupMenuItem<String>, '删除');
+        expect(tester.widget<PopupMenuItem<String>>(item).enabled, isTrue);
+        await tester.tapAt(const Offset(4, 4));
+        await tester.pumpAndSettle();
         if (status == FlowExecutionStatus.running) {
           expect(find.text('暂停流程'), findsOneWidget);
         }
@@ -484,7 +489,7 @@ void main() {
             home: Scaffold(body: TaskFlowCard(execution: active)))));
     await tester.tap(find.text('Active'));
     await tester.pump();
-    await tester.tap(find.widgetWithText(TextButton, '删除'));
+    await _openDelete(tester);
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.widgetWithText(TextButton, '确定'));
     await tester.pumpAndSettle();
@@ -519,7 +524,9 @@ void main() {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             home: UnifiedTaskListPage())));
     await tester.pump();
-    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.tap(find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(PopupMenuButton<String>)));
     await tester.pumpAndSettle();
     await tester.tap(find.text('清除所有'));
     await tester.pumpAndSettle();
@@ -1056,7 +1063,7 @@ void main() {
     );
     await tester.tap(find.text('Active'));
     await tester.pump();
-    await tester.tap(find.widgetWithText(TextButton, '删除'));
+    await _openDelete(tester);
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.widgetWithText(TextButton, '确定'));
     await tester.pump(const Duration(milliseconds: 300));
@@ -1286,7 +1293,9 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.byType(PopupMenuButton<String>));
+    await tester.tap(find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(PopupMenuButton<String>)));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     await tester.tap(find.text('Clear all tasks'));
@@ -1309,7 +1318,8 @@ void main() {
 
 Future<void> _clearAll(WidgetTester tester) async {
   await tester.pump();
-  await tester.tap(find.byType(PopupMenuButton<String>));
+  await tester.tap(find.descendant(
+      of: find.byType(AppBar), matching: find.byType(PopupMenuButton<String>)));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 350));
   await tester.tap(find.text('清除所有'));
@@ -1321,7 +1331,8 @@ Future<void> _clearAll(WidgetTester tester) async {
 
 Future<void> _clearCompleted(WidgetTester tester) async {
   await tester.pump();
-  await tester.tap(find.byType(PopupMenuButton<String>));
+  await tester.tap(find.descendant(
+      of: find.byType(AppBar), matching: find.byType(PopupMenuButton<String>)));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 350));
   await tester.tap(find.text('清除已完成'));
@@ -1333,7 +1344,8 @@ Future<void> _clearCompleted(WidgetTester tester) async {
 
 Future<void> _openClearFailed(WidgetTester tester) async {
   await tester.pump();
-  await tester.tap(find.byType(PopupMenuButton<String>));
+  await tester.tap(find.descendant(
+      of: find.byType(AppBar), matching: find.byType(PopupMenuButton<String>)));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 350));
   await tester.tap(find.text('清除失败任务'));
@@ -1347,8 +1359,21 @@ Future<void> _clearFailed(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 300));
 }
 
+Future<void> _openDelete(WidgetTester tester) async {
+  final menu = find.descendant(
+      of: find.byType(TaskFlowCard), matching: find.byIcon(Icons.more_vert));
+  if (menu.evaluate().isNotEmpty) {
+    await tester.tap(menu.last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(PopupMenuItem<String>, '删除'));
+  } else {
+    await tester.tap(find.widgetWithText(TextButton, '删除').last);
+  }
+  await tester.pump();
+}
+
 Future<void> _deleteCard(WidgetTester tester) async {
-  await tester.tap(find.widgetWithText(TextButton, '删除').last);
+  await _openDelete(tester);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 350));
   await tester.tap(find.widgetWithText(TextButton, '确定'));

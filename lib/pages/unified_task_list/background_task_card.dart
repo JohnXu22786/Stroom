@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,7 +15,7 @@ import '../ocr_page.dart';
 import '../audio_separation_page.dart';
 import 'task_utils.dart';
 import 'file_opener.dart';
-import '../../widgets/running_elapsed_label.dart';
+import 'task_summary.dart';
 
 import '../../widgets/constrained_text.dart';
 
@@ -134,181 +133,69 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
     final strings = AppLocalizations.of(context)!;
     final hasRawData =
         widget.task.rawRequest != null || widget.task.rawResponse != null;
-    double lineHeight(double fontSize) {
-      final painter = TextPainter(
-        text: TextSpan(
-          text: 'Hg',
-          style:
-              DefaultTextStyle.of(context).style.copyWith(fontSize: fontSize),
-        ),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-      )..layout();
-      return painter.height;
-    }
-
-    final titleRowHeight = math.max(
-      lineHeight(14),
-      math.max(lineHeight(10) + 2, 14),
-    );
-    final metadataRowHeight = math.max(lineHeight(12), lineHeight(11) + 4);
-    final leadingAnchorHeight = titleRowHeight + 4 + metadataRowHeight;
-
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colorScheme.outlineVariant, width: 0.5),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── Header (always visible) ──
-          InkWell(
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(16),
-              bottom: Radius.circular(0),
-            ),
-            onTap: () {
-              setState(() {
-                _expanded = !_expanded;
-              });
-            },
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    height: leadingAnchorHeight,
-                    child: Center(
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (widget.isUnread)
-                            Container(
-                              width: 6,
-                              height: 6,
-                              margin: const EdgeInsets.only(right: 4),
-                              decoration: BoxDecoration(
-                                color: colorScheme.primary,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          _buildStatusIcon(widget.task.status, colorScheme),
-                          const SizedBox(width: 12),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            _taskTypeBadge(
-                              widget.task.type,
-                              colorScheme,
-                              strings,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: ConstrainedText(
-                                _localizedBackgroundTaskTitle(
-                                  widget.task,
-                                  strings,
-                                  widget.flowBlockTypeKey,
-                                ),
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            buildStatusChip(widget.task.status, strings),
-                            Text(
-                              formatRelativeTime(
-                                widget.task.createdAt,
-                                strings,
-                              ),
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey[500],
-                              ),
-                            ),
-                            if (widget.task.status == TaskStatus.running) ...[
-                              // Live elapsed time — lets the user see a
-                              // slow-but-working task is still alive.
-                              RunningElapsedLabel(
-                                startedAt: widget.task.createdAt,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey[500],
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(
-                    width: 32,
-                    height: leadingAnchorHeight,
-                    child: Center(
-                      child: AnimatedRotation(
-                        turns: _expanded ? 0.5 : 0,
-                        duration: const Duration(milliseconds: 200),
-                        child: Icon(
-                          Icons.expand_more,
-                          color: colorScheme.onSurfaceVariant,
-                          size: 24,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // ── Expanded detail section ──
-          AnimatedCrossFade(
-            firstChild: const SizedBox.shrink(),
-            secondChild: Column(
-              children: [
-                const Divider(height: 1, indent: 12, endIndent: 12),
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: _buildDetailContent(
-                    context,
-                    widget.task,
-                    colorScheme,
-                    ref,
-                    hasRawData,
-                  ),
+    final task = widget.task;
+    final pages = task.ocrPageOutcomes;
+    final completed =
+        pages.where((p) => p.status == OcrPageOutcomeStatus.succeeded).length;
+    final failure = task.error ??
+        task.steps
+            .where((step) => step.failed && step.error != null)
+            .firstOrNull
+            ?.error;
+    return TaskSummary(
+      title:
+          _localizedBackgroundTaskTitle(task, strings, widget.flowBlockTypeKey),
+      category: _taskTypeLabel(task.type, strings),
+      categoryIcon: _taskTypeIcon(task.type),
+      categoryColor: switch (task.type) {
+        BackgroundTaskType.ocr => colorScheme.brightness == Brightness.dark
+            ? const Color(0xff79d6c4)
+            : const Color(0xff006c60),
+        BackgroundTaskType.asr => colorScheme.tertiary,
+        BackgroundTaskType.chat => TaskStateStyle.completed.color(colorScheme),
+        BackgroundTaskType.audioSeparation => colorScheme.primary,
+      },
+      state: TaskStateStyle.forTask(task.status),
+      status: getStatusLabel(task.status, strings),
+      createdAt: task.createdAt,
+      progress: pages.isEmpty ? null : completed / pages.length,
+      progressLabel: '$completed / ${pages.length}',
+      nested: widget.isFlowManaged,
+      isUnread: widget.isUnread,
+      expanded: _expanded,
+      onToggle: () => setState(() => _expanded = !_expanded),
+      error: !_expanded && task.status == TaskStatus.failed ? failure : null,
+      quickAction:
+          task.status == TaskStatus.completed && task.downloadedFilePath != null
+              ? IconButton(
+                  tooltip: strings.unifiedTaskOpenFile,
+                  icon: Icon(Icons.folder_open, color: colorScheme.primary),
+                  onPressed: () => openFile(task.downloadedFilePath!, context))
+              : null,
+      children: [
+        // ── Expanded detail section ──
+        AnimatedCrossFade(
+          firstChild: const SizedBox.shrink(),
+          secondChild: Column(
+            children: [
+              const Divider(height: 1, indent: 12, endIndent: 12),
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: _buildDetailContent(
+                  context,
+                  widget.task,
+                  colorScheme,
+                  ref,
+                  hasRawData,
                 ),
-              ],
-            ),
-            crossFadeState: _expanded
-                ? CrossFadeState.showSecond
-                : CrossFadeState.showFirst,
-            duration: const Duration(milliseconds: 200),
+              ),
+            ],
           ),
-        ],
-      ),
+          crossFadeState:
+              _expanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
+          duration: const Duration(milliseconds: 200),
+        ),
+      ],
     );
   }
 
@@ -371,19 +258,19 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: Colors.red.withValues(alpha: 0.08),
+              color: cs.error.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.red.withValues(alpha: 0.25)),
+              border: Border.all(color: cs.error.withValues(alpha: 0.25)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.error_outline,
                       size: 14,
-                      color: Colors.red,
+                      color: cs.error,
                     ),
                     const SizedBox(width: 4),
                     Expanded(
@@ -392,7 +279,7 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: Colors.red[700],
+                          color: cs.error,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -405,7 +292,7 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
                         child: TextButton.icon(
                           onPressed: () =>
                               _showErrorDetailDialog(context, task),
-                          icon: const Icon(Icons.preview, size: 14),
+                          icon: Icon(Icons.preview, size: 14),
                           label: ConstrainedText(
                             strings.unifiedTaskViewErrorDetails,
                             style: TextStyle(fontSize: 12),
@@ -413,7 +300,7 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
                             overflow: TextOverflow.ellipsis,
                           ),
                           style: TextButton.styleFrom(
-                            foregroundColor: Colors.red,
+                            foregroundColor: cs.error,
                             padding: const EdgeInsets.symmetric(horizontal: 4),
                             minimumSize: Size.zero,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -426,9 +313,9 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
                 const SizedBox(height: 4),
                 Text(
                   task.error!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: Colors.red,
+                    color: cs.error,
                     height: 1.4,
                   ),
                 ),
@@ -437,9 +324,10 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
           ),
         ],
 
-        // Action buttons
-        const SizedBox(height: 12),
-        _buildActionButtons(task, cs, ref, AppLocalizations.of(context)!),
+        const Divider(height: 24),
+        Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: _buildActionButtons(task, cs, ref, strings)),
       ],
     );
   }
@@ -495,7 +383,7 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
                               outcome.status == OcrPageOutcomeStatus.failed ||
                                       outcome.status ==
                                           OcrPageOutcomeStatus.incomplete
-                                  ? Colors.red
+                                  ? cs.error
                                   : cs.onSurfaceVariant,
                         ),
                       ),
@@ -510,9 +398,9 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
               padding: const EdgeInsets.only(left: 24, bottom: 3),
               child: Text(
                 outcome.error!,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
-                  color: Colors.red,
+                  color: cs.error,
                   height: 1.35,
                 ),
               ),
@@ -525,7 +413,8 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
   Widget _ocrPageOutcomeIcon(OcrPageOutcomeStatus status, ColorScheme cs) {
     switch (status) {
       case OcrPageOutcomeStatus.pending:
-        return Icon(Icons.circle_outlined, size: 15, color: cs.outline);
+        return Icon(Icons.circle_outlined,
+            size: 15, color: TaskStateStyle.waiting.color(cs));
       case OcrPageOutcomeStatus.running:
         return SizedBox(
           width: 15,
@@ -533,14 +422,14 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
           child: CircularProgressIndicator(strokeWidth: 2, color: cs.primary),
         );
       case OcrPageOutcomeStatus.succeeded:
-        return const Icon(
+        return Icon(
           Icons.check_circle_outline,
           size: 15,
-          color: Colors.green,
+          color: TaskStateStyle.completed.color(cs),
         );
       case OcrPageOutcomeStatus.incomplete:
       case OcrPageOutcomeStatus.failed:
-        return const Icon(Icons.error_outline, size: 15, color: Colors.red);
+        return Icon(Icons.error_outline, size: 15, color: cs.error);
       case OcrPageOutcomeStatus.cancelled:
         return Icon(Icons.cancel_outlined, size: 15, color: cs.outline);
     }
@@ -631,13 +520,14 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
                             color: step.completed
-                                ? Colors.green.shade700
+                                ? TaskStateStyle.completed.color(colorScheme)
                                 : step.skipped
-                                    ? Colors.orange.shade700
+                                    ? colorScheme.onSurfaceVariant
                                     : step.running
-                                        ? colorScheme.primary
+                                        ? TaskStateStyle.forTask(task.status)
+                                            .color(colorScheme)
                                         : step.failed
-                                            ? Colors.red.shade700
+                                            ? colorScheme.error
                                             : colorScheme.onSurface,
                           ),
                         ),
@@ -648,7 +538,7 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
                             step.error!,
                             style: TextStyle(
                               fontSize: 11,
-                              color: Colors.red.shade400,
+                              color: colorScheme.error,
                               height: 1.3,
                             ),
                           ),
@@ -667,12 +557,18 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
 
   Widget _stepIconWidget(BgTaskStep step, ColorScheme colorScheme) {
     if (step.skipped) {
-      return const Icon(Icons.skip_next, color: Colors.orange, size: 16);
+      return Icon(Icons.skip_next,
+          color: colorScheme.onSurfaceVariant, size: 16);
     }
     if (step.completed) {
-      return const Icon(Icons.check_circle, color: Colors.green, size: 16);
+      return Icon(Icons.check_circle,
+          color: TaskStateStyle.completed.color(colorScheme), size: 16);
     }
     if (step.running) {
+      if (widget.task.status == TaskStatus.paused) {
+        return Icon(Icons.pause_circle,
+            color: TaskStateStyle.paused.color(colorScheme), size: 16);
+      }
       return SizedBox(
         width: 16,
         height: 16,
@@ -683,14 +579,15 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
       );
     }
     if (step.failed) {
-      return const Icon(Icons.cancel, color: Colors.red, size: 16);
+      return Icon(Icons.cancel, color: colorScheme.error, size: 16);
     }
-    return Icon(Icons.circle_outlined, color: Colors.grey.shade400, size: 16);
+    return Icon(Icons.circle_outlined,
+        color: TaskStateStyle.waiting.color(colorScheme), size: 16);
   }
 
   Color _stepLineColor(BgTaskStep step, ColorScheme colorScheme) {
-    if (step.completed) return Colors.green.shade300;
-    if (step.skipped) return Colors.orange.shade300;
+    if (step.completed) return TaskStateStyle.completed.color(colorScheme);
+    if (step.skipped) return colorScheme.onSurfaceVariant;
     if (step.running || step.failed) return colorScheme.primary;
     return colorScheme.outlineVariant;
   }
@@ -713,7 +610,7 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
           _actionButton(
             icon: Icons.play_arrow,
             label: strings.unifiedTaskStartNow,
-            color: Colors.purple,
+            color: cs.primary,
             onPressed: () => _navigateToTaskPage(context, task),
           ),
         // Open file button for completed tasks
@@ -722,7 +619,7 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
           _actionButton(
             icon: Icons.folder_open,
             label: strings.unifiedTaskOpenFile,
-            color: Colors.green,
+            color: cs.primary,
             onPressed: () => openFile(task.downloadedFilePath!, context),
           ),
         // A retained OCR result can be saved without repeating its API call.
@@ -737,7 +634,7 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
                 : task.partialSaveRequested
                     ? strings.unifiedTaskRetryPartialSave
                     : strings.unifiedTaskSavePartialResult,
-            color: Colors.blue,
+            color: cs.primary,
             onPressed: () => _retryOcrSave(task, ref),
           ),
         // OCR can still be rerun when the user prefers a fresh recognition.
@@ -745,7 +642,7 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
           _actionButton(
             icon: Icons.refresh,
             label: strings.unifiedTaskRetry,
-            color: Colors.blue,
+            color: cs.primary,
             onPressed: () => _navigateToTaskPage(context, task),
           ),
         if (!widget.isFlowManaged &&
@@ -754,7 +651,7 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
           _actionButton(
             icon: Icons.stop_circle_outlined,
             label: strings.unifiedTaskCancel,
-            color: Colors.red,
+            color: cs.error,
             onPressed: () =>
                 ref.read(backgroundTasksProvider.notifier).cancelTask(task.id),
           ),
@@ -764,10 +661,10 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
             onPressed: () {
               ref.read(backgroundTasksProvider.notifier).removeTask(task.id);
             },
-            icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
+            icon: Icon(Icons.delete_outline, size: 18, color: cs.error),
             label: ConstrainedText(
               strings.unifiedTaskDelete,
-              style: TextStyle(fontSize: 13, color: Colors.red),
+              style: TextStyle(fontSize: 13, color: cs.error),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -875,81 +772,6 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
         BackgroundTaskType.chat => strings.taskFlowBlockChat,
       };
 
-  Widget _taskTypeBadge(
-    BackgroundTaskType type,
-    ColorScheme cs,
-    AppLocalizations strings,
-  ) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        color: _taskTypeColor(type).withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(_taskTypeIcon(type), size: 12, color: _taskTypeColor(type)),
-          const SizedBox(width: 3),
-          Text(
-            _taskTypeLabel(type, strings),
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w500,
-              color: _taskTypeColor(type),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ===========================================================================
-  // Stateless helpers
-  // ===========================================================================
-
-  static Color _statusColor(TaskStatus status) {
-    switch (status) {
-      case TaskStatus.running:
-        return Colors.blue;
-      case TaskStatus.completed:
-        return Colors.green;
-      case TaskStatus.failed:
-        return Colors.red;
-      case TaskStatus.paused:
-        return Colors.orange;
-      case TaskStatus.waiting:
-        return Colors.purple;
-    }
-  }
-
-  static IconData _statusIcon(TaskStatus status) {
-    switch (status) {
-      case TaskStatus.running:
-        return Icons.sync;
-      case TaskStatus.completed:
-        return Icons.check_circle;
-      case TaskStatus.failed:
-        return Icons.error;
-      case TaskStatus.paused:
-        return Icons.pause_circle;
-      case TaskStatus.waiting:
-        return Icons.hourglass_empty;
-    }
-  }
-
-  Widget _buildStatusIcon(TaskStatus status, ColorScheme colorScheme) {
-    if (status == TaskStatus.running) {
-      return _SpinningIcon(
-        icon: Icons.sync,
-        color: _statusColor(status),
-        size: 24,
-      );
-    }
-    // Waiting uses a static icon (no spinning), handled by the fallback below.
-    return Icon(_statusIcon(status), color: _statusColor(status), size: 24);
-  }
-
   static IconData _taskTypeIcon(BackgroundTaskType type) {
     switch (type) {
       case BackgroundTaskType.ocr:
@@ -961,68 +783,5 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
       case BackgroundTaskType.chat:
         return Icons.chat_bubble_outline;
     }
-  }
-
-  static Color _taskTypeColor(BackgroundTaskType type) {
-    switch (type) {
-      case BackgroundTaskType.ocr:
-        return Colors.teal;
-      case BackgroundTaskType.asr:
-        return Colors.deepPurple;
-      case BackgroundTaskType.audioSeparation:
-        return Colors.indigo;
-      case BackgroundTaskType.chat:
-        return Colors.blue;
-    }
-  }
-}
-
-/// An icon that spins continuously, used to indicate a running task.
-class _SpinningIcon extends StatefulWidget {
-  final IconData icon;
-  final Color color;
-  final double size;
-
-  const _SpinningIcon({
-    required this.icon,
-    required this.color,
-    this.size = 24,
-  });
-
-  @override
-  State<_SpinningIcon> createState() => _SpinningIconState();
-}
-
-class _SpinningIconState extends State<_SpinningIcon>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1500),
-    )..repeat();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        return Transform.rotate(
-          angle: _controller.value * 2 * 3.1415927,
-          child: child,
-        );
-      },
-      child: Icon(widget.icon, color: widget.color, size: widget.size),
-    );
   }
 }

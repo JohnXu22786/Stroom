@@ -6,7 +6,7 @@ import '../../l10n/app_localizations.dart';
 import '../tts_create_page.dart';
 import 'task_utils.dart';
 import 'file_opener.dart';
-import '../../widgets/running_elapsed_label.dart';
+import 'task_summary.dart';
 import '../../widgets/constrained_text.dart';
 
 // =============================================================================
@@ -75,396 +75,117 @@ class _SynthesisTaskCardState extends ConsumerState<SynthesisTaskCard> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colorScheme.outlineVariant, width: 0.5),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── Header (always visible) ──
-          InkWell(
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(16),
-              bottom: Radius.circular(0),
-            ),
-            onTap: () => setState(() => _expanded = !_expanded),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final isVeryNarrow = constraints.maxWidth < 320;
-                  final taskTitle = widget.task.title.isNotEmpty
-                      ? widget.task.title
-                      : AppLocalizations.of(context)!
-                          .unifiedTaskUnnamedRecording;
-                  final titleAndMetadata = Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      ConstrainedText(
-                        taskTitle,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 4),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          buildStatusChip(
-                            widget.task.status,
-                            AppLocalizations.of(context)!,
-                          ),
-                          Text(
-                            formatRelativeTime(
-                              widget.task.createdAt,
-                              AppLocalizations.of(context)!,
-                            ),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurfaceVariant,
-                            ),
-                          ),
-                          if (widget.task.status == TaskStatus.running) ...[
-                            // Live elapsed time — lets the user see a
-                            // slow-but-working synthesis is still alive.
-                            RunningElapsedLabel(
-                              startedAt: widget.task.createdAt,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant,
-                              ),
-                            ),
+    final cs = Theme.of(context).colorScheme;
+    final strings = AppLocalizations.of(context)!;
+    final task = widget.task;
+    final action = switch (task.status) {
+      TaskStatus.completed when task.downloadedFilePath != null => (
+          Icons.folder_open,
+          strings.unifiedTaskOpenFile,
+          () => openFile(task.downloadedFilePath!, context)
+        ),
+      TaskStatus.running when !widget.isFlowManaged => (
+          Icons.pause,
+          strings.unifiedTaskPause,
+          () => ref.read(taskListProvider.notifier).pauseTask(task.id)
+        ),
+      TaskStatus.paused when !widget.isFlowManaged => (
+          Icons.play_arrow,
+          strings.unifiedTaskContinue,
+          () => ref.read(taskListProvider.notifier).resumeTask(task.id)
+        ),
+      TaskStatus.failed when !widget.isFlowManaged => (
+          Icons.refresh,
+          strings.unifiedTaskRetry,
+          () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => TTSCreatePage(retryTask: task)))
+        ),
+      _ => null,
+    };
+    final more = !widget.isFlowManaged && task.status != TaskStatus.waiting;
+    final pause = TaskStateStyle.paused.color(cs);
+    return TaskSummary(
+      title:
+          task.title.isEmpty ? strings.unifiedTaskUnnamedRecording : task.title,
+      category: strings.unifiedTaskSynthesisTag,
+      categoryIcon: Icons.record_voice_over,
+      categoryColor: cs.tertiary,
+      state: TaskStateStyle.forTask(task.status),
+      status: getStatusLabel(task.status, strings),
+      createdAt: task.createdAt,
+      nested: widget.isFlowManaged,
+      isUnread: widget.isUnread,
+      expanded: _expanded,
+      onToggle: () => setState(() => _expanded = !_expanded),
+      error: !_expanded && task.status == TaskStatus.failed ? task.error : null,
+      quickAction: action != null && task.status != TaskStatus.running
+          ? IconButton(
+              tooltip: action.$2,
+              onPressed: action.$3,
+              icon: Icon(action.$1, color: cs.primary))
+          : null,
+      children: [
+        if (_expanded) ...[
+          _buildExpandedDetail(context),
+          if (action != null || more) ...[
+            const Divider(height: 1, indent: 12, endIndent: 12),
+            Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (action != null)
+                      TextButton.icon(
+                          onPressed: action.$3,
+                          icon: Icon(action.$1, size: 18),
+                          label: ConstrainedText(action.$2, maxLines: 1),
+                          style: TextButton.styleFrom(
+                              foregroundColor: task.status == TaskStatus.running
+                                  ? pause
+                                  : cs.primary)),
+                    if (more)
+                      PopupMenuButton<String>(
+                        icon: const Icon(Icons.more_vert),
+                        onSelected: (value) {
+                          final notifier = ref.read(taskListProvider.notifier);
+                          if (value == 'pause' &&
+                              widget.task.status == TaskStatus.running) {
+                            notifier.pauseTask(task.id);
+                          }
+                          if (value == 'remove') notifier.removeTask(task.id);
+                        },
+                        itemBuilder: (_) => [
+                          if (task.status == TaskStatus.running) ...[
+                            PopupMenuItem(
+                                value: 'pause',
+                                child: ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: Icon(Icons.pause, color: pause),
+                                    title: Text(strings.unifiedTaskPause,
+                                        style: TextStyle(color: pause)))),
+                            const PopupMenuDivider(),
                           ],
+                          PopupMenuItem(
+                              value: 'remove',
+                              child: ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: Icon(Icons.delete_outline,
+                                      color: cs.error),
+                                  title: Text(
+                                      task.status == TaskStatus.completed
+                                          ? strings.unifiedTaskRemoveFromList
+                                          : strings.unifiedTaskClearTask,
+                                      style: TextStyle(color: cs.error)))),
                         ],
                       ),
-                    ],
-                  );
-                  final leading = Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (widget.isUnread)
-                        Container(
-                          width: 6,
-                          height: 6,
-                          margin: const EdgeInsets.only(right: 4),
-                          decoration: BoxDecoration(
-                            color: colorScheme.primary,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      _buildStatusIcon(),
-                      const SizedBox(width: 12),
-                    ],
-                  );
-                  final trailing = Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildHeaderActions(context),
-                      const SizedBox(width: 4),
-                      AnimatedRotation(
-                        turns: _expanded ? 0.5 : 0,
-                        duration: const Duration(milliseconds: 200),
-                        child: Icon(
-                          Icons.expand_more,
-                          color: colorScheme.onSurfaceVariant,
-                          size: 24,
-                        ),
-                      ),
-                    ],
-                  );
-
-                  if (isVeryNarrow) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            leading,
-                            Expanded(child: titleAndMetadata),
-                          ],
-                        ),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: trailing,
-                        ),
-                      ],
-                    );
-                  }
-
-                  return Row(
-                    children: [
-                      leading,
-                      Expanded(child: titleAndMetadata),
-                      const SizedBox(width: 8),
-                      trailing,
-                    ],
-                  );
-                },
-              ),
-            ),
-          ),
-          // Expanded detail section
-          AnimatedCrossFade(
-            firstChild: const SizedBox.shrink(),
-            secondChild: _buildExpandedDetail(context),
-            crossFadeState: _expanded
-                ? CrossFadeState.showSecond
-                : CrossFadeState.showFirst,
-            duration: const Duration(milliseconds: 200),
-          ),
+                  ],
+                )),
+          ],
         ],
-      ),
+      ],
     );
   }
-
-  Widget _buildStatusIcon() {
-    final cs = Theme.of(context).colorScheme;
-    switch (widget.task.status) {
-      case TaskStatus.running:
-        return SizedBox(
-          width: 24,
-          height: 24,
-          child: CircularProgressIndicator(strokeWidth: 2.5, color: cs.primary),
-        );
-      case TaskStatus.completed:
-        return Icon(Icons.check_circle, color: cs.primary, size: 24);
-      case TaskStatus.failed:
-        return Icon(Icons.error, color: cs.error, size: 24);
-      case TaskStatus.paused:
-        return Icon(Icons.pause_circle, color: cs.tertiary, size: 24);
-      case TaskStatus.waiting:
-        return Icon(Icons.hourglass_empty, color: cs.tertiary, size: 24);
-    }
-  }
-
-  // ===========================================================================
-  // Header action buttons (extracted from old inline code)
-  // ===========================================================================
-
-  Widget _buildHeaderActions(BuildContext context) {
-    if (widget.isFlowManaged) {
-      return widget.task.status == TaskStatus.completed &&
-              widget.task.downloadedFilePath != null
-          ? IconButton(
-              tooltip: AppLocalizations.of(context)!.unifiedTaskOpenFile,
-              icon: const Icon(Icons.folder_open),
-              onPressed: () =>
-                  openFile(widget.task.downloadedFilePath!, context),
-            )
-          : const SizedBox.shrink();
-    }
-    switch (widget.task.status) {
-      case TaskStatus.running:
-        return PopupMenuButton<String>(
-          icon: const Icon(Icons.more_vert, size: 20),
-          onSelected: (value) {
-            if (value == 'pause') {
-              ref.read(taskListProvider.notifier).pauseTask(widget.task.id);
-            } else if (value == 'remove') {
-              ref.read(taskListProvider.notifier).removeTask(widget.task.id);
-            }
-          },
-          itemBuilder: (_) => [
-            PopupMenuItem(
-              value: 'pause',
-              child: ListTile(
-                leading: Icon(Icons.pause, size: 20),
-                title: Text(AppLocalizations.of(context)!.unifiedTaskPause),
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-            const PopupMenuDivider(),
-            PopupMenuItem(
-              value: 'remove',
-              child: ListTile(
-                leading: Icon(
-                  Icons.delete_outline,
-                  size: 20,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-                title: Text(
-                  AppLocalizations.of(context)!.unifiedTaskClearTask,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-          ],
-        );
-      case TaskStatus.paused:
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ElevatedButton.icon(
-              onPressed: () {
-                ref.read(taskListProvider.notifier).resumeTask(widget.task.id);
-              },
-              icon: const Icon(Icons.play_arrow, size: 16),
-              label: Text(
-                AppLocalizations.of(context)!.unifiedTaskContinue,
-                style: TextStyle(fontSize: 13),
-              ),
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-              ),
-            ),
-            PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert, size: 20),
-              onSelected: (value) {
-                if (value == 'remove') {
-                  ref
-                      .read(taskListProvider.notifier)
-                      .removeTask(widget.task.id);
-                }
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: 'remove',
-                  child: ListTile(
-                    leading: Icon(
-                      Icons.delete_outline,
-                      size: 20,
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                    title: Text(
-                      AppLocalizations.of(context)!.unifiedTaskClearTask,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        );
-      case TaskStatus.failed:
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ElevatedButton.icon(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => TTSCreatePage(retryTask: widget.task),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.refresh, size: 16),
-              label: Text(
-                AppLocalizations.of(context)!.unifiedTaskRetry,
-                style: TextStyle(fontSize: 13),
-              ),
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-              ),
-            ),
-            PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert, size: 20),
-              onSelected: (value) {
-                if (value == 'remove') {
-                  ref
-                      .read(taskListProvider.notifier)
-                      .removeTask(widget.task.id);
-                }
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: 'remove',
-                  child: ListTile(
-                    leading: Icon(
-                      Icons.delete_outline,
-                      size: 20,
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                    title: Text(
-                      AppLocalizations.of(context)!.unifiedTaskClearTask,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        );
-      case TaskStatus.completed:
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (widget.task.downloadedFilePath != null)
-              TextButton.icon(
-                onPressed: () =>
-                    openFile(widget.task.downloadedFilePath!, context),
-                icon: const Icon(Icons.folder_open, size: 16),
-                label: Text(
-                  AppLocalizations.of(context)!.unifiedTaskOpenFile,
-                  style: TextStyle(fontSize: 13),
-                ),
-                style: TextButton.styleFrom(
-                  foregroundColor: Colors.green,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                ),
-              ),
-            PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert, size: 20),
-              onSelected: (value) {
-                if (value == 'remove') {
-                  ref
-                      .read(taskListProvider.notifier)
-                      .removeTask(widget.task.id);
-                }
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: 'remove',
-                  child: ListTile(
-                    leading: Icon(
-                      Icons.delete_outline,
-                      size: 20,
-                      color: Colors.grey,
-                    ),
-                    title: Text(
-                      AppLocalizations.of(context)!.unifiedTaskRemoveFromList,
-                    ),
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        );
-      case TaskStatus.waiting:
-        return const SizedBox.shrink();
-    }
-  }
-
-  // ===========================================================================
-  // Expanded detail section
-  // ===========================================================================
 
   Widget _buildExpandedDetail(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -491,7 +212,7 @@ class _SynthesisTaskCardState extends ConsumerState<SynthesisTaskCard> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: cs.surfaceContainerLow,
+                    color: cs.surface,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Column(
@@ -734,7 +455,8 @@ class _SynthesisTaskCardState extends ConsumerState<SynthesisTaskCard> {
       builder: (ctx) => AlertDialog(
         title: Row(
           children: [
-            Icon(Icons.code, color: Colors.orange, size: 20),
+            Icon(Icons.code,
+                color: Theme.of(context).colorScheme.primary, size: 20),
             SizedBox(width: 8),
             Expanded(
               child: Text(

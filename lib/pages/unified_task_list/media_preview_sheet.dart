@@ -79,7 +79,7 @@ Future<void> showMediaPreview(
     constraints: modalBottomSheetWidthConstraints(context),
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
     builder: (ctx) =>
         MediaPreviewSheet(resource: resource, taskTitle: taskTitle),
@@ -522,36 +522,64 @@ class _MediaPreviewSheetState extends ConsumerState<MediaPreviewSheet>
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-    final maxHeight = MediaQuery.of(context).size.height * 0.6;
-
-    return Container(
-      constraints: BoxConstraints(maxHeight: maxHeight + bottomInset),
-      padding: EdgeInsets.only(bottom: bottomInset),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            margin: const EdgeInsets.only(top: 12, bottom: 8),
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: Colors.grey.shade300,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final available = MediaQuery.sizeOf(context).height - bottomInset;
+    final maxHeight =
+        (available * (bottomInset > 0 ? .8 : .6)).clamp(0.0, 640.0);
+    final header = <Widget>[
+      Container(
+        margin: const EdgeInsets.only(top: 12, bottom: 8),
+        width: 40,
+        height: 4,
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.outlineVariant,
+          borderRadius: BorderRadius.circular(2),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(children: [
+          const SizedBox(width: 48),
+          Expanded(
             child: ConstrainedText(
               widget.taskTitle,
               style: Theme.of(context).textTheme.titleMedium,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
             ),
           ),
-          const Divider(height: 1),
-          Flexible(child: _buildPreviewContent(context)),
-        ],
+          SizedBox(
+            width: 48,
+            child: CloseButton(onPressed: () => Navigator.pop(context)),
+          ),
+        ]),
+      ),
+      const Divider(height: 1),
+    ];
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: SafeArea(
+            top: false,
+            child: LayoutBuilder(builder: (context, bounds) {
+              final preview = _buildPreviewContent(context);
+              // Keep both the controls and the player reachable with a keyboard
+              // open or when the window is shorter than the preview itself.
+              if (bounds.maxHeight <
+                  160 + MediaQuery.textScalerOf(context).scale(24)) {
+                return SingleChildScrollView(
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  ...header,
+                  SizedBox(height: 200, child: preview),
+                ]));
+              }
+              return Column(mainAxisSize: MainAxisSize.min, children: [
+                ...header,
+                Flexible(child: preview),
+              ]);
+            })),
       ),
     );
   }

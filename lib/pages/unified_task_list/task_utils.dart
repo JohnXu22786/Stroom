@@ -17,6 +17,67 @@ import '../../widgets/constrained_text.dart';
 // 工具函数
 // =============================================================================
 
+/// Status accents stay local to task surfaces. Pausing is neutral, while
+/// waiting (including a request for user input) uses a golden yellow.
+enum TaskStateStyle {
+  running(Icons.sync),
+  paused(Icons.pause_circle),
+  waiting(Icons.hourglass_empty),
+  queued(Icons.schedule),
+  selecting(Icons.touch_app),
+  confirming(Icons.help_outline),
+  completed(Icons.check_circle),
+  failed(Icons.error),
+  interrupted(Icons.warning_amber),
+  cancelled(Icons.cancel_outlined),
+  skipped(Icons.skip_next);
+
+  const TaskStateStyle(this.icon);
+  final IconData icon;
+
+  static TaskStateStyle forTask(TaskStatus status) => switch (status) {
+        TaskStatus.running => running,
+        TaskStatus.paused => paused,
+        TaskStatus.waiting => waiting,
+        TaskStatus.completed => completed,
+        TaskStatus.failed => failed,
+      };
+
+  static TaskStateStyle forDownload(catcatch.CatCatchTask task) =>
+      switch (task.status) {
+        catcatch.TaskStatus.running
+            when task.metadata['pendingConfirm'] == 'special_format' =>
+          confirming,
+        catcatch.TaskStatus.running
+            when task.steps.any((s) =>
+                    s.running && s.type == catcatch.StepType.userSelecting) &&
+                task.detectedMedia.isNotEmpty =>
+          selecting,
+        catcatch.TaskStatus.running => running,
+        catcatch.TaskStatus.paused => paused,
+        catcatch.TaskStatus.waiting => waiting,
+        catcatch.TaskStatus.completed => completed,
+        catcatch.TaskStatus.failed => failed,
+      };
+
+  Color color(ColorScheme cs) {
+    final dark = cs.brightness == Brightness.dark;
+    return switch (this) {
+      running => cs.primary,
+      completed => dark ? const Color(0xff8bd5ae) : const Color(0xff16663b),
+      failed => cs.error,
+      paused => dark ? const Color(0xffcccccc) : const Color(0xff525252),
+      waiting ||
+      queued ||
+      selecting ||
+      confirming =>
+        dark ? const Color(0xffffde54) : const Color(0xff705900),
+      interrupted => dark ? const Color(0xffffc37a) : const Color(0xff874600),
+      cancelled || skipped => cs.onSurfaceVariant,
+    };
+  }
+}
+
 String formatSize(int? bytes, AppLocalizations strings) {
   if (bytes == null) return strings.unifiedTaskUnknownSize;
   if (bytes < 1024) return bytes.toString() + ' B';
@@ -204,25 +265,21 @@ Widget buildStatusChip(TaskStatus status, AppLocalizations strings) {
 // 步骤图标
 // =============================================================================
 
-Widget stepIcon(catcatch.StepStatus step) {
-  if (step.skipped) {
-    return const Icon(Icons.skip_next, color: Colors.orange, size: 20);
-  }
-  if (step.completed) {
-    return const Icon(Icons.check_circle, color: Colors.green, size: 20);
-  }
-  if (step.running) {
-    return const SizedBox(
-      width: 20,
-      height: 20,
-      child: CircularProgressIndicator(strokeWidth: 2),
-    );
-  }
-  if (step.failed) {
-    return const Icon(Icons.cancel, color: Colors.red, size: 20);
-  }
-  return Icon(Icons.circle_outlined, color: Colors.grey.shade400, size: 20);
-}
+Widget stepIcon(catcatch.StepStatus step) => Builder(builder: (context) {
+      final cs = Theme.of(context).colorScheme;
+      if (step.running) {
+        return const SizedBox.square(
+            dimension: 20, child: CircularProgressIndicator(strokeWidth: 2));
+      }
+      final state = step.skipped
+          ? TaskStateStyle.skipped
+          : step.completed
+              ? TaskStateStyle.completed
+              : step.failed
+                  ? TaskStateStyle.failed
+                  : TaskStateStyle.waiting;
+      return Icon(state.icon, color: state.color(cs), size: 20);
+    });
 
 // =============================================================================
 // UnifiedTaskItem 数据模型

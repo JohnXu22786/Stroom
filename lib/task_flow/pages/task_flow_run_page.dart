@@ -29,6 +29,8 @@ class TaskFlowRunPage extends ConsumerWidget {
         .firstOrNull;
     return Scaffold(
       appBar: AppBar(
+        centerTitle: true,
+        scrolledUnderElevation: 0,
         title: ConstrainedText(
           AppLocalizations.of(context)!.taskFlowUiRunTitle,
           maxLines: 1,
@@ -39,6 +41,8 @@ class TaskFlowRunPage extends ConsumerWidget {
               batchId != null &&
               finished < executions.length)
             TextButton(
+              style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error),
               onPressed: () async {
                 try {
                   await ref
@@ -76,8 +80,15 @@ class TaskFlowRunPage extends ConsumerWidget {
               : LayoutBuilder(
                   builder: (context, constraints) => ListView(
                     children: [
+                      if (executions.length > 1 &&
+                          executions.map((e) => e.flowName).toSet().length == 1)
+                        Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                            child: Text(executions.first.flowName,
+                                style:
+                                    Theme.of(context).textTheme.titleMedium)),
                       Padding(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                         child: Text(
                           AppLocalizations.of(context)!.taskFlowUiRunSummary(
                                 finished,
@@ -89,6 +100,13 @@ class TaskFlowRunPage extends ConsumerWidget {
                                       executionIds.length - executions.length,
                                     )
                                   : ''),
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant),
                         ),
                       ),
                       for (final execution in executions)

@@ -14,6 +14,7 @@ import 'unified_task_list/synthesis_task_card.dart';
 import 'unified_task_list/background_task_card.dart';
 import 'unified_task_list/task_flow_card.dart';
 import 'unified_task_list/task_utils.dart';
+import 'unified_task_list/task_summary.dart';
 import 'unified_task_list/task_session_tracker.dart';
 
 import '../widgets/constrained_text.dart';
@@ -134,70 +135,52 @@ class _CatCatchTaskGroupCardState extends ConsumerState<CatCatchTaskGroupCard> {
     ];
     final strings = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
-    final statusColor = switch (widget.task.status) {
-      catcatch.TaskStatus.running => Colors.blue,
-      catcatch.TaskStatus.completed => Colors.green,
-      catcatch.TaskStatus.failed => Colors.red,
-      catcatch.TaskStatus.paused => Colors.orange,
-      catcatch.TaskStatus.waiting => Colors.purple,
-    };
+    final task = widget.task;
     final completed = children
-        .where((task) => task.status == catcatch.TaskStatus.completed)
+        .where((child) => child.status == catcatch.TaskStatus.completed)
         .length;
-
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: widget.isUnread
-              ? colorScheme.primary
-              : colorScheme.outlineVariant,
-          width: 0.5,
-        ),
-      ),
-      child: Column(
-        children: [
-          ListTile(
-            leading: Icon(Icons.folder_copy_outlined, color: statusColor),
-            title: Text(widget.task.title),
-            subtitle: Text(
-              '${_statusLabel(widget.task.status, strings)} · '
-              '$completed/${children.length}',
-              style: TextStyle(color: statusColor),
-            ),
-            trailing: IconButton(
-              tooltip: _expanded ? 'Collapse' : 'Expand',
-              icon: Icon(_expanded ? Icons.expand_less : Icons.expand_more),
-              onPressed: () => setState(() => _expanded = !_expanded),
-            ),
-            onTap: () => setState(() => _expanded = !_expanded),
-          ),
-          if (widget.task.error != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  widget.task.error!,
-                  style: TextStyle(color: colorScheme.error),
-                ),
-              ),
-            ),
-          if (_expanded)
-            for (var i = 0; i < children.length; i++)
-              _CatCatchGroupChildTaskRow(index: i + 1, task: children[i]),
+    final failures =
+        children.where((child) => child.status == catcatch.TaskStatus.failed);
+    // The provider's group error is just a count, localized in metadata below.
+    final error = failures
+        .where((child) => child.error?.trim().isNotEmpty ?? false)
+        .firstOrNull
+        ?.error;
+    return TaskSummary(
+      title: task.title,
+      category: strings.unifiedTaskGroupTag,
+      categoryIcon: Icons.folder_copy,
+      state: TaskStateStyle.forDownload(task),
+      status: _statusLabel(task.status, strings),
+      createdAt: task.createdAt,
+      expanded: _expanded,
+      isUnread: widget.isUnread,
+      onToggle: () => setState(() => _expanded = !_expanded),
+      progress: children.isEmpty ? null : completed / children.length,
+      progressLabel: '$completed / ${children.length}',
+      metadata: failures.isEmpty
+          ? null
+          : strings.taskFlowCardCountLabel(
+              failures.length, strings.taskFlowCardFailedLabel),
+      error: error,
+      children: [
+        if (_expanded) ...[
+          const Divider(height: 1, indent: 12, endIndent: 12),
+          for (var i = 0; i < children.length; i++)
+            _CatCatchGroupChildTaskRow(index: i + 1, task: children[i]),
           Padding(
-            padding: const EdgeInsets.only(right: 12, bottom: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Wrap(
+              alignment: WrapAlignment.end,
               children: [
                 if (widget.task.status == catcatch.TaskStatus.running)
                   TextButton.icon(
                     onPressed: () => ref
                         .read(catcatchTasksProvider.notifier)
                         .pauseTaskGroup(widget.task.id),
+                    style: TextButton.styleFrom(
+                        foregroundColor:
+                            TaskStateStyle.paused.color(colorScheme)),
                     icon: const Icon(Icons.pause),
                     label: Text(strings.catcatchPauseDownload),
                   ),
@@ -221,6 +204,8 @@ class _CatCatchTaskGroupCardState extends ConsumerState<CatCatchTaskGroupCard> {
                   onPressed: () => ref
                       .read(catcatchTasksProvider.notifier)
                       .removeTaskGroup(widget.task.id),
+                  style:
+                      TextButton.styleFrom(foregroundColor: colorScheme.error),
                   icon: const Icon(Icons.delete_outline),
                   label: Text(strings.unifiedTaskDelete),
                 ),
@@ -228,7 +213,7 @@ class _CatCatchTaskGroupCardState extends ConsumerState<CatCatchTaskGroupCard> {
             ),
           ),
         ],
-      ),
+      ],
     );
   }
 
@@ -252,7 +237,13 @@ class _CatCatchGroupChildTaskRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
+    final state = TaskStateStyle.forDownload(task);
+    final color = state.color(colorScheme);
     final status = switch (task.status) {
+      catcatch.TaskStatus.running when state == TaskStateStyle.selecting =>
+        strings.catcatchStepUserSelecting,
+      catcatch.TaskStatus.running when state == TaskStateStyle.confirming =>
+        strings.unifiedTaskWaitingConfirmation,
       catcatch.TaskStatus.running => strings.catcatchStatusRunning,
       catcatch.TaskStatus.completed => strings.catcatchStatusCompleted,
       catcatch.TaskStatus.failed => strings.catcatchStatusFailed,
@@ -260,15 +251,41 @@ class _CatCatchGroupChildTaskRow extends ConsumerWidget {
       catcatch.TaskStatus.waiting => strings.catcatchStatusWaiting,
     };
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 16, 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(24, 12, 12, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$index. ${task.title.isEmpty ? task.url : task.title}'),
-          Text(task.url, style: Theme.of(context).textTheme.bodySmall),
+          Row(children: [
+            Icon(state.icon, color: color, size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+                flex: 2,
+                child: ConstrainedText(
+                    '$index. ${task.title.isEmpty ? task.url : task.title}',
+                    maxLines: 2)),
+            const SizedBox(width: 8),
+            Flexible(
+                child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: ConstrainedText(status,
+                        maxLines: 1,
+                        useNaturalWidthLayout: true,
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: color)))),
+          ]),
+          if (task.title.isNotEmpty)
+            Padding(
+                padding: const EdgeInsetsDirectional.only(start: 28),
+                child: ConstrainedText(task.url,
+                    maxLines: 1,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: colorScheme.onSurfaceVariant))),
           if (task.status == catcatch.TaskStatus.running)
-            LinearProgressIndicator(value: task.progress / 100),
-          Text(status, style: Theme.of(context).textTheme.bodySmall),
+            LinearProgressIndicator(value: task.progress / 100, color: color),
           if (task.status == catcatch.TaskStatus.running &&
               task.steps.any(
                 (step) =>
@@ -289,9 +306,21 @@ class _CatCatchGroupChildTaskRow extends ConsumerWidget {
               task.downloadedFilePath!,
               style: Theme.of(context).textTheme.bodySmall,
             ),
-          if (task.error != null)
+          if (task.metadata['pendingConfirm'] == 'special_format' &&
+              task.status != catcatch.TaskStatus.completed &&
+              task.status != catcatch.TaskStatus.failed)
+            SpecialFormatConfirmation(
+              task: task,
+              onConfirm: () => ref
+                  .read(catcatchTasksProvider.notifier)
+                  .confirmAndContinue(task.id),
+              onKeepOriginal: () => ref
+                  .read(catcatchTasksProvider.notifier)
+                  .skipConversion(task.id),
+            ),
+          if (task.status == catcatch.TaskStatus.failed && task.error != null)
             Text(task.error!, style: TextStyle(color: colorScheme.error)),
-          const Divider(height: 12),
+          const Divider(height: 20, indent: 28),
         ],
       ),
     );
@@ -573,21 +602,25 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
     ];
     final textScaler = MediaQuery.textScalerOf(context);
     final textDirection = Directionality.of(context);
-    final tabHeight = taskTabData.fold<double>(46, (height, tab) {
-      final labelHeight = labelStyles
-          .map(
-        (style) => TextPainter(
+    var tabHeight = 46.0;
+    var tabWidth = 0.0;
+    for (final tab in taskTabData) {
+      var width = 40.0;
+      for (final style in labelStyles) {
+        final painter = TextPainter(
           text: TextSpan(text: tab.label, style: style),
           textDirection: textDirection,
           textScaler: textScaler,
-        )..layout(),
-      )
-          .fold<double>(0, (maxHeight, painter) {
-        return painter.height > maxHeight ? painter.height : maxHeight;
-      });
-      final contentHeight = 18 + 2 + labelHeight;
-      return contentHeight > height ? contentHeight : height;
-    });
+          locale: Localizations.localeOf(context),
+        )..layout();
+        if (painter.width > width) width = painter.width;
+        final height = 18 + 2 + painter.height;
+        if (height > tabHeight) tabHeight = height;
+        painter.dispose();
+      }
+      tabWidth += width + 8;
+    }
+    final scrollTabs = tabWidth > MediaQuery.sizeOf(context).width;
     final tabBarHeight = tabHeight + 2;
     final catcatchTasks = ref.watch(catcatchTasksProvider);
     final synthesisTasks = ref.watch(taskListProvider);
@@ -649,6 +682,7 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
 
     return Scaffold(
       appBar: AppBar(
+        scrolledUnderElevation: 0,
         title: ConstrainedText(
           strings.taskListTitle,
           maxLines: 1,
@@ -659,17 +693,21 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
           preferredSize: Size.fromHeight(tabBarHeight),
           child: TabBar(
             controller: _tabController,
+            isScrollable: scrollTabs,
+            tabAlignment: scrollTabs ? TabAlignment.start : TabAlignment.fill,
+            labelPadding: EdgeInsets.symmetric(horizontal: scrollTabs ? 12 : 4),
+            indicatorSize: TabBarIndicatorSize.label,
             tabs: [
               for (final tab in taskTabData)
                 Tab(
                   height: tabHeight,
                   iconMargin: const EdgeInsets.only(bottom: 2),
+                  icon: Icon(tab.icon, size: 18),
                   child: ConstrainedText(
                     tab.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  icon: Icon(tab.icon, size: 18),
                 ),
             ],
           ),
@@ -700,6 +738,7 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
                   showDialog(
                     context: context,
                     builder: (ctx) => AlertDialog(
+                      scrollable: true,
                       title: ConstrainedText(
                         strings.unifiedTaskListConfirmRetry,
                         maxLines: 2,
@@ -750,6 +789,7 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
                   showDialog(
                     context: context,
                     builder: (ctx) => AlertDialog(
+                      scrollable: true,
                       title: ConstrainedText(
                         strings.unifiedTaskListConfirmClear,
                         maxLines: 2,
@@ -793,6 +833,7 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
                   showDialog(
                     context: context,
                     builder: (ctx) => AlertDialog(
+                      scrollable: true,
                       title: ConstrainedText(
                         strings.unifiedTaskListConfirmClear,
                         maxLines: 1,
@@ -831,6 +872,7 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
                   showDialog(
                     context: context,
                     builder: (ctx) => AlertDialog(
+                      scrollable: true,
                       title: ConstrainedText(
                         strings.unifiedTaskListConfirmClear,
                         maxLines: 1,
@@ -869,6 +911,7 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
                   showDialog(
                     context: context,
                     builder: (ctx) => AlertDialog(
+                      scrollable: true,
                       title: ConstrainedText(
                         strings.unifiedTaskListConfirmClear,
                         maxLines: 1,
@@ -1121,11 +1164,14 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
       ),
       body: restoreStatus != FlowExecutionRestoreStatus.ready
           ? Center(
-              child: Text(
-                restoreStatus == FlowExecutionRestoreStatus.restoring
-                    ? strings.unifiedTaskListRestoreInProgress
-                    : strings.unifiedTaskListRestoreFailed,
-              ),
+              child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    restoreStatus == FlowExecutionRestoreStatus.restoring
+                        ? strings.unifiedTaskListRestoreInProgress
+                        : strings.unifiedTaskListRestoreFailed,
+                    textAlign: TextAlign.center,
+                  )),
             )
           : Column(
               children: [
@@ -1155,21 +1201,24 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
   Widget _buildEmptyState(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.pending_actions,
-            size: 64,
-            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            AppLocalizations.of(context)!.taskListEmpty,
-            style: TextStyle(fontSize: 18, color: colorScheme.onSurfaceVariant),
-          ),
-        ],
-      ),
+      child: SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.pending_actions,
+                size: 64,
+                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                AppLocalizations.of(context)!.taskListEmpty,
+                style: TextStyle(
+                    fontSize: 18, color: colorScheme.onSurfaceVariant),
+              ),
+            ],
+          )),
     );
   }
 

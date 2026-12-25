@@ -120,6 +120,46 @@ Future<void> _tearDownVideoTest({
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('short preview keeps close and content reachable above keyboard',
+      (tester) async {
+    tester.view.physicalSize = const Size(600, 320);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpWidget(ProviderScope(
+        child: MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Builder(
+          builder: (context) => Scaffold(
+              body: TextButton(
+                  onPressed: () => showMediaPreview(
+                      context,
+                      const MediaResource(
+                          name: 'demo',
+                          ext: 'xyz',
+                          url: 'https://example.test/demo.xyz'),
+                      'Preview'),
+                  child: const Text('Show')))),
+    )));
+    await tester.tap(find.text('Show'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.getBottomLeft(find.byType(CloseButton)).dy,
+        lessThanOrEqualTo(120));
+    final message = find.text(
+        AppLocalizations.of(tester.element(find.byType(MediaPreviewSheet)))!
+            .unifiedTaskFormatUnsupported);
+    await tester.ensureVisible(message);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(message).dy, lessThan(120));
+    await tester.ensureVisible(find.byType(CloseButton));
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(MediaPreviewSheet), findsNothing);
+  });
 
   testWidgets(
     'removes downloaded preview file when sheet is disposed mid-download',
