@@ -524,7 +524,8 @@ class _MediaPreviewSheetState extends ConsumerState<MediaPreviewSheet>
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final available = MediaQuery.sizeOf(context).height - bottomInset;
-    final maxHeight = (available * .8).clamp(0.0, 640.0);
+    final maxHeight =
+        (available * (bottomInset > 0 ? .8 : .6)).clamp(0.0, 640.0);
     final header = Column(mainAxisSize: MainAxisSize.min, children: [
       Container(
         margin: const EdgeInsets.only(top: 12, bottom: 8),
@@ -538,14 +539,20 @@ class _MediaPreviewSheetState extends ConsumerState<MediaPreviewSheet>
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(children: [
+          const SizedBox(width: 48),
           Expanded(
-              child: ConstrainedText(
-            widget.taskTitle,
-            style: Theme.of(context).textTheme.titleMedium,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          )),
-          CloseButton(onPressed: () => Navigator.pop(context))
+            child: ConstrainedText(
+              widget.taskTitle,
+              style: Theme.of(context).textTheme.titleMedium,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+            ),
+          ),
+          SizedBox(
+            width: 48,
+            child: CloseButton(onPressed: () => Navigator.pop(context)),
+          ),
         ]),
       ),
       const Divider(height: 1),

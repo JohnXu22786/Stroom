@@ -306,6 +306,19 @@ class _CatCatchGroupChildTaskRow extends ConsumerWidget {
               task.downloadedFilePath!,
               style: Theme.of(context).textTheme.bodySmall,
             ),
+          if (task.metadata['pendingConfirm'] == 'special_format' &&
+              task.status != catcatch.TaskStatus.completed &&
+              task.status != catcatch.TaskStatus.failed)
+            SpecialFormatConfirmation(
+              task: task,
+              flowPaused: task.status != catcatch.TaskStatus.running,
+              onConfirm: () => ref
+                  .read(catcatchTasksProvider.notifier)
+                  .confirmAndContinue(task.id),
+              onKeepOriginal: () => ref
+                  .read(catcatchTasksProvider.notifier)
+                  .skipConversion(task.id),
+            ),
           if (task.status == catcatch.TaskStatus.failed && task.error != null)
             Text(task.error!, style: TextStyle(color: colorScheme.error)),
           const Divider(height: 20, indent: 28),

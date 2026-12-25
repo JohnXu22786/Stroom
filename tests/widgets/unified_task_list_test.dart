@@ -841,6 +841,114 @@ void main() {
     expect(find.text('media error'), findsNWidgets(2));
   });
 
+  testWidgets('group child confirmation actions stay scoped to that child',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final group = _createRunningTask(id: 'group').copyWith(
+      title: 'Grouped download',
+      metadata: const {
+        catcatch.CatCatchTask.groupTaskKey: 'true',
+        catcatch.CatCatchTask.groupChildIdsKey: '["child", "sibling"]',
+      },
+    );
+    catcatch.CatCatchTask pending(String id) => _createRunningTask(id: id)
+        .copyWith(
+          downloadedFilePath: 'C:\\downloads\\$id.ts',
+          metadata: {
+            catcatch.CatCatchTask.groupParentIdKey: 'group',
+            'pendingConfirm': 'special_format',
+            'pendingConfirmFormat': 'HLS',
+          },
+        );
+    late CatCatchNotifier notifier;
+    await pumpPage(tester, [group, pending('child'), pending('sibling')],
+        locale: const Locale('en', 'US'),
+        onCatCatchNotifier: (value) => notifier = value);
+    final groupCard = find.byType(CatCatchTaskGroupCard);
+    final childConfirmations = find.descendant(
+      of: groupCard,
+      matching: find.byType(SpecialFormatConfirmation),
+    );
+    expect(childConfirmations, findsNWidgets(2));
+    await tester.tap(find.text(group.title));
+    await tester.pumpAndSettle();
+    expect(childConfirmations, findsNothing);
+    await tester.tap(find.text(group.title));
+    await tester.pumpAndSettle();
+    expect(childConfirmations, findsNWidgets(2));
+    final childPath = find.text('C:\\downloads\\child.ts');
+    expect(childPath, findsOneWidget);
+    expect(tester.getTopLeft(childPath).dy,
+        lessThan(tester.getTopLeft(childConfirmations.at(0)).dy));
+
+    final processButton = find.descendant(
+      of: childConfirmations.at(0),
+      matching: find.widgetWithText(FilledButton, 'Process automatically'),
+    );
+    await tester.scrollUntilVisible(processButton, 300,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(processButton);
+    await tester.pumpAndSettle();
+    expect(notifier.state.firstWhere((task) => task.id == 'child')
+        .metadata['pendingConfirm'], 'done');
+    expect(notifier.state.firstWhere((task) => task.id == 'sibling')
+        .metadata['pendingConfirm'], 'special_format');
+
+    final keepOriginalButton = find.descendant(
+      of: childConfirmations.first,
+      matching: find.widgetWithText(OutlinedButton, 'Keep original format'),
+    );
+    await tester.ensureVisible(keepOriginalButton);
+    await tester.tap(keepOriginalButton);
+    await tester.pumpAndSettle();
+    expect(notifier.state.firstWhere((task) => task.id == 'sibling')
+        .metadata['pendingConfirm'], 'done');
+  });
+
+  testWidgets('group confirmations disable while paused and disappear at terminal states',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final group = _createRunningTask(id: 'group').copyWith(metadata: const {
+      catcatch.CatCatchTask.groupTaskKey: 'true',
+      catcatch.CatCatchTask.groupChildIdsKey: '["paused", "completed"]',
+    });
+    catcatch.CatCatchTask child(String id, catcatch.TaskStatus status) =>
+        _createRunningTask(id: id).copyWith(
+          status: status,
+          metadata: {
+            catcatch.CatCatchTask.groupParentIdKey: 'group',
+            'pendingConfirm': 'special_format',
+            'pendingConfirmFormat': 'M3U8',
+          },
+        );
+    await pumpPage(tester, [
+      group,
+      child('paused', catcatch.TaskStatus.paused),
+      child('completed', catcatch.TaskStatus.completed),
+    ], locale: const Locale('de', 'DE'));
+
+    final groupCard = find.byType(CatCatchTaskGroupCard);
+    expect(groupCard, findsOneWidget);
+    expect(find.byType(SpecialFormatConfirmation), findsOneWidget);
+    final confirmation = find.descendant(
+      of: groupCard,
+      matching: find.byType(SpecialFormatConfirmation),
+    );
+    final strings = AppLocalizations.of(tester.element(groupCard))!;
+    expect(find.text(strings.catcatchContinueBeforeConfirm), findsOneWidget);
+    final actions = find.descendant(
+      of: confirmation,
+      matching: find.byType(FilledButton),
+    );
+    expect(tester.widget<FilledButton>(actions).onPressed, isNull);
+  });
+
   testWidgets('download reports received bytes without a content length',
       (tester) async {
     final task = _createRunningTask(id: 'chunked').copyWith(

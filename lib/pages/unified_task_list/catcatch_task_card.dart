@@ -1463,126 +1463,27 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
     catcatch.CatCatchTask task,
     ColorScheme colorScheme,
   ) {
-    final format = task.metadata['pendingConfirmFormat'] ??
-        AppLocalizations.of(context)!.catcatchUnknownFormat;
-    final isPlaylist = task.selectedMedia?.isPlaylist ?? false;
-    final pending = _isFlowActionPending(task.id);
-    final flowPaused =
-        widget.isFlowManaged && task.status != catcatch.TaskStatus.running;
-    final allowWork = !flowPaused && !pending;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: colorScheme.primary.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: colorScheme.outlineVariant),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.settings_suggest,
-                  size: 20,
-                  color: colorScheme.primary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    isPlaylist
-                        ? AppLocalizations.of(context)!
-                            .catcatchNeedPlaylistProcessing
-                        : AppLocalizations.of(context)!
-                            .catcatchSpecialFormatDetected,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: colorScheme.primary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              isPlaylist
-                  ? AppLocalizations.of(context)!.catcatchPlaylistInfo(format)
-                  : AppLocalizations.of(context)!.catcatchFormatInfo(format),
-              style: TextStyle(
-                fontSize: 13,
-                color: colorScheme.onSurfaceVariant,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 12),
-            if (flowPaused)
-              Text(AppLocalizations.of(context)!.catcatchContinueBeforeConfirm),
-            if (pending)
-              Text(AppLocalizations.of(context)!.catcatchWaitingForResources),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: allowWork
-                        ? () async {
-                            if (widget.isFlowManaged) {
-                              await _performFlowAction(
-                                task.id,
-                                false,
-                                (notifier) =>
-                                    notifier.confirmAndContinue(task.id),
-                              );
-                            } else {
-                              ref
-                                  .read(catcatchTasksProvider.notifier)
-                                  .confirmAndContinue(task.id);
-                            }
-                          }
-                        : null,
-                    icon: const Icon(Icons.auto_fix_high, size: 18),
-                    label: ConstrainedText(
-                      AppLocalizations.of(context)!.catcatchAutoProcess,
-                      style: TextStyle(fontSize: 13),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: allowWork
-                        ? () async {
-                            if (widget.isFlowManaged) {
-                              await _performFlowAction(
-                                task.id,
-                                false,
-                                (notifier) => notifier.skipConversion(task.id),
-                              );
-                            } else {
-                              ref
-                                  .read(catcatchTasksProvider.notifier)
-                                  .skipConversion(task.id);
-                            }
-                          }
-                        : null,
-                    icon: const Icon(Icons.save_alt, size: 18),
-                    label: ConstrainedText(
-                      AppLocalizations.of(context)!.catcatchKeepOriginalFormat,
-                      style: TextStyle(fontSize: 13),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
+    return SpecialFormatConfirmation(
+      task: task,
+      flowPaused: widget.isFlowManaged &&
+          task.status != catcatch.TaskStatus.running,
+      actionPending: _isFlowActionPending(task.id),
+      onConfirm: () async {
+        if (widget.isFlowManaged) {
+          await _performFlowAction(task.id, false,
+              (notifier) => notifier.confirmAndContinue(task.id));
+        } else {
+          ref.read(catcatchTasksProvider.notifier).confirmAndContinue(task.id);
+        }
+      },
+      onKeepOriginal: () async {
+        if (widget.isFlowManaged) {
+          await _performFlowAction(task.id, false,
+              (notifier) => notifier.skipConversion(task.id));
+        } else {
+          ref.read(catcatchTasksProvider.notifier).skipConversion(task.id);
+        }
+      },
     );
   }
 
@@ -1749,6 +1650,105 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
         style: TextButton.styleFrom(
           foregroundColor: color,
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        ),
+      ),
+    );
+  }
+}
+
+class SpecialFormatConfirmation extends StatelessWidget {
+  const SpecialFormatConfirmation({
+    super.key,
+    required this.task,
+    required this.onConfirm,
+    required this.onKeepOriginal,
+    this.flowPaused = false,
+    this.actionPending = false,
+  });
+
+  final catcatch.CatCatchTask task;
+  final bool flowPaused;
+  final bool actionPending;
+  final VoidCallback onConfirm;
+  final VoidCallback onKeepOriginal;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
+    final format = task.metadata['pendingConfirmFormat'] ??
+        strings.catcatchUnknownFormat;
+    final allowWork = !flowPaused &&
+        !actionPending &&
+        task.status == catcatch.TaskStatus.running;
+    final playlist = task.selectedMedia?.isPlaylist ?? false;
+    final actions = [
+      FilledButton.icon(
+        onPressed: allowWork ? onConfirm : null,
+        icon: const Icon(Icons.auto_fix_high, size: 18),
+        label: ConstrainedText(strings.catcatchAutoProcess, maxLines: 1),
+      ),
+      OutlinedButton.icon(
+        onPressed: allowWork ? onKeepOriginal : null,
+        icon: const Icon(Icons.save_alt, size: 18),
+        label: ConstrainedText(strings.catcatchKeepOriginalFormat, maxLines: 1),
+      ),
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: colorScheme.primary.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: colorScheme.outlineVariant),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Icon(Icons.settings_suggest, size: 20, color: colorScheme.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  playlist
+                      ? strings.catcatchNeedPlaylistProcessing
+                      : strings.catcatchSpecialFormatDetected,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: colorScheme.primary,
+                  ),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            Text(
+              playlist
+                  ? strings.catcatchPlaylistInfo(format)
+                  : strings.catcatchFormatInfo(format),
+              style: TextStyle(
+                fontSize: 13,
+                color: colorScheme.onSurfaceVariant,
+                height: 1.4,
+              ),
+            ),
+            if (flowPaused) Text(strings.catcatchContinueBeforeConfirm),
+            if (actionPending) Text(strings.catcatchWaitingForResources),
+            const SizedBox(height: 12),
+            LayoutBuilder(builder: (context, constraints) {
+              if (constraints.maxWidth < 420) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [actions[0], const SizedBox(height: 8), actions[1]],
+                );
+              }
+              return Row(children: [
+                Expanded(child: actions[0]),
+                const SizedBox(width: 8),
+                Expanded(child: actions[1]),
+              ]);
+            }),
+          ],
         ),
       ),
     );
