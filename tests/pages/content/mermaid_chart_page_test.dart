@@ -179,7 +179,9 @@ class _ChartDirectory extends Fake implements DirectoryStore {
       [];
   @override
   Future<DirectoryFileStat> stat(String path) async =>
-      (size: 1, modified: DateTime.now());
+      (size: 1, modified: DateTime.fromMillisecondsSinceEpoch(1));
+  @override
+  Future<String> version(String path) async => '1:1000';
   @override
   Future<Map<String, DirectoryFileStat>> scanFiles() async => {
         for (final path in ['diagram.md', 'diagram.mmd', 'diagram.mmd.MMD'])

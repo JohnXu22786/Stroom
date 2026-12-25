@@ -9,6 +9,7 @@ import 'package:stroom/pages/mermaid_chart_page.dart';
 import 'package:stroom/utils/text_manifest.dart';
 
 import '../services/directory_mode.dart';
+import '../utils/directory_store.dart';
 import '../utils/file_record.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/markdown_extensions.dart';
@@ -363,7 +364,8 @@ class _TextPreviewEditPageState extends State<TextPreviewEditPage> {
                 _currentFile.folder,
                 _currentFile.name,
                 _currentFile.format,
-                bytes);
+                bytes,
+                expectedVersion: _currentFile.fileVersion);
       } else if (widget.registerRecordOnSave) {
         await TextManifest.saveTextRecord(updatedRecord, newContent);
       } else {
@@ -402,7 +404,11 @@ class _TextPreviewEditPageState extends State<TextPreviewEditPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              AppLocalizations.of(context)!.textPreviewSaveFailed(e.toString()),
+              e is DirectoryEntryUnavailable
+                  ? AppLocalizations.of(context)!
+                      .taskFlowUiSelectedFilesUnavailable(1)
+                  : AppLocalizations.of(context)!
+                      .textPreviewSaveFailed(e.toString()),
             ),
             backgroundColor: Colors.red,
             duration: const Duration(seconds: 3),

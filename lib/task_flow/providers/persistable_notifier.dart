@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:path/path.dart' as p;
 
+import '../../services/task_references.dart';
 import '../../services/storage_service.dart';
 import '../../utils/atomic_file.dart';
 
@@ -79,8 +80,13 @@ mixin PersistableNotifier<T> on StateNotifier<T> {
   Future<bool> _writeEncoded(String? contents, Object? encodingError) async {
     try {
       if (encodingError != null) throw encodingError;
-      final file = await _dataFile();
-      await AtomicFile.writeString(file, contents!);
+      if (WebTaskSnapshots.enabled) {
+        await WebTaskSnapshots.save(
+            'task_flows/$persistenceFileName', contents!);
+      } else {
+        final file = await _dataFile();
+        await AtomicFile.writeString(file, contents!);
+      }
       _persistenceError = null;
       return true;
     } catch (e) {
@@ -95,11 +101,19 @@ mixin PersistableNotifier<T> on StateNotifier<T> {
   /// controls locked when the missing records affect ownership decisions.
   Future<bool> restore() async {
     try {
-      final file = await _dataFile();
-      final type = await FileSystemEntity.type(file.path);
-      if (type == FileSystemEntityType.notFound) return true;
-      if (type != FileSystemEntityType.file) return false;
-      final contents = await file.readAsString();
+      final String contents;
+      if (WebTaskSnapshots.enabled) {
+        final text =
+            await WebTaskSnapshots.load('task_flows/$persistenceFileName');
+        if (text == null) return true;
+        contents = text;
+      } else {
+        final file = await _dataFile();
+        final type = await FileSystemEntity.type(file.path);
+        if (type == FileSystemEntityType.notFound) return true;
+        if (type != FileSystemEntityType.file) return false;
+        contents = await file.readAsString();
+      }
       if (contents.isEmpty) return false;
       try {
         final List<dynamic> jsonList = jsonDecode(contents);

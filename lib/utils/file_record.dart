@@ -14,6 +14,11 @@ abstract class FileRecord {
   String get folder;
 }
 
+/// A per-selection guard, not a catalog. A move preserves both attributes.
+extension FileSelectionVersion on FileRecord {
+  String get fileVersion => '$size:${modifiedAt.microsecondsSinceEpoch}';
+}
+
 /// 可被 manifest 管理的记录需要提供哈希值用于去重。
 mixin Hashable {
   String get hash;

@@ -8,6 +8,9 @@ import 'package:idb_shim/idb_shim.dart'
     show Database, Transaction, idbModeReadOnly, idbModeReadWrite;
 import 'package:idb_shim/idb_browser.dart' show idbFactoryBrowser;
 
+import 'directory_store.dart';
+import '../services/attachment_storage.dart';
+import '../services/directory_mode.dart';
 import 'web_file_store_blob_stub.dart'
     if (dart.library.js_interop) 'web_file_store_blob_web.dart' as blob_store;
 
@@ -278,6 +281,23 @@ class WebFileStore {
         _ => null,
       };
 
+  // Existing task-flow readers pass rooted keys. Once converted, never
+  // fall back to an old blob when a directory entry is unavailable.
+  static Future<({DirectoryStore store, String path})?> _directoryKey(
+      String key) async {
+    final slash = key.indexOf('/');
+    if (slash <= 0) return null;
+    final root = key.substring(0, slash);
+    final path = key.substring(slash + 1);
+    if (root == 'attachments' && AttachmentStorage.directoryMode) {
+      return (store: await AttachmentStorage.directory, path: path);
+    }
+    if (!DirectoryMode.enabled ||
+        !const {'tts_audio', 'pictures', 'videos', 'texts'}.contains(root))
+      return null;
+    return (store: await DirectoryMode.store(root), path: path);
+  }
+
   /// Reads only the first [maxBytes] of a stored value, allowing callers to
   /// classify a Blob before selecting its full-read limit.
   static Future<Uint8List?> readPrefix(
@@ -286,6 +306,15 @@ class WebFileStore {
   }) async {
     if (maxBytes < 0) throw ArgumentError.value(maxBytes, 'maxBytes');
     if (maxBytes == 0) return Uint8List(0);
+    final entry = await _directoryKey(key);
+    if (entry != null) {
+      if (!DirectoryStore.isValidPath(entry.path)) return null;
+      try {
+        return await entry.store.readPrefix(entry.path, maxBytes);
+      } on DirectoryEntryUnavailable {
+        return null;
+      }
+    }
     if (_testMode) return _prefixBytes(_inMemoryStore[key], maxBytes);
 
     final db = await _database;
@@ -306,6 +335,15 @@ class WebFileStore {
 
   /// Read only Blob metadata when narrowing a recovery search by size.
   static Future<int?> attachmentLength(String key) async {
+    final entry = await _directoryKey(key);
+    if (entry != null) {
+      if (!DirectoryStore.isValidPath(entry.path)) return null;
+      try {
+        return await entry.store.fileSize(entry.path);
+      } on DirectoryEntryUnavailable {
+        return null;
+      }
+    }
     if (_testMode) return _inMemoryStore[key]?.length;
     final txn = (await _database).transaction('files', idbModeReadOnly);
     final value = await txn.objectStore('files').getObject(key);
@@ -352,6 +390,18 @@ class WebFileStore {
   /// 读取文件
   static Future<Uint8List?> read(String key,
       {int? maxBytes, bool readOnly = false}) async {
+    final entry = await _directoryKey(key);
+    if (entry != null) {
+      if (!DirectoryStore.isValidPath(entry.path)) return null;
+      try {
+        return await entry.store.read(entry.path, maxBytes: maxBytes);
+      } on DirectoryEntryUnavailable {
+        return null;
+      } on DirectoryFileTooLarge catch (e) {
+        throw WebFileStoreReadLimitExceededException(e.limit,
+            headerBytes: await entry.store.readPrefix(entry.path, 32));
+      }
+    }
     if (_testMode) {
       final val = _inMemoryStore[key];
       await _checkReadLimit(val, maxBytes);
@@ -531,6 +581,16 @@ class WebFileStore {
 
   /// 检查文件是否存在
   static Future<bool> exists(String key) async {
+    final entry = await _directoryKey(key);
+    if (entry != null) {
+      if (!DirectoryStore.isValidPath(entry.path)) return false;
+      try {
+        await entry.store.fileSize(entry.path);
+        return true;
+      } on DirectoryEntryUnavailable {
+        return false;
+      }
+    }
     if (_testMode) {
       return _inMemoryStore.containsKey(key);
     }

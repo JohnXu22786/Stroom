@@ -1,3 +1,4 @@
+import '../../models/flow_payload.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -6,6 +7,7 @@ import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
+import '../../../services/directory_mode.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/background_task_provider.dart';
 import '../../../providers/provider_config.dart';
@@ -51,6 +53,8 @@ Future<String> executeAsrBlock({
   required TaskFlowBlock block,
   required BlockTypeDefinition def,
   required String input,
+  Future<Uint8List> Function({int? maxBytes})? readSelected,
+  String? unavailable,
   required String execId,
   required TaskFlowExecutionNotifier execNotifier,
   required FlowSubTask flowSubTask,
@@ -69,7 +73,8 @@ Future<String> executeAsrBlock({
   // as hex garbage. Unreadable record list → plain basename.
   List<AudioRecord> audioRecords;
   try {
-    audioRecords = await FileManifest.loadRecords();
+    audioRecords =
+        DirectoryMode.enabled ? const [] : await FileManifest.loadRecords();
   } catch (_) {
     audioRecords = const [];
   }
@@ -134,7 +139,9 @@ Future<String> executeAsrBlock({
     final usesWebFileStore =
         kIsWeb || (WebFileStore.isTestMode && await WebFileStore.exists(input));
     Uint8List? storedBytes;
-    if (usesWebFileStore) {
+    if (readSelected != null) {
+      storedBytes = await readSelected();
+    } else if (usesWebFileStore) {
       storedBytes = await WebFileStore.read(input);
     } else {
       final file = File(input);
@@ -184,6 +191,11 @@ Future<String> executeAsrBlock({
         blockTitle: def.label,
       );
     }
+  } on FlowFileChanged {
+    if (unavailable != null)
+      failSubTask(bgNotifier, taskId, execNotifier, execId, flowSubTask.id,
+          unavailable);
+    rethrow;
   } catch (e) {
     if (e is BlockExecutionException) rethrow;
     failSubTask(
@@ -234,21 +246,28 @@ Future<String> executeAsrBlock({
     bgNotifier.updateStep(taskId, 0, completed: true);
     bgNotifier.setResult(taskId, result);
 
-    final textPath = await saveTextForFlow(
-      result,
-      saveFolder: saveFolder,
-      title: title,
-      // Guard against a flow cancelled or deleted mid-save.
-      shouldCommit: () => isFlowExecutionActive(execNotifier, execId),
-    );
-    if (!isFlowExecutionActive(execNotifier, execId)) {
-      throw BlockExecutionException(
-        '任务流已结束或删除',
-        blockType: def.typeKey.name,
-        blockTitle: def.label,
+    await DirectoryMode.publish(() async {
+      String? outputVersion;
+      final textPath = await saveTextForFlow(
+        result,
+        saveFolder: saveFolder,
+        onVersion: (value) => outputVersion = value,
+        currentFolder: () =>
+            currentSaveFolder(execNotifier, execId, block.id, saveFolder),
+        title: title,
+        // Guard against a flow cancelled or deleted mid-save.
+        shouldCommit: () => isFlowExecutionActive(execNotifier, execId),
       );
-    }
-    bgNotifier.completeTask(taskId, downloadedFilePath: textPath);
+      if (!isFlowExecutionActive(execNotifier, execId)) {
+        throw BlockExecutionException(
+          '任务流已结束或删除',
+          blockType: def.typeKey.name,
+          blockTitle: def.label,
+        );
+      }
+      bgNotifier.completeTask(taskId,
+          downloadedFilePath: textPath, outputVersion: outputVersion);
+    });
     execNotifier.updateSubTaskStatus(
       execId,
       flowSubTask.id,

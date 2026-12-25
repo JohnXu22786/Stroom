@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart' show Locale;
 import 'package:path/path.dart' as p;
 
 import '../../services/storage_service.dart';
+import '../../services/directory_mode.dart';
 import '../../utils/retry_helper.dart';
 
 import 'package:dio/dio.dart';
@@ -69,6 +70,7 @@ class TaskExecutor {
     required CatCatchTask task,
     required void Function(CatCatchTask updated) onUpdate,
     CancelToken? cancelToken,
+    CatCatchTask? Function()? currentTask,
     Dio Function()? playlistDioFactory,
     Locale? locale,
   }) async {
@@ -77,6 +79,7 @@ class TaskExecutor {
       startFromIndex: 0,
       onUpdate: onUpdate,
       cancelToken: cancelToken,
+      currentTask: currentTask,
       playlistDioFactory: playlistDioFactory,
       locale: locale,
     );
@@ -88,6 +91,7 @@ class TaskExecutor {
     required StepType fromStep,
     required void Function(CatCatchTask updated) onUpdate,
     CancelToken? cancelToken,
+    CatCatchTask? Function()? currentTask,
     Dio Function()? playlistDioFactory,
     Locale? locale,
   }) async {
@@ -119,6 +123,7 @@ class TaskExecutor {
         startFromIndex: stepIndex,
         onUpdate: onUpdate,
         cancelToken: cancelToken,
+        currentTask: currentTask,
         playlistDioFactory: playlistDioFactory,
         locale: locale,
       );
@@ -137,6 +142,7 @@ class TaskExecutor {
     required int startFromIndex,
     required void Function(CatCatchTask updated) onUpdate,
     CancelToken? cancelToken,
+    CatCatchTask? Function()? currentTask,
     Dio Function()? playlistDioFactory,
     Locale? locale,
   }) async {
@@ -145,6 +151,7 @@ class TaskExecutor {
       startFromIndex: startFromIndex,
       onUpdate: onUpdate,
       cancelToken: cancelToken,
+      currentTask: currentTask,
       playlistDioFactory: playlistDioFactory,
       locale: locale,
     );
@@ -156,17 +163,34 @@ class TaskExecutor {
     required int startFromIndex,
     required void Function(CatCatchTask updated) onUpdate,
     CancelToken? cancelToken,
+    CatCatchTask? Function()? currentTask,
     Dio Function()? playlistDioFactory,
     Locale? locale,
   }) async {
     final steps = List<StepStatus>.from(task.steps);
     ensureExecutorSteps(steps);
     String? downloadedFilePath = task.downloadedFilePath;
+    String? outputVersion;
     List<MediaResource> detectedMedia = List.from(task.detectedMedia);
     MediaResource? selectedMedia = task.selectedMedia;
     var retryPlaylistValidated =
         startFromIndex <= StepType.values.indexOf(StepType.parsingPlaylist);
     String? taskError;
+    String? finish(String? downloadedFilePath) {
+      if (cancelToken?.isCancelled ?? false) return null;
+      markAllExecutorStepsDone(steps);
+      onUpdate(task.copyWith(
+          steps: steps,
+          status: TaskStatus.completed,
+          progress: 100,
+          completedAt: DateTime.now(),
+          selectedMedia: selectedMedia,
+          downloadedFilePath: downloadedFilePath,
+          outputVersion: outputVersion,
+          clearRuntimeBrowserCookieHeader: true));
+      return downloadedFilePath;
+    }
+
     try {
       for (int i = startFromIndex; i < steps.length; i++) {
         if (cancelToken?.isCancelled ?? false) return null;
@@ -428,38 +452,38 @@ class TaskExecutor {
             );
             break;
           case StepType.saving:
-            downloadedFilePath = await executeSave(
-              task: task.copyWith(selectedMedia: selectedMedia),
-              steps: steps,
-              sourcePath: downloadedFilePath,
-              onUpdate: onUpdate,
-              cancelToken: cancelToken,
-            );
-            if (!kIsWeb) {
-              task = task.copyWith(
-                metadata: {
+            return await DirectoryMode.publish(() async {
+              final current = currentTask?.call();
+              if (current != null) {
+                task = task.copyWith(metadata: {
                   ...task.metadata,
-                  CatCatchTask.nativeRegisteredPathKey: downloadedFilePath,
-                },
+                  for (final key in ['audioFolder', 'videoFolder'])
+                    if (current.metadata[key] != null)
+                      key: current.metadata[key]!,
+                });
+              }
+              final savedPath = await executeSave(
+                onVersion: (value) => outputVersion = value,
+                currentTask: currentTask,
+                task: task.copyWith(selectedMedia: selectedMedia),
+                steps: steps,
+                sourcePath: downloadedFilePath,
+                onUpdate: onUpdate,
+                cancelToken: cancelToken,
               );
-            }
-            break;
+              if (!kIsWeb) {
+                task = task.copyWith(
+                  metadata: {
+                    ...task.metadata,
+                    CatCatchTask.nativeRegisteredPathKey: savedPath,
+                  },
+                );
+              }
+              return finish(savedPath);
+            });
         }
       }
-      if (cancelToken?.isCancelled ?? false) return null;
-      markAllExecutorStepsDone(steps);
-      onUpdate(
-        task.copyWith(
-          steps: steps,
-          status: TaskStatus.completed,
-          progress: 100,
-          completedAt: DateTime.now(),
-          selectedMedia: selectedMedia,
-          downloadedFilePath: downloadedFilePath,
-          clearRuntimeBrowserCookieHeader: true,
-        ),
-      );
-      return downloadedFilePath;
+      return finish(downloadedFilePath);
     } catch (e, s) {
       if (cancelToken?.isCancelled ?? false) return null;
       if (e is WebViewRecoveryRequiredException) {

@@ -12,8 +12,10 @@ import '../../../providers/locale_provider.dart';
 import '../../../providers/background_task_provider.dart';
 import '../../../providers/provider_config.dart';
 import '../../../providers/task_provider_shared.dart';
+import '../../../services/directory_mode.dart';
 import '../../../services/ocr_service.dart';
 import '../../../utils/http_timeout.dart';
+import '../../../utils/directory_store.dart' show DirectoryFileTooLarge;
 import '../../../utils/ocr_image_payload.dart';
 import '../../../utils/ocr_diagnostics.dart';
 import '../../../utils/provider_models.dart';
@@ -139,6 +141,8 @@ Future<String> executeOcrBlock({
   required TaskFlowBlock block,
   required BlockTypeDefinition def,
   required String input,
+  Future<Uint8List> Function({int? maxBytes})? readSelected,
+  String? unavailable,
   required String execId,
   required TaskFlowExecutionNotifier execNotifier,
   required FlowSubTask flowSubTask,
@@ -185,7 +189,10 @@ Future<String> executeOcrBlock({
   late final bool usesWebFileStore;
   late final bool inputExists;
   try {
-    if (kIsWeb) {
+    if (readSelected != null) {
+      inputExists = true;
+      usesWebFileStore = false;
+    } else if (kIsWeb) {
       usesWebFileStore = true;
       inputExists = await (checkInputExists ?? WebFileStore.exists)(input);
     } else {
@@ -365,7 +372,13 @@ Future<String> executeOcrBlock({
   }
 
   try {
-    if (usesWebFileStore) {
+    if (readSelected != null) {
+      try {
+        imageBytes = await readSelected(maxBytes: maxInputBytes);
+      } on DirectoryFileTooLarge {
+        throw oversizedInputException();
+      }
+    } else if (usesWebFileStore) {
       final readWebFile = readWebFileBytes ?? WebFileStore.read;
       final storedBytes = await readWebFile(input, maxBytes: maxInputBytes);
       if (storedBytes == null) {
@@ -413,6 +426,11 @@ Future<String> executeOcrBlock({
       );
     }
     throw oversizedInputException();
+  } on FlowFileChanged {
+    if (unavailable != null)
+      failSubTask(bgNotifier, taskId, execNotifier, execId, flowSubTask.id,
+          unavailable);
+    rethrow;
   } catch (e) {
     if (!isFlowExecutionActive(execNotifier, execId)) {
       bgNotifier.removeTask(taskId);
@@ -575,21 +593,28 @@ Future<String> executeOcrBlock({
     bgNotifier.updateStep(taskId, 0, completed: true);
     bgNotifier.setResult(taskId, result);
 
-    final textPath = await saveTextForFlow(
-      result,
-      saveFolder: saveFolder,
-      title: title,
-      // Guard against a flow cancelled or deleted mid-save.
-      shouldCommit: () => isFlowExecutionActive(execNotifier, execId),
-    );
-    if (!isFlowExecutionActive(execNotifier, execId)) {
-      throw BlockExecutionException(
-        '任务流已结束或删除',
-        blockType: def.typeKey.name,
-        blockTitle: def.label,
+    await DirectoryMode.publish(() async {
+      String? outputVersion;
+      final textPath = await saveTextForFlow(
+        result,
+        saveFolder: saveFolder,
+        onVersion: (value) => outputVersion = value,
+        currentFolder: () =>
+            currentSaveFolder(execNotifier, execId, block.id, saveFolder),
+        title: title,
+        // Guard against a flow cancelled or deleted mid-save.
+        shouldCommit: () => isFlowExecutionActive(execNotifier, execId),
       );
-    }
-    bgNotifier.completeTask(taskId, downloadedFilePath: textPath);
+      if (!isFlowExecutionActive(execNotifier, execId)) {
+        throw BlockExecutionException(
+          '任务流已结束或删除',
+          blockType: def.typeKey.name,
+          blockTitle: def.label,
+        );
+      }
+      bgNotifier.completeTask(taskId,
+          downloadedFilePath: textPath, outputVersion: outputVersion);
+    });
     execNotifier.updateSubTaskStatus(
       execId,
       flowSubTask.id,

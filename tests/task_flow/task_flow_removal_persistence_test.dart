@@ -1,6 +1,7 @@
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 
 import 'dart:async';
+import 'package:stroom/services/task_references.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -415,6 +416,62 @@ void main() {
     expect(
         (jsonDecode(await file.readAsString()) as List).single['id'], added.id);
   });
+
+  for (final kind in ['synthesis', 'catcatch']) {
+    test('$kind rollback cannot resurrect a concurrently removed task',
+        () async {
+      final container = ProviderContainer(overrides: [
+        taskListProvider.overrideWith((ref) => _Synthesis(ref)),
+        catcatchTasksProvider.overrideWith((ref) => _CatCatch(ref)),
+      ]);
+      addTearDown(container.dispose);
+      final change = TaskReferences('tts_audio', 'old.wav', 'new.wav');
+      const path = 'tts_audio/old.wav';
+      late Future<bool> removal;
+      if (kind == 'synthesis') {
+        final notifier =
+            container.read(taskListProvider.notifier) as _Synthesis;
+        await notifier.restoreFromPersistence();
+        notifier.load([
+          SynthesisTask(
+              id: 'old',
+              title: 'Old',
+              text: 'text',
+              status: TaskStatus.completed,
+              providerConfig: ProviderConfigItem(
+                  providerName: 'test',
+                  host: 'https://example.invalid',
+                  key: 'key'),
+              modelConfig: ModelConfig(name: 'test', modelId: 'test'),
+              downloadedFilePath: path)
+        ]);
+        await notifier.updateReferences(change);
+        expect(container.read(taskListProvider).single.downloadedFilePath,
+            'tts_audio/new.wav');
+        removal = notifier.removeTasksPersisted(['old']);
+      } else {
+        final notifier =
+            container.read(catcatchTasksProvider.notifier) as _CatCatch;
+        notifier.load([
+          catcatch.CatCatchTask(
+              id: 'old',
+              url: 'https://example.invalid',
+              expectedDurationSec: 0,
+              createdAt: DateTime.now(),
+              status: catcatch.TaskStatus.completed,
+              downloadedFilePath: path)
+        ]);
+        await notifier.updateReferences(change);
+        expect(container.read(catcatchTasksProvider).single.downloadedFilePath,
+            'tts_audio/new.wav');
+        removal = notifier.removeTasksPersisted(['old']);
+      }
+      await change.rollback();
+      expect(await removal, isTrue);
+      expect(await _savedIds(File(p.join(directory.path, kind, 'tasks.json'))),
+          isEmpty);
+    });
+  }
 
   for (final kind in ['background', 'synthesis', 'catcatch']) {
     for (final fails in [false, true]) {

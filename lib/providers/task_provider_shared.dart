@@ -32,7 +32,9 @@ class SynthesisTask {
   /// 原始错误响应体（用于错误详情展示，不做解析）
   final String? originalResponse;
 
-  final String? downloadedFilePath; // File path for "open file" button
+  // File path for "open file" button
+  final String? downloadedFilePath;
+  final String? outputVersion;
 
   /// 生成的音频保存到的文件夹路径（空字符串表示根目录）。
   /// 由语音合成页面选择，重试时沿用。
@@ -40,6 +42,7 @@ class SynthesisTask {
 
   /// Existing audio to remove after a replacement has been saved successfully.
   final String? replaceRecordId;
+  final String? replaceVersion;
 
   SynthesisTask({
     required this.id,
@@ -57,8 +60,10 @@ class SynthesisTask {
     this.originalRequest,
     this.originalResponse,
     this.downloadedFilePath,
+    this.outputVersion,
     this.folder = '',
     this.replaceRecordId,
+    this.replaceVersion,
   }) : createdAt = createdAt ?? DateTime.now();
 
   SynthesisTask copyWith({
@@ -71,11 +76,14 @@ class SynthesisTask {
     String? originalRequest,
     String? originalResponse,
     String? downloadedFilePath,
+    String? outputVersion,
     Map<String, String>? customParams,
     bool clearCompletedAt = false,
     bool clearDownloadedFilePath = false,
+    bool clearReplaceRecordId = false,
     String? folder,
     String? replaceRecordId,
+    String? replaceVersion,
   }) {
     final newStatus = status ?? this.status;
     final newStatusChangedAt = statusChangedAt ??
@@ -97,11 +105,16 @@ class SynthesisTask {
       trimPreset: trimPreset,
       originalRequest: originalRequest ?? this.originalRequest,
       originalResponse: originalResponse ?? this.originalResponse,
+      outputVersion:
+          clearDownloadedFilePath ? null : outputVersion ?? this.outputVersion,
       downloadedFilePath: clearDownloadedFilePath
           ? null
           : (downloadedFilePath ?? this.downloadedFilePath),
       folder: folder ?? this.folder,
-      replaceRecordId: replaceRecordId ?? this.replaceRecordId,
+      replaceVersion:
+          clearReplaceRecordId ? null : replaceVersion ?? this.replaceVersion,
+      replaceRecordId:
+          clearReplaceRecordId ? null : replaceRecordId ?? this.replaceRecordId,
     );
   }
 
@@ -122,7 +135,9 @@ class SynthesisTask {
         'originalResponse': originalResponse,
         if (downloadedFilePath != null)
           'downloadedFilePath': downloadedFilePath,
+        if (outputVersion != null) 'outputVersion': outputVersion,
         'folder': folder,
+        if (replaceVersion != null) 'replaceVersion': replaceVersion,
         if (replaceRecordId != null) 'replaceRecordId': replaceRecordId,
       };
 
@@ -151,8 +166,10 @@ class SynthesisTask {
             : null,
         originalRequest: map['originalRequest'] as String?,
         originalResponse: map['originalResponse'] as String?,
+        outputVersion: map['outputVersion'] as String?,
         downloadedFilePath: map['downloadedFilePath'] as String?,
         folder: map['folder'] as String? ?? '',
+        replaceVersion: map['replaceVersion'] as String?,
         replaceRecordId: map['replaceRecordId'] as String?,
       );
 }

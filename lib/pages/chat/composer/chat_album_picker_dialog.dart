@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:stroom/services/directory_mode.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:path_provider/path_provider.dart';
@@ -226,7 +227,9 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
     Uint8List? data;
     try {
       await beforeAppAlbumPickerReadForTesting?.call(record.storagePath);
-      data = await ImageManifest.readFile(record.storagePath);
+      data = DirectoryMode.enabled
+          ? await ImageManifest.library.readSelected(record)
+          : await ImageManifest.readFile(record.storagePath);
     } catch (_) {}
 
     if (!mounted ||
@@ -253,7 +256,10 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
     if (!hasData && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(AppLocalizations.of(context)!.appMediaUnreadable),
+          content: Text(DirectoryMode.enabled
+              ? AppLocalizations.of(context)!
+                  .taskFlowUiSelectedFilesUnavailable(1)
+              : AppLocalizations.of(context)!.appMediaUnreadable),
         ),
       );
     }

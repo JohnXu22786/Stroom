@@ -262,8 +262,9 @@ class _SynthesisTaskCardState extends ConsumerState<SynthesisTaskCard> {
           ? IconButton(
               tooltip: AppLocalizations.of(context)!.unifiedTaskOpenFile,
               icon: const Icon(Icons.folder_open),
-              onPressed: () =>
-                  openFile(widget.task.downloadedFilePath!, context),
+              onPressed: () => openFile(
+                  widget.task.downloadedFilePath!, context,
+                  expectedVersion: widget.task.outputVersion),
             )
           : const SizedBox.shrink();
     }
@@ -416,8 +417,9 @@ class _SynthesisTaskCardState extends ConsumerState<SynthesisTaskCard> {
           children: [
             if (widget.task.downloadedFilePath != null)
               TextButton.icon(
-                onPressed: () =>
-                    openFile(widget.task.downloadedFilePath!, context),
+                onPressed: () => openFile(
+                    widget.task.downloadedFilePath!, context,
+                    expectedVersion: widget.task.outputVersion),
                 icon: const Icon(Icons.folder_open, size: 16),
                 label: Text(
                   AppLocalizations.of(context)!.unifiedTaskOpenFile,

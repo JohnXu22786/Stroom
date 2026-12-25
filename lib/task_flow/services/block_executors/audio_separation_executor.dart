@@ -10,6 +10,8 @@ import 'package:flutter/foundation.dart'
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
+import '../../../utils/file_record.dart';
+import '../../../services/directory_mode.dart';
 import '../../../providers/background_task_provider.dart';
 import '../../../providers/task_provider_shared.dart';
 import '../../../utils/audio_separation.dart';
@@ -269,11 +271,14 @@ Future<String> executeAudioSeparationBlock({
   required BlockTypeDefinition def,
   required TaskFlowBlock block,
   required String input,
+  Future<Uint8List> Function({int? maxBytes})? readSelected,
+  String? unavailable,
   required String execId,
   required TaskFlowExecutionNotifier execNotifier,
   required FlowSubTask flowSubTask,
   required BackgroundTaskNotifier bgNotifier,
   bool temporaryOutput = false,
+  void Function(String?)? onVersion,
 
   /// Allows the extraction wait to be controlled in cancellation tests.
   Future<Uint8List> Function(String, String)? extractAudio,
@@ -346,7 +351,9 @@ Future<String> executeAudioSeparationBlock({
         kIsWeb || (WebFileStore.isTestMode && await WebFileStore.exists(input));
     Uint8List? webVideoBytes;
     final bool inputExists;
-    if (usesWebFileStore) {
+    if (readSelected != null) {
+      inputExists = true;
+    } else if (usesWebFileStore) {
       final readWebFile = readWebFileBytes ?? WebFileStore.read;
       webVideoBytes = await _startWhileFlowActive(
         () => readWebFile(input),
@@ -387,7 +394,12 @@ Future<String> executeAudioSeparationBlock({
     // Extraction cannot be interrupted, so poll while it runs to release
     // the flow's run lock promptly if the execution ends.
     final Future<Uint8List> extraction;
-    if (extractAudio != null) {
+    if (readSelected != null) {
+      final selected = await _startWhileFlowActive(
+          () => readSelected(), execNotifier, execId, def);
+      extraction = _extractVideoBytesInBackground(selected, inputFormat,
+          isCancelled: () => !isFlowExecutionActive(execNotifier, execId));
+    } else if (extractAudio != null) {
       extraction = extractAudio(input, inputFormat);
     } else if (usesWebFileStore) {
       extraction = _extractVideoBytesInBackground(
@@ -407,6 +419,11 @@ Future<String> executeAudioSeparationBlock({
 
     await _yieldFrame();
     bgNotifier.updateStep(taskId, 0, completed: true);
+  } on FlowFileChanged {
+    if (unavailable != null)
+      failSubTask(bgNotifier, taskId, execNotifier, execId, flowSubTask.id,
+          unavailable);
+    rethrow;
   } catch (e) {
     if (e is BlockExecutionException) rethrow;
     failSubTask(
@@ -445,6 +462,39 @@ Future<String> executeAudioSeparationBlock({
     bgNotifier.updateStep(taskId, 1, running: true);
 
     await _yieldFrame();
+    if (DirectoryMode.enabled && !temporaryOutput) {
+      void checkActive() {
+        if (!isFlowExecutionActive(execNotifier, execId))
+          throw BlockExecutionException('任务流已结束或删除',
+              blockType: def.typeKey.name, blockTitle: def.label);
+      }
+
+      return await DirectoryMode.publish(() async {
+        checkActive();
+        final output = await FileManifest.library.saveOutput(
+            () => currentSaveFolder(execNotifier, execId, block.id,
+                asStringParam(block.params, 'saveFolder', '')),
+            title,
+            normalizeAudioFormat(detectAudioFormat(audioBytes)),
+            audioBytes,
+            afterWrite: onAudioFileWritten);
+        try {
+          checkActive();
+          bgNotifier.updateStep(taskId, 1, completed: true);
+          checkActive();
+          bgNotifier.completeTask(taskId,
+              outputVersion: output.record.fileVersion,
+              downloadedFilePath: output.path);
+          execNotifier.updateSubTaskStatus(
+              execId, flowSubTask.id, TaskStatus.completed);
+          onVersion?.call(output.record.fileVersion);
+          return output.path;
+        } catch (_) {
+          await FileManifest.library.discard(output.record);
+          rethrow;
+        }
+      });
+    }
     final computeMeta = computeAudioMeta ?? _computeAudioMetaInBackground;
     final meta = await _startWhileFlowActive(
       () => computeMeta(audioBytes),

@@ -4,8 +4,10 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 
+import 'directory_mode.dart';
 import '../providers/background_task_provider.dart';
 import '../providers/task_provider.dart';
+import '../utils/file_record.dart';
 import '../utils/text_manifest.dart';
 
 typedef AsrTextWriter = Future<String> Function(
@@ -56,6 +58,46 @@ class AsrResultSaver {
 
   Future<String> saveResult(String text, {required String format}) async {
     final bytes = Uint8List.fromList(utf8.encode(text));
+    if (DirectoryMode.enabled) {
+      return await DirectoryMode.publish(() async {
+        _checkActive();
+        String destination() {
+          _checkActive();
+          final current = notifier.taskById(taskId)!;
+          final path = current.retryData?['saveFolder'];
+          return path is String
+              ? path
+              : current.resultFolder.isNotEmpty
+                  ? current.resultFolder
+                  : folder;
+        }
+
+        final output = await TextManifest.library
+            .saveOutput(destination, title, format, bytes);
+        try {
+          _checkActive();
+          if (await TextManifest.readText(output.record.id) != text)
+            throw StateError('Text output verification failed');
+          _checkActive();
+          notifier.updateStep(taskId, 4, completed: true);
+          _checkActive();
+          notifier.completeTask(
+            taskId,
+            outputVersion: output.record.fileVersion,
+            downloadedFilePath: output.path,
+          );
+        } catch (_) {
+          await TextManifest.library.discard(output.record);
+          rethrow;
+        }
+        try {
+          onSaved();
+        } catch (error) {
+          debugPrint('Saved result refresh failed: $error');
+        }
+        return output.path;
+      });
+    }
     final hash = computeTextHash(bytes);
     return TextManifest.withSaveLock(hash, () async {
       _checkActive();

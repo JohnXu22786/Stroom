@@ -1,5 +1,6 @@
 import 'package:uuid/uuid.dart';
 
+import '../../../services/directory_mode.dart';
 import '../../../providers/provider_config.dart';
 import '../../../providers/task_provider.dart';
 import '../../../providers/task_provider_shared.dart';
@@ -23,6 +24,7 @@ Future<String> executeTtsBlock({
   required ProviderEntriesState providerEntries,
   bool temporaryOutput = false,
   String? taskFailedFallback,
+  void Function(String?)? onVersion,
 }) async {
   // Model-level selection, same granularity as the TTS page: the shared
   // flattened list (configs without host/key excluded).
@@ -114,6 +116,7 @@ Future<String> executeTtsBlock({
         throw BlockExecutionException('任务流已结束',
             blockType: def.typeKey.name, blockTitle: def.label);
       }
+      if (DirectoryMode.enabled) await DirectoryMode.settled;
       final task =
           taskListNotifier.state.where((t) => t.id == taskId).firstOrNull;
 
@@ -135,6 +138,7 @@ Future<String> executeTtsBlock({
           flowSubTask.id,
           TaskStatus.completed,
         );
+        onVersion?.call(task.outputVersion);
         if (task.downloadedFilePath != null) return task.downloadedFilePath!;
         throw BlockExecutionException(
           '合成完成但无文件路径',

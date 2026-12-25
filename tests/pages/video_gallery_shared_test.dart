@@ -25,6 +25,32 @@ void main() {
     expect(videoMimeTypeForPath('videos/sample.mpg'), 'video/mpeg');
   });
 
+  testWidgets('a replaced video cannot play after initialization',
+      (tester) async {
+    final controller = _PendingVideoPlayerController();
+    var current = true;
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      home: VideoPlayerPage(
+        filePath: '/videos/sample.mp4',
+        displayName: 'sample-video.mp4',
+        isCurrent: () async => current,
+        controllerFactory: (_) => controller,
+      ),
+    ));
+    await tester.pump();
+    expect(controller.initializeCalls, 1);
+    current = false;
+    controller.finishInitialization.complete();
+    await tester.pumpAndSettle();
+    expect(controller.playCalls, 0);
+    expect(controller.disposeCalls, 1);
+    final strings =
+        AppLocalizations.of(tester.element(find.byType(VideoPlayerPage)))!;
+    expect(find.text(strings.taskFlowUiSelectedFilesUnavailable(1)),
+        findsOneWidget);
+  });
+
   testWidgets(
     'disposal during initialization does not create a late Chewie controller',
     (tester) async {

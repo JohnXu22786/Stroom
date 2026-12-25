@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/legacy.dart';
 
+import '../../services/task_references.dart';
+import '../../services/directory_mode.dart';
 import '../models/task_flow_definition.dart';
 import '../models/io_type.dart';
 import 'persistable_notifier.dart';
@@ -23,6 +25,25 @@ final taskFlowListProvider =
 
 class TaskFlowNotifier extends StateNotifier<List<TaskFlowDefinition>>
     with PersistableNotifier<List<TaskFlowDefinition>> {
+  bool _restoreFailed = false;
+  Future<void> updateReferences(TaskReferences change) async {
+    if (_restoreFailed) throw StateError("Flow history unavailable");
+    await change.update(
+        read: () => state,
+        publish: (tasks) => state = tasks,
+        persist: persist,
+        identity: (task) => (task.id, task.createdAt),
+        fields: (task) {
+          final row = task.toMap();
+          for (final block in row['blocks']) {
+            block['params'] = Map<String, dynamic>.from(block['params']);
+          }
+          return row;
+        },
+        rewrite: change.flow,
+        apply: (_, row) => TaskFlowDefinition.fromMap(row));
+  }
+
   TaskFlowNotifier() : super([]);
 
   // ========================================================================
@@ -114,7 +135,11 @@ class TaskFlowNotifier extends StateNotifier<List<TaskFlowDefinition>>
 
   /// Duplicate a flow (creates a copy with a new id).
   /// Returns the new id, or null if the original wasn't found.
-  String? duplicateFlow(String id) {
+  Future<String?> duplicateFlow(String id) async {
+    while (DirectoryMode.enabled && DirectoryMode.activeChange != null) {
+      await DirectoryMode.activeChange;
+    }
+    if (!mounted) return null;
     final index = state.indexWhere((f) => f.id == id);
     if (index == -1) return null;
 
@@ -144,7 +169,8 @@ class TaskFlowNotifier extends StateNotifier<List<TaskFlowDefinition>>
 
   /// Restore persisted flows on startup.
   Future<void> restoreFromPersistence() async {
-    if (!await restore()) return;
+    _restoreFailed = !await restore();
+    if (_restoreFailed) return;
     if (state.isNotEmpty) {
       state = [...state]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     }

@@ -7,8 +7,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path/path.dart' as p;
 
+import '../../utils/file_record.dart';
+import '../../services/directory_mode.dart';
+import '../../services/task_references.dart';
 import '../../services/attachment_storage.dart';
 import '../../utils/duration_parser.dart';
 import '../../utils/file_manifest.dart';
@@ -126,6 +128,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
   final Map<String, String> _inputDisplayNames = {};
   final Map<String, String> _inputMimeTypes = {};
   final Map<String, String> _ownedStoragePaths = {};
+  final Map<String, String> _inputVersions = {};
   final Map<String, String> _manifestStoragePaths = {};
   final Map<String, FlowInputManifestType> _manifestTypes = {};
   final Set<String> _unsubmittedFileInputs = {};
@@ -146,6 +149,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
   String _initialDesc = '';
   IOType _initialInputType = IOType.text;
   List<TaskFlowBlock> _initialBlocks = [];
+  StreamSubscription<DirectoryChange>? _changes;
 
   @override
   void initState() {
@@ -180,9 +184,12 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     }
 
     final initialInput = widget.initialInput;
-    if (initialInput != null) {
+    if (initialInput != null &&
+        (!_isFileRunInput || initialInput.text.isNotEmpty)) {
       if (_isFileRunInput) {
         _mediaInputs.add(initialInput.text);
+        if (initialInput.fileVersion != null)
+          _inputVersions[initialInput.text] = initialInput.fileVersion!;
         if (initialInput.fileName != null)
           _inputDisplayNames[initialInput.text] = initialInput.fileName!;
         if (initialInput.mimeType != null)
@@ -215,10 +222,70 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     _initialDesc = _descController.text.trim();
     _initialInputType = _inputType;
     _initialBlocks = TaskFlowChainEditor.copyBlocks(_blocks);
+    if (DirectoryMode.enabled)
+      _changes = DirectoryMode.changes.listen(_followMove);
+  }
+
+  void _followMove(DirectoryChange event) {
+    final change = TaskReferences(event.root, event.from, event.to);
+    final changed = change.flow({
+      'blocks': [
+        for (final block in [
+          ..._chain.blocksIncludingHistory,
+          ..._initialBlocks
+        ])
+          block.toMap(),
+      ],
+    });
+    var refresh = changed;
+    for (var i = 0; i < _mediaInputs.length; i++) {
+      final old = _mediaInputs[i];
+      final path = _manifestStoragePaths[old];
+      if (path == null || path.isEmpty) continue;
+      final row = <String, dynamic>{
+        'text': old,
+        'manifestType': _manifestTypes[old]?.name,
+        'manifestStoragePath': path,
+      };
+      if (!change.input(row)) continue;
+      refresh = true;
+      final moved = row['manifestStoragePath'] as String;
+      // Keep deleted selections visibly invalid until explicitly reselected.
+      if (moved.isEmpty) {
+        _manifestStoragePaths[old] = '';
+        continue;
+      }
+      final separator = kIsWeb ? '/' : Platform.pathSeparator;
+      final next = old.endsWith(path.replaceAll('/', separator))
+          ? old.substring(0, old.length - path.length) +
+              moved.replaceAll('/', separator)
+          : row['text'] as String;
+      // A deleted selection cannot be revived by moving a second selected
+      // item onto its former path. Keep only the surviving selection.
+      if (_manifestStoragePaths[next] == '') {
+        final invalid = _mediaInputs.indexOf(next);
+        _mediaInputs.removeAt(invalid);
+        if (invalid < i) i--;
+        _inputVersions.remove(next);
+        _inputMimeTypes.remove(next);
+      }
+      _mediaInputs[i] = next;
+      _manifestStoragePaths.remove(old);
+      _manifestStoragePaths[next] = moved;
+      _manifestTypes[next] = _manifestTypes.remove(old)!;
+      _inputDisplayNames.remove(old);
+      _inputDisplayNames[next] = row['fileName'] as String;
+      for (final values in [_inputVersions, _inputMimeTypes]) {
+        final value = values.remove(old);
+        if (value != null) values[next] = value;
+      }
+    }
+    if (refresh) setState(() {});
   }
 
   @override
   void dispose() {
+    _changes?.cancel();
     // Copies made by the generic picker are only needed after submission.
     // Keep them if a launch is still settling: it may already have persisted
     // records that will read these files on a later retry.
@@ -257,6 +324,11 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     try {
       await TaskFlowInputCleanup.enqueueAndRetry(
         ownedPaths,
+        versions: {
+          for (final ref in references)
+            if (_ownedStoragePaths[ref] != null)
+              _ownedStoragePaths[ref]!: _inputVersions[ref]
+        },
         onQueued: () {
           _unsubmittedFileInputs.removeAll(references);
           for (final reference in references) {
@@ -295,7 +367,9 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
         continue;
       }
       try {
-        await AttachmentStorage.deleteFile(storagePath);
+        await TaskFlowInputCleanup.discard(
+            storagePath, _inputVersions[reference]);
+        _inputVersions.remove(reference);
         _unsubmittedFileInputs.remove(reference);
         _mediaInputs.remove(reference);
         _inputDisplayNames.remove(reference);
@@ -671,6 +745,10 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       }
     }
 
+    while (DirectoryMode.enabled && DirectoryMode.activeChange != null) {
+      await DirectoryMode.activeChange;
+      if (!mounted || _isSaving || _isRunMode) return;
+    }
     final notifier = ref.read(taskFlowListProvider.notifier);
     final current =
         _editingFlowId == null ? null : notifier.getFlow(_editingFlowId!);
@@ -679,7 +757,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       name: name,
       description: _descController.text.trim(),
       inputType: _inputType,
-      blocks: _blocks,
+      blocks: TaskFlowChainEditor.copyBlocks(_blocks),
       createdAt: current?.createdAt,
     );
     // Keep the id on failure so retry replaces the same in-memory draft.
@@ -717,7 +795,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
     _initialName = flow.name;
     _initialDesc = flow.description;
     _initialInputType = flow.inputType;
-    _initialBlocks = TaskFlowChainEditor.copyBlocks(flow.blocks);
+    _initialBlocks = TaskFlowChainEditor.copyBlocks(_blocks);
     _chain.clearHistory();
 
     if (_enteredFromRunMode) {
@@ -1340,6 +1418,8 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                             setState(() {
                               _inputDisplayNames.remove(reference);
                               _inputMimeTypes.remove(reference);
+                              if (!_unsubmittedFileInputs.contains(reference))
+                                _inputVersions.remove(reference);
                               _manifestStoragePaths.remove(reference);
                               _manifestTypes.remove(reference);
                               _mediaInputs.removeAt(i);
@@ -1351,7 +1431,9 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
                                 return;
                               }
                               try {
-                                await AttachmentStorage.deleteFile(storagePath);
+                                await TaskFlowInputCleanup.discard(
+                                    storagePath, _inputVersions[reference]);
+                                _inputVersions.remove(reference);
                                 _unsubmittedFileInputs.remove(reference);
                                 _ownedStoragePaths.remove(reference);
                               } catch (error) {
@@ -1659,7 +1741,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
   }
 
   Future<void> _pickGenericFileInputs() async {
-    final savedPaths = <String>[];
+    final savedPaths = <String, String?>{};
     try {
       final files = await FilePicker.pickFiles(type: FileType.any);
       if (files.isEmpty) return;
@@ -1668,21 +1750,23 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       for (final file in files) {
         final bytes = await _readGenericFile(file);
         final storagePath = await AttachmentStorage.saveFile(file.name, bytes);
-        savedPaths.add(storagePath);
+        savedPaths[storagePath] = null;
         // Keep the local path expected by FlowRunInput callers. The separate
         // ownedStoragePath remains the durable key used when persisting runs.
-        final reference = kIsWeb
-            ? storagePath
-            : p.join(
-                await AttachmentStorage.getStorageDirPath(),
-                p.basename(storagePath),
-              );
+        final reference = await resolveTaskFlowInputReference(
+            FlowRunInput(text: storagePath, ownedStoragePath: storagePath));
+        if (AttachmentStorage.directoryMode) {
+          final version = await taskFlowInputVersion(
+              FlowRunInput(text: reference, ownedStoragePath: storagePath));
+          if (version != null) _inputVersions[reference] = version;
+          savedPaths[storagePath] = version;
+        }
         selected[reference] = file.name;
         owned[reference] = storagePath;
       }
       if (!mounted || _isStarting) {
-        for (final path in savedPaths) {
-          await AttachmentStorage.deleteFile(path);
+        for (final path in savedPaths.keys) {
+          await TaskFlowInputCleanup.discard(path, savedPaths[path]);
         }
         return;
       }
@@ -1695,9 +1779,9 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
         _unsubmittedFileInputs.addAll(selected.keys);
       });
     } catch (error) {
-      for (final path in savedPaths) {
+      for (final path in savedPaths.keys) {
         try {
-          await AttachmentStorage.deleteFile(path);
+          await TaskFlowInputCleanup.discard(path, savedPaths[path]);
         } catch (_) {}
       }
       if (mounted) {
@@ -1797,6 +1881,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
   }) async {
     final paths = <String>[];
     final names = <String, String>{};
+    final versions = <String, String>{};
     final manifestPaths = <String, String>{};
     var unresolvedRecords = 0;
     // Multi-select path-only mode: no readFile — the dialog resolves each
@@ -1832,6 +1917,8 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
             final path = await resolvePath(record);
             if (path != null && path.isNotEmpty) {
               paths.add(path);
+              if (DirectoryMode.enabled && record is FileRecord)
+                versions[path] = record.fileVersion;
               final dynamic named = record;
               final storagePath = named.storagePath as String?;
               if (storagePath != null && storagePath.isNotEmpty) {
@@ -1874,16 +1961,16 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
       );
       return;
     }
-    // Skip paths already selected — re-picking the same file must not
-    // fan out a duplicate execution.
-    final fresh = valid.where((p) => !_mediaInputs.contains(p)).toList();
+    // Explicitly selecting a replacement renews its version without
+    // scheduling the same path twice.
     setState(() {
-      _mediaInputs.addAll(fresh);
-      for (final path in fresh) {
+      for (final path in valid) {
+        if (!_mediaInputs.contains(path)) _mediaInputs.add(path);
         final name = names[path];
         if (name != null) _inputDisplayNames[path] = name;
         final manifestPath = manifestPaths[path];
         if (manifestPath != null) {
+          if (versions[path] != null) _inputVersions[path] = versions[path]!;
           _manifestStoragePaths[path] = manifestPath;
           _manifestTypes[path] = manifestType;
         }
@@ -1928,6 +2015,7 @@ class _TaskFlowBuilderPageState extends ConsumerState<TaskFlowBuilderPage> {
             mimeType: _inputMimeTypes[path],
             fileName: _inputDisplayNames[path],
             ownedStoragePath: _ownedStoragePaths[path],
+            fileVersion: _inputVersions[path],
             manifestStoragePath: _manifestStoragePaths[path],
             manifestType: _manifestTypes[path],
           ),

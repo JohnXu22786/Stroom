@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import '../../utils/directory_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/attachment_storage.dart';
@@ -34,15 +36,36 @@ class TaskFlowInputCleanup {
     _inMemoryPendingReferences.removeAll(additions);
   }
 
+  static Future<void> discard(String path, String? version) async {
+    if (!AttachmentStorage.directoryMode) {
+      await AttachmentStorage.deleteFile(path);
+      return;
+    }
+    final relative = AttachmentStorage.relativePath(path);
+    if (relative == null || version == null) return;
+    try {
+      await (await AttachmentStorage.directory)
+          .deleteFileIfVersion(relative, version);
+    } on DirectoryEntryUnavailable {
+      // Already removed or moved by the user.
+    }
+  }
+
   static Future<void> enqueueAndRetry(
     Iterable<String> references, {
+    Map<String, String?> versions = const {},
     VoidCallback? onQueued,
   }) {
     final override = enqueueAndRetryOverrideForTesting;
     if (override != null) {
       return override(references, onQueued: onQueued);
     }
-    final additions = references.toSet();
+    final additions = AttachmentStorage.directoryMode
+        ? {
+            for (final path in references)
+              if (versions[path] != null) jsonEncode([path, versions[path]])
+          }
+        : references.toSet();
     if (additions.isEmpty) return Future<void>.value();
     return _track(_enqueueAndRetry(additions, onQueued));
   }
@@ -77,7 +100,13 @@ class TaskFlowInputCleanup {
     }
     for (final reference in pending) {
       try {
-        await AttachmentStorage.deleteFile(reference);
+        if (reference.startsWith('[')) {
+          if (!AttachmentStorage.directoryMode) continue;
+          final entry = jsonDecode(reference) as List;
+          await discard(entry[0] as String, entry[1] as String);
+        } else {
+          await discard(reference, null);
+        }
         _inMemoryPendingReferences.remove(reference);
         await _updatePending((references) => references..remove(reference));
       } catch (error) {

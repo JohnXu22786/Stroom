@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:stroom/services/directory_mode.dart';
+import 'package:stroom/services/task_references.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -282,6 +284,34 @@ void main() {
     );
     expect(adapter.calls, 0, reason: 'size rejection must remain preflight');
     expect(saves, 0);
+  });
+
+  test('incomplete OCR waits for failed folder move before storing result',
+      () async {
+    DirectoryMode.enabled = true;
+    addTearDown(() {
+      DirectoryMode.enabled = false;
+      DirectoryMode.prepareChange = null;
+    });
+    notifier.setRetryData(id, {'saveFolder': 'captured folder'});
+    final run = runner.run();
+    await adapter.requested.future;
+    DirectoryMode.prepareChange = (root, from, to) async {
+      final change = TaskReferences(root, from, to);
+      DirectoryMode.rollback = change.rollback;
+      await notifier.updateReferences(change);
+      adapter.succeed(finishReason: 'length');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    };
+    await expectLater(
+        DirectoryMode.change<void>('texts', 'captured folder', 'taken',
+            () async => throw StateError('conflict')),
+        throwsStateError);
+    await run;
+    final task = notifier.taskById(id)!;
+    expect(task.resultIsComplete, isFalse);
+    expect(task.resultFolder, 'captured folder');
+    expect(task.retryData?['saveFolder'], 'captured folder');
   });
 
   test('owned runner snapshots input and duplicate run submits only once',

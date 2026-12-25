@@ -15,6 +15,7 @@ import 'video_gallery_web_source.dart';
 class VideoPlayerPage extends StatefulWidget {
   final String filePath;
   final String displayName;
+  final Future<bool> Function()? isCurrent;
   @visibleForTesting
   final VideoPlayerController Function(String source)? controllerFactory;
 
@@ -23,6 +24,7 @@ class VideoPlayerPage extends StatefulWidget {
     required this.filePath,
     required this.displayName,
     this.controllerFactory,
+    this.isCurrent,
   });
 
   @override
@@ -34,6 +36,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   ChewieController? _chewieController;
   bool _initialized = false;
   bool _hasError = false;
+  bool _unavailable = false;
   String? _webVideoSource;
 
   @override
@@ -44,6 +47,18 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
 
   Future<void> _initPlayer() async {
     try {
+      Future<void> verify() async {
+        final current = widget.isCurrent;
+        if (current == null) return;
+        _unavailable = true;
+        if (!await current()) throw StateError('Video changed');
+        _unavailable = false;
+      }
+
+      if (widget.isCurrent != null) {
+        await verify();
+        if (!mounted) return;
+      }
       late final VideoPlayerController controller;
       if (kIsWeb) {
         final source = await createVideoGalleryWebSource(
@@ -65,6 +80,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       _videoPlayerController = controller;
       await controller.initialize();
       if (!mounted) return;
+      if (widget.isCurrent != null) {
+        await verify();
+        if (!mounted) return;
+      }
 
       _chewieController = ChewieController(
         videoPlayerController: controller,
@@ -128,7 +147,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   Icon(Icons.error_outline, size: 48, color: Colors.white38),
                   SizedBox(height: 16),
                   Text(
-                    AppLocalizations.of(context)!.galleryVideoLoadFailed,
+                    _unavailable
+                        ? AppLocalizations.of(context)!
+                            .taskFlowUiSelectedFilesUnavailable(1)
+                        : AppLocalizations.of(context)!.galleryVideoLoadFailed,
                     style: TextStyle(color: Colors.white70),
                   ),
                 ],

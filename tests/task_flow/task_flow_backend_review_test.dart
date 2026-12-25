@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:stroom/services/directory_mode.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -417,6 +418,37 @@ void main() {
     PathProviderPlatform.instance = previous;
     AppStorage.resetCache();
     await directory.delete(recursive: true);
+  });
+
+  test('pause while directory preflight is queued prevents dispatch', () async {
+    DirectoryMode.enabled = true;
+    addTearDown(() => DirectoryMode.enabled = false);
+    final notifier = _GatedNotifier()
+      ..shouldHold = (records) =>
+          records.any((e) => e.status == FlowExecutionStatus.running);
+    final called = Completer<void>();
+    final container = make(
+        notifier: notifier,
+        runner: (b, input, id, step) async {
+          called.complete();
+          return const FlowPayload.text('done');
+        });
+    final service = container.read(taskFlowExecutionServiceProvider);
+    final id = (await service
+            .launchFlowMany('flow', [const FlowRunInput(text: 'input')]))
+        .single;
+    await notifier.entered.future;
+    final gate = Completer<void>();
+    final held = DirectoryMode.change('texts', 'old', 'new', () => gate.future);
+    notifier.release.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    await service.pauseExecution(id);
+    gate.complete();
+    await held;
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(called.isCompleted, isFalse);
+    await service.resumeExecution(id);
+    await called.future.timeout(const Duration(seconds: 5));
   });
 
   test('pause during start-state save blocks child dispatch until resume',

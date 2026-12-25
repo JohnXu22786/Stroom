@@ -29,6 +29,33 @@ void main() {
     }
   });
 
+  if (!kIsWeb) {
+    test('native import preserves an intervening destination', () async {
+      final source = await File('${base.path}/download').writeAsBytes(bytes);
+      final destination = File('${base.path}/texts/movie.mp4');
+      await expectLater(
+          store.importNativeFile(source.path, 'movie.mp4', () {
+            if (!destination.existsSync()) destination.writeAsBytesSync([7]);
+            return false;
+          }),
+          throwsA(isA<DirectoryConflict>()));
+      expect(await destination.readAsBytes(), [7]);
+    });
+
+    test('renamed edit preserves an intervening destination', () async {
+      await store.write('old.txt', bytes);
+      await expectLater(
+          store.edit('new.txt', Uint8List(6),
+              source: 'old.txt',
+              before: await store.version('old.txt'), prepare: (_) async {
+            await File('${base.path}/texts/new.txt').writeAsBytes([9]);
+          }),
+          throwsA(isA<DirectoryConflict>()));
+      expect(await store.read('new.txt'), [9]);
+      expect(await store.read('old.txt'), bytes);
+    });
+  }
+
   test('rejects unsafe paths before creating anything', () async {
     for (final name in [
       '',

@@ -531,6 +531,10 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
         builder: (_) => VideoPlayerPage(
           filePath: filePath,
           displayName: file.visibleFileName,
+          isCurrent: DirectoryMode.enabled
+              ? () async =>
+                  await DirectoryMode.version(filePath) == file.fileVersion
+              : null,
         ),
       ),
     );

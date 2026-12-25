@@ -4,7 +4,8 @@ bool isBlob(Object? value) => false;
 
 int? blobByteLength(Object? value) => null;
 
-Object createLibraryFile(Uint8List bytes) => throw UnsupportedError('Web only');
+Object createLibraryFile(Uint8List bytes, {DateTime? modified}) =>
+    throw UnsupportedError('Web only');
 
 DateTime libraryFileModified(Object? value) =>
     throw UnsupportedError('Web only');

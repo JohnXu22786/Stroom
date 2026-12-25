@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/utils/video_manifest.dart';
 import 'package:stroom/widgets/app_media_picker_dialog.dart';
@@ -42,7 +43,9 @@ Future<List<VideoPickerResult>?> showAppVideoPickerDialog(
         return VideoManifest.loadRecords();
       },
       loadFolders: () => VideoManifest.getAllFolders(),
-      readFile: (record) => VideoManifest.readFile(record.storagePath),
+      readFile: (record) => DirectoryMode.enabled
+          ? VideoManifest.library.readSelected(record)
+          : VideoManifest.readFile(record.storagePath),
       displayName: (record) => record.name,
       onRecordPicked: (record) async {
         selectedRecords

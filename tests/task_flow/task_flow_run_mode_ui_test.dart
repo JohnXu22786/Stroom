@@ -1,6 +1,8 @@
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 
 import 'dart:async';
+import 'package:stroom/services/directory_mode.dart';
+import 'package:stroom/utils/file_record.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -234,6 +236,117 @@ void main() {
       },
     );
 
+    testWidgets('cleared image retry starts without a phantom selection',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      DirectoryMode.enabled = true;
+      addTearDown(() => DirectoryMode.enabled = false);
+      await _pumpRunMode(tester, TaskFlowBlock(typeKey: BlockType.ocr),
+          initialInput: const FlowRunInput(
+              text: '',
+              fileVersion: '3:123',
+              fileName: 'gone.png',
+              manifestType: FlowInputManifestType.image,
+              manifestStoragePath: ''));
+      expect(_startButtonEnabled(tester), isFalse);
+      expect(find.text('gone.png'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('open flow builder follows a committed image move',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      DirectoryMode.enabled = true;
+      addTearDown(() => DirectoryMode.enabled = false);
+      final control = _CaptureControl();
+      await _pumpRunMode(tester, TaskFlowBlock(typeKey: BlockType.ocr),
+          control: control,
+          initialInput: const FlowRunInput(
+              text: '/app/pictures/old/photo.png',
+              fileVersion: '9:100',
+              manifestType: FlowInputManifestType.image,
+              manifestStoragePath: 'old/photo.png'));
+      await tester.runAsync(
+          () => DirectoryMode.change('pictures', 'old', 'new', () async {}));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, '开始任务流'));
+      await tester.pump();
+      final selected = control.submitted!.single;
+      expect(selected.manifestStoragePath, 'new/photo.png');
+      expect(selected.text, '/app/pictures/new/photo.png');
+      expect(selected.fileVersion, '9:100');
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    for (final reuse in [false, true]) {
+      testWidgets(
+          reuse
+              ? 'moving onto a deleted selection does not revive it'
+              : 'reselecting an image refreshes its version without duplicating it',
+          (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final previous = PathProviderPlatform.instance;
+        final directory = Directory.systemTemp.createTempSync('flow_repick_');
+        PathProviderPlatform.instance = _Documents(directory.path);
+        DirectoryMode.enabled = true;
+        addTearDown(() {
+          DirectoryMode.enabled = false;
+          PathProviderPlatform.instance = previous;
+          directory.deleteSync(recursive: true);
+        });
+        final record = (await tester.runAsync(() => ImageManifest.library
+            .save('', 'Picked image', 'png', Uint8List.fromList([1, 2, 3]))))!;
+        final path = (await tester
+            .runAsync(() => ImageManifest.library.resolve(record.id)))!;
+        final control = _CaptureControl();
+        await _pumpRunMode(tester, TaskFlowBlock(typeKey: BlockType.ocr),
+            control: control,
+            initialInput: FlowRunInput(
+                text: reuse ? '${directory.path}/pictures/deleted.png' : path,
+                fileVersion: 'old',
+                manifestType: FlowInputManifestType.image,
+                manifestStoragePath: reuse ? 'deleted.png' : record.id));
+        await tester.runAsync(() => tester.tap(find.text('选择图片（可多选）')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        for (var i = 0;
+            i < 50 && find.text('Picked image').evaluate().isEmpty;
+            i++) {
+          await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 10)));
+          await tester.pump();
+        }
+        await tester.tap(find.text('Picked image'));
+        await tester.runAsync(() =>
+            tester.tap(find.byKey(const Key('media_picker_confirm_btn'))));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        final start = find.widgetWithText(FilledButton, '开始任务流');
+        for (var i = 0;
+            i < 100 && tester.widget<FilledButton>(start).onPressed == null;
+            i++) {
+          await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 10)));
+          await tester.pump();
+        }
+        expect(tester.widget<FilledButton>(start).onPressed, isNotNull);
+        if (reuse) {
+          await tester.runAsync(() async {
+            await DirectoryMode.change(
+                'pictures', 'deleted.png', null, () async {});
+            await DirectoryMode.change(
+                'pictures', record.id, 'deleted.png', () async {});
+          });
+          await tester.pump();
+        }
+        await tester.tap(start);
+        await tester.pump();
+        expect(control.submitted!.single.fileVersion, record.fileVersion);
+        expect(control.submitted!.single.manifestStoragePath,
+            reuse ? 'deleted.png' : record.id);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+    }
     testWidgets('app image picker submits its durable manifest identity',
         (tester) async {
       SharedPreferences.setMockInitialValues({});

@@ -6,8 +6,13 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
+import '../../l10n/app_localizations.dart';
+import '../../services/directory_mode.dart';
+import '../../task_flow/models/flow_payload.dart';
+import '../../task_flow/services/flow_temporary_artifact_storage.dart';
 import '../../catcatch/models/media_kind.dart';
 import '../../utils/text_manifest.dart';
+import '../../utils/file_record.dart';
 import '../audio_player_page.dart';
 import '../text_preview_edit_page.dart';
 import '../video_gallery_shared.dart';
@@ -178,83 +183,148 @@ Future<FileOpenKind> fileOpenKind(String filePath, {bool? isWeb}) async {
 /// - Video files → [VideoPlayerPage]
 /// - Audio files → [AudioPlayerPage]
 /// - Other files → OS default application
-Future<void> openFile(String filePath, BuildContext context) async {
+Future<void> openFile(String filePath, BuildContext context,
+    {String? expectedVersion, FlowTemporaryArtifact? checkpoint}) async {
   try {
+    if (checkpoint != null && checkpoint.reference != filePath)
+      throw const FileSystemException();
+    String? library;
+    String? relative;
+    if (DirectoryMode.enabled) {
+      final entry = await DirectoryMode.locate(filePath);
+      library = entry?.root;
+      relative = entry?.relative;
+      if (filePath.isEmpty ||
+          (expectedVersion != null &&
+              await DirectoryMode.version(filePath) != expectedVersion))
+        throw const FileSystemException();
+      if (entry != null) {
+        expectedVersion ??= await (await DirectoryMode.store(entry.root))
+            .version(entry.relative);
+      }
+    }
     if (shouldAbortFileOpenForMissingFile(
       isWeb: kIsWeb,
       existsSync: () => File(filePath).existsSync(),
     )) {
+      if (DirectoryMode.enabled) throw const FileSystemException();
       debugPrint('File not found: $filePath');
       return;
     }
 
-    final kind = await fileOpenKind(filePath);
+    final kind = switch (library) {
+      'tts_audio' => FileOpenKind.audio,
+      'videos' => FileOpenKind.video,
+      'texts' => FileOpenKind.text,
+      _ => await fileOpenKind(filePath),
+    };
     if (!context.mounted) return;
     switch (kind) {
       case FileOpenKind.text:
-        await _openTextFile(filePath, context);
+        await _openTextFile(filePath, context,
+            library == 'texts' ? relative : null, expectedVersion, checkpoint);
       case FileOpenKind.video:
-        _openVideoFile(filePath, context);
+        _openVideoFile(filePath, context, expectedVersion);
       case FileOpenKind.audio:
-        _openAudioFile(filePath, context);
+        _openAudioFile(library == 'tts_audio' ? relative! : filePath, context,
+            checkpoint, expectedVersion);
       case FileOpenKind.system:
         await openWithOsDefault(filePath);
     }
   } catch (e) {
+    if (DirectoryMode.enabled && context.mounted) {
+      final strings = AppLocalizations.of(context);
+      if (strings != null)
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(strings.taskFlowUiSelectedFilesUnavailable(1))));
+    }
     debugPrint('Failed to open file: $e');
   }
 }
 
-Future<void> _openTextFile(String filePath, BuildContext context) async {
+Future<void> _openTextFile(
+    String filePath,
+    BuildContext context,
+    String? relative,
+    String? expectedVersion,
+    FlowTemporaryArtifact? checkpoint) async {
   try {
+    final stat = relative == null
+        ? null
+        : await (await TextManifest.library.store).stat(relative);
     // Async read — a multi-MB transcript must not block the UI thread.
-    final bytes = await readFileBytesForOpen(filePath, isWeb: kIsWeb);
+    final bytes = checkpoint != null
+        ? await FlowTemporaryArtifactStorage.read(checkpoint)
+        : relative == null
+            ? await readFileBytesForOpen(filePath, isWeb: kIsWeb)
+            : await TextManifest.readFile(relative);
     if (bytes == null) throw FileSystemException('File not found', filePath);
     if (!context.mounted) return;
     final content = utf8.decode(bytes);
     final name = p.basenameWithoutExtension(filePath);
-    final hash = _computeSimpleHash(bytes);
+    final hash = DirectoryMode.enabled ? '' : _computeSimpleHash(bytes);
     final record = TextRecord(
+      id: relative,
+      folder: relative != null && relative.contains('/')
+          ? p.posix.dirname(relative)
+          : '',
       name: name,
       hash: hash,
       format: p.extension(filePath).replaceAll('.', ''),
-      createdAt: kIsWeb ? DateTime.now() : File(filePath).statSync().changed,
+      createdAt: stat?.modified ??
+          (kIsWeb ? DateTime.now() : File(filePath).statSync().changed),
       size: bytes.length,
       textLength: content.length,
     );
+    if (relative != null &&
+        ((expectedVersion != null && expectedVersion != record.fileVersion) ||
+            await (await TextManifest.library.store).version(relative) !=
+                record.fileVersion)) {
+      throw FileSystemException('File changed', filePath);
+    }
+    if (!context.mounted) return;
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => TextPreviewEditPage(
           file: record,
           initialContent: content,
-          registerRecordOnSave: true,
+          registerRecordOnSave: relative == null,
         ),
       ),
     );
   } catch (e) {
+    if (relative != null || checkpoint != null) rethrow;
     debugPrint('Failed to open text file: $e');
     if (!kIsWeb) await openWithOsDefault(filePath);
   }
 }
 
-void _openVideoFile(String filePath, BuildContext context) {
+void _openVideoFile(
+    String filePath, BuildContext context, String? expectedVersion) {
   Navigator.push(
     context,
     MaterialPageRoute(
       builder: (_) => VideoPlayerPage(
         filePath: filePath,
         displayName: p.basename(filePath),
+        isCurrent: expectedVersion == null || !DirectoryMode.enabled
+            ? null
+            : () async =>
+                await DirectoryMode.version(filePath) == expectedVersion,
       ),
     ),
   );
 }
 
-void _openAudioFile(String filePath, BuildContext context) {
+void _openAudioFile(String filePath, BuildContext context,
+    FlowTemporaryArtifact? checkpoint, String? expectedVersion) {
   Navigator.push(
     context,
     MaterialPageRoute(
       builder: (_) => AudioPlayerPage(
+        checkpoint: checkpoint,
+        expectedVersion: expectedVersion,
         filePath: filePath,
         displayName: p.basenameWithoutExtension(filePath),
       ),

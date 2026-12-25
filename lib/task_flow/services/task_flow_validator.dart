@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
 
+import '../../services/directory_mode.dart';
 import '../../models/assistant.dart';
 import '../../providers/provider_config.dart';
 import '../../services/attachment_storage.dart';
@@ -48,12 +49,38 @@ class TaskFlowValidationException implements Exception {
       blockIndex == null ? message : '步骤 ${blockIndex! + 1}：$message';
 }
 
+Future<String?> taskFlowInputVersion(FlowRunInput input) async {
+  final path = input.manifestStoragePath;
+  if (path != null && path.isEmpty) throw const FileSystemException();
+  if (path != null && input.manifestType != null && DirectoryMode.enabled) {
+    final root = switch (input.manifestType!) {
+      FlowInputManifestType.audio => 'tts_audio',
+      FlowInputManifestType.image => 'pictures',
+      FlowInputManifestType.video => 'videos',
+    };
+    return (await DirectoryMode.store(root)).version(path);
+  }
+  if (input.ownedStoragePath != null && AttachmentStorage.directoryMode) {
+    final relative = AttachmentStorage.relativePath(input.ownedStoragePath!);
+    if (relative != null)
+      return (await AttachmentStorage.directory).version(relative);
+  }
+  return null;
+}
+
 /// Resolve a picked file's durable storage reference for this runtime.
 /// Native execution records may outlive the app-container path that was
 /// current when the picker first selected the file.
 Future<String> resolveTaskFlowInputReference(FlowRunInput input) async {
+  if (input.fileVersion != null &&
+      await taskFlowInputVersion(input) != input.fileVersion) {
+    throw const FileSystemException();
+  }
   final manifestPath = input.manifestStoragePath;
   final manifestType = input.manifestType;
+  if (manifestPath != null && (manifestPath.isEmpty || manifestType == null)) {
+    throw FileSystemException('Manifest input is missing', manifestPath);
+  }
   if (manifestPath != null && manifestType != null) {
     final path = switch (manifestType) {
       FlowInputManifestType.image => await ImageManifest.readFilePath(
@@ -73,6 +100,16 @@ Future<String> resolveTaskFlowInputReference(FlowRunInput input) async {
   }
   final storagePath = input.ownedStoragePath;
   if (storagePath == null) return input.text;
+  if (AttachmentStorage.directoryMode) {
+    if (kIsWeb) {
+      if (await AttachmentStorage.directoryFileSize(storagePath) != null)
+        return storagePath;
+    } else {
+      final path = await AttachmentStorage.nativeFilePath(storagePath);
+      if (path != null) return path;
+    }
+    throw FileSystemException('Picked input is missing', storagePath);
+  }
   if (kIsWeb) return storagePath;
   return p.join(
     await AttachmentStorage.getStorageDirPath(),
@@ -285,10 +322,15 @@ Future<void> validateTaskFlow(
         final webStoreReference = kIsWeb ||
             (WebFileStore.isTestMode && await WebFileStore.exists(text));
         if (webStoreReference) {
-          final bytes = await WebFileStore.read(text);
-          if (bytes?.isNotEmpty != true) throw const FileSystemException();
-          checkFile(bytes!, bytes.length);
+          final header = await WebFileStore.readPrefix(text, maxBytes: 32);
+          final length = await WebFileStore.attachmentLength(text);
+          if (header == null || header.isEmpty || length == null)
+            throw const FileSystemException();
+          checkFile(header, length);
           if (checkTextEncoding) {
+            final bytes = await WebFileStore.read(text);
+            if (bytes == null || bytes.isEmpty)
+              throw const FileSystemException();
             error = flowChatTextFileError(inputName, bytes);
           }
         } else {

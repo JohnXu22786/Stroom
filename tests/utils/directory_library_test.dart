@@ -649,14 +649,17 @@ void main() {
     DirectoryMode.open = (_) => store;
     final changes = <String>[];
     DirectoryMode.onChange = (root, path, target) async => changes.add(path);
-    await FileManifest.library
+    final record = await FileManifest.library
         .save('', 'clip', 'wav', bytes, sourceText: bytes);
+    final original = await FileManifest.library.replacementVersion(record);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
     for (final failing in ['clip.wav.txt', 'clip.wav']) {
       store.failure = failing;
       await expectLater(
           FileManifest.deleteRecord('clip.wav'), throwsStateError);
       expect(await store.read('clip.wav'), bytes);
       expect(await store.read('clip.wav.txt'), bytes);
+      expect(await FileManifest.library.replacementVersion(record), original);
       expect(changes, isEmpty);
     }
     if (!kIsWeb) {

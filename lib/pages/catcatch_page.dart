@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 
+import '../services/directory_mode.dart';
+import '../services/task_references.dart';
 import '../catcatch/providers/catcatch_provider.dart';
 import '../utils/duration_parser.dart';
 import '../utils/file_manifest.dart';
@@ -81,9 +84,16 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
   String _audioFolder = '';
   bool _isSubmitting = false;
 
+  StreamSubscription<DirectoryChange>? _videoFolderChanges;
+  StreamSubscription<DirectoryChange>? _audioFolderChanges;
+
   @override
   void initState() {
     super.initState();
+    _videoFolderChanges = TaskReferences.watchFolder('videos',
+        () => _videoFolder, (value) => setState(() => _videoFolder = value));
+    _audioFolderChanges = TaskReferences.watchFolder('tts_audio',
+        () => _audioFolder, (value) => setState(() => _audioFolder = value));
     // 仅当带有初始参数时预填充第一个卡片
     if (widget.initialUrl != null || widget.initialDurationSec != null) {
       _addTaskEntry(
@@ -98,6 +108,8 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
     for (final task in _tasks) {
       task.dispose();
     }
+    _videoFolderChanges?.cancel();
+    _audioFolderChanges?.cancel();
     super.dispose();
   }
 
@@ -257,6 +269,10 @@ class _CatCatchPageState extends ConsumerState<CatCatchPage> {
 
     setState(() => _isSubmitting = true);
     try {
+      while (DirectoryMode.enabled && DirectoryMode.activeChange != null) {
+        await DirectoryMode.activeChange;
+      }
+      if (!mounted) return;
       await ref.read(catcatchTasksProvider.notifier).addTaskGroup(
             validEntries,
             videoFolder: _videoFolder,

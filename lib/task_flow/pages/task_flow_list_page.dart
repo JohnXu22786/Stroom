@@ -381,9 +381,12 @@ class TaskFlowListPage extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.content_copy, size: 22),
               title: Text(AppLocalizations.of(context)!.taskFlowCopy),
-              onTap: () {
+              onTap: () async {
                 Navigator.pop(ctx);
-                ref.read(taskFlowListProvider.notifier).duplicateFlow(flow.id);
+                final copy = await ref
+                    .read(taskFlowListProvider.notifier)
+                    .duplicateFlow(flow.id);
+                if (copy == null || !context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(AppLocalizations.of(context)!.taskFlowCopied),

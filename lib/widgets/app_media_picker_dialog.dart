@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
+import '../services/directory_mode.dart';
 
 import 'package:stroom/utils/folder_path_utils.dart';
 import 'package:stroom/utils/natural_sort.dart';
@@ -273,7 +274,10 @@ class _AppMediaPickerDialogState<T> extends State<_AppMediaPickerDialog<T>> {
       if (readData == null || readData.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(AppLocalizations.of(context)!.appMediaUnreadable),
+            content: Text(DirectoryMode.enabled
+                ? AppLocalizations.of(context)!
+                    .taskFlowUiSelectedFilesUnavailable(1)
+                : AppLocalizations.of(context)!.appMediaUnreadable),
           ),
         );
         return;

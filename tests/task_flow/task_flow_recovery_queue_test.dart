@@ -2,6 +2,7 @@
 // ignore_for_file: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
 
 import 'dart:async';
+import 'package:stroom/services/directory_mode.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -249,6 +250,35 @@ void main() {
     await _waitForStatus(
         container, latestRetry.single, FlowExecutionStatus.completed);
     expect(dispatches[4], 'edited:one');
+  });
+
+  test('resume waits for directory changes before checkpoint validation',
+      () async {
+    DirectoryMode.enabled = true;
+    addTearDown(() => DirectoryMode.enabled = false);
+    runner = (block, input, id, step) async {
+      if (dispatches.length == 2) throw StateError('retry');
+      return const FlowPayload.text('checkpoint');
+    };
+    final service = container.read(taskFlowExecutionServiceProvider);
+    final id = (await service
+            .launchFlowMany('flow', [const FlowRunInput(text: 'one')]))
+        .single;
+    await _waitForStatus(container, id, FlowExecutionStatus.failed);
+    final gate = Completer<void>();
+    final held = DirectoryMode.change('texts', 'old', 'new', () => gate.future);
+    var finished = false;
+    final resumed = service.resumeExecution(id).then((_) {
+      finished = true;
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+    final early = finished;
+    gate.complete();
+    await held;
+    await resumed;
+    expect(early, isFalse);
+    await _waitForStatus(container, id, FlowExecutionStatus.completed);
+    expect(dispatches, hasLength(3));
   });
 
   test('resume reuses only successful prefix and reads its persisted output',
