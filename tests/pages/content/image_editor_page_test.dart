@@ -1,24 +1,15 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
-// pro_image_editor uses MaterialLocalizations from its material_ui dependency.
-// ignore: depend_on_referenced_packages
-import 'package:material_ui/material_ui.dart' as material_ui;
 import 'package:pro_image_editor/pro_image_editor.dart';
+import 'package:stroom/application.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/pages/image_editor_page.dart';
 
 Widget _localizedMaterialApp({required Widget home}) => MaterialApp(
       locale: const Locale('zh', 'CN'),
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        ...material_ui.GlobalMaterialLocalizations.delegates,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+      localizationsDelegates: Application.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: home,
     );

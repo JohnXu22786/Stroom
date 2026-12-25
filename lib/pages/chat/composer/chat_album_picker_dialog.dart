@@ -10,7 +10,6 @@ import 'package:stroom/providers/image_provider.dart';
 import 'package:stroom/utils/folder_path_utils.dart';
 import 'package:stroom/utils/image_manifest.dart';
 import 'package:stroom/widgets/image_preview_dialog.dart';
-import 'package:stroom/pages/extended_image_editor_page.dart';
 
 import 'album_picker_shared.dart';
 
@@ -731,44 +730,27 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
   /// Handle tap on a preview chip: show fullscreen preview with edit.
   /// If the user edits the image, the edited bytes are saved to temp cache
   /// and the selected item is updated in memory (original file is NOT overwritten).
-  /// The quick editor processes the image in place and pops back with the
-  /// edited bytes only after the pipeline finishes.
   Future<void> _onPreviewChipTap(
     String recordKey,
     String fileName,
     Uint8List imageBytes,
   ) async {
-    late final Object editAttempt;
+    final editAttempt = Object();
+    void startEdit() => _editAttempts[recordKey] = editAttempt;
+
     final editForTesting = appAlbumPickerEditImageForTesting;
     final Uint8List? editedBytes;
     if (editForTesting != null) {
-      editAttempt = Object();
-      _editAttempts[recordKey] = editAttempt;
+      startEdit();
       editedBytes = await editForTesting(fileName, imageBytes);
     } else {
-      // Show the fullscreen preview dialog with edit button
-      final shouldEdit = await showDialog<bool>(
-        context: context,
-        builder: (ctx) =>
-            ImagePreviewDialog(imageData: imageBytes, fileName: fileName),
-      );
-
-      if (shouldEdit != true || !mounted) return;
-
-      editAttempt = Object();
-      _editAttempts[recordKey] = editAttempt;
-      // User tapped edit — open quick editor
-      editedBytes = await Navigator.push<Uint8List>(
+      editedBytes = await previewAndEditImage(
         context,
-        MaterialPageRoute(
-          builder: (_) => ExtendedImageEditorPage(
-            imageBytes: imageBytes,
-            fileName: fileName,
-          ),
-        ),
+        imageBytes: imageBytes,
+        fileName: fileName,
+        onEditStarted: startEdit,
       );
     }
-
     final editedImageBytes = editedBytes;
     if (editedImageBytes == null || !mounted) return;
 
