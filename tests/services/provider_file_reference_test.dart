@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -203,6 +204,96 @@ void main() {
       AttachmentStorage.readFileBoundedOverrideForTesting = null;
     },
   );
+
+  test('directory PDF replacement cannot reuse a previous upload', () async {
+    final temp = await Directory.systemTemp.createTemp();
+    final previous = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _TestPathProvider(temp.path);
+    AttachmentStorage.directoryMode = true;
+    addTearDown(() async {
+      AttachmentStorage.directoryMode = false;
+      PathProviderPlatform.instance = previous;
+      ProviderFileReferenceCache.clearForTesting();
+      await temp.delete(recursive: true);
+    });
+    final header = ascii.encode('%PDF-1.7');
+    final bytes = Uint8List(8 * 1024 * 1024 + 1)..setAll(0, header);
+    final path = await AttachmentStorage.saveFile('report.pdf', bytes);
+    final item = Attachment(
+        fileName: 'report.pdf',
+        fileType: 'document',
+        mimeType: 'application/pdf',
+        storagePath: path,
+        hash: 'same',
+        fileSize: bytes.length);
+    final provider = _TestProvider();
+    Future<Map<String, String>> prepare() => ProviderFileReferenceCache.prepare(
+        provider: provider,
+        history: [
+          ChatMessage(role: 'user', content: '', attachments: [item])
+        ],
+        endpoint: 'https://api.openai.com',
+        protocol: 'responses',
+        cancelToken: null);
+    expect(await prepare(), {item.id: 'file-1'});
+    bytes[header.length] = 42;
+    await File((await AttachmentStorage.nativeFilePath(path))!)
+        .writeAsBytes(bytes);
+    expect(await prepare(), {item.id: 'file-2'});
+
+    final restored = item.copyWith(missingOriginal: true);
+    final flagged = [
+      ChatMessage(role: 'user', content: 'old', attachments: [
+        restored.copyWith(storagePath: 'attachments/gone.pdf')
+      ]),
+      ChatMessage(role: 'assistant', content: 'ok'),
+      ChatMessage(role: 'user', content: 'retry', attachments: [restored]),
+    ];
+    final uploaded = await ProviderFileReferenceCache.prepare(
+        provider: provider,
+        history: flagged,
+        endpoint: 'https://api.openai.com',
+        protocol: 'responses',
+        cancelToken: null);
+    expect(uploaded, {item.id: 'file-3'});
+    for (final protocol in [
+      const OpenAIProtocol(),
+      const ResponsesProtocol(),
+      const AnthropicProtocol()
+    ]) {
+      final result = await protocol.buildRequest(
+          history: flagged, providerFileReferences: uploaded);
+      expect('file-3'.allMatches(result.messages.toString()), hasLength(1));
+    }
+
+    // A smaller replacement leaves room for an inline file in both budgets.
+    final inline = item.copyWith(
+        id: 'inline',
+        fileName: 'inline.pdf',
+        fileSize: header.length,
+        storagePath: await AttachmentStorage.saveFile('inline.pdf', header));
+    final history = [
+      ChatMessage(
+          role: 'user',
+          content: '',
+          attachments: [item.copyWith(fileSize: 48000000), inline])
+    ];
+    final refs = await prepare();
+    for (final protocol in [
+      const OpenAIProtocol(),
+      const ResponsesProtocol()
+    ]) {
+      final result = await protocol.buildRequest(
+          history: history,
+          providerFileReferences: refs,
+          maxFileInputBytes: bytes.length + header.length);
+      expect(result.messages.toString(), contains('inline.pdf'));
+    }
+    bytes.setAll(0, [137, 80, 78, 71, 13, 10, 26, 10]);
+    await File((await AttachmentStorage.nativeFilePath(path))!)
+        .writeAsBytes(bytes);
+    expect(await prepare(), isEmpty);
+  });
 
   test(
     'file references cache within expiry and upload again after expiry',

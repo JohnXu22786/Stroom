@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../utils/directory_store.dart' show DirectoryEntryUnavailable;
 import '../utils/web_file_store.dart';
 import 'attachment_storage.dart';
 
@@ -118,6 +119,11 @@ class AttachmentRecovery {
   final _embedded = <String, Uint8List>{};
 
   static String? key(Object? raw) {
+    if (AttachmentStorage.directoryMode) {
+      return raw is String && AttachmentStorage.relativePath(raw) != null
+          ? raw
+          : null;
+    }
     if (raw is! String || raw.contains('\x00')) return null;
     final parts = raw.replaceAll('\\', '/').split('/');
     if (parts.length != 2 ||
@@ -173,9 +179,36 @@ class AttachmentRecovery {
     }
   }
 
+  /// Scan-local, exact names only. A fresh scan is taken before publication.
+  static Future<Set<String>> availablePaths(Iterable<Object?> paths) async {
+    final folders = <String>{};
+    for (final raw in paths) {
+      final path = raw is String ? AttachmentStorage.relativePath(raw) : null;
+      if (path == null) continue;
+      final parent = p.posix.dirname(path);
+      folders.add(parent == '.' ? '' : parent);
+    }
+    final available = <String>{};
+    if (folders.isEmpty) return available;
+    final store = await AttachmentStorage.directory;
+    for (final folder in folders) {
+      try {
+        for (final entry in await store.list(folder)) {
+          if (entry.isFolder) continue;
+          final path = 'attachments/${entry.path}';
+          if (AttachmentStorage.relativePath(path) != null) available.add(path);
+        }
+      } on DirectoryEntryUnavailable {
+        // A deleted or unsafe parent makes all references beneath it missing.
+      }
+    }
+    return available;
+  }
+
   static Future<bool> intact(AttachmentJson a) async {
     final path = key(a['storagePath']);
     if (path == null || !await exists(path)) return false;
+    if (AttachmentStorage.directoryMode) return true;
     final hash = a['hash']?.toString().toLowerCase() ?? '';
     final size = a['fileSize'];
     if (!_digest.hasMatch(hash) || size is! int) return true;
@@ -184,6 +217,9 @@ class AttachmentRecovery {
 
   static Future<bool> exists(String path) async {
     if (key(path) == null) return false;
+    if (AttachmentStorage.directoryMode) {
+      return await AttachmentStorage.directoryFileSize(path) != null;
+    }
     if (_web) return WebFileStore.exists(path);
     try {
       final handle = await (await _file(path)).open();
@@ -206,6 +242,12 @@ class AttachmentRecovery {
   static Future<String> saveVerified(AttachmentJson a, Uint8List bytes) async {
     if (!await matches(a, bytes)) {
       throw const FormatException('Attachment mismatch');
+    }
+    if (AttachmentStorage.directoryMode) {
+      final name = a['fileName'] as String? ?? 'file.bin';
+      return AttachmentStorage.saveFile(
+          AttachmentStorage.imageOutputName(name, a['mimeType'] as String?),
+          bytes);
     }
     return AttachmentRecovery()
         ._save(a['fileName'] as String? ?? 'file.bin', bytes);
@@ -401,6 +443,26 @@ class AttachmentRecovery {
   Future<Uint8List?> findCopy(AttachmentJson a) async {
     final hash = a['hash'];
     if (hash is! String || !_digest.hasMatch(hash)) return null;
+    if (AttachmentStorage.directoryMode) {
+      // Explicit recovery only. Verify the selected bytes without maintaining
+      // a digest index or inferring content from a filename.
+      final size = a['fileSize'];
+      if (size is! int || size < 0) return null;
+      final store = await AttachmentStorage.directory;
+      final folders = [''];
+      while (folders.isNotEmpty && _valid) {
+        for (final entry in await store.list(folders.removeLast(), size)) {
+          if (entry.isFolder) {
+            folders.add(entry.path);
+            continue;
+          }
+          final path = 'attachments/${entry.path}';
+          final bytes = await AttachmentStorage.readFile(path, maxBytes: size);
+          if (bytes != null && await matches(a, bytes)) return bytes;
+        }
+      }
+      return null;
+    }
     await _index(a['fileSize'] as int?);
     final path = _copies[hash.toLowerCase()];
     if (path == null) return null;
@@ -554,7 +616,18 @@ class AttachmentRecovery {
       [Iterable<AttachmentJson?> repairs = const []]) async {
     if (!_valid) throw StateError('Restore started');
     _startup?.reset();
-    for (final repair in repairs.whereType<AttachmentJson>()) {
+    final files = repairs.whereType<AttachmentJson>();
+    final available = AttachmentStorage.directoryMode && files.isNotEmpty
+        ? await availablePaths(files.map((file) => file['storagePath']))
+        : null;
+    for (final repair in files) {
+      if (available != null) {
+        if (available.contains(repair['storagePath']) ==
+            (repair['missingOriginal'] == true)) {
+          throw StateError('Attachment availability changed. Please retry.');
+        }
+        continue;
+      }
       if (repair['missingOriginal'] == true) continue;
       final path = key(repair['storagePath']);
       final hash = repair['hash']?.toString().toLowerCase() ?? '';
@@ -1053,12 +1126,51 @@ class AttachmentRecovery {
     return (_encode(data), matched);
   }
 
+  static Future<void> _applyChanges(
+    Future<void> Function(Map<AttachmentJson, AttachmentJson?> changes) apply,
+    Map<AttachmentJson, AttachmentJson?> changes,
+  ) async {
+    final write = apply(changes);
+    // A restore needs the ordering barrier, not the scan's error.
+    final settled = write.catchError((Object _) {});
+    _commits.add(settled);
+    try {
+      await write;
+    } finally {
+      _commits.remove(settled);
+    }
+  }
+
   static Future<void> run({
     AttachmentRecovery? session,
     List<RecoveryEntry>? live,
     Future<void> Function(Map<AttachmentJson, AttachmentJson?> changes)? apply,
   }) async {
     final recovery = session ?? AttachmentRecovery();
+    if (AttachmentStorage.directoryMode) {
+      // The live provider owns publication. Never detach a reference, guess
+      // a replacement or write the old startup index for a missing path.
+      if (live == null || apply == null) return;
+      final changes = <AttachmentJson, AttachmentJson?>{};
+      final available =
+          await availablePaths(live.map((entry) => entry.file['storagePath']));
+      for (final entry in live) {
+        if (!recovery.current) return;
+        final file = entry.file;
+        final missing = !available.contains(file['storagePath']);
+        if (missing == (file['missingOriginal'] == true)) continue;
+        final updated = Map<String, dynamic>.of(file);
+        if (missing) {
+          updated['missingOriginal'] = true;
+        } else {
+          updated.remove('missingOriginal');
+        }
+        changes[file] = updated;
+      }
+      if (!recovery.current || changes.isEmpty) return;
+      await _applyChanges(apply, changes);
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     final migrated = prefs.getString(versionKey) == _version;
     var source = live == null ? prefs.getString('conversations') : null;
@@ -1082,15 +1194,7 @@ class AttachmentRecovery {
       if (!recovery._valid) throw StateError('Restore started');
       changes.updateAll((_, value) => lost.contains(value) ? null : value);
       if (apply != null) {
-        final write = apply(changes);
-        // A restore needs the ordering barrier, not the scan's error.
-        final settled = write.catchError((Object _) {});
-        _commits.add(settled);
-        try {
-          await write;
-        } finally {
-          _commits.remove(settled);
-        }
+        await _applyChanges(apply, changes);
       } else {
         for (final entry in changes.entries) {
           if (entry.value != null) {

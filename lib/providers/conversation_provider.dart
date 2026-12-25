@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart'
-    show debugPrint, kIsWeb, visibleForTesting;
+    show debugPrint, kIsWeb, listEquals, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:path/path.dart' as p;
@@ -696,7 +696,8 @@ class ConversationsNotifier extends StateNotifier<List<Conversation>> {
   Future<void> _persistQueue = Future<void>.value();
 
   /// Attachment paths to remove after a successful snapshot no longer refers to them.
-  final Set<String> _pendingDraftAttachmentFileDeletes = <String>{};
+  /// Edits retain the source until cleanup to protect external replacements.
+  final Map<String, Uint8List?> _pendingDraftAttachmentFileDeletes = {};
 
   /// Compressed caches to remove after a successful snapshot no longer refers
   /// to their hashes.

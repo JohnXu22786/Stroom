@@ -924,8 +924,9 @@ extension ConversationsNotifierMutationsExt on ConversationsNotifier {
   /// Drafts are per-conversation and persisted along with the conversation
   /// data. When [draftText] is empty and [draftAttachments] is empty, the
   /// draft is cleared.
-  void queueDraftAttachmentFileDelete(String storagePath) {
-    _pendingDraftAttachmentFileDeletes.add(storagePath);
+  void queueDraftAttachmentFileDelete(String storagePath,
+      {Uint8List? expected}) {
+    _pendingDraftAttachmentFileDeletes[storagePath] = expected;
   }
 
   void queueDraftAttachmentCacheDelete({

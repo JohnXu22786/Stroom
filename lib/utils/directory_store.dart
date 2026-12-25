@@ -7,11 +7,22 @@ import 'package:idb_shim/idb_shim.dart';
 import 'package:path/path.dart' as p;
 
 import 'folder_path_utils.dart';
+import 'web_file_store_blob_stub.dart'
+    if (dart.library.js_interop) 'web_file_store_blob_web.dart' as blobs;
 
 typedef DirectoryEntry = ({String path, bool isFolder});
 
 // Fold both capital and lower-case forms such as ẞ and ß before comparison.
 String _caseKey(String path) => path.toLowerCase().toUpperCase();
+
+class DirectoryEntryUnavailable extends StateError {
+  DirectoryEntryUnavailable(super.message);
+}
+
+class DirectoryFileTooLarge implements Exception {
+  const DirectoryFileTooLarge(this.limit);
+  final int limit;
+}
 
 class DirectoryConflict implements Exception {
   const DirectoryConflict(this.path);
@@ -40,6 +51,9 @@ class DirectoryStore {
   final String? _directory;
   final String? _database;
 
+  static bool isValidPath(String path) =>
+      path.split('/').every(_Session._valid);
+
   void _validateRoot() {
     if (!const {'pictures', 'videos', 'texts', 'tts_audio', 'attachments'}
         .contains(root)) {
@@ -47,12 +61,18 @@ class DirectoryStore {
     }
   }
 
-  Future<List<DirectoryEntry>> list([String folder = '']) => _run((s) async {
+  /// When [matchingSize] is supplied, keep folders for traversal but omit
+  /// unrelated files before the caller opens any candidates.
+  Future<List<DirectoryEntry>> list([String folder = '', int? matchingSize]) =>
+      _run((s) async {
         if (folder.isNotEmpty) await s.require(folder, folder: true);
         final entries = await s.children(folder);
         return [
           for (final e in entries.entries)
-            if (e.value != _Kind.unsafe)
+            if (e.value == _Kind.folder ||
+                (e.value == _Kind.file &&
+                    (matchingSize == null ||
+                        await s.fileSize(e.key) == matchingSize)))
               (path: e.key, isFolder: e.value == _Kind.folder),
         ];
       });
@@ -67,12 +87,32 @@ class DirectoryStore {
         return target;
       }, write: true);
 
-  Future<Uint8List> read(String path) => _run((s) async {
+  Future<int> fileSize(String path) => _run((s) async {
+        await s.require(path, folder: false);
+        return s.fileSize(path);
+      });
+
+  Future<Uint8List> read(String path, {int? maxBytes}) => _run((s) async {
         await s.require(path, folder: false);
         if (s.web != null) {
-          return await s.web!.getObject('$root/$path') as Uint8List;
+          final value = await s.web!.getObject('$root/$path');
+          final size =
+              blobs.blobByteLength(value) ?? (value as Uint8List).length;
+          if (maxBytes != null && size > maxBytes) {
+            throw DirectoryFileTooLarge(maxBytes);
+          }
+          return await blobs.readBlob(value) ?? value as Uint8List;
         }
-        return File(s.local(path)).readAsBytes();
+        final file = File(s.local(path));
+        if (maxBytes == null) return file.readAsBytes();
+        final bytes = BytesBuilder(copy: false);
+        await for (final chunk in file.openRead(0, maxBytes + 1)) {
+          if (bytes.length + chunk.length > maxBytes) {
+            throw DirectoryFileTooLarge(maxBytes);
+          }
+          bytes.add(chunk);
+        }
+        return bytes.takeBytes();
       });
 
   Future<String?> nativePath(String path) => _run((s) async {
@@ -80,20 +120,25 @@ class DirectoryStore {
         return s.web == null ? s.local(path) : null;
       });
 
-  Future<String> write(String path, Uint8List bytes, {bool replace = false}) =>
+  Future<String> write(String path, Uint8List bytes,
+          {bool replace = false, bool exact = false}) =>
       _run((s) async {
         var target = path;
         if (replace) {
           await s.require(path, folder: false);
         } else {
-          target = await s.destination(path, folder: false);
+          target = await s.destination(path, folder: false, exact: exact);
         }
         if (s.web != null) {
           // IndexedDB clones a view's entire backing buffer.
           final payload = bytes.length == bytes.buffer.lengthInBytes
               ? bytes
               : Uint8List.fromList(bytes);
-          await s.web!.put(payload, '$root/$target');
+          // Keep large attachments as Blobs so a bounded read can check
+          // the size without first materializing the entire file.
+          await s.web!.put(
+              root == 'attachments' ? blobs.createBlob(payload) : payload,
+              '$root/$target');
         } else {
           await s.stage(target, (temp) async {
             await File(temp).writeAsBytes(bytes, flush: true);
@@ -127,8 +172,8 @@ class DirectoryStore {
         return target;
       }, write: true);
 
-  Future<void> delete(String path) => _run((s) async {
-        final folder = await s.require(path);
+  Future<void> delete(String path, {bool fileOnly = false}) => _run((s) async {
+        final folder = await s.require(path, folder: fileOnly ? false : null);
         if (s.web != null) {
           await s.changeKeys(path, null, remove: true);
         } else if (folder) {
@@ -204,7 +249,7 @@ class _Session {
       utf8.decode(utf8.encode(name)) == name;
 
   static void _validate(String path) {
-    if (!path.split('/').every(_valid)) throw ArgumentError.value(path);
+    if (!DirectoryStore.isValidPath(path)) throw ArgumentError.value(path);
   }
 
   Future<List<String>> keys(String prefix) async {
@@ -212,6 +257,14 @@ class _Session {
     final range = KeyRange.bound(
         prefix, '${prefix.substring(0, prefix.length - 1)}0', false, true);
     return (await web!.getAllKeys(range)).cast<String>();
+  }
+
+  // The path was just established as an exact regular file by require()
+  // or children(). Avoid enumerating all siblings again for each size.
+  Future<int> fileSize(String path) async {
+    if (web == null) return File(local(path)).length();
+    final value = await web!.getObject('$root/$path');
+    return blobs.blobByteLength(value) ?? (value as Uint8List).length;
   }
 
   Future<Map<String, _Kind>> children(String folder) async {
@@ -271,12 +324,12 @@ class _Session {
       final current = parent.isEmpty ? name : '$parent/$name';
       final kind = await _lookup(parent, name, current);
       if (kind == _Kind.unsafe || (kind != _Kind.folder && current != path)) {
-        throw StateError('Missing or unsafe entry: $current');
+        throw DirectoryEntryUnavailable('Missing or unsafe entry: $current');
       }
       if (current == path) {
         final isFolder = kind == _Kind.folder;
         if (folder != null && folder != isFolder) {
-          throw StateError('Unexpected entry type: $path');
+          throw DirectoryEntryUnavailable('Unexpected entry type: $path');
         }
         return isFolder;
       }

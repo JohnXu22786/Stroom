@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../models/chat_message.dart';
 import '../models/tool_call.dart';
+import 'attachment_storage.dart';
 import 'chat_protocol.dart';
 import 'chat_service_shared.dart' show audioFormatFromMimeType, imageExtension;
 
@@ -72,11 +73,12 @@ class OpenAIProtocol implements ChatProtocol {
       ),
       maxImageInputBytes: maxImageInputBytes,
       includeAttachment: (attachment) =>
-          !providerFileReferences.containsKey(attachment.id) &&
-          (attachment.fileType != 'audio' ||
+          providerFileReference(attachment, providerFileReferences) == null &&
+          (AttachmentStorage.directoryMode ||
+              attachment.fileType != 'audio' ||
               _isSupportedOpenAiAudioMimeType(attachment.mimeType)) &&
           (attachment.fileType != 'image' ||
-              isSupportedImageAttachmentMimeType(attachment.mimeType)),
+              canReadImageAttachment(attachment.mimeType)),
     );
     final currentFileInputReserve = currentFileInputs.reservedBytes;
     final attachmentBudget = RequestAttachmentBudget(inlineAttachmentBodyLimit)
@@ -148,7 +150,7 @@ class OpenAIProtocol implements ChatProtocol {
             continue;
           }
           if (att.fileType == 'image') {
-            if (!isSupportedImageAttachmentMimeType(att.mimeType)) {
+            if (!canReadImageAttachment(att.mimeType)) {
               if (isCurrentUserMessage) {
                 throw FormatException(
                   'OpenAI 不支持图片附件 ${att.fileName} 的格式 ${att.mimeType}',
@@ -243,9 +245,23 @@ class OpenAIProtocol implements ChatProtocol {
             });
           } else if (att.fileType == 'audio') {
             // ── Audio files: use input_audio format ──
-            final normalizedAudioMimeType =
-                att.mimeType.split(';').first.trim().toLowerCase();
-            if (!_isSupportedOpenAiAudioMimeType(att.mimeType)) {
+            final outcome = AttachmentStorage.directoryMode ||
+                    _isSupportedOpenAiAudioMimeType(att.mimeType)
+                ? await readPreloadedAttachmentBase64(
+                    currentFileInputs,
+                    att,
+                    maxAllowedBytes: localAttachmentReadLimit(
+                      attachmentBudget.maxRawBytes,
+                    ),
+                  )
+                : null;
+            final normalizedAudioMimeType = (outcome?.mimeType ?? att.mimeType)
+                .split(';')
+                .first
+                .trim()
+                .toLowerCase();
+            if (outcome == null ||
+                !_isSupportedOpenAiAudioMimeType(normalizedAudioMimeType)) {
               if (!isCurrentUserMessage) {
                 parts.add({
                   'type': 'text',
@@ -254,16 +270,9 @@ class OpenAIProtocol implements ChatProtocol {
                 continue;
               }
               throw FormatException(
-                'OpenAI 格式不支持音频附件 ${att.fileName} (${att.mimeType})',
+                'OpenAI 格式不支持音频附件 ${att.fileName} ($normalizedAudioMimeType)',
               );
             }
-            final outcome = await readPreloadedAttachmentBase64(
-              currentFileInputs,
-              att,
-              maxAllowedBytes: localAttachmentReadLimit(
-                attachmentBudget.maxRawBytes,
-              ),
-            );
             switch (outcome.status) {
               case AttachmentReadStatus.tooLarge:
                 if (isCurrentUserMessage) {
@@ -337,7 +346,8 @@ class OpenAIProtocol implements ChatProtocol {
               case AttachmentReadStatus.ok:
                 break;
             }
-            final videoData = 'data:${att.mimeType};base64,${outcome.base64}';
+            final videoData =
+                'data:${outcome.mimeType ?? att.mimeType};base64,${outcome.base64}';
             if (!attachmentBudget.reserveJsonString(
               videoData,
               overheadBytes: 64,
@@ -407,7 +417,7 @@ class OpenAIProtocol implements ChatProtocol {
             } else {
               // ── Non-text document files: send as file content part ──
               final providerFileId =
-                  att.missingOriginal ? null : providerFileReferences[att.id];
+                  providerFileReference(att, providerFileReferences)?.id;
               if (providerFileId != null && _isPdfAttachment(att)) {
                 parts.add({
                   'type': 'file',

@@ -1,9 +1,20 @@
-import '../models/chat_message.dart';
+import 'dart:collection';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 
+import '../models/chat_message.dart';
 import '../providers/chat_api_shared.dart';
 import 'attachment_storage.dart';
+
+/// Request-local upload sizes travel with their provider IDs. A directory
+/// file may have changed size since the original message was saved.
+class PreparedFileReferences extends MapView<String, String> {
+  PreparedFileReferences() : super({});
+  // A stale missing marker or a reused message attachment ID must never
+  // select a different path's uploaded document.
+  final uploads = <(String, String), ({String id, int size})>{};
+}
 
 /// Process-local cache: IDs are deliberately absent from message serialization.
 class ProviderFileReferenceCache {
@@ -31,6 +42,9 @@ class ProviderFileReferenceCache {
               'application/pdf' ||
           attachment.fileName.toLowerCase().endsWith('.pdf'));
 
+  static bool hasPdfHeader(List<int> bytes) =>
+      bytes.length >= 5 && String.fromCharCodes(bytes, 0, 5) == '%PDF-';
+
   static Future<Map<String, String>> prepare({
     required BaseChatProvider provider,
     required List<ChatMessage> history,
@@ -39,7 +53,7 @@ class ProviderFileReferenceCache {
     required CancelToken? cancelToken,
   }) async {
     if (!supportsEndpoint(endpoint, protocol)) return const {};
-    final refs = <String, String>{};
+    final refs = PreparedFileReferences();
     var currentIndex = -1;
     for (var i = history.length - 1; i >= 0; i--) {
       if (history[i].role == 'user') {
@@ -60,7 +74,10 @@ class ProviderFileReferenceCache {
       if (cancelToken?.isCancelled == true) return refs;
       for (final attachment in message.attachments) {
         if (cancelToken?.isCancelled == true) return refs;
-        if (attachment.missingOriginal || !isPdf(attachment)) continue;
+        if (!isPdf(attachment) ||
+            (attachment.missingOriginal && !AttachmentStorage.directoryMode)) {
+          continue;
+        }
         final path = await AttachmentStorage.nativeFilePath(
           attachment.storagePath,
         );
@@ -71,6 +88,19 @@ class ProviderFileReferenceCache {
         );
         if (cancelToken?.isCancelled == true) return refs;
         if (fileSize == null) continue;
+        if (AttachmentStorage.directoryMode) {
+          // A directory file may have changed type since it was attached.
+          // Inspect only its prefix before budgeting or uploading it.
+          if (fileSize < 5) continue;
+          try {
+            if (!hasPdfHeader(await File(path).openRead(0, 5).first)) continue;
+          } on FileSystemException {
+            continue;
+          } on StateError {
+            // The file was truncated during the read.
+            continue;
+          }
+        }
         if (fileSize <= _largePdfThreshold) {
           if (protocol != 'anthropic' &&
               openAiRequestFileBytes + fileSize <= openAiRequestFileLimit) {
@@ -90,7 +120,9 @@ class ProviderFileReferenceCache {
             ? 'attachment:${attachment.id}'
             : 'hash:${attachment.hash}';
         final key = '${provider.fileUploadCacheNamespace}:$cacheIdentity';
-        final cached = _references[key];
+        // A path may have been replaced in place, even with equal size.
+        final cached =
+            AttachmentStorage.directoryMode ? null : _references[key];
         if (cached != null && cached.expiresAt.isAfter(_now())) {
           refs[attachment.id] = cached.id;
           if (protocol != 'anthropic') {
@@ -106,8 +138,14 @@ class ProviderFileReferenceCache {
             cancelToken: cancelToken,
           );
           if (id == null || id.isEmpty) continue;
-          _references[key] = (id: id, expiresAt: _now().add(_cacheLifetime));
+          if (!AttachmentStorage.directoryMode) {
+            _references[key] = (id: id, expiresAt: _now().add(_cacheLifetime));
+          }
           refs[attachment.id] = id;
+          if (AttachmentStorage.directoryMode) {
+            refs.uploads[(attachment.id, attachment.storagePath)] =
+                (id: id, size: fileSize);
+          }
           if (protocol != 'anthropic') {
             openAiRequestFileBytes += fileSize;
           }

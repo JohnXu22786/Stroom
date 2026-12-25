@@ -236,6 +236,43 @@ void main() {
           contains(unavailableAttachmentPlaceholder('old.jpg')));
     });
 
+    test('directory image compression also applies to subsequent turns',
+        () async {
+      AttachmentStorage.directoryMode = true;
+      addTearDown(() {
+        AttachmentStorage.directoryMode = false;
+        AttachmentStorage.readFileBoundedOverrideForTesting = null;
+      });
+      // Pad a small valid image to exercise the encoded input bound without
+      // needing a multi-megapixel decoder fixture.
+      final png = img.encodePng(img.Image(width: 4, height: 4));
+      final bytes = Uint8List(8 * 1024 * 1024)..setAll(0, png);
+      AttachmentStorage.readFileBoundedOverrideForTesting =
+          (path, {required maxBytes}) async => bytes;
+      final first = ChatMessage(role: 'user', content: 'photo', attachments: [
+        Attachment(
+            fileName: 'large.png',
+            mimeType: 'image/png',
+            fileType: 'image',
+            hash: '',
+            storagePath: 'attachments/large.png',
+            fileSize: bytes.length)
+      ]);
+      for (final history in [
+        [first],
+        [
+          first,
+          ChatMessage(role: 'assistant', content: 'ok'),
+          ChatMessage(role: 'user', content: 'again')
+        ]
+      ]) {
+        final request =
+            await const OpenAIProtocol().buildRequest(history: history);
+        expect(
+            jsonEncode(request.messages), contains('data:image/png;base64,'));
+      }
+    });
+
     test('bounds historical image source reads to remaining inline budget',
         () async {
       addTearDown(

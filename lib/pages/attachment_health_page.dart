@@ -38,7 +38,11 @@ class _HealthState extends ConsumerState<AttachmentHealthPage> {
       _error = false;
     });
     try {
-      await ref.read(conversationsProvider.notifier).ready;
+      final notifier = ref.read(conversationsProvider.notifier);
+      await notifier.ready;
+      if (mounted && AttachmentStorage.directoryMode) {
+        await notifier.recoverAttachments();
+      }
       if (!mounted) return;
       final entries = [
         for (final c in ref.read(conversationsProvider)) ...[
@@ -49,11 +53,16 @@ class _HealthState extends ConsumerState<AttachmentHealthPage> {
             (title: c.title, file: a, draft: true),
         ],
       ];
+      final available = AttachmentStorage.directoryMode
+          ? await AttachmentRecovery.availablePaths(
+              entries.map((entry) => entry.file.storagePath))
+          : null;
       final missing = <_Entry>[];
       for (final entry in entries) {
         if (!mounted) return;
         if (entry.file.missingOriginal ||
-            !await AttachmentRecovery.intact(entry.file.toMap())) {
+            !(available?.contains(entry.file.storagePath) ??
+                await AttachmentRecovery.intact(entry.file.toMap()))) {
           missing.add(entry);
         }
       }
