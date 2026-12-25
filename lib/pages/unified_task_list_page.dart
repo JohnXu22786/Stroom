@@ -110,11 +110,13 @@ class UnifiedTaskListPage extends ConsumerStatefulWidget {
 class CatCatchTaskGroupCard extends ConsumerStatefulWidget {
   final catcatch.CatCatchTask task;
   final bool isUnread;
+  final DateTime Function()? now;
 
   const CatCatchTaskGroupCard({
     super.key,
     required this.task,
     this.isUnread = false,
+    this.now,
   });
 
   @override
@@ -153,6 +155,7 @@ class _CatCatchTaskGroupCardState extends ConsumerState<CatCatchTaskGroupCard> {
       state: TaskStateStyle.forDownload(task),
       status: _statusLabel(task.status, strings),
       createdAt: task.createdAt,
+      now: widget.now,
       expanded: _expanded,
       isUnread: widget.isUnread,
       onToggle: () => setState(() => _expanded = !_expanded),
@@ -251,9 +254,9 @@ class _CatCatchGroupChildTaskRow extends ConsumerWidget {
       catcatch.TaskStatus.waiting => strings.catcatchStatusWaiting,
     };
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(24, 12, 12, 0),
+      padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 8, 0),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(children: [
             Icon(state.icon, color: color, size: 20),
@@ -292,14 +295,22 @@ class _CatCatchGroupChildTaskRow extends ConsumerWidget {
                     step.type == catcatch.StepType.userSelecting &&
                     step.running,
               )) ...[
-            for (final media in task.detectedMedia)
-              TextButton.icon(
-                onPressed: () => ref
-                    .read(catcatchTasksProvider.notifier)
-                    .selectMedia(task.id, media),
-                icon: const Icon(Icons.download),
-                label: Text('${media.name}.${media.ext}'),
-              ),
+            Wrap(
+              spacing: 4,
+              runSpacing: 0,
+              children: [
+                for (final media in task.detectedMedia)
+                  TextButton.icon(
+                    onPressed: () => ref
+                        .read(catcatchTasksProvider.notifier)
+                        .selectMedia(task.id, media),
+                    style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 4)),
+                    icon: const Icon(Icons.download),
+                    label: Text('${media.name}.${media.ext}'),
+                  ),
+              ],
+            ),
           ],
           if (task.downloadedFilePath != null)
             SelectableText(
@@ -1230,9 +1241,10 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
       itemBuilder: (_, i) {
         final item = tasks[i];
         final lastRead = ref.watch(taskListLastReadProvider);
+        final Widget card;
         if (item.isTaskFlow) {
           final exec = item.taskFlowExecution!;
-          return TaskFlowCard(
+          card = TaskFlowCard(
             key: ValueKey(item.id),
             execution: exec,
             isUnread: exec.createdAt.isAfter(lastRead),
@@ -1242,35 +1254,34 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
               TaskFlowCardViewState.new,
             ),
           );
-        }
-        if (item.isCatCatch) {
+        } else if (item.isCatCatch) {
           final t = item.catCatchTask!;
           if (t.isGroupTask) {
-            return CatCatchTaskGroupCard(
+            card = CatCatchTaskGroupCard(
               key: ValueKey(item.id),
               task: t,
               isUnread: t.createdAt.isAfter(lastRead) ||
                   (t.statusChangedAt?.isAfter(lastRead) ?? false),
             );
+          } else {
+            final isUnread = t.createdAt.isAfter(lastRead) ||
+                (t.statusChangedAt?.isAfter(lastRead) ?? false);
+            card = CatCatchTaskCard(
+              key: ValueKey(item.id),
+              task: t,
+              isUnread: isUnread,
+              taskListViewportHeight: viewportHeight,
+              viewState: _catCatchCardViewStates.putIfAbsent(
+                t.id,
+                CatCatchTaskCardViewState.new,
+              ),
+            );
           }
-          final isUnread = t.createdAt.isAfter(lastRead) ||
-              (t.statusChangedAt?.isAfter(lastRead) ?? false);
-          return CatCatchTaskCard(
-            key: ValueKey(item.id),
-            task: t,
-            isUnread: isUnread,
-            taskListViewportHeight: viewportHeight,
-            viewState: _catCatchCardViewStates.putIfAbsent(
-              t.id,
-              CatCatchTaskCardViewState.new,
-            ),
-          );
-        }
-        if (item.isBackground) {
+        } else if (item.isBackground) {
           final t = item.backgroundTask!;
           final isUnread = t.createdAt.isAfter(lastRead) ||
               (t.statusChangedAt?.isAfter(lastRead) ?? false);
-          return BackgroundTaskCard(
+          card = BackgroundTaskCard(
             key: ValueKey(item.id),
             task: t,
             isUnread: isUnread,
@@ -1279,17 +1290,24 @@ class _UnifiedTaskListPageState extends ConsumerState<UnifiedTaskListPage>
               BackgroundTaskCardViewState.new,
             ),
           );
+        } else {
+          final t = item.synthesisTask!;
+          final isUnread = t.createdAt.isAfter(lastRead) ||
+              (t.statusChangedAt?.isAfter(lastRead) ?? false);
+          card = SynthesisTaskCard(
+            key: ValueKey(item.id),
+            task: t,
+            isUnread: isUnread,
+            viewState: _synthesisCardViewStates.putIfAbsent(
+              t.id,
+              SynthesisTaskCardViewState.new,
+            ),
+          );
         }
-        final t = item.synthesisTask!;
-        final isUnread = t.createdAt.isAfter(lastRead) ||
-            (t.statusChangedAt?.isAfter(lastRead) ?? false);
-        return SynthesisTaskCard(
-          key: ValueKey(item.id),
-          task: t,
-          isUnread: isUnread,
-          viewState: _synthesisCardViewStates.putIfAbsent(
-            t.id,
-            SynthesisTaskCardViewState.new,
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: card,
           ),
         );
       },

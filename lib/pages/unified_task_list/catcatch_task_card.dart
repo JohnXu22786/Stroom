@@ -67,6 +67,7 @@ class CatCatchTaskCard extends ConsumerStatefulWidget {
   final bool isFlowManaged;
   final double? taskListViewportHeight;
   final CatCatchTaskCardViewState? viewState;
+  final DateTime Function()? now;
 
   const CatCatchTaskCard({
     super.key,
@@ -75,6 +76,7 @@ class CatCatchTaskCard extends ConsumerStatefulWidget {
     this.isFlowManaged = false,
     this.taskListViewportHeight,
     this.viewState,
+    this.now,
   });
 
   @override
@@ -260,6 +262,7 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
       state: state,
       status: status,
       createdAt: task.createdAt,
+      now: widget.now,
       nested: widget.isFlowManaged,
       isUnread: widget.isUnread,
       expanded: _expanded,
@@ -1695,62 +1698,53 @@ class SpecialFormatConfirmation extends StatelessWidget {
       ),
     ];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: colorScheme.primary.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: colorScheme.outlineVariant),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              Icon(Icons.settings_suggest,
-                  size: 20, color: colorScheme.primary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  playlist
-                      ? strings.catcatchNeedPlaylistProcessing
-                      : strings.catcatchSpecialFormatDetected,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: colorScheme.primary,
+      padding: const EdgeInsetsDirectional.fromSTEB(8, 0, 8, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.settings_suggest,
+                size: 20, color: colorScheme.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    playlist
+                        ? strings.catcatchNeedPlaylistProcessing
+                        : strings.catcatchSpecialFormatDetected,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: colorScheme.primary,
+                    ),
                   ),
-                ),
-              ),
-            ]),
-            const SizedBox(height: 8),
-            Text(
-              playlist
-                  ? strings.catcatchPlaylistInfo(format)
-                  : strings.catcatchFormatInfo(format),
-              style: TextStyle(
-                fontSize: 13,
-                color: colorScheme.onSurfaceVariant,
-                height: 1.4,
+                  const SizedBox(height: 3),
+                  Text(
+                    playlist
+                        ? strings.catcatchPlaylistInfo(format)
+                        : strings.catcatchFormatInfo(format),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: colorScheme.onSurfaceVariant,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
               ),
             ),
-            if (flowPaused) Text(strings.catcatchContinueBeforeConfirm),
-            if (actionPending) Text(strings.catcatchWaitingForResources),
-            const SizedBox(height: 12),
-            LayoutBuilder(builder: (context, constraints) {
-              if (constraints.maxWidth < 420) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [actions[0], const SizedBox(height: 8), actions[1]],
-                );
-              }
-              return Row(children: [
-                Expanded(child: actions[0]),
-                const SizedBox(width: 8),
-                Expanded(child: actions[1]),
-              ]);
-            }),
-          ],
-        ),
+          ]),
+          if (flowPaused) Text(strings.catcatchContinueBeforeConfirm),
+          if (actionPending) Text(strings.catcatchWaitingForResources),
+          const SizedBox(height: 8),
+          OverflowBar(
+            alignment: MainAxisAlignment.end,
+            overflowAlignment: OverflowBarAlignment.start,
+            spacing: 8,
+            overflowSpacing: 4,
+            children: actions,
+          ),
+        ],
       ),
     );
   }

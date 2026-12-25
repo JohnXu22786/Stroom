@@ -27,6 +27,7 @@ These are component-role examples confirmed in the merged UI consistency changes
 | Layout rhythm | 4 dp based | Use the smallest step for compact local alignment and larger multiples for distinct groups. There is no global spacing-token class. |
 | Provider helper-text gap | 8 dp | A merged comparable-control spacing correction. |
 | Task-card header and major-detail separation | 12 dp | Keep 12 dp for these larger group boundaries; don't apply it to every row. |
+| Shared `TaskSummary` header | 10 dp | Used at all widths across task summaries, including Task Flow run cards. Keep 12 dp at major detail boundaries inside expanded content. |
 | Dense inline/control inset | 2–4 dp gaps and 10 dp control insets | These are intentional compact exceptions, not values to normalize mechanically. |
 | Static card elevation | 0 dp in both themes | Structure comes from surface and outline, not a default floating shadow. |
 | Anki review card | 0.5 dp with `outlineVariant` | A subtle, feature-specific distinction. |

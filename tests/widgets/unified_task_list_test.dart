@@ -160,9 +160,11 @@ class _InMemoryTaskFlowExecutionNotifier extends TaskFlowExecutionNotifier {
 /// Pump the UnifiedTaskListPage with given catcatch tasks and no synthesis tasks.
 Future<void> pumpPage(WidgetTester tester, List<catcatch.CatCatchTask> tasks,
     {Locale locale = const Locale('zh', 'CN'),
+    Key? key,
     void Function(CatCatchNotifier)? onCatCatchNotifier}) async {
   await tester.pumpWidget(
     ProviderScope(
+      key: key,
       overrides: [
         catcatchTasksProvider.overrideWith((ref) {
           final notifier = CatCatchNotifier(ref);
@@ -419,6 +421,69 @@ SynthesisTask _createCompletedSynthTask({
 // Tests
 // =============================================================================
 void main() {
+  testWidgets('group selection choices wrap by their measured width',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(280, 640);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    Future<void> pumpChoices(List<MediaResource> resources) async {
+      final groupId = 'group-${resources.first.name}';
+      final group = _createRunningTask(id: groupId).copyWith(
+        metadata: {
+          catcatch.CatCatchTask.groupTaskKey: 'true',
+          catcatch.CatCatchTask.groupChildIdsKey: '["child-$groupId"]',
+        },
+      );
+      final child = _createResourceSelectionTask(
+        id: 'child-$groupId',
+        createdAt: DateTime(2025),
+        resources: resources,
+      ).copyWith(metadata: {
+        catcatch.CatCatchTask.groupParentIdKey: groupId,
+      });
+      await pumpPage(tester, [group, child],
+          locale: const Locale('en', 'US'),
+          key: ValueKey(resources.first.name));
+      expect(tester.takeException(), isNull);
+    }
+
+    const shortChoices = [
+      MediaResource(url: 'https://example.com/a', name: 'A', ext: 'mp4'),
+      MediaResource(url: 'https://example.com/b', name: 'B', ext: 'mp4'),
+    ];
+    await pumpChoices(shortChoices);
+    final shortA = tester.getRect(find.widgetWithText(TextButton, 'A.mp4'));
+    final shortB = tester.getRect(find.widgetWithText(TextButton, 'B.mp4'));
+    expect(shortA.top, closeTo(shortB.top, 1));
+
+    const longChoices = [
+      MediaResource(
+        url: 'https://example.com/a',
+        name: 'very-long-resource-name-one',
+        ext: 'mp4',
+      ),
+      MediaResource(
+        url: 'https://example.com/b',
+        name: 'very-long-resource-name-two',
+        ext: 'mp4',
+      ),
+    ];
+    await pumpChoices(longChoices);
+    final longWrap = find
+        .ancestor(of: find.byIcon(Icons.download).first, matching: find.byType(Wrap))
+        .first;
+    final longButtons = find.descendant(
+      of: longWrap,
+      matching: find.byType(TextButton),
+    );
+    expect(longButtons, findsNWidgets(2));
+    final longA = tester.getRect(longButtons.at(0));
+    final longB = tester.getRect(longButtons.at(1));
+    expect(longB.top, greaterThan(longA.top));
+  });
+
   testWidgets('CatCatch resource badges reflow without hiding filenames', (
     tester,
   ) async {
@@ -1481,8 +1546,6 @@ void main() {
         _createCompletedOcrTask(id: 'done-1'),
       ]);
 
-      expect(find.byIcon(Icons.check_circle), findsAtLeast(1),
-          reason: '已完成的任务应显示完成图标');
       expect(find.text('已完成'), findsAtLeast(1));
     });
 
@@ -1612,7 +1675,6 @@ void main() {
 
       expect(find.text('转换中的任务'), findsOneWidget);
       expect(find.text('已完成'), findsAtLeast(1));
-      expect(find.byIcon(Icons.check_circle), findsAtLeast(1));
     });
 
     testWidgets('task shows "失败" when running task transitions to failed',
@@ -1659,7 +1721,6 @@ void main() {
 
       expect(find.text('转写任务'), findsOneWidget);
       expect(find.text('失败'), findsAtLeast(1));
-      expect(find.byIcon(Icons.error), findsAtLeast(1));
     });
 
     testWidgets('background task open file button has adequate tap target',
@@ -2124,13 +2185,13 @@ void main() {
       expect(find.text('等待中'), findsOneWidget, reason: '等待中的任务应显示"等待中"状态标签');
     });
 
-    testWidgets('waiting task shows hourglass_empty icon', (tester) async {
+    testWidgets('waiting task keeps its download type icon', (tester) async {
       await pumpPageWithBackground(tester, [
         _createWaitingAsrTask(id: 'wait-3'),
       ]);
 
-      expect(find.byIcon(Icons.hourglass_empty), findsOneWidget,
-          reason: '等待中的任务应显示沙漏图标');
+      expect(find.byIcon(Icons.multitrack_audio), findsOneWidget,
+          reason: '任务类型仍由音频图标标识');
     });
 
     testWidgets('waiting task shows "立即开始" button when expanded',

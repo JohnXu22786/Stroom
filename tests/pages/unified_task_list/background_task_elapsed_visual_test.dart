@@ -60,9 +60,14 @@ void main() {
       expect(narrowWrap, findsOneWidget);
       final narrowWrapHeight = tester.getSize(narrowWrap).height;
       expect(narrowWrapHeight, greaterThan(40));
-      final statusIcon = find.byIcon(Icons.sync);
+      final statusIcon = find.byIcon(Icons.text_snippet);
       expect(statusIcon, findsOneWidget);
-      final narrowStatusCenterY = tester.getCenter(statusIcon).dy;
+      final narrowHeader = find.ancestor(
+        of: statusIcon,
+        matching: find.byType(Row),
+      ).first;
+      expect(tester.getCenter(statusIcon).dy,
+          closeTo(tester.getRect(narrowHeader).center.dy, 1));
 
       tester.view.physicalSize = const Size(600, 800);
       await _pumpRunningCard(
@@ -77,7 +82,13 @@ void main() {
       );
       expect(widerWrap, findsOneWidget);
       expect(tester.getSize(widerWrap).height, lessThan(narrowWrapHeight));
-      expect(tester.getCenter(find.byIcon(Icons.sync)).dy, narrowStatusCenterY);
+      final wideStatusIcon = find.byIcon(Icons.text_snippet);
+      final wideHeader = find.ancestor(
+        of: wideStatusIcon,
+        matching: find.byType(Row),
+      ).first;
+      expect(tester.getCenter(wideStatusIcon).dy,
+          closeTo(tester.getRect(wideHeader).center.dy, 1));
 
       tester.view.physicalSize = const Size(430, 932);
       await _pumpRunningCard(
