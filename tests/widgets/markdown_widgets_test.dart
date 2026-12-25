@@ -1724,7 +1724,8 @@ $$
       );
 
       final span = node.build() as WidgetSpan;
-      final math = (span.child as Container).child! as Math;
+      final math = ((span.child as Container).child! as SingleChildScrollView)
+          .child as Math;
 
       expect(math.textStyle, isNotNull);
       expect(math.textStyle!.fontSize, 20.8,
@@ -1742,7 +1743,7 @@ $$
       );
 
       final span = node.build() as WidgetSpan;
-      final math = span.child as Math;
+      final math = (span.child as SingleChildScrollView).child as Math;
 
       expect(math.textStyle, isNotNull);
       expect(math.textStyle!.fontSize, 16,
@@ -1776,7 +1777,9 @@ $$
         config,
       );
       final blockSpan = blockNode.build() as WidgetSpan;
-      final blockMath = (blockSpan.child as Container).child! as Math;
+      final blockMath =
+          ((blockSpan.child as Container).child! as SingleChildScrollView)
+              .child as Math;
       expect(blockMath.textStyle!.fontSize, 20.8);
 
       final inlineNode = LatexNode(
@@ -1784,7 +1787,9 @@ $$
         r'$\frac{a}{b}$',
         config,
       );
-      final inlineMath = (inlineNode.build() as WidgetSpan).child as Math;
+      final inlineMath = ((inlineNode.build() as WidgetSpan).child
+          as SingleChildScrollView)
+          .child as Math;
 
       // Reference height: the same formula rendered inline at 16px,
       // measured standalone. flutter_math_fork scales every dimension
