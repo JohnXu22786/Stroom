@@ -247,6 +247,14 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
   Future<void> _loading = Future<void>.value();
   Future<void> get ready => _loading;
 
+  ProviderEntry? findEntry(String id) =>
+      state.entries.where((entry) => entry.id == id).firstOrNull;
+
+  McpProviderGroup? findMcpGroup(String id) =>
+      state.mcpGroups.where((group) => group.id == id).firstOrNull;
+
+  List<McpProviderGroup> get currentMcpGroups => state.mcpGroups;
+
   Future<void> load() async {
     var mcpGroups = builtinMcpProviderGroups;
     try {
@@ -493,12 +501,55 @@ class ProviderEntriesNotifier extends StateNotifier<ProviderEntriesState> {
     await _persist();
   }
 
-  Future<void> addMcpGroup(McpProviderGroup group) async {
+  Future<void> addMcpGroup(
+    McpProviderGroup group, {
+    bool requirePersistence = false,
+  }) async {
     state = ProviderEntriesState(
       entries: state.entries,
       mcpGroups: [...state.mcpGroups, group],
     );
+    await _persist(rethrowOnFailure: requirePersistence);
+  }
+
+  /// Removes an unused group created by a failed import attempt.
+  Future<void> removeMcpGroupIfEmpty(String id) async {
+    final hasConfigs = state.entries.any((entry) =>
+        entry.type == 'mcp' &&
+        entry.configs.any((config) => config.groupId == id));
+    if (hasConfigs ||
+        !state.mcpGroups.any((group) => group.id == id && !group.isBuiltin)) {
+      return;
+    }
+    state = ProviderEntriesState(
+      entries: state.entries,
+      mcpGroups: state.mcpGroups.where((group) => group.id != id).toList(),
+    );
     await _persist();
+  }
+
+  /// Rolls back only the configs from one failed import, preserving edits made
+  /// to the entry while persistence was in flight.
+  Future<void> rollbackMcpImport(
+    String entryId,
+    Set<String> configIds,
+    String groupId,
+  ) async {
+    final entries = state.entries.map((entry) {
+      if (entry.id != entryId || entry.type != 'mcp') return entry;
+      return ProviderEntry(
+        id: entry.id,
+        type: entry.type,
+        name: entry.name,
+        enabled: entry.enabled,
+        configs: entry.configs
+            .where((config) => !configIds.contains(config.id))
+            .toList(),
+      );
+    }).toList();
+    state = ProviderEntriesState(entries: entries, mcpGroups: state.mcpGroups);
+    final saved = await _persist();
+    if (saved) await removeMcpGroupIfEmpty(groupId);
   }
 
   Future<void> updateMcpGroup(McpProviderGroup updated) async {

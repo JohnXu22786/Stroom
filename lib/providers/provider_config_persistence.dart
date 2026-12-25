@@ -568,7 +568,7 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
     }
   }
 
-  Future<void> _persist({bool rethrowOnFailure = false}) async {
+  Future<bool> _persist({bool rethrowOnFailure = false}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final json = jsonEncode(state.entries.map((e) => e.toMap()).toList());
@@ -580,9 +580,11 @@ extension _ProviderEntriesNotifierPersistenceExt on ProviderEntriesNotifier {
       if (rethrowOnFailure && (!entriesSaved || !groupsSaved)) {
         throw StateError('Failed to persist provider configuration.');
       }
+      return entriesSaved && groupsSaved;
     } catch (e) {
       debugPrint('Failed to persist provider entries: $e');
       if (rethrowOnFailure) rethrow;
+      return false;
     }
   }
 }
