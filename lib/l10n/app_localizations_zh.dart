@@ -3632,6 +3632,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fileManagerFolderSelfConflict => '目标位置已存在同名文件夹或为文件夹自身，操作已取消';
 
   @override
+  String fileManagerDeleteDirectoryConfirm(Object name) {
+    return '确定要删除文件夹“$name”及其所有内容吗？此操作无法撤销。';
+  }
+
+  @override
   String fileManagerDeleteFolderConfirm(Object count, Object name) {
     return '确定要删除文件夹 “$name” 吗？其中的 $count 个文件也将被删除。';
   }
@@ -7456,6 +7461,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String audioPlayerSelectTextFailure(String error) {
     return '选择文本失败: $error';
   }
+
+  @override
+  String get audioPlayerShortenName => '请先缩短音频文件名，再添加源文本。';
 
   @override
   String get audioPlayerCannotReadTextFile => '无法读取文本文件';
@@ -15209,6 +15217,11 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String get fileManagerFolderSelfConflict => '目标位置已存在同名文件夹或为文件夹自身，操作已取消';
 
   @override
+  String fileManagerDeleteDirectoryConfirm(Object name) {
+    return '确定要删除文件夹“$name”及其所有内容吗？此操作无法撤销。';
+  }
+
+  @override
   String fileManagerDeleteFolderConfirm(Object count, Object name) {
     return '确定要删除文件夹 “$name” 吗？其中的 $count 个文件也将被删除。';
   }
@@ -19033,6 +19046,9 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String audioPlayerSelectTextFailure(String error) {
     return '选择文本失败: $error';
   }
+
+  @override
+  String get audioPlayerShortenName => '请先缩短音频文件名，再添加源文本。';
 
   @override
   String get audioPlayerCannotReadTextFile => '无法读取文本文件';

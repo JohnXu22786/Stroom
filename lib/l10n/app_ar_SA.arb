@@ -1402,6 +1402,7 @@
   "fileManagerMoveFolderTitle": "نقل المجلد إلى…",
   "fileManagerCopyFolderTitle": "نسخ المجلد إلى…",
   "fileManagerFolderSelfConflict": "يوجد مجلد بالاسم نفسه في الوجهة، أو أن الوجهة هي المجلد نفسه. تم إلغاء العملية.",
+  "fileManagerDeleteDirectoryConfirm": "هل تريد حذف المجلد «{name}» وكل محتوياته؟ لا يمكن التراجع عن هذا الإجراء.",
   "fileManagerDeleteFolderConfirm": "هل تريد حذف المجلد «{name}»؟ سيُحذف أيضًا {count} من ملفاته.",
   "fileManagerDeleteEmptyFolderConfirm": "هل تريد حذف المجلد الفارغ «{name}»؟",
   "fileManagerDeleteFolderTitle": "تأكيد حذف المجلد",
@@ -4326,6 +4327,7 @@
       }
     }
   },
+  "audioPlayerShortenName": "اختصر اسم الملف الصوتي قبل إضافة النص الأصلي.",
   "audioPlayerCannotReadTextFile": "تعذّرت قراءة الملف النصي",
   "audioPlayerUploadTextFailure": "فشل تحميل نص المصدر: {error}",
   "@audioPlayerUploadTextFailure": {

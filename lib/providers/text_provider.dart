@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/directory_mode.dart';
 import '../utils/folder_copy_lock.dart';
 import '../utils/folder_membership_lock.dart';
 import '../utils/folder_operation_rollback.dart';
@@ -91,6 +92,10 @@ class TextRecordsNotifier extends StateNotifier<List<TextRecord>> {
   /// 重命名记录。[format] 在重命名时同步切换文件格式（如 txt → md）时传入；
   /// 为 null 或空时保持原格式不变。
   Future<void> renameRecord(String id, String newName, {String? format}) async {
+    if (DirectoryMode.enabled) {
+      await TextManifest.library.renameFile(id, newName, format: format);
+      return loadRecords();
+    }
     TextManifest.invalidateCache();
     if (format == null || format.isEmpty) {
       await TextManifest.renameRecord(id, newName);
@@ -230,6 +235,10 @@ class TextRecordsNotifier extends StateNotifier<List<TextRecord>> {
 
   /// 重命名文件夹（只更新末级名称，保留层级结构）
   Future<void> renameFolder(String oldName, String newName) async {
+    if (DirectoryMode.enabled) {
+      await TextManifest.library.renameFolder(oldName, newName);
+      return loadRecords();
+    }
     TextManifest.invalidateCache();
     final parentPath = TextManifest.getParentFolderPath(oldName);
     final newNameTrimmed = newName.trim();
@@ -309,6 +318,10 @@ class TextRecordsNotifier extends StateNotifier<List<TextRecord>> {
 
   /// 移动文件夹（保持层级结构，整体搬入目标文件夹）
   Future<void> moveFolder(String sourceName, String targetParent) async {
+    if (DirectoryMode.enabled) {
+      await TextManifest.library.moveFolder(sourceName, targetParent);
+      return loadRecords();
+    }
     TextManifest.invalidateCache();
     final baseName = TextManifest.getFolderBaseName(sourceName);
     // 规范化目标父路径（去首尾空白与尾部斜杠），'' 表示根目录
@@ -409,6 +422,11 @@ class TextRecordsNotifier extends StateNotifier<List<TextRecord>> {
 
   /// 复制文件夹（保持层级结构，整体复制到目标文件夹）
   Future<void> copyFolder(String sourceName, String targetParent) async {
+    if (DirectoryMode.enabled) {
+      await TextManifest.library
+          .moveFolder(sourceName, targetParent, copy: true);
+      return loadRecords();
+    }
     final baseName = TextManifest.getFolderBaseName(sourceName);
     // 规范化目标父路径（去首尾空白与尾部斜杠），'' 表示根目录
     final targetParentClean = targetParent.trim().replaceAll(

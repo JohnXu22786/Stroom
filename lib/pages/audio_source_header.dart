@@ -158,3 +158,29 @@ class AudioSourceHeader extends StatelessWidget {
     );
   }
 }
+
+/// Replaces upload controls while a companion cannot be read or created.
+class AudioSourceIssue extends StatelessWidget {
+  const AudioSourceIssue(
+      {super.key, required this.message, required this.retryLabel, this.retry});
+
+  final String message;
+  final String retryLabel;
+  final VoidCallback? retry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(message,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            if (retry != null)
+              TextButton(
+                  onPressed: retry,
+                  child: ConstrainedText(retryLabel,
+                      maxLines: 2, overflow: TextOverflow.ellipsis)),
+          ]),
+        ),
+      );
+}

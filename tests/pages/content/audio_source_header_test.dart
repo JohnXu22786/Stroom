@@ -5,6 +5,30 @@ import 'package:stroom/pages/audio_source_header.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  testWidgets('source issue only offers retry when a new read can work',
+      (tester) async {
+    var retries = 0;
+    for (final canRetry in [true, false]) {
+      final message = canRetry
+          ? 'Unable to read text file'
+          : 'Shorten the audio filename before adding source text.';
+      await tester.pumpWidget(MaterialApp(
+          theme: canRetry ? ThemeData.light() : ThemeData.dark(),
+          home: Scaffold(
+              body: SizedBox(
+                  width: 200,
+                  height: 120,
+                  child: AudioSourceIssue(
+                      message: message,
+                      retryLabel: 'Retry',
+                      retry: canRetry ? () => retries++ : null)))));
+      expect(find.text(message), findsOneWidget);
+      expect(find.text('Retry'), canRetry ? findsOneWidget : findsNothing);
+      if (canRetry) await tester.tap(find.text('Retry'));
+    }
+    expect(retries, 1);
+  });
+
   Widget buildPage({
     required bool hasSource,
     required VoidCallback onUpload,

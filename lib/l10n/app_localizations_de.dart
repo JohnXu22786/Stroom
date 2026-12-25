@@ -3870,6 +3870,11 @@ class AppLocalizationsDe extends AppLocalizations {
       'Am Zielort gibt es bereits einen Ordner mit demselben Namen oder der Ordner ist selbst das Ziel. Vorgang abgebrochen.';
 
   @override
+  String fileManagerDeleteDirectoryConfirm(Object name) {
+    return 'Ordner „$name“ und den gesamten Inhalt löschen? Dies kann nicht rückgängig gemacht werden.';
+  }
+
+  @override
   String fileManagerDeleteFolderConfirm(Object count, Object name) {
     return 'Ordner „$name“ löschen? Seine $count Dateien werden ebenfalls gelöscht.';
   }
@@ -7929,6 +7934,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String audioPlayerSelectTextFailure(String error) {
     return 'Text konnte nicht ausgewählt werden: $error';
   }
+
+  @override
+  String get audioPlayerShortenName =>
+      'Kürzen Sie den Namen der Audiodatei, bevor Sie den Quelltext hinzufügen.';
 
   @override
   String get audioPlayerCannotReadTextFile =>
@@ -16261,6 +16270,11 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
       'Am Zielort gibt es bereits einen Ordner mit demselben Namen oder der Ordner ist selbst das Ziel. Vorgang abgebrochen.';
 
   @override
+  String fileManagerDeleteDirectoryConfirm(Object name) {
+    return 'Ordner „$name“ und den gesamten Inhalt löschen? Dies kann nicht rückgängig gemacht werden.';
+  }
+
+  @override
   String fileManagerDeleteFolderConfirm(Object count, Object name) {
     return 'Ordner „$name“ löschen? Seine $count Dateien werden ebenfalls gelöscht.';
   }
@@ -20320,6 +20334,10 @@ class AppLocalizationsDeDe extends AppLocalizationsDe {
   String audioPlayerSelectTextFailure(String error) {
     return 'Text konnte nicht ausgewählt werden: $error';
   }
+
+  @override
+  String get audioPlayerShortenName =>
+      'Kürzen Sie den Namen der Audiodatei, bevor Sie den Quelltext hinzufügen.';
 
   @override
   String get audioPlayerCannotReadTextFile =>

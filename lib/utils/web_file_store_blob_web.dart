@@ -16,6 +16,16 @@ bool isBlob(Object? value) => _blobFromStoredValue(value) != null;
 
 int? blobByteLength(Object? value) => _blobFromStoredValue(value)?.size.toInt();
 
+// A File is a Blob with a modification time. The IndexedDB key remains
+// authoritative after a move, so do not use File.name for lookup.
+Object createLibraryFile(Uint8List bytes) =>
+    IdbNativeValue(web.File([bytes.toJS].toJS, ''));
+
+DateTime libraryFileModified(Object? value) {
+  final file = (value as IdbNativeValue).jsObject as web.File;
+  return DateTime.fromMillisecondsSinceEpoch(file.lastModified.toInt());
+}
+
 Object createBlob(Uint8List bytes) =>
     IdbNativeValue(web.Blob([bytes.toJS].toJS));
 

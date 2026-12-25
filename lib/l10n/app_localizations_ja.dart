@@ -3723,6 +3723,11 @@ class AppLocalizationsJa extends AppLocalizations {
       '移動先に同名のフォルダーが存在するか、移動先がフォルダーそのものです。操作がキャンセルされました。';
 
   @override
+  String fileManagerDeleteDirectoryConfirm(Object name) {
+    return 'フォルダ「$name」とそのすべての内容を削除しますか？この操作は取り消せません。';
+  }
+
+  @override
   String fileManagerDeleteFolderConfirm(Object count, Object name) {
     return 'フォルダ「$name」を削除しますか? $count ファイルも削除されます。';
   }
@@ -7624,6 +7629,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String audioPlayerSelectTextFailure(String error) {
     return 'テキストの選択に失敗しました: $error';
   }
+
+  @override
+  String get audioPlayerShortenName => '音声ファイル名を短くしてから、元のテキストを追加してください。';
 
   @override
   String get audioPlayerCannotReadTextFile => 'テキストファイルを読み取れません';
@@ -15628,6 +15636,11 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
       '移動先に同名のフォルダーが存在するか、移動先がフォルダーそのものです。操作がキャンセルされました。';
 
   @override
+  String fileManagerDeleteDirectoryConfirm(Object name) {
+    return 'フォルダ「$name」とそのすべての内容を削除しますか？この操作は取り消せません。';
+  }
+
+  @override
   String fileManagerDeleteFolderConfirm(Object count, Object name) {
     return 'フォルダ「$name」を削除しますか? $count ファイルも削除されます。';
   }
@@ -19529,6 +19542,9 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String audioPlayerSelectTextFailure(String error) {
     return 'テキストの選択に失敗しました: $error';
   }
+
+  @override
+  String get audioPlayerShortenName => '音声ファイル名を短くしてから、元のテキストを追加してください。';
 
   @override
   String get audioPlayerCannotReadTextFile => 'テキストファイルを読み取れません';

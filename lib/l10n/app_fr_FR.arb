@@ -1402,6 +1402,7 @@
   "fileManagerMoveFolderTitle": "Déplacer le dossier vers…",
   "fileManagerCopyFolderTitle": "Copier le dossier vers…",
   "fileManagerFolderSelfConflict": "Un dossier portant le même nom existe déjà à destination, ou le dossier de destination est le dossier lui-même. Opération annulée.",
+  "fileManagerDeleteDirectoryConfirm": "Supprimer le dossier « {name} » et tout son contenu ? Cette action est irréversible.",
   "fileManagerDeleteFolderConfirm": "Supprimer le dossier « {name} » ? Ses {count} fichiers seront également supprimés.",
   "fileManagerDeleteEmptyFolderConfirm": "Supprimer le dossier vide « {name} » ?",
   "fileManagerDeleteFolderTitle": "Confirmer la suppression du dossier",
@@ -4326,6 +4327,7 @@
       }
     }
   },
+  "audioPlayerShortenName": "Raccourcissez le nom du fichier audio avant d’ajouter le texte source.",
   "audioPlayerCannotReadTextFile": "Impossible de lire le fichier texte",
   "audioPlayerUploadTextFailure": "Échec de l’envoi du texte source : {error}",
   "@audioPlayerUploadTextFailure": {

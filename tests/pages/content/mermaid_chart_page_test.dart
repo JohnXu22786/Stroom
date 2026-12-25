@@ -10,6 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/mermaid_chart_page.dart';
 import 'package:stroom/services/manifest_database.dart';
+import 'package:stroom/services/directory_mode.dart';
+import 'package:stroom/utils/directory_store.dart';
 import 'package:stroom/utils/mermaid_folder_name_lock.dart';
 import 'package:stroom/utils/mermaid_templates.dart';
 import 'package:stroom/utils/text_manifest.dart';
@@ -167,6 +169,28 @@ bool _hasTextFieldHint(TextField field, String expected) {
   final hint = field.decoration?.hint;
   final visualHint = hint is ExcludeSemantics ? hint.child : hint;
   return visualHint is ConstrainedText && visualHint.data == expected;
+}
+
+class _ChartDirectory extends Fake implements DirectoryStore {
+  final writes = <String>[];
+  @override
+  Future<List<DirectoryEntry>> list(
+          [String folder = '', int? matchingSize]) async =>
+      [];
+  @override
+  Future<DirectoryFileStat> stat(String path) async =>
+      (size: 1, modified: DateTime.now());
+  @override
+  Future<Map<String, DirectoryFileStat>> scanFiles() async => {
+        for (final path in ['diagram.md', 'diagram.mmd', 'diagram.mmd.MMD'])
+          path: await stat(path),
+      };
+  @override
+  Future<String> write(String path, Uint8List bytes,
+      {bool replace = false, bool exact = false}) async {
+    writes.add(path);
+    return path;
+  }
 }
 
 void main() {
@@ -1903,6 +1927,35 @@ void main() {
         );
       },
     );
+
+    for (final path in ['diagram.mmd', 'diagram.mmd.MMD']) {
+      testWidgets('directory chart keeps exact path $path when edited',
+          (tester) async {
+        final store = _ChartDirectory();
+        DirectoryMode.enabled = true;
+        DirectoryMode.open = (_) => store;
+        addTearDown(() {
+          DirectoryMode.enabled = false;
+          DirectoryMode.open = null;
+        });
+        final original =
+            (await TextManifest.loadRecords()).singleWhere((e) => e.id == path);
+        await tester.pumpWidget(_buildSavedChartNavigationTestApp(
+            content: 'graph TD\n A-->B', record: original));
+        await tester.tap(find.text('Open saved chart'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+            find.byType(TextField).first, 'graph TD\n A-->C');
+        await tester.tap(find.byIcon(Icons.save));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('根目录'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('确定'));
+        await tester.pumpAndSettle();
+        expect(store.writes, [path]);
+        expect(find.textContaining('/$path'), findsOneWidget);
+      });
+    }
 
     testWidgets('saving an edited chart updates its existing record in place', (
       tester,

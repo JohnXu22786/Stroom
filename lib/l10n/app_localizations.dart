@@ -6432,6 +6432,12 @@ abstract class AppLocalizations {
   /// **'A folder with the same name exists at the destination, or the destination is the folder itself. Operation canceled.'**
   String get fileManagerFolderSelfConflict;
 
+  /// No description provided for @fileManagerDeleteDirectoryConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete folder “{name}” and all its contents? This cannot be undone.'**
+  String fileManagerDeleteDirectoryConfirm(Object name);
+
   /// No description provided for @fileManagerDeleteFolderConfirm.
   ///
   /// In en, this message translates to:
@@ -13187,6 +13193,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Failed to select text: {error}'**
   String audioPlayerSelectTextFailure(String error);
+
+  /// No description provided for @audioPlayerShortenName.
+  ///
+  /// In en, this message translates to:
+  /// **'Shorten the audio filename before adding source text.'**
+  String get audioPlayerShortenName;
 
   /// No description provided for @audioPlayerCannotReadTextFile.
   ///

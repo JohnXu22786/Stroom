@@ -41,6 +41,25 @@ Web uses a separate IndexedDB database `stroom_directories`. Keys are
 transaction covers name selection and mutation, including subtree operations.
 No new storage permission is required.
 
+## Library adapter
+
+With `DirectoryMode.enabled` (default off), the four library facades produce
+transient UI records. Their IDs and storage paths are exact root-relative paths.
+Do not use the legacy hash or the generated ID of an unsaved record. For new
+producers call the facade's `library.save(folder, name, format, bytes)` and keep
+the **returned** record. Resolve its ID again for native playback or Web export.
+Use `DirectoryMode.onChange(root, from, to)` to update downstream references.
+A null target means deletion. Match the whole path or a slash-delimited subtree.
+
+For audio the optional source text of `lessons/one.wav` lives in
+`lessons/one.wav.txt` as UTF-8. The audio library reserves .txt for these
+companions. Scans skip the contents of these files. Read the latest text on
+playback or regeneration. They move and copy alongside the audio, including within empty
+and nested folder operations. Keep these ordinary files during backup.
+Both time fields use the modification time because a portable creation time
+is unavailable. IndexedDB stores a browser File at each library file key,
+so size and modification time are available without reading media bytes.
+
 ## Cutover plan
 
 1. Stage the legacy conversion at startup before any library opens. Show progress,

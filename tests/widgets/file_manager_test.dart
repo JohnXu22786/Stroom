@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 
 import 'package:stroom/models/chat_message.dart';
+import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/pages/files_page_shared.dart';
 import 'package:stroom/utils/file_record.dart';
 import 'package:stroom/utils/folder_path_utils.dart';
@@ -1651,6 +1652,7 @@ void main() {
     FileManagerView<_TestFileRecord> buildBatchFM({
       required List<_TestFileRecord> records,
       required Set<String> folders,
+      Future<Set<String>> Function()? readBatchCompanions,
       ManifestBridge? manifestBridge,
       bool isActiveTab = true,
       void Function(String)? onCurrentFolderChanged,
@@ -1662,6 +1664,7 @@ void main() {
       Future<String?> Function(List<String>, String)? onExportFiles,
       Future<String?> Function(List<String>, String, List<String>)?
           onExportFilesWithFolders,
+      Future<String> Function(_TestFileRecord)? userVisibleExportPathBuilder,
       Future<String?> Function(List<String>, String)? onExportFolders,
       Future<void> Function(String)? onDeleteFolder,
       Future<void> Function(String, String)? onMoveFolder,
@@ -1676,6 +1679,7 @@ void main() {
     }) {
       return FileManagerView<_TestFileRecord>(
         sortedRecords: records,
+        readBatchCompanions: readBatchCompanions,
         folders: folders,
         sortConfig: sortConfig,
         config: FileManagerConfig<_TestFileRecord>(
@@ -1700,6 +1704,7 @@ void main() {
         onExportFile: (_) async {},
         onExportFiles: onExportFiles,
         onExportFilesWithFolders: onExportFilesWithFolders,
+        userVisibleExportPathBuilder: userVisibleExportPathBuilder,
         onExportFolders: onExportFolders,
         onRenameFolder: onRenameFolder ?? (_, __) async {},
         onMoveFolder: onMoveFolder ?? (_, __) async {},
@@ -1715,6 +1720,20 @@ void main() {
           of: find.byType(FolderPickerDialog),
           matching: matching,
         );
+
+    testWidgets(
+        'physical folder deletion warns about all contents even with no visible files',
+        (tester) async {
+      DirectoryMode.enabled = true;
+      addTearDown(() => DirectoryMode.enabled = false);
+      await tester
+          .pumpWidget(_buildTestApp(buildBatchFM(records: [], folders: {'a'})));
+      await tester.tap(find.byKey(const Key('fm_folder_popup_a')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fm_folder_menu_delete')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('所有内容'), findsOneWidget);
+    });
 
     testWidgets(
       'empty folder deletion warns that nested folders will also be deleted',
@@ -2036,6 +2055,34 @@ void main() {
       },
     );
 
+    for (final audio in [false, true]) {
+      testWidgets(
+          'directory batch move rejects ${audio ? "companion" : "folder"} collisions before moving anything',
+          (tester) async {
+        DirectoryMode.enabled = true;
+        addTearDown(() => DirectoryMode.enabled = false);
+        final moved = <String>[];
+        await tester.pumpWidget(_buildTestApp(buildBatchFM(
+          records: [_TestFileRecord(id: 'one.wav', name: 'one', format: 'wav')],
+          folders: {'a', 'c', if (!audio) 'c/ONE.wav'},
+          readBatchCompanions: audio ? () async => {'c/ONE.wav.txt'} : null,
+          onMoveFiles: (ids, _) async => moved.addAll(ids),
+          onMoveFolders: (ids, _) async => moved.addAll(ids),
+        )));
+        await tester.longPress(find.byKey(const Key('fm_folder_a')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('fm_file_one.wav')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('fm_selection_move_btn')));
+        await tester.pumpAndSettle();
+        await tester.tap(inPicker(find.text('c')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('确定'));
+        await tester.pumpAndSettle();
+        expect(moved, isEmpty);
+      });
+    }
+
     testWidgets(
       'batch move calls onMoveFiles with files and onMoveFolders with folders',
       (tester) async {
@@ -2158,6 +2205,27 @@ void main() {
         expect(find.byKey(const Key('fm_close_selection_btn')), findsNothing);
       },
     );
+
+    testWidgets(
+        'mixed export read failure preserves selection and reports the error',
+        (tester) async {
+      await tester.pumpWidget(_buildTestApp(buildBatchFM(
+        records: [_TestFileRecord(id: 'f1', name: 'one')],
+        folders: {'a'},
+        userVisibleExportPathBuilder: (_) async =>
+            throw Exception('unreadable'),
+        onExportFiles: (_, __) async => fail('must not export'),
+        onExportFolders: (_, __) async => fail('must not export'),
+      )));
+      await tester.longPress(find.byKey(const Key('fm_folder_a')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fm_file_f1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fm_selection_export_btn')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('unreadable'), findsOneWidget);
+      expect(find.byKey(const Key('fm_close_selection_btn')), findsOneWidget);
+    });
 
     testWidgets(
       'batch export passes the files directory to the folder export',
@@ -2313,6 +2381,159 @@ void main() {
         expect(find.text('文件已在目标位置'), findsOneWidget);
       },
     );
+
+    testWidgets('inactive tab refresh does not change the active path',
+        (tester) async {
+      DirectoryMode.enabled = true;
+      addTearDown(() => DirectoryMode.enabled = false);
+      var current = '';
+      Widget tabs(int index, {bool removed = false}) =>
+          _buildTestApp(IndexedStack(index: index, children: [
+            for (var tab = 0; tab < 2; tab++)
+              buildBatchFM(
+                  records: [],
+                  folders: tab == 0 && removed ? {} : {'folder$tab'},
+                  isActiveTab: index == tab,
+                  onCurrentFolderChanged: (f) => current = f)
+          ]));
+      for (var tab = 0; tab < 2; tab++) {
+        await tester.pumpWidget(tabs(tab));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('folder$tab'));
+        await tester.pumpAndSettle();
+        expect(current, 'folder$tab');
+      }
+      await tester.pumpWidget(tabs(1, removed: true));
+      await tester.pumpAndSettle();
+      expect(current, 'folder1');
+      await tester.pumpWidget(tabs(0, removed: true));
+      await tester.pumpAndSettle();
+      expect(current, '');
+    });
+
+    testWidgets('refresh leaves a folder removed outside the app',
+        (tester) async {
+      DirectoryMode.enabled = true;
+      addTearDown(() => DirectoryMode.enabled = false);
+      var folders = {'subfolder'};
+      var current = '';
+      await tester.pumpWidget(_buildTestApp(StatefulBuilder(
+          builder: (context, rebuild) => buildBatchFM(
+              records: [],
+              folders: folders,
+              onCurrentFolderChanged: (f) => current = f,
+              onRefresh: () async {
+                rebuild(() => folders = <String>{});
+              }))));
+      await tester.tap(find.text('subfolder'));
+      await tester.pumpAndSettle();
+      expect(current, 'subfolder');
+      await tester.tap(find.byKey(const Key('fm_refresh_btn')));
+      await tester.pumpAndSettle();
+      expect(current, '');
+      expect(find.text('subfolder'), findsNothing);
+    });
+
+    testWidgets('provider refresh drops a removed folder', (tester) async {
+      DirectoryMode.enabled = true;
+      addTearDown(() => DirectoryMode.enabled = false);
+      var current = '';
+      Widget page(Set<String> folders) => _buildTestApp(buildBatchFM(
+          records: [],
+          folders: folders,
+          onCurrentFolderChanged: (f) => current = f));
+      await tester.pumpWidget(page({'a'}));
+      await tester.tap(find.byKey(const Key('fm_folder_a')));
+      await tester.pumpAndSettle();
+      expect(current, 'a');
+      await tester.pumpWidget(page({}));
+      await tester.pumpAndSettle();
+      expect(current, '');
+    });
+
+    testWidgets('partial refresh cannot select an ambiguous file as a folder',
+        (tester) async {
+      DirectoryMode.enabled = true;
+      addTearDown(() => DirectoryMode.enabled = false);
+      Widget page(Set<String> folders) => _buildTestApp(buildBatchFM(records: [
+            _TestFileRecord(id: 'report.txt', name: 'report', format: 'txt'),
+            _TestFileRecord(id: 'other.txt', name: 'other', format: 'txt')
+          ], folders: folders));
+      await tester.pumpWidget(page({}));
+      await tester.pumpWidget(page({'report.txt'}));
+      await tester.pumpAndSettle();
+      await tester.longPress(find.byKey(const Key('fm_file_report.txt')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('fm_selection_delete_btn')), findsNothing);
+      await tester.longPress(find.byKey(const Key('fm_file_other.txt')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fm_file_report.txt')));
+      await tester.tap(find.byKey(const Key('fm_select_all_btn')));
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .widgetList<Checkbox>(find.byType(Checkbox))
+              .where((box) => box.value == true),
+          isEmpty);
+    });
+
+    testWidgets('stale delete confirmation cannot delete a replacement folder',
+        (tester) async {
+      DirectoryMode.enabled = true;
+      addTearDown(() => DirectoryMode.enabled = false);
+      final deleted = <String>[];
+      Widget page(bool replaced) => _buildTestApp(buildBatchFM(
+          records: replaced
+              ? []
+              : [
+                  _TestFileRecord(
+                      id: 'report.txt', name: 'report', format: 'txt')
+                ],
+          folders: replaced ? {'report.txt'} : {},
+          onDeleteFiles: (paths) async => deleted.addAll(paths),
+          onDeleteFolders: (paths) async => deleted.addAll(paths)));
+      await tester.pumpWidget(page(false));
+      await tester.longPress(find.byKey(const Key('fm_file_report.txt')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fm_selection_delete_btn')));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(page(true));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fm_batch_delete_confirm_btn')));
+      await tester.pumpAndSettle();
+      expect(deleted, isEmpty);
+    });
+
+    testWidgets('partial batch failure refreshes records and keeps the error',
+        (tester) async {
+      DirectoryMode.enabled = true;
+      addTearDown(() => DirectoryMode.enabled = false);
+      var records = [
+        _TestFileRecord(id: 'a.txt', name: 'a', format: 'txt'),
+        _TestFileRecord(id: 'b.txt', name: 'b', format: 'txt')
+      ];
+      await tester.pumpWidget(_buildTestApp(StatefulBuilder(
+          builder: (context, rebuild) => buildBatchFM(
+              records: records,
+              folders: {},
+              onDeleteFiles: (ids) async {
+                throw StateError('failed after first item');
+              },
+              onRefresh: () async {
+                rebuild(() => records = records.sublist(1));
+              }))));
+      await tester.longPress(find.byKey(const Key('fm_file_a.txt')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fm_file_b.txt')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fm_selection_delete_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fm_batch_delete_confirm_btn')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('fm_file_a.txt')), findsNothing);
+      expect(find.byKey(const Key('fm_file_b.txt')), findsOneWidget);
+      expect(find.textContaining('failed after first item'), findsOneWidget);
+    });
 
     testWidgets('refresh failure shows an error snackbar', (tester) async {
       await tester.pumpWidget(
@@ -2837,6 +3058,41 @@ void main() {
         expect(renamed, ['f1->renamed']);
       });
 
+      testWidgets('directory uppercase extension is not repeated',
+          (tester) async {
+        DirectoryMode.enabled = true;
+        addTearDown(() => DirectoryMode.enabled = false);
+        final renamed = <String>[];
+        await tester.pumpWidget(
+          _buildTestApp(
+            buildBatchFM(
+              records: [
+                _TestFileRecord(id: 'one.TXT', name: 'one', format: 'txt')
+              ],
+              folders: {},
+              onRenameFile: (id, newName) async {
+                renamed.add('$id->$newName');
+              },
+            ),
+          ),
+        );
+
+        await tester.tap(find.byKey(const Key('fm_file_popup_one.TXT')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('重命名'));
+        await tester.pumpAndSettle();
+
+        // 输入带 .txt 的名称 → 显示名不应变成 xxx.txt.txt
+        await tester.enterText(
+          find.byKey(const Key('fm_rename_file_input')),
+          'report.TXT',
+        );
+        await tester.tap(find.byKey(const Key('fm_rename_confirm_btn')));
+        await tester.pumpAndSettle();
+
+        expect(renamed, ['one.TXT->report']);
+      });
+
       testWidgets('file rename strips a duplicate extension', (tester) async {
         final renamed = <String>[];
         await tester.pumpWidget(
@@ -3111,6 +3367,56 @@ void main() {
         },
       );
 
+      testWidgets('untouched directory folder name retains leading spaces',
+          (tester) async {
+        DirectoryMode.enabled = true;
+        addTearDown(() => DirectoryMode.enabled = false);
+        final names = <String>[];
+        await tester.pumpWidget(_buildTestApp(buildBatchFM(
+            records: [],
+            folders: {' A'},
+            onRenameFolder: (_, name) async => names.add(name))));
+        await tester.tap(find.byKey(const Key('fm_folder_popup_ A')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('重命名'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('fm_rename_folder_confirm_btn')));
+        await tester.pumpAndSettle();
+        expect(find.text(' A'), findsOneWidget);
+        expect(names, isEmpty);
+      });
+
+      for (final stem in [' report', 'report.', ' ']) {
+        testWidgets(
+            'untouched directory filename retains exact stem "$stem" on format change',
+            (tester) async {
+          DirectoryMode.enabled = true;
+          addTearDown(() => DirectoryMode.enabled = false);
+          final names = <String>[];
+          await tester.pumpWidget(_buildTestApp(buildBatchFM(
+              records: [
+                _TestFileRecord(id: '$stem.txt', name: stem, format: 'txt')
+              ],
+              folders: {},
+              renameFormatOptions: const [
+                'txt',
+                'md'
+              ],
+              onRenameFileWithFormat: (_, name, format) async =>
+                  names.add('$name.$format'))));
+          await tester.tap(find.byKey(Key('fm_file_popup_$stem.txt')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('重命名'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byType(DropdownButtonFormField<String>));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('md').last);
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('fm_rename_confirm_btn')));
+          await tester.pumpAndSettle();
+          expect(names, ['$stem.md']);
+        });
+      }
       testWidgets(
         'file rename keeps an imported stored name intact when only the format changes',
         (tester) async {
@@ -3389,6 +3695,19 @@ void main() {
         await tester.pumpWidget(_buildTestApp(buildView(records3)));
         await tester.pump();
         expect(builderCalls, 5);
+
+        DirectoryMode.enabled = true;
+        addTearDown(() => DirectoryMode.enabled = false);
+        await tester
+            .pumpWidget(_buildTestApp(buildView(records3.reversed.toList())));
+        await tester.pump();
+        expect(builderCalls, 5,
+            reason: 'sorting reuses existing directory records');
+        final rescanned = [for (final r in records3) _TestFileRecord(id: r.id)];
+        await tester.pumpWidget(_buildTestApp(buildView(rescanned)));
+        await tester.pump();
+        expect(builderCalls, 8,
+            reason: 'refresh replaces records at the same paths');
       },
     );
   });

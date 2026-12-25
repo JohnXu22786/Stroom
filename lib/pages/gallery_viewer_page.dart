@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,8 @@ import 'package:extended_image/extended_image.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:photo_view/photo_view.dart';
 
+import '../services/directory_mode.dart';
+import '../utils/file_record.dart';
 import '../utils/byte_lru_cache.dart';
 import '../utils/content_hash_save_lock.dart';
 import '../utils/file_picker_utils.dart';
@@ -58,8 +61,8 @@ Future<T> withGalleryVisibleNameLocks<T>(
     );
 
 String galleryRecordVisiblePath(ImageRecord record) => record.folder.isEmpty
-    ? '${record.name}.${record.format}'
-    : '${record.folder}/${record.name}.${record.format}';
+    ? record.visibleFileName
+    : '${record.folder}/${record.visibleFileName}';
 
 /// Whether [path] overlaps an existing visible file or folder path.
 bool galleryVisiblePathHasConflict({
@@ -118,7 +121,7 @@ String uniqueGalleryVisibleName({
       )
       .map(
         (record) => userVisibleExportPathComparisonKey(
-          visiblePath(folder, '${record.name}.${record.format}'),
+          visiblePath(folder, record.visibleFileName),
         ),
       )
       .toSet();
@@ -194,6 +197,24 @@ Future<ImageRecord> saveEditedGalleryImageRecord(
   required bool isSaveAs,
 }) async {
   final outputFormat = _editedGalleryImageFormat(editedBytes, file.format);
+  if (DirectoryMode.enabled) {
+    if (!isSaveAs) {
+      return ImageManifest.library
+          .replace(file.id, file.folder, file.name, outputFormat, editedBytes);
+    }
+    // A valid source may already fill the component's UTF-8 byte budget.
+    // Keep complete code points and leave collision numbering to the store.
+    const suffix = '_edited';
+    var available = 255 - utf8.encode('$suffix.$outputFormat').length;
+    final name = StringBuffer();
+    for (final rune in file.name.runes) {
+      available -= utf8.encode(String.fromCharCode(rune)).length;
+      if (available < 0) break;
+      name.writeCharCode(rune);
+    }
+    return ImageManifest.library
+        .save(file.folder, '$name$suffix', outputFormat, editedBytes);
+  }
   final newHash = computeImageHash(editedBytes);
   final newFileName = '$newHash.$outputFormat';
   late ImageRecord newRecord;
@@ -321,7 +342,7 @@ class _GalleryViewerPageState extends State<GalleryViewerPage> {
 
   String get _currentFileName {
     final rec = widget.images[_currentIndex];
-    return '${rec.name}.${rec.format}';
+    return rec.visibleFileName;
   }
 
   bool get _isCurrentSvg {
@@ -351,6 +372,9 @@ class _GalleryViewerPageState extends State<GalleryViewerPage> {
           _bytesCache.put(record.id, bytes);
         }
         return bytes;
+      } catch (_) {
+        // Preloads have no listener. The visible page renders the load error.
+        return null;
       } finally {
         // 身份守卫：读取期间记录被编辑/删除后同 id 可能注册了新的
         // Future，不能把它一并移除
@@ -458,7 +482,7 @@ class _GalleryViewerPageState extends State<GalleryViewerPage> {
         MaterialPageRoute(
           builder: (_) => ExtendedImageEditorPage(
             imageBytes: bytes,
-            fileName: '${record.name}.${record.format}',
+            fileName: record.visibleFileName,
           ),
         ),
       );
@@ -536,7 +560,7 @@ class _GalleryViewerPageState extends State<GalleryViewerPage> {
       // narrow window where a rebuild could attempt to read the deleted
       // file from disk.
       _bytesCache.put(newRecord.id, editedBytes);
-      _bytesCache.remove(file.id);
+      if (file.id != newRecord.id) _bytesCache.remove(file.id);
       _bytesFutures.remove(file.id);
 
       // 覆盖保存删除了旧记录：丢弃旧 hash 的缩略图内存缓存。
@@ -547,7 +571,9 @@ class _GalleryViewerPageState extends State<GalleryViewerPage> {
 
       // 后台生成新图的缩略图并持久化：返回相册网格时直接命中，
       // 不再走"读原图 + 全分辨率解码"的回退路径
-      unawaited(ImageThumbnailLoader.loadThumbnail(newRecord));
+      if (!DirectoryMode.enabled) {
+        unawaited(ImageThumbnailLoader.loadThumbnail(newRecord));
+      }
 
       // Update the record in-place. The parent always passes a mutable
       // list (gallery_page.dart line 155 — folderImages.toList()), so

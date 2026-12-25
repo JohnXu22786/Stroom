@@ -5,6 +5,9 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:uuid/uuid.dart';
 import 'file_record.dart';
+import 'directory_store.dart';
+import '../services/directory_library.dart';
+import '../services/directory_mode.dart';
 import '../services/manifest_operations.dart';
 import 'folder_path_utils.dart';
 import 'folder_membership_lock.dart';
@@ -50,6 +53,7 @@ class TextRecord
 
   /// 实体文件存储名
   String get storageFileName {
+    if (DirectoryMode.enabled) return id;
     final extension = format == 'srt' || format == 'vtt' ? format : 'txt';
     return '$hash.$extension';
   }
@@ -160,6 +164,8 @@ String computeTextHash(Uint8List data) {
 
 /// Text file manifest — delegates to [ManifestOperations].
 class TextManifest {
+  static final library =
+      DirectoryLibrary<TextRecord>('texts', TextRecord.fromMap);
   static final Map<String, Future<void>> _pendingSaves = {};
   static final Object _saveLockZoneKey = Object();
   static Future<void>? _pendingRecordMutation;
@@ -378,16 +384,18 @@ class TextManifest {
   /// Cached refreshes share the mutation lock because they can otherwise
   /// install a snapshot read before a hash update; deletes use this cache for
   /// file reference counts after rechecking authoritative rows.
-  static Future<List<TextRecord>> loadRecords() =>
-      _withRecordMutationLock(() => _ops.loadRecords());
+  static Future<List<TextRecord>> loadRecords() => DirectoryMode.enabled
+      ? library.records()
+      : _withRecordMutationLock(() => _ops.loadRecords());
 
   /// Loads records while preserving read failures for callers that display them.
-  static Future<List<TextRecord>> loadRecordsStrict() =>
-      _withRecordMutationLock(
-        () => _ops.loadRecords(forceRefresh: true, throwOnError: true),
-      );
+  static Future<List<TextRecord>> loadRecordsStrict() => DirectoryMode.enabled
+      ? library.records()
+      : _withRecordMutationLock(
+          () => _ops.loadRecords(forceRefresh: true, throwOnError: true),
+        );
   static Future<List<TextRecord>> loadRecordsUncached() =>
-      _ops.loadRecordsUncached();
+      DirectoryMode.enabled ? library.records() : _ops.loadRecordsUncached();
   static Future<void> addRecord(
     TextRecord record, {
     void Function()? beforeCommit,
@@ -397,69 +405,99 @@ class TextManifest {
         () => _ops.addRecord(record, beforeCommit: beforeCommit),
       );
 
+  static Future<String> _saveDirectoryText(TextRecord record, String text,
+      {bool replace = false}) async {
+    final bytes = utf8.encode(text);
+    final saved = replace
+        ? await library.replace(
+            record.id, record.folder, record.name, record.format, bytes)
+        : await library.save(record.folder, record.name, record.format, bytes);
+    return (await library.resolve(saved.id))!;
+  }
+
+  static Future<bool> _createDirectoryText(
+      TextRecord record, String text) async {
+    try {
+      await library.save(
+          record.folder, record.name, record.format, utf8.encode(text),
+          exact: true);
+      return true;
+    } on DirectoryConflict {
+      return false;
+    }
+  }
+
   /// Writes text under the content hash lock, then publishes its row under
   /// the manifest mutation lock.
   static Future<String> saveTextRecord(TextRecord record, String text) =>
-      withSaveLock(record.hash, () async {
-        final filePath = await writeText(record.storagePath, text);
-        try {
-          await addRecord(record);
-        } catch (insertionError, insertionStackTrace) {
-          try {
-            await deleteFileIfUnreferenced(record.hash, record.storagePath);
-          } catch (cleanupError, cleanupStackTrace) {
-            debugPrint(
-              'TextManifest.saveTextRecord cleanup failed after manifest '
-              'insertion failure ($insertionError): $cleanupError\n'
-              '$cleanupStackTrace',
-            );
-          }
-          Error.throwWithStackTrace(insertionError, insertionStackTrace);
-        }
-        return filePath;
-      });
+      DirectoryMode.enabled
+          ? _saveDirectoryText(record, text)
+          : withSaveLock(record.hash, () async {
+              final filePath = await writeText(record.storagePath, text);
+              try {
+                await addRecord(record);
+              } catch (insertionError, insertionStackTrace) {
+                try {
+                  await deleteFileIfUnreferenced(
+                      record.hash, record.storagePath);
+                } catch (cleanupError, cleanupStackTrace) {
+                  debugPrint(
+                    'TextManifest.saveTextRecord cleanup failed after manifest '
+                    'insertion failure ($insertionError): $cleanupError\n'
+                    '$cleanupStackTrace',
+                  );
+                }
+                Error.throwWithStackTrace(insertionError, insertionStackTrace);
+              }
+              return filePath;
+            });
 
   /// Saves a newly created text record only when its name, format, and folder
   /// are unused. The check and insertion share the record mutation lock so
   /// concurrent create requests cannot both publish the same visible name.
   static Future<bool> saveTextRecordIfUnique(TextRecord record, String text) =>
-      withSaveLock(
-          record.hash,
-          () => _withRecordMutationLock(() async {
-                final records = await _ops.loadRecords(
-                  forceRefresh: true,
-                  throwOnError: true,
-                );
-                if (records.any(
-                  (existing) =>
-                      existing.name == record.name &&
-                      existing.format == record.format &&
-                      existing.folder == record.folder,
-                )) {
-                  return false;
-                }
-
-                await writeText(record.storagePath, text);
-                try {
-                  await _ops.addRecord(record);
-                } catch (_) {
-                  try {
-                    await deleteFileIfUnreferenced(
-                      record.hash,
-                      record.storagePath,
+      DirectoryMode.enabled
+          ? _createDirectoryText(record, text)
+          : withSaveLock(
+              record.hash,
+              () => _withRecordMutationLock(() async {
+                    final records = await _ops.loadRecords(
+                      forceRefresh: true,
+                      throwOnError: true,
                     );
-                  } catch (_) {
-                    // Keep the original insertion failure if reference checks
-                    // or cleanup also fail.
-                  }
-                  rethrow;
-                }
-                return true;
-              }));
+                    if (records.any(
+                      (existing) =>
+                          existing.name == record.name &&
+                          existing.format == record.format &&
+                          existing.folder == record.folder,
+                    )) {
+                      return false;
+                    }
+
+                    await writeText(record.storagePath, text);
+                    try {
+                      await _ops.addRecord(record);
+                    } catch (_) {
+                      try {
+                        await deleteFileIfUnreferenced(
+                          record.hash,
+                          record.storagePath,
+                        );
+                      } catch (_) {
+                        // Keep the original insertion failure if reference checks
+                        // or cleanup also fail.
+                      }
+                      rethrow;
+                    }
+                    return true;
+                  }));
 
   /// Writes edited text and updates its manifest record under the content
   /// locks, so deletion cannot race a change to the record's content hash.
   static Future<String> updateTextRecord(TextRecord record, String text) async {
+    if (DirectoryMode.enabled) {
+      return _saveDirectoryText(record, text, replace: true);
+    }
     late String filePath;
     final updated = await withRecordSaveLocks(record.id, record.hash, () async {
       filePath = await writeText(record.storagePath, text);
@@ -492,12 +530,14 @@ class TextManifest {
       });
 
   static Future<void> deleteRecord(String id, {bool preserveFiles = false}) =>
-      _deleteRecordsWithCurrentHashLocks(
-        (_) => {id},
-        (currentIds) => currentIds.contains(id)
-            ? _ops.deleteRecord(id, preserveFiles: preserveFiles)
-            : Future<void>.value(),
-      );
+      DirectoryMode.enabled
+          ? library.delete(id)
+          : _deleteRecordsWithCurrentHashLocks(
+              (_) => {id},
+              (currentIds) => currentIds.contains(id)
+                  ? _ops.deleteRecord(id, preserveFiles: preserveFiles)
+                  : Future<void>.value(),
+            );
 
   /// Rollback already knows the record hash, so it can remove metadata without
   /// first reading the manifest again when that lookup is the failing step.
@@ -512,6 +552,7 @@ class TextManifest {
       );
 
   static Future<void> deleteRecords(List<String> ids) async {
+    if (DirectoryMode.enabled) return library.deleteFiles(ids);
     await _deleteRecordsWithCurrentHashLocks(
       (_) => ids.toSet(),
       (currentIds) => currentIds.isEmpty
@@ -529,9 +570,13 @@ class TextManifest {
   }
 
   static Future<void> renameRecord(String id, String newName) =>
-      _withRecordMutationLock(() => _ops.renameRecord(id, newName));
+      DirectoryMode.enabled
+          ? library.renameFile(id, newName)
+          : _withRecordMutationLock(() => _ops.renameRecord(id, newName));
   static Future<void> moveRecord(String id, String targetFolder) =>
-      _withRecordMutationLock(() => _ops.moveRecord(id, targetFolder));
+      DirectoryMode.enabled
+          ? library.moveFile(id, targetFolder)
+          : _withRecordMutationLock(() => _ops.moveRecord(id, targetFolder));
   static Future<bool> moveRecordIfFolder(
     String id,
     String expectedFolder,
@@ -550,6 +595,7 @@ class TextManifest {
   static Future<String> writeFile(String fileName, Uint8List data) =>
       _ops.writeFile(fileName, data);
   static Future<Uint8List?> readFile(String fileName) async {
+    if (DirectoryMode.enabled) return library.read(fileName);
     final readOverride = readFileOverrideForTesting;
     if (readOverride != null) return readOverride(fileName);
     final bytes = await _ops.readFile(fileName);
@@ -563,8 +609,9 @@ class TextManifest {
     return _ops.readFile(legacyFileName);
   }
 
-  static Future<String?> readFilePath(String fileName) =>
-      _ops.readFilePath(fileName);
+  static Future<String?> readFilePath(String fileName) => DirectoryMode.enabled
+      ? library.resolve(fileName)
+      : _ops.readFilePath(fileName);
   static Future<bool> deleteFile(String fileName) => _ops.deleteFile(fileName);
 
   /// 写入文本内容到文件
@@ -593,18 +640,22 @@ class TextManifest {
 
   // Folder management
   static Future<Set<String>> getAllFolders({bool throwOnError = false}) =>
-      _withRecordMutationLock(
-        () => _ops.getAllFolders(throwOnError: throwOnError),
-      );
-  static Future<void> addFolder(String name) =>
-      FolderMembershipLock.withAddLock('text', name,
+      DirectoryMode.enabled
+          ? library.folders()
+          : _withRecordMutationLock(
+              () => _ops.getAllFolders(throwOnError: throwOnError),
+            );
+  static Future<void> addFolder(String name) => DirectoryMode.enabled
+      ? library.createFolder(name)
+      : FolderMembershipLock.withAddLock('text', name,
           () => _withRecordMutationLock(() => _ops.addFolder(name)));
-  static Future<void> removeFolder(String name) =>
-      FolderMembershipLock.withDeleteLock(
-        'text',
-        name,
-        () => _removeFolder(name),
-      );
+  static Future<void> removeFolder(String name) => DirectoryMode.enabled
+      ? library.delete(name, folder: true)
+      : FolderMembershipLock.withDeleteLock(
+          'text',
+          name,
+          () => _removeFolder(name),
+        );
 
   static Future<void> _removeFolder(String name) async {
     if (name.isEmpty) {

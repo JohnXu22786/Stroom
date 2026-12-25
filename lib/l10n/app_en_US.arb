@@ -1400,6 +1400,7 @@
   "fileManagerMoveFolderTitle": "Move folder to…",
   "fileManagerCopyFolderTitle": "Copy folder to…",
   "fileManagerFolderSelfConflict": "A folder with the same name exists at the destination, or the destination is the folder itself. Operation canceled.",
+  "fileManagerDeleteDirectoryConfirm": "Delete folder “{name}” and all its contents? This cannot be undone.",
   "fileManagerDeleteFolderConfirm": "Delete folder “{name}”? Its {count} files will also be deleted.",
   "fileManagerDeleteEmptyFolderConfirm": "Delete empty folder “{name}”?",
   "fileManagerDeleteFolderTitle": "Confirm folder deletion",
@@ -4324,6 +4325,7 @@
       }
     }
   },
+  "audioPlayerShortenName": "Shorten the audio filename before adding source text.",
   "audioPlayerCannotReadTextFile": "Unable to read text file",
   "audioPlayerUploadTextFailure": "Failed to upload source text: {error}",
   "@audioPlayerUploadTextFailure": {

@@ -10,6 +10,8 @@ import 'package:dio/dio.dart';
 import 'package:uuid/uuid.dart';
 import 'web_file_store.dart';
 import 'file_record.dart';
+import '../services/directory_library.dart';
+import '../services/directory_mode.dart';
 import '../services/manifest_database.dart';
 import '../services/manifest_operations.dart';
 import 'folder_path_utils.dart';
@@ -105,14 +107,16 @@ class AudioRecord
       '$hash.${_safeAudioFormat(format, maxLength: 254 - hash.length)}';
 
   /// 音频文件的存储文件名（基于哈希）
-  String get storageFileName => storageFileNameFor(hash: hash, format: format);
+  String get storageFileName => DirectoryMode.enabled
+      ? id
+      : storageFileNameFor(hash: hash, format: format);
 
   /// 音频文件的实际存储路径（相对于 tts_audio 目录）
   @override
   String get storagePath => storageFileName;
 
   /// 文本文件的存储路径
-  String get textStoragePath => '$hash.txt';
+  String get textStoragePath => DirectoryMode.enabled ? '$id.txt' : '$hash.txt';
 
   Map<String, dynamic> toMap() => {
         'id': id,
@@ -224,6 +228,8 @@ class _AudioHashFileSaveContext {
 
 /// Audio file manifest — delegates to [ManifestOperations].
 class FileManifest {
+  static final library =
+      DirectoryLibrary<AudioRecord>('tts_audio', AudioRecord.fromMap);
   static final _recordMutationLocks = ContentHashSaveLock();
   static final Map<String, Future<void>> _storageFileSaveTails = {};
   static final Object _storageFileSaveZoneKey = Object();
@@ -518,12 +524,14 @@ class FileManifest {
     }
   }
 
-  static Future<List<AudioRecord>> loadRecords() => _ops.loadRecords();
+  static Future<List<AudioRecord>> loadRecords() =>
+      DirectoryMode.enabled ? library.records() : _ops.loadRecords();
 
   /// Loads authoritative records and propagates database errors to callers
   /// that must not interpret a failed read as an empty manifest.
-  static Future<List<AudioRecord>> loadRecordsStrict() =>
-      _ops.loadRecords(forceRefresh: true, throwOnError: true);
+  static Future<List<AudioRecord>> loadRecordsStrict() => DirectoryMode.enabled
+      ? library.records()
+      : _ops.loadRecords(forceRefresh: true, throwOnError: true);
   static Future<void> addRecord(AudioRecord record) {
     final currentContext = Zone.current[_storageFileSaveZoneKey];
     if (currentContext is _StorageFileSaveContext &&
@@ -545,6 +553,7 @@ class FileManifest {
 
   static Future<void> deleteRecord(String id,
       {bool preserveFiles = false}) async {
+    if (DirectoryMode.enabled) return library.delete(id);
     final records = await _ops.loadRecords();
     AudioRecord? record;
     for (final candidate in records) {
@@ -568,6 +577,7 @@ class FileManifest {
   }
 
   static Future<void> deleteRecords(List<String> ids) async {
+    if (DirectoryMode.enabled) return library.deleteFiles(ids);
     final idSet = ids.toSet();
     final records = await _ops.loadRecords();
     final storageNames = records
@@ -621,16 +631,20 @@ class FileManifest {
       );
 
   static Future<void> renameRecord(String id, String newName) =>
-      _withRecordStorageFileSaveLock(
-        id,
-        () => _ops.renameRecord(id, newName),
-      );
+      DirectoryMode.enabled
+          ? library.renameFile(id, newName)
+          : _withRecordStorageFileSaveLock(
+              id,
+              () => _ops.renameRecord(id, newName),
+            );
 
   static Future<void> moveRecord(String id, String targetFolder) =>
-      _withRecordStorageFileSaveLock(
-        id,
-        () => _ops.moveRecord(id, targetFolder),
-      );
+      DirectoryMode.enabled
+          ? library.moveFile(id, targetFolder)
+          : _withRecordStorageFileSaveLock(
+              id,
+              () => _ops.moveRecord(id, targetFolder),
+            );
 
   static Future<bool> moveRecordIfFolder(
     String id,
@@ -687,18 +701,31 @@ class FileManifest {
     );
   }
 
-  static Future<bool> fileExists(String fileName) => _ops.fileExists(fileName);
+  static Future<bool> fileExists(String fileName) => DirectoryMode.enabled
+      ? library.resolve(fileName).then((path) => path != null)
+      : _ops.fileExists(fileName);
   static Future<Uint8List?> readFile(String fileName) =>
-      _ops.readFile(fileName);
+      DirectoryMode.enabled ? library.read(fileName) : _ops.readFile(fileName);
+  static Future<Uint8List?> _readDirectoryFile(
+      String name, CancelToken? token) async {
+    if (token?.isCancelled == true) throw token!.cancelError!;
+    final result = await library.read(name);
+    if (token?.isCancelled == true) throw token!.cancelError!;
+    return result;
+  }
+
   static Future<Uint8List?> readFileCancellable(
     String fileName, {
     CancelToken? cancelToken,
   }) =>
-      cancelToken == null
-          ? _ops.readFile(fileName)
-          : _ops.readFileCancellable(fileName, cancelToken: cancelToken);
-  static Future<String?> readFilePath(String fileName) =>
-      _ops.readFilePath(fileName);
+      DirectoryMode.enabled
+          ? _readDirectoryFile(fileName, cancelToken)
+          : cancelToken == null
+              ? _ops.readFile(fileName)
+              : _ops.readFileCancellable(fileName, cancelToken: cancelToken);
+  static Future<String?> readFilePath(String fileName) => DirectoryMode.enabled
+      ? library.resolve(fileName)
+      : _ops.readFilePath(fileName);
   static Future<bool> deleteFile(String fileName) {
     final hash = _audioHashForSidecar(fileName);
     if (hash == null) return _ops.deleteFile(fileName);
@@ -709,25 +736,30 @@ class FileManifest {
   }
 
   // Folder management
-  static Future<void> addFolder(String name) =>
-      FolderMembershipLock.withAddLock(
+  static Future<void> addFolder(String name) => DirectoryMode.enabled
+      ? library.createFolder(name)
+      : FolderMembershipLock.withAddLock(
           'audio', name, () => _ops.addFolder(name));
-  static Future<void> addFolderPath(String pathName) =>
-      FolderMembershipLock.withAddLock(
+  static Future<void> addFolderPath(String pathName) => DirectoryMode.enabled
+      ? library.ensureFolder(pathName)
+      : FolderMembershipLock.withAddLock(
           'audio', pathName, () => _ops.addFolderPath(pathName));
   static Future<void> removeFolder(
     String name, {
     void Function()? onWaitingForSaves,
   }) =>
-      FolderMembershipLock.withDeleteLock(
-        'audio',
-        name,
-        () => _withFolderRemovalLock(() async {
-          await loadRecordsStrict();
-          await _ops.removeFolder(name);
-        }, onWaitingForSaves: onWaitingForSaves),
-      );
-  static Future<Set<String>> getAllFolders() => _ops.getAllFolders();
+      DirectoryMode.enabled
+          ? library.delete(name, folder: true)
+          : FolderMembershipLock.withDeleteLock(
+              'audio',
+              name,
+              () => _withFolderRemovalLock(() async {
+                await loadRecordsStrict();
+                await _ops.removeFolder(name);
+              }, onWaitingForSaves: onWaitingForSaves),
+            );
+  static Future<Set<String>> getAllFolders() =>
+      DirectoryMode.enabled ? library.folders() : _ops.getAllFolders();
 
   static Future<void> removeFolderFromCache(String folderPath) =>
       _ops.removeFolderFromCache(folderPath);
@@ -749,7 +781,7 @@ class FileManifest {
   /// Get descendant folder paths using the manifest's internal state.
   static Future<List<String>> getAllDescendantFolderPaths(
       String parentPath) async {
-    final allPaths = await _ops.getAllFolders();
+    final allPaths = await getAllFolders();
     return FolderPathUtils.getAllDescendantFolderPaths(parentPath, allPaths);
   }
 

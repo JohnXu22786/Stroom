@@ -7,6 +7,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
 
+import '../services/directory_mode.dart';
+import '../utils/file_record.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/tts_state_provider.dart';
 import '../providers/task_provider.dart';
@@ -18,6 +20,7 @@ import '../utils/sort_config.dart';
 import '../utils/system_pick_utils.dart';
 import '../utils/audio_playback.dart';
 import '../utils/audio_utils.dart';
+import '../utils/audio_source_text_saver.dart';
 import '../utils/tts_audio_saver.dart';
 import '../utils/partial_import_refresh.dart';
 import '../widgets/file_manager_view.dart';
@@ -40,19 +43,17 @@ class TtsPage extends ConsumerStatefulWidget {
 }
 
 class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
+  late final Future<void> Function() _refresh;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(audioRecordsProvider.notifier).loadRecords();
-      ref.read(folderListProvider.notifier).loadFolders();
-    });
-    // 重新进入文件页（切换底部导航）时 filesRefreshSignalProvider 递增：
-    // 只重载数据，不重建页面，保留已打开的文件夹层级。
-    ref.listenManual(filesRefreshSignalProvider, (prev, next) {
-      ref.read(audioRecordsProvider.notifier).loadRecords();
-      ref.read(folderListProvider.notifier).loadFolders();
+    _refresh = listenForLibraryRefresh(context, ref, () async {
+      await Future.wait([
+        ref.read(audioRecordsProvider.notifier).loadRecords(),
+        ref.read(folderListProvider.notifier).loadFolders(),
+      ]);
     });
   }
 
@@ -143,7 +144,7 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
           final bytes = await file.readAsBytes();
           if (bytes.isEmpty) return false;
 
-          final hash = computeAudioHash(bytes);
+          final hash = DirectoryMode.enabled ? '' : computeAudioHash(bytes);
           final rawName = sanitizeFileName(file.name);
           final ext = p.extension(rawName).replaceAll('.', '').toLowerCase();
           final detectedFormat = detectAudioFormat(bytes);
@@ -151,11 +152,13 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
           final format = detectedFormat != 'pcm'
               ? normalizeAudioFormat(detectedFormat)
               : (ext.isNotEmpty ? ext : 'wav');
-          final displayName = _uniqueAudioName(
-            p.basenameWithoutExtension(rawName),
-            records,
-            usedInBatch,
-          );
+          final displayName = DirectoryMode.enabled
+              ? p.basenameWithoutExtension(rawName)
+              : _uniqueAudioName(
+                  p.basenameWithoutExtension(rawName),
+                  records,
+                  usedInBatch,
+                );
           usedInBatch.add(displayName);
 
           final record = AudioRecord(
@@ -166,6 +169,10 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
             size: bytes.length,
             folder: _currentFolder,
           );
+          if (DirectoryMode.enabled) {
+            await writeTtsAudioAndPublish(record, bytes, null);
+            return true;
+          }
           await FileManifest.withStorageFileSaveLock(
             record.storageFileName,
             () => writeTtsAudioAndPublish(record, bytes, null),
@@ -183,8 +190,7 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
         dialogShown = false;
       }
 
-      await ref.read(audioRecordsProvider.notifier).loadRecords();
-      await ref.read(folderListProvider.notifier).loadFolders();
+      await _refresh();
       // 没有任何文件被导入（如全部跳过）时不显示成功提示
       if (mounted && count > 0) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -259,7 +265,7 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
       exportFormat = fixed.$2;
 
       final mimeType = getMimeType(exportFormat);
-      final exportName = '${file.name}.$exportFormat';
+      final exportName = file.exportFileName(exportFormat);
 
       if (kIsWeb) {
         downloadAudioFile(data, exportName, mimeType);
@@ -348,7 +354,16 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
 
     if (confirmed != true) return;
 
-    final sourceText = file.sourceText;
+    final String sourceText;
+    try {
+      sourceText = await readRegenerationText(file);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l10n.ttsFileReadFailed)));
+      }
+      return;
+    }
     final originalName = file.name;
 
     if (!mounted) return;
@@ -378,6 +393,11 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
   // Copy-file helper (used by onCopyFile callback)
   // ====================================================================
   Future<void> _copyFile(String id, String selectedFolder) async {
+    if (DirectoryMode.enabled) {
+      await FileManifest.library.copyFile(id, selectedFolder);
+      return _refresh();
+    }
+
     final records = ref.read(audioRecordsProvider);
     final source = records.firstWhere((r) => r.id == id);
     String copyName = '${source.name}_副本';
@@ -388,6 +408,7 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
       copyName = '${source.name}_副本 ($copyIdx)';
       copyIdx++;
     }
+
     await FileManifest.addRecord(
       AudioRecord(
         name: copyName,
@@ -399,8 +420,8 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
         sourceText: source.sourceText,
       ),
     );
-    await ref.read(audioRecordsProvider.notifier).loadRecords();
-    await ref.read(folderListProvider.notifier).loadFolders();
+
+    await _refresh();
   }
 
   /// 批量导出文件。返回用户最终使用的导出目录
@@ -466,7 +487,7 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
         data = fixed.$1;
         exportFormat = fixed.$2;
 
-        final exportName = '${file.name}.$exportFormat';
+        final exportName = file.exportFileName(exportFormat);
         final relativePath = p.posix.join(file.folder, exportName);
         if (!exportPaths.add(relativePath)) {
           throw StateError('导出路径重复: $relativePath');
@@ -588,7 +609,7 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
             data = fixed.$1;
             exportFormat = fixed.$2;
 
-            final exportName = '${file.name}.$exportFormat';
+            final exportName = file.exportFileName(exportFormat);
             final relativePath = p.posix.join(file.folder, exportName);
             if (!exportPaths.add(relativePath)) {
               throw StateError('导出路径重复: $relativePath');
@@ -693,7 +714,7 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
         data = fixed.$1;
         exportFormat = fixed.$2;
 
-        final exportName = '${file.name}.$exportFormat';
+        final exportName = file.exportFileName(exportFormat);
         final relativePath = p.posix.join(file.folder, exportName);
         if (!exportPaths.add(relativePath)) {
           throw StateError('导出路径重复: $relativePath');
@@ -743,7 +764,7 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
             requestedFormat: file.format,
             sampleRate: 24000,
           ).$2;
-    return p.posix.join(file.folder, '${file.name}.$exportFormat');
+    return p.posix.join(file.folder, file.exportFileName(exportFormat));
   }
 
   @override
@@ -954,6 +975,11 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
         await ref.read(folderListProvider.notifier).loadFolders();
       },
       onCopyFolder: (sourceName, targetParent) async {
+        if (DirectoryMode.enabled) {
+          await FileManifest.library
+              .moveFolder(sourceName, targetParent, copy: true);
+          return _refresh();
+        }
         await ref
             .read(audioRecordsProvider.notifier)
             .copyFolder(sourceName, targetParent);
@@ -970,6 +996,8 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
       onToggleSort: (field) {
         ref.read(audioSortConfigProvider.notifier).toggle(field);
       },
+      readBatchCompanions:
+          DirectoryMode.enabled ? FileManifest.library.companionPaths : null,
       manifestBridge: ManifestBridge(
         getFolderBaseName: FileManifest.getFolderBaseName,
         getParentFolderPath: FileManifest.getParentFolderPath,

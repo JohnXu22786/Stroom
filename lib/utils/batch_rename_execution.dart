@@ -1,3 +1,6 @@
+import 'package:path/path.dart' as p;
+
+import '../services/directory_mode.dart';
 import 'batch_rename.dart';
 import 'manifest_bridge.dart';
 
@@ -6,12 +9,18 @@ import 'manifest_bridge.dart';
 class BatchRenameSnapshot {
   final List<BatchRenameItem> files;
   final Set<String> folders;
-  BatchRenameSnapshot(List<BatchRenameItem> files, Set<String> folders)
+  final Set<String>? companions;
+  BatchRenameSnapshot(List<BatchRenameItem> files, Set<String> folders,
+      {Set<String>? companions})
       : files = List.unmodifiable(files),
-        folders = Set.unmodifiable(folders);
+        folders = Set.unmodifiable(folders),
+        companions = companions == null ? null : Set.unmodifiable(companions);
 
   bool sameNames(BatchRenameSnapshot other) {
-    if (folders.length != other.folders.length ||
+    final texts = companions;
+    if (texts?.length != other.companions?.length ||
+        (texts != null && !texts.containsAll(other.companions!)) ||
+        folders.length != other.folders.length ||
         !folders.containsAll(other.folders) ||
         files.length != other.files.length) return false;
     final byId = {for (final f in other.files) f.id: f};
@@ -22,6 +31,19 @@ class BatchRenameSnapshot {
           f.folder == other.folder &&
           f.format == other.format;
     });
+  }
+
+  static String _renamedId(String id, BatchRenameEntry entry) {
+    if (!DirectoryMode.enabled) return id;
+    final parent = id.substring(0, id.lastIndexOf('/') + 1);
+    if (!entry.isFolder) {
+      return id == entry.id
+          ? '$parent${entry.newBaseName}${p.posix.extension(id)}'
+          : id;
+    }
+    if (!id.startsWith('${entry.id}/')) return id;
+    final prefix = entry.id.substring(0, entry.id.lastIndexOf('/') + 1);
+    return '$prefix${entry.newBaseName}${id.substring(entry.id.length)}';
   }
 
   BatchRenameSnapshot renamed(BatchRenameEntry entry) {
@@ -37,7 +59,7 @@ class BatchRenameSnapshot {
     return BatchRenameSnapshot([
       for (final f in files)
         BatchRenameItem(
-            id: f.id,
+            id: _renamedId(f.id, entry),
             isFolder: false,
             name: !entry.isFolder && f.id == entry.id
                 ? entry.newBaseName
@@ -47,7 +69,12 @@ class BatchRenameSnapshot {
             createdAt: f.createdAt,
             modifiedAt: f.modifiedAt,
             size: f.size),
-    ], folders.map(move).toSet());
+    ], folders.map(move).toSet(),
+        companions: companions
+            ?.map((path) => !entry.isFolder && path == '${entry.id}.txt'
+                ? '${_renamedId(entry.id, entry)}.txt'
+                : move(path))
+            .toSet());
   }
 }
 
@@ -62,6 +89,7 @@ class BatchRenameChange {
 }
 
 class BatchRenameExecution {
+  static const conflictError = 'batchDlgConflictError';
   final List<BatchRenameChange> completed;
   final BatchRenameSnapshot after;
   final int total;
@@ -96,7 +124,7 @@ Future<BatchRenameExecution> executeBatchRename({
   RenameProgress? onProgress,
 }) async {
   final initial = await readSnapshot();
-  final entries = [...plan.folderEntries, ...plan.fileEntries];
+  var entries = [...plan.folderEntries, ...plan.fileEntries];
   String? error;
   final byId = {for (final f in initial.files) f.id: f};
   for (final r in plan.results) {
@@ -118,9 +146,14 @@ Future<BatchRenameExecution> executeBatchRename({
         config: const BatchRenameConfig(),
         bridge: bridge,
         allFiles: initial.files,
+        companions: initial.companions,
         allFolders: initial.folders,
         overrides: {for (final r in plan.results) r.item.key: r.baseName});
-    if (!plan.canApply || !latest.canApply) error = '名称或目标目录已发生冲突，请重新预览';
+    if (!plan.canApply || !latest.canApply) {
+      error = BatchRenameExecution.conflictError;
+    } else if (DirectoryMode.enabled) {
+      entries = latest.directoryEntries;
+    }
   }
   if (error != null)
     return BatchRenameExecution(
@@ -149,9 +182,13 @@ Future<BatchRenameExecution> undoBatchRename({
 }
 
 /// Keep the prefix that an interrupted reverse-order undo has not restored.
-/// A rejected attempt has no writes and must not discard the original snapshot.
+/// Stable legacy IDs can retry a rejected undo. A directory path may now
+/// refer to an unrelated replacement, so a mismatched snapshot is terminal.
 BatchRenameExecution? remainingBatchRenameHistory(
     BatchRenameExecution original, BatchRenameExecution attempt) {
+  if (attempt.completed.isEmpty &&
+      DirectoryMode.enabled &&
+      !original.after.sameNames(attempt.after)) return null;
   if (attempt.completed.isEmpty && attempt.verified) return original;
   final left = original.completed.length - attempt.completed.length;
   if (left == 0) return null;
@@ -207,18 +244,21 @@ Future<BatchRenameExecution> _run(
               ? (parent.isEmpty
                   ? entry.newBaseName
                   : '$parent/${entry.newBaseName}')
-              : entry.id,
+              : BatchRenameSnapshot._renamedId(entry.id, entry),
           newBaseName: oldName);
       final next = expected.renamed(entry);
-      String filePath(BatchRenameSnapshot snapshot) {
-        final f = snapshot.files.firstWhere((f) => f.id == entry.id);
+      String filePath(BatchRenameSnapshot snapshot, String id) {
+        if (DirectoryMode.enabled) return id;
+        final f = snapshot.files.firstWhere((f) => f.id == id);
         return f.folder.isEmpty
             ? f.displayName
             : '${f.folder}/${f.displayName}';
       }
 
-      final sourcePath = entry.isFolder ? entry.id : filePath(expected);
-      final targetPath = entry.isFolder ? reverse.id : filePath(next);
+      final sourcePath =
+          entry.isFolder ? entry.id : filePath(expected, entry.id);
+      final targetPath =
+          entry.isFolder ? reverse.id : filePath(next, reverse.id);
       onProgress?.call(completed.length, entries.length, sourcePath);
       await (entry.isFolder ? renameFolder : renameFile)(
           entry.id, entry.newBaseName);

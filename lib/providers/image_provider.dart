@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/directory_mode.dart';
 import '../utils/folder_copy_lock.dart';
 import '../utils/folder_membership_lock.dart';
 import '../utils/folder_operation_rollback.dart';
@@ -142,6 +143,10 @@ class ImageRecordsNotifier extends StateNotifier<List<ImageRecord>> {
 
   /// 重命名文件夹（只更新末级名称，保留层级结构）
   Future<void> renameFolder(String oldName, String newName) async {
+    if (DirectoryMode.enabled) {
+      await ImageManifest.library.renameFolder(oldName, newName);
+      return loadRecords();
+    }
     ImageManifest.invalidateCache();
     final parentPath = ImageManifest.getParentFolderPath(oldName);
     final newNameTrimmed = newName.trim();
@@ -226,6 +231,10 @@ class ImageRecordsNotifier extends StateNotifier<List<ImageRecord>> {
 
   /// 移动文件夹（保持层级结构，整体搬入目标文件夹）
   Future<void> moveFolder(String sourceName, String targetParent) async {
+    if (DirectoryMode.enabled) {
+      await ImageManifest.library.moveFolder(sourceName, targetParent);
+      return loadRecords();
+    }
     ImageManifest.invalidateCache();
     final baseName = ImageManifest.getFolderBaseName(sourceName);
     // 规范化目标父路径（去首尾空白与尾部斜杠），'' 表示根目录
@@ -329,6 +338,11 @@ class ImageRecordsNotifier extends StateNotifier<List<ImageRecord>> {
 
   /// 复制文件夹（保持层级结构，整体复制到目标文件夹）
   Future<void> copyFolder(String sourceName, String targetParent) async {
+    if (DirectoryMode.enabled) {
+      await ImageManifest.library
+          .moveFolder(sourceName, targetParent, copy: true);
+      return loadRecords();
+    }
     final baseName = ImageManifest.getFolderBaseName(sourceName);
     // 规范化目标父路径（去首尾空白与尾部斜杠），'' 表示根目录
     final targetParentClean = targetParent.trim().replaceAll(

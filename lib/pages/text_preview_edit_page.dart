@@ -8,6 +8,8 @@ import 'package:stroom/pages/chat/dialogs/html_preview_dialog.dart';
 import 'package:stroom/pages/mermaid_chart_page.dart';
 import 'package:stroom/utils/text_manifest.dart';
 
+import '../services/directory_mode.dart';
+import '../utils/file_record.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/markdown_extensions.dart';
 
@@ -333,9 +335,9 @@ class _TextPreviewEditPageState extends State<TextPreviewEditPage> {
     try {
       final newContent = _contentController.text;
       final bytes = Uint8List.fromList(utf8.encode(newContent));
-      final newHash = computeTextHash(bytes);
+      final newHash = DirectoryMode.enabled ? '' : computeTextHash(bytes);
       final oldStorageFileName = _currentFile.storageFileName;
-      final updatedRecord = TextRecord(
+      var updatedRecord = TextRecord(
         id: _currentFile.id,
         name: _currentFile.name,
         hash: newHash,
@@ -352,7 +354,17 @@ class _TextPreviewEditPageState extends State<TextPreviewEditPage> {
 
       // 更新 manifest 记录为新 hash；内容未变化时保留原修改时间，
       // 内容变化时把修改时间更新为当前时间（按修改时间排序的依据）
-      if (widget.registerRecordOnSave) {
+      if (DirectoryMode.enabled) {
+        updatedRecord = widget.registerRecordOnSave
+            ? await TextManifest.library.save(_currentFile.folder,
+                _currentFile.name, _currentFile.format, bytes)
+            : await TextManifest.library.replace(
+                _currentFile.id,
+                _currentFile.folder,
+                _currentFile.name,
+                _currentFile.format,
+                bytes);
+      } else if (widget.registerRecordOnSave) {
         await TextManifest.saveTextRecord(updatedRecord, newContent);
       } else {
         await TextManifest.updateTextRecord(updatedRecord, newContent);
@@ -502,7 +514,7 @@ class _TextPreviewEditPageState extends State<TextPreviewEditPage> {
 
   @override
   Widget build(BuildContext context) {
-    final title = '${_currentFile.name}.${_currentFile.format}';
+    final title = _currentFile.visibleFileName;
 
     return PopScope(
       canPop: !_hasChanges,

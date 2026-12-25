@@ -3727,6 +3727,11 @@ class AppLocalizationsKo extends AppLocalizations {
       '대상 위치에 같은 이름의 폴더가 있거나 대상이 폴더 자체입니다. 작업을 취소했습니다.';
 
   @override
+  String fileManagerDeleteDirectoryConfirm(Object name) {
+    return '“$name” 폴더와 그 안의 모든 내용을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.';
+  }
+
+  @override
   String fileManagerDeleteFolderConfirm(Object count, Object name) {
     return '폴더 “$name”을(를) 삭제할까요? 안에 있는 파일 $count개도 삭제됩니다.';
   }
@@ -7623,6 +7628,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String audioPlayerSelectTextFailure(String error) {
     return '텍스트를 선택하지 못했습니다: $error';
   }
+
+  @override
+  String get audioPlayerShortenName => '원문을 추가하기 전에 오디오 파일 이름을 줄여 주세요.';
 
   @override
   String get audioPlayerCannotReadTextFile => '텍스트 파일을 읽을 수 없습니다';
@@ -15624,6 +15632,11 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
       '대상 위치에 같은 이름의 폴더가 있거나 대상이 폴더 자체입니다. 작업을 취소했습니다.';
 
   @override
+  String fileManagerDeleteDirectoryConfirm(Object name) {
+    return '“$name” 폴더와 그 안의 모든 내용을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.';
+  }
+
+  @override
   String fileManagerDeleteFolderConfirm(Object count, Object name) {
     return '폴더 “$name”을(를) 삭제할까요? 안에 있는 파일 $count개도 삭제됩니다.';
   }
@@ -19520,6 +19533,9 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String audioPlayerSelectTextFailure(String error) {
     return '텍스트를 선택하지 못했습니다: $error';
   }
+
+  @override
+  String get audioPlayerShortenName => '원문을 추가하기 전에 오디오 파일 이름을 줄여 주세요.';
 
   @override
   String get audioPlayerCannotReadTextFile => '텍스트 파일을 읽을 수 없습니다';

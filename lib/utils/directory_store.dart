@@ -10,10 +10,12 @@ import 'folder_path_utils.dart';
 import 'web_file_store_blob_stub.dart'
     if (dart.library.js_interop) 'web_file_store_blob_web.dart' as blobs;
 
+typedef DirectoryFileStat = ({int size, DateTime modified});
+
 typedef DirectoryEntry = ({String path, bool isFolder});
 
 // Fold both capital and lower-case forms such as ẞ and ß before comparison.
-String _caseKey(String path) => path.toLowerCase().toUpperCase();
+String directoryPathKey(String path) => path.toLowerCase().toUpperCase();
 
 class DirectoryEntryUnavailable extends StateError {
   DirectoryEntryUnavailable(super.message);
@@ -77,8 +79,22 @@ class DirectoryStore {
         ];
       });
 
-  Future<String> createFolder(String path) => _run((s) async {
-        final target = await s.destination(path, folder: true);
+  /// A case-distinct sibling, even a link excluded from list(), would
+  /// prevent exact restoration if the other half of an audio operation fails.
+  Future<void> checkRestorable(String path) => _run((s) async {
+        await s.require(path, folder: false);
+        final parent = FolderPathUtils.getParentFolderPath(path);
+        final key = directoryPathKey(path);
+        if ((await s.children(parent))
+            .keys
+            .any((name) => name != path && directoryPathKey(name) == key)) {
+          throw DirectoryConflict(path);
+        }
+      });
+
+  Future<String> createFolder(String path, {bool exact = false}) =>
+      _run((s) async {
+        final target = await s.destination(path, folder: true, exact: exact);
         if (s.web != null) {
           await s.web!.put(true, '$root/$target/');
         } else {
@@ -115,6 +131,29 @@ class DirectoryStore {
         return bytes.takeBytes();
       });
 
+  Future<DirectoryFileStat> stat(String path) => _run((s) async {
+        await s.require(path, folder: false);
+        return s.stat(path);
+      });
+
+  /// Use the exact entries returned by each scan. Calling stat(path) separately
+  /// for every child would repeatedly enumerate siblings to check spelling.
+  Future<Map<String, DirectoryFileStat>> scanFiles() => _run((s) async {
+        final result = <String, DirectoryFileStat>{};
+        final pending = [''];
+        while (pending.isNotEmpty) {
+          final folder = pending.removeLast();
+          if (folder.isNotEmpty) await s.require(folder, folder: true);
+          for (final entry in (await s.children(folder)).entries) {
+            if (entry.value == _Kind.folder) pending.add(entry.key);
+            if (entry.value == _Kind.file) {
+              result[entry.key] = await s.stat(entry.key);
+            }
+          }
+        }
+        return result;
+      });
+
   Future<String?> nativePath(String path) => _run((s) async {
         await s.require(path, folder: false);
         return s.web == null ? s.local(path) : null;
@@ -137,7 +176,9 @@ class DirectoryStore {
           // Keep large attachments as Blobs so a bounded read can check
           // the size without first materializing the entire file.
           await s.web!.put(
-              root == 'attachments' ? blobs.createBlob(payload) : payload,
+              root == 'attachments'
+                  ? blobs.createBlob(payload)
+                  : blobs.createLibraryFile(payload),
               '$root/$target');
         } else {
           await s.stage(target, (temp) async {
@@ -147,19 +188,24 @@ class DirectoryStore {
         return target;
       }, write: true);
 
-  Future<String> copy(String source, String destination) =>
-      _transfer(source, destination, move: false);
+  Future<String> copy(String source, String destination,
+          {bool? folder, bool exact = false}) =>
+      _transfer(source, destination,
+          move: false, expectedFolder: folder, exact: exact);
 
-  Future<String> move(String source, String destination) =>
-      _transfer(source, destination, move: true);
+  Future<String> move(String source, String destination, {bool? folder}) =>
+      _transfer(source, destination, move: true, expectedFolder: folder);
 
-  Future<String> _transfer(String source, String path, {required bool move}) =>
+  Future<String> _transfer(String source, String path,
+          {required bool move, bool? expectedFolder, bool exact = false}) =>
       _run((s) async {
-        final folder = await s.require(source);
-        if (folder && _caseKey(path).startsWith('${_caseKey(source)}/')) {
+        final folder = await s.require(source, folder: expectedFolder);
+        if (folder &&
+            directoryPathKey(path).startsWith('${directoryPathKey(source)}/')) {
           throw ArgumentError.value(path);
         }
-        final target = await s.destination(path, folder: folder, exact: move);
+        final target =
+            await s.destination(path, folder: folder, exact: move || exact);
         if (s.web != null) {
           await s.changeKeys(source, target, remove: move);
         } else if (move) {
@@ -172,8 +218,15 @@ class DirectoryStore {
         return target;
       }, write: true);
 
-  Future<void> delete(String path, {bool fileOnly = false}) => _run((s) async {
-        final folder = await s.require(path, folder: fileOnly ? false : null);
+  Future<void> delete(String path,
+          {bool fileOnly = false, bool folderOnly = false}) =>
+      _run((s) async {
+        final folder = await s.require(path,
+            folder: fileOnly
+                ? false
+                : folderOnly
+                    ? true
+                    : null);
         if (s.web != null) {
           await s.changeKeys(path, null, remove: true);
         } else if (folder) {
@@ -239,6 +292,24 @@ class _Session {
   final String root;
   final ObjectStore? web;
   static const _temporary = '.stroom-tmp-';
+
+  Future<DirectoryFileStat> stat(String path) async {
+    if (web != null) {
+      if (root == 'attachments') {
+        throw UnsupportedError('Attachments have no library file attributes');
+      }
+      final value = await web!.getObject('$root/$path');
+      return (
+        size: blobs.blobByteLength(value)!,
+        modified: blobs.libraryFileModified(value)
+      );
+    }
+    final info = await File(local(path)).stat();
+    if (info.type != FileSystemEntityType.file) {
+      throw StateError('Missing file: $path');
+    }
+    return (size: info.size, modified: info.modified);
+  }
 
   String local(String path) => p.joinAll([root, ...path.split('/')]);
 
@@ -346,17 +417,23 @@ class _Session {
     // Name selection needs no stat calls on siblings.
     final prefix = parent.isEmpty ? '' : '$parent/';
     final occupied = web != null
-        ? (await children(parent)).keys.map(_caseKey).toSet()
+        ? (await children(parent)).keys.map(directoryPathKey).toSet()
         : await Directory(local(parent))
             .list(followLinks: false)
-            .map((entity) => _caseKey('$prefix${p.basename(entity.path)}'))
+            .map((entity) =>
+                directoryPathKey('$prefix${p.basename(entity.path)}'))
             .toSet();
     var ext = folder ? '' : p.posix.extension(path);
     final name = p.posix.basename(path);
     final stem = name.substring(0, name.length - ext.length).runes.toList();
+    // Keep room for the optional .txt companion when numbering audio.
+    final audioPrimary = p.basename(root) == 'tts_audio' &&
+        !folder &&
+        !path.toLowerCase().endsWith('.txt');
+    final limit = audioPrimary ? 251 : 255;
     var candidate = path;
     var n = 2;
-    while (occupied.contains(_caseKey(candidate)) ||
+    while (occupied.contains(directoryPathKey(candidate)) ||
         (web == null &&
             await FileSystemEntity.type(local(candidate), followLinks: false) !=
                 FileSystemEntityType.notFound)) {
@@ -364,8 +441,8 @@ class _Session {
       final number = ' (${n++})';
       // Keep at least one stem character, shortening an oversized extension
       // only when trimming the stem cannot make room for the number.
-      while (
-          utf8.encode(String.fromCharCodes(stem) + number + ext).length > 255) {
+      while (utf8.encode(String.fromCharCodes(stem) + number + ext).length >
+          limit) {
         if (stem.length > 1) {
           stem.removeLast();
         } else {
@@ -375,6 +452,9 @@ class _Session {
         }
       }
       candidate = '$prefix${String.fromCharCodes(stem)}$number$ext';
+      if (audioPrimary && candidate.toLowerCase().endsWith('.txt')) {
+        throw DirectoryConflict(path);
+      }
       _validate(candidate);
     }
     return candidate;

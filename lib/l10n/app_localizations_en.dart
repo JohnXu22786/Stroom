@@ -3818,6 +3818,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'A folder with the same name exists at the destination, or the destination is the folder itself. Operation canceled.';
 
   @override
+  String fileManagerDeleteDirectoryConfirm(Object name) {
+    return 'Delete folder “$name” and all its contents? This cannot be undone.';
+  }
+
+  @override
   String fileManagerDeleteFolderConfirm(Object count, Object name) {
     return 'Delete folder “$name”? Its $count files will also be deleted.';
   }
@@ -7821,6 +7826,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String audioPlayerSelectTextFailure(String error) {
     return 'Failed to select text: $error';
   }
+
+  @override
+  String get audioPlayerShortenName =>
+      'Shorten the audio filename before adding source text.';
 
   @override
   String get audioPlayerCannotReadTextFile => 'Unable to read text file';
@@ -16039,6 +16048,11 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
       'A folder with the same name exists at the destination, or the destination is the folder itself. Operation canceled.';
 
   @override
+  String fileManagerDeleteDirectoryConfirm(Object name) {
+    return 'Delete folder “$name” and all its contents? This cannot be undone.';
+  }
+
+  @override
   String fileManagerDeleteFolderConfirm(Object count, Object name) {
     return 'Delete folder “$name”? Its $count files will also be deleted.';
   }
@@ -20042,6 +20056,10 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String audioPlayerSelectTextFailure(String error) {
     return 'Failed to select text: $error';
   }
+
+  @override
+  String get audioPlayerShortenName =>
+      'Shorten the audio filename before adding source text.';
 
   @override
   String get audioPlayerCannotReadTextFile => 'Unable to read text file';
