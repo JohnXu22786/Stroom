@@ -62,7 +62,7 @@ void main() {
       overrides: [providerEntriesProvider.overrideWith((ref) => notifier)],
       child: const MaterialApp(home: ProviderConfigPage(entryId: 'mcp')),
     ));
-    await tester.tap(find.text('导入 JSON'));
+    await tester.tap(find.byTooltip('导入 MCP 配置 JSON'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextField),
@@ -89,7 +89,7 @@ void main() {
       overrides: [providerEntriesProvider.overrideWith((ref) => notifier)],
       child: const MaterialApp(home: ProviderConfigPage(entryId: 'mcp')),
     ));
-    await tester.tap(find.text('导入 JSON'));
+    await tester.tap(find.byTooltip('导入 MCP 配置 JSON'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextField),
@@ -118,7 +118,7 @@ void main() {
       overrides: [providerEntriesProvider.overrideWith((ref) => notifier)],
       child: const MaterialApp(home: ProviderConfigPage(entryId: 'mcp')),
     ));
-    await tester.tap(find.text('导入 JSON'));
+    await tester.tap(find.byTooltip('导入 MCP 配置 JSON'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextField),
@@ -142,7 +142,7 @@ void main() {
       overrides: [providerEntriesProvider.overrideWith((ref) => notifier)],
       child: const MaterialApp(home: ProviderConfigPage(entryId: 'mcp')),
     ));
-    await tester.tap(find.text('导入 JSON'));
+    await tester.tap(find.byTooltip('导入 MCP 配置 JSON'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextField),
@@ -169,7 +169,7 @@ void main() {
       overrides: [providerEntriesProvider.overrideWith((ref) => notifier)],
       child: const MaterialApp(home: ProviderConfigPage(entryId: 'mcp')),
     ));
-    await tester.tap(find.text('导入 JSON'));
+    await tester.tap(find.byTooltip('导入 MCP 配置 JSON'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextField),
@@ -201,7 +201,7 @@ void main() {
       overrides: [providerEntriesProvider.overrideWith((ref) => notifier)],
       child: const MaterialApp(home: ProviderConfigPage(entryId: 'mcp')),
     ));
-    await tester.tap(find.text('导入 JSON'));
+    await tester.tap(find.byTooltip('导入 MCP 配置 JSON'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byType(TextField),

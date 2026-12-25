@@ -113,7 +113,6 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
     final importedConfigIds = <String>{};
     for (final server in imported) {
       final typeConfig = server.toMap();
-      typeConfig['importedUnreviewed'] = true;
       final importedConfig = ProviderConfigItem(
         providerName: server.name,
         groupId: group.id,
@@ -698,7 +697,17 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
         }).toList(),
     };
     return Scaffold(
-      appBar: AppBar(title: Text(entry.name), centerTitle: true),
+      appBar: AppBar(
+        title: Text(entry.name),
+        centerTitle: true,
+        actions: [
+          IconButton(
+            tooltip: '导入 MCP 配置 JSON',
+            onPressed: _importMcpConfiguration,
+            icon: const Icon(Icons.file_download_outlined),
+          ),
+        ],
+      ),
       body: CustomScrollView(
         slivers: [
           SliverPadding(
@@ -722,20 +731,14 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
                     title: '服务配置',
                     description: '按组管理远程连接、本地 stdio 与 HTTP 搜索',
                     count: entry.configs.length,
-                    action: Wrap(spacing: 8, children: [
-                      OutlinedButton.icon(
-                        onPressed: _importMcpConfiguration,
-                        icon:
-                            const Icon(Icons.file_download_outlined, size: 18),
-                        label: const Text('导入 JSON'),
+                    action: FilledButton.tonalIcon(
+                      onPressed: _createMcpGroup,
+                      icon: const Icon(
+                        Icons.create_new_folder_outlined,
+                        size: 18,
                       ),
-                      FilledButton.tonalIcon(
-                        onPressed: _createMcpGroup,
-                        icon: const Icon(Icons.create_new_folder_outlined,
-                            size: 18),
-                        label: const Text('新建组别'),
-                      ),
-                    ]),
+                      label: const Text('新建组别'),
+                    ),
                   ),
                 ],
               ),
@@ -1428,64 +1431,54 @@ class _McpSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        Row(children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        title,
-                        style:
-                            Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: cs.onSurface,
-                                ),
-                      ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: cs.onSurface,
+                          ),
                     ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: cs.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        '$count',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: cs.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
-                            ),
-                      ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
                     ),
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  description,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                ),
-              ],
-            ),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      '$count',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 3),
+              Text(
+                description,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+              ),
+            ],
           ),
-        ]),
-        if (action != null) ...[
-          const SizedBox(height: 12),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: action!,
-          ),
-        ],
+        ),
+        if (action != null) ...[const SizedBox(width: 12), action!],
       ],
     );
   }
