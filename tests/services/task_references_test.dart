@@ -79,6 +79,32 @@ void main() {
     }
   });
 
+  test('conversation migration rewrites attachment paths without editing text',
+      () {
+    final conversation = <String, dynamic>{
+      'messages': [
+        {
+          'text': 'attachments/old.png is mentioned here',
+          'attachments': [
+            {'storagePath': 'attachments/old.png', 'fileName': 'old.png'},
+          ],
+        },
+      ],
+      'draftAttachments': [
+        {'thumbnailPath': 'attachments/old.png', 'fileName': 'old.png'},
+      ],
+    };
+
+    expect(TaskReferences('attachments', 'old.png', 'new.png').conversation(
+        conversation), isTrue);
+    expect(conversation['messages'][0]['text'],
+        'attachments/old.png is mentioned here');
+    expect(conversation['messages'][0]['attachments'][0]['storagePath'],
+        'attachments/new.png');
+    expect(conversation['draftAttachments'][0]['thumbnailPath'],
+        'attachments/new.png');
+  });
+
   if (kIsWeb)
     test('malformed synthesis rows survive a Web snapshot', () async {
       const key = 'synthesis/tasks.json';

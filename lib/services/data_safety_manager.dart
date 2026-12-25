@@ -11,6 +11,7 @@ import 'app_log_service.dart';
 import 'backup_service.dart';
 import 'backup_service_shared.dart' show collectAttachmentPathsForSafety;
 import 'data_integrity_checker.dart';
+import 'directory_mode.dart';
 import 'manifest_database.dart';
 import 'snapshot_service.dart';
 import 'storage_service.dart';
@@ -417,7 +418,7 @@ class DataSafetyManager {
   /// 且修改时间超过 [orphanGracePeriod]（3 天缓冲，防误删正在写入或
   /// 用户可能恢复的文件）。绝不触碰手动备份目录（用户主动导出的数据）。
   static Future<void> cleanupOrphans({bool includeAttachments = true}) async {
-    if (kIsWeb) return;
+    if (kIsWeb || DirectoryMode.enabled) return;
     try {
       final appDir = await AppStorage.directory;
 

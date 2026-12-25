@@ -60,19 +60,35 @@ Both time fields use the modification time because a portable creation time
 is unavailable. IndexedDB stores a browser File at each library file key,
 so size and modification time are available without reading media bytes.
 
-## Cutover plan
+## Active cutover
 
-1. Stage the legacy conversion at startup before any library opens. Show progress,
-   preserve empty folders and independent duplicate files, and keep a temporary
-   old-to-new reference map for rewriting consumers. Verify counts and contents
-   before committing. Support retries after interruption and restart after success.
-2. Switch the media and text libraries, TTS, attachments and chat references
-   together. Update previews, editors, playback, sharing, import and export.
-   Repair references on rename, move and deletion. Invalidate affected caches.
-3. Update backup, restore, transfer and cleanup to walk directories directly.
-   Keep unrelated business databases, integrity checks and permission boundaries.
-   Test old backups, interrupted restores, new installations and upgrades on
-   native and Web before removing legacy manifests, hash locks and migration debris.
+Startup runs one cutover after legacy data-format migration and before opening
+the application. The native flow reads every indexed payload first, preserves
+unindexed files, stages and verifies complete sibling trees, snapshots persisted
+references, rewrites exact path fields, then renames each root and writes a
+completion marker. An interrupted native attempt restores the prior roots and
+references before startup reads them again. The old trees remain in a private
+recovery directory after success.
+
+Web stages in a separate IndexedDB database and leaves the legacy database in
+place. It writes each target idempotently and stores the completion marker last.
+If startup fails before the marker, the next attempt can repeat publication.
+
+Backups walk the active trees, preserve empty folders, companions and unindexed
+files, and restore through DirectoryStore. Legacy hash-era imports convert
+indexed media and attachment entries through the same deterministic path planner
+and rewrite selected task and conversation path fields. Directory-mode cleanup
+does not apply legacy manifest orphan rules.
+
+The migration is fail-closed: missing indexed content or an unsafe path blocks
+startup with the existing localized startup failure state. Native disk-space
+preflight uses the existing free-space utility and the known payload sizes;
+platforms that cannot report capacity proceed and still retain their originals
+on write failure. Web quota failures leave the legacy database intact and the
+completion marker unset. Migration progress uses the existing startup progress
+surface. The native recovery copy is retained for manual recovery and is not
+automatically pruned. The data-format v2 sentinel makes older versions refuse a
+directory-mode installation.
 
 ## Chat attachment cutover
 

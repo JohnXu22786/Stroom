@@ -848,7 +848,9 @@ void main() {
         () async {
       await prefs.setString(
           'data_format_versions', jsonEncode({'chat': 99999}));
-      final controller = StartupSequenceController();
+      final controller = StartupSequenceController(
+        enableDirectoryCutover: false,
+      );
       addTearDown(controller.dispose);
       final result = await controller.run();
       expect(result.block, isNotNull);

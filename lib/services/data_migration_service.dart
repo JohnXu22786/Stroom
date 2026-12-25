@@ -136,12 +136,14 @@ abstract final class DataParts {
   /// - anki/browserCookies: 无迁移历史，当前版本 0（机制就位，
   ///   未来各自格式变更时从 1 开始递增）
   static const Map<String, int> currentVersions = {
-    chat: 1,
+    // v2 is a downgrade sentinel for directory-based attachment references.
+    chat: 2,
     settings: 2,
-    pictures: 1,
-    audio: 1,
-    videos: 1,
-    texts: 1,
+    // v2 records that indexed payload paths are no longer authoritative.
+    pictures: 2,
+    audio: 2,
+    videos: 2,
+    texts: 2,
     tasks: 2,
     anki: 0,
     browserCookies: 0,
@@ -586,6 +588,13 @@ class DataMigrationService {
         if (version == 0) {
           await _migrateChatV0ToV1(prefs);
         }
+        break;
+      case DataParts.pictures:
+      case DataParts.audio:
+      case DataParts.videos:
+      case DataParts.texts:
+        // v2 is a format-version downgrade sentinel. The directory cutover
+        // runs after this version is persisted and owns the physical rewrite.
         break;
       default:
         debugPrint('[DataMigrationService] No migration steps defined '

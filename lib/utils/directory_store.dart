@@ -43,6 +43,23 @@ class DirectoryStore {
     if (!p.isAbsolute(documentsPath)) throw ArgumentError.value(documentsPath);
   }
 
+  /// Staging stays beside the live root so publication uses same-filesystem
+  /// directory renames. The caller owns this reserved directory.
+  DirectoryStore.nativeStaging(
+    this.root, {
+    required String documentsPath,
+    required String stagingName,
+  }) : _directory = p.join(documentsPath, stagingName),
+       _database = null {
+    _validateRoot();
+    if (!p.isAbsolute(documentsPath) ||
+        !stagingName.startsWith('.stroom-tmp-migration-') ||
+        stagingName.contains('/') ||
+        stagingName.contains('\\')) {
+      throw ArgumentError.value(stagingName, 'stagingName');
+    }
+  }
+
   DirectoryStore.web(this.root, {String databaseName = 'stroom_directories'})
       : _directory = null,
         _database = databaseName {

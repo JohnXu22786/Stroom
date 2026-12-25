@@ -41,6 +41,10 @@ class TaskReferences {
 
   String? resolved(String? value) {
     if (value == null) return null;
+    if (root == 'attachments' && value.startsWith('temp_edited/')) {
+      final path = relative(root, value);
+      return path == null ? null : '$root/$path';
+    }
     if (value.startsWith('$root/')) {
       final path = relative(root, value.substring(root.length + 1));
       return path == null ? null : '$root/$path';
@@ -218,6 +222,30 @@ class TaskReferences {
       }
       final result = step['result'];
       sources = result is Map ? result['items'] as List? : null;
+    }
+    return changed;
+  }
+
+  /// Rewrite only stored file identities in decoded conversation and draft
+  /// attachment JSON. Message text and display names are opaque.
+  bool attachment(Map map) {
+    var changed = _field(map, 'storagePath', resolved);
+    changed |= _field(map, 'thumbnailPath', resolved);
+    return changed;
+  }
+
+  bool conversation(Map map) {
+    var changed = false;
+    for (final message
+        in (map['messages'] as List? ?? const []).whereType<Map>()) {
+      for (final item
+          in (message['attachments'] as List? ?? const []).whereType<Map>()) {
+        changed |= attachment(item);
+      }
+    }
+    for (final item
+        in (map['draftAttachments'] as List? ?? const []).whereType<Map>()) {
+      changed |= attachment(item);
     }
     return changed;
   }

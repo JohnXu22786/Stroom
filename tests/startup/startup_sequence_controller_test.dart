@@ -17,7 +17,7 @@ void main() {
       'data_format_versions': jsonEncode(DataParts.currentVersions),
       'conversations': '[]',
     });
-    final controller = StartupSequenceController();
+    final controller = StartupSequenceController(enableDirectoryCutover: false);
     addTearDown(controller.dispose);
     final outcome = await controller.run();
     expect(outcome.failure, isNull);
@@ -25,6 +25,39 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.containsKey('attachmentRecoveryVersion'), isFalse);
   });
+
+  test(
+    'cutover startup preserves unindexed files and localizes recovery errors',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'data_format_versions': jsonEncode(DataParts.currentVersions),
+        'conversations': '[]',
+      });
+      var cleanupCalled = false;
+      final controller = StartupSequenceController(
+        legacyOrphanCleanup: () async {
+          cleanupCalled = true;
+        },
+      );
+      addTearDown(controller.dispose);
+
+      final outcome = await controller.run();
+      expect(
+        cleanupCalled,
+        isFalse,
+        reason: 'unindexed ordinary files can be the only surviving copy',
+      );
+      // Native recovery has no path_provider plugin in this test, so the error
+      // must be surfaced by the localized retryable startup block.
+      expect(outcome.block?.reason, StartupBlockReason.startupCheckFailed);
+      expect(
+        outcome.block?.message,
+        appLocalizationsForLocale(
+          null,
+        ).startupSafetyCheckFailed(outcome.failure!),
+      );
+    },
+  );
 
   test(
     'streams the version-safety block before later startup checks',
@@ -46,6 +79,7 @@ void main() {
         final strings = appLocalizationsForLocale(resolveSystemLocale(locale));
         final controller = StartupSequenceController(
           localizations: () => strings,
+          enableDirectoryCutover: false,
         );
         final progress = <StartupCheckProgress>[];
         final subscription = controller.progress.listen(progress.add);
@@ -107,6 +141,7 @@ void main() {
         final strings = appLocalizationsForLocale(locale);
         final controller = StartupSequenceController(
           localizations: () => strings,
+          enableDirectoryCutover: false,
         );
         final progress = <StartupCheckProgress>[];
         final subscription = controller.progress.listen(progress.add);
@@ -236,6 +271,7 @@ void main() {
         final strings = appLocalizationsForLocale(locale);
         final controller = StartupSequenceController(
           localizations: () => strings,
+          enableDirectoryCutover: false,
         );
         final progress = <StartupCheckProgress>[];
         final subscription = controller.progress.listen(progress.add);

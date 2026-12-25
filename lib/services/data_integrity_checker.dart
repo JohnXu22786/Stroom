@@ -8,6 +8,7 @@ import 'package:sqflite/sqflite.dart' as sqflite;
 import '../startup/startup_check_service.dart';
 import '../utils/web_file_store.dart';
 import 'manifest_database.dart';
+import 'directory_mode.dart';
 import 'startup_data_validation_unavailable.dart';
 import 'startup_preferences.dart';
 import 'storage_service.dart';
@@ -145,15 +146,37 @@ class DataIntegrityChecker {
         validateConversations: !prefsKeysRead.contains('conversations'),
       );
     }
-    final manifestError = await ManifestDatabase.webManifestIntegrityError();
-    if (manifestError != null) {
-      semanticIssues.add(
-        DataIntegrityIssue(
-          part: 'media',
-          message: manifestError,
-          isCorruption: true,
-        ),
-      );
+    if (DirectoryMode.enabled) {
+      for (final root in const [
+        'pictures',
+        'videos',
+        'texts',
+        'tts_audio',
+        'attachments',
+      ]) {
+        try {
+          await (await DirectoryMode.store(root)).scanFiles();
+        } catch (error) {
+          semanticIssues.add(
+            DataIntegrityIssue(
+              part: root,
+              message: 'Directory storage is unavailable: $error',
+              isCorruption: true,
+            ),
+          );
+        }
+      }
+    } else {
+      final manifestError = await ManifestDatabase.webManifestIntegrityError();
+      if (manifestError != null) {
+        semanticIssues.add(
+          DataIntegrityIssue(
+            part: 'media',
+            message: manifestError,
+            isCorruption: true,
+          ),
+        );
+      }
     }
 
     return DataIntegrityReport([
@@ -321,27 +344,28 @@ class DataIntegrityChecker {
     if (kIsWeb || WebFileStore.isTestMode) return;
 
     // ManifestDatabase（原生 SQLite）
-    try {
-      final db = await ManifestDatabase.database;
-      final rows = await db.rawQuery('PRAGMA integrity_check');
-      final result = rows.isEmpty ? '' : (rows.first.values.first as String?);
-      if (result != 'ok') {
-        issues.add(
-          DataIntegrityIssue(
-            part: 'media',
-            message: 'ManifestDatabase integrity_check: $result',
-            isCorruption: true,
-          ),
-        );
-      }
-    } catch (e) {
-      if (e is StartupDataValidationUnavailable ||
-          e is StartupPreferencesUnavailable) {
-        rethrow;
-      }
-      if (_isFlutterTest && e is MissingPluginException) {
-        debugPrint('[DataIntegrityChecker] 跳过测试环境中不可用的 ManifestDatabase 插件');
-      } else {
+    if (!DirectoryMode.enabled) {
+      try {
+        final db = await ManifestDatabase.database;
+        final rows = await db.rawQuery('PRAGMA integrity_check');
+        final result = rows.isEmpty ? '' : (rows.first.values.first as String?);
+        if (result != 'ok') {
+          issues.add(
+            DataIntegrityIssue(
+              part: 'media',
+              message: 'ManifestDatabase integrity_check: $result',
+              isCorruption: true,
+            ),
+          );
+        }
+      } catch (e) {
+        if (e is StartupDataValidationUnavailable ||
+            e is StartupPreferencesUnavailable) {
+          rethrow;
+        }
+        if (_isFlutterTest && e is MissingPluginException) {
+          debugPrint('[DataIntegrityChecker] 跳过测试环境中不可用的 ManifestDatabase 插件');
+        } else {
         issues.add(
           DataIntegrityIssue(
             part: 'media',
@@ -349,6 +373,7 @@ class DataIntegrityChecker {
             isCorruption: true,
           ),
         );
+        }
       }
     }
 

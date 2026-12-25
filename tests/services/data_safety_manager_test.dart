@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/services/app_log_service.dart';
 import 'package:stroom/services/data_integrity_checker.dart';
 import 'package:stroom/services/data_safety_manager.dart';
+import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/services/snapshot_service.dart';
 import 'package:stroom/services/storage_service.dart';
@@ -655,6 +656,18 @@ void main() {
 
       expect(await audio.exists(), isTrue,
           reason: 'aged audio stored under the manifest-safe name stays alive');
+    });
+
+    test('cleanupOrphans leaves directory-mode files untouched', () async {
+      DirectoryMode.enabled = true;
+      addTearDown(() => DirectoryMode.enabled = false);
+      final file = File(p.join(appDir, 'pictures', 'ordinary.png'));
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes([1, 2, 3]);
+
+      await DataSafetyManager.cleanupOrphans();
+
+      expect(await file.exists(), isTrue);
     });
   });
 }

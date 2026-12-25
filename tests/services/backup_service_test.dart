@@ -23,7 +23,8 @@ Uint8List _pendingTemporaryArtifactBackup({
   bool includeTaskListLastRead = false,
 }) {
   const executionId = 'execution';
-  final reference = 'stroom-app-data:/task_flow_temporary/'
+  final reference =
+      'stroom-app-data:/task_flow_temporary/'
       '${sha256.convert(utf8.encode(executionId))}/'
       '${sha256.convert(utf8.encode(artifactBlockId))}/speech.wav';
   final archive = Archive();
@@ -139,6 +140,48 @@ const _taskOnlyBackupSelection = BackupSelection(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test(
+    'directory-mode media records validate their archived ordinary paths',
+    () {
+      expect(
+        BackupService.hasAllMediaFilesForTest(
+          dbData: {
+            'image_records': [
+              {
+                'hash': 'directory_compatibility_hash',
+                'format': 'jpg',
+                'directoryPath': 'Album/photo.jpg',
+              },
+            ],
+          },
+          archiveEntries: {'pictures/Album/photo.jpg'},
+          recordsKey: 'image_records',
+          directory: 'pictures',
+          defaultExtension: 'jpg',
+        ),
+        isTrue,
+      );
+      expect(
+        BackupService.hasAllMediaFilesForTest(
+          dbData: {
+            'text_records': [
+              {
+                'hash': 'directory_compatibility_hash',
+                'format': 'srt',
+                'directory_path': 'Subtitles/clip.srt',
+              },
+            ],
+          },
+          archiveEntries: {'texts/Subtitles/clip.srt'},
+          recordsKey: 'text_records',
+          directory: 'texts',
+          defaultExtension: 'txt',
+        ),
+        isTrue,
+      );
+    },
+  );
 
   setUp(() async {
     // Disable file logging for testWidgets (FakeAsync zone doesn't support file I/O)
@@ -315,7 +358,8 @@ void main() {
     );
 
     expect(await WebFileStore.read('task_flows/executions.json'), isNotNull);
-  });
+    },
+  );
 
   testWidgets(
       'pending temporary artifact with mismatched owner is still required in backups',
@@ -333,7 +377,8 @@ void main() {
       ),
       throwsA(isA<BackupValidationException>()),
     );
-  });
+    },
+  );
 
   testWidgets(
       'temporary artifact block ID must match the execution snapshot step',
@@ -352,7 +397,8 @@ void main() {
       ),
       throwsA(isA<BackupValidationException>()),
     );
-  });
+    },
+  );
 
   testWidgets(
       'temporary artifact cannot be skipped for a malformed successor result',
@@ -370,7 +416,8 @@ void main() {
       ),
       throwsA(isA<BackupValidationException>()),
     );
-  });
+    },
+  );
 
   testWidgets(
       'pending temporary artifact is required when successor result is missing',
@@ -388,7 +435,8 @@ void main() {
       ),
       throwsA(isA<BackupValidationException>()),
     );
-  });
+    },
+  );
 
   testWidgets(
       'cleaned temporary artifact requires a persisted successful successor',
@@ -407,7 +455,8 @@ void main() {
       ),
       throwsA(isA<BackupValidationException>()),
     );
-  });
+    },
+  );
 
   testWidgets(
       'cleaned temporary artifact is optional after its successor is persisted',
@@ -424,15 +473,17 @@ void main() {
     );
 
     expect(await WebFileStore.read('task_flows/executions.json'), isNotNull);
-  });
+    },
+  );
 
   // ==================================================================
   // Backup creation: onProgress callback
   // ==================================================================
 
   group('Backup creation with onProgress callback', () {
-    testWidgets('buildBackupBytesForTest calls onProgress with 0.0 and 1.0',
-        (WidgetTester t) async {
+    testWidgets('buildBackupBytesForTest calls onProgress with 0.0 and 1.0', (
+      WidgetTester t,
+    ) async {
       final progressValues = <double>[];
       await BackupService.buildBackupBytesForTest(
         onProgress: (p) => progressValues.add(p),
@@ -446,7 +497,8 @@ void main() {
       expect(progressValues.length, greaterThanOrEqualTo(2));
     });
 
-    testWidgets('buildBackupBytesForTest reports intermediate progress values',
+    testWidgets(
+      'buildBackupBytesForTest reports intermediate progress values',
         (WidgetTester t) async {
       final progressValues = <double>[];
       await BackupService.buildBackupBytesForTest(
@@ -457,9 +509,13 @@ void main() {
       expect(progressValues, contains(0.0));
       expect(progressValues, contains(1.0));
       // Check for intermediate values
-      expect(progressValues.any((p) => p > 0.0 && p < 1.0), isTrue,
-          reason: 'Should report intermediate progress values between 0 and 1');
-    });
+        expect(
+          progressValues.any((p) => p > 0.0 && p < 1.0),
+          isTrue,
+          reason: 'Should report intermediate progress values between 0 and 1',
+        );
+      },
+    );
   });
 
   // ==================================================================
@@ -467,8 +523,9 @@ void main() {
   // ==================================================================
 
   group('Backup creation includes text records', () {
-    testWidgets('stroom_manifest.json contains text_records key',
-        (WidgetTester t) async {
+    testWidgets('stroom_manifest.json contains text_records key', (
+      WidgetTester t,
+    ) async {
       // Insert a text record into the database
       await ManifestDatabase.insertTextRecord({
         'id': 'txt_backup_1',
@@ -493,27 +550,36 @@ void main() {
           break;
         }
       }
-      expect(manifestData, isNotNull,
-          reason: 'stroom_manifest.json must exist in the backup archive');
+      expect(
+        manifestData,
+        isNotNull,
+        reason: 'stroom_manifest.json must exist in the backup archive',
+      );
 
       final manifestJson =
           jsonDecode(utf8.decode(manifestData!)) as Map<String, dynamic>;
 
       // Verify text_records key exists
-      expect(manifestJson.containsKey('text_records'), isTrue,
-          reason:
-              'stroom_manifest.json must contain text_records key (bug: was missing)');
+      expect(
+        manifestJson.containsKey('text_records'),
+        isTrue,
+        reason: 'stroom_manifest.json must contain text_records key (bug: was missing)',
+      );
 
       // Verify our inserted record is in the list
       final textRecords =
           (manifestJson['text_records'] as List<dynamic>?) ?? [];
-      expect(textRecords.length, equals(1),
-          reason: 'text_records must contain 1 record');
+      expect(
+        textRecords.length,
+        equals(1),
+        reason: 'text_records must contain 1 record',
+      );
       expect((textRecords[0] as Map)['id'], equals('txt_backup_1'));
     });
 
-    testWidgets('text files are included in the backup archive',
-        (WidgetTester t) async {
+    testWidgets('text files are included in the backup archive', (
+      WidgetTester t,
+    ) async {
       const testContent = 'Hello, this is text file content for backup test!';
       // Create a text file and its database record
       final storageFileName = 'my_test_hash.txt';
@@ -541,9 +607,12 @@ void main() {
           break;
         }
       }
-      expect(foundFileKey, isNotNull,
+      expect(
+        foundFileKey,
+        isNotNull,
           reason:
-              'Backup archive must contain texts/$storageFileName (bug: text files were excluded)');
+            'Backup archive must contain texts/$storageFileName (bug: text files were excluded)',
+      );
     });
   });
 
@@ -552,8 +621,9 @@ void main() {
   // ==================================================================
 
   group('Backup restore includes text records', () {
-    testWidgets('_restoreDatabaseFromJson inserts text records',
-        (WidgetTester t) async {
+    testWidgets('_restoreDatabaseFromJson inserts text records', (
+      WidgetTester t,
+    ) async {
       // Build a JSON string as it would appear in a backup
       final testJson = jsonEncode({
         'image_records': <Map<String, dynamic>>[],
@@ -592,15 +662,18 @@ void main() {
 
       // Verify text records were inserted
       final textRecords = await ManifestDatabase.getAllTextRecords();
-      expect(textRecords.length, equals(2),
-          reason:
-              'After restore from JSON, there should be 2 text records (bug: text records were not inserted)');
+      expect(
+        textRecords.length,
+        equals(2),
+        reason: 'After restore from JSON, there should be 2 text records (bug: text records were not inserted)',
+      );
       expect(textRecords[0]['id'], equals('txt_restore_1'));
       expect(textRecords[0]['folder'], equals('subfolder'));
     });
 
-    testWidgets('text files are restored from texts/ directory',
-        (WidgetTester t) async {
+    testWidgets('text files are restored from texts/ directory', (
+      WidgetTester t,
+    ) async {
       // Build a minimal backup archive that includes a text file
       const testContent = 'Restored text content! 你好世界';
       final archive = Archive();
@@ -611,10 +684,13 @@ void main() {
         'createdAt': DateTime.now().toIso8601String(),
         'appVersion': 'test',
       };
-      archive.addFile(ArchiveFile(
+      archive.addFile(
+        ArchiveFile(
           'manifest.json',
           utf8.encode(jsonEncode(manifest)).length,
-          utf8.encode(jsonEncode(manifest))));
+          utf8.encode(jsonEncode(manifest)),
+        ),
+      );
 
       // Add stroom_manifest.json with a text record
       final dbData = {
@@ -635,15 +711,23 @@ void main() {
         ],
         'folders': <String>[],
       };
-      archive.addFile(ArchiveFile(
+      archive.addFile(
+        ArchiveFile(
           'stroom_manifest.json',
           utf8.encode(jsonEncode(dbData)).length,
-          utf8.encode(jsonEncode(dbData))));
+          utf8.encode(jsonEncode(dbData)),
+        ),
+      );
 
       // Add the text file in texts/ directory
       final textFileContent = utf8.encode(testContent);
-      archive.addFile(ArchiveFile('texts/restored_hash_file.txt',
-          textFileContent.length, textFileContent));
+      archive.addFile(
+        ArchiveFile(
+          'texts/restored_hash_file.txt',
+          textFileContent.length,
+          textFileContent,
+        ),
+      );
 
       // Encode to bytes
       final encoded = ZipEncoder().encode(archive);
@@ -654,22 +738,30 @@ void main() {
       TextManifest.invalidateCache();
 
       // Restore from bytes
-      await BackupService.restoreFromBytesForTest(backupBytes,
-          skipMissingCategories: true);
+      await BackupService.restoreFromBytesForTest(
+        backupBytes,
+        skipMissingCategories: true,
+      );
       TextManifest.invalidateCache();
 
       // Verify text record exists in DB
       final textRecords = await ManifestDatabase.getAllTextRecords();
-      expect(textRecords.length, equals(1),
+      expect(
+        textRecords.length,
+        equals(1),
           reason:
-              'After full restore, there should be 1 text record in the database');
+            'After full restore, there should be 1 text record in the database',
+      );
 
       // Verify the text file content can be read
-      final restoredContent =
-          await TextManifest.readText('restored_hash_file.txt');
-      expect(restoredContent, isNotNull,
-          reason:
-              'Text file should be readable after restore (bug: texts/ was missing from knownDirs)');
+      final restoredContent = await TextManifest.readText(
+        'restored_hash_file.txt',
+      );
+      expect(
+        restoredContent,
+        isNotNull,
+        reason: 'Text file should be readable after restore (bug: texts/ was missing from knownDirs)',
+      );
       expect(restoredContent, equals(testContent));
     });
   });
@@ -679,8 +771,9 @@ void main() {
   // ==================================================================
 
   group('Full backup/restore roundtrip preserves text records', () {
-    testWidgets('text records survive backup and restore cycle',
-        (WidgetTester t) async {
+    testWidgets('text records survive backup and restore cycle', (
+      WidgetTester t,
+    ) async {
       // 1. Create test data: insert a text record and write a text file
       const testContent = 'Full roundtrip test content with 中文 Unicode!';
       final storageFileName = 'roundtrip_hash.txt';
@@ -702,33 +795,45 @@ void main() {
       // 3. Clear everything
       await ManifestDatabase.clearAllData();
       TextManifest.invalidateCache();
-      expect(await ManifestDatabase.getAllTextRecords(), isEmpty,
-          reason: 'After clearAllData, text records must be empty');
+      expect(
+        await ManifestDatabase.getAllTextRecords(),
+        isEmpty,
+        reason: 'After clearAllData, text records must be empty',
+      );
 
       // 4. Restore from backup
-      await BackupService.restoreFromBytesForTest(backupBytes,
-          skipMissingCategories: true);
+      await BackupService.restoreFromBytesForTest(
+        backupBytes,
+        skipMissingCategories: true,
+      );
       TextManifest.invalidateCache();
 
       // 5. Verify text records are restored
       final restoredRecords = await ManifestDatabase.getAllTextRecords();
-      expect(restoredRecords.length, equals(1),
-          reason:
-              'After full restore cycle, there must be 1 text record (bug: text records were lost during restore)');
+      expect(
+        restoredRecords.length,
+        equals(1),
+        reason: 'After full restore cycle, there must be 1 text record (bug: text records were lost during restore)',
+      );
       expect(restoredRecords[0]['name'], equals('roundtrip_test'));
       expect(restoredRecords[0]['hash'], equals('roundtrip_hash'));
 
       // 6. Verify text file content is restored
       final restoredContent = await TextManifest.readText(storageFileName);
-      expect(restoredContent, isNotNull,
-          reason:
-              'Text file content must be restorable after full backup/restore cycle');
-      expect(restoredContent, equals(testContent),
-          reason:
-              'Text file content must be identical after backup/restore roundtrip');
+      expect(
+        restoredContent,
+        isNotNull,
+        reason: 'Text file content must be restorable after full backup/restore cycle',
+      );
+      expect(
+        restoredContent,
+        equals(testContent),
+        reason: 'Text file content must be identical after backup/restore roundtrip',
+      );
     });
 
-    testWidgets('multiple text records with Chinese content survive roundtrip',
+    testWidgets(
+      'multiple text records with Chinese content survive roundtrip',
         (WidgetTester t) async {
       // Create several text records with Chinese content
       const contents = [
@@ -761,26 +866,38 @@ void main() {
       TextManifest.invalidateCache();
 
       // Restore
-      await BackupService.restoreFromBytesForTest(backupBytes,
-          skipMissingCategories: true);
+        await BackupService.restoreFromBytesForTest(
+          backupBytes,
+          skipMissingCategories: true,
+        );
       TextManifest.invalidateCache();
 
       // Verify all 3 records exist
       final records = await ManifestDatabase.getAllTextRecords();
-      expect(records.length, equals(3),
-          reason: 'All 3 Chinese text records must survive backup/restore');
+        expect(
+          records.length,
+          equals(3),
+          reason: 'All 3 Chinese text records must survive backup/restore',
+        );
 
       // Verify content for each
       for (var i = 0; i < contents.length; i++) {
         final hash = 'chinese_hash_$i';
         final fileName = '$hash.txt';
         final content = await TextManifest.readText(fileName);
-        expect(content, isNotNull,
-            reason: 'Text file $fileName must be restorable');
-        expect(content, equals(contents[i]),
-            reason: 'Content of $fileName must match original');
+          expect(
+            content,
+            isNotNull,
+            reason: 'Text file $fileName must be restorable',
+          );
+          expect(
+            content,
+            equals(contents[i]),
+            reason: 'Content of $fileName must match original',
+          );
       }
-    });
+      },
+    );
   });
 
   // ==================================================================
@@ -788,8 +905,9 @@ void main() {
   // ==================================================================
 
   group('Backup/restore handles empty data gracefully', () {
-    testWidgets('backup with no records does not crash',
-        (WidgetTester t) async {
+    testWidgets('backup with no records does not crash', (
+      WidgetTester t,
+    ) async {
       // No records inserted - just empty data
       final bytes = await BackupService.buildBackupBytesForTest();
       final archive = ZipDecoder().decodeBytes(bytes);
@@ -807,12 +925,15 @@ void main() {
       final manifestJson =
           jsonDecode(utf8.decode(manifestData!)) as Map<String, dynamic>;
       expect(manifestJson.containsKey('text_records'), isTrue);
-      expect((manifestJson['text_records'] as List<dynamic>?)?.length ?? 0,
-          equals(0));
+      expect(
+        (manifestJson['text_records'] as List<dynamic>?)?.length ?? 0,
+        equals(0),
+      );
     });
 
-    testWidgets('restore with no text records in backup does not crash',
-        (WidgetTester t) async {
+    testWidgets('restore with no text records in backup does not crash', (
+      WidgetTester t,
+    ) async {
       // Build a minimal backup with empty text_records
       final testJson = jsonEncode({
         'image_records': <Map<String, dynamic>>[],
@@ -826,8 +947,11 @@ void main() {
       await BackupService.restoreDatabaseFromJsonForTest(testJson);
 
       final records = await ManifestDatabase.getAllTextRecords();
-      expect(records, isEmpty,
-          reason: 'Restoring empty text_records must not crash');
+      expect(
+        records,
+        isEmpty,
+        reason: 'Restoring empty text_records must not crash',
+      );
     });
   });
 
@@ -875,13 +999,18 @@ void main() {
 
       // Verify values are monotonically non-decreasing
       for (var i = 1; i < progressValues.length; i++) {
-        expect(progressValues[i], greaterThanOrEqualTo(progressValues[i - 1]),
-            reason: 'Progress values must be monotonically non-decreasing');
+          expect(
+            progressValues[i],
+            greaterThanOrEqualTo(progressValues[i - 1]),
+            reason: 'Progress values must be monotonically non-decreasing',
+          );
       }
-    });
+      },
+    );
 
-    testWidgets('background encoding produces valid zip archive',
-        (WidgetTester t) async {
+    testWidgets('background encoding produces valid zip archive', (
+      WidgetTester t,
+    ) async {
       final bytes = await BackupService.buildBackupBytesForTest();
       expect(bytes, isNotNull);
       expect(bytes.length, greaterThan(0));
@@ -891,8 +1020,10 @@ void main() {
       expect(archive, isNotNull);
 
       // Should contain at least manifest.json and stroom_manifest.json
-      final fileNames =
-          archive.files.where((f) => f.isFile).map((f) => f.name).toSet();
+      final fileNames = archive.files
+          .where((f) => f.isFile)
+          .map((f) => f.name)
+          .toSet();
       expect(fileNames, contains('manifest.json'));
       expect(fileNames, contains('stroom_manifest.json'));
 
