@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
@@ -434,10 +435,16 @@ class LatexNode extends SpanNode {
 /// Keeps oversized formulas within their markdown line while allowing them to
 /// be explored horizontally, matching the chat renderer's wide-table behavior.
 Widget _wrapMathWithHorizontalScroll(Widget child) {
-  return SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    clipBehavior: Clip.hardEdge,
-    child: child,
+  const defaultBehavior = MaterialScrollBehavior();
+  return ScrollConfiguration(
+    behavior: defaultBehavior.copyWith(
+      dragDevices: {...defaultBehavior.dragDevices, PointerDeviceKind.mouse},
+    ),
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.hardEdge,
+      child: child,
+    ),
   );
 }
 
