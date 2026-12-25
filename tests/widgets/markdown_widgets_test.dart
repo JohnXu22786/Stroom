@@ -1487,6 +1487,78 @@ $$
       expect(span, isA<WidgetSpan>());
     });
 
+    testWidgets('wide display math can scroll horizontally',
+        (WidgetTester tester) async {
+      final config = MarkdownConfig.defaultConfig;
+      final node = LatexNode(
+        {
+          'content': List.filled(20, r'\frac{a}{b}').join(' + '),
+          'isInline': 'false',
+        },
+        r'$$ wide formula $$',
+        config,
+      );
+      node.style = const TextStyle(fontSize: 16);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 220,
+              child: Text.rich(TextSpan(children: [node.build()])),
+            ),
+          ),
+        ),
+      );
+
+      final scrollView = find.byType(SingleChildScrollView);
+      expect(scrollView, findsOneWidget);
+      final scrollable = tester.state<ScrollableState>(
+        find.descendant(of: scrollView, matching: find.byType(Scrollable)),
+      );
+      expect(scrollable.position.maxScrollExtent, greaterThan(0));
+
+      await tester.drag(scrollView, const Offset(-100, 0));
+      await tester.pumpAndSettle();
+      expect(scrollable.position.pixels, greaterThan(0));
+    });
+
+    testWidgets('wide inline math can scroll horizontally',
+        (WidgetTester tester) async {
+      final config = MarkdownConfig.defaultConfig;
+      final node = LatexNode(
+        {
+          'content': List.filled(20, r'\frac{a}{b}').join(' + '),
+          'isInline': 'true',
+        },
+        r'$wide formula$',
+        config,
+      );
+      node.style = const TextStyle(fontSize: 16);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 220,
+              child: Text.rich(TextSpan(children: [node.build()])),
+            ),
+          ),
+        ),
+      );
+
+      final scrollView = find.byType(SingleChildScrollView);
+      expect(scrollView, findsOneWidget);
+      final scrollable = tester.state<ScrollableState>(
+        find.descendant(of: scrollView, matching: find.byType(Scrollable)),
+      );
+      expect(scrollable.position.maxScrollExtent, greaterThan(0));
+
+      await tester.drag(scrollView, const Offset(-100, 0));
+      await tester.pumpAndSettle();
+      expect(scrollable.position.pixels, greaterThan(0));
+    });
+
     testWidgets('parse error keeps red source and opens its detail on tap',
         (WidgetTester tester) async {
       final node = LatexNode(

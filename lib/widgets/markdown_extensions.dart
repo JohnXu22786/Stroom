@@ -419,16 +419,26 @@ class LatexNode extends SpanNode {
     return WidgetSpan(
       alignment: PlaceholderAlignment.middle,
       child: isInline
-          ? latex
+          ? _wrapMathWithHorizontalScroll(latex)
           : Container(
               width: double.infinity,
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(vertical: 8),
               margin: const EdgeInsets.symmetric(vertical: 8),
-              child: latex,
+              child: _wrapMathWithHorizontalScroll(latex),
             ),
     );
   }
+}
+
+/// Keeps oversized formulas within their markdown line while allowing them to
+/// be explored horizontally, matching the chat renderer's wide-table behavior.
+Widget _wrapMathWithHorizontalScroll(Widget child) {
+  return SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    clipBehavior: Clip.hardEdge,
+    child: child,
+  );
 }
 
 /// A simple loading placeholder shown while a mermaid code block is still
