@@ -7,7 +7,32 @@ import '../l10n/app_localizations.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../pages/image_editor_route.dart';
 import 'constrained_text.dart';
+
+/// Preview a pending image and edit it without overwriting the source file.
+Future<Uint8List?> previewAndEditImage(
+  BuildContext context, {
+  required Uint8List imageBytes,
+  required String fileName,
+  VoidCallback? onEditStarted,
+}) async {
+  final action = await showDialog<ImageEditAction>(
+    context: context,
+    builder: (_) =>
+        ImagePreviewDialog(imageData: imageBytes, fileName: fileName),
+  );
+  if (action == null || !context.mounted) return null;
+
+  onEditStarted?.call();
+  final result = await openImageEditor(
+    context,
+    action: action,
+    imageBytes: imageBytes,
+    fileName: fileName,
+  );
+  return result?.editedBytes;
+}
 
 /// Full-screen image preview dialog with close, crop, and edit buttons.
 ///
@@ -17,10 +42,7 @@ import 'constrained_text.dart';
 ///
 /// For SVG images, uses [SvgPicture.memory] with [InteractiveViewer].
 ///
-/// Both the crop and edit buttons pop the dialog with `true` (indicating
-/// the user wants to edit the image). The caller is expected to open
-/// [ExtendedImageEditorPage] in response. Closing the dialog pops with
-/// `null`.
+/// Returns the selected [ImageEditAction], or null when dismissed.
 ///
 /// Parameters:
 ///   [imageData]   — The image bytes to display. If null or empty,
@@ -62,8 +84,6 @@ class ImagePreviewDialog extends StatelessWidget {
             ),
           ),
           // Crop + Edit buttons (top right) — only for non-SVG.
-          // Both pop with `true`: the caller opens the quick editor
-          // ([ExtendedImageEditorPage]) in response.
           if (!_isSvg)
             Positioned(
               top: MediaQuery.of(context).padding.top + 8,
@@ -83,7 +103,8 @@ class ImagePreviewDialog extends StatelessWidget {
                         size: 24,
                       ),
                       tooltip: AppLocalizations.of(context)!.imagePreviewCrop,
-                      onPressed: () => Navigator.pop(context, true),
+                      onPressed: () =>
+                          Navigator.pop(context, ImageEditAction.crop),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -99,7 +120,8 @@ class ImagePreviewDialog extends StatelessWidget {
                         size: 24,
                       ),
                       tooltip: AppLocalizations.of(context)!.imagePreviewEdit,
-                      onPressed: () => Navigator.pop(context, true),
+                      onPressed: () =>
+                          Navigator.pop(context, ImageEditAction.edit),
                     ),
                   ),
                 ],

@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:image/image.dart' as img;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
@@ -180,6 +181,29 @@ void main() {
   Future<void> removeFile(String storagePath) async {
     storageFiles.remove(storagePath);
   }
+
+  testWidgets(
+      'picker edits use the payload MIME type and retain selection order',
+      (tester) async {
+    await mountComposer(tester);
+    final original = await addImage(tester, 'first');
+    final jpeg = img.encodeJpg(img.Image(width: 2, height: 2));
+    final state = composerKey.currentState!;
+    await state.addPendingAttachmentForTesting(
+      'second.png',
+      jpeg,
+      scheduleDraftSave: false,
+    );
+    await state.waitForPendingPreCompressionForTesting();
+    await tester.pump();
+
+    final pending = state.pendingAttachmentsForTesting;
+    expect(pending.first.id, original.id);
+    expect(pending.first.mimeType, 'image/png');
+    expect(pending.last.fileName, 'second.png');
+    expect(pending.last.mimeType, 'image/jpeg');
+    expect(pending.last.base64Data, base64Encode(jpeg));
+  });
 
   testWidgets(
     'entering message edit while replacement waits preserves the draft result',

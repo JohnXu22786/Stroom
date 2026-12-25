@@ -13,8 +13,7 @@ import '../utils/file_picker_utils.dart';
 import '../utils/image_manifest.dart';
 import '../utils/image_thumbnail_loader.dart';
 import '../utils/storage_file_publication.dart';
-import 'extended_image_editor_page.dart';
-import 'image_editor_page.dart';
+import 'image_editor_route.dart';
 
 import '../widgets/constrained_text.dart';
 
@@ -442,7 +441,7 @@ class _GalleryViewerPageState extends State<GalleryViewerPage> {
     );
   }
 
-  Future<void> _onCrop() async {
+  Future<void> _onEdit(ImageEditAction action) async {
     if (_isLoading) return;
     _isLoading = true;
     try {
@@ -450,47 +449,12 @@ class _GalleryViewerPageState extends State<GalleryViewerPage> {
       final bytes = await _readImageBytes(record);
       if (bytes == null || bytes.isEmpty || !mounted) return;
 
-      // The quick editor processes the image in place (the page stays
-      // open with a spinner until the pipeline finishes) and pops back
-      // with the edited bytes.
-      final editedBytes = await Navigator.push<Uint8List>(
+      final result = await openImageEditor(
         context,
-        MaterialPageRoute(
-          builder: (_) => ExtendedImageEditorPage(
-            imageBytes: bytes,
-            fileName: '${record.name}.${record.format}',
-          ),
-        ),
-      );
-
-      if (editedBytes == null || !mounted) return;
-
-      // Show the same save dialog as the full editor uses.
-      final saveAction = await showImageSaveDialog(context);
-      if (!mounted) return;
-      if (saveAction == null || saveAction == SaveAction.cancel) return;
-
-      await _saveEditedImage(
-        record,
-        editedBytes,
-        isSaveAs: saveAction == SaveAction.saveAs,
-      );
-    } finally {
-      _isLoading = false;
-    }
-  }
-
-  Future<void> _onEdit() async {
-    if (_isLoading) return;
-    _isLoading = true;
-    try {
-      final record = widget.images[_currentIndex];
-      final bytes = await _readImageBytes(record);
-      if (bytes == null || bytes.isEmpty || !mounted) return;
-
-      final result = await Navigator.push<ImageEditorResult>(
-        context,
-        MaterialPageRoute(builder: (_) => ImageEditorPage(imageBytes: bytes)),
+        action: action,
+        imageBytes: bytes,
+        fileName: '${record.name}.${record.format}',
+        showSaveDialog: true,
       );
 
       if (result != null && mounted) {
@@ -655,7 +619,7 @@ class _GalleryViewerPageState extends State<GalleryViewerPage> {
                         size: 24,
                       ),
                       tooltip: AppLocalizations.of(context)!.imagePreviewCrop,
-                      onPressed: _onCrop,
+                      onPressed: () => _onEdit(ImageEditAction.crop),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -671,7 +635,7 @@ class _GalleryViewerPageState extends State<GalleryViewerPage> {
                         size: 24,
                       ),
                       tooltip: AppLocalizations.of(context)!.imagePreviewEdit,
-                      onPressed: _onEdit,
+                      onPressed: () => _onEdit(ImageEditAction.edit),
                     ),
                   ),
                 ],

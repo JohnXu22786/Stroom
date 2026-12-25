@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart'
     show debugPrint, defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' as material_ui;
 import 'package:dynamic_color/dynamic_color.dart';
 
 import 'dart:async';
@@ -62,6 +62,12 @@ void resetPostStartupTasksFlag() {
 
 class Application extends ConsumerStatefulWidget {
   const Application({super.key});
+
+  static const localizationsDelegates = [
+    ...AppLocalizations.localizationsDelegates,
+    // ProImageEditor and its subroutes use material_ui's own localizations.
+    ...material_ui.GlobalMaterialLocalizations.delegates,
+  ];
 
   @override
   ConsumerState<Application> createState() => _ApplicationState();
@@ -577,12 +583,7 @@ class _ApplicationState extends ConsumerState<Application>
                   ),
                 ),
                 themeMode: themeMode,
-                localizationsDelegates: const [
-                  AppLocalizations.delegate,
-                  GlobalMaterialLocalizations.delegate,
-                  GlobalWidgetsLocalizations.delegate,
-                  GlobalCupertinoLocalizations.delegate,
-                ],
+                localizationsDelegates: Application.localizationsDelegates,
                 supportedLocales: supportedAppLocales,
                 locale: locale,
                 localeResolutionCallback: (deviceLocale, _) =>

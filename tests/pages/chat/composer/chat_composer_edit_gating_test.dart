@@ -8,12 +8,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stroom/application.dart';
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/pages/chat/composer/chat_composer_widget.dart';
 import 'package:stroom/pages/extended_image_editor_page.dart';
+import 'package:stroom/pages/image_editor_page.dart';
 import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/attachment_storage.dart';
@@ -90,13 +91,11 @@ Future<void> _pumpUntilDisk(
   }
 }
 
-/// Opens the quick editor from the pending attachment chip: taps the
-/// preview dialog's crop icon — both preview buttons open the same quick
-/// editor.
-///
+/// Opens the requested editor from the pending attachment chip.
 /// The preview bytes load asynchronously via real file IO, so the chip
 /// tap is retried (harmlessly) until the preview dialog actually opens.
-Future<void> _openEditor(WidgetTester tester) async {
+Future<void> _openEditor(WidgetTester tester,
+    {IconData action = Icons.crop}) async {
   final end = DateTime.now().add(const Duration(seconds: 8));
   while (find.byType(ImagePreviewDialog).evaluate().isEmpty) {
     if (DateTime.now().isAfter(end)) {
@@ -113,7 +112,7 @@ Future<void> _openEditor(WidgetTester tester) async {
 
   await tester.tap(find.descendant(
     of: find.byType(ImagePreviewDialog),
-    matching: find.byIcon(Icons.crop),
+    matching: find.byIcon(action),
   ));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
@@ -156,12 +155,7 @@ void main() {
       child: MaterialApp(
         locale: const Locale('zh', 'CN'),
         supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
+        localizationsDelegates: Application.localizationsDelegates,
         home: Scaffold(
           body: Center(
             child: ChatComposerWidget(
@@ -259,6 +253,36 @@ void main() {
       expect(sent!.single.storagePath, startsWith('temp_edited/'),
           reason: 'the sent attachment must be the edited one');
       expect(sent!.single.hash, isNot('orig-hash'));
+    });
+
+    testWidgets(
+        'Edit opens the full editor and cancel preserves the attachment',
+        (tester) async {
+      final att = await saveTestAttachment(tester);
+      List<Attachment>? sent;
+      await tester.pumpWidget(buildComposer(
+        editingAttachments: [att],
+        onSend: (text, attachments) => sent = attachments,
+        onEditSend: (id, text, attachments) => sent = attachments,
+      ));
+      await tester.pump();
+
+      await _openEditor(tester, action: Icons.edit);
+      final page = find.byType(ImageEditorPage);
+      expect(page, findsOneWidget);
+      final editor = tester.widget<ImageEditorPage>(page);
+      expect(editor.showSaveDialog, isFalse);
+      expect(editor.imageBytes, base64Decode(att.base64Data!));
+
+      await tester.tap(find.descendant(
+        of: page,
+        matching: find.byIcon(Icons.clear),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('发送'));
+      await tester.pump();
+      expect(sent!.single.storagePath, att.storagePath);
+      expect(sent!.single.hash, att.hash);
     });
 
     testWidgets(

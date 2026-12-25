@@ -28,8 +28,7 @@ import '../utils/system_pick_utils.dart';
 import '../utils/text_manifest.dart';
 import '../widgets/folder_picker_dialog.dart';
 import 'chat/composer/chat_album_picker_dialog.dart';
-import 'extended_image_editor_page.dart';
-import 'image_editor_page.dart';
+import 'image_editor_route.dart';
 import 'ocr/ocr_instruction_dialog.dart';
 import 'ocr/ocr_shared.dart';
 import 'ocr/ocr_retry_snapshot.dart';
@@ -2565,7 +2564,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     // interaction as the file page's gallery viewer. Pops with the
     // tapped action and the index of the image that was being viewed
     // (which may differ from [index] after swiping).
-    final result = await showDialog<({String action, int index})>(
+    final result = await showDialog<({ImageEditAction action, int index})>(
       context: context,
       builder: (_) =>
           _OcrPreviewDialog(images: _selectedImages, initialIndex: index),
@@ -2576,42 +2575,15 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     if (editedIndex >= _selectedImages.length) return;
 
     final currentImage = _selectedImages[editedIndex];
-    Uint8List? editedBytes;
-
-    if (result.action == 'crop') {
-      // Quick edit — directly opens crop editor, no choice dialog needed.
-      // The editor processes the image in place (the page stays open with
-      // a spinner until the pipeline finishes) and pops back with the
-      // edited bytes.
-      editedBytes = await Navigator.push<Uint8List>(
-        context,
-        MaterialPageRoute(
-          builder: (_) => ExtendedImageEditorPage(
-            imageBytes: currentImage.bytes,
-            fileName: AppLocalizations.of(context)!
-                .ocrImageFileName(currentImage.format, editedIndex + 1),
-          ),
-        ),
-      );
-    } else {
-      // Full editor — opens with showSaveDialog=false so it directly
-      // overwrites the in-memory data without asking the user
-      final editorResult = await Navigator.push<ImageEditorResult>(
-        context,
-        MaterialPageRoute(
-          builder: (_) => ImageEditorPage(
-            imageBytes: currentImage.bytes,
-            showSaveDialog: false,
-          ),
-        ),
-      );
-      if (editorResult != null) {
-        editedBytes = editorResult.editedBytes;
-      }
-    }
-
-    if (editedBytes == null || !mounted) return;
-    await _applyEditedImage(currentImage, editedBytes);
+    final edit = await openImageEditor(
+      context,
+      action: result.action,
+      imageBytes: currentImage.bytes,
+      fileName: AppLocalizations.of(context)!
+          .ocrImageFileName(currentImage.format, editedIndex + 1),
+    );
+    if (edit == null || !mounted) return;
+    await _applyEditedImage(currentImage, edit.editedBytes);
   }
 
   /// Applies [editedBytes] to the same selected image, even if it was moved
@@ -3443,7 +3415,7 @@ class _OcrPreviewDialogState extends State<_OcrPreviewDialog> {
 
   /// Pops with the tapped [action] plus the index of the image that was
   /// being viewed when the button was tapped.
-  void _popWithAction(String action) {
+  void _popWithAction(ImageEditAction action) {
     Navigator.pop(context, (action: action, index: _currentIndex));
   }
 
@@ -3546,7 +3518,7 @@ class _OcrPreviewDialogState extends State<_OcrPreviewDialog> {
                   child: IconButton(
                     icon: const Icon(Icons.crop, color: Colors.white, size: 24),
                     tooltip: AppLocalizations.of(context)!.ocrCrop,
-                    onPressed: () => _popWithAction('crop'),
+                    onPressed: () => _popWithAction(ImageEditAction.crop),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -3558,7 +3530,7 @@ class _OcrPreviewDialogState extends State<_OcrPreviewDialog> {
                   child: IconButton(
                     icon: const Icon(Icons.edit, color: Colors.white, size: 24),
                     tooltip: AppLocalizations.of(context)!.ocrEdit,
-                    onPressed: () => _popWithAction('edit'),
+                    onPressed: () => _popWithAction(ImageEditAction.edit),
                   ),
                 ),
               ],

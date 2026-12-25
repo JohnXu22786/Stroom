@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
+import 'package:stroom/pages/image_editor_route.dart';
 import 'package:stroom/widgets/image_preview_dialog.dart';
 
 /// Create a small valid PNG (1x1 white pixel) for use in widget tests.
@@ -85,7 +86,7 @@ void main() {
     // ================================================================
 
     testWidgets('close button pops dialog with null', (tester) async {
-      bool? result;
+      ImageEditAction? result;
       await tester.pumpWidget(MaterialApp(
         locale: const Locale('zh', 'CN'),
         supportedLocales: AppLocalizations.supportedLocales,
@@ -93,7 +94,7 @@ void main() {
         home: Builder(
           builder: (context) => ElevatedButton(
             onPressed: () async {
-              result = await showDialog<bool>(
+              result = await showDialog<ImageEditAction>(
                 context: context,
                 builder: (_) => ImagePreviewDialog(
                   imageData: validPng,
@@ -116,8 +117,8 @@ void main() {
       expect(result, isNull);
     });
 
-    testWidgets('crop button pops dialog with true', (tester) async {
-      bool? result;
+    testWidgets('crop button returns its action', (tester) async {
+      ImageEditAction? result;
       await tester.pumpWidget(MaterialApp(
         locale: const Locale('zh', 'CN'),
         supportedLocales: AppLocalizations.supportedLocales,
@@ -125,7 +126,7 @@ void main() {
         home: Builder(
           builder: (context) => ElevatedButton(
             onPressed: () async {
-              result = await showDialog<bool>(
+              result = await showDialog<ImageEditAction>(
                 context: context,
                 builder: (_) => ImagePreviewDialog(
                   imageData: validPng,
@@ -145,19 +146,23 @@ void main() {
       await tester.tap(find.byIcon(Icons.crop));
       await tester.pump();
 
-      expect(result, isTrue);
+      expect(result, ImageEditAction.crop);
     });
 
-    testWidgets('edit button pops dialog with true', (tester) async {
-      bool? result;
+    testWidgets('edit button returns its action', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 640);
+      addTearDown(tester.view.reset);
+      ImageEditAction? result;
       await tester.pumpWidget(MaterialApp(
+        theme: ThemeData.dark(),
         locale: const Locale('zh', 'CN'),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         home: Builder(
           builder: (context) => ElevatedButton(
             onPressed: () async {
-              result = await showDialog<bool>(
+              result = await showDialog<ImageEditAction>(
                 context: context,
                 builder: (_) => ImagePreviewDialog(
                   imageData: validPng,
@@ -177,11 +182,11 @@ void main() {
       await tester.tap(find.byIcon(Icons.edit));
       await tester.pump();
 
-      expect(result, isTrue);
+      expect(result, ImageEditAction.edit);
     });
 
     testWidgets('crop and edit buttons are always enabled', (tester) async {
-      bool? result;
+      ImageEditAction? result;
       bool? dialogClosed;
 
       await tester.pumpWidget(MaterialApp(
@@ -191,7 +196,7 @@ void main() {
         home: Builder(
           builder: (context) => ElevatedButton(
             onPressed: () async {
-              result = await showDialog<bool>(
+              result = await showDialog<ImageEditAction>(
                 context: context,
                 builder: (_) => ImagePreviewDialog(
                   imageData: validPng,
@@ -217,12 +222,12 @@ void main() {
       expect(cropButton.onPressed, isNotNull,
           reason: 'Crop button should be enabled');
 
-      // Tapping crop button immediately pops dialog with true
+      // Tapping crop button immediately returns its action
       await tester.tap(cropIcon);
       await tester.pump();
       expect(dialogClosed, isTrue,
           reason: 'Dialog should close immediately after tapping crop button');
-      expect(result, isTrue, reason: 'Crop button should pop with true');
+      expect(result, ImageEditAction.crop);
     });
 
     // ================================================================
@@ -252,7 +257,7 @@ void main() {
           home: Builder(
             builder: (context) => ElevatedButton(
               onPressed: () async {
-                await showDialog<bool>(
+                await showDialog<ImageEditAction>(
                   context: context,
                   builder: (_) => ImagePreviewDialog(
                     imageData: validPng,

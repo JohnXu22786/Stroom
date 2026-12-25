@@ -256,7 +256,10 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
 
     final att = Attachment(
       fileName: fileName,
-      mimeType: mimeType,
+      // The picker keeps the original name even if editing changed the format.
+      mimeType: fileType == 'image'
+          ? _detectEditedImageMimeType(bytes, mimeType)
+          : mimeType,
       fileType: fileType,
       hash: hash,
       storagePath: storagePath,
@@ -555,12 +558,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
   }
 
   /// Called when a pending attachment chip is tapped.
-  /// For image attachments: shows [ImagePreviewDialog] with crop and edit
-  ///   buttons. If the user taps either, opens [ExtendedImageEditorPage];
-  ///   on save, updates the pending attachment with edited bytes. The
-  ///   editor processes the image in place (the page stays open with a
-  ///   spinner until the pipeline finishes) and only then pops back with
-  ///   the edited bytes.
+  /// Image edits apply to the pending attachment only.
   /// For non-image attachments: delegates to [widget.onPreviewAttachment].
   Future<void> _onTapPendingAttachment(int index) async {
     if (index < 0 || index >= _pendingAttachments.length) return;
@@ -577,24 +575,10 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     if (imageBytes == null) return;
     if (!mounted) return;
 
-    final shouldEdit = await showDialog<bool>(
-      context: context,
-      builder: (ctx) =>
-          ImagePreviewDialog(imageData: imageBytes, fileName: att.fileName),
-    );
-
-    if (shouldEdit != true || !mounted) return;
-
-    // User tapped edit — open the ExtendedImage quick editor
-    // (no save dialog needed for chat page attachments)
-    final editedBytes = await Navigator.push<Uint8List>(
+    final editedBytes = await previewAndEditImage(
       context,
-      MaterialPageRoute(
-        builder: (_) => ExtendedImageEditorPage(
-          imageBytes: imageBytes,
-          fileName: att.fileName,
-        ),
-      ),
+      imageBytes: imageBytes,
+      fileName: att.fileName,
     );
 
     if (editedBytes == null || !mounted) return;
@@ -649,9 +633,6 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         storagePath: tempStoragePath,
         conversationId: editConversationId,
         fileSize: editedBytes.length,
-        // 编辑输出格式可能与源不同（编辑器对 JPEG 源输出 JPEG，
-        // 其余源输出 PNG）：mimeType 必须与真实内容一致，否则
-        // data URI / media_type 声明与实际载荷不符。
         mimeType: _detectEditedImageMimeType(editedBytes, oldAtt.mimeType),
         base64Data: newBase64,
       );

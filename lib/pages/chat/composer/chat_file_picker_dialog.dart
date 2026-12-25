@@ -14,7 +14,6 @@ import 'package:stroom/utils/image_thumbnail_loader.dart';
 import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/utils/video_manifest.dart';
 import 'package:stroom/widgets/image_preview_dialog.dart';
-import 'package:stroom/pages/extended_image_editor_page.dart';
 
 import 'file_picker_shared.dart';
 
@@ -1310,28 +1309,16 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
 
   /// Handle tap on an image preview chip: show fullscreen preview with edit.
   /// Edited bytes are saved to temp cache (original file NOT overwritten).
-  /// The quick editor processes the image in place and pops back with the
-  /// edited bytes only after the pipeline finishes.
   /// [entry] is the exact [MapEntry] instance stored in [_selectedItems]
   /// (identity is used to locate the item after editing).
   Future<void> _onPreviewImageTap(MapEntry<String, Uint8List> entry) async {
     final editGeneration = _selectionGeneration;
     final fileName = entry.key;
     final imageBytes = entry.value;
-    final shouldEdit = await showDialog<bool>(
-      context: context,
-      builder: (ctx) =>
-          ImagePreviewDialog(imageData: imageBytes, fileName: fileName),
-    );
-
-    if (shouldEdit != true || !mounted) return;
-
-    final editedBytes = await Navigator.push<Uint8List>(
+    final editedBytes = await previewAndEditImage(
       context,
-      MaterialPageRoute(
-        builder: (_) =>
-            ExtendedImageEditorPage(imageBytes: imageBytes, fileName: fileName),
-      ),
+      imageBytes: imageBytes,
+      fileName: fileName,
     );
 
     if (editedBytes == null || !mounted) return;
