@@ -47,8 +47,7 @@ class _RollbackUpdateNotifier extends UpdateNotifier {
   @override
   Future<StartupRollbackCandidate?> findStartupRollbackCandidate(
     String sourceVersion,
-  ) async =>
-      !hasCandidate
+  ) async => !hasCandidate
           ? null
           : StartupRollbackCandidate(
               version: sourceVersion,
@@ -178,6 +177,39 @@ void main() {
   });
 
   group('StartupApp - restart dialog flow', () {
+    testWidgets('startup retry is disabled while checks are in flight', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            updateProvider.overrideWith((ref) => _RollbackUpdateNotifier()),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: StartupDataSafetyBlockPage(
+              block: const StartupBlock(
+                reason: StartupBlockReason.startupCheckFailed,
+                message: 'Startup checks failed.',
+              ),
+              onRetry: () {},
+              retrying: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final label = appLocalizationsForLocale(const Locale('en', 'US'))
+          .startupRecoveryRetry;
+      final retryButton = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, label),
+      );
+      expect(retryButton.onPressed, isNull);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets(
         'offers recorded exact previous version only for readable migration failure',
         (tester) async {
@@ -188,9 +220,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            updateProvider.overrideWith(
-              (ref) => _RollbackUpdateNotifier(),
-            ),
+              updateProvider.overrideWith((ref) => _RollbackUpdateNotifier()),
           ],
           child: MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -219,7 +249,9 @@ void main() {
       );
       await tester.pump();
       expect(
-        tester.widget<FilledButton>(find.byType(FilledButton).first).onPressed,
+          tester
+              .widget<FilledButton>(find.byType(FilledButton).first)
+              .onPressed,
         isNotNull,
       );
 
@@ -229,19 +261,26 @@ void main() {
       expect(find.text('Known stable release notes'), findsOneWidget);
       await tester.tap(find.text(l10n.startupSafetyRollbackContinue));
       await tester.pumpAndSettle();
-      expect(find.text(l10n.startupSafetyRollbackConfirmTitle), findsOneWidget);
+        expect(
+          find.text(l10n.startupSafetyRollbackConfirmTitle),
+          findsOneWidget,
+        );
       expect(
         find.text(l10n.startupSafetyRollbackConfirmMessage('0.2.12')),
         findsOneWidget,
       );
-      await tester.tap(find.text(MaterialLocalizations.of(
-        tester.element(find.byType(AlertDialog)),
-      ).cancelButtonLabel));
+        await tester.tap(
+          find.text(
+            MaterialLocalizations.of(tester.element(find.byType(AlertDialog)))
+                .cancelButtonLabel,
+          ),
+        );
       await tester.pumpAndSettle();
       expect(find.text(l10n.startupSafetyExportButton), findsOneWidget);
       expect(find.text(l10n.startupSafetyExitButton), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
-    });
+      },
+    );
 
     testWidgets(
         'no-candidate copy and recovery actions fit narrow large-text view',
@@ -260,9 +299,7 @@ void main() {
             ),
           ],
           child: MediaQuery(
-            data: const MediaQueryData(
-              textScaler: TextScaler.linear(1.8),
-            ),
+              data: const MediaQueryData(textScaler: TextScaler.linear(1.8)),
             child: MaterialApp(
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
@@ -279,15 +316,20 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text(l10n.startupSafetyRollbackNoCandidate), findsOneWidget);
+        expect(
+          find.text(l10n.startupSafetyRollbackNoCandidate),
+          findsOneWidget,
+        );
       expect(find.text(l10n.startupSafetyExportButton), findsOneWidget);
       expect(find.text(l10n.startupSafetyExitButton), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
-    });
+      },
+    );
 
-    testWidgets('recovery release sheet fits a wide dark display',
-        (tester) async {
+    testWidgets('recovery release sheet fits a wide dark display', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(1200, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -338,7 +380,9 @@ void main() {
       });
       AppStorage.resetCache();
 
-      await tester.pumpWidget(const ProviderScope(child: StartupApp()));
+      await tester.pumpWidget(
+        const ProviderScope(child: StartupApp(enableDirectoryCutover: false)),
+      );
       await _pumpUntilVisible(tester, find.text('数据安全保护'));
 
       expect(find.text('数据安全保护'), findsOneWidget);
@@ -373,7 +417,9 @@ void main() {
       });
       AppStorage.resetCache();
 
-      await tester.pumpWidget(const ProviderScope(child: StartupApp()));
+      await tester.pumpWidget(
+        const ProviderScope(child: StartupApp(enableDirectoryCutover: false)),
+      );
       await _pumpUntilVisible(tester, find.text('Data safety protection'));
 
       expect(find.text('Data safety protection'), findsOneWidget);
@@ -417,7 +463,9 @@ void main() {
           tester.view.resetDevicePixelRatio();
         });
 
-        await tester.pumpWidget(const ProviderScope(child: StartupApp()));
+        await tester.pumpWidget(
+          const ProviderScope(child: StartupApp(enableDirectoryCutover: false)),
+        );
         await tester.pump();
         // 启动页先显示。
         expect(find.byType(StartupPage), findsOneWidget);
@@ -497,7 +545,9 @@ void main() {
       });
       AppStorage.resetCache();
 
-      await tester.pumpWidget(const ProviderScope(child: StartupApp()));
+      await tester.pumpWidget(
+        const ProviderScope(child: StartupApp(enableDirectoryCutover: false)),
+      );
       final en = lookupAppLocalizations(const Locale('en', 'US'));
       var dialogShown = false;
       for (int i = 0; i < 300 && !dialogShown; i++) {

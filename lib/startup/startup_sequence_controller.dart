@@ -1,15 +1,19 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart'
-    show debugPrint, immutable, visibleForTesting;
+    show debugPrint, immutable, kIsWeb, visibleForTesting;
 
 import '../l10n/app_localizations.dart';
 import '../providers/locale_provider.dart';
 import '../services/app_log_service.dart';
 import '../services/attachment_recovery.dart';
 import '../services/backup_service.dart';
+import '../services/attachment_storage.dart';
 import '../services/data_migration_service.dart';
 import '../services/data_safety_manager.dart';
+import '../services/directory_cutover_migration.dart';
+import '../services/directory_mode.dart';
+import '../services/storage_service.dart';
 import '../services/startup_data_validation_unavailable.dart';
 import '../services/startup_preferences.dart';
 import '../utils/app_version.dart';
@@ -111,11 +115,15 @@ class StartupSequenceController {
   static const int _minimumDisplayMs = 1500;
   static const int _statusVisibilityDelayMs = 150;
 
-  StartupSequenceController({AppLocalizations Function()? localizations})
-      : _localizations =
-            localizations ?? (() => appLocalizationsForLocale(null));
+  StartupSequenceController({
+    AppLocalizations Function()? localizations,
+    bool enableDirectoryCutover = true,
+  }) : _localizations =
+           localizations ?? (() => appLocalizationsForLocale(null)),
+       _enableDirectoryCutover = enableDirectoryCutover;
 
   final AppLocalizations Function() _localizations;
+  final bool _enableDirectoryCutover;
   final StreamController<StartupCheckProgress> _events =
       StreamController<StartupCheckProgress>.broadcast(sync: true);
   bool _hasRun = false;
@@ -177,6 +185,17 @@ class StartupSequenceController {
 
       await BackupService.recoverInterruptedRestores();
 
+      // A completed installation must enter directory mode before the safety
+      // scan. Otherwise the old manifest checker would look for hash-named
+      // payloads under roots that were replaced during cutover.
+      if (_enableDirectoryCutover &&
+          await DirectoryCutoverCoordinator.completed(
+            documentsPath: kIsWeb ? null : await AppStorage.directory,
+          )) {
+        DirectoryMode.enabled = true;
+        AttachmentStorage.directoryMode = true;
+      }
+
       final versionAhead = await StartupCheckService.checkVersionAhead();
       if (versionAhead != null) {
         debugPrint(
@@ -201,23 +220,24 @@ class StartupSequenceController {
       if (repairResult.skippedDueToFreeze || repairResult.frozen) {
         final status = await DataSafetyManager.loadStatus();
         final unreadable = repairResult.statusUnreadable || status.isUnreadable;
-        final migrationFailure = !unreadable &&
+        final migrationFailure =
+            !unreadable &&
             status.isFrozen &&
             status.failedMigration != null &&
             status.preMigrationDataSafe == true;
         final blocked = unreadable
             ? l10n.startupSafetyStatusUnreadable
             : migrationFailure
-                ? l10n.startupSafetyMigrationFailedNoChanges(
-                    status.failedMigration!,
-                  )
-                : l10n.startupSafetyDataCorrupted;
+            ? l10n.startupSafetyMigrationFailedNoChanges(
+                status.failedMigration!,
+              )
+            : l10n.startupSafetyDataCorrupted;
         final block = await _createBlock(
           reason: unreadable
               ? StartupBlockReason.unreadableSafetyState
               : migrationFailure
-                  ? StartupBlockReason.migrationFailedNoChanges
-                  : StartupBlockReason.dataCorrupted,
+              ? StartupBlockReason.migrationFailedNoChanges
+              : StartupBlockReason.dataCorrupted,
           message: blocked,
           status: status,
         );
@@ -234,8 +254,10 @@ class StartupSequenceController {
         debugPrint('[StartupSequenceController] Data restored from snapshot');
       }
       // An old unreferenced file can be the only surviving renamed copy.
-      unawaited(DataSafetyManager.cleanupOrphans(includeAttachments: false)
-          .catchError((_) {}));
+      unawaited(
+        DataSafetyManager.cleanupOrphans(includeAttachments: false)
+            .catchError((_) {}),
+      );
 
       _publish(l10n.startupProgressFormatVersion, '1/5');
       await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -266,22 +288,23 @@ class StartupSequenceController {
 
       final postMigrationStatus = await DataSafetyManager.loadStatus();
       if (postMigrationStatus.isFrozen || postMigrationStatus.isUnreadable) {
-        final migrationFailure = postMigrationStatus.isFrozen &&
+        final migrationFailure =
+            postMigrationStatus.isFrozen &&
             postMigrationStatus.failedMigration != null &&
             postMigrationStatus.preMigrationDataSafe == true;
         final blocked = postMigrationStatus.isUnreadable
             ? l10n.startupSafetyStatusUnreadableAfterChecks
             : migrationFailure
-                ? l10n.startupSafetyMigrationFailedRestored(
-                    postMigrationStatus.failedMigration!,
-                  )
-                : l10n.startupSafetyDataCorrupted;
+            ? l10n.startupSafetyMigrationFailedRestored(
+                postMigrationStatus.failedMigration!,
+              )
+            : l10n.startupSafetyDataCorrupted;
         final block = await _createBlock(
           reason: postMigrationStatus.isUnreadable
               ? StartupBlockReason.unreadableSafetyState
               : migrationFailure
-                  ? StartupBlockReason.migrationFailedRestored
-                  : StartupBlockReason.dataCorrupted,
+              ? StartupBlockReason.migrationFailedRestored
+              : StartupBlockReason.dataCorrupted,
           message: blocked,
           status: postMigrationStatus,
         );
@@ -298,6 +321,45 @@ class StartupSequenceController {
       await Future<void>.delayed(
         const Duration(milliseconds: _statusVisibilityDelayMs),
       );
+
+      // Convert indexed media into ordinary files only after the legacy data
+      // format migration has passed its safety checks. The marker is written
+      // by the coordinator after all roots and references are published.
+      if (_enableDirectoryCutover) {
+        final directoryCutoverComplete =
+            await DirectoryCutoverCoordinator.completed(
+              documentsPath: kIsWeb ? null : await AppStorage.directory,
+            );
+        if (!directoryCutoverComplete) {
+          _publish(l10n.startupProgressDataFormat, '2/5');
+          final plans = await LegacyDirectoryPlans.readAll();
+          Future<void> rewriteReferences(
+            Map<String, DirectoryMigrationPlan> plans,
+            String? recoveryPath,
+          ) async {
+            await DirectoryReferenceMigration.rewriteAll(
+              plans,
+              documentsPath: kIsWeb ? null : await AppStorage.directory,
+              recoveryPath: recoveryPath,
+            );
+          }
+
+          if (kIsWeb) {
+            await DirectoryCutoverCoordinator.migrateWeb(
+              plans: plans,
+              rewriteReferences: rewriteReferences,
+            );
+          } else {
+            await DirectoryCutoverCoordinator.migrateNative(
+              documentsPath: await AppStorage.directory,
+              plans: plans,
+              rewriteReferences: rewriteReferences,
+            );
+          }
+        }
+        DirectoryMode.enabled = true;
+        AttachmentStorage.directoryMode = true;
+      }
 
       _publish(l10n.startupProgressDataFormat, '2/5');
       await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -402,14 +464,15 @@ class StartupSequenceController {
         warning != null
             ? l10n.startupProgressCompleteWithWarnings(warning)
             : migrationResult.needsMigration
-                ? l10n.startupProgressCompleteAfterMigration
-                : l10n.startupProgressReady,
+            ? l10n.startupProgressCompleteAfterMigration
+            : l10n.startupProgressReady,
         '5/5',
         isWorking: false,
       );
       await StartupUpdateAttempt.clear();
-      final safe = !allIssues
-          .any((issue) => issue.severity == StartupIssueSeverity.error);
+      final safe = !allIssues.any(
+        (issue) => issue.severity == StartupIssueSeverity.error,
+      );
       AttachmentRecovery.setStartupChecksPassed(safe);
       return StartupCheckOutcome(
         didMigrate: migrationResult.needsMigration,
@@ -528,8 +591,8 @@ String startupIssueDisplayMessage(String message, AppLocalizations l10n) {
       '${nestedProviderItem[2]}[${nestedProviderItem[3]}]',
     );
   }
-  final conversationEntry =
-      RegExp(r'^conversations\[(\d+)\]: 会话为 null 或类型无效$').firstMatch(message);
+  final conversationEntry = RegExp(r'^conversations\[(\d+)\]: 会话为 null 或类型无效$')
+      .firstMatch(message);
   if (conversationEntry != null) {
     return l10n.startupIssueConversationInvalid(conversationEntry[1]!);
   }

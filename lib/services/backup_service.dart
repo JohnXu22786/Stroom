@@ -25,8 +25,16 @@ import '../widgets/backup_operation_error_dialog.dart';
 import 'browser_cookie_service.dart';
 import 'browser_profile_service.dart';
 import 'data_migration_service.dart';
+import 'directory_cutover_migration.dart';
+import 'task_references.dart';
 import '../utils/file_picker_utils.dart';
 import '../utils/file_manifest.dart' show AudioRecord;
+import '../utils/file_manifest.dart' show FileManifest;
+import '../utils/image_manifest.dart' show ImageManifest;
+import '../utils/video_manifest.dart' show VideoManifest;
+import '../utils/text_manifest.dart' show TextManifest;
+import '../utils/directory_store.dart';
+import 'directory_mode.dart';
 import 'manifest_database.dart';
 import 'startup_preferences.dart';
 import 'storage_service.dart';
@@ -478,8 +486,10 @@ class BackupService {
         skipRollbackSnapshot: true,
         replaceBrowserCookiesExactly: true,
       );
-      final absentSelection =
-          _selectionDifference(originalSelection, recoverySelection);
+      final absentSelection = _selectionDifference(
+        originalSelection,
+        recoverySelection,
+      );
       if (absentSelection.selectedPartIds.isNotEmpty) {
         await clearSelectedData(
           absentSelection,
@@ -574,7 +584,9 @@ class BackupService {
         BackupSelection selection,
         BackupSelection availableSelection,
         bool skipMissingCategories,
-      })> _readSnapshotSelection(String archivePath) async {
+    })
+  >
+  _readSnapshotSelection(String archivePath) async {
     final reader = _ZipStreamReader(archivePath);
     try {
       final manifestBytes = reader.readMetaFile('manifest.json');
@@ -633,8 +645,7 @@ class BackupService {
   static BackupSelection _selectionWithMediaFiles(
     BackupSelection selection,
     bool includeMediaFiles,
-  ) =>
-      BackupSelection(
+  ) => BackupSelection(
         chatRecordsAndAttachments: selection.chatRecordsAndAttachments,
         settings: selection.settings,
         pictures: selection.pictures,
@@ -681,9 +692,9 @@ class BackupService {
   static BackupSelection _selectionDifference(
     BackupSelection original,
     BackupSelection snapshot,
-  ) =>
-      BackupSelection(
-        chatRecordsAndAttachments: original.chatRecordsAndAttachments &&
+  ) => BackupSelection(
+    chatRecordsAndAttachments:
+        original.chatRecordsAndAttachments &&
             !snapshot.chatRecordsAndAttachments,
         settings: original.settings && !snapshot.settings,
         pictures: original.pictures && !snapshot.pictures,
@@ -700,7 +711,8 @@ class BackupService {
     BackupSelection selection,
     BackupSelection? snapshotSelection,
     bool useStartupPreferenceAdapter,
-  }) _parseRestoreRecoveryMarker(String contents) {
+  })
+  _parseRestoreRecoveryMarker(String contents) {
     final decoded = jsonDecode(contents);
     if (decoded is! Map) {
       throw const FormatException('Invalid interrupted restore marker.');
@@ -740,8 +752,7 @@ class BackupService {
 
   static Map<String, bool> _restoreSelectionMarkerFields(
     BackupSelection selection,
-  ) =>
-      {
+  ) => {
         'chatRecordsAndAttachments': selection.chatRecordsAndAttachments,
         'settings': selection.settings,
         'pictures': selection.pictures,
@@ -797,14 +808,13 @@ class BackupService {
     );
   }
 
-  static bool _isSelectedWebStoreKey(
-    String key,
-    BackupSelection selection,
-  ) {
+  static bool _isSelectedWebStoreKey(String key, BackupSelection selection) {
     final rootKey = key.startsWith('/') ? key.substring(1) : key;
     if (selection.tasks &&
-        const {'task_list_last_read.json', 'app_launches.json'}
-            .contains(rootKey)) {
+        const {
+          'task_list_last_read.json',
+          'app_launches.json',
+        }.contains(rootKey)) {
       return true;
     }
     if (selection.ankiData &&
@@ -1217,13 +1227,26 @@ class BackupService {
 
     // 图片
     if (selection.pictures) {
-      final records = await ManifestDatabase.getAllImageRecords();
+      final records = DirectoryMode.enabled
+          ? (await ImageManifest.loadRecordsStrict()).map((record) {
+              final map = record.toMap();
+              map['hash'] =
+                  'directory_${sha256.convert(utf8.encode(record.id))}';
+              map['directoryPath'] = record.folder.isEmpty
+                  ? '${record.name}.${record.format}'
+                  : '${record.folder}/${record.name}.${record.format}';
+              return map;
+            }).toList()
+          : await ManifestDatabase.getAllImageRecords();
       manifestImageRecords = records;
-      manifestImageFolders = await ManifestDatabase.getAllFolders(
+      manifestImageFolders = DirectoryMode.enabled
+          ? (await ImageManifest.getAllFolders()).toList()
+          : await ManifestDatabase.getAllFolders(
         recordTable: ManifestTables.imageRecords,
       );
       if (selection.includeMediaFiles) {
         for (var i = 0; i < records.length; i++) {
+          if (DirectoryMode.enabled) continue;
           final record = records[i];
           final hash = record['hash'] as String?;
           final format = record['format'] as String? ?? 'jpg';
@@ -1264,13 +1287,26 @@ class BackupService {
 
     // 音频
     if (selection.audio) {
-      final records = await ManifestDatabase.getAllAudioRecords();
+      final records = DirectoryMode.enabled
+          ? (await FileManifest.loadRecordsStrict()).map((record) {
+              final map = record.toMap();
+              map['hash'] =
+                  'directory_${sha256.convert(utf8.encode(record.id))}';
+              map['directoryPath'] = record.folder.isEmpty
+                  ? '${record.name}.${record.format}'
+                  : '${record.folder}/${record.name}.${record.format}';
+              return map;
+            }).toList()
+          : await ManifestDatabase.getAllAudioRecords();
       manifestAudioRecords = records;
-      manifestAudioFolders = await ManifestDatabase.getAllFolders(
+      manifestAudioFolders = DirectoryMode.enabled
+          ? (await FileManifest.getAllFolders()).toList()
+          : await ManifestDatabase.getAllFolders(
         recordTable: ManifestTables.audioRecords,
       );
       if (selection.includeMediaFiles) {
         for (var i = 0; i < records.length; i++) {
+          if (DirectoryMode.enabled) continue;
           final record = records[i];
           final hash = record['hash'] as String?;
           final format = record['format'] as String? ?? 'wav';
@@ -1317,13 +1353,26 @@ class BackupService {
 
     // 视频
     if (selection.videos) {
-      final records = await ManifestDatabase.getAllVideoRecords();
+      final records = DirectoryMode.enabled
+          ? (await VideoManifest.loadRecordsStrict()).map((record) {
+              final map = record.toMap();
+              map['hash'] =
+                  'directory_${sha256.convert(utf8.encode(record.id))}';
+              map['directoryPath'] = record.folder.isEmpty
+                  ? '${record.name}.${record.format}'
+                  : '${record.folder}/${record.name}.${record.format}';
+              return map;
+            }).toList()
+          : await ManifestDatabase.getAllVideoRecords();
       manifestVideoRecords = records;
-      manifestVideoFolders = await ManifestDatabase.getAllFolders(
+      manifestVideoFolders = DirectoryMode.enabled
+          ? (await VideoManifest.getAllFolders()).toList()
+          : await ManifestDatabase.getAllFolders(
         recordTable: ManifestTables.videoRecords,
       );
       if (selection.includeMediaFiles) {
         for (var i = 0; i < records.length; i++) {
+          if (DirectoryMode.enabled) continue;
           final record = records[i];
           final hash = record['hash'] as String?;
           final format = record['format'] as String? ?? 'mp4';
@@ -1356,13 +1405,29 @@ class BackupService {
 
     // 文本
     if (selection.texts) {
-      final records = await ManifestDatabase.getAllTextRecords();
+      final records = DirectoryMode.enabled
+          ? (await TextManifest.loadRecordsStrict()).map((record) {
+              final map = record.toMap();
+              map['hash'] =
+                  'directory_${sha256.convert(utf8.encode(record.id))}';
+              final extension = record.format == 'srt' || record.format == 'vtt'
+                  ? record.format
+                  : 'txt';
+              map['directoryPath'] = record.folder.isEmpty
+                  ? '${record.name}.$extension'
+                  : '${record.folder}/${record.name}.$extension';
+              return map;
+            }).toList()
+          : await ManifestDatabase.getAllTextRecords();
       manifestTextRecords = records;
-      manifestTextFolders = await ManifestDatabase.getAllFolders(
+      manifestTextFolders = DirectoryMode.enabled
+          ? (await TextManifest.getAllFolders()).toList()
+          : await ManifestDatabase.getAllFolders(
         recordTable: ManifestTables.textRecords,
       );
       if (selection.includeMediaFiles) {
         for (var i = 0; i < records.length; i++) {
+          if (DirectoryMode.enabled) continue;
           final record = records[i];
           final hash = record['hash'] as String?;
           if (hash == null) continue;
@@ -1394,14 +1459,16 @@ class BackupService {
 
     // 附件
     if (selection.chatRecordsAndAttachments && selection.includeMediaFiles) {
-      final attachmentPaths =
-          attachmentCheck?.files.keys ?? await collectAttachmentPaths();
+      final attachmentPaths = DirectoryMode.enabled
+          ? attachmentCheck?.files.keys ?? const <String>{}
+          : attachmentCheck?.files.keys ?? await collectAttachmentPaths();
       for (final storagePath in attachmentPaths) {
         if (!storagePath.startsWith('attachments/')) continue;
         if (attachmentCheck != null &&
             (!useStreaming || attachmentCheck.requiresMemory(storagePath))) {
-          memoryFiles[storagePath] =
-              await attachmentCheck.readVerified(storagePath);
+          memoryFiles[storagePath] = await attachmentCheck.readVerified(
+            storagePath,
+          );
           continue;
         }
         final sourcePath = await resolveSafeAttachmentSourcePath(
@@ -1461,7 +1528,8 @@ class BackupService {
     }
     final plannedArchivePaths = {...jsonFiles.keys, ...memoryFiles.keys};
     diskFiles.removeWhere((entry) => !plannedArchivePaths.add(entry.first));
-    final manifest = Map<String, dynamic>.from(
+    final manifest =
+        Map<String, dynamic>.from(
       jsonDecode(jsonFiles['manifest.json']!) as Map,
     )
       ..['fileInventoryVersion'] = 1
@@ -1646,8 +1714,7 @@ class BackupService {
 
   static Map<String, List<Map<String, dynamic>>> _newFileInventories(
     BackupSelection selection,
-  ) =>
-      {
+  ) => {
         if (selection.chatRecordsAndAttachments)
           DataParts.chat: <Map<String, dynamic>>[],
         if (selection.pictures) DataParts.pictures: <Map<String, dynamic>>[],
@@ -1913,6 +1980,46 @@ class BackupService {
       ...memoryFiles.keys,
       ...diskFiles.map((entry) => entry.first),
     };
+    if (DirectoryMode.enabled &&
+        const {
+          'pictures',
+          'videos',
+          'texts',
+          'tts_audio',
+          'attachments',
+        }.contains(archivePrefix)) {
+      final store = await DirectoryMode.store(archivePrefix);
+      final files = await store.scanFiles();
+      for (final relative in files.keys) {
+        final archiveName = '$archivePrefix/$relative';
+        if (excluded.contains(archiveName) ||
+            archived.contains(archiveName) ||
+            (includeRelativePath != null && !includeRelativePath(relative))) {
+          continue;
+        }
+        if (kIsWeb) {
+          memoryFiles[archiveName] = await store.read(relative);
+        } else {
+          final sourcePath = await store.nativePath(relative);
+          if (sourcePath == null) {
+            throw FileSystemException(
+              'Directory file unavailable during backup',
+              archiveName,
+            );
+          }
+          await _addPlanFile(
+            diskFiles,
+            memoryFiles,
+            archiveName,
+            sourcePath,
+            useStreaming,
+            required: true,
+          );
+        }
+        archived.add(archiveName);
+      }
+      return;
+    }
     if (kIsWeb || WebFileStore.isTestMode) {
       final prefix = '$archivePrefix/';
       for (final key in await WebFileStore.keysWithPrefix(prefix)) {
@@ -2204,10 +2311,12 @@ class BackupService {
         });
         // A temporary artifact is only meaningful while its file reference
         // exists. Drop the ownership marker together with the omitted file.
-        mapped.removeWhere((key, child) =>
+        mapped.removeWhere(
+          (key, child) =>
             key == 'temporaryArtifact' &&
             child is Map &&
-            !child.containsKey('reference'));
+              !child.containsKey('reference'),
+        );
       }
       return mapped;
     }
@@ -2823,16 +2932,18 @@ class BackupService {
     bool skipRollbackSnapshot = false,
     bool skipAnkiMigrationMarkerInvalidation = false,
     bool replaceBrowserCookiesExactly = false,
-  }) =>
-      AttachmentRecovery.duringRestore(() => _restoreFromBytesImpl(bytes,
+  }) => AttachmentRecovery.duringRestore(
+    () => _restoreFromBytesImpl(
+      bytes,
           selection: selection,
           onProgress: onProgress,
           skipPostRestoreMigration: skipPostRestoreMigration,
           skipMissingCategories: skipMissingCategories,
           skipRollbackSnapshot: skipRollbackSnapshot,
-          skipAnkiMigrationMarkerInvalidation:
-              skipAnkiMigrationMarkerInvalidation,
-          replaceBrowserCookiesExactly: replaceBrowserCookiesExactly));
+      skipAnkiMigrationMarkerInvalidation: skipAnkiMigrationMarkerInvalidation,
+      replaceBrowserCookiesExactly: replaceBrowserCookiesExactly,
+    ),
+  );
 
   static Future<List<String>> _restoreFromBytesImpl(
     Uint8List bytes, {
@@ -2936,18 +3047,25 @@ class BackupService {
     final stagedEntries =
         <({String subDir, String fileName, Uint8List bytes})>[];
     for (final entry in fileMap.entries) {
-      await _restoreArchiveEntry(
-        entry.key,
-        restoreSelection,
-        (subDir, fileName) async {
+      await _restoreArchiveEntry(entry.key, restoreSelection, (
+        subDir,
+        fileName,
+      ) async {
           stagedEntries.add((
             subDir: subDir,
             fileName: fileName,
             bytes: entry.value,
           ));
-        },
-        deferAnkiMigrationMarkerInvalidation: true,
+      }, deferAnkiMigrationMarkerInvalidation: true);
+    }
+    if (DirectoryMode.enabled) {
+      final converted = await _convertLegacyArchiveEntries(
+        metadata,
+        stagedEntries,
       );
+      stagedEntries
+        ..clear()
+        ..addAll(converted);
     }
 
     final rollbackBytes = skipRollbackSnapshot
@@ -2971,6 +3089,7 @@ class BackupService {
       // 恢复数据库记录与 SharedPreferences（使用已解析校验的数据）
       debugPrint('[BackupService] _restoreFromBytes: restoring database');
       await _restoreRecordsAndPrefs(metadata, restoreSelection);
+      await _restoreDirectoryFolders(metadata, restoreSelection);
       onProgress?.call(0.55);
       await _yieldToEventLoop();
 
@@ -2978,12 +3097,14 @@ class BackupService {
       debugPrint(
         '[BackupService] _restoreFromBytes: restoring binary files (selection: ${restoreSelection.selectedLabels})',
       );
-      for (var restoreIndex = 0;
+      for (
+        var restoreIndex = 0;
           restoreIndex < stagedEntries.length;
-          restoreIndex++) {
+        restoreIndex++
+      ) {
         final entry = stagedEntries[restoreIndex];
         beforeRestoreBinaryPublishForTesting?.call(restoreIndex);
-        await writeBackupFile(entry.subDir, entry.fileName, entry.bytes);
+        await _publishRestoredEntry(entry.subDir, entry.fileName, entry.bytes);
         if ((restoreIndex + 1) % 20 == 0) await _yieldToEventLoop();
       }
       await _restorePortableTaskPaths(
@@ -3004,8 +3125,9 @@ class BackupService {
       if (!skipPostRestoreMigration && restoredPartIds.isNotEmpty) {
         await DataMigrationService.migrateDataFormatIfNeeded(
           onlyParts: restoredPartIds,
-          restoredPartVersions:
-              deferVersionCommit ? restoredPartVersions : null,
+          restoredPartVersions: deferVersionCommit
+              ? restoredPartVersions
+              : null,
           validateRestoredDataBeforeVersionCommit: deferVersionCommit,
         );
       }
@@ -3067,9 +3189,7 @@ class BackupService {
       }
       Error.throwWithStackTrace(restoreError, restoreStackTrace);
     }
-    if (await _deleteTaskFlowTemporaryArtifacts(
-      deferredTaskFlowExecutionIds,
-    )) {
+    if (await _deleteTaskFlowTemporaryArtifacts(deferredTaskFlowExecutionIds)) {
       throw _RestoreTemporaryArtifactCleanupException();
     }
     onProgress?.call(1.0);
@@ -3102,19 +3222,21 @@ class BackupService {
     bool skipAnkiSyncIndexClear = false,
     bool skipRollbackSnapshot = false,
     bool replaceBrowserCookiesExactly = false,
-  }) =>
-      AttachmentRecovery.duringRestore(() => _restoreFromZipFileImpl(zipPath,
+  }) => AttachmentRecovery.duringRestore(
+    () => _restoreFromZipFileImpl(
+      zipPath,
           selection: selection,
           onProgress: onProgress,
           skipPostRestoreMigration: skipPostRestoreMigration,
           skipMissingCategories: skipMissingCategories,
           trustEmptyLegacyTaskPayloads: trustEmptyLegacyTaskPayloads,
           useStartupPreferenceAdapter: useStartupPreferenceAdapter,
-          skipAnkiMigrationMarkerInvalidation:
-              skipAnkiMigrationMarkerInvalidation,
+      skipAnkiMigrationMarkerInvalidation: skipAnkiMigrationMarkerInvalidation,
           skipAnkiSyncIndexClear: skipAnkiSyncIndexClear,
           skipRollbackSnapshot: skipRollbackSnapshot,
-          replaceBrowserCookiesExactly: replaceBrowserCookiesExactly));
+      replaceBrowserCookiesExactly: replaceBrowserCookiesExactly,
+    ),
+  );
 
   static Future<List<String>> _restoreFromZipFileImpl(
     String zipPath, {
@@ -3214,10 +3336,12 @@ class BackupService {
       // before changing any selected destination files, records or prefs.
       // This keeps a late ZIP read/decompression/filesystem failure from
       // leaving a partially restored app state.
-      final appDir =
-          WebFileStore.isTestMode ? null : await AppStorage.directory;
-      final stageParent =
-          appDir == null ? Directory.systemTemp : Directory(appDir);
+      final appDir = WebFileStore.isTestMode
+          ? null
+          : await AppStorage.directory;
+      final stageParent = appDir == null
+          ? Directory.systemTemp
+          : Directory(appDir);
       final stagingDirectory = await stageParent.createTemp(
         '.stroom-restore-$pid-',
       );
@@ -3257,19 +3381,42 @@ class BackupService {
           }
         }
 
+        if (DirectoryMode.enabled) {
+          final converted = await _convertLegacyArchiveStagedFiles(
+            metadata,
+            stagedEntries,
+          );
+          stagedEntries.clear();
+          for (final entry in converted) {
+            final stagedFile = File(
+              p.join(stagingDirectory.path, entry.subDir, entry.fileName),
+            );
+            await stagedFile.parent.create(recursive: true);
+            await AtomicFile.writeBytes(stagedFile, await entry.loadBytes());
+            stagedEntries.add((
+              subDir: entry.subDir,
+              fileName: entry.fileName,
+              path: stagedFile.path,
+            ));
+          }
+        }
+
         // Keep a streaming snapshot of the selected pre-restore state. If a
         // staged file cannot be published, the restore can roll back files,
         // manifest records, and selected preferences together.
         String? rollbackArchivePath;
         File? rollbackMarker;
         if (!skipRollbackSnapshot) {
-          final rollbackParent =
-              appDir == null ? Directory.systemTemp : Directory(appDir);
+          final rollbackParent = appDir == null
+              ? Directory.systemTemp
+              : Directory(appDir);
           rollbackDirectory = await rollbackParent.createTemp(
             '$_restoreRollbackDirectoryPrefix$pid-',
           );
-          rollbackArchivePath =
-              p.join(rollbackDirectory.path, 'pre-restore.zip');
+          rollbackArchivePath = p.join(
+            rollbackDirectory.path,
+            'pre-restore.zip',
+          );
           await _createBackup(
             outputPath: rollbackArchivePath,
             selection: restoreSelection,
@@ -3277,8 +3424,9 @@ class BackupService {
             skipMissingSelectedFiles: true,
           );
           if (appDir != null) {
-            final snapshotState =
-                await _readSnapshotSelection(rollbackArchivePath);
+            final snapshotState = await _readSnapshotSelection(
+              rollbackArchivePath,
+            );
             rollbackMarker = File(
               p.join(rollbackDirectory.path, _restoreInProgressMarker),
             );
@@ -3286,14 +3434,12 @@ class BackupService {
               'version': 2,
               'useStartupPreferenceAdapter': useStartupPreferenceAdapter,
               'selection': _restoreSelectionMarkerFields(restoreSelection),
-              'snapshotSelection':
-                  _restoreSelectionMarkerFields(snapshotState.selection),
+              'snapshotSelection': _restoreSelectionMarkerFields(
+                snapshotState.selection,
+              ),
             });
             final temporaryMarker = File('${rollbackMarker.path}.tmp');
-            await temporaryMarker.writeAsString(
-              markerContents,
-              flush: true,
-            );
+            await temporaryMarker.writeAsString(markerContents, flush: true);
             await temporaryMarker.rename(rollbackMarker.path);
           }
         }
@@ -3316,6 +3462,7 @@ class BackupService {
             restoreSelection,
             useStartupPreferenceAdapter: useStartupPreferenceAdapter,
           );
+          await _restoreDirectoryFolders(metadata, restoreSelection);
           onProgress?.call(0.55);
           await _yieldToEventLoop();
 
@@ -3329,7 +3476,20 @@ class BackupService {
             beforeRestoreBinaryPublishForTesting?.call(publishedEntryCount);
             final stagedFile = File(entry.path);
             if (WebFileStore.isTestMode) {
-              await writeBackupFile(
+              await _publishRestoredEntry(
+                entry.subDir,
+                entry.fileName,
+                await stagedFile.readAsBytes(),
+              );
+            } else if (DirectoryMode.enabled &&
+                const {
+                  'pictures',
+                  'videos',
+                  'texts',
+                  'tts_audio',
+                  'attachments',
+                }.contains(entry.subDir)) {
+              await _publishRestoredEntry(
                 entry.subDir,
                 entry.fileName,
                 await stagedFile.readAsBytes(),
@@ -3363,8 +3523,9 @@ class BackupService {
           if (!skipPostRestoreMigration && restoredPartIds.isNotEmpty) {
             await DataMigrationService.migrateDataFormatIfNeeded(
               onlyParts: restoredPartIds,
-              restoredPartVersions:
-                  deferVersionCommit ? restoredPartVersions : null,
+              restoredPartVersions: deferVersionCommit
+                  ? restoredPartVersions
+                  : null,
               validateRestoredDataBeforeVersionCommit: deferVersionCommit,
             );
           }
@@ -3517,7 +3678,8 @@ class BackupService {
 
     // 数据库清单（stroom_manifest.json，兼容旧路径 database/manifest_data.json）
     Map<String, dynamic>? dbData;
-    final needsMediaManifest = selection.pictures ||
+    final needsMediaManifest =
+        selection.pictures ||
         selection.audio ||
         selection.videos ||
         selection.texts;
@@ -3567,7 +3729,9 @@ class BackupService {
             final columns = <String, Object?>{};
             final sanitizedItem = <String, dynamic>{};
             for (final entry in item.entries) {
-              final column = camelToSnake[entry.key] ?? entry.key;
+              final column = entry.key == 'directoryPath'
+                  ? 'directory_path'
+                  : camelToSnake[entry.key] ?? entry.key;
               if (!allowedColumns.contains(column)) {
                 // Ignore fields from newer app versions. This app cannot
                 // persist unknown columns, but they should not make an
@@ -3623,8 +3787,16 @@ class BackupService {
               }
             }
 
+            final directoryPath = columns['directory_path'];
+            if (directoryPath != null &&
+                (directoryPath is! String ||
+                    !_isSafeRelativeArchivePath(directoryPath))) {
+              throw FormatException('$field 字段 directoryPath 不是安全的相对路径');
+            }
+
             final hash = columns['hash'] as String;
-            final format = columns['format'] as String? ??
+            final format =
+                columns['format'] as String? ??
                 switch (field) {
                   'image_records' => 'jpg',
                   'video_records' => 'mp4',
@@ -3677,8 +3849,16 @@ class BackupService {
           'modified_at',
           'size',
           'folder',
+          'directory_path',
         };
-        const commonStringColumns = {'id', 'name', 'hash', 'format', 'folder'};
+        const commonStringColumns = {
+          'id',
+          'name',
+          'hash',
+          'format',
+          'folder',
+          'directory_path',
+        };
         const commonIntegerColumns = {'size'};
         bool needsLegacyFolders(Object? value) =>
             value is! List || value.isEmpty;
@@ -3786,7 +3966,8 @@ class BackupService {
             dbData: dbData,
             chatPrefs: isV1Format ? v1Prefs : chatPrefs,
             requireMediaFiles: selection.includeMediaFiles,
-            requireAttachmentFiles: selection.chatRecordsAndAttachments &&
+            requireAttachmentFiles:
+                selection.chatRecordsAndAttachments &&
                 selection.includeMediaFiles,
             readFile: readFile,
             requireTaskAttachments:
@@ -3801,13 +3982,15 @@ class BackupService {
             chatPrefs: chatPrefs,
             settingsPrefs: settingsPrefs,
             isV1: isV1Format,
-            hasTaskData: skipMissingCategories &&
+            hasTaskData:
+                skipMissingCategories &&
                 selection.tasks &&
                 (trustEmptyLegacyTaskPayloads
                     ? _hasTaskPayloadFile(archiveEntries)
                     : _hasNonEmptyTaskPayload(readFile)),
             requireMediaFiles: selection.includeMediaFiles,
-            requireAttachmentFiles: selection.chatRecordsAndAttachments &&
+            requireAttachmentFiles:
+                selection.chatRecordsAndAttachments &&
                 selection.includeMediaFiles,
             readFile: readFile,
             requireTaskAttachments:
@@ -3824,8 +4007,7 @@ class BackupService {
         );
       }
       final unavailableDeclaredCategories =
-          _intersectSelections(selection, declaredSelection)
-              .selectedLabels
+          _intersectSelections(selection, declaredSelection).selectedLabels
               .where(
                 (label) => !availableSelection.selectedLabels.contains(label),
               )
@@ -3864,7 +4046,8 @@ class BackupService {
             category == DataParts.browserCookies) {
           continue;
         }
-        final taskPayloadComplete = category != DataParts.tasks ||
+        final taskPayloadComplete =
+            category != DataParts.tasks ||
             const [
               'synthesis/tasks.json',
               'catcatch/tasks.json',
@@ -3909,7 +4092,8 @@ class BackupService {
 
     Uint8List? browserCookiesData;
     if (restoreSelection.browserCookies) {
-      browserCookiesData = readFile(_browserCookieArchivePath) ??
+      browserCookiesData =
+          readFile(_browserCookieArchivePath) ??
           readFile(_legacyBrowserCookieArchivePath);
       if (browserCookiesData != null) {
         try {
@@ -3958,7 +4142,8 @@ class BackupService {
 
     return _RestoreMetadata(
       isV1: isV1Format,
-      restoreChatPreferences: declaredSelection?.chatRecordsAndAttachments ??
+      restoreChatPreferences:
+          declaredSelection?.chatRecordsAndAttachments ??
           (isV1Format
               ? v1Prefs?.keys.any(_isChatPrefKey) ?? false
               : chatPrefs != null),
@@ -4031,9 +4216,9 @@ class BackupService {
   static BackupSelection _intersectSelections(
     BackupSelection requested,
     BackupSelection available,
-  ) =>
-      BackupSelection(
-        chatRecordsAndAttachments: requested.chatRecordsAndAttachments &&
+  ) => BackupSelection(
+    chatRecordsAndAttachments:
+        requested.chatRecordsAndAttachments &&
             available.chatRecordsAndAttachments,
         settings: requested.settings && available.settings,
         pictures: requested.pictures && available.pictures,
@@ -4166,8 +4351,11 @@ class BackupService {
       if (record is! Map || record['hash'] is! String) return false;
       final rawExtension = record['format'];
       if (rawExtension != null && rawExtension is! String) return false;
+      final directoryPath = record['directoryPath'] ?? record['directory_path'];
       final extension = (rawExtension as String?) ?? defaultExtension;
-      final relativePath = '${record['hash']}.$extension';
+      final relativePath = directoryPath is String
+          ? directoryPath
+          : '${record['hash']}.$extension';
       if (!_isSafeRelativeArchivePath(relativePath) ||
           !archiveEntries.contains('$directory/$relativePath')) {
         return false;
@@ -4199,7 +4387,8 @@ class BackupService {
 
     final hasManifest = dbData != null;
     return BackupSelection(
-      chatRecordsAndAttachments: declared.chatRecordsAndAttachments &&
+      chatRecordsAndAttachments:
+          declared.chatRecordsAndAttachments &&
           entries.contains('chat_data.json') &&
           _hasAllReferencedAttachmentFiles(
             chatPrefs: chatPrefs,
@@ -4215,7 +4404,8 @@ class BackupService {
                 requireMediaFiles: requireAttachmentFiles,
               )),
       settings: declared.settings && entries.contains('settings.json'),
-      pictures: declared.pictures &&
+      pictures:
+          declared.pictures &&
           hasManifest &&
           (!requireMediaFiles ||
               _hasAllMediaFiles(
@@ -4232,7 +4422,8 @@ class BackupService {
                     archiveEntrySizes: archiveEntrySizes,
                     requireMediaFiles: requireMediaFiles,
                   )),
-      audio: declared.audio &&
+      audio:
+          declared.audio &&
           hasManifest &&
           (!requireMediaFiles ||
               _hasAllMediaFiles(
@@ -4249,7 +4440,8 @@ class BackupService {
                     archiveEntrySizes: archiveEntrySizes,
                     requireMediaFiles: requireMediaFiles,
                   )),
-      videos: declared.videos &&
+      videos:
+          declared.videos &&
           hasManifest &&
           (!requireMediaFiles ||
               _hasAllMediaFiles(
@@ -4266,7 +4458,8 @@ class BackupService {
                     archiveEntrySizes: archiveEntrySizes,
                     requireMediaFiles: requireMediaFiles,
                   )),
-      texts: declared.texts &&
+      texts:
+          declared.texts &&
           hasManifest &&
           (!requireMediaFiles ||
               _hasAllMediaFiles(
@@ -4283,7 +4476,8 @@ class BackupService {
                     archiveEntrySizes: archiveEntrySizes,
                     requireMediaFiles: requireMediaFiles,
                   )),
-      tasks: !kIsWeb &&
+      tasks:
+          !kIsWeb &&
           declared.tasks &&
           const [
             'synthesis/tasks.json',
@@ -4304,7 +4498,8 @@ class BackupService {
                 readFile: readFile,
                 archiveEntries: entries,
               )),
-      ankiData: !kIsWeb &&
+      ankiData:
+          !kIsWeb &&
           declared.ankiData &&
           (entries.contains('anki/collection.anki2') ||
               entries.contains('collection.anki2')) &&
@@ -4316,7 +4511,8 @@ class BackupService {
                 archiveEntrySizes: archiveEntrySizes,
                 requireMediaFiles: requireMediaFiles,
               )),
-      browserCookies: declared.browserCookies &&
+      browserCookies:
+          declared.browserCookies &&
           !kIsWeb &&
           _hasBrowserCookieArchiveEntry(entries),
     );
@@ -4420,8 +4616,9 @@ class BackupService {
       if (value is! Map) return false;
       final reference = value['fileReference'];
       final artifact = value['temporaryArtifact'];
-      final artifactExecutionId =
-          artifact is Map ? artifact['executionId'] : null;
+      final artifactExecutionId = artifact is Map
+          ? artifact['executionId']
+          : null;
       final artifactBlockId = artifact is Map ? artifact['blockId'] : null;
       if (reference is! String ||
           artifact is! Map ||
@@ -4462,7 +4659,8 @@ class BackupService {
       if (value is String && value.startsWith(_portableAppDataPathPrefix)) {
         final relative = value.substring(_portableAppDataPathPrefix.length);
         final isTaskAttachment = relative.startsWith('attachments/');
-        final isCatCatchFile = relative.startsWith('catcatch/') &&
+        final isCatCatchFile =
+            relative.startsWith('catcatch/') &&
             _isCatCatchMediaPath(relative.substring('catcatch/'.length));
         final isTemporaryFlowArtifact = relative.startsWith(
           'task_flow_temporary/',
@@ -4485,16 +4683,19 @@ class BackupService {
           final steps = rawSteps.toList();
           for (var index = 0; index < steps.length; index++) {
             final step = steps[index];
-            final successor =
-                index + 1 < steps.length ? steps[index + 1] : null;
+            final successor = index + 1 < steps.length
+                ? steps[index + 1]
+                : null;
             final executionId = value['id'];
-            final cleanupStatus =
-                step is Map ? step['artifactCleanupStatus'] : null;
+            final cleanupStatus = step is Map
+                ? step['artifactCleanupStatus']
+                : null;
             final result = step is Map ? step['result'] : null;
             final snapshot = value['snapshot'];
             final snapshotFlow = snapshot is Map ? snapshot['flow'] : null;
-            final snapshotBlocks =
-                snapshotFlow is Map ? snapshotFlow['blocks'] : null;
+            final snapshotBlocks = snapshotFlow is Map
+                ? snapshotFlow['blocks']
+                : null;
             final snapshotBlock =
                 snapshotBlocks is List && index < snapshotBlocks.length
                     ? snapshotBlocks[index]
@@ -4510,7 +4711,8 @@ class BackupService {
               executionId: executionId is String ? executionId : '',
               expectedBlockId: expectedBlockId,
             );
-            final hasSuccessfulSuccessor = successor is Map &&
+            final hasSuccessfulSuccessor =
+                successor is Map &&
                 successor['outcome'] == 'succeeded' &&
                 hasPersistableFlowPayload(successor['result']);
             // Validate ownership even when the archive contains the referenced
@@ -4672,9 +4874,11 @@ class BackupService {
       return hasNonEmptyList(dbData, foldersKey);
     }
 
-    final hasChatData = normalizedEntries.contains('chat_data.json') ||
+    final hasChatData =
+        normalizedEntries.contains('chat_data.json') ||
         (isV1 && hasV1Preference(_isChatPrefKey));
-    final chatAttachmentsPresent = _hasAllReferencedAttachmentFiles(
+    final chatAttachmentsPresent =
+        _hasAllReferencedAttachmentFiles(
           chatPrefs: isV1 ? v1Prefs : chatPrefs,
           archiveEntries: normalizedEntries,
           requireFiles: requireAttachmentFiles,
@@ -4690,7 +4894,8 @@ class BackupService {
 
     return BackupSelection(
       chatRecordsAndAttachments: hasChatData && chatAttachmentsPresent,
-      settings: hasSettingsPreference(settingsPrefs) ||
+      settings:
+          hasSettingsPreference(settingsPrefs) ||
           (isV1 &&
               hasV1Preference(
                 (key) =>
@@ -4698,7 +4903,8 @@ class BackupService {
                     key != _browserCookieRetentionKey &&
                     !DataMigrationService.isFormatMetadataKey(key),
               )),
-      pictures: hasMediaData(
+      pictures:
+          hasMediaData(
             'image_records',
             ManifestTables.imageFolders,
             'pictures',
@@ -4712,7 +4918,8 @@ class BackupService {
                 archiveEntrySizes: archiveEntrySizes,
                 requireMediaFiles: requireMediaFiles,
               )),
-      audio: (hasMediaData(
+      audio:
+          (hasMediaData(
                 'audio_records',
                 ManifestTables.audioFolders,
                 'tts_audio',
@@ -4727,7 +4934,8 @@ class BackupService {
                 archiveEntrySizes: archiveEntrySizes,
                 requireMediaFiles: requireMediaFiles,
               )),
-      videos: hasMediaData(
+      videos:
+          hasMediaData(
             'video_records',
             ManifestTables.videoFolders,
             'videos',
@@ -4741,7 +4949,8 @@ class BackupService {
                 archiveEntrySizes: archiveEntrySizes,
                 requireMediaFiles: requireMediaFiles,
               )),
-      texts: hasMediaData(
+      texts:
+          hasMediaData(
             'text_records',
             ManifestTables.textFolders,
             'texts',
@@ -4755,7 +4964,8 @@ class BackupService {
                 archiveEntrySizes: archiveEntrySizes,
                 requireMediaFiles: requireMediaFiles,
               )),
-      tasks: !kIsWeb &&
+      tasks:
+          !kIsWeb &&
           hasTaskData &&
           _hasCompleteFileInventory(
             manifest: manifest,
@@ -4769,7 +4979,8 @@ class BackupService {
                 readFile: readFile,
                 archiveEntries: normalizedEntries,
               )),
-      ankiData: !kIsWeb &&
+      ankiData:
+          !kIsWeb &&
           (normalizedEntries.contains('anki/collection.anki2') ||
               normalizedEntries.contains('collection.anki2')) &&
           (!requireMediaFiles ||
@@ -4892,8 +5103,9 @@ class BackupService {
   }
 
   static String? _canonicalTaskPayloadName(String name) {
-    var normalized =
-        name.startsWith('files/') ? name.substring('files/'.length) : name;
+    var normalized = name.startsWith('files/')
+        ? name.substring('files/'.length)
+        : name;
     if (normalized == 'tasks/synthesis_tasks.json') {
       normalized = 'synthesis/tasks.json';
     } else if (normalized == 'tasks/catcatch_tasks.json') {
@@ -4999,7 +5211,8 @@ class BackupService {
       'anki',
       'attachments',
     };
-    final appDirectory = restoreAppDirectoryForTesting ??
+    final appDirectory =
+        restoreAppDirectoryForTesting ??
         (kIsWeb || WebFileStore.isTestMode ? null : await AppStorage.directory);
     final nameRulesByDirectory = <String, (bool, bool)>{};
     final canonicalTargetDirectories = <String, String>{};
@@ -5073,17 +5286,19 @@ class BackupService {
       );
       final windowsNameNormalization =
           restorePathsWindowsNameNormalizationInsensitiveForTesting == true ||
-              (restorePathsWindowsNameNormalizationInsensitiveForTesting ==
-                      null &&
+          (restorePathsWindowsNameNormalizationInsensitiveForTesting == null &&
                   Platform.isWindows);
       if (caseInsensitive || windowsNameNormalization) {
-        final candidateHasExpansion = caseInsensitive &&
+        final candidateHasExpansion =
+            caseInsensitive &&
                 restorePathsCaseExpansionInsensitiveForTesting == true ||
             caseInsensitive && _hasExpandingCaseFold(candidate.destination);
-        final candidateHasWindowsNameNormalization = windowsNameNormalization &&
+        final candidateHasWindowsNameNormalization =
+            windowsNameNormalization &&
             _windowsNormalizedRestorePath(candidate.destination) !=
                 candidate.destination;
-        final possibleCandidates = candidateHasExpansion ||
+        final possibleCandidates =
+            candidateHasExpansion ||
                 candidateHasWindowsNameNormalization ||
                 windowsNameNormalization
             ? registeredCandidates
@@ -5141,7 +5356,8 @@ class BackupService {
         () => <_RestoreCollisionCandidate>[],
       );
       if (matches.isNotEmpty) {
-        final sharedTaskAttachmentAlias = isAttachment &&
+        final sharedTaskAttachmentAlias =
+            isAttachment &&
             matches.length == 1 &&
             _isSafeSharedTaskAttachmentAlias(
               matches.single,
@@ -5265,7 +5481,8 @@ class BackupService {
     final destination = current.destination;
     final relativePath = destination.substring('attachments/'.length);
     final taskAlias = 'task_flow_attachments/$relativePath';
-    final isAliasPair = (previous.normalizedSourcePath == destination &&
+    final isAliasPair =
+        (previous.normalizedSourcePath == destination &&
             current.normalizedSourcePath == taskAlias) ||
         (current.normalizedSourcePath == destination &&
             previous.normalizedSourcePath == taskAlias);
@@ -5305,9 +5522,7 @@ class BackupService {
       final resolvedParent = await directory.resolveSymbolicLinks();
       return p.normalize(p.joinAll([resolvedParent, ...missingSegments]));
     } catch (error) {
-      throw DataManagementPreflightException(
-        '无法检查恢复目标目录是否指向相同位置，已取消导入：$error',
-      );
+      throw DataManagementPreflightException('无法检查恢复目标目录是否指向相同位置，已取消导入：$error');
     }
   }
 
@@ -5399,19 +5614,18 @@ class BackupService {
       if (leftOriginalPart == rightOriginalPart) {
         continue;
       }
-      final caseEquivalent = _caseInsensitiveRestorePath(leftPart) ==
+      final caseEquivalent =
+          _caseInsensitiveRestorePath(leftPart) ==
           _caseInsensitiveRestorePath(rightPart);
       final windowsNameNormalization =
           restorePathsWindowsNameNormalizationInsensitiveForTesting == true ||
-              (restorePathsWindowsNameNormalizationInsensitiveForTesting ==
-                      null &&
+          (restorePathsWindowsNameNormalizationInsensitiveForTesting == null &&
                   Platform.isWindows);
-      final windowsNamesMatch = windowsNameNormalization &&
+      final windowsNamesMatch =
+          windowsNameNormalization &&
           _windowsNormalizedCaseInsensitiveRestorePath(leftPart) ==
               _windowsNormalizedCaseInsensitiveRestorePath(rightPart);
-      final parentDirectory = p.joinAll([
-        ...leftParts.take(i),
-      ]);
+      final parentDirectory = p.joinAll([...leftParts.take(i)]);
       if (caseEquivalent) {
         if (!await _restoreTargetNamesAreEquivalent(
           parentDirectory,
@@ -5560,8 +5774,9 @@ class BackupService {
     }
     if (archivedAttachmentKeys.isEmpty) return;
 
-    final appDirectory =
-        kIsWeb || WebFileStore.isTestMode ? null : await AppStorage.directory;
+    final appDirectory = kIsWeb || WebFileStore.isTestMode
+        ? null
+        : await AppStorage.directory;
 
     final protectedKeys = <String>{...taskFlowAttachmentKeysToPreserve};
     if (selection.tasks && !selection.chatRecordsAndAttachments) {
@@ -5591,7 +5806,8 @@ class BackupService {
           archivedAttachmentKeys[j],
         )) {
           final destination = archivedAttachmentKeys[i];
-          final taskAlias = 'task_flow_attachments/'
+          final taskAlias =
+              'task_flow_attachments/'
               '${destination.substring('attachments/'.length)}';
           final isSharedTaskAttachment =
               destination == archivedAttachmentKeys[j] &&
@@ -5677,12 +5893,14 @@ class BackupService {
       if (leftPart == rightPart) continue;
       final normalizationEquivalent =
           unorm.nfc(leftPart) == unorm.nfc(rightPart);
-      final caseEquivalent = _caseInsensitiveRestorePath(leftPart) ==
+      final caseEquivalent =
+          _caseInsensitiveRestorePath(leftPart) ==
           _caseInsensitiveRestorePath(rightPart);
       final expandedEquivalent =
           _expandedCaseInsensitiveRestorePath(leftPart) ==
               _expandedCaseInsensitiveRestorePath(rightPart);
-      final windowsEquivalent = (Platform.isWindows ||
+      final windowsEquivalent =
+          (Platform.isWindows ||
               restorePathsWindowsNameNormalizationInsensitiveForTesting ==
                   true) &&
           _windowsNormalizedCaseInsensitiveRestorePath(leftPart) ==
@@ -5732,6 +5950,604 @@ class BackupService {
     }
   }
 
+  static Future<List<({String subDir, String fileName, Uint8List bytes})>>
+  _convertLegacyArchiveEntries(
+    _RestoreMetadata metadata,
+    List<({String subDir, String fileName, Uint8List bytes})> entries,
+  ) async {
+    final dbData = metadata.dbData;
+    if (dbData == null) return entries;
+    const schemas = <({String root, String table, String extension})>[
+      (root: 'pictures', table: 'image_records', extension: 'jpg'),
+      (root: 'videos', table: 'video_records', extension: 'mp4'),
+      (root: 'texts', table: 'text_records', extension: 'txt'),
+      (root: 'tts_audio', table: 'audio_records', extension: 'wav'),
+    ];
+    final consumed = <String>{};
+    final converted = <({String subDir, String fileName, Uint8List bytes})>[];
+    final referenceMappings = <DirectoryReferenceMapping>[];
+    for (final schema in schemas) {
+      final records = dbData[schema.table];
+      if (records is! List) continue;
+      final byPath = {
+        for (final entry in entries)
+          if (entry.subDir == schema.root) entry.fileName: entry,
+      };
+      final files = <LegacyDirectoryFile>[];
+      for (final raw in records.whereType<Map>()) {
+        final hash = raw['hash'];
+        if (hash is! String || hash.isEmpty) continue;
+        final format =
+            raw['format'] is String && (raw['format'] as String).isNotEmpty
+            ? raw['format'] as String
+            : schema.extension;
+        final directoryRecordPath =
+            raw['directoryPath'] ?? raw['directory_path'];
+        final oldName = directoryRecordPath is String
+            ? directoryRecordPath
+            : schema.root == 'texts'
+            ? '$hash.txt'
+            : '$hash.$format';
+        final entry = byPath[oldName];
+        if (entry == null) continue;
+        final companionName = schema.root == 'tts_audio'
+            ? directoryRecordPath is String
+                  ? '$oldName.txt'
+                  : '$hash.txt'
+            : null;
+        final companion = companionName == null ? null : byPath[companionName];
+        final id = raw['id'] is String && (raw['id'] as String).isNotEmpty
+            ? raw['id'] as String
+            : '$hash-${files.length}';
+        final name = raw['name'] is String && (raw['name'] as String).isNotEmpty
+            ? raw['name'] as String
+            : hash;
+        files.add(
+          LegacyDirectoryFile(
+            id: id,
+            folder: raw['folder'] is String ? raw['folder'] as String : '',
+            fileName: schema.root == 'texts'
+                ? '$name.${format == 'srt' || format == 'vtt' ? format : 'txt'}'
+                : '$name.$format',
+            legacyStoragePath: '${schema.root}/$oldName',
+            bytes: entry.bytes,
+            companionLegacyStoragePath: companionName == null
+                ? null
+                : '${schema.root}/$companionName',
+            companionBytes:
+                companion?.bytes ??
+                (schema.root == 'tts_audio' && raw['sourceText'] is String
+                    ? Uint8List.fromList(
+                        utf8.encode(raw['sourceText'] as String),
+                      )
+                    : null),
+          ),
+        );
+        consumed.add('${schema.root}/$oldName');
+        if (companion != null) consumed.add('${schema.root}/$companionName');
+      }
+      for (final entry in entries.where(
+        (item) =>
+            item.subDir == schema.root &&
+            !consumed.contains('${schema.root}/${item.fileName}'),
+      )) {
+        files.add(
+          LegacyDirectoryFile(
+            id: 'unindexed:${entry.fileName}',
+            folder: p.posix.dirname(entry.fileName) == '.'
+                ? ''
+                : p.posix.dirname(entry.fileName),
+            fileName: p.posix.basename(entry.fileName),
+            legacyStoragePath: '${schema.root}/${entry.fileName}',
+            bytes: entry.bytes,
+          ),
+        );
+      }
+      if (files.isEmpty) continue;
+      final plan = DirectoryMigrationPlan.build(
+        root: schema.root,
+        files: files,
+      );
+      referenceMappings.addAll(plan.referenceMappings);
+      for (final planned in plan.files) {
+        converted.add((
+          subDir: schema.root,
+          fileName: planned.path,
+          bytes: planned.source.bytes,
+        ));
+        if (planned.companionPath != null &&
+            planned.source.companionBytes != null) {
+          converted.add((
+            subDir: schema.root,
+            fileName: planned.companionPath!,
+            bytes: planned.source.companionBytes!,
+          ));
+        }
+        consumed.add(planned.source.legacyStoragePath);
+      }
+    }
+    final attachmentEntries = entries
+        .where((entry) => entry.subDir == 'attachments')
+        .toList();
+    if (attachmentEntries.isNotEmpty) {
+      final preferredNames = <String, String>{};
+      for (final prefs in [metadata.chatPrefs, metadata.v1Prefs]) {
+        final raw = prefs?['conversations'];
+        if (raw is! String) continue;
+        final conversations = jsonDecode(raw);
+        if (conversations is! List) continue;
+        void collect(Object? rawItems) {
+          if (rawItems is! List) return;
+          for (final rawItem in rawItems.whereType<Map>()) {
+            final name = rawItem['fileName'];
+            if (name is! String || name.isEmpty) continue;
+            for (final key in ['storagePath', 'thumbnailPath']) {
+              final path = rawItem[key];
+              if (path is! String) continue;
+              final normalized = path.replaceAll('\\', '/');
+              final index = normalized.lastIndexOf('/attachments/');
+              final canonical = index >= 0
+                  ? normalized.substring(index + 1)
+                  : normalized;
+              preferredNames.putIfAbsent(canonical, () => name);
+            }
+          }
+        }
+
+        for (final conversation in conversations.whereType<Map>()) {
+          collect(conversation['draftAttachments']);
+          for (final message
+              in (conversation['messages'] as List? ?? const [])
+                  .whereType<Map>()) {
+            collect(message['attachments']);
+          }
+        }
+      }
+      final attachmentPlan = DirectoryMigrationPlan.build(
+        root: 'attachments',
+        files: [
+          for (final entry in attachmentEntries)
+            LegacyDirectoryFile(
+              id: entry.fileName,
+              folder: p.posix.dirname(entry.fileName) == '.'
+                  ? ''
+                  : p.posix.dirname(entry.fileName),
+              fileName: preferredNames[entry.fileName] == null
+                  ? p.posix.basename(entry.fileName)
+                  : p.posix.basename(preferredNames[entry.fileName]!),
+              legacyStoragePath: 'attachments/${entry.fileName}',
+              legacyAliases: entry.fileName.startsWith('temp_edited/')
+                  ? const []
+                  : ['temp_edited/${p.posix.basename(entry.fileName)}'],
+              bytes: entry.bytes,
+            ),
+        ],
+      );
+      referenceMappings.addAll(attachmentPlan.referenceMappings);
+      final targets = {
+        for (final file in attachmentPlan.files)
+          file.source.legacyStoragePath.substring('attachments/'.length): file,
+      };
+      for (final entry in attachmentEntries) {
+        final file = targets[entry.fileName]!;
+        converted.add((
+          subDir: 'attachments',
+          fileName: file.path,
+          bytes: file.source.bytes,
+        ));
+        consumed.add('attachments/${entry.fileName}');
+      }
+    }
+    converted.addAll(
+      entries.where(
+        (entry) =>
+            !((entry.subDir == 'attachments' &&
+                    consumed.contains('attachments/${entry.fileName}')) ||
+                schemas.any(
+                  (schema) =>
+                      schema.root == entry.subDir &&
+                      consumed.contains('${schema.root}/${entry.fileName}'),
+                )),
+      ),
+    );
+    if (referenceMappings.isNotEmpty) {
+      for (var index = 0; index < converted.length; index++) {
+        final entry = converted[index];
+        final kind = switch ('${entry.subDir}/${entry.fileName}') {
+          'synthesis/tasks.json' => 'synthesis',
+          'background/tasks.json' => 'background',
+          'catcatch/tasks.json' => 'catcatch',
+          'task_flows/flows.json' => 'flow',
+          'task_flows/executions.json' => 'execution',
+          _ => null,
+        };
+        if (kind == null) continue;
+        final decoded = jsonDecode(utf8.decode(entry.bytes));
+        if (decoded is! List) continue;
+        for (final row in decoded.whereType<Map>()) {
+          for (final mapping in referenceMappings) {
+            final references = TaskReferences(
+              mapping.root,
+              mapping.from,
+              mapping.to,
+            );
+            switch (kind) {
+              case 'synthesis':
+                references.synthesis(row);
+              case 'background':
+                references.background(row);
+              case 'catcatch':
+                references.catcatch(row);
+              case 'flow':
+                references.flow(row);
+              case 'execution':
+                references.execution(row);
+            }
+          }
+        }
+        converted[index] = (
+          subDir: entry.subDir,
+          fileName: entry.fileName,
+          bytes: Uint8List.fromList(utf8.encode(jsonEncode(decoded))),
+        );
+      }
+      for (final prefs in [metadata.chatPrefs, metadata.v1Prefs]) {
+        if (prefs == null || prefs['conversations'] is! String) continue;
+        final decoded = jsonDecode(prefs['conversations'] as String);
+        if (decoded is! List) continue;
+        for (final conversation in decoded.whereType<Map>()) {
+          for (final mapping in referenceMappings) {
+            TaskReferences(
+              mapping.root,
+              mapping.from,
+              mapping.to,
+            ).conversation(conversation);
+          }
+        }
+        prefs['conversations'] = jsonEncode(decoded);
+      }
+    }
+    return converted;
+  }
+
+  /// Converts staged restore payloads using lazy file reads. Only the JSON
+  /// reference file being rewritten and one payload being copied are resident
+  /// in memory at a time.
+  static Future<
+    List<
+      ({String subDir, String fileName, Future<Uint8List> Function() loadBytes})
+    >
+  >
+  _convertLegacyArchiveStagedFiles(
+    _RestoreMetadata metadata,
+    List<({String subDir, String fileName, String path})> entries,
+  ) async {
+    final dbData = metadata.dbData;
+    if (dbData == null) {
+      return [
+        for (final entry in entries)
+          (
+            subDir: entry.subDir,
+            fileName: entry.fileName,
+            loadBytes: () => File(entry.path).readAsBytes(),
+          ),
+      ];
+    }
+    const schemas = <({String root, String table, String extension})>[
+      (root: 'pictures', table: 'image_records', extension: 'jpg'),
+      (root: 'videos', table: 'video_records', extension: 'mp4'),
+      (root: 'texts', table: 'text_records', extension: 'txt'),
+      (root: 'tts_audio', table: 'audio_records', extension: 'wav'),
+    ];
+    final consumed = <String>{};
+    final converted =
+        <
+          ({
+            String subDir,
+            String fileName,
+            Future<Uint8List> Function() loadBytes,
+          })
+        >[];
+    final mappings = <DirectoryReferenceMapping>[];
+    Future<Uint8List> loadPath(String path) async => File(path).readAsBytes();
+
+    for (final schema in schemas) {
+      final rawRecords = dbData[schema.table];
+      if (rawRecords is! List) continue;
+      final byPath = {
+        for (final entry in entries)
+          if (entry.subDir == schema.root) entry.fileName: entry,
+      };
+      final files = <LegacyDirectoryFile>[];
+      for (final raw in rawRecords.whereType<Map>()) {
+        final rawHash = raw['hash'];
+        if (rawHash is! String || rawHash.isEmpty) continue;
+        final format =
+            raw['format'] is String && (raw['format'] as String).isNotEmpty
+            ? raw['format'] as String
+            : schema.extension;
+        final directoryRecordPath =
+            raw['directoryPath'] ?? raw['directory_path'];
+        final sourceName = directoryRecordPath is String
+            ? directoryRecordPath
+            : schema.root == 'texts'
+            ? '$rawHash.txt'
+            : '$rawHash.$format';
+        final source = byPath[sourceName];
+        if (source == null) continue;
+        final companionName = schema.root == 'tts_audio'
+            ? directoryRecordPath is String
+                  ? '$sourceName.txt'
+                  : '$rawHash.txt'
+            : null;
+        final companion = companionName == null ? null : byPath[companionName];
+        final name = raw['name'] is String && (raw['name'] as String).isNotEmpty
+            ? raw['name'] as String
+            : rawHash;
+        final path = source.path;
+        files.add(
+          LegacyDirectoryFile(
+            id: raw['id'] is String ? raw['id'] as String : rawHash,
+            folder: raw['folder'] is String ? raw['folder'] as String : '',
+            fileName: schema.root == 'texts'
+                ? '$name.${format == 'srt' || format == 'vtt' ? format : 'txt'}'
+                : '$name.$format',
+            legacyStoragePath: '${schema.root}/$sourceName',
+            loadBytes: () => loadPath(path),
+            companionLegacyStoragePath: companionName == null
+                ? null
+                : '${schema.root}/$companionName',
+            companionAvailable:
+                companion != null ||
+                (raw['sourceText'] is String &&
+                    (raw['sourceText'] as String).isNotEmpty),
+            companionByteLength: raw['sourceText'] is String
+                ? utf8.encode(raw['sourceText'] as String).length
+                : 0,
+            loadCompanionBytes: companion != null
+                ? () => loadPath(companion.path)
+                : raw['sourceText'] is String
+                ? () async => Uint8List.fromList(
+                    utf8.encode(raw['sourceText'] as String),
+                  )
+                : null,
+          ),
+        );
+        consumed.add('${schema.root}/$sourceName');
+        if (companion != null) consumed.add('${schema.root}/$companionName');
+      }
+      for (final source in entries.where(
+        (item) =>
+            item.subDir == schema.root &&
+            !consumed.contains('${schema.root}/${item.fileName}'),
+      )) {
+        final path = source.path;
+        files.add(
+          LegacyDirectoryFile(
+            id: 'unindexed:${source.fileName}',
+            folder: p.posix.dirname(source.fileName) == '.'
+                ? ''
+                : p.posix.dirname(source.fileName),
+            fileName: p.posix.basename(source.fileName),
+            legacyStoragePath: '${schema.root}/${source.fileName}',
+            loadBytes: () => loadPath(path),
+          ),
+        );
+      }
+      if (files.isEmpty) continue;
+      final plan = DirectoryMigrationPlan.build(
+        root: schema.root,
+        files: files,
+      );
+      mappings.addAll(plan.referenceMappings);
+      for (final file in plan.files) {
+        converted.add((
+          subDir: schema.root,
+          fileName: file.path,
+          loadBytes: file.source.readBytes,
+        ));
+        if (file.companionPath != null) {
+          converted.add((
+            subDir: schema.root,
+            fileName: file.companionPath!,
+            loadBytes: () async =>
+                await file.source.readCompanionBytes() ?? Uint8List(0),
+          ));
+        }
+        consumed.add(file.source.legacyStoragePath);
+      }
+    }
+
+    final attachmentSources = entries
+        .where((entry) => entry.subDir == 'attachments')
+        .toList();
+    if (attachmentSources.isNotEmpty) {
+      final plan = DirectoryMigrationPlan.build(
+        root: 'attachments',
+        files: [
+          for (final entry in attachmentSources)
+            LegacyDirectoryFile(
+              id: entry.fileName,
+              folder: p.posix.dirname(entry.fileName) == '.'
+                  ? ''
+                  : p.posix.dirname(entry.fileName),
+              fileName: p.posix.basename(entry.fileName),
+              legacyStoragePath: 'attachments/${entry.fileName}',
+              legacyAliases: [
+                'temp_edited/${p.posix.basename(entry.fileName)}',
+              ],
+              loadBytes: () => loadPath(entry.path),
+            ),
+        ],
+      );
+      mappings.addAll(plan.referenceMappings);
+      for (final file in plan.files) {
+        converted.add((
+          subDir: 'attachments',
+          fileName: file.path,
+          loadBytes: file.source.readBytes,
+        ));
+        consumed.add(file.source.legacyStoragePath);
+      }
+    }
+    converted.addAll([
+      for (final entry in entries)
+        if (!((entry.subDir == 'attachments' &&
+                consumed.contains('attachments/${entry.fileName}')) ||
+            schemas.any(
+              (schema) =>
+                  schema.root == entry.subDir &&
+                  consumed.contains('${schema.root}/${entry.fileName}'),
+            )))
+          (
+            subDir: entry.subDir,
+            fileName: entry.fileName,
+            loadBytes: () => loadPath(entry.path),
+          ),
+    ]);
+
+    if (mappings.isNotEmpty) {
+      for (var index = 0; index < converted.length; index++) {
+        final entry = converted[index];
+        final kind = switch ('${entry.subDir}/${entry.fileName}') {
+          'synthesis/tasks.json' => 'synthesis',
+          'background/tasks.json' => 'background',
+          'catcatch/tasks.json' => 'catcatch',
+          'task_flows/flows.json' => 'flow',
+          'task_flows/executions.json' => 'execution',
+          _ => null,
+        };
+        if (kind == null) continue;
+        final decoded = jsonDecode(utf8.decode(await entry.loadBytes()));
+        if (decoded is! List) continue;
+        for (final row in decoded.whereType<Map>()) {
+          for (final mapping in mappings) {
+            final references = TaskReferences(
+              mapping.root,
+              mapping.from,
+              mapping.to,
+            );
+            switch (kind) {
+              case 'synthesis':
+                references.synthesis(row);
+              case 'background':
+                references.background(row);
+              case 'catcatch':
+                references.catcatch(row);
+              case 'flow':
+                references.flow(row);
+              case 'execution':
+                references.execution(row);
+            }
+          }
+        }
+        final rewritten = Uint8List.fromList(utf8.encode(jsonEncode(decoded)));
+        converted[index] = (
+          subDir: entry.subDir,
+          fileName: entry.fileName,
+          loadBytes: () async => rewritten,
+        );
+      }
+    }
+    return converted;
+  }
+
+  static Future<void> _publishRestoredEntry(
+    String subDir,
+    String fileName,
+    Uint8List bytes,
+  ) async {
+    if (!DirectoryMode.enabled ||
+        !const {
+          'pictures',
+          'videos',
+          'texts',
+          'tts_audio',
+          'attachments',
+        }.contains(subDir)) {
+      await writeBackupFile(subDir, fileName, bytes);
+      return;
+    }
+    if (!DirectoryStore.isValidPath(fileName)) {
+      throw ArgumentError.value(fileName, 'fileName');
+    }
+    final store = await DirectoryMode.store(subDir);
+    final segments = fileName.split('/');
+    var parent = '';
+    for (final segment in segments.take(segments.length - 1)) {
+      final target = parent.isEmpty ? segment : '$parent/$segment';
+      final current = await store.list(parent);
+      if (!current.any((entry) => entry.path == target && entry.isFolder)) {
+        await store.createFolder(target, exact: true);
+      }
+      parent = target;
+    }
+    var replace = false;
+    try {
+      await store.read(fileName);
+      replace = true;
+    } on DirectoryEntryUnavailable {
+      replace = false;
+    }
+    await store.write(fileName, bytes, replace: replace, exact: true);
+  }
+
+  static Future<void> _restoreDirectoryFolders(
+    _RestoreMetadata metadata,
+    BackupSelection selection,
+  ) async {
+    if (!DirectoryMode.enabled ||
+        !selection.includeMediaFiles ||
+        metadata.dbData == null) {
+      return;
+    }
+    final roots = <({String root, String table, bool selected})>[
+      (
+        root: 'pictures',
+        table: ManifestTables.imageFolders,
+        selected: selection.pictures,
+      ),
+      (
+        root: 'videos',
+        table: ManifestTables.videoFolders,
+        selected: selection.videos,
+      ),
+      (
+        root: 'texts',
+        table: ManifestTables.textFolders,
+        selected: selection.texts,
+      ),
+      (
+        root: 'tts_audio',
+        table: ManifestTables.audioFolders,
+        selected: selection.audio,
+      ),
+    ];
+    for (final item in roots) {
+      if (!item.selected) continue;
+      final values = metadata.dbData![item.table];
+      if (values is! List) continue;
+      final store = await DirectoryMode.store(item.root);
+      final folders = values.whereType<String>().toList()
+        ..sort((a, b) => a.split('/').length.compareTo(b.split('/').length));
+      for (final folder in folders) {
+        if (!DirectoryStore.isValidPath(folder)) {
+          throw ArgumentError.value(folder, 'folder');
+        }
+        final segments = folder.split('/');
+        var parent = '';
+        for (final segment in segments) {
+          final target = parent.isEmpty ? segment : '$parent/$segment';
+          final current = await store.list(parent);
+          if (!current.any((entry) => entry.path == target && entry.isFolder)) {
+            await store.createFolder(target, exact: true);
+          }
+          parent = target;
+        }
+      }
+    }
+  }
+
   /// Checks the destination snapshot before any selected data is changed.
   static Future<void> _preflightBrowserCookieMerge(
     BackupSelection selection,
@@ -5764,8 +6580,7 @@ class BackupService {
       try {
         final existingCookies = replaceExisting
             ? const <Map<String, dynamic>>[]
-            : (await BrowserCookieService.getCookiesFromFileChecked())
-                .values
+            : (await BrowserCookieService.getCookiesFromFileChecked()).values
                 .expand((cookies) => cookies)
                 .toList();
         final importedCookies = (jsonDecode(utf8.decode(cookieData)) as List)
@@ -5805,8 +6620,7 @@ class BackupService {
   static Future<void> restoreBrowserCookiesSnapshotForTest(
     Uint8List cookieData, {
     bool replaceExisting = false,
-  }) =>
-      _restoreBrowserCookiesAfterDataRestore(
+  }) => _restoreBrowserCookiesAfterDataRestore(
         const BackupSelection(
           chatRecordsAndAttachments: false,
           settings: false,
@@ -5873,7 +6687,10 @@ class BackupService {
     bool useStartupPreferenceAdapter = false,
   }) async {
     // 恢复数据库记录（使用已解析校验的数据）
-    if (metadata.dbData != null) {
+    if (DirectoryMode.enabled) {
+      // Media records are transient projections of the restored directory
+      // tree. Never reopen the retired hash manifest after cutover.
+    } else if (metadata.dbData != null) {
       await _restoreDatabaseFromJson(metadata.dbData!, selection: selection);
     } else if (selection.pictures ||
         selection.audio ||
@@ -5979,8 +6796,9 @@ class BackupService {
   static Future<bool> _restoreArchiveEntry(
       String rawKey,
       BackupSelection selection,
-      Future<void> Function(String subDir, String fileName) writeEntry,
-      {bool deferAnkiMigrationMarkerInvalidation = false}) async {
+    Future<void> Function(String subDir, String fileName) writeEntry, {
+    bool deferAnkiMigrationMarkerInvalidation = false,
+  }) async {
     var key = rawKey;
 
     // ZIP 归档可能包含显式目录条目；它们不是数据文件，不能作为类别
@@ -6237,7 +7055,8 @@ class BackupService {
                 ?.cast<String>() ??
             <String>[]
         : <String>[];
-    final usesLegacyFolders = (selection.texts && textFolders.isEmpty) ||
+    final usesLegacyFolders =
+        (selection.texts && textFolders.isEmpty) ||
         (selection.audio && audioFolders.isEmpty) ||
         (selection.pictures && imageFolders.isEmpty) ||
         (selection.videos && videoFolders.isEmpty);
@@ -6253,25 +7072,25 @@ class BackupService {
 
     // 选择性恢复：勾选的类别清空后从备份恢复，未勾选的类别保持原样。
     // 选中的类别：先清除现有记录，再写入备份中的记录（即使备份中为空）。
-    if (selection.pictures) {
+    if (!DirectoryMode.enabled && selection.pictures) {
       await ManifestDatabase.clearRecords('image_records');
       for (final record in imageRecords) {
         await ManifestDatabase.insertImageRecord(record);
       }
     }
-    if (selection.audio) {
+    if (!DirectoryMode.enabled && selection.audio) {
       await ManifestDatabase.clearRecords('audio_records');
       for (final record in audioRecords) {
         await ManifestDatabase.insertAudioRecord(record);
       }
     }
-    if (selection.videos) {
+    if (!DirectoryMode.enabled && selection.videos) {
       await ManifestDatabase.clearRecords('video_records');
       for (final record in videoRecords) {
         await ManifestDatabase.insertVideoRecord(record);
       }
     }
-    if (selection.texts) {
+    if (!DirectoryMode.enabled && selection.texts) {
       await ManifestDatabase.clearRecords('text_records');
       for (final record in textRecords) {
         await ManifestDatabase.insertTextRecord(record);
@@ -6280,7 +7099,7 @@ class BackupService {
 
     // Restore folders only for selected record types;
     // unselected types keep their existing folders.
-    if (selection.texts) {
+    if (!DirectoryMode.enabled && selection.texts) {
       final dirs = textFolders.isNotEmpty ? textFolders : folders;
       await ManifestDatabase.clearFolders(
         recordTable: ManifestTables.textRecords,
@@ -6292,7 +7111,7 @@ class BackupService {
         );
       }
     }
-    if (selection.audio) {
+    if (!DirectoryMode.enabled && selection.audio) {
       final dirs = audioFolders.isNotEmpty ? audioFolders : folders;
       await ManifestDatabase.clearFolders(
         recordTable: ManifestTables.audioRecords,
@@ -6304,7 +7123,7 @@ class BackupService {
         );
       }
     }
-    if (selection.pictures) {
+    if (!DirectoryMode.enabled && selection.pictures) {
       final dirs = imageFolders.isNotEmpty ? imageFolders : folders;
       await ManifestDatabase.clearFolders(
         recordTable: ManifestTables.imageRecords,
@@ -6316,7 +7135,7 @@ class BackupService {
         );
       }
     }
-    if (selection.videos) {
+    if (!DirectoryMode.enabled && selection.videos) {
       final dirs = videoFolders.isNotEmpty ? videoFolders : folders;
       await ManifestDatabase.clearFolders(
         recordTable: ManifestTables.videoRecords,
@@ -6365,8 +7184,9 @@ class BackupService {
       if (!removed) throw StateError('Could not schedule attachment migration');
     }
     final keys = prefs?.getKeys() ?? await startupPrefs!.getKeys();
-    final keysToRemove =
-        keys.where((k) => _isKeyInSelection(k, selection)).toList();
+    final keysToRemove = keys
+        .where((k) => _isKeyInSelection(k, selection))
+        .toList();
     for (final key in keysToRemove) {
       if (prefs != null) {
         await prefs.remove(key);
@@ -6457,7 +7277,9 @@ class BackupService {
   }
 
   static Future<bool> confirmAttachmentExport(
-      BuildContext context, AttachmentExportCheck? check) async {
+    BuildContext context,
+    AttachmentExportCheck? check,
+  ) async {
     if (check != null && check.issueCount > 0) {
       final proceed = await showDialog<bool>(
         context: context,
@@ -6471,10 +7293,12 @@ class BackupService {
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
-                  child: Text(s.backupRestoreCancel)),
+                child: Text(s.backupRestoreCancel),
+              ),
               FilledButton(
                   onPressed: () => Navigator.pop(ctx, true),
-                  child: Text(s.attachmentExportContinue)),
+                child: Text(s.attachmentExportContinue),
+              ),
             ],
           );
         },
@@ -6485,7 +7309,8 @@ class BackupService {
   }
 
   static Future<AttachmentExportCheck?> checkExportAttachments(
-      BackupSelection selection) async {
+    BackupSelection selection,
+  ) async {
     if (!selection.chatRecordsAndAttachments || !selection.includeMediaFiles)
       return null;
     final prefs = await SharedPreferences.getInstance();
@@ -6526,7 +7351,8 @@ class BackupService {
         attachmentCheck = await checkExportAttachments(selection);
         if (!context.mounted ||
             !await confirmAttachmentExport(context, attachmentCheck) ||
-            !context.mounted) return false;
+            !context.mounted)
+          return false;
       }
       final defaultName = await _nextBackupFileName();
 
@@ -6568,8 +7394,9 @@ class BackupService {
             BackupLocationManager.noBackupDirectorySelectedMessage) {
           displayPath = l10n.backupServiceNoBackupFolderSelected;
         }
-        savedLocation =
-            displayPath.isEmpty ? defaultName : '$displayPath/$defaultName';
+        savedLocation = displayPath.isEmpty
+            ? defaultName
+            : '$displayPath/$defaultName';
       } else {
         // 桌面：先选择保存位置，再流式写入，避免把整个备份留在内存中。
         final saveLocation = await getSaveLocation(
@@ -6645,7 +7472,8 @@ class BackupService {
         final errorText = e.toString();
         final noBackupFolderError =
             BackupLocationManager.noBackupDirectoryWriteErrorMessage;
-        final isMissingBackupFolderError = (e is Exception &&
+        final isMissingBackupFolderError =
+            (e is Exception &&
                 errorText == 'Exception: $noBackupFolderError') ||
             (e is PlatformException &&
                 e.message == 'Exception: $noBackupFolderError');
@@ -6655,11 +7483,13 @@ class BackupService {
         if (onError != null) {
           onError(errorDetail);
         } else {
-          unawaited(showBackupOperationErrorDialog(
+          unawaited(
+            showBackupOperationErrorDialog(
             context: context,
             title: l10n.backupServiceExportFailed(''),
             diagnostic: errorDetail,
-          ));
+            ),
+          );
         }
       }
       return false;
@@ -6760,11 +7590,13 @@ class BackupService {
         if (onError != null) {
           onError(e);
         } else {
-          unawaited(showBackupOperationErrorDialog(
+          unawaited(
+            showBackupOperationErrorDialog(
             context: context,
             title: l10n.backupServiceRestoreFailed(''),
             diagnostic: e.toString(),
-          ));
+            ),
+          );
         }
       }
       // 重新抛出：让调用方区分"恢复失败"与"用户取消"
@@ -6805,7 +7637,8 @@ class BackupService {
       selection,
     );
 
-    final guardsBrowserAction = selection.browserCookies &&
+    final guardsBrowserAction =
+        selection.browserCookies &&
         BrowserProfileService.currentPlatformName != null;
     if (guardsBrowserAction) BrowserProfileService.beginAction();
     try {
@@ -6854,8 +7687,9 @@ class BackupService {
         startupPrefs = null;
         keys = prefs.getKeys();
       }
-      final keysToRemove =
-          keys.where((key) => _isKeyInSelection(key, selection)).toList();
+      final keysToRemove = keys
+          .where((key) => _isKeyInSelection(key, selection))
+          .toList();
       for (final key in keysToRemove) {
         if (prefs != null) {
           await prefs.remove(key);
@@ -6878,25 +7712,25 @@ class BackupService {
     final deleteFailed = cookieDeleteFailed || otherDeleteFailed;
 
     // 3. 媒体数据库记录 + 文件夹表（文件已由 _deleteSelectedFiles 删除）
-    if (selection.pictures) {
+    if (!DirectoryMode.enabled && selection.pictures) {
       await ManifestDatabase.clearRecords(ManifestTables.imageRecords);
       await ManifestDatabase.clearFolders(
         recordTable: ManifestTables.imageRecords,
       );
     }
-    if (selection.audio) {
+    if (!DirectoryMode.enabled && selection.audio) {
       await ManifestDatabase.clearRecords(ManifestTables.audioRecords);
       await ManifestDatabase.clearFolders(
         recordTable: ManifestTables.audioRecords,
       );
     }
-    if (selection.videos) {
+    if (!DirectoryMode.enabled && selection.videos) {
       await ManifestDatabase.clearRecords(ManifestTables.videoRecords);
       await ManifestDatabase.clearFolders(
         recordTable: ManifestTables.videoRecords,
       );
     }
-    if (selection.texts) {
+    if (!DirectoryMode.enabled && selection.texts) {
       await ManifestDatabase.clearRecords(ManifestTables.textRecords);
       await ManifestDatabase.clearFolders(
         recordTable: ManifestTables.textRecords,
@@ -7047,8 +7881,9 @@ class BackupService {
     bool isWebStore,
   ) {
     final preservedKeys = <String>{};
-    final attachmentDir =
-        appDir == null ? null : p.normalize(p.join(appDir, 'attachments'));
+    final attachmentDir = appDir == null
+        ? null
+        : p.normalize(p.join(appDir, 'attachments'));
 
     void preserveReference(String reference) {
       final slashPath = reference.replaceAll('\\', '/');
@@ -7166,8 +8001,9 @@ class BackupService {
       final appDir = await AppStorage.directory;
       final attachmentDir = Directory(p.join(appDir, 'attachments'));
       if (!await attachmentDir.exists()) return true;
-      final comparablePreservedKeys =
-          preservedKeys.map(_comparableAttachmentPath).toSet();
+      final comparablePreservedKeys = preservedKeys
+          .map(_comparableAttachmentPath)
+          .toSet();
       await for (final entity in attachmentDir.list(
         recursive: true,
         followLinks: false,
@@ -7196,8 +8032,9 @@ class BackupService {
       if (raw == null) return <String>{};
       final decoded = jsonDecode(raw);
       if (decoded is! List) return null;
-      final appDir =
-          kIsWeb || WebFileStore.isTestMode ? null : await AppStorage.directory;
+      final appDir = kIsWeb || WebFileStore.isTestMode
+          ? null
+          : await AppStorage.directory;
       final keys = <String>{};
 
       String? canonicalKey(Object? value) {
@@ -7309,10 +8146,58 @@ class BackupService {
   }) async {
     var deleteFailed = false;
 
+    if (DirectoryMode.enabled && selection.includeMediaFiles) {
+      for (final root in [
+        if (selection.pictures) 'pictures',
+        if (selection.audio) 'tts_audio',
+        if (selection.videos) 'videos',
+        if (selection.texts) 'texts',
+      ]) {
+        try {
+          final store = await DirectoryMode.store(root);
+          for (final entry in await store.list('')) {
+            await store.delete(
+              entry.path,
+              fileOnly: !entry.isFolder,
+              folderOnly: entry.isFolder,
+            );
+          }
+        } catch (error) {
+          debugPrint('Could not clear directory library $root: $error');
+          deleteFailed = true;
+        }
+      }
+      if (selection.chatRecordsAndAttachments) {
+        try {
+          final store = await DirectoryMode.store('attachments');
+          final keep = taskFlowAttachmentKeys
+              .map(_comparableAttachmentPath)
+              .toSet();
+          for (final path in (await store.scanFiles()).keys) {
+            if (keep.contains(_comparableAttachmentPath(path))) continue;
+            await store.delete(path, fileOnly: true);
+          }
+        } catch (error) {
+          debugPrint('Could not clear directory attachments: $error');
+          deleteFailed = true;
+        }
+      }
+      if (selection.audio &&
+          (completeFileInventories == null ||
+              completeFileInventories.contains(DataParts.audio))) {
+        if (!await _deleteStoredDirectory(_audioDraftsDirectory)) {
+          deleteFailed = true;
+        }
+        if (!await _deleteRootAudioRecordingDrafts()) deleteFailed = true;
+      }
+    }
+
     // 聊天附件与任务流输入共用 attachments/。保留未被本次替换的
     // flows.json / executions.json 所引用的文件，只清除其余聊天附件。
     // （includeMediaFiles=false 的结构化快照恢复不动附件文件）
-    if (selection.chatRecordsAndAttachments && selection.includeMediaFiles) {
+    if (!DirectoryMode.enabled &&
+        selection.chatRecordsAndAttachments &&
+        selection.includeMediaFiles) {
       if (taskFlowAttachmentKeys.isEmpty) {
         if (kIsWeb || WebFileStore.isTestMode) {
           try {
@@ -7335,7 +8220,9 @@ class BackupService {
     // 媒体：先按数据库记录逐文件删除（Web/测试模式同样生效），
     // 原生模式再删除整个目录以清理无记录的孤儿文件。
     // （includeMediaFiles=false 的结构化快照恢复不动媒体文件）
-    if (selection.pictures && selection.includeMediaFiles) {
+    if (!DirectoryMode.enabled &&
+        selection.pictures &&
+        selection.includeMediaFiles) {
       final records = await ManifestDatabase.getAllImageRecords();
       for (final record in records) {
         final hash = record['hash'] as String?;
@@ -7355,7 +8242,9 @@ class BackupService {
       }
       if (!await _deleteStoredDirectory('pictures')) deleteFailed = true;
     }
-    if (selection.audio && selection.includeMediaFiles) {
+    if (!DirectoryMode.enabled &&
+        selection.audio &&
+        selection.includeMediaFiles) {
       final records = await ManifestDatabase.getAllAudioRecords();
       for (final record in records) {
         final hash = record['hash'] as String?;
@@ -7377,7 +8266,9 @@ class BackupService {
         if (!await _deleteRootAudioRecordingDrafts()) deleteFailed = true;
       }
     }
-    if (selection.videos && selection.includeMediaFiles) {
+    if (!DirectoryMode.enabled &&
+        selection.videos &&
+        selection.includeMediaFiles) {
       final records = await ManifestDatabase.getAllVideoRecords();
       for (final record in records) {
         final hash = record['hash'] as String?;
@@ -7389,7 +8280,9 @@ class BackupService {
       }
       if (!await _deleteStoredDirectory('videos')) deleteFailed = true;
     }
-    if (selection.texts && selection.includeMediaFiles) {
+    if (!DirectoryMode.enabled &&
+        selection.texts &&
+        selection.includeMediaFiles) {
       final records = await ManifestDatabase.getAllTextRecords();
       for (final record in records) {
         final hash = record['hash'] as String?;
@@ -7403,7 +8296,8 @@ class BackupService {
 
     // 任务文件
     if (selection.tasks) {
-      final taskFiles = taskFilesToReplace ??
+      final taskFiles =
+          taskFilesToReplace ??
           const {
             'synthesis/tasks.json',
             'catcatch/tasks.json',
@@ -7563,8 +8457,7 @@ class BackupService {
     bool Function()? isCancelled,
     AttachmentExportCheck? attachmentCheck,
     BackupSelection selection = BackupSelection.all,
-  }) =>
-      _buildBackupBytes(
+  }) => _buildBackupBytes(
         attachmentCheck: attachmentCheck,
         onProgress: onProgress,
         isCancelled: isCancelled,
@@ -7606,11 +8499,25 @@ class BackupService {
   static Future<void> restoreDatabaseFromJsonForTest(
     String json, {
     BackupSelection selection = BackupSelection.all,
-  }) =>
-      _restoreDatabaseFromJson(
+  }) => _restoreDatabaseFromJson(
         jsonDecode(json) as Map<String, dynamic>,
         selection: selection,
       );
+
+  @visibleForTesting
+  static bool hasAllMediaFilesForTest({
+    required Map<String, dynamic> dbData,
+    required Set<String> archiveEntries,
+    required String recordsKey,
+    required String directory,
+    required String defaultExtension,
+  }) => _hasAllMediaFiles(
+    dbData: dbData,
+    archiveEntries: archiveEntries,
+    recordsKey: recordsKey,
+    directory: directory,
+    defaultExtension: defaultExtension,
+  );
 }
 
 // ====================================================================
@@ -7621,8 +8528,7 @@ Map<String, String> _encodeBackupPreferenceGroups(
   Map<String, Object?> values,
   List<String> chatKeys,
   List<String> settingsKeys,
-) =>
-    {
+) => {
       'chat_data': jsonEncode({
         for (final key in chatKeys)
           if (values.containsKey(key)) key: values[key],

@@ -3,7 +3,7 @@ import 'dart:io' show exit, Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'
-    show debugPrint, defaultTargetPlatform, TargetPlatform;
+    show debugPrint, defaultTargetPlatform, TargetPlatform, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart' show SystemNavigator;
 
@@ -16,6 +16,8 @@ import 'startup_sequence_controller.dart';
 import 'startup_page.dart';
 import 'startup_data_safety_block_page.dart';
 import '../application.dart';
+import '../services/directory_cutover_migration.dart';
+import '../services/storage_service.dart';
 
 import '../widgets/constrained_text.dart';
 
@@ -39,11 +41,17 @@ import '../widgets/constrained_text.dart';
 /// Renders startup progress from [StartupSequenceController] and owns only
 /// UI actions such as the migration dialog and transition to the main app.
 class StartupApp extends ConsumerStatefulWidget {
-  const StartupApp({super.key, this.initializationComplete});
+  const StartupApp({
+    super.key,
+    this.initializationComplete,
+    this.enableDirectoryCutover = true,
+  });
 
   /// Completes after platform and provider startup setup has finished.
   /// The startup screen can render while this work is in progress.
   final Future<bool>? initializationComplete;
+  @visibleForTesting
+  final bool enableDirectoryCutover;
 
   @override
   ConsumerState<StartupApp> createState() => _StartupAppState();
@@ -54,9 +62,10 @@ class _StartupAppState extends ConsumerState<StartupApp>
   bool _checkingComplete = false;
   bool _applicationReady = false;
   bool _isWorking = true;
+  bool _retryInProgress = false;
   String _statusMessage = '';
   String? _progressDetail;
-  late final StartupSequenceController _startupController;
+  late StartupSequenceController _startupController;
   StreamSubscription<StartupCheckProgress>? _startupProgressSubscription;
 
   /// 数据安全防线阻断原因（版本哨兵 / 检查不可用 / 冻结）。
@@ -93,8 +102,13 @@ class _StartupAppState extends ConsumerState<StartupApp>
         });
       }
     });
+    _installStartupController();
+  }
+
+  void _installStartupController() {
     _startupController = StartupSequenceController(
       localizations: () => appLocalizationsForLocale(ref.read(localeProvider)),
+      enableDirectoryCutover: widget.enableDirectoryCutover,
     );
     _startupProgressSubscription = _startupController.progress.listen((event) {
       if (!mounted) return;
@@ -105,6 +119,48 @@ class _StartupAppState extends ConsumerState<StartupApp>
         _dataSafetyBlocked = event.block;
       });
     });
+  }
+
+  Future<void> _retryStartupChecks() async {
+    if (!mounted || _retryInProgress) return;
+    _retryInProgress = true;
+    setState(() {});
+    try {
+      await _startupProgressSubscription?.cancel();
+      _startupController.dispose();
+      if (!kIsWeb) {
+        try {
+          await DirectoryCutoverCoordinator.recoverInterruptedNative(
+            await AppStorage.directory,
+          );
+        } catch (error) {
+          if (mounted) {
+            setState(() {
+              _dataSafetyBlocked = StartupBlock(
+                reason: StartupBlockReason.startupCheckFailed,
+                message: error.toString(),
+              );
+            });
+          }
+          return;
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _checkingComplete = false;
+        _applicationReady = false;
+        _isWorking = true;
+        _statusMessage = '';
+        _progressDetail = null;
+        _dataSafetyBlocked = null;
+        _isFadingOut = false;
+      });
+      _installStartupController();
+      await _runStartupSequence();
+    } finally {
+      _retryInProgress = false;
+      if (mounted) setState(() {});
+    }
   }
 
   Future<void> _loadLocaleAndRunStartup() async {
@@ -304,6 +360,12 @@ class _StartupAppState extends ConsumerState<StartupApp>
                   ? StartupDataSafetyBlockPage(
                       block: _dataSafetyBlocked!,
                       onExit: _exitApp,
+                      onRetry:
+                          _dataSafetyBlocked!.reason ==
+                              StartupBlockReason.startupCheckFailed
+                          ? _retryStartupChecks
+                          : null,
+                      retrying: _retryInProgress,
                     )
                   : TickerMode(
                       enabled: !_isFadingOut,
@@ -416,8 +478,7 @@ class _StartupErrorBoundaryState extends State<StartupErrorBoundary> {
                   return Scaffold(
                     body: SafeArea(
                       child: LayoutBuilder(
-                        builder: (context, constraints) =>
-                            SingleChildScrollView(
+                        builder: (context, constraints) => SingleChildScrollView(
                           child: ConstrainedBox(
                             constraints: BoxConstraints(
                               minHeight: constraints.maxHeight,

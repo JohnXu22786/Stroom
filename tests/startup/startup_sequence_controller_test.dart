@@ -17,7 +17,7 @@ void main() {
       'data_format_versions': jsonEncode(DataParts.currentVersions),
       'conversations': '[]',
     });
-    final controller = StartupSequenceController();
+    final controller = StartupSequenceController(enableDirectoryCutover: false);
     addTearDown(controller.dispose);
     final outcome = await controller.run();
     expect(outcome.failure, isNull);
@@ -46,6 +46,7 @@ void main() {
         final strings = appLocalizationsForLocale(resolveSystemLocale(locale));
         final controller = StartupSequenceController(
           localizations: () => strings,
+          enableDirectoryCutover: false,
         );
         final progress = <StartupCheckProgress>[];
         final subscription = controller.progress.listen(progress.add);
@@ -107,6 +108,7 @@ void main() {
         final strings = appLocalizationsForLocale(locale);
         final controller = StartupSequenceController(
           localizations: () => strings,
+          enableDirectoryCutover: false,
         );
         final progress = <StartupCheckProgress>[];
         final subscription = controller.progress.listen(progress.add);
@@ -236,6 +238,7 @@ void main() {
         final strings = appLocalizationsForLocale(locale);
         final controller = StartupSequenceController(
           localizations: () => strings,
+          enableDirectoryCutover: false,
         );
         final progress = <StartupCheckProgress>[];
         final subscription = controller.progress.listen(progress.add);

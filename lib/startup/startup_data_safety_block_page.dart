@@ -21,11 +21,15 @@ import 'startup_update_recovery.dart';
 class StartupDataSafetyBlockPage extends ConsumerStatefulWidget {
   final StartupBlock block;
   final VoidCallback? onExit;
+  final VoidCallback? onRetry;
+  final bool retrying;
 
   const StartupDataSafetyBlockPage({
     super.key,
     required this.block,
     this.onExit,
+    this.onRetry,
+    this.retrying = false,
   });
 
   @override
@@ -79,7 +83,9 @@ class _StartupDataSafetyBlockPageState
             alignment: Alignment.bottomCenter,
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: wide ? (media.width - 48).clamp(0, 640) : media.width,
+                    maxWidth: wide
+                        ? (media.width - 48).clamp(0, 640)
+                        : media.width,
                 maxHeight: (media.height * 0.8).clamp(0, 640),
               ),
               child: Material(
@@ -174,7 +180,9 @@ class _StartupDataSafetyBlockPageState
     );
     if (confirmed != true || !mounted) return;
     setState(() => _loadingRollback = true);
-    await ref.read(updateProvider.notifier).downloadUpdate(
+    await ref
+        .read(updateProvider.notifier)
+        .downloadUpdate(
           downloadUrlOverride: confirmedCandidate.downloadUrl,
           targetVersion: confirmedCandidate.version,
           recordStartupAttempt: false,
@@ -299,8 +307,8 @@ class _StartupDataSafetyBlockPageState
                         Text(
                           widget.block.message,
                           textAlign: TextAlign.center,
-                          style:
-                              Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
                                     color: Theme.of(context)
                                         .colorScheme
                                         .onSurfaceVariant,
@@ -313,6 +321,26 @@ class _StartupDataSafetyBlockPageState
                           spacing: 12,
                           runSpacing: 12,
                           children: [
+                            if (widget.onRetry != null)
+                              FilledButton.icon(
+                                onPressed: widget.retrying
+                                    ? null
+                                    : widget.onRetry,
+                                icon: widget.retrying
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : const Icon(Icons.refresh),
+                                label: ConstrainedText(
+                                  l10n.startupRecoveryRetry,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
                             if (widget.block.canOfferVersionRecovery)
                               _buildRollbackButton(),
                             if (!kIsWeb) ...[_buildUpdateButton()],
@@ -323,7 +351,8 @@ class _StartupDataSafetyBlockPageState
                                       width: 16,
                                       height: 16,
                                       child: CircularProgressIndicator(
-                                          strokeWidth: 2),
+                                        strokeWidth: 2,
+                                      ),
                                     )
                                   : const Icon(Icons.save_alt),
                               label: ConstrainedText(
@@ -364,8 +393,9 @@ class _StartupDataSafetyBlockPageState
       mainAxisSize: MainAxisSize.min,
       children: [
         FilledButton.icon(
-          onPressed:
-              candidate == null || loading ? null : _chooseRollbackCandidate,
+          onPressed: candidate == null || loading
+              ? null
+              : _chooseRollbackCandidate,
           icon: loading
               ? const SizedBox(
                   width: 16,
