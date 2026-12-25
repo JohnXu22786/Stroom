@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'services/storage_service.dart';
 import 'services/task_references.dart';
 import 'services/directory_mode.dart';
-import 'services/directory_cutover_migration.dart';
 import 'services/app_log_service.dart';
 import 'services/asr_retry_storage.dart';
 import 'services/bundled_asset_licenses.dart';
@@ -284,11 +283,6 @@ Future<void> main() async {
       Completer<bool>? startupInitialization;
       try {
         WidgetsFlutterBinding.ensureInitialized();
-        if (!kIsWeb) {
-          await DirectoryCutoverCoordinator.recoverInterruptedNative(
-            await AppStorage.directory,
-          );
-        }
         if (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS) {
           MacOSMenuService.installPlatformHandler();
         }

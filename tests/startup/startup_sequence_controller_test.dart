@@ -27,6 +27,39 @@ void main() {
   });
 
   test(
+    'cutover startup preserves unindexed files and localizes recovery errors',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'data_format_versions': jsonEncode(DataParts.currentVersions),
+        'conversations': '[]',
+      });
+      var cleanupCalled = false;
+      final controller = StartupSequenceController(
+        legacyOrphanCleanup: () async {
+          cleanupCalled = true;
+        },
+      );
+      addTearDown(controller.dispose);
+
+      final outcome = await controller.run();
+      expect(
+        cleanupCalled,
+        isFalse,
+        reason: 'unindexed ordinary files can be the only surviving copy',
+      );
+      // Native recovery has no path_provider plugin in this test, so the error
+      // must be surfaced by the localized retryable startup block.
+      expect(outcome.block?.reason, StartupBlockReason.startupCheckFailed);
+      expect(
+        outcome.block?.message,
+        appLocalizationsForLocale(
+          null,
+        ).startupSafetyCheckFailed(outcome.failure!),
+      );
+    },
+  );
+
+  test(
     'streams the version-safety block before later startup checks',
     () async {
       for (final locale in [

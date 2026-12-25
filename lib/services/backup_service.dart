@@ -997,7 +997,7 @@ class BackupService {
     // 1. manifest.json
     debugPrint('[BackupService] streaming: building manifest');
     jsonFiles['manifest.json'] = jsonEncode({
-      'version': 2,
+      'version': DirectoryMode.enabled ? 3 : 2,
       'createdAt': DateTime.now().toIso8601String(),
       'appVersion': appVersion,
       'dataParts': _exportedPartIds(
@@ -1228,15 +1228,9 @@ class BackupService {
     // 图片
     if (selection.pictures) {
       final records = DirectoryMode.enabled
-          ? (await ImageManifest.loadRecordsStrict()).map((record) {
-              final map = record.toMap();
-              map['hash'] =
-                  'directory_${sha256.convert(utf8.encode(record.id))}';
-              map['directoryPath'] = record.folder.isEmpty
-                  ? '${record.name}.${record.format}'
-                  : '${record.folder}/${record.name}.${record.format}';
-              return map;
-            }).toList()
+          ? (await ImageManifest.loadRecordsStrict())
+                .map((record) => record.toMap())
+                .toList()
           : await ManifestDatabase.getAllImageRecords();
       manifestImageRecords = records;
       manifestImageFolders = DirectoryMode.enabled
@@ -1288,15 +1282,9 @@ class BackupService {
     // 音频
     if (selection.audio) {
       final records = DirectoryMode.enabled
-          ? (await FileManifest.loadRecordsStrict()).map((record) {
-              final map = record.toMap();
-              map['hash'] =
-                  'directory_${sha256.convert(utf8.encode(record.id))}';
-              map['directoryPath'] = record.folder.isEmpty
-                  ? '${record.name}.${record.format}'
-                  : '${record.folder}/${record.name}.${record.format}';
-              return map;
-            }).toList()
+          ? (await FileManifest.loadRecordsStrict())
+                .map((record) => record.toMap())
+                .toList()
           : await ManifestDatabase.getAllAudioRecords();
       manifestAudioRecords = records;
       manifestAudioFolders = DirectoryMode.enabled
@@ -1354,15 +1342,9 @@ class BackupService {
     // 视频
     if (selection.videos) {
       final records = DirectoryMode.enabled
-          ? (await VideoManifest.loadRecordsStrict()).map((record) {
-              final map = record.toMap();
-              map['hash'] =
-                  'directory_${sha256.convert(utf8.encode(record.id))}';
-              map['directoryPath'] = record.folder.isEmpty
-                  ? '${record.name}.${record.format}'
-                  : '${record.folder}/${record.name}.${record.format}';
-              return map;
-            }).toList()
+          ? (await VideoManifest.loadRecordsStrict())
+                .map((record) => record.toMap())
+                .toList()
           : await ManifestDatabase.getAllVideoRecords();
       manifestVideoRecords = records;
       manifestVideoFolders = DirectoryMode.enabled
@@ -1406,18 +1388,9 @@ class BackupService {
     // 文本
     if (selection.texts) {
       final records = DirectoryMode.enabled
-          ? (await TextManifest.loadRecordsStrict()).map((record) {
-              final map = record.toMap();
-              map['hash'] =
-                  'directory_${sha256.convert(utf8.encode(record.id))}';
-              final extension = record.format == 'srt' || record.format == 'vtt'
-                  ? record.format
-                  : 'txt';
-              map['directoryPath'] = record.folder.isEmpty
-                  ? '${record.name}.$extension'
-                  : '${record.folder}/${record.name}.$extension';
-              return map;
-            }).toList()
+          ? (await TextManifest.loadRecordsStrict())
+                .map((record) => record.toMap())
+                .toList()
           : await ManifestDatabase.getAllTextRecords();
       manifestTextRecords = records;
       manifestTextFolders = DirectoryMode.enabled
@@ -1504,7 +1477,15 @@ class BackupService {
     await _yieldToEventLoop();
     checkCancelled();
 
-    // 5. stroom_manifest.json
+    // Directory archives store ordinary paths in the ZIP itself. This small
+    // sidecar only preserves empty folders; it is not a file index.
+    if (DirectoryMode.enabled) {
+      jsonFiles['directory_manifest.json'] = jsonEncode({
+        'version': 1,
+        'folders': await _directoryArchiveFolders(selection),
+      });
+    } else {
+      // 5. stroom_manifest.json (legacy archive codec)
     debugPrint('[BackupService] streaming: writing manifest');
     final mediaManifest = {
       'image_records': manifestImageRecords ?? <Map<String, dynamic>>[],
@@ -1521,6 +1502,7 @@ class BackupService {
         useStartupPreferenceAdapter && !_isBackupFlutterTest
             ? await Isolate.run(() => jsonEncode(mediaManifest))
             : jsonEncode(mediaManifest);
+    }
 
     for (final entry in diskFiles) {
       final expected = attachmentCheck?.files[entry.first];
@@ -2092,6 +2074,42 @@ class BackupService {
     }
   }
 
+  /// Lists empty directories without maintaining a per-file archive index.
+  static Future<Map<String, List<String>>> _directoryArchiveFolders(
+    BackupSelection selection,
+  ) async {
+    final result = <String, List<String>>{};
+    for (final root in const [
+      'pictures',
+      'videos',
+      'texts',
+      'tts_audio',
+      'attachments',
+    ]) {
+      final selected = switch (root) {
+        'pictures' => selection.pictures,
+        'videos' => selection.videos,
+        'texts' => selection.texts,
+        'tts_audio' => selection.audio,
+        _ => selection.chatRecordsAndAttachments,
+      };
+      if (!selected || !selection.includeMediaFiles) continue;
+      final store = await DirectoryMode.store(root);
+      final folders = <String>[];
+      final pending = <String>[''];
+      while (pending.isNotEmpty) {
+        final parent = pending.removeLast();
+        for (final entry in await store.list(parent)) {
+          if (!entry.isFolder) continue;
+          if ((await store.list(entry.path)).isEmpty) folders.add(entry.path);
+          pending.add(entry.path);
+        }
+      }
+      result[root] = folders;
+    }
+    return result;
+  }
+
   static Future<void> _addPortableTaskFileToArchive(
     Archive archive,
     String archiveName,
@@ -2153,6 +2171,22 @@ class BackupService {
     required String sourcePath,
   }) async {
     final archived = archive.files.map((file) => file.name).toSet();
+
+    if (DirectoryMode.enabled &&
+        const {'pictures', 'videos', 'texts', 'tts_audio', 'attachments'}
+            .contains(archivePrefix)) {
+      final store = await DirectoryMode.store(archivePrefix);
+      for (final relative in (await store.scanFiles()).keys) {
+        final archiveName = '$archivePrefix/$relative';
+        if (excluded.contains(archiveName) || archived.contains(archiveName)) {
+          continue;
+        }
+        final data = await store.read(relative);
+        archive.addFile(ArchiveFile(archiveName, data.length, data));
+        archived.add(archiveName);
+      }
+      return;
+    }
 
     Future<void> addStoredFile(String archiveName, String key) async {
       if (excluded.contains(archiveName) || archived.contains(archiveName))
@@ -2505,7 +2539,7 @@ class BackupService {
     // 1. manifest.json（始终包含）
     debugPrint('[BackupService] _buildBackupBytes: building manifest');
     final manifest = {
-      'version': 2,
+      'version': DirectoryMode.enabled ? 3 : 2,
       'createdAt': DateTime.now().toIso8601String(),
       'appVersion': appVersion,
       'dataParts': _exportedPartIds(
@@ -2520,20 +2554,33 @@ class BackupService {
     await _yieldToEventLoop();
     checkCancelled();
 
+    final imageRecords = DirectoryMode.enabled || !selection.pictures
+        ? <Map<String, dynamic>>[]
+        : await ManifestDatabase.getAllImageRecords();
+    final audioRecords = DirectoryMode.enabled || !selection.audio
+        ? <Map<String, dynamic>>[]
+        : await ManifestDatabase.getAllAudioRecords();
+    final videoRecords = DirectoryMode.enabled || !selection.videos
+        ? <Map<String, dynamic>>[]
+        : await ManifestDatabase.getAllVideoRecords();
+    final textRecords = DirectoryMode.enabled || !selection.texts
+        ? <Map<String, dynamic>>[]
+        : await ManifestDatabase.getAllTextRecords();
+
+    // Directory mode archives carry paths directly and need no record index.
+    // Keep the old manifest codec only for archives created before cutover.
+    if (DirectoryMode.enabled) {
+      addStringToArchive(
+        archive,
+        'directory_manifest.json',
+        jsonEncode({
+          'version': 1,
+          'folders': await _directoryArchiveFolders(selection),
+        }),
+      );
+    } else {
     // 2. 数据库（按存储格式：根目录 stroom_manifest.json）
     debugPrint('[BackupService] _buildBackupBytes: reading database');
-    final imageRecords = selection.pictures
-        ? await ManifestDatabase.getAllImageRecords()
-        : <Map<String, dynamic>>[];
-    final audioRecords = selection.audio
-        ? await ManifestDatabase.getAllAudioRecords()
-        : <Map<String, dynamic>>[];
-    final videoRecords = selection.videos
-        ? await ManifestDatabase.getAllVideoRecords()
-        : <Map<String, dynamic>>[];
-    final textRecords = selection.texts
-        ? await ManifestDatabase.getAllTextRecords()
-        : <Map<String, dynamic>>[];
     final folders = <String>[];
     final textFolders = selection.texts
         ? await ManifestDatabase.getAllFolders(
@@ -2567,6 +2614,7 @@ class BackupService {
       ManifestTables.videoFolders: videoFolders,
     };
     addStringToArchive(archive, 'stroom_manifest.json', jsonEncode(dbData));
+    }
     onProgress?.call(0.15);
     await _yieldToEventLoop();
     checkCancelled();
@@ -2732,6 +2780,7 @@ class BackupService {
 
     if (selection.pictures && selection.includeMediaFiles) {
       for (var i = 0; i < imageRecords.length; i++) {
+        if (DirectoryMode.enabled) break;
         final record = imageRecords[i];
         final hash = record['hash'] as String?;
         final format = record['format'] as String? ?? 'jpg';
@@ -2766,6 +2815,7 @@ class BackupService {
 
     if (selection.audio && selection.includeMediaFiles) {
       for (var i = 0; i < audioRecords.length; i++) {
+        if (DirectoryMode.enabled) break;
         final record = audioRecords[i];
         final hash = record['hash'] as String?;
         final format = record['format'] as String? ?? 'wav';
@@ -2806,6 +2856,7 @@ class BackupService {
 
     if (selection.videos && selection.includeMediaFiles) {
       for (var i = 0; i < videoRecords.length; i++) {
+        if (DirectoryMode.enabled) break;
         final record = videoRecords[i];
         final hash = record['hash'] as String?;
         final format = record['format'] as String? ?? 'mp4';
@@ -2833,6 +2884,7 @@ class BackupService {
 
     if (selection.texts && selection.includeMediaFiles) {
       for (var i = 0; i < textRecords.length; i++) {
+        if (DirectoryMode.enabled) break;
         final record = textRecords[i];
         final hash = record['hash'] as String?;
         if (hash == null) continue;
@@ -3058,7 +3110,7 @@ class BackupService {
           ));
       }, deferAnkiMigrationMarkerInvalidation: true);
     }
-    if (DirectoryMode.enabled) {
+    if (DirectoryMode.enabled && !metadata.isDirectoryArchive) {
       final converted = await _convertLegacyArchiveEntries(
         metadata,
         stagedEntries,
@@ -3111,6 +3163,7 @@ class BackupService {
         restoreSelection,
         taskFilesToRestore: metadata.taskFilesToReplace,
       );
+      await _reconcileRestoredTaskOutputVersions(restoreSelection);
 
       // 数据迁移：确保恢复后的数据格式是最新的
       final restoredPartIds = _restoredPartIds(metadata, restoreSelection);
@@ -3381,7 +3434,7 @@ class BackupService {
           }
         }
 
-        if (DirectoryMode.enabled) {
+        if (DirectoryMode.enabled && !metadata.isDirectoryArchive) {
           final converted = await _convertLegacyArchiveStagedFiles(
             metadata,
             stagedEntries,
@@ -3508,6 +3561,7 @@ class BackupService {
             restoreSelection,
             taskFilesToRestore: metadata.taskFilesToReplace,
           );
+          await _reconcileRestoredTaskOutputVersions(restoreSelection);
 
           // 数据迁移：确保恢复后的数据格式是最新的
           // （迁移失败回退场景传 skipPostRestoreMigration=true，保持旧格式。）
@@ -3671,10 +3725,52 @@ class BackupService {
     } catch (e) {
       throw BackupValidationException('无效的备份文件：version 字段损坏 ($e)');
     }
-    if (version == null || (version != 1 && version != 2)) {
-      throw BackupValidationException('不支持的备份版本: $version (仅支持 v1 和 v2)');
+    if (version == null || (version != 1 && version != 2 && version != 3)) {
+      throw BackupValidationException('不支持的备份版本: $version (仅支持 v1、v2 和 v3)');
     }
     final isV1Format = version == 1;
+    final isDirectoryArchive = version == 3;
+    final directoryFolders = <String, List<String>>{};
+    if (isDirectoryArchive) {
+      final raw = readFile('directory_manifest.json');
+      if (raw == null) {
+        throw const BackupValidationException(
+          '无效的目录备份：缺少 directory_manifest.json',
+        );
+      }
+      try {
+        final decoded = jsonDecode(utf8.decode(raw));
+        if (decoded is! Map<String, dynamic> ||
+            decoded['version'] != 1 ||
+            decoded['folders'] is! Map<String, dynamic>) {
+          throw const FormatException('目录元数据结构错误');
+        }
+        for (final entry
+            in (decoded['folders'] as Map<String, dynamic>).entries) {
+          if (!const {
+                'pictures',
+                'videos',
+                'texts',
+                'tts_audio',
+                'attachments',
+              }.contains(entry.key) ||
+              entry.value is! List)
+            throw const FormatException('目录根或文件夹列表无效');
+          final folders = <String>[];
+          for (final folder in entry.value as List) {
+            if (folder is! String ||
+                !DirectoryStore.isValidPath(folder) ||
+                !_isSafeRelativeArchivePath(folder)) {
+              throw const FormatException('文件夹路径无效');
+            }
+            folders.add(folder);
+          }
+          directoryFolders[entry.key] = folders;
+        }
+      } catch (e) {
+        throw BackupValidationException('无效的目录备份：目录元数据损坏 ($e)');
+      }
+    }
 
     // 数据库清单（stroom_manifest.json，兼容旧路径 database/manifest_data.json）
     Map<String, dynamic>? dbData;
@@ -3683,7 +3779,7 @@ class BackupService {
         selection.audio ||
         selection.videos ||
         selection.texts;
-    final dbJson = needsMediaManifest
+    final dbJson = needsMediaManifest && !isDirectoryArchive
         ? readFile('stroom_manifest.json') ??
             readFile('database/manifest_data.json')
         : null;
@@ -3921,6 +4017,17 @@ class BackupService {
         throw BackupValidationException('无效的备份文件：数据库记录损坏 ($e)');
       }
     }
+    // The directory archive has no media record index. Empty arrays here are
+    // an in-memory validation shape only; actual entries are validated against
+    // the path inventory and restored from the tree.
+    if (isDirectoryArchive) {
+      dbData = {
+        'image_records': <Map<String, dynamic>>[],
+        'audio_records': <Map<String, dynamic>>[],
+        'video_records': <Map<String, dynamic>>[],
+        'text_records': <Map<String, dynamic>>[],
+      };
+    }
 
     // 偏好设置：只校验选中类别的文件（未选中的类别不参与恢复，
     // 其文件损坏不应阻止其他类别的恢复）
@@ -4142,6 +4249,8 @@ class BackupService {
 
     return _RestoreMetadata(
       isV1: isV1Format,
+      isDirectoryArchive: isDirectoryArchive,
+      directoryFolders: directoryFolders,
       restoreChatPreferences:
           declaredSelection?.chatRecordsAndAttachments ??
           (isV1Format
@@ -4282,7 +4391,9 @@ class BackupService {
     String rawKey,
     BackupSelection selection,
   ) {
-    if (rawKey == 'manifest.json') return true;
+    if (rawKey == 'manifest.json' || rawKey == 'directory_manifest.json') {
+      return true;
+    }
     if (rawKey == 'stroom_manifest.json' ||
         rawKey == 'database/manifest_data.json') {
       return selection.pictures ||
@@ -5287,7 +5398,7 @@ class BackupService {
       final windowsNameNormalization =
           restorePathsWindowsNameNormalizationInsensitiveForTesting == true ||
           (restorePathsWindowsNameNormalizationInsensitiveForTesting == null &&
-                  Platform.isWindows);
+              !kIsWeb && Platform.isWindows);
       if (caseInsensitive || windowsNameNormalization) {
         final candidateHasExpansion =
             caseInsensitive &&
@@ -6498,7 +6609,7 @@ class BackupService {
   ) async {
     if (!DirectoryMode.enabled ||
         !selection.includeMediaFiles ||
-        metadata.dbData == null) {
+        (!metadata.isDirectoryArchive && metadata.dbData == null)) {
       return;
     }
     final roots = <({String root, String table, bool selected})>[
@@ -6525,9 +6636,11 @@ class BackupService {
     ];
     for (final item in roots) {
       if (!item.selected) continue;
-      final values = metadata.dbData![item.table];
-      if (values is! List) continue;
       final store = await DirectoryMode.store(item.root);
+      final values = metadata.isDirectoryArchive
+          ? metadata.directoryFolders[item.root]
+          : metadata.dbData![item.table] as List?;
+      if (values == null) continue;
       final folders = values.whereType<String>().toList()
         ..sort((a, b) => a.split('/').length.compareTo(b.split('/').length));
       for (final folder in folders) {
@@ -6544,6 +6657,102 @@ class BackupService {
           }
           parent = target;
         }
+      }
+    }
+    if (selection.chatRecordsAndAttachments) {
+      final folders = metadata.directoryFolders['attachments'] ?? const [];
+      final store = await DirectoryMode.store('attachments');
+      final ordered = folders.toList()
+        ..sort((a, b) => a.split('/').length.compareTo(b.split('/').length));
+      for (final folder in ordered) {
+        if (DirectoryStore.isValidPath(folder)) {
+          var parent = '';
+          for (final segment in folder.split('/')) {
+            final target = parent.isEmpty ? segment : '$parent/$segment';
+            final current = await store.list(parent);
+            if (!current.any((entry) => entry.path == target && entry.isFolder)) {
+              await store.createFolder(target, exact: true);
+            }
+            parent = target;
+          }
+        }
+      }
+    }
+  }
+
+  /// Directory writes receive a new modification time. Rebase persisted task
+  /// versions after every selected output and task row has been published so
+  /// restored completed tasks still open the file they reference.
+  static Future<void> _reconcileRestoredTaskOutputVersions(
+    BackupSelection selection,
+  ) async {
+    if (!DirectoryMode.enabled || !selection.tasks ||
+        !selection.includeMediaFiles) return;
+    const files = [
+      ('synthesis', 'tasks.json'),
+      ('background', 'tasks.json'),
+      ('catcatch', 'tasks.json'),
+      ('task_flows', 'executions.json'),
+    ];
+    for (final (directory, name) in files) {
+      final bytes = await readBackupFile(directory, name);
+      if (bytes == null) continue;
+      Object? decoded;
+      try {
+        decoded = jsonDecode(utf8.decode(bytes));
+      } catch (_) {
+        continue;
+      }
+      var changed = false;
+      Future<void> visit(Object? value) async {
+        if (value is Map) {
+          final path = value['downloadedFilePath'];
+          if (path is String && value['outputVersion'] is String) {
+            var location = await DirectoryMode.locate(path);
+            const portablePrefix = 'stroom-app-data:/';
+            if (location == null && path.startsWith(portablePrefix)) {
+              final parts = path.substring(portablePrefix.length).split('/');
+              if (parts.length > 1 &&
+                  const {
+                    'pictures',
+                    'videos',
+                    'texts',
+                    'tts_audio',
+                    'attachments',
+                  }.contains(parts.first)) {
+                final relative = parts.skip(1).join('/');
+                if (DirectoryStore.isValidPath(relative)) {
+                  location = (root: parts.first, relative: relative);
+                }
+              }
+            }
+            if (location != null) {
+              try {
+                value['outputVersion'] = await (await DirectoryMode.store(
+                  location.root,
+                )).version(location.relative);
+                changed = true;
+              } on DirectoryEntryUnavailable {
+                // Keep the backup's value when the referenced output is absent.
+              }
+            }
+          }
+          for (final child in value.values.toList()) {
+            await visit(child);
+          }
+        } else if (value is List) {
+          for (final child in value) {
+            await visit(child);
+          }
+        }
+      }
+      await visit(decoded);
+      if (changed) {
+        await writeBackupFile(
+          directory,
+          name,
+          Uint8List.fromList(utf8.encode(jsonEncode(decoded))),
+        );
       }
     }
   }
@@ -8485,14 +8694,21 @@ class BackupService {
     void Function(double progress)? onProgress,
     BackupSelection selection = BackupSelection.all,
     bool skipMissingCategories = false,
+    bool skipPostRestoreMigration = false,
   }) async {
     await _restoreFromBytes(
       bytes,
       onProgress: onProgress,
       selection: selection,
       skipMissingCategories: skipMissingCategories,
+      skipPostRestoreMigration: skipPostRestoreMigration,
     );
   }
+
+  @visibleForTesting
+  static Future<void> reconcileRestoredTaskOutputVersionsForTest(
+    BackupSelection selection,
+  ) => _reconcileRestoredTaskOutputVersions(selection);
 
   /// 公开 [_restoreDatabaseFromJson] 供测试使用。
   @visibleForTesting
@@ -8810,6 +9026,7 @@ class _FileOutputStream extends OutputStream {
 /// 恢复时跳过/映射的归档条目集合（内存版与流式版恢复共用）。
 const Set<String> _restoreSkipFiles = {
   'manifest.json',
+  'directory_manifest.json',
   'stroom_manifest.json',
   'database/manifest_data.json',
   'preferences.json',
@@ -8882,6 +9099,8 @@ bool _shouldRestoreDir(String dir, BackupSelection selection) {
 /// 备份元数据校验结果（[_restoreFromBytes] / [_restoreFromZipFile] 共用）。
 class _RestoreMetadata {
   final bool isV1;
+  final bool isDirectoryArchive;
+  final Map<String, List<String>> directoryFolders;
   final bool restoreChatPreferences;
   final Map<String, dynamic>? dbData;
   final Map<String, dynamic>? v1Prefs;
@@ -8896,6 +9115,8 @@ class _RestoreMetadata {
 
   const _RestoreMetadata({
     required this.isV1,
+    this.isDirectoryArchive = false,
+    this.directoryFolders = const {},
     required this.restoreChatPreferences,
     required this.restoreSelection,
     required this.taskFilesToReplace,

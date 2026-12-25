@@ -693,6 +693,9 @@ abstract final class DirectoryCutoverCoordinator {
         }
       }
     }
+    // Publish completion only after temporary payloads are gone. If deletion
+    // fails, a later startup can safely rebuild staging and replay the copy.
+    await idbFactoryBrowser.deleteDatabase('stroom_directories_migration');
     await WebFileStore.write(_webMarker, Uint8List.fromList([1]));
   }
 

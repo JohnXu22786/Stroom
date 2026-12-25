@@ -118,12 +118,15 @@ class StartupSequenceController {
   StartupSequenceController({
     AppLocalizations Function()? localizations,
     bool enableDirectoryCutover = true,
+    Future<void> Function()? legacyOrphanCleanup,
   }) : _localizations =
            localizations ?? (() => appLocalizationsForLocale(null)),
-       _enableDirectoryCutover = enableDirectoryCutover;
+       _enableDirectoryCutover = enableDirectoryCutover,
+       _legacyOrphanCleanup = legacyOrphanCleanup;
 
   final AppLocalizations Function() _localizations;
   final bool _enableDirectoryCutover;
+  final Future<void> Function()? _legacyOrphanCleanup;
   final StreamController<StartupCheckProgress> _events =
       StreamController<StartupCheckProgress>.broadcast(sync: true);
   bool _hasRun = false;
@@ -183,6 +186,13 @@ class StartupSequenceController {
       _publish(l10n.startupProgressDataSafety, '0/5');
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
+      // Run recovery inside the retryable startup sequence. A failure here is
+      // shown by the localized safety block instead of a pre-runApp error page.
+      if (_enableDirectoryCutover && !kIsWeb) {
+        await DirectoryCutoverCoordinator.recoverInterruptedNative(
+          await AppStorage.directory,
+        );
+      }
       await BackupService.recoverInterruptedRestores();
 
       // A completed installation must enter directory mode before the safety
@@ -254,10 +264,13 @@ class StartupSequenceController {
         debugPrint('[StartupSequenceController] Data restored from snapshot');
       }
       // An old unreferenced file can be the only surviving renamed copy.
-      unawaited(
-        DataSafetyManager.cleanupOrphans(includeAttachments: false)
-            .catchError((_) {}),
-      );
+      if (!_enableDirectoryCutover) {
+        unawaited(
+          (_legacyOrphanCleanup?.call() ??
+                  DataSafetyManager.cleanupOrphans(includeAttachments: false))
+              .catchError((_) {}),
+        );
+      }
 
       _publish(l10n.startupProgressFormatVersion, '1/5');
       await Future<void>.delayed(const Duration(milliseconds: 50));
