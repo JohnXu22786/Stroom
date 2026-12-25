@@ -1,7 +1,9 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/tool_call.dart';
+import '../models/mcp.dart';
 import '../providers/provider_config.dart';
 import '../services/connectivity_test_service.dart';
 import '../services/http_tool_service.dart';
@@ -11,6 +13,8 @@ import '../services/web_search_service.dart';
 import 'connectivity_test_dialog.dart';
 import 'provider_config_detail_page.dart';
 import 'mcp_server_config_page.dart';
+import '../services/mcp_import_service.dart';
+import '../providers/chat_api_provider.dart';
 import 'provider_config_tool_dialogs.dart';
 import 'provider_settings_panel.dart';
 
@@ -53,6 +57,95 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
       return state.entries.firstWhere((e) => e.id == widget.entryId);
     } catch (_) {
       return null;
+    }
+  }
+
+  Future<void> _importMcpConfiguration() async {
+    final entry = _entry;
+    if (entry == null || entry.type != 'mcp') return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _McpImportDialog(
+        onImport: _persistImportedMcpConfiguration,
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _persistImportedMcpConfiguration(
+    List<McpServerConfig> imported,
+  ) async {
+    final notifier = ref.read(providerEntriesProvider.notifier);
+    final currentEntry = notifier.findEntry(widget.entryId);
+    if (currentEntry == null || currentEntry.type != 'mcp') {
+      throw StateError('MCP 配置条目已不存在。');
+    }
+    final usedNames = notifier.currentMcpGroups.map((g) => g.name).toSet();
+    const baseGroupName = '待启用的导入配置';
+    var groupName = baseGroupName;
+    var suffix = 2;
+    while (usedNames.contains(groupName)) {
+      groupName = '$baseGroupName $suffix';
+      suffix++;
+    }
+    final group = McpProviderGroup.custom(groupName).copyWith(enabled: false);
+    try {
+      await notifier.addMcpGroup(
+        group,
+        requirePersistence: true,
+      );
+    } catch (e) {
+      await notifier.removeMcpGroupIfEmpty(group.id);
+      rethrow;
+    }
+    final latestEntry = notifier.findEntry(currentEntry.id);
+    if (latestEntry == null) {
+      await notifier.removeMcpGroupIfEmpty(group.id);
+      throw StateError('MCP 配置条目已不存在。');
+    }
+    final persistedGroup = notifier.findMcpGroup(group.id);
+    if (persistedGroup == null || persistedGroup.enabled) {
+      await notifier.removeMcpGroupIfEmpty(group.id);
+      throw StateError('禁用组已变更，配置未导入。');
+    }
+    final configs = latestEntry.configs.map((c) => c.copy()).toList();
+    final importedConfigIds = <String>{};
+    for (final server in imported) {
+      final typeConfig = server.toMap();
+      typeConfig['importedUnreviewed'] = true;
+      final importedConfig = ProviderConfigItem(
+        providerName: server.name,
+        groupId: group.id,
+        host: server.url ?? '',
+        models: [
+          ModelConfig(
+              name: server.name,
+              modelId: server.transportType.value,
+              typeConfig: typeConfig)
+        ],
+      );
+      importedConfigIds.add(importedConfig.id);
+      configs.insert(0, importedConfig);
+    }
+    try {
+      await notifier.update(
+        latestEntry.id,
+        ProviderEntry(
+            id: latestEntry.id,
+            type: latestEntry.type,
+            name: latestEntry.name,
+            enabled: latestEntry.enabled,
+            configs: configs),
+        requirePersistence: true,
+      );
+    } catch (e) {
+      await notifier.rollbackMcpImport(
+        latestEntry.id,
+        importedConfigIds,
+        group.id,
+      );
+      rethrow;
     }
   }
 
@@ -629,14 +722,20 @@ class _ProviderConfigPageState extends ConsumerState<ProviderConfigPage> {
                     title: '服务配置',
                     description: '按组管理远程连接、本地 stdio 与 HTTP 搜索',
                     count: entry.configs.length,
-                    action: FilledButton.tonalIcon(
-                      onPressed: _createMcpGroup,
-                      icon: const Icon(
-                        Icons.create_new_folder_outlined,
-                        size: 18,
+                    action: Wrap(spacing: 8, children: [
+                      OutlinedButton.icon(
+                        onPressed: _importMcpConfiguration,
+                        icon:
+                            const Icon(Icons.file_download_outlined, size: 18),
+                        label: const Text('导入 JSON'),
                       ),
-                      label: const Text('新建组别'),
-                    ),
+                      FilledButton.tonalIcon(
+                        onPressed: _createMcpGroup,
+                        icon: const Icon(Icons.create_new_folder_outlined,
+                            size: 18),
+                        label: const Text('新建组别'),
+                      ),
+                    ]),
                   ),
                 ],
               ),
@@ -923,6 +1022,395 @@ class _McpPageIntro extends StatelessWidget {
   }
 }
 
+class _McpImportDialog extends ConsumerStatefulWidget {
+  final Future<void> Function(List<McpServerConfig>) onImport;
+  const _McpImportDialog({required this.onImport});
+  @override
+  ConsumerState<_McpImportDialog> createState() => _McpImportDialogState();
+}
+
+class _McpReviewTarget {
+  final ProviderConfigItem config;
+  final ModelConfig model;
+  const _McpReviewTarget(this.config, this.model);
+}
+
+class _McpReviewTargetSnapshot {
+  final String configId;
+  final String modelConfigId;
+  final String providerName;
+  final String modelId;
+  final String host;
+  final String key;
+  final String endpointType;
+
+  const _McpReviewTargetSnapshot({
+    required this.configId,
+    required this.modelConfigId,
+    required this.providerName,
+    required this.modelId,
+    required this.host,
+    required this.key,
+    required this.endpointType,
+  });
+}
+
+class _McpImportDialogState extends ConsumerState<_McpImportDialog> {
+  final _source = TextEditingController();
+  bool _review = true;
+  bool _busy = false;
+  bool _saving = false;
+  bool _importInProgress = false;
+  String? _error;
+  int _selectedTargetIndex = 0;
+  String? _retrySource;
+  List<McpServerConfig>? _retryConfigs;
+
+  static Uri? _httpOrigin(String value) {
+    final uri = Uri.tryParse(value);
+    if (uri == null ||
+        !const {'http', 'https'}.contains(uri.scheme.toLowerCase()) ||
+        uri.host.isEmpty) {
+      return null;
+    }
+    return uri;
+  }
+
+  static String _originLabel(String value) {
+    return McpImportService.safeEndpointLabel(value);
+  }
+
+  List<_McpReviewTarget> _reviewTargets() => ref
+      .read(providerEntriesProvider)
+      .entries
+      .where((entry) => entry.type == 'llm')
+      .expand((entry) => entry.configs)
+      .where(
+          (config) => config.key.isNotEmpty && _httpOrigin(config.host) != null)
+      .expand((config) => config.models
+          .where((model) => model.modelId.trim().isNotEmpty)
+          .map((model) => _McpReviewTarget(config, model)))
+      .toList();
+
+  @override
+  void dispose() {
+    _source.dispose();
+    super.dispose();
+  }
+
+  Future<void> _finishImport(List<McpServerConfig> configs) async {
+    setState(() {
+      _busy = true;
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.onImport(configs);
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _saving = false;
+          _error = '无法保存导入配置：$e';
+        });
+      }
+    }
+  }
+
+  Future<void> _import() async {
+    if (_importInProgress) return;
+    _importInProgress = true;
+    try {
+      await _runImport();
+    } finally {
+      _importInProgress = false;
+    }
+  }
+
+  Future<void> _runImport() async {
+    late List<McpServerConfig> configs;
+    final sourceText = _source.text;
+    if (_retrySource == sourceText && _retryConfigs != null) {
+      configs = List<McpServerConfig>.of(_retryConfigs!);
+    } else {
+      try {
+        configs = McpImportService.parse(sourceText);
+      } catch (e) {
+        setState(() => _error = e.toString());
+        return;
+      }
+    }
+    if (configs.length > 1) {
+      final selected = await showDialog<Set<String>>(
+        context: context,
+        builder: (context) {
+          final selectedNames = configs.map((config) => config.name).toSet();
+          return StatefulBuilder(builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Text('选择要导入的服务器'),
+              content: SizedBox(
+                width: 420,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: configs
+                        .map((config) => CheckboxListTile(
+                              value: selectedNames.contains(config.name),
+                              title: Text(config.name),
+                              subtitle: Text(config.transportType.value),
+                              onChanged: (value) => setDialogState(() {
+                                if (value == true) {
+                                  selectedNames.add(config.name);
+                                } else {
+                                  selectedNames.remove(config.name);
+                                }
+                              }),
+                            ))
+                        .toList(),
+                  ),
+                ),
+              ),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('取消')),
+                FilledButton(
+                  onPressed: selectedNames.isEmpty
+                      ? null
+                      : () => Navigator.pop(context, selectedNames),
+                  child: const Text('继续'),
+                ),
+              ],
+            );
+          });
+        },
+      );
+      if (selected == null || !mounted) return;
+      configs =
+          configs.where((config) => selected.contains(config.name)).toList();
+    }
+    _retrySource = sourceText;
+    _retryConfigs = List<McpServerConfig>.of(configs);
+    if (_review) {
+      final targets = _reviewTargets();
+      if (targets.isEmpty) {
+        setState(() => _error = '没有可用的已配置聊天模型；可重试或取消勾选后直接导入。');
+        return;
+      }
+      final target = targets[_selectedTargetIndex.clamp(0, targets.length - 1)];
+      final approvedTarget = _McpReviewTargetSnapshot(
+        configId: target.config.id,
+        modelConfigId: target.model.id,
+        providerName: target.config.providerName,
+        modelId: target.model.modelId,
+        host: target.config.host,
+        key: target.config.key,
+        endpointType: target.model.endpointType ?? target.config.endpointType,
+      );
+      final consent = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+                title: const Text('发送配置摘要供 AI 审核？'),
+                content: SingleChildScrollView(
+                  child: Text(
+                      '审核请求将发送给 ${approvedTarget.providerName} / ${approvedTarget.modelId} (${_originLabel(approvedTarget.host)})。目的地址仅显示不透明路由指纹，不显示路径或查询文本。发送服务器名称、传输方式、命令、npx 包标识、端点主机名和端口，以及环境变量/请求头名称。变量值、其他命令参数、URL 路径和查询参数会移除。模型服务商可能在应用外处理数据。'),
+                ),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('取消导入')),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text('同意并审核'))
+                ],
+              ));
+      if (consent != true || !mounted) return;
+      final latestTarget = _reviewTargets()
+          .where((candidate) =>
+              candidate.config.id == approvedTarget.configId &&
+              candidate.model.id == approvedTarget.modelConfigId)
+          .firstOrNull;
+      if (latestTarget == null ||
+          latestTarget.config.host != approvedTarget.host ||
+          latestTarget.config.key != approvedTarget.key ||
+          latestTarget.config.providerName != approvedTarget.providerName ||
+          latestTarget.model.modelId != approvedTarget.modelId ||
+          (latestTarget.model.endpointType ??
+                  latestTarget.config.endpointType) !=
+              approvedTarget.endpointType) {
+        setState(() => _error = '审核模型配置已更改，请重新选择后再试。');
+        return;
+      }
+      setState(() {
+        _busy = true;
+        _error = null;
+      });
+      try {
+        final reviewer = createChatProviderFromConfig(
+            providerName: approvedTarget.providerName,
+            baseUrl: approvedTarget.host,
+            apiKey: approvedTarget.key,
+            endpointType: approvedTarget.endpointType);
+        final endpointType = approvedTarget.endpointType;
+        final cancelToken = CancelToken();
+        final report = await McpImportService.withReviewDeadline(
+          () => reviewer.chat(
+            McpImportService.reviewMessages(
+              McpImportService.sanitizedReviewInput(configs),
+              endpointType: endpointType,
+            ),
+            model: approvedTarget.modelId,
+            maxTokens: 700,
+            temperature: 0,
+            system: McpImportService.reviewSystemArgument(endpointType),
+            cancelToken: cancelToken,
+          ),
+          cancelToken,
+        );
+        if (report.trim().isEmpty) {
+          throw const FormatException('模型返回了空审核报告');
+        }
+        if (!mounted) return;
+        setState(() => _busy = false);
+        final accepted = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+                  title: const Text('AI 审核建议'),
+                  content: SingleChildScrollView(
+                      child: Text(
+                          '$report\n\n此建议仅覆盖可见配置摘要；未检查源代码或传递依赖，也不代表安全或可信。')),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('返回修改')),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        child: const Text('导入（保持禁用）'))
+                  ],
+                ));
+        if (accepted == true && mounted) await _finishImport(configs);
+        return;
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _busy = false;
+          _error = '审核不可用：$e';
+        });
+        final choice = await showDialog<String>(
+            context: context,
+            builder: (context) => AlertDialog(
+                  title: const Text('审核未完成'),
+                  content: const Text('可以重试，或明确跳过审核后导入。跳过不会发送审核请求。'),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(context, 'cancel'),
+                        child: const Text('取消')),
+                    TextButton(
+                        onPressed: () => Navigator.pop(context, 'retry'),
+                        child: const Text('重试')),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(context, 'skip'),
+                        child: const Text('跳过审核并导入'))
+                  ],
+                ));
+        if (choice == 'retry') return _runImport();
+        if (choice == 'skip' && mounted) await _finishImport(configs);
+        return;
+      }
+    }
+    if (mounted) await _finishImport(configs);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final targets = _reviewTargets();
+    return PopScope(
+      canPop: !_busy,
+      child: AlertDialog(
+        title: const Text('导入 MCP 配置'),
+        content: SizedBox(
+            width: 560,
+            child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Text('粘贴包含 mcpServers 的 JSON。导入和审核都不会安装或运行命令。'),
+              const SizedBox(height: 12),
+              TextField(
+                  controller: _source,
+                  enabled: !_busy,
+                  onChanged: (_) {
+                    _retrySource = null;
+                    _retryConfigs = null;
+                  },
+                  minLines: 8,
+                  maxLines: 14,
+                  decoration: const InputDecoration(
+                      border: OutlineInputBorder(),
+                      hintText: '{"mcpServers": { ... }}')),
+              CheckboxListTile(
+                  value: _review,
+                  onChanged:
+                      _busy ? null : (v) => setState(() => _review = v ?? true),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('使用 AI 审核（默认开启）'),
+                  subtitle: const Text('取消勾选可直接导入，不调用模型。')),
+              if (_review) ...[
+                Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('审核模型',
+                        style: Theme.of(context).textTheme.labelLarge)),
+                DropdownButtonFormField<int>(
+                  initialValue: targets.isEmpty
+                      ? null
+                      : _selectedTargetIndex.clamp(0, targets.length - 1),
+                  items: targets
+                      .asMap()
+                      .entries
+                      .map((item) => DropdownMenuItem(
+                            value: item.key,
+                            child: Text(
+                                '${item.value.config.providerName} / ${item.value.model.modelId} (${_originLabel(item.value.config.host)})',
+                                overflow: TextOverflow.ellipsis),
+                          ))
+                      .toList(),
+                  isExpanded: true,
+                  onChanged: _busy || targets.isEmpty
+                      ? null
+                      : (value) =>
+                          setState(() => _selectedTargetIndex = value ?? 0),
+                  decoration:
+                      const InputDecoration(border: OutlineInputBorder()),
+                ),
+              ],
+              if (_review && targets.isEmpty)
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('未配置可用的聊天模型；可取消勾选直接导入。'),
+                ),
+              if (_error != null)
+                Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(_error!,
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error))),
+            ]))),
+        actions: [
+          TextButton(
+              onPressed: _busy ? null : () => Navigator.pop(context),
+              child: const Text('取消')),
+          FilledButton(
+              onPressed: _busy ? null : _import,
+              child: Text(_saving
+                  ? '保存中…'
+                  : _busy
+                      ? '审核中…'
+                      : '导入'))
+        ],
+      ),
+    );
+  }
+}
+
 class _McpSectionHeader extends StatelessWidget {
   final String title;
   final String description;
@@ -940,54 +1428,64 @@ class _McpSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
 
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      title,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: cs.onSurface,
-                          ),
+        Row(children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        title,
+                        style:
+                            Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: cs.onSurface,
+                                ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        '$count',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: cs.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                            ),
+                      ),
                     ),
-                    decoration: BoxDecoration(
-                      color: cs.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      '$count',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: cs.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                          ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 3),
-              Text(
-                description,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-              ),
-            ],
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  description,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+                ),
+              ],
+            ),
           ),
-        ),
-        if (action != null) ...[const SizedBox(width: 12), action!],
+        ]),
+        if (action != null) ...[
+          const SizedBox(height: 12),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: action!,
+          ),
+        ],
       ],
     );
   }
