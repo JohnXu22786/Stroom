@@ -2,6 +2,7 @@
 //   - markdown_extensions_test.dart
 //   - markdown_table_scroll_test.dart
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_math_fork/flutter_math.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1487,6 +1488,92 @@ $$
       expect(span, isA<WidgetSpan>());
     });
 
+    testWidgets('wide display math can scroll horizontally',
+        (WidgetTester tester) async {
+      final config = MarkdownConfig.defaultConfig;
+      final node = LatexNode(
+        {
+          'content': List.filled(20, r'\frac{a}{b}').join(' + '),
+          'isInline': 'false',
+        },
+        r'$$ wide formula $$',
+        config,
+      );
+      node.style = const TextStyle(fontSize: 16);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(platform: TargetPlatform.windows),
+          home: Scaffold(
+            body: SizedBox(
+              width: 220,
+              child: Text.rich(TextSpan(children: [node.build()])),
+            ),
+          ),
+        ),
+      );
+
+      final scrollView = find.byType(SingleChildScrollView);
+      expect(scrollView, findsOneWidget);
+      expect(
+        tester
+            .widgetList<ScrollConfiguration>(find.byType(ScrollConfiguration))
+            .any(
+              (configuration) => configuration.behavior.dragDevices
+                  .contains(PointerDeviceKind.mouse),
+            ),
+        isTrue,
+      );
+      final scrollable = tester.state<ScrollableState>(
+        find.descendant(of: scrollView, matching: find.byType(Scrollable)),
+      );
+      expect(scrollable.position.maxScrollExtent, greaterThan(0));
+
+      await tester.drag(
+        scrollView,
+        const Offset(-100, 0),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      expect(scrollable.position.pixels, greaterThan(0));
+    });
+
+    testWidgets('wide inline math can scroll horizontally',
+        (WidgetTester tester) async {
+      final config = MarkdownConfig.defaultConfig;
+      final node = LatexNode(
+        {
+          'content': List.filled(20, r'\frac{a}{b}').join(' + '),
+          'isInline': 'true',
+        },
+        r'$wide formula$',
+        config,
+      );
+      node.style = const TextStyle(fontSize: 16);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 220,
+              child: Text.rich(TextSpan(children: [node.build()])),
+            ),
+          ),
+        ),
+      );
+
+      final scrollView = find.byType(SingleChildScrollView);
+      expect(scrollView, findsOneWidget);
+      final scrollable = tester.state<ScrollableState>(
+        find.descendant(of: scrollView, matching: find.byType(Scrollable)),
+      );
+      expect(scrollable.position.maxScrollExtent, greaterThan(0));
+
+      await tester.drag(scrollView, const Offset(-100, 0));
+      await tester.pumpAndSettle();
+      expect(scrollable.position.pixels, greaterThan(0));
+    });
+
     testWidgets('parse error keeps red source and opens its detail on tap',
         (WidgetTester tester) async {
       final node = LatexNode(
@@ -1652,10 +1739,12 @@ $$
       );
 
       final span = node.build() as WidgetSpan;
-      final math = (span.child as Container).child! as Math;
+      final math = ((span.child as Container).child! as ScrollConfiguration)
+          .child as SingleChildScrollView;
+      final renderedMath = (math.child as Math);
 
-      expect(math.textStyle, isNotNull);
-      expect(math.textStyle!.fontSize, 20.8,
+      expect(renderedMath.textStyle, isNotNull);
+      expect(renderedMath.textStyle!.fontSize, 20.8,
           reason: 'block/display math must render at 1.3x the text size '
               '(config.p.textStyle.fontSize is 16)');
     });
@@ -1670,7 +1759,9 @@ $$
       );
 
       final span = node.build() as WidgetSpan;
-      final math = span.child as Math;
+      final math =
+          ((span.child as ScrollConfiguration).child as SingleChildScrollView)
+              .child as Math;
 
       expect(math.textStyle, isNotNull);
       expect(math.textStyle!.fontSize, 16,
@@ -1704,15 +1795,21 @@ $$
         config,
       );
       final blockSpan = blockNode.build() as WidgetSpan;
-      final blockMath = (blockSpan.child as Container).child! as Math;
-      expect(blockMath.textStyle!.fontSize, 20.8);
+      final blockMath =
+          ((blockSpan.child as Container).child! as ScrollConfiguration).child
+              as SingleChildScrollView;
+      final renderedBlockMath = blockMath.child as Math;
+      expect(renderedBlockMath.textStyle!.fontSize, 20.8);
 
       final inlineNode = LatexNode(
         {'content': r'\frac{a}{b}', 'isInline': 'true'},
         r'$\frac{a}{b}$',
         config,
       );
-      final inlineMath = (inlineNode.build() as WidgetSpan).child as Math;
+      final inlineMath =
+          (((inlineNode.build() as WidgetSpan).child as ScrollConfiguration)
+                  .child as SingleChildScrollView)
+              .child as Math;
 
       // Reference height: the same formula rendered inline at 16px,
       // measured standalone. flutter_math_fork scales every dimension

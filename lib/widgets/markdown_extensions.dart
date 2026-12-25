@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
@@ -419,16 +420,32 @@ class LatexNode extends SpanNode {
     return WidgetSpan(
       alignment: PlaceholderAlignment.middle,
       child: isInline
-          ? latex
+          ? _wrapMathWithHorizontalScroll(latex)
           : Container(
               width: double.infinity,
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(vertical: 8),
               margin: const EdgeInsets.symmetric(vertical: 8),
-              child: latex,
+              child: _wrapMathWithHorizontalScroll(latex),
             ),
     );
   }
+}
+
+/// Keeps oversized formulas within their markdown line while allowing them to
+/// be explored horizontally, matching the chat renderer's wide-table behavior.
+Widget _wrapMathWithHorizontalScroll(Widget child) {
+  const defaultBehavior = MaterialScrollBehavior();
+  return ScrollConfiguration(
+    behavior: defaultBehavior.copyWith(
+      dragDevices: {...defaultBehavior.dragDevices, PointerDeviceKind.mouse},
+    ),
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.hardEdge,
+      child: child,
+    ),
+  );
 }
 
 /// A simple loading placeholder shown while a mermaid code block is still
