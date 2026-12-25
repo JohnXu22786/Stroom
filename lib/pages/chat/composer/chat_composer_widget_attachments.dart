@@ -620,12 +620,16 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       // 修复前：文件被写入系统临时目录但 storagePath 记为
       // temp_edited/xxx —— AttachmentStorage.readFile 解析到附件目录，
       // 文件不存在 → 发送后的消息气泡显示“无法加载文件”。
+      final metadata = await prepareEditedImageMetadata(
+        editedBytes,
+        includeBase64: true,
+      );
+      final newHash = metadata.hash;
       final tempStoragePath = await AttachmentStorage.saveEditedFile(
         oldAtt.fileName,
         editedBytes,
+        contentHash: newHash,
       );
-      final newHash = AttachmentStorage.computeHash(editedBytes);
-      final newBase64 = base64Encode(editedBytes);
 
       // Update attachment with new temp-stored properties
       final updatedAtt = oldAtt.copyWith(
@@ -634,7 +638,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         conversationId: editConversationId,
         fileSize: editedBytes.length,
         mimeType: _detectEditedImageMimeType(editedBytes, oldAtt.mimeType),
-        base64Data: newBase64,
+        base64Data: metadata.base64Data,
       );
 
       // The attachment may have been removed, reordered, superseded by a

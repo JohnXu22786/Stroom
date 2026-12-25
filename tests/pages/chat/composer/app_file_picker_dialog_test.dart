@@ -133,7 +133,8 @@ void main() {
   // edited bytes once it pops.
   // ====================================================================
   group('AppFilePickerDialog quick-edit flow', () {
-    Future<void> editSelectedImage(WidgetTester tester) async {
+    Future<void> editSelectedImage(WidgetTester tester,
+        {bool rotate = true}) async {
       await tester.tap(find.byType(PreviewChip));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.crop));
@@ -141,6 +142,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await _pumpUntil(
           tester, () => find.byType(ExtendedImageEditor).evaluate().isNotEmpty);
+      if (rotate) {
+        await tester.tap(find.byIcon(Icons.rotate_right));
+        await tester.pump(const Duration(milliseconds: 500));
+      }
       await tester.tap(find.text('保存'));
       await tester.pump();
       await _pumpUntil(tester,
@@ -151,6 +156,7 @@ void main() {
       WidgetTester tester, {
       required Future<void> Function(String path, Uint8List bytes)?
           tempFileWriter,
+      bool rotate = true,
       VoidCallback? onTempFileCleanupComplete,
     }) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
@@ -205,9 +211,22 @@ void main() {
           tester, () => find.byType(PreviewChip).evaluate().isNotEmpty);
       final originalBytes =
           tester.widget<PreviewChip>(find.byType(PreviewChip)).bytes;
-      await editSelectedImage(tester);
+      await editSelectedImage(tester, rotate: rotate);
       return (originalBytes, tempDir);
     }
+
+    testWidgets('unchanged selection skips the temporary edit file',
+        (tester) async {
+      var writes = 0;
+      final (original, _) =
+          await openEditor(tester, rotate: false, tempFileWriter: (_, _) async {
+        writes++;
+      });
+      await tester.pumpAndSettle();
+      expect(writes, 0);
+      expect(tester.widget<PreviewChip>(find.byType(PreviewChip)).bytes,
+          same(original));
+    });
 
     testWidgets(
         'the quick editor processes in place, then the selection holds '
@@ -285,6 +304,8 @@ void main() {
       // Confirm the edit — the editor must NOT close immediately: it
       // processes the image in place with a spinner until the pipeline
       // finishes.
+      await tester.tap(find.byIcon(Icons.rotate_right));
+      await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.text('保存'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));

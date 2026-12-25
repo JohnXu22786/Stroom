@@ -199,6 +199,7 @@ FUNCTIONAL_SUITES: dict[str, tuple[str, ...]] = {
         "utils/audio*_test.dart",
         "utils/ocr_image_payload_test.dart",
         "utils/image_send_compressor_test.dart",
+        "utils/edited_image_metadata_test.dart",
         "utils/image_thumbnail_loader_test.dart",
         "utils/video_thumbnail_temp_file_test.dart",
         "utils/partial_import_refresh_test.dart",

@@ -16,6 +16,7 @@ import 'package:stroom/providers/provider_config.dart'
     show CustomParam, ReasoningParam, findEffortParam;
 import 'package:stroom/providers/chat_stream_provider.dart';
 import 'package:stroom/services/attachment_storage.dart';
+import 'package:stroom/utils/edited_image_metadata.dart';
 import 'package:stroom/utils/system_pick_utils.dart';
 import 'package:stroom/widgets/file_preview.dart';
 import 'package:stroom/pages/chat/chat_types.dart';

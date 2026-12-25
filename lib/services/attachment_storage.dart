@@ -219,12 +219,19 @@ class AttachmentStorage {
   /// （“无法加载文件”）。现在编辑产物与普通附件同目录存储，
   /// readFile/deleteFile 通过 basename 即可正确解析（Web 端则因键名
   /// 本身就是 storagePath 而天然一致），标记仍保留用于移除/删除语义。
-  static Future<String> saveEditedFile(String fileName, Uint8List bytes) async {
+  static Future<String> saveEditedFile(
+    String fileName,
+    Uint8List bytes, {
+    String? contentHash,
+  }) async {
     final override = saveEditedFileOverrideForTesting;
     if (override != null) return override(fileName, bytes);
 
     final ext = _extractExtension(fileName);
-    final hash = computeHash(bytes);
+    final hash =
+        contentHash != null && RegExp(r'^[a-f0-9]{32}$').hasMatch(contentHash)
+            ? contentHash
+            : computeHash(bytes);
     final storageName = _createStorageName(hash, ext);
     final storagePath = 'temp_edited/$storageName';
 
