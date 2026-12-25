@@ -1,0 +1,176 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:idb_shim/idb_browser.dart';
+import 'package:stroom/utils/directory_store.dart';
+
+void main() {
+  late Directory base;
+  late DirectoryStore store;
+  late DirectoryStore other;
+  final bytes = Uint8List.fromList([1, 2]);
+  const dbName = 'stroom_directory_store_test';
+  DirectoryStore open() => kIsWeb
+      ? DirectoryStore.web('texts', databaseName: dbName)
+      : DirectoryStore.native('texts', documentsPath: base.path);
+
+  setUp(() async {
+    if (!kIsWeb) base = await Directory.systemTemp.createTemp();
+    store = open();
+    other = open();
+  });
+  tearDown(() async {
+    if (kIsWeb) {
+      await idbFactoryBrowser.deleteDatabase(dbName);
+    } else {
+      await base.delete(recursive: true);
+    }
+  });
+
+  test('rejects unsafe paths before creating anything', () async {
+    for (final name in [
+      '',
+      '/x',
+      '../x',
+      'a/./b',
+      'a//b',
+      'C:/x',
+      r'a\b',
+      'NUL.txt',
+      'aux .txt',
+      'x.',
+      'a ',
+      'x:y',
+      'a\x00',
+      'a/',
+      'COM².wav',
+    ]) {
+      await expectLater(store.write(name, bytes), throwsArgumentError,
+          reason: name);
+    }
+    expect(await store.list(), isEmpty);
+    expect(() => DirectoryStore.web('../texts'), throwsArgumentError);
+  });
+
+  test('concurrent additions keep all bytes and number before extension',
+      () async {
+    final names = await Future.wait([
+      store.write('a.tar.gz', bytes),
+      other.write('a.tar.gz', Uint8List(0)),
+      store.write('a.tar.gz', Uint8List(1)),
+    ]);
+    expect(
+        names, unorderedEquals(['a.tar.gz', 'a.tar (2).gz', 'a.tar (3).gz']));
+    for (final (i, name) in names.indexed) {
+      expect(await other.read(name), [bytes, Uint8List(0), Uint8List(1)][i]);
+    }
+    expect(await store.write('A.TAR.GZ', bytes), 'A.TAR (4).GZ');
+    await store.write('ß.txt', bytes);
+    expect(await store.write('ẞ.txt', bytes), 'ẞ (2).txt');
+    await expectLater(
+        store.move('a.tar.gz', 'ẞ.txt'), throwsA(isA<DirectoryConflict>()));
+    final long = '${'长' * 83}.txt';
+    await store.write(long, bytes);
+    expect(await store.write(long, bytes), '${'长' * 82} (2).txt');
+    final hugeExtension = 'a.${'x' * 253}';
+    await store.write(hugeExtension, bytes);
+    expect(await store.write(hugeExtension, bytes), 'a (2).${'x' * 249}');
+    final padded = 'b.${'x' * 248} abcd';
+    await store.write(padded, bytes);
+    expect(await store.write(padded, bytes), 'b (2).${'x' * 248}');
+  });
+
+  test('move refuses conflicts, wrong-case parents and cycles', () async {
+    await store.createFolder('A');
+    await store.write('A/x', bytes);
+    await store.write('b', bytes);
+    await expectLater(
+        store.move('b', 'A/X'), throwsA(isA<DirectoryConflict>()));
+    await expectLater(store.write('a/x', bytes), throwsStateError);
+    await expectLater(
+        store.write('A/X', Uint8List(0), replace: true), throwsStateError);
+    await expectLater(store.delete('A/X'), throwsStateError);
+    expect(await store.read('A/x'), bytes);
+    await expectLater(store.move('A', 'A/sub'), throwsArgumentError);
+    await expectLater(store.copy('A', 'A/copy'), throwsArgumentError);
+    expect(await store.read('b'), bytes);
+  });
+
+  test('empty directories survive copy and move, copies own their bytes',
+      () async {
+    await store.createFolder('书');
+    await store.createFolder('书/empty');
+    final view = Uint8List.sublistView(Uint8List.fromList([0, 1, 2, 3]), 1, 3);
+    await store.write('书/文.txt', view);
+    expect((await store.read('书/文.txt')).buffer.lengthInBytes, bytes.length);
+    final copy = await store.copy('书', '书');
+    expect(copy, '书 (2)');
+    await store.move(copy, 'new');
+    await store.write('书/文.txt', Uint8List(1), replace: true);
+    expect(await other.read('new/文.txt'), bytes);
+    expect(await store.read('书/文.txt'), [0]);
+    await store.delete('书');
+    expect((await store.list()).single.path, 'new');
+    expect((await store.list('new')).where((e) => e.isFolder).single.path,
+        'new/empty');
+    expect(await store.list('new/empty'), isEmpty);
+    if (kIsWeb) expect(await store.nativePath('new/文.txt'), isNull);
+  });
+
+  group('disk', () {
+    test('never follows links through a parent, leaf or storage root',
+        () async {
+      final outside = await Directory('${base.path}/outside').create();
+      final victim = await File('${outside.path}/file').writeAsBytes(bytes);
+      final root = '${base.path}/texts';
+      await Link(root).create(outside.path);
+      await expectLater(store.list(), throwsStateError);
+      await Link(root).delete();
+      await Directory(root).create();
+      await Link('$root/leaf').create(victim.path);
+      await Link('$root/dir').create(outside.path);
+      expect(await store.list(), isEmpty);
+      await expectLater(store.nativePath('leaf'), throwsStateError);
+      await expectLater(store.read('dir/file'), throwsStateError);
+      await expectLater(store.delete('dir/file'), throwsStateError);
+      await expectLater(
+          store.write('leaf', Uint8List(0), replace: true), throwsStateError);
+      expect(await victim.readAsBytes(), bytes);
+    });
+
+    test('rescans external files and atomically publishes replacements',
+        () async {
+      await store.list();
+      final path = '${base.path}/texts/a.txt';
+      await File(path).writeAsBytes(bytes);
+      expect((await store.list()).single.path, 'a.txt');
+      expect(await store.nativePath('a.txt'), path);
+      final large = Uint8List(1024 * 1024);
+      final write = store.write('a.txt', large, replace: true);
+      for (var i = 0; i < 10; i++) {
+        expect(await File(path).length(), anyOf(bytes.length, large.length));
+      }
+      await write;
+      expect(await File(path).length(), large.length);
+      expect(await File(path).parent.list().length, 1);
+    });
+
+    test('copy with an unsafe descendant leaves no partially published tree',
+        () async {
+      await store.createFolder('a');
+      await store.write('a/file', bytes);
+      final abandoned =
+          await Directory('${base.path}/texts/a/.stroom-tmp-abcd').create();
+      await File('${abandoned.path}/payload').writeAsBytes(bytes);
+      await store.copy('a', 'recovered');
+      expect((await store.list('recovered')).single.path, 'recovered/file');
+      await store.delete('recovered');
+      await Link('${base.path}/texts/a/link').create(base.path);
+      await expectLater(store.copy('a', 'b'), throwsStateError);
+      expect((await store.list()).single.path, 'a');
+      expect(await store.read('a/file'), bytes);
+    });
+  }, skip: kIsWeb || Platform.isWindows);
+}

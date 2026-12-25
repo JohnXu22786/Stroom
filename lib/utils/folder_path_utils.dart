@@ -62,6 +62,13 @@ class FolderPathUtils {
     return null;
   }
 
+  /// Native entries may be longer than the display names in legacy manifests.
+  static String? validateEntryName(String name) {
+    final stem = name.split('.').first.trim().toUpperCase();
+    if (_reservedWindowsNames.contains(stem)) return '名称不能使用 Windows 保留名称';
+    return _validateName(name, '名称', 255);
+  }
+
   /// 校验文件夹名是否合法。
   /// 与 [validateFileName] 一样拒绝 Windows 非法字符与保留名称，
   /// 否则含这些字符的文件夹在原生端导出时会因路径写入失败而报错。
