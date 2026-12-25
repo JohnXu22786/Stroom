@@ -9,6 +9,7 @@ import 'package:photo_view/photo_view.dart';
 
 import '../utils/byte_lru_cache.dart';
 import '../utils/content_hash_save_lock.dart';
+import '../utils/edited_image_metadata.dart';
 import '../utils/file_picker_utils.dart';
 import '../utils/image_manifest.dart';
 import '../utils/image_thumbnail_loader.dart';
@@ -193,7 +194,7 @@ Future<ImageRecord> saveEditedGalleryImageRecord(
   required bool isSaveAs,
 }) async {
   final outputFormat = _editedGalleryImageFormat(editedBytes, file.format);
-  final newHash = computeImageHash(editedBytes);
+  final newHash = (await prepareEditedImageMetadata(editedBytes)).hash;
   final newFileName = '$newHash.$outputFormat';
   late ImageRecord newRecord;
   Future<void> save() => ImageManifest.withSaveLocks(
@@ -458,6 +459,7 @@ class _GalleryViewerPageState extends State<GalleryViewerPage> {
       );
 
       if (result != null && mounted) {
+        if (!result.isSaveAs && identical(result.editedBytes, bytes)) return;
         await _saveEditedImage(
           record,
           result.editedBytes,

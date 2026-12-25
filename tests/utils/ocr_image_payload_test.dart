@@ -6,6 +6,35 @@ import 'package:image/image.dart' as img;
 import 'package:stroom/utils/ocr_image_payload.dart';
 
 void main() {
+  group('prepareEditedOcrImagePayload', () {
+    testWidgets('validates static edited JPEG and PNG asynchronously', (tester) async {
+      final source = img.Image(width: 13, height: 7);
+      for (final (bytes, format) in [
+        (img.encodeJpg(source), 'jpeg'),
+        (img.encodePng(source), 'png'),
+      ]) {
+        final result = await tester.runAsync(() => prepareEditedOcrImagePayload(bytes));
+        expect(result!.format, format);
+        expect(result.bytes, same(bytes));
+        expect((result.width, result.height), (13, 7));
+      }
+    });
+
+    testWidgets('keeps EXIF correction and animation rejection', (tester) async {
+      final source = img.Image(width: 13, height: 7);
+      source.exif.imageIfd.orientation = 6;
+      final jpeg = img.encodeJpg(source);
+      final result = await tester.runAsync(() => prepareEditedOcrImagePayload(jpeg));
+      expect(result!.format, 'png');
+      expect((result.width, result.height), (7, 13));
+      source.addFrame(img.Image(width: 13, height: 7));
+      await tester.runAsync(() async {
+        await expectLater(prepareEditedOcrImagePayload(img.encodePng(source)),
+            throwsA(isA<OcrImagePayloadException>()));
+      });
+    });
+  });
+
   group('prepareOcrImagePayload', () {
     test('detects PNG, JPEG and WebP from their bytes', () async {
       final image = img.Image(width: 3, height: 2, numChannels: 3);
@@ -153,6 +182,14 @@ void main() {
       setUint16(frameHeader + 5, 10000);
       setUint16(frameHeader + 7, 10000);
 
+      await expectLater(
+        prepareEditedOcrImagePayload(oversized),
+        throwsA(isA<OcrImagePayloadException>().having(
+          (error) => error.failure,
+          'failure',
+          OcrImagePayloadFailure.dimensionsTooLarge,
+        )),
+      );
       await expectLater(
         prepareOcrImagePayload(oversized),
         throwsA(isA<FormatException>().having(

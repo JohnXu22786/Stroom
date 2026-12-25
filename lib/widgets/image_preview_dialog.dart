@@ -31,7 +31,8 @@ Future<Uint8List?> previewAndEditImage(
     imageBytes: imageBytes,
     fileName: fileName,
   );
-  return result?.editedBytes;
+  final edited = result?.editedBytes;
+  return identical(edited, imageBytes) ? null : edited;
 }
 
 /// Full-screen image preview dialog with close, crop, and edit buttons.

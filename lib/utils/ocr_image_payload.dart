@@ -2,9 +2,12 @@ import 'dart:convert';
 import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:image/image.dart' as img;
+
+import 'edit_image_source.dart';
 
 /// Bound decoded OCR image memory to roughly 200 MiB of RGBA pixels.
 const int maxOcrImagePixels = 50 * 1000 * 1000;
@@ -48,6 +51,66 @@ class OcrImagePayloadException extends FormatException {
   const OcrImagePayloadException(this.failure, String message) : super(message);
 
   final OcrImagePayloadFailure failure;
+}
+
+/// Validate freshly encoded editor results with the asynchronous engine
+/// codec. Web cannot run the general-purpose Dart decoder in an isolate.
+/// Keep the original validation and normalization path for other inputs.
+Future<OcrImagePayload> prepareEditedOcrImagePayload(Uint8List bytes) async {
+  final format = _detectOcrImageFormat(bytes);
+  // On Web an encoded ImageDescriptor cannot report its dimensions
+  // before decode. Read the static headers first to enforce the pixel cap.
+  final (int, int) size;
+  if (format == 'png' && inspectStaticPng(bytes) == StaticPng.plain) {
+    final data = ByteData.sublistView(bytes);
+    size = (data.getUint32(16), data.getUint32(20));
+  } else if (format == 'jpeg') {
+    final jpegSize = await plainJpegSize(bytes);
+    if (jpegSize == null) return prepareOcrImagePayload(bytes);
+    size = jpegSize;
+  } else {
+    return prepareOcrImagePayload(bytes);
+  }
+
+  ui.Codec? codec;
+  ui.Image? image;
+  try {
+    final (width, height) = size;
+    if (width == 0 || height == 0) throw const FormatException();
+    if (width > maxOcrImagePixels ~/ height) {
+      throw const OcrImagePayloadException(
+        OcrImagePayloadFailure.dimensionsTooLarge,
+        '图片分辨率过大，OCR 每张图片最多支持 5000 万像素，请缩小图片后重试。',
+      );
+    }
+    codec = await ui.instantiateImageCodec(bytes);
+    if (codec.frameCount != 1) {
+      throw OcrImagePayloadException(
+        OcrImagePayloadFailure.unsupportedFormat,
+        _unsupportedFormatMessage(bytes),
+      );
+    }
+    image = (await codec.getNextFrame()).image;
+    if (image.width != width || image.height != height) {
+      throw const FormatException();
+    }
+    return OcrImagePayload(
+      bytes: bytes,
+      format: format!,
+      width: width,
+      height: height,
+    );
+  } on OcrImagePayloadException {
+    rethrow;
+  } catch (_) {
+    throw const OcrImagePayloadException(
+      OcrImagePayloadFailure.decodeFailed,
+      '图片内容损坏或无法解码，请重新选择，或转换为 PNG、JPEG、WebP 后重试。',
+    );
+  } finally {
+    image?.dispose();
+    codec?.dispose();
+  }
 }
 
 /// Validates and prepares OCR bytes away from the UI isolate where available.

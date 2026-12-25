@@ -2583,6 +2583,10 @@ class _OcrPageState extends ConsumerState<OcrPage> {
           .ocrImageFileName(currentImage.format, editedIndex + 1),
     );
     if (edit == null || !mounted) return;
+    if (currentImage.isPrepared &&
+        identical(edit.editedBytes, currentImage.bytes)) {
+      return;
+    }
     await _applyEditedImage(currentImage, edit.editedBytes);
   }
 
@@ -2601,7 +2605,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     }
 
     try {
-      final payload = await _prepareImagePayload(editedBytes);
+      final payload = await (widget.testImagePayloadPreparer?.call(editedBytes) ??
+          prepareEditedOcrImagePayload(editedBytes));
       if (!mounted || _ocrStarting || _isImageSelectionLocked) return;
       final currentIndex = _selectedImages.indexWhere(
         (image) => image.hasSameSelectionAs(currentImage),

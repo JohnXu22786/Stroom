@@ -4,8 +4,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:extended_image/extended_image.dart';
-import 'package:image/image.dart' as img;
 
+import '../utils/edit_image_source.dart';
+import '../utils/quick_edit_encoder.dart'
+    if (dart.library.js_interop) '../utils/quick_edit_encoder_web.dart';
 import '../widgets/constrained_text.dart';
 
 /// A quick image editor using [ExtendedImage]'s built-in editor mode.
@@ -77,6 +79,7 @@ class _ExtendedImageEditorPageState extends State<ExtendedImageEditorPage> {
     final action = editorState.editAction;
     final cropRect = editorState.getCropRect();
     final rawData = editorState.rawImageData;
+    final decodedSource = editorState.image;
 
     setState(() => _isProcessing = true);
     try {
@@ -84,6 +87,7 @@ class _ExtendedImageEditorPageState extends State<ExtendedImageEditorPage> {
         rawData: rawData,
         cropRect: cropRect,
         action: action,
+        decodedSource: decodedSource,
       );
       if (!mounted) return;
       // Pop with the edited bytes. `_isProcessing` deliberately stays
@@ -310,26 +314,59 @@ class _ExtendedImageEditorPageState extends State<ExtendedImageEditorPage> {
 /// Runs the crop/rotate/flip pipeline and returns the processed bytes.
 ///
 /// Throws on failure — the caller decides how to surface it (the editor
-/// page shows a snackbar). All inputs are plain values captured before
-/// the processing starts, so the pipeline never touches the widget tree.
+/// page shows a snackbar). [decodedSource] is the full-resolution display
+/// frame for [rawData]. A clone keeps it alive without taking ownership.
 ///
-/// 输出格式：JPEG 照片源 → 质量 90 的 JPEG；其余源 → 无损 PNG
+/// 需要重编码时：JPEG 照片源 → 质量 90 的 JPEG；其余源 → 无损 PNG
 /// （见 [_isJpegPhotoSource]）。
 Future<Uint8List> processQuickEditImage({
   required Uint8List rawData,
   required Rect? cropRect,
   required EditActionDetails? action,
+  ui.Image? decodedSource,
 }) async {
-  // Decode original image
-  final codec = await ui.instantiateImageCodec(rawData);
-  final ui.Image originalImage;
+  final angle = action?.rotateDegrees ?? 0;
+  final flip = action?.flipY ?? false;
+  final jpeg = _isJpegPhotoSource(rawData);
+  final png = inspectStaticPng(rawData);
+  // Borrow the display frame only for static sources. For GIF, APNG and
+  // other formats keep the original first-frame conversion contract.
+  final originalImage = decodedSource != null && (jpeg || png != null)
+      ? decodedSource.clone()
+      : await _decodeFirstFrame(rawData);
   try {
-    final frame = await codec.getNextFrame();
-    originalImage = frame.image;
+    return await _renderQuickEdit(
+      originalImage,
+      rawData,
+      cropRect,
+      angle,
+      flip,
+      jpeg,
+      png == StaticPng.plain,
+    );
+  } finally {
+    originalImage.dispose();
+  }
+}
+
+Future<ui.Image> _decodeFirstFrame(Uint8List bytes) async {
+  final codec = await ui.instantiateImageCodec(bytes);
+  try {
+    return (await codec.getNextFrame()).image;
   } finally {
     codec.dispose();
   }
+}
 
+Future<Uint8List> _renderQuickEdit(
+  ui.Image originalImage,
+  Uint8List rawData,
+  Rect? cropRect,
+  double angle,
+  bool flip,
+  bool jpeg,
+  bool plainPng,
+) async {
   // Snap the crop region to integer pixel bounds (floor/ceil) so the
   // output canvas is pixel-exact and never leaves transparent edges.
   final Rect? snappedCrop = cropRect == null
@@ -347,7 +384,7 @@ Future<Uint8List> processQuickEditImage({
   // 采样再旋转画布，所以必须先把这个旋转后的裁剪框反旋转回原图坐标
   // （绕图像中心），否则旋转+裁剪的内容和尺寸都会错。输出尺寸 = 裁剪
   // 框尺寸（本身就是旋转后坐标，90/270° 时按 srcRect 交换宽高还原）。
-  final int rot = ((action?.rotateDegrees ?? 0) % 360).round();
+  final int rot = (angle % 360).round();
   final double imgW = originalImage.width.toDouble();
   final double imgH = originalImage.height.toDouble();
 
@@ -357,7 +394,7 @@ Future<Uint8List> processQuickEditImage({
     // （编辑器的 rotationY 在 rotationZ 之后生效）。先绕显示框架的
     // 竖直中线镜像，再做反旋转；与管线的画布镜像（旋转后镜像）对应。
     Rect crop = snappedCrop;
-    if (action?.flipY ?? false) {
+    if (flip) {
       final double frameW = (rot % 180 != 0) ? imgH : imgW;
       crop = Rect.fromLTWH(
         frameW - crop.right,
@@ -410,16 +447,24 @@ Future<Uint8List> processQuickEditImage({
   final int outputWidth = needsRotation ? srcH.round() : srcW.round();
   final int outputHeight = needsRotation ? srcW.round() : srcH.round();
 
+  if (angle % 360 == 0 &&
+      !flip &&
+      srcW == imgW &&
+      srcH == imgH &&
+      (plainPng || (jpeg && await plainJpegSize(rawData) != null))) {
+    return rawData;
+  }
+
   final output = await _processImage(
     image: originalImage,
     // 反旋转后的原图坐标裁剪框（rot == 0 时等于 snappedCrop）。
     cropRect: srcRect,
-    rotateAngle: action?.rotateDegrees ?? 0,
-    flipX: action?.flipY ?? false,
+    rotateAngle: angle,
+    flipX: flip,
     flipY: false,
     outputWidth: outputWidth,
     outputHeight: outputHeight,
-    isJpegSource: _isJpegPhotoSource(rawData),
+    isJpegSource: jpeg,
   );
 
   if (output == null) {
@@ -430,7 +475,7 @@ Future<Uint8List> processQuickEditImage({
 
 /// Process the image: crop, rotate, and flip.
 ///
-/// Disposes [image] (and the intermediate result) on every path.
+/// The caller owns [image].
 Future<Uint8List?> _processImage({
   required ui.Image image,
   required Rect? cropRect,
@@ -475,39 +520,23 @@ Future<Uint8List?> _processImage({
   canvas.drawImageRect(image, src, dst, Paint());
   canvas.restore();
 
+  final ByteData? rgba;
   ui.Picture? picture;
   ui.Image? finalImage;
   try {
     picture = recorder.endRecording();
     finalImage = await picture.toImage(outputWidth, outputHeight);
 
-    // ── 输出格式选择（修复 4MB → 12MB 体积暴涨）──
-    // dart:ui 只能输出 PNG/rawRgba。旧实现无条件输出 PNG：一张 4MB 的
-    // JPEG 照片编辑后变成 12MB PNG，超过发送阈值被请求跳过，API 只能
-    // 收到用户选择的部分图片。现在：JPEG 照片源 → 质量 90 的 JPEG
-    // （视觉无损，体积与源相当甚至更小）；其余源（PNG 截图/带透明
-    // 通道等）→ 保持无损 PNG 输出。
-    // 注意：rawStraightRgba（非预乘 alpha）—— 用 rawRgba 会把半透明
-    // 像素的预乘值当成直通值，重编码后出现发暗光晕。
-    final byteData = await finalImage.toByteData(
+    // Straight alpha avoids dark fringes on translucent PNG edges.
+    rgba = await finalImage.toByteData(
       format: ui.ImageByteFormat.rawStraightRgba,
     );
-    if (byteData == null) return null;
-    final frame = img.Image.fromBytes(
-      width: outputWidth,
-      height: outputHeight,
-      bytes: byteData.buffer,
-      bytesOffset: byteData.offsetInBytes,
-      numChannels: 4,
-    );
-    return isJpegSource
-        ? img.encodeJpg(frame, quality: 90, chroma: img.JpegChroma.yuv420)
-        : img.encodePng(frame);
   } finally {
-    image.dispose();
     picture?.dispose();
     finalImage?.dispose();
   }
+  if (rgba == null) return null;
+  return encodeQuickEdit(rgba, outputWidth, outputHeight, jpeg: isJpegSource);
 }
 
 /// JPEG 源（FFD8FF 魔数）→ 输出 JPEG q90。
