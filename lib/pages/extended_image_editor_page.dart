@@ -12,23 +12,19 @@ import '../widgets/constrained_text.dart';
 
 /// A quick image editor using [ExtendedImage]'s built-in editor mode.
 ///
-/// Provides crop, rotate, and flip operations. The edited image bytes are
-/// returned via [Navigator.pop] as [Uint8List], or `null` if cancelled.
-///
-/// When the user confirms (保存) the image is processed IN PLACE: the page
-/// stays on screen showing a processing overlay while the image is
-/// decoded, cropped, rotated and re-encoded. Only after processing
-/// finishes does the page pop back with the edited bytes. While the image
-/// is being processed the user cannot leave — system back, the close
-/// button and 保存 are all blocked until the pipeline completes.
+/// The shared route takes ownership of the export on save. Standalone
+/// callers keep the editor open while processing and receive the bytes
+/// via [Navigator.pop]. Both paths return null on cancellation.
 class ExtendedImageEditorPage extends StatefulWidget {
   final Uint8List imageBytes;
   final String fileName;
+  final Future<void> Function(Future<Uint8List> Function() render)? onExport;
 
   const ExtendedImageEditorPage({
     super.key,
     required this.imageBytes,
     required this.fileName,
+    this.onExport,
   });
 
   @override
@@ -81,14 +77,24 @@ class _ExtendedImageEditorPageState extends State<ExtendedImageEditorPage> {
     final rawData = editorState.rawImageData;
     final decodedSource = editorState.image;
 
+    Future<Uint8List> render() => processQuickEditImage(
+          rawData: rawData,
+          cropRect: cropRect,
+          action: action,
+          decodedSource: decodedSource,
+        );
+    final export = widget.onExport;
+    if (export != null) {
+      _isClosing = true;
+      await export(render);
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        setState(() => _isClosing = false);
+      }
+      return;
+    }
     setState(() => _isProcessing = true);
     try {
-      final output = await processQuickEditImage(
-        rawData: rawData,
-        cropRect: cropRect,
-        action: action,
-        decodedSource: decodedSource,
-      );
+      final output = await render();
       if (!mounted) return;
       // Pop with the edited bytes. `_isProcessing` deliberately stays
       // true — the leave controls remain disabled through the exit

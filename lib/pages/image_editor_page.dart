@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
+import 'package:pro_image_editor/features/main_editor/widgets/main_editor_appbar.dart';
 
 import '../widgets/constrained_text.dart';
 
@@ -182,6 +183,7 @@ ProImageEditorConfigs buildImageEditorConfigs(AppLocalizations strings) {
 class ImageEditorPage extends StatefulWidget {
   final Uint8List imageBytes;
   final bool fromCamera;
+  final Future<void> Function(Future<Uint8List> Function() render)? onExport;
 
   /// When `true` (default), shows the save dialog (overwrite / save-as) after
   /// editing completes. When `false`, the edited bytes are returned directly
@@ -192,6 +194,7 @@ class ImageEditorPage extends StatefulWidget {
     super.key,
     required this.imageBytes,
     this.fromCamera = false,
+    this.onExport,
     this.showSaveDialog = true,
   });
 
@@ -302,15 +305,71 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
     }
   }
 
+  bool _saving = false;
+
+  Future<void> _save(ProImageEditorState editor) async {
+    if (_saving ||
+        editor.isSubEditorOpen ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    _saving = true;
+    // Pro handles shortcuts globally, even under the destination dialog.
+    editor.removeKeyEventListener();
+    try {
+      await widget.onExport!(() async {
+        await editor.commitInlineTextEdit();
+        if (!editor.mounted) return Uint8List(0);
+        editor.layerInteractionManager.clearSelectedLayers();
+        await WidgetsBinding.instance.endOfFrame;
+        if (!editor.mounted || editor.isSubEditorOpen) return Uint8List(0);
+        return editor.captureEditorImage();
+      });
+    } finally {
+      if (mounted &&
+          editor.mounted &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        editor.initKeyEventListener();
+        _saving = false;
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    var configs = buildImageEditorConfigs(AppLocalizations.of(context)!);
+    // Reuse the plugin's toolbar, but call its public capture API directly:
+    // doneEditing installs a modal loading overlay on the shared Navigator.
+    if (widget.onExport != null) {
+      configs = configs.copyWith(mainEditor: configs.mainEditor.copyWith(
+        widgets: MainEditorWidgets(appBar: (editor, stream) {
+          if (editor.hasSelectedLayers &&
+              configs.layerInteraction.hideToolbarOnInteraction) {
+            return null;
+          }
+          return ReactiveAppbar(
+              stream: stream,
+              builder: (_) => MainEditorAppBar(
+                    configs: configs,
+                    i18n: configs.i18n,
+                    closeEditor: editor.closeEditor,
+                    undoAction: editor.undoAction,
+                    redoAction: editor.redoAction,
+                    doneEditing: () => _save(editor),
+                    isInitialized:
+                        editor.sizesManager.originalImageSize != null,
+                    stateManager: editor.stateManager,
+                  ));
+        }),
+      ));
+    }
     return ProImageEditor.memory(
       widget.imageBytes,
       callbacks: ProImageEditorCallbacks(
         onImageEditingComplete: _onImageEditingComplete,
         onCloseEditor: _onCloseEditor,
       ),
-      configs: buildImageEditorConfigs(AppLocalizations.of(context)!),
+      configs: configs,
     );
   }
 }

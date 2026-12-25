@@ -30,6 +30,14 @@ export 'file_manager_config.dart';
 
 class FileManagerView<T extends FileRecord> extends StatefulWidget {
   final List<T> sortedRecords;
+
+  /// Remap an existing selection when a save publishes a new record id.
+  final String Function(String)? publishedId;
+
+  /// Capture writes affecting the entire selection before a copy or export
+  /// can open a destination dialog or process the first item.
+  final Future<bool> Function(List<String> ids, List<String> folders)?
+      waitForWrites;
   final Set<String> folders;
   final SortConfig sortConfig;
   final FileManagerConfig<T> config;
@@ -107,6 +115,8 @@ class FileManagerView<T extends FileRecord> extends StatefulWidget {
   const FileManagerView({
     super.key,
     required this.sortedRecords,
+    this.publishedId,
+    this.waitForWrites,
     required this.folders,
     required this.sortConfig,
     required this.config,
@@ -185,8 +195,37 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Both the Files tabs and the app shell retain hidden pages in stacks.
+    if (!Visibility.of(context)) _invalidateSelectionRequests();
+  }
+
+  @override
   void didUpdateWidget(covariant FileManagerView<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.isActiveTab && !widget.isActiveTab) {
+      _invalidateSelectionRequests();
+    }
+    if (_selectedIds.isNotEmpty) {
+      // A deletion may finish after the user extends the selection. Drop
+      // only missing entries, following replacement ids when available.
+      final listed = widget.sortedRecords.map((record) => record.id).toSet();
+      final current = <String>{};
+      for (final id in _selectedIds) {
+        final published = widget.publishedId?.call(id) ?? id;
+        if (widget.folders.contains(id)) {
+          current.add(id);
+        } else if (listed.contains(published)) {
+          current.add(published);
+        } else if (listed.contains(id)) {
+          current.add(id);
+        }
+      }
+      _selectedIds
+        ..clear()
+        ..addAll(current);
+    }
     // 标签页从不活动变为活动时，把当前文件夹同步到外部 Provider。
     // 否则 HomePage 的返回逻辑可能读到其他标签页留下的过期路径，
     // 导致系统返回键被消费却没有任何导航（用户被困在文件页）。
@@ -249,16 +288,29 @@ class _FileManagerViewState<T extends FileRecord>
   // Selection mode
   // ====================================================================
 
+  // Automatic id remapping preserves the selection. Only user actions
+  // and tab changes should invalidate outstanding requests.
+  int _selectionGeneration = 0;
+  int? _pendingRenameGeneration;
+  Object? _exportRequest;
+
+  void _invalidateSelectionRequests() {
+    _selectionGeneration++;
+    _exportRequest = null;
+  }
+
   void _exitSelectionMode() {
     if (!mounted) return;
     setState(() {
       _selectionMode = false;
+      _invalidateSelectionRequests();
       _selectedIds.clear();
     });
   }
 
   void _toggleSelection(String id) {
     setState(() {
+      _invalidateSelectionRequests();
       if (_selectedIds.contains(id)) {
         _selectedIds.remove(id);
       } else {
@@ -269,20 +321,14 @@ class _FileManagerViewState<T extends FileRecord>
 
   void _enterSelectionMode(String id) {
     setState(() {
+      _invalidateSelectionRequests();
       _selectionMode = true;
       _selectedIds.add(id);
     });
   }
 
-  void _toggleFolderSelection(String folderPath) {
-    setState(() {
-      if (_selectedIds.contains(folderPath)) {
-        _selectedIds.remove(folderPath);
-      } else {
-        _selectedIds.add(folderPath);
-      }
-    });
-  }
+  void _toggleFolderSelection(String folderPath) =>
+      _toggleSelection(folderPath);
 
   /// Subfolder paths visible in the current folder
   List<String> _currentFolderSubfolders() {
@@ -304,6 +350,7 @@ class _FileManagerViewState<T extends FileRecord>
 
   void _selectAll() {
     setState(() {
+      _invalidateSelectionRequests();
       _selectedIds.addAll(_allVisibleItemIds());
     });
   }
@@ -602,7 +649,10 @@ class _FileManagerViewState<T extends FileRecord>
               final allVisibleSelected = allVisible.isNotEmpty &&
                   allVisible.every(_selectedIds.contains);
               if (allVisibleSelected) {
-                setState(() => _selectedIds.removeAll(allVisible));
+                setState(() {
+                  _invalidateSelectionRequests();
+                  _selectedIds.removeAll(allVisible);
+                });
               } else {
                 _selectAll();
               }
@@ -1135,7 +1185,9 @@ class _FileManagerViewState<T extends FileRecord>
               child: PopupMenuButton<String>(
                 key: Key('fm_grid_file_popup_${file.id}'),
                 icon: const Icon(Icons.more_vert, size: 18),
-                onSelected: (value) => _onFilePopupAction(value, file),
+                onSelected: widget.publishedId == null
+                    ? (value) => _onFilePopupAction(value, file)
+                    : null,
                 itemBuilder: (_) => _buildFilePopupMenu(file),
                 padding: EdgeInsets.zero,
                 iconSize: 18,
@@ -1345,7 +1397,7 @@ class _FileManagerViewState<T extends FileRecord>
       case 'delete':
         _deleteFolder(folderName);
       case 'export':
-        _exportFolder(folderName);
+        _exportItem(folderName, folder: true);
     }
   }
 
@@ -1520,7 +1572,9 @@ class _FileManagerViewState<T extends FileRecord>
                 PopupMenuButton<String>(
                   key: Key('fm_file_popup_${file.id}'),
                   icon: const Icon(Icons.more_vert, size: 20),
-                  onSelected: (value) => _onFilePopupAction(value, file),
+                  onSelected: widget.publishedId == null
+                      ? (value) => _onFilePopupAction(value, file)
+                      : null,
                   itemBuilder: (_) => _buildFilePopupMenu(file),
                 ),
             ],
@@ -1604,6 +1658,30 @@ class _FileManagerViewState<T extends FileRecord>
     }
     items.insert(items.length - 1, const PopupMenuDivider());
 
+    if (widget.publishedId != null) {
+      // An overwrite may dispose the button while its menu is open.
+      // Dispatch from the menu route itself using the current record.
+      for (var i = 0; i < items.length; i++) {
+        final item = items[i];
+        if (item is! PopupMenuItem<String> || item.value == null) continue;
+        items[i] = PopupMenuItem<String>(
+          value: item.value,
+          enabled: item.enabled,
+          onTap: () {
+            item.onTap?.call();
+            if (!mounted) return;
+            final id = _visibleFileId(file.id);
+            for (final current in widget.sortedRecords) {
+              if (current.id == id) {
+                _onFilePopupAction(item.value!, current);
+                return;
+              }
+            }
+          },
+          child: item.child,
+        );
+      }
+    }
     return items;
   }
 
@@ -1620,7 +1698,7 @@ class _FileManagerViewState<T extends FileRecord>
       case 'copy':
         _copyFile(file.id);
       case 'export':
-        widget.onExportFile(file.id);
+        _exportItem(file.id, folder: false);
       case 'delete':
         _deleteFile(file.id);
       default:
@@ -1638,6 +1716,8 @@ class _FileManagerViewState<T extends FileRecord>
     String currentName,
     String format,
   ) async {
+    final generation = _selectionGeneration;
+    final writes = widget.waitForWrites?.call([fileId], const []);
     _renameController.text = currentName;
 
     // 文本类型文件（格式在可切换列表中）在重命名时显示格式下拉框，
@@ -1661,14 +1741,20 @@ class _FileManagerViewState<T extends FileRecord>
     _renameController.clear();
 
     if (result == null) return;
-    if (!mounted) return;
+    if (writes != null && !await writes) return;
+    if (!mounted || generation != _selectionGeneration) return;
+    fileId = _visibleFileId(fileId);
+    final published =
+        widget.sortedRecords.where((r) => r.id == fileId).firstOrNull;
     final rawName = result.$1.trim();
-    final newFormat = result.$2;
+    final newFormat =
+        showFormatDropdown ? result.$2 : published?.format ?? format;
     // 名称与格式都未修改时视为无操作。
     // 注意：存储名可能以 .$format 结尾（如导入 report.txt.txt 时
     // 存储名为 report.txt），此时必须在剥离扩展名之前判断，
     // 否则「确认未修改」会被误判为真正的重命名
-    if (rawName == currentName && newFormat == format) return;
+    if (rawName == currentName && (!showFormatDropdown || newFormat == format))
+      return;
     var newName = rawName;
     // 用户输入了带扩展名的名称（如把 report.txt 改成 report.md 时
     // 显示名会变成 report.md.txt）→ 剥离与当前格式重复的扩展名；
@@ -1685,7 +1771,8 @@ class _FileManagerViewState<T extends FileRecord>
       }
     }
     // 输入完整显示名（含扩展名）且剥离后与原名相同 → 无操作
-    if (newName == currentName && newFormat == format) return;
+    if (newName == currentName && (!showFormatDropdown || newFormat == format))
+      return;
 
     // 文件名校验：拒绝空名/超长/路径分隔符与 Windows 非法字符，
     // 否则非法文件名会在导出时引发路径错误
@@ -1746,12 +1833,16 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _moveFile(String fileId) async {
+    final generation = _selectionGeneration;
+    final writes = widget.waitForWrites?.call([fileId], const []);
     final (selectedFolder, _) = await _showFolderPickerDialog(
       widget.folders,
       title: AppLocalizations.of(context)!.fileManagerChooseTargetFolder,
     );
     if (selectedFolder != null) {
-      if (!mounted) return;
+      if (writes != null && !await writes) return;
+      if (!mounted || generation != _selectionGeneration) return;
+      fileId = _visibleFileId(fileId);
       final source = widget.sortedRecords.where((r) => r.id == fileId);
       // 目标为文件当前所在文件夹 → 无操作，提示用户
       if (source.isNotEmpty && source.first.folder == selectedFolder) {
@@ -1813,6 +1904,8 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _copyFile(String fileId) async {
+    final generation = _selectionGeneration;
+    final writes = widget.waitForWrites?.call([fileId], const []);
     final (selectedFolder, _) = await _showFolderPickerDialog(
       widget.folders,
       title: AppLocalizations.of(context)!.fileManagerChooseCopyDestination,
@@ -1821,7 +1914,8 @@ class _FileManagerViewState<T extends FileRecord>
       if (mounted) setState(() {});
       return;
     }
-    if (!mounted) return;
+    if (writes != null && !await writes) return;
+    if (!mounted || generation != _selectionGeneration) return;
     try {
       await widget.onCopyFile(fileId, selectedFolder);
     } catch (e) {
@@ -1896,15 +1990,27 @@ class _FileManagerViewState<T extends FileRecord>
         }
         return;
       }
-      _exitSelectionMode();
     }
+  }
+
+  // The save can finish just before the refreshed listing arrives. Match
+  // the id that is actually visible when filtering or validating a selection.
+  String _visibleFileId(String id) {
+    final published = widget.publishedId?.call(id);
+    if (published == null || published == id) return id;
+    return widget.sortedRecords.any((record) => record.id == published)
+        ? published
+        : id;
   }
 
   List<String> _fileIdsExcludingFolderFiles(
     List<String> fileIds,
     List<String> folderNames,
   ) {
-    return fileIds.where((id) {
+    final current = widget.publishedId == null
+        ? fileIds
+        : fileIds.map(_visibleFileId).toSet();
+    return current.where((id) {
       final matches = widget.sortedRecords.where((r) => r.id == id);
       if (matches.isEmpty) return true;
       final file = matches.first;
@@ -1971,6 +2077,7 @@ class _FileManagerViewState<T extends FileRecord>
 
   Future<void> _deleteSelected() async {
     if (_selectedIds.isEmpty) return;
+    final generation = _selectionGeneration;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -2026,10 +2133,16 @@ class _FileManagerViewState<T extends FileRecord>
         topLevelFolders,
       );
       try {
+        // Gallery file deletion can wait for a render. Remove the confirmed
+        // folders before that wait so new arrivals are not swept up later.
+        final foldersFirst = widget.waitForWrites != null;
+        if (foldersFirst && topLevelFolders.isNotEmpty) {
+          await widget.onDeleteFolders(topLevelFolders);
+        }
         if (adjustedFileIds.isNotEmpty) {
           await widget.onDeleteFiles(adjustedFileIds);
         }
-        if (topLevelFolders.isNotEmpty) {
+        if (!foldersFirst && topLevelFolders.isNotEmpty) {
           await widget.onDeleteFolders(topLevelFolders);
         }
       } catch (e) {
@@ -2046,15 +2159,21 @@ class _FileManagerViewState<T extends FileRecord>
         }
         return;
       }
-      _exitSelectionMode();
+      if (_selectionGeneration == generation) _exitSelectionMode();
     }
   }
 
   Future<void> _exportSelected() async {
-    if (_selectedIds.isEmpty) return;
+    if (_exportRequest != null || _selectedIds.isEmpty || !mounted) return;
+    final request = _exportRequest = Object();
+    try {
+      await _exportSelection(request);
+    } finally {
+      if (_exportRequest == request) _exportRequest = null;
+    }
+  }
 
-    if (!mounted) return;
-
+  Future<void> _exportSelection(Object request) async {
     // Separate files and folders
     final fileIds = <String>[];
     final folderNames = <String>[];
@@ -2067,6 +2186,9 @@ class _FileManagerViewState<T extends FileRecord>
     }
     // 只导出顶层已选文件夹（其子文件夹内容由递归导出覆盖）
     final topLevelFolders = _topLevelFolders(folderNames);
+    final writes = widget.waitForWrites?.call(fileIds, topLevelFolders);
+    if (writes != null && !await writes) return;
+    if (!mounted || _exportRequest != request) return;
     final adjustedFileIds = _fileIdsExcludingFolderFiles(
       fileIds,
       topLevelFolders,
@@ -2106,6 +2228,7 @@ class _FileManagerViewState<T extends FileRecord>
     // 避免混合选择（文件+文件夹）时弹出两次目录选择
     String? chosenDir;
 
+    if (!mounted || _exportRequest != request) return;
     // Export files
     if (adjustedFileIds.isNotEmpty &&
         (widget.onExportFilesWithFolders != null ||
@@ -2117,7 +2240,7 @@ class _FileManagerViewState<T extends FileRecord>
               topLevelFolders,
             )
           : await widget.onExportFiles!(adjustedFileIds, '');
-      if (chosenDir == null) return;
+      if (chosenDir == null || !mounted || _exportRequest != request) return;
     }
 
     // Export folders — prefer the batch callback, fall back to per-folder
@@ -2137,21 +2260,37 @@ class _FileManagerViewState<T extends FileRecord>
     }
 
     // 仅在确实导出过内容时退出选择模式；取消目录选择时保留选择
-    if (chosenDir != null) {
+    if (chosenDir != null && _exportRequest == request) {
       _exitSelectionMode();
     }
     if (mounted) setState(() {});
   }
 
-  Future<void> _exportFolder(String folderName) async {
-    if (widget.onExportFolder != null) {
-      await widget.onExportFolder!(folderName);
+  final _exportingItems = <(int, bool, String)>{};
+
+  Future<void> _exportItem(String id, {required bool folder}) async {
+    final generation = _selectionGeneration;
+    final target = (generation, folder, id);
+    if (!_exportingItems.add(target)) return;
+    try {
+      final writes = widget.waitForWrites
+          ?.call(folder ? const [] : [id], folder ? [id] : const []);
+      if (writes != null && !await writes) return;
+      if (!mounted || generation != _selectionGeneration) return;
+      if (folder) {
+        await widget.onExportFolder?.call(id);
+      } else {
+        await widget.onExportFile(id);
+      }
+    } finally {
+      _exportingItems.remove(target);
     }
   }
 
   Future<void> _moveSelected() async {
     if (_selectedIds.isEmpty) return;
 
+    final generation = _selectionGeneration;
     final fileIds = <String>[];
     final folderNames = <String>[];
     for (final id in _selectedIds) {
@@ -2175,13 +2314,15 @@ class _FileManagerViewState<T extends FileRecord>
     final targetFolders =
         widget.folders.where((f) => !excluded.contains(f)).toSet();
 
+    final writes = widget.waitForWrites?.call(fileIds, topLevelFolders);
     final (selectedFolder, liveFolders) = await _showFolderPickerDialog(
       targetFolders,
       title: AppLocalizations.of(context)!.fileManagerChooseTargetFolder,
     );
 
     if (selectedFolder != null) {
-      if (!mounted) return;
+      if (writes != null && !await writes) return;
+      if (!mounted || _selectionGeneration != generation) return;
       // 同名冲突或原地不动时取消整批操作
       if (!_validateFolderTargets(
         topLevelFolders,
@@ -2266,7 +2407,7 @@ class _FileManagerViewState<T extends FileRecord>
         }
         return;
       }
-      _exitSelectionMode();
+      if (_selectionGeneration == generation) _exitSelectionMode();
     }
     if (mounted) setState(() {});
   }
@@ -2274,6 +2415,7 @@ class _FileManagerViewState<T extends FileRecord>
   Future<void> _copySelected() async {
     if (_selectedIds.isEmpty) return;
 
+    final generation = _selectionGeneration;
     final fileIds = <String>[];
     final folderNames = <String>[];
     for (final id in _selectedIds) {
@@ -2297,6 +2439,7 @@ class _FileManagerViewState<T extends FileRecord>
     final targetFolders =
         widget.folders.where((f) => !excluded.contains(f)).toSet();
 
+    final writes = widget.waitForWrites?.call(fileIds, topLevelFolders);
     final (selectedFolder, liveFolders) = await _showFolderPickerDialog(
       targetFolders,
       title: AppLocalizations.of(context)!.fileManagerChooseTargetFolder,
@@ -2306,8 +2449,9 @@ class _FileManagerViewState<T extends FileRecord>
       if (mounted) setState(() {});
       return;
     }
+    if (writes != null && !await writes) return;
+    if (!mounted || _selectionGeneration != generation) return;
 
-    if (!mounted) return;
     // 同名冲突或原地不动时取消整批操作
     if (!_validateFolderTargets(topLevelFolders, selectedFolder, liveFolders)) {
       return;
@@ -2362,7 +2506,7 @@ class _FileManagerViewState<T extends FileRecord>
       }
       return;
     }
-    _exitSelectionMode();
+    if (_selectionGeneration == generation) _exitSelectionMode();
     if (mounted) setState(() {});
   }
 
@@ -2378,8 +2522,26 @@ class _FileManagerViewState<T extends FileRecord>
         fileIds.add(id);
       }
     }
+    final generation = _selectionGeneration;
+    if (_pendingRenameGeneration == generation) return;
+    final writes = widget.waitForWrites?.call(fileIds, folderNames);
+    if (writes != null) {
+      _pendingRenameGeneration = generation;
+      try {
+        if (!await writes ||
+            !mounted ||
+            generation != _selectionGeneration ||
+            ModalRoute.of(context)?.isCurrent != true) return;
+      } finally {
+        if (_pendingRenameGeneration == generation)
+          _pendingRenameGeneration = null;
+      }
+    }
+    final currentIds = fileIds.map(_visibleFileId).toSet();
     final selectedFiles =
-        widget.sortedRecords.where((r) => fileIds.contains(r.id)).toList();
+        widget.sortedRecords.where((r) => currentIds.contains(r.id)).toList();
+    if (selectedFiles.length != currentIds.length ||
+        !widget.folders.containsAll(folderNames)) return;
 
     final plan = await showBatchRenameDialog<T>(
       context: context,
@@ -2590,6 +2752,8 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _renameFolder(String folderName) async {
+    final generation = _selectionGeneration;
+    final writes = widget.waitForWrites?.call(const [], [folderName]);
     // 预填基础名而不是完整路径，避免用户手动删除路径前缀
     _renameController.text = widget.manifestBridge.getFolderBaseName(
       folderName,
@@ -2656,6 +2820,8 @@ class _FileManagerViewState<T extends FileRecord>
     if (result != null &&
         result != widget.manifestBridge.getFolderBaseName(folderName) &&
         result != folderName) {
+      if (writes != null && !await writes) return;
+      if (!mounted || generation != _selectionGeneration) return;
       final error = widget.manifestBridge.validateFolderName(result);
       if (error != null) {
         if (mounted) {
@@ -2709,6 +2875,8 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _moveFolder(String folderName) async {
+    final generation = _selectionGeneration;
+    final writes = widget.waitForWrites?.call(const [], [folderName]);
     final descendants = widget.manifestBridge.getAllDescendantFolderPaths(
       folderName,
       widget.folders,
@@ -2726,6 +2894,8 @@ class _FileManagerViewState<T extends FileRecord>
       return;
     }
 
+    if (writes != null && !await writes) return;
+    if (!mounted || generation != _selectionGeneration) return;
     // 目标为当前位置（父目录/根目录）时属于无操作，提示用户
     if (widget.manifestBridge.getParentFolderPath(folderName) ==
         selectedFolder) {
@@ -2787,6 +2957,7 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   Future<void> _copyFolder(String folderName) async {
+    final generation = _selectionGeneration;
     final descendants = widget.manifestBridge.getAllDescendantFolderPaths(
       folderName,
       widget.folders,
@@ -2795,6 +2966,7 @@ class _FileManagerViewState<T extends FileRecord>
     final targetFolders =
         widget.folders.where((f) => !excluded.contains(f)).toSet();
 
+    final writes = widget.waitForWrites?.call(const [], [folderName]);
     final (selectedFolder, liveFolders) = await _showFolderPickerDialog(
       targetFolders,
       title: AppLocalizations.of(context)!.fileManagerCopyFolderTitle,
@@ -2803,6 +2975,8 @@ class _FileManagerViewState<T extends FileRecord>
       if (mounted) setState(() {});
       return;
     }
+    if (writes != null && !await writes) return;
+    if (!mounted || generation != _selectionGeneration) return;
 
     // 目标为当前位置（父目录/根目录）时属于无操作，提示用户
     if (widget.manifestBridge.getParentFolderPath(folderName) ==

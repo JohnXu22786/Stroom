@@ -4,6 +4,7 @@
 //   - file_preview_test.dart
 //   - file_preview_chip_test.dart
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -12,6 +13,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/l10n/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stroom/widgets/batch_rename_dialog.dart';
 
 import 'package:stroom/models/chat_message.dart';
 import 'package:stroom/pages/files_page_shared.dart';
@@ -963,9 +966,11 @@ void main() {
       required List<_TestFileRecord> records,
       required Set<String> folders,
       bool grid = false,
+      String Function(String)? publishedId,
     }) {
       return FileManagerView<_TestFileRecord>(
         sortedRecords: records,
+        publishedId: publishedId,
         folders: folders,
         sortConfig: sortConfig,
         config: FileManagerConfig<_TestFileRecord>(
@@ -1001,6 +1006,56 @@ void main() {
         manifestBridge: fileManagerNavManifestBridge,
       );
     }
+
+    for (final grid in [false, true]) {
+      testWidgets(
+          'published replacement receives open menu action (grid $grid)',
+          (tester) async {
+        Future<void> show(String id) async {
+          await tester.pumpWidget(_buildTestApp(build(
+            records: [_TestFileRecord(id: id)],
+            publishedId: (original) => original == 'original' ? id : original,
+            folders: {},
+            grid: grid,
+          )));
+          await tester.pumpAndSettle();
+        }
+
+        await show('original');
+        await tester.tap(find.byKey(Key(
+            grid ? 'fm_grid_file_popup_original' : 'fm_file_popup_original')));
+        await tester.pumpAndSettle();
+        await show('published');
+        await tester.tap(find.byKey(const Key('fm_file_menu_multi_select')));
+        await tester.pumpAndSettle();
+        expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+      });
+    }
+
+    testWidgets('published replacement stays selected until deselected',
+        (tester) async {
+      Future<void> show(String id) async {
+        await tester.pumpWidget(_buildTestApp(build(
+          records: [_TestFileRecord(id: id)],
+          publishedId: (original) => original == 'original' ? id : original,
+          folders: {},
+        )));
+        await tester.pumpAndSettle();
+      }
+
+      await show('original');
+      await tester.longPress(find.byKey(const Key('fm_file_original')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+      await show('published');
+      expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isTrue);
+      await tester.tap(find.byKey(const Key('fm_file_published')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+      final strings =
+          AppLocalizations.of(tester.element(find.byType(Checkbox)))!;
+      expect(find.text(strings.fileManagerSelectedItems(0)), findsOneWidget);
+    });
 
     testWidgets('back item stays fixed while the file list scrolls', (
       tester,
@@ -1655,6 +1710,7 @@ void main() {
       bool isActiveTab = true,
       void Function(String)? onCurrentFolderChanged,
       Future<void> Function()? onRefresh,
+      Future<void> Function(String)? onDeleteFile,
       Future<void> Function(List<String>)? onDeleteFiles,
       Future<void> Function(List<String>)? onDeleteFolders,
       Future<void> Function(List<String>, String)? onMoveFiles,
@@ -1663,6 +1719,7 @@ void main() {
       Future<String?> Function(List<String>, String, List<String>)?
           onExportFilesWithFolders,
       Future<String?> Function(List<String>, String)? onExportFolders,
+      Future<String?> Function(String)? onExportFolder,
       Future<void> Function(String)? onDeleteFolder,
       Future<void> Function(String, String)? onMoveFolder,
       Future<void> Function(String, String)? onRenameFolder,
@@ -1670,12 +1727,16 @@ void main() {
       Future<void> Function(String, String, String)? onRenameFileWithFormat,
       Future<void> Function(String)? onCreateFolder,
       Future<void> Function(String, String)? onMoveFile,
+      String Function(String)? publishedId,
+      Future<bool> Function(List<String>, List<String>)? waitForWrites,
       Future<void> Function(String, String)? onCopyFile,
       Future<void> Function(String, String)? onCopyFolder,
       List<String>? renameFormatOptions,
     }) {
       return FileManagerView<_TestFileRecord>(
         sortedRecords: records,
+        publishedId: publishedId,
+        waitForWrites: waitForWrites,
         folders: folders,
         sortConfig: sortConfig,
         config: FileManagerConfig<_TestFileRecord>(
@@ -1692,7 +1753,7 @@ void main() {
         onRenameFileWithFormat: onRenameFileWithFormat,
         onMoveFile: onMoveFile ?? (_, __) async {},
         onCopyFile: onCopyFile ?? (_, __) async {},
-        onDeleteFile: (_) async {},
+        onDeleteFile: onDeleteFile ?? (_) async {},
         onDeleteFiles: onDeleteFiles ?? (_) async {},
         onDeleteFolders: onDeleteFolders ?? (_) async {},
         onMoveFiles: onMoveFiles ?? (_, __) async {},
@@ -1701,6 +1762,7 @@ void main() {
         onExportFiles: onExportFiles,
         onExportFilesWithFolders: onExportFilesWithFolders,
         onExportFolders: onExportFolders,
+        onExportFolder: onExportFolder,
         onRenameFolder: onRenameFolder ?? (_, __) async {},
         onMoveFolder: onMoveFolder ?? (_, __) async {},
         onCopyFolder: onCopyFolder ?? (_, __) async {},
@@ -1888,6 +1950,127 @@ void main() {
       },
     );
 
+    for (final rename in [true, false]) {
+      testWidgets(
+          'pending image format change while confirming single file (rename $rename)',
+          (tester) async {
+        final pending = Completer<bool>();
+        final published = ValueNotifier(false);
+        addTearDown(published.dispose);
+        final actions = <String>[];
+        await tester.pumpWidget(_buildTestApp(ValueListenableBuilder(
+          valueListenable: published,
+          builder: (context, done, child) => buildBatchFM(
+            records: [
+              _TestFileRecord(
+                  id: done ? 'new' : 'old',
+                  name: 'photo',
+                  format: done ? 'png' : 'webp'),
+              _TestFileRecord(
+                  id: 'existing',
+                  name: 'photo',
+                  format: 'webp',
+                  folder: 'dest'),
+            ],
+            folders: {'dest'},
+            publishedId: (id) => done && id == 'old' ? 'new' : id,
+            waitForWrites: (files, folders) => pending.future,
+            onRenameFile: (id, name) async => actions.add('$id->$name'),
+            onMoveFile: (id, folder) async => actions.add('$id->$folder'),
+          ),
+        )));
+        await tester.tap(find.byKey(const Key('fm_file_popup_old')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(rename ? '重命名' : '移动'));
+        await tester.pumpAndSettle();
+        if (rename) {
+          await tester.enterText(
+              find.byKey(const Key('fm_rename_file_input')), 'renamed.png');
+          await tester.tap(find.byKey(const Key('fm_rename_confirm_btn')));
+        } else {
+          await tester.tap(inPicker(find.text('dest')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('确定'));
+        }
+        await tester.pumpAndSettle();
+        published.value = true;
+        await tester.pumpAndSettle();
+        pending.complete(true);
+        await tester.pumpAndSettle();
+        expect(actions, [rename ? 'new->renamed' : 'new->dest']);
+      });
+    }
+
+    for (final rename in [true, false]) {
+      testWidgets(
+          'folder change respects pending descendant writes (rename $rename)',
+          (tester) async {
+        final pending = Completer<bool>();
+        final changed = <String>[];
+        await tester.pumpWidget(_buildTestApp(buildBatchFM(
+          records: [_TestFileRecord(id: 'pending', folder: 'photos/sub')],
+          folders: {'photos', 'photos/sub', 'dest'},
+          waitForWrites: (files, folders) {
+            expect(folders, ['photos']);
+            return pending.future;
+          },
+          onRenameFolder: (source, name) async => changed.add(name),
+          onMoveFolder: (source, folder) async => changed.add(folder),
+        )));
+        await tester.tap(find.byKey(const Key('fm_folder_popup_photos')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(rename ? '重命名' : '移动'));
+        await tester.pumpAndSettle();
+        if (rename) {
+          await tester.enterText(
+              find.byKey(const Key('fm_rename_folder_input')), 'renamed');
+          await tester
+              .tap(find.byKey(const Key('fm_rename_folder_confirm_btn')));
+        } else {
+          await tester.tap(inPicker(find.text('dest')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('确定'));
+        }
+        await tester.pumpAndSettle();
+        expect(changed, isEmpty);
+        pending.complete(true);
+        await tester.pumpAndSettle();
+        expect(changed, [rename ? 'renamed' : 'dest']);
+      });
+    }
+    testWidgets('batch rename waits to plan against the published record',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final pending = Completer<bool>();
+      final current = ValueNotifier('old');
+      addTearDown(current.dispose);
+      await tester.pumpWidget(_buildTestApp(ValueListenableBuilder(
+        valueListenable: current,
+        builder: (context, id, child) => buildBatchFM(
+          records: [_TestFileRecord(id: id)],
+          folders: {},
+          publishedId: (source) => id,
+          waitForWrites: (files, folders) => pending.future,
+        ),
+      )));
+      await tester.longPress(find.byKey(const Key('fm_file_old')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fm_selection_rename_btn')));
+      await tester.pumpAndSettle();
+      expect(find.byType(BatchRenameDialog), findsNothing);
+      current.value = 'published';
+      await tester.pumpAndSettle();
+      pending.complete(true);
+      await tester.pumpAndSettle();
+      expect(
+          tester
+              .widget<BatchRenameDialog>(find.byType(BatchRenameDialog))
+              .items
+              .single
+              .id,
+          'published');
+    });
+
     testWidgets(
       'single-file move allows same name with a different format',
       (tester) async {
@@ -1954,6 +2137,41 @@ void main() {
         expect(moved, unorderedEquals(['txt', 'md']));
       },
     );
+
+    testWidgets(
+        'batch copy excludes a published replacement inside its selected folder',
+        (tester) async {
+      final copied = <String>[];
+      final current = ValueNotifier('old');
+      addTearDown(current.dispose);
+      await tester.pumpWidget(_buildTestApp(ValueListenableBuilder(
+        valueListenable: current,
+        builder: (context, id, child) => buildBatchFM(
+          records: [_TestFileRecord(id: id, folder: 'photos')],
+          folders: {'photos', 'destination'},
+          publishedId: (source) => source == 'old' ? id : source,
+          onCopyFolder: (folder, target) async => copied.add(folder),
+          onCopyFile: (source, target) async => copied.add(source),
+        ),
+      )));
+      await tester.tap(find.byKey(const Key('fm_folder_photos')));
+      await tester.pumpAndSettle();
+      await tester.longPress(find.byKey(const Key('fm_file_old')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fm_back_item')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fm_folder_photos')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fm_selection_copy_btn')));
+      await tester.pumpAndSettle();
+      current.value = 'new';
+      await tester.pumpAndSettle();
+      await tester.tap(inPicker(find.text('destination')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('确定'));
+      await tester.pumpAndSettle();
+      expect(copied, ['photos']);
+    });
 
     testWidgets(
       'batch copy allows same-name files with different formats',
@@ -2087,6 +2305,7 @@ void main() {
     testWidgets(
       'batch delete calls onDeleteFiles with files and onDeleteFolders with folders',
       (tester) async {
+        final publication = Completer<void>();
         final deletedFiles = <String>[];
         final deletedFolders = <String>[];
 
@@ -2098,7 +2317,11 @@ void main() {
                 _TestFileRecord(id: 'f2', name: 'two', folder: 'a'),
               ],
               folders: {'a', 'a/b'},
-              onDeleteFiles: (ids) async => deletedFiles.addAll(ids),
+              waitForWrites: (ids, folders) async => true,
+              onDeleteFiles: (ids) async {
+                await publication.future;
+                deletedFiles.addAll(ids);
+              },
               onDeleteFolders: (names) async => deletedFolders.addAll(names),
               onDeleteFolder: (name) async =>
                   deletedFolders.add('single:$name'),
@@ -2115,6 +2338,13 @@ void main() {
         await tester.tap(find.byKey(const Key('fm_selection_delete_btn')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('fm_batch_delete_confirm_btn')));
+        await tester.pumpAndSettle();
+
+        // A confirmed folder must not absorb later additions while
+        // an unrelated image waits for publication.
+        expect(deletedFolders, ['a']);
+        expect(deletedFiles, isEmpty);
+        publication.complete();
         await tester.pumpAndSettle();
 
         // The root-level file f1 goes through the file batch callback; the
@@ -2158,6 +2388,277 @@ void main() {
         expect(find.byKey(const Key('fm_close_selection_btn')), findsNothing);
       },
     );
+
+    for (final batch in [false, true]) {
+      testWidgets(
+          'delayed deletion leaves a new selection active (batch $batch)',
+          (tester) async {
+        final pending = Completer<void>();
+        await tester.pumpWidget(_buildTestApp(buildBatchFM(
+          records: [_TestFileRecord(id: 'a'), _TestFileRecord(id: 'b')],
+          folders: {},
+          onDeleteFile: (id) => pending.future,
+          onDeleteFiles: (ids) => pending.future,
+        )));
+        if (batch) {
+          await tester.longPress(find.byKey(const Key('fm_file_a')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('fm_selection_delete_btn')));
+          await tester.pumpAndSettle();
+          await tester
+              .tap(find.byKey(const Key('fm_batch_delete_confirm_btn')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('fm_close_selection_btn')));
+          await tester.pumpAndSettle();
+        } else {
+          await tester.tap(find.byKey(const Key('fm_file_popup_a')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('fm_file_menu_delete')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('fm_delete_confirm_btn')));
+          await tester.pumpAndSettle();
+        }
+        await tester.longPress(find.byKey(const Key('fm_file_b')));
+        await tester.pumpAndSettle();
+        pending.complete();
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('fm_close_selection_btn')), findsOneWidget);
+      });
+    }
+    testWidgets(
+        'delayed deletion removes only deleted ids from an extended selection',
+        (tester) async {
+      final pending = Completer<void>();
+      final removed = ValueNotifier(false);
+      addTearDown(removed.dispose);
+      final exported = <String>[];
+      await tester.pumpWidget(_buildTestApp(ValueListenableBuilder(
+        valueListenable: removed,
+        builder: (context, deleted, child) => buildBatchFM(
+          records: [
+            if (!deleted) _TestFileRecord(id: 'a'),
+            _TestFileRecord(id: 'b')
+          ],
+          folders: {},
+          publishedId: (id) => id,
+          onDeleteFiles: (ids) async {
+            await pending.future;
+            removed.value = true;
+          },
+          onExportFiles: (ids, target) async {
+            exported.addAll(ids);
+            return 'dir';
+          },
+        ),
+      )));
+      await tester.longPress(find.byKey(const Key('fm_file_a')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fm_selection_delete_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fm_batch_delete_confirm_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fm_file_b')));
+      await tester.pumpAndSettle();
+      pending.complete();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fm_selection_export_btn')));
+      await tester.pumpAndSettle();
+      expect(exported, ['b']);
+    });
+
+    testWidgets('repeated export menu taps wait for the same operation',
+        (tester) async {
+      final pending = Completer<String?>();
+      var count = 0;
+      await tester.pumpWidget(_buildTestApp(buildBatchFM(
+        records: [],
+        folders: {'photos'},
+        onExportFolder: (name) {
+          count++;
+          return pending.future;
+        },
+      )));
+      Future<void> export() async {
+        await tester.tap(find.byKey(const Key('fm_folder_popup_photos')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('fm_folder_menu_export')));
+        await tester.pumpAndSettle();
+      }
+
+      await export();
+      await export();
+      expect(count, 1);
+      pending.complete(null);
+      await tester.pumpAndSettle();
+      await export();
+      expect(count, 2);
+    });
+
+    for (final close in [true, false]) {
+      testWidgets('closed selection cancels pending export (close $close)',
+          (tester) async {
+        final pending = Completer<bool>();
+        final written = <String>[];
+        await tester.pumpWidget(_buildTestApp(buildBatchFM(
+          records: [_TestFileRecord(id: 'a'), _TestFileRecord(id: 'b')],
+          folders: {},
+          waitForWrites: (ids, folders) =>
+              ids.contains('a') ? pending.future : Future.value(true),
+          onExportFiles: (ids, target) async {
+            written.addAll(ids);
+            return 'dir';
+          },
+        )));
+        await tester.longPress(find.byKey(const Key('fm_file_a')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('fm_selection_export_btn')));
+        await tester.pumpAndSettle();
+        if (close) {
+          await tester.tap(find.byKey(const Key('fm_close_selection_btn')));
+          await tester.pumpAndSettle();
+          await tester.longPress(find.byKey(const Key('fm_file_b')));
+        } else {
+          await tester.tap(find.byKey(const Key('fm_file_a')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const Key('fm_file_b')));
+        }
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('fm_selection_export_btn')));
+        await tester.pumpAndSettle();
+        pending.complete(true);
+        await tester.pumpAndSettle();
+        expect(written, ['b']);
+      });
+    }
+    for (final outer in [false, true]) {
+      testWidgets('inactive tab cancels a delayed folder export (outer $outer)',
+          (tester) async {
+        final active = ValueNotifier(true);
+        addTearDown(active.dispose);
+        final pending = Completer<bool>();
+        var opened = false;
+        await tester.pumpWidget(_buildTestApp(ValueListenableBuilder(
+          valueListenable: active,
+          builder: (context, visible, child) =>
+              IndexedStack(index: outer && !visible ? 1 : 0, children: [
+            IndexedStack(index: 0, children: [
+              buildBatchFM(
+                records: [],
+                folders: {'photos'},
+                isActiveTab: outer || visible,
+                waitForWrites: (ids, folders) => pending.future,
+                onExportFolder: (name) async {
+                  opened = true;
+                  return null;
+                },
+              )
+            ]),
+            const SizedBox.shrink()
+          ]),
+        )));
+        await tester.tap(find.byKey(const Key('fm_folder_popup_photos')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('fm_folder_menu_export')));
+        await tester.pumpAndSettle();
+        active.value = false;
+        await tester.pumpAndSettle();
+        active.value = true;
+        await tester.pumpAndSettle();
+        pending.complete(true);
+        await tester.pumpAndSettle();
+        expect(opened, isFalse);
+      });
+    }
+    testWidgets(
+        'mixed move validates the published extension before moving folders',
+        (tester) async {
+      final published = ValueNotifier(false);
+      addTearDown(published.dispose);
+      final pending = Completer<bool>();
+      final moved = <String>[];
+      await tester.pumpWidget(_buildTestApp(ValueListenableBuilder(
+        valueListenable: published,
+        builder: (context, done, child) => buildBatchFM(
+          records: [
+            _TestFileRecord(
+                id: done ? 'new' : 'old',
+                name: 'photo',
+                format: done ? 'png' : 'webp'),
+            _TestFileRecord(
+                id: 'conflict',
+                name: 'photo',
+                format: 'png',
+                folder: 'destination'),
+          ],
+          folders: {'a', 'destination'},
+          waitForWrites: (ids, folders) => pending.future,
+          publishedId: (id) => done && id == 'old' ? 'new' : id,
+          onMoveFolders: (folders, target) async => moved.addAll(folders),
+          onMoveFiles: (ids, target) async => moved.addAll(ids),
+        ),
+      )));
+      await tester.longPress(find.byKey(const Key('fm_folder_a')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fm_file_old')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fm_selection_move_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(inPicker(find.text('destination')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('确定'));
+      await tester.pumpAndSettle();
+      published.value = true;
+      await tester.pumpAndSettle();
+      pending.complete(true);
+      await tester.pumpAndSettle();
+      expect(moved, isEmpty);
+      expect(find.byKey(const Key('fm_close_selection_btn')), findsOneWidget);
+    });
+
+    for (final copy in [false, true]) {
+      testWidgets(
+          'mixed publication failure cancels batch ${copy ? "copy" : "export"}',
+          (tester) async {
+        final pending = Completer<bool>();
+        final written = <String>[];
+        await tester.pumpWidget(_buildTestApp(buildBatchFM(
+          records: [_TestFileRecord(id: 'f1', name: 'one')],
+          folders: {'a', 'destination'},
+          waitForWrites: (ids, folders) {
+            expect(ids, ['f1']);
+            expect(folders, ['a']);
+            expect(pending.isCompleted, isFalse);
+            return pending.future;
+          },
+          onExportFiles: (ids, target) async {
+            written.addAll(ids);
+            return 'dir';
+          },
+          onExportFolders: (names, target) async {
+            written.addAll(names);
+            return 'dir';
+          },
+          onCopyFile: (id, target) async => written.add(id),
+          onCopyFolder: (name, target) async => written.add(name),
+        )));
+        await tester.longPress(find.byKey(const Key('fm_folder_a')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('fm_file_f1')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(
+            Key(copy ? 'fm_selection_copy_btn' : 'fm_selection_export_btn')));
+        await tester.pumpAndSettle();
+        pending.complete(false);
+        if (copy) {
+          await tester.tap(inPicker(find.text('destination')));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('确定'));
+        }
+        await tester.pumpAndSettle();
+        expect(written, isEmpty);
+        expect(find.byKey(const Key('fm_close_selection_btn')), findsOneWidget);
+      });
+    }
 
     testWidgets(
       'batch export passes the files directory to the folder export',

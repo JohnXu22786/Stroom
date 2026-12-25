@@ -145,6 +145,7 @@ class ChatComposerWidget extends ConsumerStatefulWidget {
 class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
     with WidgetsBindingObserver {
   late final ConversationsNotifier _conversationsNotifier;
+  final _savingImages = <String, ({Completer<void> token, Uint8List bytes})>{};
   final _textController = TextEditingController();
   final _focusNode = FocusNode();
   final List<Attachment> _pendingAttachments = [];
@@ -456,6 +457,7 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
       // import finishes.
       if (oldWidget.editingMessageId != null) {
         _pendingAttachmentDraftGeneration++;
+        _savingImages.clear();
       }
       // The warning refers to the previous conversation's messages — a
       // stale pill would be misleading after switching conversations.
@@ -640,6 +642,8 @@ class ChatComposerWidgetState extends ConsumerState<ChatComposerWidget>
           a.storagePath == event.before.storagePath &&
           a.hash == event.before.hash);
       if (index < 0) return;
+      _savingImages.remove(event.before.id);
+      _pendingAttachmentEditRequests.remove(event.before.id);
       final replacement = event.after;
       if (replacement == null) {
         setState(() {

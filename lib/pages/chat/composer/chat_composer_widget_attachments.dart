@@ -425,6 +425,7 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     final cacheConversationId = att.conversationId ?? conversationId;
     _pendingImageBytes.remove(att.id);
     _pendingAttachmentEditRequests.remove(att.id);
+    _savingImages.remove(att.id);
     // 磁盘压缩缓存清理时机：
     // - 普通模式：成功保存草稿并确认无人引用后清理。
     // - 编辑模式 + 本次新加的附件：与普通发送一致，检查持久快照后清理。
@@ -575,19 +576,33 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     if (imageBytes == null) return;
     if (!mounted) return;
 
-    final editedBytes = await previewAndEditImage(
-      context,
-      imageBytes: imageBytes,
-      fileName: att.fileName,
-    );
-
-    if (editedBytes == null || !mounted) return;
-    if (index >= _pendingAttachments.length) return;
-    // Verify the attachment at this index is still the same one we tapped
-    if (_pendingAttachments[index].id != att.id) return;
-
-    // Editor returned edited bytes — update the pending attachment
-    await _updatePendingAttachmentAfterEdit(index, editedBytes);
+    if (_savingImages.containsKey(att.id)) return;
+    final token = Completer<void>();
+    final generation = _pendingAttachmentDraftGeneration;
+    bool current() =>
+        mounted &&
+        generation == _pendingAttachmentDraftGeneration &&
+        _pendingAttachments.contains(att);
+    try {
+      final edited = await previewAndEditImage(context,
+          imageBytes: imageBytes, fileName: att.fileName, onSaving: () {
+        if (current()) {
+          setState(
+              () => _savingImages[att.id] = (token: token, bytes: imageBytes));
+        }
+      });
+      if (edited == null || !current()) return;
+      setState(() => _savingImages[att.id] = (token: token, bytes: edited));
+      await _updatePendingAttachmentAfterEdit(
+          _pendingAttachments.indexOf(att), edited);
+    } finally {
+      if (mounted &&
+          generation == _pendingAttachmentDraftGeneration &&
+          _savingImages[att.id]?.token == token) {
+        setState(() => _savingImages.remove(att.id));
+      }
+      token.complete();
+    }
   }
 
   /// Updates the pending attachment at [index] with [editedBytes].
@@ -598,11 +613,6 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
     int index,
     Uint8List editedBytes,
   ) async {
-    // The editor's modal barrier keeps the composer frozen while the
-    // image processes, but the composer may still be disposed (leaving
-    // the chat) or switched to another conversation mid-pipeline. Bail
-    // out BEFORE any file I/O so we never delete the file of an
-    // attachment that is still in use.
     if (index >= _pendingAttachments.length) return;
     final composerAtStart = widget;
     final oldAtt = _pendingAttachments[index];
@@ -666,9 +676,6 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
         _pendingAttachments[currentIndex] = updatedAtt;
         _pendingImageBytes[updatedAtt.id] = editedBytes;
       });
-      final draftTextSnapshot = _textController.text;
-      final draftAttachmentsSnapshot =
-          _draftAttachmentSnapshot(composerAtStart);
       unawaited(
         _preCompressPendingImage(
           updatedAtt,
@@ -683,35 +690,30 @@ extension _ChatComposerAttachmentsExt on ChatComposerWidgetState {
       if (widget.editingMessageId == null) {
         // Keep the old path available for draft restore until the new path is
         // durable. A failed save leaves the old file in place.
-        await _queueDraftAttachmentFileDelete(
+        final fileDelete = _queueDraftAttachmentFileDelete(
           replacedAtt.storagePath,
           attachmentConversationId: replacedAtt.conversationId,
         );
         if (replacedAtt.hash != updatedAtt.hash) {
-          // A pre-compression task may already have passed its relevance
-          // check and be writing the old hash's cache. Let it finish before
-          // queueing cleanup so a durable save cannot race that final write.
-          await _waitForPreCompress(replacedAtt.hash);
           if (oldCacheConversationId == null) {
-            await _deleteCompressedCacheAfterPreCompress(
+            unawaited(_deleteCompressedCacheAfterPreCompress(
               replacedAtt,
               conversationId: null,
-            );
+            ));
           } else {
             _conversationsNotifier.queueDraftAttachmentCacheDelete(
               conversationId: oldCacheConversationId,
               hash: replacedAtt.hash,
+              waitFor: _waitForPreCompress(replacedAtt.hash),
             );
           }
         }
-        if (!await _persistDraftSnapshotImmediately(
-          composerAtStart,
-          textSnapshot: draftTextSnapshot,
-          attachmentSnapshot: draftAttachmentsSnapshot,
-        )) {
-          return;
-        }
-        if (widget.conversationId == null &&
+        // Publish before yielding, just as removal does. Waiting for old
+        // compression first could replay this draft over newer user input.
+        final persistDraft = _persistDraftSnapshotImmediately(composerAtStart);
+        await fileDelete;
+        if (!await persistDraft) return;
+        if (composerAtStart.conversationId == null &&
             replacedAtt.conversationId != null) {
           await _conversationsNotifier.persistSnapshotForAttachmentCleanup();
         }

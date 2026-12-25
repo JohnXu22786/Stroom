@@ -16,12 +16,15 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
           return _PendingAttachmentDragStartListener(
             key: ValueKey('pending_att_${att.id}'),
             index: i,
-            child: FilePreviewChip(
-              attachment: att,
-              imageBytes: _pendingImageBytes[att.id],
-              onRemove: () => _removePendingAttachment(i),
-              onTap: () => _onTapPendingAttachment(i),
-            ),
+            child: ImageSaveProgress(
+                saving: _savingImages.containsKey(att.id),
+                child: FilePreviewChip(
+                  attachment: att,
+                  imageBytes: _savingImages[att.id]?.bytes ??
+                      _pendingImageBytes[att.id],
+                  onRemove: () => _removePendingAttachment(i),
+                  onTap: () => _onTapPendingAttachment(i),
+                )),
           );
         },
       ),
@@ -504,7 +507,7 @@ extension _ChatComposerBuildSectionsExt on ChatComposerWidgetState {
             IconButton(
               icon: Icon(Icons.send_rounded, color: cs.primary),
               tooltip: AppLocalizations.of(context)!.actionSend,
-              onPressed: (hasText || hasAttachments)
+              onPressed: _savingImages.isEmpty && (hasText || hasAttachments)
                   ? () => _handleSubmitted(_textController.text)
                   : null,
             ),

@@ -12,6 +12,7 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/chat/composer/album_picker_shared.dart';
 import 'package:stroom/pages/chat/composer/chat_album_picker_dialog.dart';
 import 'package:stroom/services/manifest_database.dart';
+import 'package:stroom/pages/extended_image_editor_page.dart';
 import 'package:stroom/utils/image_manifest.dart';
 
 class _TestPathProvider extends PathProviderPlatform {
@@ -126,6 +127,33 @@ void main() {
     return originalBytes;
   }
 
+  testWidgets('album ignores a second tap until render completes',
+      (tester) async {
+    final original = await openPickerWithSelectedImage(tester);
+    await tester.tap(find.byType(AlbumPreviewChip));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.crop));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final editor = tester
+        .widget<ExtendedImageEditorPage>(find.byType(ExtendedImageEditorPage));
+    final render = Completer<Uint8List>();
+    await editor.onExport!(() => render.future);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 32));
+    await tester.tap(find.byType(AlbumPreviewChip));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byIcon(Icons.crop), findsNothing);
+    expect(find.byKey(const Key('pending_image_save')), findsOneWidget);
+    final edited = Uint8List.fromList(original);
+    render.complete(edited);
+    await _pumpUntil(tester,
+        () => find.byKey(const Key('pending_image_save')).evaluate().isEmpty);
+    expect(tester.widget<AlbumPreviewChip>(find.byType(AlbumPreviewChip)).bytes,
+        same(edited));
+  });
+
   testWidgets(
     'closing during a temp write deletes the file after the write finishes',
     (tester) async {
@@ -185,6 +213,8 @@ void main() {
                 .bytes !=
             originalBytes,
       );
+      await _pumpUntil(tester,
+          () => find.byKey(const Key('pending_image_save')).evaluate().isEmpty);
       final editedFiles = await tester.runAsync(
         () => tempDir
             .list()

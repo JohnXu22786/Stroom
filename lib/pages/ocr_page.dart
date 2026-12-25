@@ -229,6 +229,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       : _retryImagesUnavailableMessage;
 
   final List<SelectedImage> _selectedImages = [];
+  final _savingImages = <SelectedImage, Uint8List>{};
+  bool get _hasSavingImage => _selectedImages.any(_savingImages.containsKey);
   late List<OcrPageOutcome> _retryPageOutcomes;
   OcrBatchMode _batchMode = OcrBatchMode.joint;
   int _perImageConcurrency = 1;
@@ -1688,7 +1690,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                                   fit: StackFit.expand,
                                   children: [
                                     ExtendedImage.memory(
-                                      image.bytes,
+                                      _savingImages[image] ?? image.bytes,
                                       fit: BoxFit.cover,
                                       width: double.infinity,
                                       height: double.infinity,
@@ -1743,16 +1745,19 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                           ),
                           child: IgnorePointer(
                             ignoring: _isImageSelectionLocked,
-                            child: ImageGridItem(
-                              key: ValueKey('ocr_grid_item_$index'),
-                              image: image,
-                              index: index,
-                              totalCount: _selectedImages.length,
-                              isDimmed: isDimmed,
-                              isHoverTarget: isCandidate || isHoverTarget,
-                              onTap: () => _previewImage(index),
-                              onRemove: () => _removeImage(index),
-                            ),
+                            child: ImageSaveProgress(
+                                saving: _savingImages.containsKey(image),
+                                child: ImageGridItem(
+                                  previewBytes: _savingImages[image],
+                                  key: ValueKey('ocr_grid_item_$index'),
+                                  image: image,
+                                  index: index,
+                                  totalCount: _selectedImages.length,
+                                  isDimmed: isDimmed,
+                                  isHoverTarget: isCandidate || isHoverTarget,
+                                  onTap: () => _previewImage(index),
+                                  onRemove: () => _removeImage(index),
+                                )),
                           ),
                         );
                       },
@@ -1784,7 +1789,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(8),
           child: ExtendedImage.memory(
-            image.bytes,
+            _savingImages[image] ?? image.bytes,
             fit: BoxFit.cover,
             width: double.infinity,
             height: double.infinity,
@@ -1899,25 +1904,28 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                     child: SizedBox(
                       width: 48,
                       height: 48,
-                      child: ExtendedImage.memory(
-                        image.bytes,
-                        fit: BoxFit.cover,
-                        width: double.infinity,
-                        height: double.infinity,
-                        loadStateChanged: (state) {
-                          if (state.extendedImageLoadState ==
-                              LoadState.failed) {
-                            return Container(
-                              color: cs.surfaceContainerHigh,
-                              child: const Icon(
-                                Icons.broken_image,
-                                color: Colors.grey,
-                                size: 20,
-                              ),
-                            );
-                          }
-                          return null;
-                        },
+                      child: ImageSaveProgress(
+                        saving: _savingImages.containsKey(image),
+                        child: ExtendedImage.memory(
+                          _savingImages[image] ?? image.bytes,
+                          fit: BoxFit.cover,
+                          width: double.infinity,
+                          height: double.infinity,
+                          loadStateChanged: (state) {
+                            if (state.extendedImageLoadState ==
+                                LoadState.failed) {
+                              return Container(
+                                color: cs.surfaceContainerHigh,
+                                child: const Icon(
+                                  Icons.broken_image,
+                                  color: Colors.grey,
+                                  size: 20,
+                                ),
+                              );
+                            }
+                            return null;
+                          },
+                        ),
                       ),
                     ),
                   ),
@@ -2076,6 +2084,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
                 constraints: const BoxConstraints(minHeight: 48),
                 child: FilledButton.icon(
                   onPressed: _selectedImages.isEmpty ||
+                          _hasSavingImage ||
                           _ocrStarting ||
                           _isProcessing ||
                           _isImageImportPending ||
@@ -2564,30 +2573,52 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     // interaction as the file page's gallery viewer. Pops with the
     // tapped action and the index of the image that was being viewed
     // (which may differ from [index] after swiping).
+    final tapped = _selectedImages[index];
+    if (_savingImages.containsKey(tapped)) return;
+    // Do not offer another edit of stale bytes while paging through previews.
+    final available = _selectedImages
+        .where((image) => !_savingImages.containsKey(image))
+        .toList();
     final result = await showDialog<({ImageEditAction action, int index})>(
       context: context,
-      builder: (_) =>
-          _OcrPreviewDialog(images: _selectedImages, initialIndex: index),
+      builder: (_) => _OcrPreviewDialog(
+          images: available, initialIndex: available.indexOf(tapped)),
     );
 
     if (result == null || !mounted) return;
-    final editedIndex = result.index;
-    if (editedIndex >= _selectedImages.length) return;
-
-    final currentImage = _selectedImages[editedIndex];
-    final edit = await openImageEditor(
-      context,
-      action: result.action,
-      imageBytes: currentImage.bytes,
-      fileName: AppLocalizations.of(context)!
-          .ocrImageFileName(currentImage.format, editedIndex + 1),
-    );
-    if (edit == null || !mounted) return;
-    if (currentImage.isPrepared &&
-        identical(edit.editedBytes, currentImage.bytes)) {
-      return;
+    final currentImage = available[result.index];
+    final editedIndex = _selectedImages.indexOf(currentImage);
+    if (editedIndex < 0 || _isImageSelectionLocked) return;
+    try {
+      final edit = await openImageEditor(
+        context,
+        action: result.action,
+        imageBytes: currentImage.bytes,
+        fileName: AppLocalizations.of(context)!
+            .ocrImageFileName(currentImage.format, editedIndex + 1),
+        onSaving: () =>
+            setState(() => _savingImages[currentImage] = currentImage.bytes),
+      );
+      if (edit == null || !mounted || !_selectedImages.contains(currentImage)) {
+        return;
+      }
+      if (currentImage.isPrepared &&
+          identical(edit.editedBytes, currentImage.bytes)) {
+        return;
+      }
+      setState(() => _savingImages[currentImage] = edit.editedBytes);
+      await _applyEditedImage(currentImage, edit.editedBytes);
+    } catch (error) {
+      if (mounted && _selectedImages.contains(currentImage)) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(AppLocalizations.of(context)!
+                .imageEditorProcessingFailed(error.toString()))));
+      }
+    } finally {
+      if (mounted && _savingImages.containsKey(currentImage)) {
+        setState(() => _savingImages.remove(currentImage));
+      }
     }
-    await _applyEditedImage(currentImage, edit.editedBytes);
   }
 
   /// Applies [editedBytes] to the same selected image, even if it was moved
@@ -2867,7 +2898,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
   }
 
   Future<void> _startOcr() async {
-    if (_ocrStarting || _isProcessing) return;
+    if (_hasSavingImage || _ocrStarting || _isProcessing) return;
     if (_isImageImportPending) {
       setState(
         () => _errorMessage = AppLocalizations.of(context)!.ocrWaitForImport,

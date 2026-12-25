@@ -15,6 +15,7 @@ import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/utils/video_manifest.dart';
 import 'package:stroom/widgets/image_preview_dialog.dart';
 
+import '../../gallery_viewer_page.dart';
 import 'file_picker_shared.dart';
 
 import '../../../widgets/constrained_text.dart';
@@ -79,7 +80,11 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
   late final TabController _tabController;
 
   // Selected items across all tabs: key = "tabType:recordId", value = (fileName, bytes)
+  final _gallerySelection = GalleryImageSelection();
   final Map<String, MapEntry<String, Uint8List>> _selectedItems = {};
+  final _saving = <MapEntry<String, Uint8List>, Uint8List>{};
+  bool get _hasSavingSelection =>
+      _selectedItems.values.any(_saving.containsKey);
   int _selectionGeneration = 0;
   final Map<String, int> _pendingReadGenerationByKey = {};
   final Map<String, Object> _pendingReadTokens = {};
@@ -162,8 +167,9 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
           folders = await TextManifest.getAllFolders();
           break;
         case _FileTabType.image:
-          final imageRecords = await ImageManifest.loadRecordsStrict();
-          records = imageRecords.cast<FileRecord>();
+          // Keep selection keys stable when an overwrite mutates the cache.
+          records = await ImageManifest.withRecordMutationLock(() async =>
+              List<FileRecord>.of(await ImageManifest.loadRecordsStrict()));
           folders = await ImageManifest.getAllFolders();
           break;
         case _FileTabType.video:
@@ -317,9 +323,10 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
         ),
         child: FilledButton.icon(
           key: const Key('file_picker_confirm_btn'),
-          onPressed: _pendingReadCount > 0
+          onPressed: _pendingReadCount > 0 || _hasSavingSelection
               ? null
               : () {
+                  if (_hasSavingSelection) return;
                   final result = _selectedItems.values.toList();
                   Navigator.of(context).pop(result);
                 },
@@ -938,16 +945,25 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
   // File item
   // ====================================================================
 
-  Widget _buildFileItem(_FileTabType type, FileRecord record) {
+  Widget _buildFileItem(_FileTabType type, FileRecord source) {
+    if (source is ImageRecord) {
+      return _gallerySelection.buildPickerRow(source,
+          (record, preview) => _buildFileRow(type, source, record, preview));
+    }
+    return _buildFileRow(type, source, source, null);
+  }
+
+  Widget _buildFileRow(_FileTabType type, FileRecord source, FileRecord record,
+      Widget? preview) {
     final cs = Theme.of(context).colorScheme;
-    final isSelected = _isSelected(type, record.id);
+    final isSelected = _isSelected(type, source.id);
     final isImage = type == _FileTabType.image;
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
       child: InkWell(
         onTap: () {
-          _onFileTap(type, record);
+          _onFileTap(type, source);
         },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -959,7 +975,7 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
                 height: 44,
                 child: Checkbox(
                   value: isSelected,
-                  onChanged: (_) => _onFileTap(type, record),
+                  onChanged: (_) => _onFileTap(type, source),
                 ),
               ),
               // File icon / thumbnail
@@ -978,7 +994,7 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
                 ),
                 clipBehavior: isImage ? Clip.antiAlias : Clip.none,
                 child: isImage
-                    ? _buildImageThumbnail(record)
+                    ? preview ?? _buildImageThumbnail(record)
                     : type == _FileTabType.video
                         ? _buildVideoThumbnail(record as VideoRecord)
                         : _buildFileIcon(record),
@@ -1071,8 +1087,15 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
     try {
       // Read file bytes
       Uint8List? bytes;
+      late String fileName;
       try {
-        bytes = await _readFileBytes(type, record);
+        final selected = record is ImageRecord
+            ? await _gallerySelection.resolve(record)
+            : record;
+        if (selected != null) {
+          bytes = await _readFileBytes(type, selected);
+          fileName = '${selected.name}.${selected.format}';
+        }
       } catch (_) {}
       if (!mounted ||
           selectionGeneration != _selectionGeneration ||
@@ -1087,7 +1110,6 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
         );
         return;
       }
-      final fileName = '${record.name}.${record.format}';
       _toggleSelection(type, record.id, fileName, bytes);
     } finally {
       if (identical(_pendingReadTokens[key], pendingReadToken)) {
@@ -1282,23 +1304,25 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
               itemBuilder: (context, index) {
                 final entry = items[index];
                 final isImage = isImageFileByExtension(entry.key);
-                return PreviewChip(
-                  fileName: entry.key,
-                  bytes: entry.value,
-                  isImage: isImage,
-                  onRemove: () {
-                    // Find which key this entry corresponds to
-                    final key = _selectedItems.entries
-                        .firstWhere((e) => e.value == entry)
-                        .key;
-                    setState(() {
-                      _selectedItems.remove(key);
-                      _pendingReadGenerationByKey[key] =
-                          (_pendingReadGenerationByKey[key] ?? 0) + 1;
-                    });
-                  },
-                  onTap: isImage ? () => _onPreviewImageTap(entry) : null,
-                );
+                return ImageSaveProgress(
+                    saving: _saving.containsKey(entry),
+                    child: PreviewChip(
+                      fileName: entry.key,
+                      bytes: _saving[entry] ?? entry.value,
+                      isImage: isImage,
+                      onRemove: () {
+                        // Find which key this entry corresponds to
+                        final key = _selectedItems.entries
+                            .firstWhere((e) => e.value == entry)
+                            .key;
+                        setState(() {
+                          _selectedItems.remove(key);
+                          _pendingReadGenerationByKey[key] =
+                              (_pendingReadGenerationByKey[key] ?? 0) + 1;
+                        });
+                      },
+                      onTap: isImage ? () => _onPreviewImageTap(entry) : null,
+                    ));
               },
             ),
           ),
@@ -1312,56 +1336,71 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
   /// [entry] is the exact [MapEntry] instance stored in [_selectedItems]
   /// (identity is used to locate the item after editing).
   Future<void> _onPreviewImageTap(MapEntry<String, Uint8List> entry) async {
-    final editGeneration = _selectionGeneration;
-    final fileName = entry.key;
-    final imageBytes = entry.value;
-    final editedBytes = await previewAndEditImage(
-      context,
-      imageBytes: imageBytes,
-      fileName: fileName,
-    );
-
-    if (editedBytes == null || !mounted) return;
-
-    // Save edited bytes to temp cache directory (do NOT overwrite original)
+    if (_saving.containsKey(entry)) {
+      return;
+    }
     try {
-      final directoryProvider = widget.tempDirectoryProvider;
-      final tempDir = directoryProvider == null
-          ? await getTemporaryDirectory()
-          : await directoryProvider();
-      if (!mounted ||
-          editGeneration != _selectionGeneration ||
-          !_selectedItems.values.any(
-            (selected) => identical(selected, entry),
-          )) {
+      final editGeneration = _selectionGeneration;
+      final fileName = entry.key;
+      final imageBytes = entry.value;
+      final editedBytes = await previewAndEditImage(
+        context,
+        imageBytes: imageBytes,
+        fileName: fileName,
+        onSaving: () => setState(() => _saving[entry] = imageBytes),
+      );
+
+      if (editedBytes == null ||
+          !mounted ||
+          !_selectedItems.containsValue(entry)) {
         return;
       }
-      final tempFileName =
-          'edited_${DateTime.now().microsecondsSinceEpoch}_$fileName';
-      final tempFile = File('${tempDir.path}/$tempFileName');
-      _tempEditFiles.add(tempFile.path);
-      final write = _writeTempEditFile(tempFile, editedBytes);
-      _pendingTempFileWrites.add(write);
-      try {
-        await write;
-      } finally {
-        _pendingTempFileWrites.remove(write);
-      }
-    } catch (_) {
-      // Temp file save is best-effort; keep bytes in memory
-    }
+      setState(() => _saving[entry] = editedBytes);
 
-    // Update the selected item in-memory with edited bytes
-    try {
-      final key =
-          _selectedItems.entries.firstWhere((e) => e.value == entry).key;
-      if (mounted) {
-        setState(() {
-          _selectedItems[key] = MapEntry(fileName, editedBytes);
-        });
+      // Save edited bytes to temp cache directory (do NOT overwrite original)
+      try {
+        final directoryProvider = widget.tempDirectoryProvider;
+        final tempDir = directoryProvider == null
+            ? await getTemporaryDirectory()
+            : await directoryProvider();
+        if (!mounted ||
+            editGeneration != _selectionGeneration ||
+            !_selectedItems.values.any(
+              (selected) => identical(selected, entry),
+            )) {
+          return;
+        }
+        final tempFileName =
+            'edited_${DateTime.now().microsecondsSinceEpoch}_$fileName';
+        final tempFile = File('${tempDir.path}/$tempFileName');
+        _tempEditFiles.add(tempFile.path);
+        final write = _writeTempEditFile(tempFile, editedBytes);
+        _pendingTempFileWrites.add(write);
+        try {
+          await write;
+        } finally {
+          _pendingTempFileWrites.remove(write);
+        }
+      } catch (_) {
+        // Temp file save is best-effort; keep bytes in memory
       }
-    } catch (_) {
-      // Item was removed while editor was open — silently ignore
+
+      // Update the selected item in-memory with edited bytes
+      try {
+        final key =
+            _selectedItems.entries.firstWhere((e) => e.value == entry).key;
+        if (mounted) {
+          setState(() {
+            _selectedItems[key] = MapEntry(fileName, editedBytes);
+          });
+        }
+      } catch (_) {
+        // Item was removed while editor was open — silently ignore
+      }
+    } finally {
+      if (mounted && _saving.containsKey(entry)) {
+        setState(() => _saving.remove(entry));
+      }
     }
   }
 

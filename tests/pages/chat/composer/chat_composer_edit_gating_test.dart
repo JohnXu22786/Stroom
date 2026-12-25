@@ -191,8 +191,8 @@ void main() {
 
   group('ChatComposerWidget quick-edit flow', () {
     testWidgets(
-        'the quick editor processes the image in place (page stays open '
-        'while processing) and then the pending attachment is updated '
+        'the quick editor returns immediately, then '
+        'the pending attachment is updated '
         'with the edited bytes', (tester) async {
       final att = await saveTestAttachment(tester);
       List<Attachment>? sent;
@@ -211,32 +211,35 @@ void main() {
         () => find.byType(ExtendedImageEditor).evaluate().isNotEmpty,
       );
 
-      // Confirm the edit — the editor must NOT close immediately: it
-      // processes the image in place, keeping the page on screen with a
-      // spinner until the pipeline finishes.
       await tester.tap(find.byIcon(Icons.rotate_right));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.text('保存'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-
-      expect(find.byType(ExtendedImageEditorPage), findsOneWidget,
-          reason: 'the editor must stay on screen while processing');
+      await tester.pump(const Duration(milliseconds: 32));
+      expect(find.byType(ExtendedImageEditorPage), findsNothing);
+      final progress = find.byKey(const Key('pending_image_save'));
+      expect(progress, findsOneWidget);
       expect(
-        find.descendant(
-          of: find.byType(ExtendedImageEditorPage),
-          matching: find.byType(CircularProgressIndicator),
-        ),
-        findsOneWidget,
-        reason: 'a processing spinner must be visible',
-      );
-
-      // Only after the pipeline finishes does the editor pop back to the
-      // composer.
-      await _pumpUntil(
-        tester,
-        () => find.byType(ExtendedImageEditorPage).evaluate().isEmpty,
-      );
+          find.descendant(
+              of: progress, matching: find.byType(CircularProgressIndicator)),
+          findsOneWidget);
+      await tester.tap(find.byTooltip('发送'));
+      expect(sent, isNull);
+      await tester.tap(find.byIcon(Icons.fullscreen));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final fullSend = find.widgetWithIcon(FilledButton, Icons.send_rounded);
+      expect(tester.widget<FilledButton>(fullSend).onPressed, isNull);
+      await tester.tap(fullSend);
+      await tester.pump();
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(sent, isNull);
+      await _pumpUntil(tester, () => progress.evaluate().isEmpty);
+      await tester.pump();
+      expect(tester.widget<FilledButton>(fullSend).onPressed, isNotNull);
+      await tester.tap(find.descendant(
+          of: find.byType(Dialog), matching: find.byIcon(Icons.close)));
+      await tester.pumpAndSettle();
 
       // The pop resumes the attachment apply (async file IO) — wait for
       // the edited file to appear in the attachments storage (edit mode

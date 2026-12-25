@@ -10,12 +10,14 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../pages/image_editor_route.dart';
 import 'constrained_text.dart';
 
+export '../pages/image_editor_route.dart' show ImageSaveProgress;
+
 /// Preview a pending image and edit it without overwriting the source file.
 Future<Uint8List?> previewAndEditImage(
   BuildContext context, {
   required Uint8List imageBytes,
   required String fileName,
-  VoidCallback? onEditStarted,
+  VoidCallback? onSaving,
 }) async {
   final action = await showDialog<ImageEditAction>(
     context: context,
@@ -24,10 +26,10 @@ Future<Uint8List?> previewAndEditImage(
   );
   if (action == null || !context.mounted) return null;
 
-  onEditStarted?.call();
   final result = await openImageEditor(
     context,
     action: action,
+    onSaving: onSaving,
     imageBytes: imageBytes,
     fileName: fileName,
   );
