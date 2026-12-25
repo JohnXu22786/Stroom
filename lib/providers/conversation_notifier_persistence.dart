@@ -1829,6 +1829,7 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
   Set<({String? conversationId, String hash})>
       _attachmentCacheReferencesInSnapshot(List<Conversation> snapshot) {
     final references = <({String? conversationId, String hash})>{};
+    if (AttachmentStorage.directoryMode) return references;
     for (final conversation in snapshot) {
       void addReference(Attachment attachment) {
         references.add((
@@ -1888,7 +1889,8 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
     required int requestGeneration,
   }) async {
     if (_pendingDraftAttachmentFileDeletes.isEmpty) return;
-    for (final storagePath in _pendingDraftAttachmentFileDeletes.toList()) {
+    for (final storagePath
+        in _pendingDraftAttachmentFileDeletes.keys.toList()) {
       // Rebuild the reference set before each asynchronous deletion. Another
       // save may queue or update the live draft while an earlier file delete
       // is in flight.
@@ -1905,14 +1907,26 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
           .any(referencedIdentities.contains)) {
         continue;
       }
+      final expected = _pendingDraftAttachmentFileDeletes[storagePath];
       try {
         // Keep a copy across the asynchronous delete. A newer snapshot may
         // acquire this exact path while deleteFile is in flight.
         final originalFiles = <String, Uint8List>{};
         for (final identity
             in AttachmentStorage.deletionIdentities(storagePath)) {
-          final bytes = await AttachmentStorage.readFile(identity);
+          final bytes = await AttachmentStorage.readFile(identity,
+              maxBytes: expected?.length);
           if (bytes != null) originalFiles[identity] = bytes;
+        }
+        if (!identical(
+            expected, _pendingDraftAttachmentFileDeletes[storagePath])) {
+          continue;
+        }
+        if (expected != null &&
+            !listEquals(originalFiles[storagePath], expected)) {
+          // Another application replaced the file while the editor was open.
+          _pendingDraftAttachmentFileDeletes.remove(storagePath);
+          continue;
         }
         final stillProtected = <String>{...referencedPaths};
         for (final entry
@@ -1952,6 +1966,12 @@ extension _ConversationsNotifierPersistenceExt on ConversationsNotifier {
           }
         }
         _pendingDraftAttachmentFileDeletes.remove(storagePath);
+      } on AttachmentTooLargeException {
+        // A larger file cannot be the editor's original. Leave it in place.
+        if (identical(
+            expected, _pendingDraftAttachmentFileDeletes[storagePath])) {
+          _pendingDraftAttachmentFileDeletes.remove(storagePath);
+        }
       } catch (error) {
         debugPrint('Failed to clean removed draft attachment: $error');
       }

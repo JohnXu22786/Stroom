@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../models/chat_message.dart';
 import '../models/tool_call.dart';
+import 'attachment_storage.dart';
 import 'chat_protocol.dart';
 import 'chat_service_shared.dart' show audioFormatFromMimeType;
 
@@ -74,11 +75,12 @@ class ResponsesProtocol implements ChatProtocol {
       ),
       maxImageInputBytes: maxImageInputBytes,
       includeAttachment: (attachment) =>
-          !providerFileReferences.containsKey(attachment.id) &&
+          providerFileReference(attachment, providerFileReferences) == null &&
           attachment.fileType != 'video' &&
           (attachment.fileType != 'image' ||
-              isSupportedImageAttachmentMimeType(attachment.mimeType)) &&
-          (attachment.fileType != 'audio' ||
+              canReadImageAttachment(attachment.mimeType)) &&
+          (AttachmentStorage.directoryMode ||
+              attachment.fileType != 'audio' ||
               _responsesAudioFormat(attachment.mimeType) != null),
     );
     final currentFileInputReserve = currentFileInputs.reservedBytes;
@@ -126,7 +128,7 @@ class ResponsesProtocol implements ChatProtocol {
             });
             continue;
           }
-          if (!isSupportedImageAttachmentMimeType(att.mimeType)) {
+          if (!canReadImageAttachment(att.mimeType)) {
             if (isCurrentUserMessage) {
               throw FormatException(
                 'Responses 不支持图片附件 ${att.fileName} 的格式 ${att.mimeType}',
@@ -216,8 +218,19 @@ class ResponsesProtocol implements ChatProtocol {
           }
           parts.add({'type': 'input_image', 'image_url': imageUrl});
         } else if (att.fileType == 'audio') {
-          final format = _responsesAudioFormat(att.mimeType);
-          if (format == null) {
+          final outcome = AttachmentStorage.directoryMode ||
+                  _responsesAudioFormat(att.mimeType) != null
+              ? await readPreloadedAttachmentBase64(
+                  currentFileInputs,
+                  att,
+                  maxAllowedBytes: localAttachmentReadLimit(
+                    attachmentBudget.maxRawBytes,
+                  ),
+                )
+              : null;
+          final format =
+              _responsesAudioFormat(outcome?.mimeType ?? att.mimeType);
+          if (outcome == null || format == null) {
             if (!isCurrentUserMessage) {
               parts.add({
                 'type': 'input_text',
@@ -226,16 +239,9 @@ class ResponsesProtocol implements ChatProtocol {
               continue;
             }
             throw FormatException(
-              'Responses 格式不支持音频附件 ${att.fileName} (${att.mimeType})',
+              'Responses 格式不支持音频附件 ${att.fileName} (${outcome?.mimeType ?? att.mimeType})',
             );
           }
-          final outcome = await readPreloadedAttachmentBase64(
-            currentFileInputs,
-            att,
-            maxAllowedBytes: localAttachmentReadLimit(
-              attachmentBudget.maxRawBytes,
-            ),
-          );
           switch (outcome.status) {
             case AttachmentReadStatus.tooLarge:
               if (isCurrentUserMessage) {
@@ -326,7 +332,7 @@ class ResponsesProtocol implements ChatProtocol {
           parts.add({'type': 'input_text', 'text': fileText});
         } else {
           final providerFileId =
-              att.missingOriginal ? null : providerFileReferences[att.id];
+              providerFileReference(att, providerFileReferences)?.id;
           if (providerFileId != null && _isPdfAttachment(att)) {
             parts.add({'type': 'input_file', 'file_id': providerFileId});
             continue;

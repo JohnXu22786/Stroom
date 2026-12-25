@@ -2,9 +2,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:mime/mime.dart';
 
 import '../models/chat_message.dart';
 import '../models/tool_call.dart';
+import '../utils/audio_utils.dart' show detectAudioFormat;
 import '../utils/image_send_compressor.dart';
 import 'anthropic_protocol.dart';
 import 'attachment_storage.dart';
@@ -16,6 +18,7 @@ import 'context_manager.dart'
         kToolOutputTruncatedSuffix,
         truncateByChars;
 import 'openai_protocol.dart';
+import 'provider_file_reference_cache.dart';
 import 'responses_protocol.dart';
 
 export 'anthropic_protocol.dart' show AnthropicProtocol;
@@ -124,6 +127,18 @@ int latestUserMessageIndex(List<ChatMessage> history) {
   return -1;
 }
 
+({String id, int size})? providerFileReference(
+  Attachment attachment,
+  Map<String, String> references,
+) {
+  if (AttachmentStorage.directoryMode && references is PreparedFileReferences) {
+    return references.uploads[(attachment.id, attachment.storagePath)];
+  }
+  final id = references[attachment.id];
+  if (attachment.missingOriginal || id == null) return null;
+  return (id: id, size: attachment.fileSize);
+}
+
 int providerFileReferenceBytes(
   List<ChatMessage> history,
   Map<String, String> providerFileReferences,
@@ -131,9 +146,8 @@ int providerFileReferenceBytes(
   var bytes = 0;
   for (final message in history) {
     for (final attachment in message.attachments) {
-      if (providerFileReferences.containsKey(attachment.id)) {
-        bytes += attachment.fileSize;
-      }
+      bytes +=
+          providerFileReference(attachment, providerFileReferences)?.size ?? 0;
     }
   }
   return bytes;
@@ -438,6 +452,9 @@ Future<bool> preCompressImageForPendingAttachment(
   String? conversationId,
   bool Function()? isStillRelevant,
 }) async {
+  // Directory attachments may change in another application. Compress
+  // the actual bytes read at send time, never a persisted draft payload.
+  if (AttachmentStorage.directoryMode) return false;
   if (rawBytes.isEmpty || rawBytes.length <= maxBytes) return false;
   final result = await compressImageForSend(rawBytes, maxBytes: maxBytes);
   if (!result.decodable || result.compressed == null) return false;
@@ -472,6 +489,7 @@ Future<bool> preCompressImageForPendingAttachment(
 /// 时随草稿持久化，恢复后发送零等待；原始大图/未压缩完成的图片
 /// 不携带（体积无谓膨胀），恢复时重新读取文件并预压缩。
 bool attachmentHasReadyPayload(Attachment att, {required int maxBytes}) {
+  if (AttachmentStorage.directoryMode) return false;
   if (att.base64Data == null || att.base64Data!.isEmpty) return false;
   // 非图片：base64Data 即原始文件编码，直接可用
   if (att.fileType != 'image') return true;
@@ -482,6 +500,59 @@ bool attachmentHasReadyPayload(Attachment att, {required int maxBytes}) {
   } catch (_) {
     return false; // 损坏的 base64 视为未就绪
   }
+}
+
+String? _directoryMediaType(Attachment att, Uint8List bytes) {
+  if (att.fileType == 'audio') {
+    try {
+      // The shared detector also accepts MPEG Layer I/II sync words.
+      // MP3 requires Layer III, a defined version, bitrate and sample rate.
+      if (bytes.first == 0xff &&
+          (bytes.length < 4 ||
+              bytes[1] & 0x06 != 0x02 ||
+              bytes[1] & 0x18 == 0x08 ||
+              bytes[2] & 0xf0 == 0xf0 ||
+              bytes[2] & 0x0c == 0x0c)) {
+        return null;
+      }
+      return switch (detectAudioFormat(bytes)) {
+        'mp3' => 'audio/mpeg',
+        'wav' => 'audio/wav',
+        _ => null,
+      };
+    } on FormatException {
+      return null;
+    }
+  }
+  final type = lookupMimeType('', headerBytes: bytes);
+  if (att.fileType != 'video') return type;
+  if (type == 'audio/weba') {
+    // EBML shares a signature. Inspect the DocType element in the header.
+    final header = String.fromCharCodes(bytes, 0, bytes.length.clamp(0, 4096));
+    if (header.contains('\x42\x82\x84webm')) return 'video/webm';
+    if (header.contains('\x42\x82\x88matroska')) return 'video/x-matroska';
+  } else if (type != null) {
+    return type;
+  }
+  // Trust picker metadata for unrecognized video containers only if the
+  // original integrity check still passes. Never use it to locate a file.
+  return _matchesOriginal(att, bytes) ? att.mimeType : null;
+}
+
+bool _matchesOriginal(Attachment att, Uint8List bytes) =>
+    att.fileSize == bytes.length &&
+    att.hash.isNotEmpty &&
+    AttachmentStorage.computeHash(bytes) == att.hash;
+
+bool _matchesDocumentType(Attachment att, Uint8List bytes) {
+  if (ProviderFileReferenceCache.isPdf(att)) {
+    return ProviderFileReferenceCache.hasPdfHeader(bytes);
+  }
+  if (att.fileType != 'document' && att.fileType != 'file') return true;
+  final detected = lookupMimeType('', headerBytes: bytes);
+  return detected == null ||
+      detected == att.mimeType.split(';').first.trim().toLowerCase() ||
+      _matchesOriginal(att, bytes);
 }
 
 /// 读取附件 base64 载荷。
@@ -510,7 +581,7 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
   int? maxSourceBytes,
   Uint8List? sourceBytes,
 }) async {
-  if (att.missingOriginal) {
+  if (!AttachmentStorage.directoryMode && att.missingOriginal) {
     return const AttachmentReadOutcome(AttachmentReadStatus.unreadable, null);
   }
   Uint8List? loadedBytes;
@@ -521,9 +592,7 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
       att,
       maxBytes: minNonNull(maxSourceBytes, maxAttachmentSourceBytes),
     );
-    if (imageSource.status != AttachmentReadStatus.ok ||
-        imageSource.bytes == null ||
-        imageSource.bytes!.isEmpty) {
+    if (imageSource.status != AttachmentReadStatus.ok) {
       return AttachmentReadOutcome(imageSource.status, null);
     }
     loadedBytes = imageSource.bytes;
@@ -568,13 +637,23 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
 
   // 图片超过通用阈值 → 自动压缩（替代旧行为的"跳过"）
   String? mimeTypeOverride;
+  if (AttachmentStorage.directoryMode &&
+      const {'image', 'audio', 'video'}.contains(att.fileType)) {
+    mimeTypeOverride = _directoryMediaType(att, bytes);
+    if (mimeTypeOverride == null ||
+        !mimeTypeOverride.startsWith('${att.fileType}/')) {
+      return const AttachmentReadOutcome(AttachmentReadStatus.unreadable, null);
+    }
+  }
   if (att.fileType == 'image' && bytes.length > maxBytes) {
     // 1) 磁盘缓存优先：图片选中时后台预压缩 / 上次发送时压缩的产物
     //    （temp_compressed/<conversationId>/<hash>）。内存缓存
     //    （base64Data）在重启或历史重载后丢失，命中磁盘缓存即可
     //    零压缩等待复用，避免"每次发送都重新压缩"。
     CompressedImage? cached;
-    if (att.conversationId != null && att.hash.isNotEmpty) {
+    if (!AttachmentStorage.directoryMode &&
+        att.conversationId != null &&
+        att.hash.isNotEmpty) {
       try {
         cached = await AttachmentStorage.readCompressedImage(
           conversationId: att.conversationId,
@@ -597,7 +676,9 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
         bytes = compression.compressed!.bytes;
         mimeTypeOverride = compression.compressed!.mimeType;
         // 产物写入磁盘缓存：后续发送（含重启后）直接复用，不再等待
-        if (att.conversationId != null && att.hash.isNotEmpty) {
+        if (!AttachmentStorage.directoryMode &&
+            att.conversationId != null &&
+            att.hash.isNotEmpty) {
           try {
             await AttachmentStorage.saveCompressedImage(
               conversationId: att.conversationId,
@@ -617,7 +698,8 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
       }
       // 压缩后仍大于目标时保留压缩结果，交由所选 endpoint limit 校验。
     }
-  } else if (att.fileType == 'image' &&
+  } else if (!AttachmentStorage.directoryMode &&
+      att.fileType == 'image' &&
       !att.compressedCachePersisted &&
       bytes.length <= maxBytes &&
       att.fileSize > maxBytes &&
@@ -646,13 +728,22 @@ Future<AttachmentReadOutcome> readAttachmentBase64(
   // 图片载荷的真实格式：压缩器没有产出格式的路径（缓存复用上一轮的
   // 压缩结果、无压缩收益、磁盘直读的旧数据）按魔数检测——否则 JPEG
   // 载荷会被声明成 att.mimeType（PNG），Anthropic 会整条 400。
-  if (att.fileType == 'image' && mimeTypeOverride == null) {
-    mimeTypeOverride = _detectImagePayloadMimeType(bytes);
+  if (att.fileType == 'image') {
+    if (AttachmentStorage.directoryMode) {
+      // Never spend the request budget on unsupported replacement bytes.
+      if (mimeTypeOverride == null ||
+          !isSupportedImageAttachmentMimeType(mimeTypeOverride)) {
+        return const AttachmentReadOutcome(
+            AttachmentReadStatus.unreadable, null);
+      }
+    } else {
+      mimeTypeOverride ??= _detectImagePayloadMimeType(bytes);
+    }
   }
 
   final b64 = base64Encode(bytes);
   // 缓存（压缩后的）base64 供后续复用
-  att.base64Data = b64;
+  if (!AttachmentStorage.directoryMode) att.base64Data = b64;
   return AttachmentReadOutcome(
     AttachmentReadStatus.ok,
     b64,
@@ -686,6 +777,11 @@ Future<AttachmentReadOutcome> readPreloadedAttachmentBase64(
   );
 }
 
+// Allow compression to shrink the original into the final payload budget.
+// The cap still applies to each read, including historical directory files.
+int _imageSourceLimit(int limit) => minNonNull(
+    maxAttachmentSourceBytes, limit + 2 * imageCompressThresholdBytes)!;
+
 Future<AttachmentReadOutcome> readInlineImageAttachmentBase64(
   Attachment attachment,
   RequestAttachmentBudget budget, {
@@ -702,7 +798,9 @@ Future<AttachmentReadOutcome> readInlineImageAttachmentBase64(
     attachment,
     maxBytes: minNonNull(imageCompressThresholdBytes, maxAllowedBytes)!,
     maxAllowedBytes: maxAllowedBytes,
-    maxSourceBytes: maxAllowedBytes,
+    maxSourceBytes: AttachmentStorage.directoryMode && maxAllowedBytes != null
+        ? _imageSourceLimit(maxAllowedBytes)
+        : maxAllowedBytes,
   );
 }
 
@@ -823,6 +921,12 @@ bool isTextAttachment(Attachment att) {
   return textAttachmentExtensions.contains(ext);
 }
 
+// Directory files can change format. Validate the detected type after the
+// bounded read instead of excluding them based on the old message metadata.
+bool canReadImageAttachment(String mimeType) =>
+    AttachmentStorage.directoryMode ||
+    isSupportedImageAttachmentMimeType(mimeType);
+
 bool isSupportedImageAttachmentMimeType(String mimeType) => const {
       'image/png',
       'image/jpeg',
@@ -873,7 +977,7 @@ Future<TextAttachmentReadOutcome> readPreloadedTextAttachmentContent(
   Attachment attachment, {
   int? maxBytes,
 }) async {
-  if (attachment.missingOriginal) {
+  if (!AttachmentStorage.directoryMode && attachment.missingOriginal) {
     return const TextAttachmentReadOutcome(
         AttachmentReadStatus.unreadable, null);
   }
@@ -1000,7 +1104,9 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
   final rawAttachmentOutcomes = <Attachment, RawAttachmentReadOutcome>{};
   final textAttachmentOutcomes = <Attachment, TextAttachmentReadOutcome>{};
   for (final attachment in history[currentUserMessageIndex].attachments) {
-    if (attachment.missingOriginal) continue;
+    if (!AttachmentStorage.directoryMode && attachment.missingOriginal) {
+      continue;
+    }
     if (includeAttachment != null && !includeAttachment(attachment)) {
       continue;
     }
@@ -1058,10 +1164,7 @@ Future<CurrentMessageFileInputs> preloadCurrentMessageFileInputs(
         attachment,
         maxBytes: minNonNull(imageCompressThresholdBytes, imageLimit)!,
         maxAllowedBytes: imageLimit,
-        maxSourceBytes: minNonNull(
-          maxAttachmentSourceBytes,
-          imageLimit! + 2 * imageCompressThresholdBytes,
-        ),
+        maxSourceBytes: _imageSourceLimit(imageLimit!),
       );
       imageOutcomes[attachment] = outcome;
       if (outcome.status == AttachmentReadStatus.ok && outcome.base64 != null) {
@@ -1173,11 +1276,13 @@ Future<RawAttachmentReadOutcome> readRawAttachmentBytesBounded(
   Attachment att, {
   int? maxBytes,
 }) async {
-  if (att.missingOriginal) {
+  if (!AttachmentStorage.directoryMode && att.missingOriginal) {
     return const RawAttachmentReadOutcome(
         AttachmentReadStatus.unreadable, null);
   }
-  if (att.base64Data != null && att.base64Data!.isNotEmpty) {
+  if (!AttachmentStorage.directoryMode &&
+      att.base64Data != null &&
+      att.base64Data!.isNotEmpty) {
     final sink = _BoundedBase64Sink(maxBytes);
     final encoded = att.base64Data!;
     try {
@@ -1209,9 +1314,13 @@ Future<RawAttachmentReadOutcome> readRawAttachmentBytesBounded(
       att.storagePath,
       maxBytes: maxBytes,
     );
-    return bytes == null
-        ? const RawAttachmentReadOutcome(AttachmentReadStatus.unreadable, null)
-        : RawAttachmentReadOutcome(AttachmentReadStatus.ok, bytes);
+    if (bytes == null ||
+        (AttachmentStorage.directoryMode &&
+            !_matchesDocumentType(att, bytes))) {
+      return const RawAttachmentReadOutcome(
+          AttachmentReadStatus.unreadable, null);
+    }
+    return RawAttachmentReadOutcome(AttachmentReadStatus.ok, bytes);
   } on AttachmentTooLargeException {
     return const RawAttachmentReadOutcome(AttachmentReadStatus.tooLarge, null);
   } catch (e) {

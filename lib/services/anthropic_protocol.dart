@@ -61,9 +61,9 @@ class AnthropicProtocol implements ChatProtocol {
       ),
       maxImageInputBytes: maxImageInputBytes,
       includeAttachment: (attachment) =>
-          !providerFileReferences.containsKey(attachment.id) &&
+          providerFileReference(attachment, providerFileReferences) == null &&
           ((attachment.fileType == 'image' &&
-                  isSupportedImageAttachmentMimeType(attachment.mimeType)) ||
+                  canReadImageAttachment(attachment.mimeType)) ||
               _isPdfAttachment(attachment) ||
               (isTextAttachment(attachment) &&
                   attachment.fileType != 'file' &&
@@ -152,7 +152,7 @@ class AnthropicProtocol implements ChatProtocol {
             continue;
           }
           if (att.fileType == 'image' &&
-              !isSupportedImageAttachmentMimeType(att.mimeType)) {
+              !canReadImageAttachment(att.mimeType)) {
             if (isCurrentUserMessage) {
               throw FormatException(
                 'Anthropic 不支持图片附件 ${att.fileName} 的格式 ${att.mimeType}',
@@ -170,7 +170,7 @@ class AnthropicProtocol implements ChatProtocol {
               att.fileType == 'file' ||
               att.fileType == 'document') {
             final providerFileId =
-                att.missingOriginal ? null : providerFileReferences[att.id];
+                providerFileReference(att, providerFileReferences)?.id;
             if (providerFileId != null && _isPdfAttachment(att)) {
               parts.add({
                 'type': 'document',

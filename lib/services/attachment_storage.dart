@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show kIsWeb, listEquals, visibleForTesting;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
+import '../utils/directory_store.dart';
 import '../utils/image_send_compressor.dart' show CompressedImage;
 import '../utils/web_file_store.dart';
 import 'app_log_service.dart';
@@ -30,6 +33,64 @@ class AttachmentTooLargeException implements Exception {
 }
 
 class AttachmentStorage {
+  // Select once at startup, after all persisted references have been converted.
+  static bool directoryMode = false;
+
+  static Future<DirectoryStore> get directory async => kIsWeb
+      ? DirectoryStore.web(_storageDirName)
+      : DirectoryStore.native(_storageDirName,
+          documentsPath: (await getApplicationDocumentsDirectory()).path);
+
+  // Only exact rooted paths are references. Never resolve an arbitrary
+  // absolute path, old edit alias or malformed key by its basename.
+  static String? relativePath(String path) {
+    if (!path.startsWith('$_storageDirName/')) return null;
+    final relative = path.substring(_storageDirName.length + 1);
+    return DirectoryStore.isValidPath(relative) ? relative : null;
+  }
+
+  static Future<int?> directoryFileSize(String path) async {
+    final relative = relativePath(path);
+    if (relative == null) return null;
+    try {
+      return await (await directory).fileSize(relative);
+    } on DirectoryEntryUnavailable {
+      return null;
+    }
+  }
+
+  /// Keep the original display name separate from an editor's output format.
+  static String imageOutputName(String name, String? mimeType) =>
+      switch (mimeType) {
+        'image/png' => p.posix.setExtension(name, '.png'),
+        'image/jpeg' => p.posix.setExtension(name, '.jpg'),
+        _ => name,
+      };
+
+  static Future<String> _saveNamed(String fileName, Uint8List bytes) async {
+    // A missing file can still have an owner. Never allocate its old name
+    // to another chat, even if the directory currently looks empty.
+    final original = p.posix.basename(fileName.replaceAll('\\', '/'));
+    final ext = p.posix.extension(original);
+    final id = ' (${_uuid.v4()})';
+    final suffix =
+        DirectoryStore.isValidPath('attachment$id$ext') ? '$id$ext' : id;
+    final stem = p.posix.basenameWithoutExtension(original);
+    final prefix = StringBuffer();
+    var remaining = 255 - utf8.encode(suffix).length;
+    for (final rune in stem.runes) {
+      final char = String.fromCharCode(rune);
+      remaining -= utf8.encode(char).length;
+      if (remaining < 0) break;
+      prefix.write(char);
+    }
+    var name = '$prefix$suffix';
+    if (prefix.isEmpty || !DirectoryStore.isValidPath(name)) {
+      name = 'attachment$suffix';
+    }
+    return '$_storageDirName/${await (await directory).write(name, bytes)}';
+  }
+
   static const _storageDirName = 'attachments';
   static const _uuid = Uuid();
   static DateTime Function() _now = DateTime.now;
@@ -103,6 +164,7 @@ class AttachmentStorage {
     return fileName.substring(dot + 1).toLowerCase();
   }
 
+  /// Directory attachments retain this checksum solely to verify manual relinks.
   static String computeHash(Uint8List data) {
     final digest = md5.convert(data);
     return digest.toString();
@@ -116,6 +178,7 @@ class AttachmentStorage {
   static Set<String> deletionIdentities(String storagePath) {
     final override = deletionIdentitiesOverrideForTesting;
     if (override != null) return override(storagePath);
+    if (directoryMode) return {storagePath};
     final name = p.basename(storagePath);
     if (!kIsWeb) return {name};
     final identities = <String>{storagePath};
@@ -169,6 +232,7 @@ class AttachmentStorage {
   static Future<String> saveFile(String fileName, Uint8List bytes) async {
     final override = saveFileOverrideForTesting;
     if (override != null) return override(fileName, bytes);
+    if (directoryMode) return _saveNamed(fileName, bytes);
 
     await AppLogService.info(
         'AttachmentStorage', '保存文件: $fileName, 大小: ${bytes.length} 字节');
@@ -208,7 +272,7 @@ class AttachmentStorage {
     }
   }
 
-  /// 保存"编辑后"的附件文件。
+  /// Directory edits are independent named files. Legacy behavior follows.
   ///
   /// 与 [saveFile] 的物理位置完全一致（桌面端落在附件存储目录、Web 端
   /// 使用相同存储键规则），但返回的 storagePath 带 `temp_edited/` 前缀
@@ -222,6 +286,7 @@ class AttachmentStorage {
   static Future<String> saveEditedFile(String fileName, Uint8List bytes) async {
     final override = saveEditedFileOverrideForTesting;
     if (override != null) return override(fileName, bytes);
+    if (directoryMode) return _saveNamed(fileName, bytes);
 
     final ext = _extractExtension(fileName);
     final hash = computeHash(bytes);
@@ -260,6 +325,17 @@ class AttachmentStorage {
       return _checkMaxBytes(await override(storagePath), maxBytes);
     }
 
+    if (directoryMode) {
+      final relative = relativePath(storagePath);
+      if (relative == null) return null;
+      try {
+        return await (await directory).read(relative, maxBytes: maxBytes);
+      } on DirectoryFileTooLarge catch (e) {
+        throw AttachmentTooLargeException(e.limit);
+      } on DirectoryEntryUnavailable {
+        return null;
+      }
+    }
     await AppLogService.info('AttachmentStorage', '读取文件: $storagePath');
     try {
       if (kIsWeb) {
@@ -308,6 +384,15 @@ class AttachmentStorage {
   /// Returns the native attachment path without materializing its bytes.
   static Future<String?> nativeFilePath(String storagePath) async {
     if (kIsWeb) return null;
+    if (directoryMode) {
+      final relative = relativePath(storagePath);
+      if (relative == null) return null;
+      try {
+        return await (await directory).nativePath(relative);
+      } on DirectoryEntryUnavailable {
+        return null;
+      }
+    }
     final dir = await _storagePath;
     final path = p.join(dir, p.basename(storagePath));
     return await File(path).exists() ? path : null;
@@ -322,6 +407,16 @@ class AttachmentStorage {
     final override = deleteFileOverrideForTesting;
     if (override != null) return override(storagePath);
 
+    if (directoryMode) {
+      final relative = relativePath(storagePath);
+      if (relative == null) return false;
+      try {
+        await (await directory).delete(relative, fileOnly: true);
+        return true;
+      } on DirectoryEntryUnavailable {
+        return false;
+      }
+    }
     await AppLogService.info('AttachmentStorage', '删除文件: $storagePath');
     try {
       if (kIsWeb) {
@@ -428,6 +523,23 @@ class AttachmentStorage {
       return;
     }
 
+    if (directoryMode) {
+      final relative = relativePath(storagePath);
+      if (relative == null) throw ArgumentError.value(storagePath);
+      try {
+        await (await directory).write(relative, bytes, exact: true);
+      } on DirectoryConflict catch (conflict) {
+        // A failed delete may have left the original in place. Never
+        // overwrite a newer file which acquired the same name.
+        try {
+          final current = await readFile(storagePath, maxBytes: bytes.length);
+          if (!listEquals(current, bytes)) rethrow;
+        } on AttachmentTooLargeException {
+          throw conflict;
+        }
+      }
+      return;
+    }
     if (kIsWeb) {
       await WebFileStore.write(_webKey(storagePath), bytes);
       return;
@@ -446,6 +558,8 @@ class AttachmentStorage {
   }
 
   // ─────────────────────────────────────────────────────────────────────
+  // Legacy only. Directory files can change outside the app. A cached
+  // payload keyed by their old digest could send different bytes.
   // 图片发送压缩缓存（`temp_compressed/<conversationId>/<hash>.<ext>`）
   // ─────────────────────────────────────────────────────────────────────
   //
@@ -521,6 +635,7 @@ class AttachmentStorage {
     required Uint8List bytes,
     required String mimeType,
   }) async {
+    if (directoryMode) return null;
     if (!_isSafeConversationId(conversationId) ||
         !_isSafeCompressedCacheHash(hash) ||
         bytes.isEmpty) {
@@ -565,6 +680,7 @@ class AttachmentStorage {
     required String? conversationId,
     required String hash,
   }) async {
+    if (directoryMode) return null;
     if (!_isSafeConversationId(conversationId) ||
         !_isSafeCompressedCacheHash(hash)) {
       return null;
@@ -613,6 +729,7 @@ class AttachmentStorage {
     required String? conversationId,
     required String hash,
   }) async {
+    if (directoryMode) return false;
     if (!_isSafeConversationId(conversationId) ||
         !_isSafeCompressedCacheHash(hash)) {
       final override = deleteCompressedImageOverrideForTesting;
@@ -654,6 +771,7 @@ class AttachmentStorage {
   /// 删除整个对话的图片压缩缓存目录（删除对话时调用）。
   static Future<void> deleteConversationCompressedImages(
       String conversationId) async {
+    if (directoryMode) return;
     if (!_isSafeConversationId(conversationId)) return;
     await AppLogService.info(
         'AttachmentStorage', '删除对话图片压缩缓存: $conversationId');

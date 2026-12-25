@@ -54,3 +54,23 @@ No new storage permission is required.
    Keep unrelated business databases, integrity checks and permission boundaries.
    Test old backups, interrupted restores, new installations and upgrades on
    native and Web before removing legacy manifests, hash locks and migration debris.
+
+## Chat attachment cutover
+
+Keep `AttachmentStorage.directoryMode` off until conversation, draft and task
+references have been converted. Give each copy its own destination, including
+edits. Reserve a distinct, unoccupied path for each missing original so a new
+import cannot revive it. Store the exact returned `attachments/...` path and
+preserve the original display name separately. Never parse a suffix to resolve a
+reference. The checksum in a message verifies manual repairs. The sender also
+checks it before trusting an unrecognized video container or a document whose
+detected signature conflicts with its declared MIME type.
+
+PDFs require a PDF header. For other documents, an absent signature is normal
+for formats such as Office archives. Preserve their declared type when reading
+edits from disk. If the file changes format and the new format has no recognized
+signature, the user must reattach it under the new name to update its type.
+
+Directory mode reads the current source on send. Images compress on demand and
+large native PDFs upload again because external replacements can preserve both
+the name and size. Web attachments use IndexedDB Blobs for bounded reads.

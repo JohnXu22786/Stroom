@@ -19,6 +19,7 @@ import 'package:stroom/providers/conversation_provider.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/services/app_log_service.dart';
 import 'package:stroom/services/attachment_storage.dart';
+import 'package:stroom/widgets/image_preview_dialog.dart';
 
 /// 测试用 PathProvider：把"应用文档目录"指向临时目录，让
 /// AttachmentStorage 的磁盘读写落到真实临时文件上。
@@ -1019,6 +1020,177 @@ void main() {
       container.dispose();
     });
 
+    test(
+        'queued cleanup reads once within the edit source limit for an oversized replacement',
+        () async {
+      AttachmentStorage.directoryMode = true;
+      addTearDown(() => AttachmentStorage.directoryMode = false);
+      final container = await _buildPersistedContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(conversationsProvider.notifier);
+      const path = 'attachments/original.png';
+      final limits = <int?>[];
+      AttachmentStorage.readFileBoundedOverrideForTesting =
+          (_, {required maxBytes}) async {
+        limits.add(maxBytes);
+        return Uint8List(10);
+      };
+      AttachmentStorage.readFileOverrideForTesting = (_) async {
+        limits.add(null);
+        return Uint8List(10);
+      };
+      var deleted = false;
+      AttachmentStorage.deleteFileOverrideForTesting =
+          (_) async => deleted = true;
+      notifier.queueDraftAttachmentFileDelete(path, expected: Uint8List(3));
+      await notifier.persistSnapshotForAttachmentCleanup();
+      await notifier.persistSnapshotForAttachmentCleanup();
+      expect(limits, [3]);
+      expect(deleted, isFalse);
+    });
+
+    testWidgets(
+        'directory preview reloads changes and edit protects a replaced source',
+        (tester) async {
+      AttachmentStorage.directoryMode = true;
+      addTearDown(() => AttachmentStorage.directoryMode = false);
+      final bytes = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
+      );
+      final original = readyImage();
+      final file = File('${tmpRoot.path}/${original.storagePath}')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(bytes);
+      final container =
+          await _buildPersistedContainer(draftAttachments: [original]);
+      final key = GlobalKey<ChatComposerWidgetState>();
+      await tester.pumpWidget(_composer(
+          container: container,
+          key: key,
+          initialDraftAttachments: [original],
+          onSend: (_, _) {}));
+      await tester.pump();
+      final replaced = Uint8List.fromList([...bytes, 1]);
+      file.writeAsBytesSync(replaced);
+      await tester.tap(find.byKey(const ValueKey('pending_att_ready-1')));
+      await tester.pumpAndSettle();
+      final dialog = find.byType(ImagePreviewDialog);
+      expect(tester.widget<ImagePreviewDialog>(dialog).imageData, replaced);
+      Navigator.of(tester.element(dialog)).pop();
+      await tester.pumpAndSettle();
+      AttachmentStorage.saveEditedFileOverrideForTesting = (name, data) async {
+        file.writeAsBytesSync([...bytes, 2]);
+        return 'attachments/edited.png';
+      };
+      AttachmentStorage.deleteFileOverrideForTesting = (path) async {
+        if (path == original.storagePath) file.deleteSync();
+        return true;
+      };
+      await key.currentState!
+          .updatePendingAttachmentAfterEditForTesting(0, bytes);
+      await tester.pump();
+      expect(file.readAsBytesSync(), [...bytes, 2]);
+      container.dispose();
+    });
+
+    testWidgets('directory preview restores a missing draft before direct send',
+        (tester) async {
+      AttachmentStorage.directoryMode = true;
+      addTearDown(() => AttachmentStorage.directoryMode = false);
+      final original = readyImage().copyWith(missingOriginal: true);
+      final container =
+          await _buildPersistedContainer(draftAttachments: [original]);
+      List<Attachment>? sent;
+      await tester.pumpWidget(_composer(
+          container: container,
+          initialDraftAttachments: [original],
+          onSend: (_, attachments) => sent = attachments));
+      await tester.pump();
+      File('${tmpRoot.path}/${original.storagePath}')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(base64Decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'));
+      await tester.tap(find.byKey(const ValueKey('pending_att_ready-1')));
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.byType(ImagePreviewDialog))).pop();
+      await tester.pumpAndSettle();
+      final prefs = await SharedPreferences.getInstance();
+      final saved = Conversation.fromMap(
+              (jsonDecode(prefs.getString('conversations')!) as List).single)
+          .draftAttachments
+          .single;
+      expect(saved.missingOriginal, isFalse);
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(sent?.single.missingOriginal, isFalse);
+      container.dispose();
+    });
+
+    testWidgets('directory edit persists a new path without cached draft bytes',
+        (tester) async {
+      AttachmentStorage.directoryMode = true;
+      addTearDown(() => AttachmentStorage.directoryMode = false);
+      final bytes = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
+      );
+      final original = readyImage().copyWith(
+        fileName: 'draft.gif',
+        missingOriginal: true,
+        storagePath: 'attachments/draft.gif',
+        hash: AttachmentStorage.computeHash(bytes),
+        fileSize: bytes.length,
+      );
+      final file = File('${tmpRoot.path}/${original.storagePath}')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(bytes);
+      // Keep the widget's fake clock in control of the persistence queue.
+      AttachmentStorage.saveEditedFileOverrideForTesting = (name, data) async {
+        final path = 'attachments/edited-$name';
+        File('${tmpRoot.path}/$path').writeAsBytesSync(data);
+        return path;
+      };
+      AttachmentStorage.deleteFileOverrideForTesting = (path) async {
+        File('${tmpRoot.path}/$path').deleteSync();
+        return true;
+      };
+      final container =
+          await _buildPersistedContainer(draftAttachments: [original]);
+      final key = GlobalKey<ChatComposerWidgetState>();
+      List<Attachment>? sent;
+      await tester.pumpWidget(_composer(
+        container: container,
+        key: key,
+        brightness: Brightness.dark,
+        initialDraftAttachments: [original],
+        onSend: (_, attachments) => sent = attachments,
+      ));
+      await tester.pump();
+      // The original returned after the last health scan.
+      await tester.tap(find.byKey(const ValueKey('pending_att_ready-1')));
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.byType(ImagePreviewDialog))).pop();
+      await tester.pumpAndSettle();
+      await key.currentState!
+          .updatePendingAttachmentAfterEditForTesting(0, bytes);
+      await tester.pump();
+      final prefs = await SharedPreferences.getInstance();
+      final saved = Conversation.fromMap(
+              (jsonDecode(prefs.getString('conversations')!) as List).single)
+          .draftAttachments
+          .single;
+      expect(saved.fileName, 'draft.gif');
+      expect(saved.storagePath, 'attachments/edited-draft.png');
+      expect(saved.base64Data, isNull);
+      expect(file.existsSync(), isFalse);
+      expect(File('${tmpRoot.path}/${saved.storagePath}').readAsBytesSync(),
+          bytes);
+      await tester.tap(find.byIcon(Icons.send_rounded));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(sent?.single.storagePath, saved.storagePath);
+      expect(saved.missingOriginal, isFalse);
+      container.dispose();
+    });
+
     testWidgets('替换草稿图片时先保存新路径再删除旧文件', (tester) async {
       final storagePath = 'attachments/persist-before-replace.png';
       final file = File('${tmpRoot.path}/$storagePath')
@@ -1084,16 +1256,20 @@ void main() {
       final editedBytes = base64Decode(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
       );
-      late Future<void> replaceFuture;
-      await tester.runAsync(() async {
-        replaceFuture = key.currentState!
-            .updatePendingAttachmentAfterEditForTesting(0, editedBytes);
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      });
+      // Keep the edit and the persisted draft on the same widget clock.
+      AttachmentStorage.saveEditedFileOverrideForTesting = (name, bytes) async {
+        File('${tmpRoot.path}/attachments/edited.png').writeAsBytesSync(bytes);
+        return 'temp_edited/edited.png';
+      };
+      final replaceFuture = key.currentState!
+          .updatePendingAttachmentAfterEditForTesting(0, editedBytes);
+      await tester.pump();
+      expect(key.currentState!.pendingAttachmentsForTesting.single.storagePath,
+          'temp_edited/edited.png');
       expect(savedPathAtDelete, isEmpty);
       expect(file.existsSync(), isTrue);
       preCompressGate.complete();
-      await tester.runAsync(() => replaceFuture);
+      await replaceFuture;
       await tester.pump();
 
       expect(savedPathAtDelete, isNot(storagePath));

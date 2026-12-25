@@ -23,7 +23,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
       (attachments ?? _pendingAttachments)
           .map(
             (a) =>
-                '${a.id}:${a.hash}:${a.fileType}:${a.base64Data?.length ?? 0}',
+                '${a.id}:${AttachmentStorage.directoryMode ? a.storagePath : a.hash}:${a.fileType}:${a.missingOriginal}:${a.base64Data?.length ?? 0}',
           )
           .toList();
 
@@ -160,13 +160,15 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   Future<void> _queueDraftAttachmentFileDelete(
     String storagePath, {
     String? attachmentConversationId,
+    Uint8List? expected,
   }) async {
     final convId = attachmentConversationId ?? widget.conversationId;
     if (convId == null) {
-      await _deletePendingAttachmentFile(storagePath);
+      await _deletePendingAttachmentFile(storagePath, expected: expected);
       return;
     }
-    _conversationsNotifier.queueDraftAttachmentFileDelete(storagePath);
+    _conversationsNotifier.queueDraftAttachmentFileDelete(storagePath,
+        expected: expected);
   }
 
   /// 附件变化（添加/移除/编辑）后调度一次草稿保存（防抖，与文字
@@ -215,6 +217,11 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// 未完成的后台预压缩。
   Future<void> _restoreDraftAttachmentPayload(Attachment att) async {
     if (att.missingOriginal) return;
+    if (AttachmentStorage.directoryMode) {
+      att.base64Data = null;
+      if (att.fileType == 'image') await _loadDraftPreviewFromDisk(att);
+      return;
+    }
     // 图片且已有可直接发送的压缩载荷：零 IO 恢复
     if (att.fileType == 'image' &&
         attachmentHasReadyPayload(att, maxBytes: imageCompressThresholdBytes)) {
@@ -271,7 +278,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   Future<void> _loadDraftPreviewFromDisk(Attachment att) async {
     if (att.storagePath.isEmpty) return;
     final bytes = await AttachmentStorage.readFile(att.storagePath);
-    if (bytes == null || !mounted) return;
+    if (bytes == null || !mounted || !_pendingAttachments.contains(att)) return;
     setState(() {
       _pendingImageBytes[att.id] = bytes;
     });
@@ -304,7 +311,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
           att.fileType == 'image' &&
           att.storagePath.isNotEmpty) {
         AttachmentStorage.readFile(att.storagePath).then((bytes) {
-          if (bytes != null && mounted) {
+          if (bytes != null && mounted && _pendingAttachments.contains(att)) {
             setState(() {
               _pendingImageBytes[att.id] = bytes;
             });
@@ -331,8 +338,32 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
     _scheduleDraftSave();
   }
 
-  void _handleSubmitted(String text) {
+  void _handleSubmitted(String text) async {
     if (text.trim().isEmpty && _pendingAttachments.isEmpty) return;
+    if (AttachmentStorage.directoryMode &&
+        _pendingAttachments.any((a) => a.missingOriginal)) {
+      final pending = [..._pendingAttachments];
+      final generation = _pendingAttachmentDraftGeneration;
+      final draft = _textController.text;
+      final restored = <Attachment>[];
+      for (final att in pending.where((a) => a.missingOriginal)) {
+        try {
+          if (await AttachmentStorage.directoryFileSize(att.storagePath) !=
+              null) {
+            restored.add(att);
+          }
+        } catch (_) {
+          // An unreadable source remains unavailable.
+        }
+      }
+      if (!mounted ||
+          generation != _pendingAttachmentDraftGeneration ||
+          draft != _textController.text ||
+          !listEquals(pending, _pendingAttachments)) {
+        return;
+      }
+      restored.forEach(_markPendingAvailable);
+    }
     if (_pendingAttachments.any((a) => a.missingOriginal)) {
       final s = AppLocalizations.of(context)!;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
