@@ -133,7 +133,8 @@ void main() {
   // edited bytes once it pops.
   // ====================================================================
   group('AppFilePickerDialog quick-edit flow', () {
-    Future<void> editSelectedImage(WidgetTester tester, {bool rotate = true}) async {
+    Future<void> editSelectedImage(WidgetTester tester,
+        {bool rotate = true}) async {
       await tester.tap(find.byType(PreviewChip));
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.crop));
@@ -214,13 +215,17 @@ void main() {
       return (originalBytes, tempDir);
     }
 
-    testWidgets('unchanged selection skips the temporary edit file', (tester) async {
+    testWidgets('unchanged selection skips the temporary edit file',
+        (tester) async {
       var writes = 0;
-      final (original, _) = await openEditor(tester, rotate: false,
-          tempFileWriter: (_, _) async { writes++; });
+      final (original, _) =
+          await openEditor(tester, rotate: false, tempFileWriter: (_, _) async {
+        writes++;
+      });
       await tester.pumpAndSettle();
       expect(writes, 0);
-      expect(tester.widget<PreviewChip>(find.byType(PreviewChip)).bytes, same(original));
+      expect(tester.widget<PreviewChip>(find.byType(PreviewChip)).bytes,
+          same(original));
     });
 
     testWidgets(

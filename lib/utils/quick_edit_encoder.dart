@@ -10,7 +10,8 @@ Future<Uint8List> encodeQuickEdit(
   int width,
   int height, {
   required bool jpeg,
-}) => compute(_encode, (rgba, width, height, jpeg));
+}) =>
+    compute(_encode, (rgba, width, height, jpeg));
 
 Uint8List _encode((ByteData, int, int, bool) request) {
   final (rgba, width, height, jpeg) = request;

@@ -43,6 +43,6 @@ Future<EditedImageMetadata> prepareEditedImageMetadata(
 }
 
 EditedImageMetadata _encode((Uint8List, bool) request) => (
-  hash: md5.convert(request.$1).toString(),
-  base64Data: request.$2 ? base64Encode(request.$1) : null,
-);
+      hash: md5.convert(request.$1).toString(),
+      base64Data: request.$2 ? base64Encode(request.$1) : null,
+    );

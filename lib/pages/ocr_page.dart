@@ -2605,8 +2605,9 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     }
 
     try {
-      final payload = await (widget.testImagePayloadPreparer?.call(editedBytes) ??
-          prepareEditedOcrImagePayload(editedBytes));
+      final payload =
+          await (widget.testImagePayloadPreparer?.call(editedBytes) ??
+              prepareEditedOcrImagePayload(editedBytes));
       if (!mounted || _ocrStarting || _isImageSelectionLocked) return;
       final currentIndex = _selectedImages.indexWhere(
         (image) => image.hasSameSelectionAs(currentImage),

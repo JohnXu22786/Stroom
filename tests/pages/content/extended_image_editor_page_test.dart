@@ -9,6 +9,9 @@ import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:stroom/pages/extended_image_editor_page.dart';
+import 'package:stroom/utils/edit_image_source.dart';
+import 'package:stroom/utils/quick_edit_encoder.dart'
+    if (dart.library.js_interop) 'package:stroom/utils/quick_edit_encoder_web.dart';
 
 /// Creates a small valid PNG (8x8 green) via the real engine.
 ///
@@ -402,18 +405,57 @@ void main() {
     // 直接调用顶层处理管线（与 widget 生命周期解耦），比走完整
     // 编辑器 UI 更稳定（不依赖编辑器状态就绪时序）。
     group('output format selection', () {
-      testWidgets('unchanged full bounds reuse JPEG and PNG bytes', (tester) async {
-        for (final bytes in [_createSmallJpeg(), (await tester.runAsync(createTestImage))!]) {
+      test('static PNG inspection excludes animation and trailing data', () {
+        final source = img.Image(width: 3, height: 2);
+        final png = img.encodePng(source);
+        expect(inspectStaticPng(png), StaticPng.plain);
+        expect(inspectStaticPng(Uint8List.fromList([...png, 0])), isNull);
+        source.addFrame(img.Image(width: 3, height: 2));
+        expect(inspectStaticPng(img.encodePng(source)), isNull);
+      });
+
+      test('encoder respects raw pixel buffer offset and length', () async {
+        final storage = Uint8List.fromList([
+          255,
+          0,
+          0,
+          255,
+          0,
+          255,
+          0,
+          255,
+          0,
+          0,
+          255,
+          255,
+        ]);
+        final output = await encodeQuickEdit(
+          ByteData.sublistView(storage, 4, 8),
+          1,
+          1,
+          jpeg: false,
+        );
+        final pixel = img.decodePng(output)!.getPixel(0, 0);
+        expect((pixel.r, pixel.g, pixel.b, pixel.a), (0, 255, 0, 255));
+      });
+
+      testWidgets('unchanged full bounds reuse JPEG and PNG bytes',
+          (tester) async {
+        for (final bytes in [
+          _createSmallJpeg(),
+          (await tester.runAsync(createTestImage))!
+        ]) {
           final result = await tester.runAsync(() => processQuickEditImage(
-            rawData: bytes,
-            cropRect: const Rect.fromLTRB(-0.001, 0, 8, 8.001),
-            action: null,
-          ));
+                rawData: bytes,
+                cropRect: const Rect.fromLTRB(-0.001, 0, 8, 8.001),
+                action: null,
+              ));
           expect(result, same(bytes));
         }
       });
 
-      testWidgets('static PNG metadata still permits display frame reuse', (tester) async {
+      testWidgets('static PNG metadata still permits display frame reuse',
+          (tester) async {
         final source = img.Image(width: 8, height: 8)
           ..textData = {'Comment': 'remove when saving'};
         final png = img.encodePng(source);
@@ -439,7 +481,8 @@ void main() {
         expect(decoded.textData?['Comment'], isNull);
       });
 
-      testWidgets('JPEG scan must end without comments or extra images', (tester) async {
+      testWidgets('JPEG scan must end without comments or extra images',
+          (tester) async {
         final jpeg = _createSmallJpeg();
         for (final bytes in [
           Uint8List.fromList([
@@ -450,46 +493,53 @@ void main() {
           Uint8List.fromList([...jpeg, ...jpeg]),
         ]) {
           final result = await tester.runAsync(() => processQuickEditImage(
-            rawData: bytes, cropRect: null, action: null,
-          ));
+                rawData: bytes,
+                cropRect: null,
+                action: null,
+              ));
           expect(result, isNot(same(bytes)));
           expect(result, isNot(orderedEquals(bytes)));
           expect(img.decodeJpg(result!), isNotNull);
         }
       });
 
-      testWidgets('EXIF rotation is normalized even without a crop', (tester) async {
+      testWidgets('EXIF rotation is normalized even without a crop',
+          (tester) async {
         final source = img.Image(width: 12, height: 8);
         source.exif.imageIfd.orientation = 6;
         final bytes = img.encodeJpg(source);
         final result = await tester.runAsync(() => processQuickEditImage(
-          rawData: bytes, cropRect: null, action: null,
-        ));
+              rawData: bytes,
+              cropRect: null,
+              action: null,
+            ));
         expect(result, isNot(same(bytes)));
         final decoded = img.decodeJpg(result!)!;
         expect((decoded.width, decoded.height), (8, 12));
         expect(decoded.exif.imageIfd.orientation, isNull);
       });
 
-      testWidgets('PNG crop preserves partial alpha and straight color', (tester) async {
+      testWidgets('PNG crop preserves partial alpha and straight color',
+          (tester) async {
         final source = img.Image(width: 2, height: 1, numChannels: 4);
         source.setPixelRgba(1, 0, 200, 100, 0, 128);
         final result = await tester.runAsync(() => processQuickEditImage(
-          rawData: img.encodePng(source),
-          cropRect: const Rect.fromLTWH(1, 0, 1, 1),
-          action: null,
-        ));
+              rawData: img.encodePng(source),
+              cropRect: const Rect.fromLTWH(1, 0, 1, 1),
+              action: null,
+            ));
         final pixel = img.decodePng(result!)!.getPixel(0, 0);
         expect(pixel.a, 128);
         expect(pixel.r, closeTo(200, 1));
       });
 
-      testWidgets('JPEG crop keeps requested pixel bounds and format', (tester) async {
+      testWidgets('JPEG crop keeps requested pixel bounds and format',
+          (tester) async {
         final result = await tester.runAsync(() => processQuickEditImage(
-          rawData: _createSmallJpeg(),
-          cropRect: const Rect.fromLTWH(1, 1, 5, 6),
-          action: null,
-        ));
+              rawData: _createSmallJpeg(),
+              cropRect: const Rect.fromLTWH(1, 1, 5, 6),
+              action: null,
+            ));
         final decoded = img.decodeJpg(result!)!;
         expect((decoded.width, decoded.height), (5, 6));
       });

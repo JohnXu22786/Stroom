@@ -228,9 +228,10 @@ class AttachmentStorage {
     if (override != null) return override(fileName, bytes);
 
     final ext = _extractExtension(fileName);
-    final hash = contentHash != null && RegExp(r'^[a-f0-9]{32}$').hasMatch(contentHash)
-        ? contentHash
-        : computeHash(bytes);
+    final hash =
+        contentHash != null && RegExp(r'^[a-f0-9]{32}$').hasMatch(contentHash)
+            ? contentHash
+            : computeHash(bytes);
     final storageName = _createStorageName(hash, ext);
     final storagePath = 'temp_edited/$storageName';
 
