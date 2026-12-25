@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/catcatch/engine/executor_save.dart';
 import 'package:stroom/catcatch/engine/ffmpeg_converter.dart';
 import 'package:stroom/catcatch/engine/task_executor.dart';
@@ -110,6 +111,19 @@ void main() {
     );
     return (saved, task);
   }
+
+  test(
+      'directory download returns the named gallery file and keeps an existing copy',
+      () async {
+    DirectoryMode.enabled = true;
+    addTearDown(() => DirectoryMode.enabled = false);
+    final (first, _) = await saveUntypedFixture('video_only.mp4');
+    final (second, _) = await saveUntypedFixture('video_only.mp4');
+    expect(first, p.join(root.path, 'videos', 'video_only.mp4'));
+    expect(second, isNot(first));
+    expect(await File(second).readAsBytes(), await File(first).readAsBytes());
+    expect(await VideoManifest.loadRecords(), hasLength(2));
+  });
 
   test('MIME-less audio-only MP4 routes only to the audio gallery', () async {
     final (saved, task) = await saveUntypedFixture('audio_only.mp4');

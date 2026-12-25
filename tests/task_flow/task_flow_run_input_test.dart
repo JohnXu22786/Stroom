@@ -1,4 +1,9 @@
+import 'dart:async';
 import 'dart:io';
+import 'package:stroom/services/directory_mode.dart';
+import 'package:stroom/services/storage_service.dart';
+import 'package:stroom/utils/file_record.dart';
+import 'package:stroom/services/task_references.dart';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -261,6 +266,123 @@ void main() {
       // No per-run duration → the block-configured 300 is used.
       expect(addTaskCalls[1], ('https://b.com/v', 300));
     });
+
+    for (final retry in [false, true]) {
+      test(
+          '${retry ? 'retry' : 'launch'} registration queues a move behind pending persistence',
+          () async {
+        final previous = PathProviderPlatform.instance;
+        final directory =
+            await Directory.systemTemp.createTemp('flow_registration_');
+        PathProviderPlatform.instance = _Documents(directory.path);
+        DirectoryMode.enabled = true;
+        addTearDown(() async {
+          DirectoryMode.prepareChange = null;
+          DirectoryMode.enabled = false;
+          PathProviderPlatform.instance = previous;
+          await directory.delete(recursive: true);
+        });
+        final notifier = container.read(taskFlowExecutionsProvider.notifier);
+        final id = container
+            .read(taskFlowListProvider.notifier)
+            .addFlow(name: 'download', blocks: [
+          TaskFlowBlock(
+              typeKey: BlockType.catcatch, params: const {'videoFolder': 'old'})
+        ]);
+        const url = 'https://example.com/v';
+        final original = TaskFlowExecution(
+            flowId: id,
+            flowName: 'download',
+            status: FlowExecutionStatus.failed,
+            inputText: url,
+            subTasks: []);
+        if (retry) expect(await notifier.addExecutions([original]), isTrue);
+        final gate = Completer<void>();
+        final held = notifier.serializeExecutionMutation(() => gate.future);
+        final run = retry
+            ? service.retryExecution(original.id, useLatestConfiguration: true)
+            : service.launchFlowMany(id, [const FlowRunInput(text: url)]);
+        DirectoryMode.prepareChange = (root, from, to) async {
+          final change = TaskReferences(root, from, to);
+          DirectoryMode.rollback = change.rollback;
+          await notifier.updateReferences(change);
+        };
+        final rename =
+            DirectoryMode.change('videos', 'old', 'new', () async {});
+        await Future<void>.delayed(Duration.zero);
+        gate.complete();
+        await held;
+        final submitted = (await run).single;
+        await rename;
+        expect(
+            notifier
+                .execution(submitted)!
+                .snapshot!
+                .flow
+                .blocks
+                .single
+                .params['videoFolder'],
+            'new');
+        await service.cancelExecution(submitted);
+      });
+    }
+
+    for (final rollback in [false, true]) {
+      test(
+          'queued image launch follows only committed moves (rollback $rollback)',
+          () async {
+        final previous = PathProviderPlatform.instance;
+        final directory =
+            await Directory.systemTemp.createTemp('flow_pending_');
+        PathProviderPlatform.instance = _Documents(directory.path);
+        DirectoryMode.enabled = true;
+        AppStorage.resetCache();
+        addTearDown(() async {
+          DirectoryMode.enabled = false;
+          PathProviderPlatform.instance = previous;
+          AppStorage.resetCache();
+          await directory.delete(recursive: true);
+        });
+        final image = await ImageManifest.library.save('', 'original', 'png',
+            Uint8List.fromList([137, 80, 78, 71, 13, 10, 26, 10]));
+        final input = FlowRunInput(
+            text: (await ImageManifest.library.resolve(image.id))!,
+            manifestType: FlowInputManifestType.image,
+            manifestStoragePath: image.id,
+            fileVersion: image.fileVersion);
+        final id = container
+            .read(taskFlowListProvider.notifier)
+            .addFlow(name: 'pending', inputType: IOType.image, blocks: [
+          TaskFlowBlock(typeKey: BlockType.ocr, params: const {
+            'modelRef': {
+              'configId': 'test-ocr-config',
+              'modelId': 'test-ocr-model'
+            }
+          })
+        ]);
+        final gate = Completer<void>();
+        final move =
+            DirectoryMode.change('pictures', image.id, 'next.png', () async {
+          await gate.future;
+          if (rollback) throw StateError('rollback');
+          await (await ImageManifest.library.store)
+              .move(image.id, 'next.png', folder: false);
+        });
+        final pending = service.launchFlowMany(id, [input]);
+        gate.complete();
+        if (rollback) {
+          await expectLater(move, throwsStateError);
+        } else {
+          await move;
+        }
+        final execution = container
+            .read(taskFlowExecutionsProvider.notifier)
+            .execution((await pending).single)!;
+        expect(execution.inputManifestStoragePath,
+            rollback ? image.id : 'next.png');
+        expect(execution.inputFileVersion, image.fileVersion);
+      });
+    }
 
     test('retry re-resolves and persists an app media manifest identity',
         () async {

@@ -19,6 +19,7 @@ class FlowRunInput {
   /// Stable key in an app media manifest, independent of its current resolved
   /// path inside the application container.
   final String? manifestStoragePath;
+  final String? fileVersion;
   final FlowInputManifestType? manifestType;
 
   /// Ordered CatCatch URL cards submitted together as one logical execution.
@@ -35,6 +36,7 @@ class FlowRunInput {
     this.fileName,
     this.ownedStoragePath,
     this.manifestStoragePath,
+    this.fileVersion,
     this.manifestType,
     this.childInputs = const [],
     this.sourceIndex,
@@ -49,6 +51,7 @@ class FlowRunInput {
         if (ownedStoragePath != null) 'ownedStoragePath': ownedStoragePath,
         if (manifestStoragePath != null)
           'manifestStoragePath': manifestStoragePath,
+        if (fileVersion != null) 'fileVersion': fileVersion,
         if (manifestType != null) 'manifestType': manifestType!.name,
         if (sourceIndex != null) 'sourceIndex': sourceIndex,
         if (childInputs.isNotEmpty)
@@ -63,6 +66,7 @@ class FlowRunInput {
         fileName: map['fileName'] as String?,
         ownedStoragePath: map['ownedStoragePath'] as String?,
         manifestStoragePath: map['manifestStoragePath'] as String?,
+        fileVersion: map['fileVersion'] as String?,
         manifestType: FlowInputManifestType.values
             .where((type) => type.name == map['manifestType'])
             .firstOrNull,
@@ -96,6 +100,7 @@ class FlowChildOperation {
   });
 
   FlowChildOperation copyWith({
+    String? input,
     String? taskId,
     FlowStepOutcome? outcome,
     FlowPayload? result,
@@ -105,7 +110,7 @@ class FlowChildOperation {
   }) =>
       FlowChildOperation(
         sourceIndex: sourceIndex,
-        input: input,
+        input: input ?? this.input,
         durationSec: durationSec,
         taskId: taskId ?? this.taskId,
         outcome: outcome ?? this.outcome,
@@ -310,6 +315,7 @@ class TaskFlowExecution {
   final String? inputFileName;
   final String? inputStoragePath;
   final String? inputManifestStoragePath;
+  final String? inputFileVersion;
   final FlowInputManifestType? inputManifestType;
   final bool queued;
   final String? batchId;
@@ -345,6 +351,7 @@ class TaskFlowExecution {
     this.inputFileName,
     this.inputStoragePath,
     this.inputManifestStoragePath,
+    this.inputFileVersion,
     this.inputManifestType,
     this.queued = false,
     this.batchId,
@@ -387,6 +394,7 @@ class TaskFlowExecution {
         inputStoragePath: inputStoragePath ?? this.inputStoragePath,
         inputManifestStoragePath:
             inputManifestStoragePath ?? this.inputManifestStoragePath,
+        inputFileVersion: inputFileVersion,
         inputManifestType: inputManifestType ?? this.inputManifestType,
         queued: queued ?? this.queued,
         batchId: batchId,
@@ -422,6 +430,7 @@ class TaskFlowExecution {
         if (inputStoragePath != null) 'inputStoragePath': inputStoragePath,
         if (inputManifestStoragePath != null)
           'inputManifestStoragePath': inputManifestStoragePath,
+        if (inputFileVersion != null) 'inputFileVersion': inputFileVersion,
         if (inputManifestType != null)
           'inputManifestType': inputManifestType!.name,
         if (batchId != null) 'batchId': batchId,
@@ -459,6 +468,7 @@ class TaskFlowExecution {
         inputFileName: map['inputFileName'] as String?,
         inputStoragePath: map['inputStoragePath'] as String?,
         inputManifestStoragePath: map['inputManifestStoragePath'] as String?,
+        inputFileVersion: map['inputFileVersion'] as String?,
         inputManifestType: FlowInputManifestType.values
             .where((type) => type.name == map['inputManifestType'])
             .firstOrNull,

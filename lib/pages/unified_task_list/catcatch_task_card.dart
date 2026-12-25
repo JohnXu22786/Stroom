@@ -1821,8 +1821,8 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
                     icon: Icons.folder_open,
                     label: AppLocalizations.of(context)!.unifiedTaskOpenFile,
                     color: Colors.green,
-                    onPressed: () =>
-                        openFile(task.downloadedFilePath!, context),
+                    onPressed: () => openFile(task.downloadedFilePath!, context,
+                        expectedVersion: task.outputVersion),
                   ),
                 if (!widget.isFlowManaged)
                   _actionButton(

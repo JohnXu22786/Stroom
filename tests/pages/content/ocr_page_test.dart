@@ -28,6 +28,7 @@ import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/task_provider_shared.dart';
 import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/services/ocr_service.dart';
+import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/services/ocr_retry_storage.dart';
 import 'package:stroom/utils/image_manifest.dart';
 import 'package:stroom/utils/ocr_image_payload.dart';
@@ -6145,6 +6146,48 @@ void main() {
   }
 
   group('OcrPage - async image validation races', () {
+    testWidgets('OCR preflight follows a committed destination rename',
+        (tester) async {
+      DirectoryMode.enabled = true;
+      addTearDown(() => DirectoryMode.enabled = false);
+      final entry = _createOcrEntry();
+      final config = entry.configs.single;
+      final notifier = _InspectableBackgroundTaskNotifier();
+      OcrRetrySnapshot? cached;
+      await tester.pumpWidget(_buildTestApp(
+        entries: [entry],
+        retryData: _createVersionedRetryData(
+          configId: config.id,
+          modelId: config.models.first.id,
+          saveFolder: 'old/nested',
+        ),
+        backgroundTasksNotifier: notifier,
+        testImagePayloadPreparer: (_) async => prepareOcrImagePayloadSync(
+            img.encodePng(img.Image(width: 1, height: 1, numChannels: 3))),
+        testRequestSizePreflight: (_, _) async {
+          await DirectoryMode.change('texts', 'old', 'new', () async {});
+          return defaultOcrRequestSizeBudgetBytes;
+        },
+        testOcrServiceFactory: (config) => OcrService(
+          config: config,
+          ownsDio: true,
+          dio: Dio()..httpClientAdapter = _CapturingOcrAdapter(),
+        ),
+        testRetrySnapshotCacher: ({required taskId, required snapshot}) async {
+          cached = snapshot;
+          return OcrRetryStorage.unavailableSnapshot(
+              taskId: taskId, snapshot: snapshot);
+        },
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('开始识别'));
+      await tester.pump();
+      expect(cached?.saveFolder, 'new/nested');
+      expect(
+          notifier.tasksForTest.single.retryData?['saveFolder'], 'new/nested');
+      await tester.pumpAndSettle();
+    });
+
     testWidgets(
         'folder picker started before OCR preflight cannot '
         'change the snapped destination', (tester) async {

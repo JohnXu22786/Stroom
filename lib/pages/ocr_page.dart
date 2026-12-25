@@ -10,6 +10,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:uuid/uuid.dart';
 
+import '../services/directory_mode.dart';
+import '../services/task_references.dart';
 import '../l10n/app_localizations.dart';
 import '../models/ocr_batch_execution.dart';
 import '../models/ocr_output_template.dart';
@@ -387,9 +389,13 @@ class _OcrPageState extends ConsumerState<OcrPage> {
   /// Save-to folder selection
   String _saveFolder = '';
 
+  StreamSubscription<DirectoryChange>? _saveFolderChanges;
+
   @override
   void initState() {
     super.initState();
+    _saveFolderChanges = TaskReferences.watchFolder('texts', () => _saveFolder,
+        (value) => setState(() => _saveFolder = value));
     _retryPageOutcomes = List.of(widget.retryPageOutcomes);
     if (widget.testImages != null) {
       _selectedImages.addAll(widget.testImages!);
@@ -415,6 +421,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
 
   @override
   void dispose() {
+    _saveFolderChanges?.cancel();
     super.dispose();
   }
 
@@ -3056,7 +3063,6 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       _isProcessing = true;
       _isPreparingRetryData = true;
     });
-    final folder = _saveFolder;
 
     // Build config from the selected model's own source config,
     // ensuring host/API key match the model's provider.
@@ -3157,8 +3163,11 @@ class _OcrPageState extends ConsumerState<OcrPage> {
     // request. A failed request can then never expose a retry action while its
     // snapshot is still being written.
     final taskId = const Uuid().v4();
-    final taskPublished = await OcrRetryStorage.withCacheMaintenanceLock(
-      () async {
+    // Acquire the directory queue before the cache lock. Task removal may
+    // need the cache lock before a pending directory move can finish.
+    final taskPublished = await DirectoryMode.publish(() {
+      return OcrRetryStorage.withCacheMaintenanceLock(() async {
+        if (!mounted || !bgNotifier.mounted) return false;
         final retryData = await _computeOcrRetryData(
           taskId,
           imageBytesList,
@@ -3167,7 +3176,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
           selectedOption.configId,
           selectedOption.modelRecordId,
           instructionContent,
-          folder,
+          _saveFolder,
           _batchMode,
           _perImageConcurrency,
           effectiveConfig.requestSizeBudgetBytes,
@@ -3200,8 +3209,8 @@ class _OcrPageState extends ConsumerState<OcrPage> {
           taskId: taskId,
         );
         return true;
-      },
-    );
+      });
+    });
     if (!taskPublished) {
       if (mounted) {
         setState(() {
@@ -3223,7 +3232,7 @@ class _OcrPageState extends ConsumerState<OcrPage> {
       perImageConcurrency: _perImageConcurrency,
       initialPageOutcomes: _retryPageOutcomes,
       title: title,
-      folder: folder,
+      folder: _saveFolder,
       onSaved: () => unawaited(textNotifier.loadRecords()),
       serviceFactory: widget.testOcrServiceFactory,
     );

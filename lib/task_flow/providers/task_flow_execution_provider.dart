@@ -3,16 +3,18 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/legacy.dart';
 
+import '../../services/task_references.dart';
+import '../../services/directory_mode.dart';
 import '../../catcatch/providers/catcatch_provider.dart';
 import '../../providers/background_task_provider.dart';
 import '../../providers/task_provider.dart';
 import '../../providers/task_provider_shared.dart';
-import '../../services/attachment_storage.dart';
 import '../models/task_flow_execution.dart';
 import '../models/flow_payload.dart';
 import '../models/io_type.dart';
 import '../models/flow_temporary_output.dart';
 import '../services/flow_temporary_artifact_storage.dart';
+import '../services/task_flow_input_cleanup.dart';
 import 'persistable_notifier.dart';
 
 /// Provider for tracking task flow executions (for the unified task list).
@@ -49,6 +51,21 @@ final taskFlowExecutionRestoreStatusProvider =
 
 class TaskFlowExecutionNotifier extends StateNotifier<List<TaskFlowExecution>>
     with PersistableNotifier<List<TaskFlowExecution>> {
+  Future<void> updateReferences(TaskReferences change) async {
+    while (_removalBarrier != null) {
+      await _removalBarrier!.future;
+    }
+    await change.update(
+        read: () => state,
+        publish: (tasks) => state = tasks,
+        persist: persist,
+        identity: (task) => (task.id, task.createdAt),
+        fields: (task) => task.toMap(),
+        rewrite: change.execution,
+        apply: (task, row) =>
+            TaskFlowExecution.fromMap(row).copyWith(queued: task.queued));
+  }
+
   TaskFlowExecutionNotifier({this.clearTemporaryTaskFileReference}) : super([]);
 
   final Future<bool> Function(FlowSubTask step)?
@@ -152,7 +169,8 @@ class TaskFlowExecutionNotifier extends StateNotifier<List<TaskFlowExecution>>
 
   /// Release copies only after their owning records were durably removed.
   /// Bulk history cleanup uses the same locks and last-reference checks.
-  Future<void> cleanupInputStoragePaths(Iterable<String?> paths) async {
+  Future<void> cleanupInputStoragePaths(Iterable<String?> paths,
+      {Map<String, String?> versions = const {}}) async {
     final uniquePaths =
         paths.whereType<String>().where((path) => path.isNotEmpty).toSet();
     for (final path in uniquePaths) {
@@ -161,7 +179,7 @@ class TaskFlowExecutionNotifier extends StateNotifier<List<TaskFlowExecution>>
         if (!mounted || referencesInputStoragePath(path)) return;
         _deletingInputPaths.add(path);
         try {
-          await AttachmentStorage.deleteFile(path);
+          await TaskFlowInputCleanup.discard(path, versions[path]);
         } catch (error) {
           debugPrint('Failed to clean up flow input $path: $error');
         } finally {
@@ -398,6 +416,17 @@ class TaskFlowExecutionNotifier extends StateNotifier<List<TaskFlowExecution>>
   ) async {
     _update(executionId, (execution) {
       if (execution.isTerminal) return execution;
+      if (DirectoryMode.enabled) {
+        final index = execution.subTasks.indexWhere((s) => s.id == stepId);
+        final items =
+            index > 0 ? execution.subTasks[index - 1].result?.items : null;
+        if (items != null &&
+            operation.sourceIndex >= 0 &&
+            operation.sourceIndex < items.length) {
+          operation = operation.copyWith(
+              input: items[operation.sourceIndex].fileReference);
+        }
+      }
       final steps = execution.subTasks.map((step) {
         if (step.id != stepId) return step;
         final children = [...step.childOperations];
@@ -802,7 +831,12 @@ class TaskFlowExecutionNotifier extends StateNotifier<List<TaskFlowExecution>>
       }
       _pendingInputRemovals.remove(id);
       await cleanupTemporaryArtifacts([id]);
-      await cleanupInputStoragePaths([removed.inputStoragePath]);
+      await cleanupInputStoragePaths([
+        removed.inputStoragePath
+      ], versions: {
+        if (removed.inputStoragePath != null)
+          removed.inputStoragePath!: removed.inputFileVersion
+      });
     });
     _inputRemovalQueue = operation.catchError((Object error, StackTrace stack) {
       debugPrint('Failed to clean up removed flow input: $error');
@@ -814,7 +848,7 @@ class TaskFlowExecutionNotifier extends StateNotifier<List<TaskFlowExecution>>
   /// the records visible and keep the last durable cancellation state intact.
   Future<bool> removeExecutionsPersisted(Iterable<String> ids) async {
     final removedIds = ids.toSet();
-    final inputPaths = <String?>[];
+    final inputPaths = <String, String?>{};
     final saved = await serializeExecutionMutation(() async {
       if (!mounted) return false;
       final removed = state.where((e) => removedIds.contains(e.id)).toList();
@@ -842,7 +876,11 @@ class TaskFlowExecutionNotifier extends StateNotifier<List<TaskFlowExecution>>
               ?.where((e) => !removedIds.contains(e.id))
               .toList();
         }
-        inputPaths.addAll(removed.map((entry) => entry.inputStoragePath));
+        inputPaths.addAll({
+          for (final entry in removed)
+            if (entry.inputStoragePath != null)
+              entry.inputStoragePath!: entry.inputFileVersion
+        });
         return true;
       } finally {
         _removalBarrier = null;
@@ -853,7 +891,7 @@ class TaskFlowExecutionNotifier extends StateNotifier<List<TaskFlowExecution>>
     // the mutation queue before taking those same locks for input cleanup.
     if (saved) {
       await cleanupTemporaryArtifacts(removedIds);
-      await cleanupInputStoragePaths(inputPaths);
+      await cleanupInputStoragePaths(inputPaths.keys, versions: inputPaths);
     }
     if (!mounted && _disposedSnapshot != null) {
       // The removal can finish after dispose has queued its barrier-dependent

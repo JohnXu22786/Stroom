@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import '../services/directory_mode.dart';
+import '../services/task_references.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/gestures.dart';
@@ -25,6 +28,7 @@ class TTSCreatePage extends ConsumerStatefulWidget {
   final bool isOverwrite;
   final String? originalTitle;
   final String? replaceRecordId;
+  final String? replaceVersion;
   final String? initialFolder;
   final SynthesisTask? retryTask;
 
@@ -34,6 +38,7 @@ class TTSCreatePage extends ConsumerStatefulWidget {
     this.isOverwrite = false,
     this.originalTitle,
     this.replaceRecordId,
+    this.replaceVersion,
     this.initialFolder,
     this.retryTask,
   });
@@ -94,6 +99,8 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
 
   /// 生成的音频保存到的文件夹路径（空字符串表示根目录）
   String _saveFolder = '';
+  String? _replaceRecordId;
+  StreamSubscription<Object>? _folderChanges;
 
   /// 重试任务预设的模型 ID。provider 异步加载完成前，_refreshModels
   /// 可能先以空条目集运行 —— 保留该 ID 以便加载完成后仍能匹配到
@@ -130,6 +137,17 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
     // 覆盖生成时沿用原音频所在的文件夹（重试任务在 _initTaskData 中恢复）
     if (widget.initialFolder != null && widget.initialFolder!.isNotEmpty) {
       _saveFolder = widget.initialFolder!;
+    }
+    _replaceRecordId =
+        widget.replaceRecordId ?? widget.retryTask?.replaceRecordId;
+    if (DirectoryMode.enabled) {
+      _folderChanges = DirectoryMode.changes.listen((event) {
+        if (event.root != 'tts_audio' || !mounted) return;
+        final change = TaskReferences(event.root, event.from, event.to);
+        final folder = change.relative(event.root, _saveFolder) ?? '';
+        _replaceRecordId = change.relative(event.root, _replaceRecordId);
+        if (folder != _saveFolder) setState(() => _saveFolder = folder);
+      });
     }
     _textController.addListener(_onTextChanged);
     _titleController.addListener(_onTextChanged);
@@ -355,6 +373,7 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
 
   @override
   void dispose() {
+    _folderChanges?.cancel();
     _textController.removeListener(_onTextChanged);
     _titleController.removeListener(_onTextChanged);
     _textController.dispose();
@@ -450,19 +469,30 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
     }
 
     // 添加到任务列表，在后台执行合成
-    ref.read(taskListProvider.notifier).addTask(
-          title: title.isNotEmpty
-              ? title
-              : (text.length > 20 ? text.substring(0, 20) : text),
-          text: text,
-          providerConfig: modelOption.providerConfig,
-          modelConfig: modelOption.config,
-          customParams: customParams,
-          trimPreset: trimPreset,
-          folder: folder,
-          replaceRecordId:
-              widget.replaceRecordId ?? widget.retryTask?.replaceRecordId,
-        );
+    void register() {
+      if (!mounted) return;
+      ref.read(taskListProvider.notifier).addTask(
+            title: title.isNotEmpty
+                ? title
+                : (text.length > 20 ? text.substring(0, 20) : text),
+            text: text,
+            providerConfig: modelOption.providerConfig,
+            modelConfig: modelOption.config,
+            customParams: customParams,
+            trimPreset: trimPreset,
+            folder: DirectoryMode.enabled ? _saveFolder : folder,
+            replaceVersion:
+                widget.replaceVersion ?? widget.retryTask?.replaceVersion,
+            replaceRecordId: _replaceRecordId,
+          );
+    }
+
+    if (DirectoryMode.enabled) {
+      await DirectoryMode.output(() async => register());
+      if (!mounted) return;
+    } else {
+      register();
+    }
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -1572,6 +1602,7 @@ class _TTSCreatePageState extends ConsumerState<TTSCreatePage> {
   }
 
   Future<void> _pickSaveFolder() async {
+    if (_isSubmitting) return;
     final folders = await FileManifest.getAllFolders();
     if (!mounted) return;
     final result = await FolderPickerDialog.show(

@@ -12,6 +12,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stroom/services/directory_mode.dart';
+import 'package:stroom/utils/file_record.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/locale_provider.dart';
 import 'package:stroom/providers/tts_provider.dart';
@@ -471,6 +473,31 @@ void main() {
     expect(await FileManifest.readFile('$hash.wav'), audio);
     expect(await FileManifest.readFile('$hash.txt'), isNotNull);
     expect(await FileManifest.loadRecords(), hasLength(1));
+  });
+
+  test(
+      'directory synthesis keeps replaced inputs and publishes named companions',
+      () async {
+    DirectoryMode.enabled = true;
+    addTearDown(() => DirectoryMode.enabled = false);
+    final old = await FileManifest.library.save('', 'old', 'wav', audio);
+    final newer = Uint8List(20);
+    await (await FileManifest.library.store)
+        .write(old.id, newer, replace: true);
+    final id = notifier.addTask(
+        title: 'New/Speech',
+        text: 'Hello',
+        providerConfig: providerConfig,
+        modelConfig: modelConfig,
+        replaceRecordId: old.id,
+        replaceVersion: old.fileVersion);
+    final task = await waitForStatus(id, TaskStatus.completed);
+    expect(task.downloadedFilePath, endsWith('tts_audio/New_Speech.wav'));
+    await waitUntil(
+        () async => await FileManifest.readFile('New_Speech.wav.txt') != null);
+    expect(await FileManifest.readFile('old.wav'), newer);
+    expect(await FileManifest.readFile('New_Speech.wav.txt'),
+        utf8.encode('Hello'));
   });
 
   test('standalone task still saves a gallery record and source text',

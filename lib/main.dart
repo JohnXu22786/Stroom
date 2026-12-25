@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'services/storage_service.dart';
+import 'services/task_references.dart';
+import 'services/directory_mode.dart';
 import 'services/app_log_service.dart';
 import 'services/asr_retry_storage.dart';
 import 'services/bundled_asset_licenses.dart';
@@ -88,6 +91,53 @@ final catcatchStartupProvider = FutureProvider<void>((ref) async {
   await Future<void>.value();
   ref.read(taskFlowExecutionRestoreStatusProvider.notifier).state =
       FlowExecutionRestoreStatus.restoring;
+  if (DirectoryMode.enabled) {
+    void requireHistory() {
+      if (ref.read(taskFlowExecutionRestoreStatusProvider) !=
+          FlowExecutionRestoreStatus.ready) {
+        throw StateError('Task history is unavailable');
+      }
+    }
+
+    Future<void> updateReferences(String root, String from, String? to) async {
+      requireHistory();
+      final change = TaskReferences(root, from, to,
+          documentsPath: kIsWeb ? null : await AppStorage.directory);
+      DirectoryMode.rollback = change.rollback;
+      await ref.read(taskListProvider.notifier).updateReferences(change);
+      await ref.read(backgroundTasksProvider.notifier).updateReferences(change);
+      await ref.read(catcatchTasksProvider.notifier).updateReferences(change);
+      await ref.read(taskFlowListProvider.notifier).updateReferences(change);
+      await ref
+          .read(taskFlowExecutionsProvider.notifier)
+          .updateReferences(change);
+    }
+
+    Future<void> updateText(String path, String before, String after) async {
+      requireHistory();
+      final change = TaskReferences('texts', path, path,
+          documentsPath: kIsWeb ? null : await AppStorage.directory,
+          edit: (before: before, after: after));
+      final rollback = DirectoryMode.rollback;
+      DirectoryMode.rollback = () async {
+        try {
+          await change.rollback();
+        } finally {
+          await rollback?.call();
+        }
+      };
+      await ref.read(backgroundTasksProvider.notifier).updateReferences(change);
+    }
+
+    DirectoryMode.prepareTextEdit = updateText;
+    DirectoryMode.prepareChange = updateReferences;
+    ref.onDispose(() {
+      if (identical(DirectoryMode.prepareTextEdit, updateText))
+        DirectoryMode.prepareTextEdit = null;
+      if (identical(DirectoryMode.prepareChange, updateReferences))
+        DirectoryMode.prepareChange = null;
+    });
+  }
   await ref.read(catcatchTasksProvider.notifier).restoreUnfinishedTasks();
   await ref.read(taskListProvider.notifier).restoreFromPersistence();
   final backgroundNotifier = ref.read(backgroundTasksProvider.notifier);

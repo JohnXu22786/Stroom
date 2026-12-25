@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:stroom/services/directory_mode.dart';
+import 'package:stroom/services/task_references.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -407,6 +409,128 @@ void main() {
       expect(persistedTask, isNot(contains('synthetic-query-secret')));
     },
   );
+
+  test('multi-audio retry uses the current jobs destination', () async {
+    DirectoryMode.enabled = true;
+    addTearDown(() => DirectoryMode.enabled = false);
+    final source = notifier.addTask(
+        type: BackgroundTaskType.asr,
+        title: 'old',
+        retryData: {'saveFolder': 'older'});
+    notifier.failTask(source, error: 'retry');
+    final adapter = _ControlledAdapter(holdFirstResponse: true);
+    final run = scheduler(adapter,
+        audios: [audio('one.wav'), audio('two.wav')], sourceTaskId: source);
+    final done = run.start();
+    await adapter.requestStarted.future.timeout(const Duration(seconds: 5));
+    final folder = notifier.taskById(source)!.retryData?['saveFolder'];
+    for (final id in run.taskIds) {
+      notifier.cancelTask(id);
+    }
+    adapter.releaseResponse.complete();
+    await done;
+    expect(folder, 'captured-folder');
+  });
+
+  test('ASR submission follows a move after task history is prepared',
+      () async {
+    DirectoryMode.enabled = true;
+    addTearDown(() {
+      DirectoryMode.enabled = false;
+      DirectoryMode.prepareChange = null;
+    });
+    final adapter = _ControlledAdapter(holdFirstResponse: true);
+    final run = scheduler(adapter, audios: [audio('one.wav')]);
+    late Future<void> done;
+    DirectoryMode.prepareChange = (root, from, to) async {
+      await notifier.updateReferences(TaskReferences(root, from, to));
+      done = run.start();
+    };
+    await DirectoryMode.change('texts', 'captured-folder', 'new', () async {});
+    await adapter.requestStarted.future.timeout(const Duration(seconds: 5));
+    final id = run.taskIds.single;
+    final staged = notifier.taskById(id)!;
+    notifier.cancelTask(id);
+    adapter.releaseResponse.complete();
+    await done;
+    expect(staged.resultFolder, 'new');
+    expect(staged.retryData?['saveFolder'], 'new');
+  });
+
+  test('ASR retry waits until failed folder changes roll back', () async {
+    DirectoryMode.enabled = true;
+    addTearDown(() {
+      DirectoryMode.enabled = false;
+      DirectoryMode.prepareChange = null;
+    });
+    final adapter = _ControlledAdapter(holdFirstResponse: true);
+    final load = Completer<Uint8List>();
+    final run = scheduler(adapter, audios: [
+      AsrTaskAudio(name: 'a.wav', loadBytesWithCancellation: (_) => load.future)
+    ]);
+    final done = run.start();
+    final id = run.taskIds.single;
+    DirectoryMode.prepareChange = (root, from, to) async {
+      final change = TaskReferences(root, from, to);
+      DirectoryMode.rollback = change.rollback;
+      await notifier.updateReferences(change);
+      load.complete(Uint8List.fromList([1, 2, 3]));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    };
+    await expectLater(
+        DirectoryMode.change<void>('texts', 'captured-folder', 'taken',
+            () async => throw StateError('conflict')),
+        throwsStateError);
+    await adapter.requestStarted.future.timeout(const Duration(seconds: 5));
+    final staged = notifier.taskById(id)!;
+    notifier.cancelTask(id);
+    adapter.releaseResponse.complete();
+    await done;
+    expect(staged.retryData?['saveFolder'], 'captured-folder');
+  });
+
+  test('waiting ASR job keeps root when its output folder is deleted',
+      () async {
+    DirectoryMode.enabled = true;
+    addTearDown(() => DirectoryMode.enabled = false);
+    final adapter = _ControlledAdapter(holdFirstResponse: true);
+    final gate = Completer<Uint8List>();
+    final run = scheduler(adapter, audios: [
+      AsrTaskAudio(name: 'a.wav', loadBytesWithCancellation: (_) => gate.future)
+    ]);
+    final done = run.start();
+    final id = run.taskIds.single;
+    await notifier
+        .updateReferences(TaskReferences('texts', 'captured-folder', null));
+    gate.complete(Uint8List.fromList([1, 2, 3]));
+    await adapter.requestStarted.future.timeout(const Duration(seconds: 5));
+    final staged = notifier.taskById(id)!;
+    notifier.cancelTask(id);
+    adapter.releaseResponse.complete();
+    await done;
+    // The ASR sanitizer represents the root by omitting saveFolder.
+    expect(staged.retryData, isNotNull);
+    expect(staged.retryData!.containsKey('saveFolder'), isFalse);
+    expect(staged.resultFolder, '');
+  });
+
+  test('waiting ASR job follows folder rename during audio load', () async {
+    DirectoryMode.enabled = true;
+    addTearDown(() => DirectoryMode.enabled = false);
+    final gate = Completer<Uint8List>();
+    final run = scheduler(_ControlledAdapter(), audios: [
+      AsrTaskAudio(name: 'a.wav', loadBytesWithCancellation: (_) => gate.future)
+    ]);
+    final done = run.start();
+    final id = run.taskIds.single;
+    await notifier
+        .updateReferences(TaskReferences('texts', 'captured-folder', 'new'));
+    final folder = notifier.taskById(id)!.resultFolder;
+    notifier.cancelTask(id);
+    gate.complete(Uint8List.fromList([1]));
+    await done;
+    expect(folder, 'new');
+  });
 
   test('start is idempotent and snapshots each request chain', () async {
     final adapter = _ControlledAdapter(holdFirstResponse: true);

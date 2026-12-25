@@ -9,6 +9,8 @@ import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/foundation.dart'
     show debugPrint, kIsWeb, visibleForTesting;
 import 'package:path/path.dart' as p;
+import '../../utils/file_record.dart';
+import '../../services/directory_mode.dart';
 import '../../services/app_log_service.dart';
 import '../../services/storage_service.dart';
 import '../../utils/video_manifest.dart';
@@ -54,6 +56,8 @@ Future<String> executeSave({
   required CatCatchTask task,
   required List<StepStatus> steps,
   required String? sourcePath,
+  CatCatchTask? Function()? currentTask,
+  void Function(String?)? onVersion,
   required void Function(CatCatchTask) onUpdate,
   CancelToken? cancelToken,
   @visibleForTesting Future<void> Function()? afterRecordAdded,
@@ -126,12 +130,21 @@ Future<String> executeSave({
       registration = await registerCompletedMedia(
         completedFile.path,
         task,
+        currentTask: currentTask,
         cancelled: cancelled,
         afterRecordAdded: afterRecordAdded,
         onRegistered: finishStep,
       );
     }
     _throwIfCancelled(cancelled);
+    if (DirectoryMode.enabled && registration != null) {
+      final path = await registration.path();
+      if (path == null) throw StateError('Published download is unavailable');
+      onVersion?.call(registration.version);
+      await completedFile.delete();
+      _throwIfCancelled(cancelled);
+      return path;
+    }
     return completedFile.path;
   } catch (_) {
     try {
@@ -215,6 +228,7 @@ class _RegisteredAudio {
 
 Future<void> _rollbackVideoRecord(VideoRecord record,
     {required bool publishedBlob}) async {
+  if (DirectoryMode.enabled) return VideoManifest.library.discard(record);
   await VideoManifest.deleteRecord(record.id, preserveFiles: true);
   if (!publishedBlob) return;
   late final List<VideoRecord> records;
@@ -233,6 +247,7 @@ Future<void> _rollbackVideoRecord(VideoRecord record,
 
 Future<void> _rollbackAudioRecord(AudioRecord record,
     {required bool publishedBlob}) async {
+  if (DirectoryMode.enabled) return FileManifest.library.discard(record);
   await FileManifest.deleteRecord(record.id, preserveFiles: true);
   if (!publishedBlob) return;
   late final List<AudioRecord> records;
@@ -275,6 +290,14 @@ class CompletedMediaRegistration {
   final _RegisteredVideo? _video;
   final _RegisteredAudio? _audio;
 
+  String? get version =>
+      _video?.record.fileVersion ?? _audio?.record.fileVersion;
+  Future<String?> path() async {
+    if (_video != null) return VideoManifest.readFilePath(_video.record.id);
+    if (_audio != null) return FileManifest.readFilePath(_audio.record.id);
+    return null;
+  }
+
   Future<void> rollback() async {
     Object? firstError;
     StackTrace? firstStack;
@@ -303,6 +326,7 @@ Future<CompletedMediaRegistration> registerCompletedMedia(
   CatCatchTask task, {
   bool Function()? cancelled,
   bool skipIfRegistered = false,
+  CatCatchTask? Function()? currentTask,
   @visibleForTesting Future<void> Function()? beforeRecordAdded,
   Future<void> Function()? afterRecordAdded,
   void Function()? onRegistered,
@@ -317,12 +341,14 @@ Future<CompletedMediaRegistration> registerCompletedMedia(
     if (kind == CatCatchMediaKind.video) {
       video = await _registerCompletedVideo(filePath, task,
           cancelled: isCancelled,
+          currentTask: currentTask,
           skipIfRegistered: skipIfRegistered,
           beforeRecordAdded: beforeRecordAdded,
           afterRecordAdded: afterRecordAdded);
     } else if (kind == CatCatchMediaKind.audio) {
       audio = await _registerCompletedAudio(filePath, task,
           cancelled: isCancelled,
+          currentTask: currentTask,
           skipIfRegistered: skipIfRegistered,
           beforeRecordAdded: beforeRecordAdded,
           afterRecordAdded: afterRecordAdded);
@@ -345,6 +371,7 @@ Future<_RegisteredVideo?> _registerCompletedVideo(
   CatCatchTask task, {
   required bool Function() cancelled,
   required bool skipIfRegistered,
+  CatCatchTask? Function()? currentTask,
   Future<void> Function()? beforeRecordAdded,
   Future<void> Function()? afterRecordAdded,
 }) async {
@@ -372,6 +399,30 @@ Future<_RegisteredVideo?> _registerCompletedVideo(
   }
   _throwIfCancelled(cancelled);
 
+  if (DirectoryMode.enabled) {
+    final library = VideoManifest.library;
+    String folder() =>
+        (currentTask?.call() ?? task).metadata['videoFolder'] ?? '';
+    if (skipIfRegistered &&
+        task.metadata[CatCatchTask.nativeRegisteredPathKey] == filePath)
+      return null;
+    await beforeRecordAdded?.call();
+    _throwIfCancelled(cancelled);
+    final record = await DirectoryMode.output(() => library.importNativeFile(
+        filePath,
+        folder(),
+        p.basenameWithoutExtension(filePath),
+        ext,
+        cancelled));
+    try {
+      await afterRecordAdded?.call();
+      _throwIfCancelled(cancelled);
+      return _RegisteredVideo(record, publishedBlob: true);
+    } catch (_) {
+      await library.discard(record);
+      rethrow;
+    }
+  }
   final hash = await _computeHashInIsolate(filePath);
   _throwIfCancelled(cancelled);
   final size = await file.length();
@@ -448,6 +499,7 @@ Future<_RegisteredAudio?> _registerCompletedAudio(
   CatCatchTask task, {
   required bool Function() cancelled,
   required bool skipIfRegistered,
+  CatCatchTask? Function()? currentTask,
   Future<void> Function()? beforeRecordAdded,
   Future<void> Function()? afterRecordAdded,
 }) async {
@@ -481,6 +533,30 @@ Future<_RegisteredAudio?> _registerCompletedAudio(
   }
   _throwIfCancelled(cancelled);
 
+  if (DirectoryMode.enabled) {
+    final library = FileManifest.library;
+    String folder() =>
+        (currentTask?.call() ?? task).metadata['audioFolder'] ?? '';
+    if (skipIfRegistered &&
+        task.metadata[CatCatchTask.nativeRegisteredPathKey] == filePath)
+      return null;
+    await beforeRecordAdded?.call();
+    _throwIfCancelled(cancelled);
+    final record = await DirectoryMode.output(() => library.importNativeFile(
+        filePath,
+        folder(),
+        p.basenameWithoutExtension(filePath),
+        ext,
+        cancelled));
+    try {
+      await afterRecordAdded?.call();
+      _throwIfCancelled(cancelled);
+      return _RegisteredAudio(record, publishedBlob: true);
+    } catch (_) {
+      await library.discard(record);
+      rethrow;
+    }
+  }
   final hash = await _computeHashInIsolate(filePath);
   _throwIfCancelled(cancelled);
   final size = await file.length();

@@ -12,6 +12,7 @@ import 'package:stroom/pages/tts_create_page.dart';
 import 'package:stroom/providers/provider_config.dart';
 import 'package:stroom/providers/task_provider.dart';
 import 'package:stroom/services/manifest_database.dart';
+import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/widgets/constrained_text.dart';
 
 class _GatedSynthesisConfigStore extends InMemorySharedPreferencesStore {
@@ -1071,9 +1072,9 @@ void main() {
   });
 
   group('TTSCreatePage - submission snapshot', () {
-    testWidgets('uses the selected model from when settings save begins', (
-      tester,
-    ) async {
+    Future<void> submit(WidgetTester tester, {bool moving = false}) async {
+      DirectoryMode.enabled = moving;
+      addTearDown(() => DirectoryMode.enabled = false);
       final store = _GatedSynthesisConfigStore();
       SharedPreferencesStorePlatform.instance = store;
       final entry = ProviderEntry(
@@ -1121,7 +1122,9 @@ void main() {
           child: MaterialApp(
             locale: const Locale('zh', 'CN'),
             supportedLocales: AppLocalizations.supportedLocales,
-            home: const TTSCreatePage(),
+            home: TTSCreatePage(
+                initialFolder: moving ? 'old' : null,
+                replaceRecordId: moving ? 'old/audio.wav' : null),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
           ),
         ),
@@ -1139,15 +1142,37 @@ void main() {
       await tester.tap(find.text('TTS-2 | OpenAI').last);
       await tester.pump();
 
+      final release = Completer<void>();
+      final move = moving
+          ? DirectoryMode.change(
+              'tts_audio', 'old', 'new', () => release.future)
+          : null;
       store.releaseWrite.complete();
+      if (moving) {
+        await tester.pump();
+        expect(container.read(taskListProvider), isEmpty);
+        release.complete();
+        await move;
+      }
       for (var i = 0; i < 10; i++) {
         await tester.pump();
       }
 
       expect(container.read(taskListProvider), hasLength(1));
+      if (moving) {
+        final saved = container.read(taskListProvider).single;
+        expect(saved.folder, 'new');
+        expect(saved.replaceRecordId, 'new/audio.wav');
+        expect(SynthesisTask.fromMap(saved.toMap()).folder, 'new');
+      }
       expect(
           container.read(taskListProvider).single.modelConfig.modelId, 'tts-1');
-    });
+    }
+
+    testWidgets('uses the selected model from when settings save begins',
+        (tester) => submit(tester));
+    testWidgets('TTS submission tracks a destination move during settings save',
+        (tester) => submit(tester, moving: true));
   });
 
   group('TTSCreatePage - clear action', () {

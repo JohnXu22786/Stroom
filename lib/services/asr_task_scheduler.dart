@@ -6,6 +6,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:uuid/uuid.dart';
 
+import 'directory_mode.dart';
+import 'task_references.dart';
 import '../providers/background_task_provider.dart';
 import '../providers/task_provider.dart';
 import '../utils/asr_audio_stream.dart';
@@ -190,7 +192,29 @@ class AsrTaskScheduler {
   /// every later start call.
   Future<void> start() {
     if (_running != null) return _running!;
-    final jobs = _jobs ??= _createJobs();
+    return _running =
+        DirectoryMode.enabled && DirectoryMode.activeChange != null
+            ? _startAfterMove()
+            : _start(saveFolder);
+  }
+
+  Future<void> _startAfterMove() async {
+    var folder = saveFolder;
+    // A move may have already scanned the notifier. Register after its
+    // outcome is known so a rollback never leaves a speculative destination.
+    while (DirectoryMode.enabled && DirectoryMode.activeChange != null) {
+      final change = await DirectoryMode.activeChange;
+      if (change != null) {
+        folder = TaskReferences(change.root, change.from, change.to)
+                .relative('texts', folder) ??
+            '';
+      }
+    }
+    return _start(folder);
+  }
+
+  Future<void> _start(String folder) {
+    final jobs = _jobs ??= _createJobs(folder);
     for (final job in jobs) {
       job.cancellationOwner = notifier.registerCancellationForGeneration(
         job.taskId,
@@ -215,11 +239,10 @@ class AsrTaskScheduler {
         );
       }
     }
-    _running = _runQueue(jobs);
-    return _running!;
+    return _runQueue(jobs);
   }
 
-  List<_AsrTaskJob> _createJobs() {
+  List<_AsrTaskJob> _createJobs(String folder) {
     final currentConfigSnapshotJson = jsonEncode(
       AsrRetryConfigSnapshot.fromConfig(config).toMap(),
     );
@@ -272,6 +295,7 @@ class AsrTaskScheduler {
       final taskId = notifier.addTask(
         type: BackgroundTaskType.asr,
         title: title,
+        resultFolder: DirectoryMode.enabled ? folder : '',
         startImmediately: false,
       );
       jobs.add(_AsrTaskJob(taskId, notifier.taskById(taskId)!, audio, title));
@@ -293,6 +317,14 @@ class AsrTaskScheduler {
     }
   }
 
+  String _currentFolder(String id) {
+    if (!DirectoryMode.enabled) return saveFolder;
+    final task = notifier.taskById(id);
+    final current = task?.retryData?['saveFolder'];
+    if (current is String) return current;
+    return task?.resultFolder ?? saveFolder;
+  }
+
   Map<String, dynamic> _buildRetryData(_AsrTaskJob job) => {
         'type': 'asr',
         'version': 2,
@@ -302,7 +334,7 @@ class AsrTaskScheduler {
         'modelReference': modelReference,
         'configSnapshot': AsrRetryConfigSnapshot.fromConfig(config).toMap(),
         'chunks': job.chunks.map((chunk) => chunk.toMap()).toList(),
-        'saveFolder': saveFolder,
+        'saveFolder': _currentFolder(job.taskId),
       };
 
   Map<String, dynamic> _sanitizeRetryDataForPersistence(
@@ -423,7 +455,9 @@ class AsrTaskScheduler {
     }
   }
 
-  Future<void> _writeRetryData(_AsrTaskJob job) async {
+  Future<void> _writeRetryData(_AsrTaskJob job) =>
+      DirectoryMode.publish(() => _persistRetryData(job));
+  Future<void> _persistRetryData(_AsrTaskJob job) async {
     if (job.audioReference == null) return;
     if (!_isCurrentGeneration(job)) return;
     final retryData = _sanitizeRetryDataForPersistence(_buildRetryData(job));
@@ -441,7 +475,9 @@ class AsrTaskScheduler {
     await _writeSourceRetryData();
   }
 
-  Future<void> _writeSourceRetryData() async {
+  Future<void> _writeSourceRetryData() =>
+      DirectoryMode.publish(_persistSourceRetryData);
+  Future<void> _persistSourceRetryData() async {
     final sourceId = sourceTaskId;
     final sourceGeneration = _sourceTaskGeneration;
     final jobs = _jobs;
@@ -485,7 +521,7 @@ class AsrTaskScheduler {
             ],
             'modelReference': modelReference,
             'configSnapshot': AsrRetryConfigSnapshot.fromConfig(config).toMap(),
-            'saveFolder': saveFolder,
+            'saveFolder': _currentFolder(pendingJobs.first.taskId),
           };
     final sanitizedRetryData = _sanitizeRetryDataForPersistence(retryData);
     if (!await notifier.setRetryDataAndWaitForGeneration(
@@ -974,7 +1010,8 @@ class AsrTaskScheduler {
             );
       _checkActive(job);
       hasResult = true;
-      notifier.setResult(job.taskId, result.text, folder: saveFolder);
+      notifier.setResult(job.taskId, result.text,
+          folder: _currentFolder(job.taskId));
       _checkActive(job);
       for (var index = 0; index < 4; index++) {
         notifier.updateStep(job.taskId, index, completed: true);
@@ -984,7 +1021,7 @@ class AsrTaskScheduler {
         taskId: job.taskId,
         notifier: notifier,
         title: job.title,
-        folder: saveFolder,
+        folder: _currentFolder(job.taskId),
         cancelToken: job.cancelToken,
         onSaved: _onSaved,
         writeText: _writeText,
@@ -1010,7 +1047,7 @@ class AsrTaskScheduler {
           job.taskId,
           error.partialText,
           isComplete: false,
-          folder: saveFolder,
+          folder: _currentFolder(job.taskId),
         );
       }
       if (error is AsrChunkedTranscriptionException) {

@@ -18,6 +18,9 @@ import '../providers/tts_state_provider.dart';
 import '../providers/background_task_provider.dart';
 import '../providers/text_provider.dart';
 import '../services/asr_service.dart';
+import '../services/directory_mode.dart';
+import '../services/task_references.dart';
+import '../utils/file_record.dart';
 import '../services/asr_retry_storage.dart';
 import '../services/asr_task_scheduler.dart';
 import '../utils/audio_chunker.dart';
@@ -135,6 +138,48 @@ class SelectedAudio {
         _onSourceReleased = onSourceReleased,
         byteLength = byteLength ?? bytes?.length ?? 0,
         priorChunks = List.unmodifiable(priorChunks);
+
+  factory SelectedAudio.recording(AudioRecord record, String unavailable,
+      {String Function(Uint8List)? resolveFormat}) {
+    String? path = record.storagePath;
+    final changes = DirectoryMode.enabled
+        ? DirectoryMode.changes.listen((event) {
+            path = TaskReferences(event.root, event.from, event.to)
+                .relative('tts_audio', path);
+          })
+        : null;
+    Future<Uint8List> read(CancelToken? token) async {
+      throwIfAsrAudioCanceled(token);
+      final current = path;
+      if (current == null) throw FormatException(unavailable);
+      Future<void> check() async {
+        if (changes == null) return;
+        try {
+          if (await (await FileManifest.library.store).version(current) ==
+              record.fileVersion) return;
+        } catch (_) {}
+        throw FormatException(unavailable);
+      }
+
+      await check();
+      final bytes =
+          await FileManifest.readFileCancellable(current, cancelToken: token);
+      throwIfAsrAudioCanceled(token);
+      if (bytes == null || bytes.isEmpty) throw FormatException(unavailable);
+      await check();
+      return bytes;
+    }
+
+    return SelectedAudio(
+        name: record.name,
+        format: record.format,
+        byteLength: record.size,
+        resolveFormat: resolveFormat,
+        loadBytesWithCancellation: (token) => changes == null
+            ? read(token)
+            : DirectoryMode.output(() => read(token)),
+        onSourceReleased: () => changes?.cancel());
+  }
 
   Future<Uint8List> loadBytes() => loadBytesWithCancellation(null);
 
@@ -278,9 +323,13 @@ class _AsrPageState extends ConsumerState<AsrPage> {
   /// Captured raw response data from the last failed ASR call.
   Map<String, dynamic>? _lastRawResponse;
 
+  StreamSubscription<DirectoryChange>? _saveFolderChanges;
+
   @override
   void initState() {
     super.initState();
+    _saveFolderChanges = TaskReferences.watchFolder('texts', () => _saveFolder,
+        (value) => setState(() => _saveFolder = value));
     _retryTaskId = widget.retryTaskId;
   }
 
@@ -294,7 +343,13 @@ class _AsrPageState extends ConsumerState<AsrPage> {
 
   @override
   void dispose() {
+    if (!_isProcessing) {
+      for (final audio in _selectedAudios) {
+        audio.releaseSource();
+      }
+    }
     _retryLoadCancelToken.cancel('ASR page disposed');
+    _saveFolderChanges?.cancel();
     super.dispose();
   }
 
@@ -460,6 +515,9 @@ class _AsrPageState extends ConsumerState<AsrPage> {
       }
     } catch (_) {
       if (!mounted) return;
+      for (final audio in _selectedAudios) {
+        audio.releaseSource();
+      }
       _selectedAudios.clear();
       _retrySourcesIncomplete = true;
       _errorMessage = AppLocalizations.of(context)!.asrRetryDataUnreadable;
@@ -1059,7 +1117,7 @@ class _AsrPageState extends ConsumerState<AsrPage> {
   void _removeAudio(int index) {
     if (index < 0 || index >= _selectedAudios.length) return;
     setState(() {
-      _selectedAudios.removeAt(index);
+      _selectedAudios.removeAt(index).releaseSource();
       if (!_retrySourcesIncomplete) _errorMessage = null;
       _transcriptionResult = null;
     });
@@ -1552,32 +1610,26 @@ class _AsrPageState extends ConsumerState<AsrPage> {
     if (result == null || result.isEmpty || !mounted) return;
 
     final newAudios = <SelectedAudio>[];
+    final unavailable =
+        AppLocalizations.of(context)!.taskFlowUiSelectedFilesUnavailable(1);
     try {
       for (final record in selectedRecords) {
-        final audio = SelectedAudio(
-          bytes: Uint8List(0),
-          byteLength: record.size,
-          loadBytesWithCancellation: (cancelToken) async {
-            throwIfAsrAudioCanceled(cancelToken);
-            final bytes = await FileManifest.readFileCancellable(
-              record.storagePath,
-              cancelToken: cancelToken,
-            );
-            throwIfAsrAudioCanceled(cancelToken);
-            if (bytes == null || bytes.isEmpty) {
-              throw const FormatException('无法读取音频文件');
-            }
-            return bytes;
-          },
-          name: record.name,
-          format: record.format,
-          resolveFormat: (bytes) =>
-              _resolveSelectedAudioFormat(bytes, fallbackFormat: record.format),
-        );
-        await audio.validateFormatAndReleaseLoadedBytes();
+        final audio = SelectedAudio.recording(record, unavailable,
+            resolveFormat: (bytes) => _resolveSelectedAudioFormat(bytes,
+                fallbackFormat: record.format));
         newAudios.add(audio);
+        await audio.validateFormatAndReleaseLoadedBytes();
+      }
+      if (!mounted) {
+        for (final audio in newAudios) {
+          audio.releaseSource();
+        }
+        return;
       }
     } catch (error) {
+      for (final audio in newAudios) {
+        audio.releaseSource();
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -1591,7 +1643,6 @@ class _AsrPageState extends ConsumerState<AsrPage> {
       return;
     }
 
-    if (!mounted) return;
     setState(() {
       _selectedAudios.addAll(newAudios);
       _errorMessage = null;
@@ -1601,6 +1652,9 @@ class _AsrPageState extends ConsumerState<AsrPage> {
 
   void _clearAll() {
     setState(() {
+      for (final audio in _selectedAudios) {
+        audio.releaseSource();
+      }
       _selectedAudios.clear();
       _retrySourcesIncomplete = false;
       _errorMessage = null;

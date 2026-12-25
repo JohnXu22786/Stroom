@@ -53,6 +53,14 @@ class TaskFlowChainEditor {
     _validate();
   }
 
+  /// An undo must not bring back an old directory path.
+  Iterable<TaskFlowBlock> get blocksIncludingHistory sync* {
+    yield* _blocks;
+    for (final snapshot in _history) {
+      yield* snapshot.blocks;
+    }
+  }
+
   void clearHistory() => _history.clear();
 
   void select(String blockId) {

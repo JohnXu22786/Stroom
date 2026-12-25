@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:uuid/uuid.dart';
 
+import '../../../services/directory_mode.dart';
 import '../../../catcatch/engine/executor_save.dart'
     show CompletedMediaRegistration;
 
@@ -90,36 +91,48 @@ Future<String> executeCatCatchBlock({
     );
   }
   await onTaskCreated?.call(taskId);
-  if (!execNotifier.startSubTaskIfActive(execId, flowSubTask.id, taskId)) {
-    if (catcatchNotifier.mounted) catcatchNotifier.removeTask(taskId);
-    throw BlockExecutionException(
-      '任务流已暂停或结束，未启动下载任务',
-      blockType: def.typeKey.name,
-      blockTitle: def.label,
-    );
+  void start() {
+    if (!execNotifier.startSubTaskIfActive(execId, flowSubTask.id, taskId)) {
+      if (catcatchNotifier.mounted) catcatchNotifier.removeTask(taskId);
+      throw BlockExecutionException(
+        '任务流已暂停或结束，未启动下载任务',
+        blockType: def.typeKey.name,
+        blockTitle: def.label,
+      );
+    }
+    final durationSec =
+        durationSecOverride ?? asIntParam(block.params, 'durationSec', 0);
+    if (temporaryOutput) {
+      catcatchNotifier.addTemporaryTask(
+        input,
+        durationSec,
+        taskId: taskId,
+        executionId: execId,
+        blockId: block.id,
+        flowManagedSelection: flowManagedSelection,
+        deferSingleResourceSelection: deferSingleResourceSelection,
+      );
+    } else {
+      catcatchNotifier.addTask(
+        input,
+        durationSec,
+        taskId: taskId,
+        videoFolder: currentSaveFolder(
+            execNotifier, execId, block.id, videoFolder,
+            key: 'videoFolder'),
+        audioFolder: currentSaveFolder(
+            execNotifier, execId, block.id, audioFolder,
+            key: 'audioFolder'),
+        flowManagedSelection: flowManagedSelection,
+        deferSingleResourceSelection: deferSingleResourceSelection,
+      );
+    }
   }
-  final durationSec =
-      durationSecOverride ?? asIntParam(block.params, 'durationSec', 0);
-  if (temporaryOutput) {
-    catcatchNotifier.addTemporaryTask(
-      input,
-      durationSec,
-      taskId: taskId,
-      executionId: execId,
-      blockId: block.id,
-      flowManagedSelection: flowManagedSelection,
-      deferSingleResourceSelection: deferSingleResourceSelection,
-    );
+
+  if (DirectoryMode.enabled) {
+    await DirectoryMode.output(() async => start());
   } else {
-    catcatchNotifier.addTask(
-      input,
-      durationSec,
-      taskId: taskId,
-      videoFolder: videoFolder,
-      audioFolder: audioFolder,
-      flowManagedSelection: flowManagedSelection,
-      deferSingleResourceSelection: deferSingleResourceSelection,
-    );
+    start();
   }
 
   // Stall detection instead of a wall-clock deadline: a large download or
@@ -304,82 +317,89 @@ Future<String> executeCatCatchBlock({
     }
 
     if (task.status == catcatch.TaskStatus.completed) {
-      final path = task.downloadedFilePath;
-      if (path == null || path.isEmpty) {
-        execNotifier.updateSubTaskStatus(
-          execId,
-          flowSubTask.id,
-          TaskStatus.failed,
-        );
-        throw BlockExecutionException(
-          '下载完成但无文件路径',
-          blockType: def.typeKey.name,
-          blockTitle: def.label,
-        );
-      }
-      final actualType = await catCatchOutputType(task);
-      if (actualType == IOType.file) {
-        execNotifier.updateSubTaskStatus(
-          execId,
-          flowSubTask.id,
-          TaskStatus.failed,
-        );
-        throw BlockExecutionException(
-          '无法验证下载文件的音视频类型，请检查媒体文件',
-          blockType: def.typeKey.name,
-          blockTitle: def.label,
-        );
-      }
-      if ((resolvedOutputType != null && actualType != resolvedOutputType) ||
-          (nextInputType != null &&
-              !actualType.isCompatibleWith(nextInputType))) {
-        execNotifier.updateSubTaskStatus(
-          execId,
-          flowSubTask.id,
-          TaskStatus.failed,
-        );
-        throw BlockExecutionException(
-          '下载结果为${actualType.label}，此步骤要求输出${resolvedOutputType?.label ?? '音频或视频'}${nextInputType == null ? '' : '，下一步需要${nextInputType.label}'}；请修改输出类型或重新选择匹配的资源',
-          blockType: def.typeKey.name,
-          blockTitle: def.label,
-        );
-      }
-      onOutputType?.call(actualType);
-      onOutputPayload?.call(await catCatchOutputPayload(path));
-      // Native saves have already registered this exact completed path.
-      // Legacy and mocked tasks still use the cancellation-aware fallback.
-      CompletedMediaRegistration? registration;
-      if (!temporaryOutput &&
-          task.metadata[catcatch.CatCatchTask.nativeRegisteredPathKey] !=
-              path) {
-        try {
-          onFallbackRegistration?.call();
-          registration = await registerFlowCatCatchOutput(
-            path,
-            task,
-            isCurrent: isCurrent,
+      return await DirectoryMode.publish(() async {
+        final current =
+            // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
+            catcatchNotifier.state.where((t) => t.id == taskId).firstOrNull;
+        if (current == null) throw const FlowFileChanged();
+        final path = current.downloadedFilePath;
+        if (path == null || path.isEmpty) {
+          execNotifier.updateSubTaskStatus(
+            execId,
+            flowSubTask.id,
+            TaskStatus.failed,
           );
-        } catch (e) {
-          if (!isCurrent()) {
-            throw BlockExecutionException(
-              '任务已取消',
-              blockType: def.typeKey.name,
-              blockTitle: def.label,
-            );
-          }
-          debugPrint('[TaskFlow] registerFlowCatCatchOutput failed: $e');
+          throw BlockExecutionException(
+            '下载完成但无文件路径',
+            blockType: def.typeKey.name,
+            blockTitle: def.label,
+          );
         }
-      }
-      if (!isCurrent()) {
-        await registration?.rollback();
-        throw BlockExecutionException(
-          '任务已取消',
-          blockType: def.typeKey.name,
-          blockTitle: def.label,
-        );
-      }
-      // The service commits the step only after saving its output checkpoint.
-      return path;
+        final actualType = await catCatchOutputType(current);
+        if (actualType == IOType.file) {
+          execNotifier.updateSubTaskStatus(
+            execId,
+            flowSubTask.id,
+            TaskStatus.failed,
+          );
+          throw BlockExecutionException(
+            '无法验证下载文件的音视频类型，请检查媒体文件',
+            blockType: def.typeKey.name,
+            blockTitle: def.label,
+          );
+        }
+        if ((resolvedOutputType != null && actualType != resolvedOutputType) ||
+            (nextInputType != null &&
+                !actualType.isCompatibleWith(nextInputType))) {
+          execNotifier.updateSubTaskStatus(
+            execId,
+            flowSubTask.id,
+            TaskStatus.failed,
+          );
+          throw BlockExecutionException(
+            '下载结果为${actualType.label}，此步骤要求输出${resolvedOutputType?.label ?? '音频或视频'}${nextInputType == null ? '' : '，下一步需要${nextInputType.label}'}；请修改输出类型或重新选择匹配的资源',
+            blockType: def.typeKey.name,
+            blockTitle: def.label,
+          );
+        }
+        onOutputType?.call(actualType);
+        onOutputPayload?.call(await catCatchOutputPayload(path,
+            fileVersion: current.outputVersion));
+        // Native saves have already registered this exact completed path.
+        // Legacy and mocked tasks still use the cancellation-aware fallback.
+        CompletedMediaRegistration? registration;
+        if (!temporaryOutput &&
+            current.metadata[catcatch.CatCatchTask.nativeRegisteredPathKey] !=
+                path) {
+          try {
+            onFallbackRegistration?.call();
+            registration = await registerFlowCatCatchOutput(
+              path,
+              current,
+              isCurrent: isCurrent,
+            );
+          } catch (e) {
+            if (!isCurrent()) {
+              throw BlockExecutionException(
+                '任务已取消',
+                blockType: def.typeKey.name,
+                blockTitle: def.label,
+              );
+            }
+            debugPrint('[TaskFlow] registerFlowCatCatchOutput failed: $e');
+          }
+        }
+        if (!isCurrent()) {
+          await registration?.rollback();
+          throw BlockExecutionException(
+            '任务已取消',
+            blockType: def.typeKey.name,
+            blockTitle: def.label,
+          );
+        }
+        // The service commits the step only after saving its output checkpoint.
+        return path;
+      });
     }
     if (task.status == catcatch.TaskStatus.failed) {
       execNotifier.updateSubTaskStatus(

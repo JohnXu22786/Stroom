@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../../utils/file_record.dart';
+import '../../../services/directory_mode.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/background_task_provider.dart';
 import '../../../providers/task_provider_shared.dart';
@@ -67,10 +69,28 @@ String asStringParam(
   return raw is String ? raw : raw.toString();
 }
 
+String currentSaveFolder(TaskFlowExecutionNotifier notifier, String executionId,
+    String blockId, String fallback,
+    {String key = 'saveFolder'}) {
+  if (!DirectoryMode.enabled) return fallback;
+  final current = notifier
+      .execution(executionId)
+      ?.snapshot
+      ?.flow
+      .blocks
+      .where((block) => block.id == blockId)
+      .firstOrNull;
+  return current == null
+      ? fallback
+      : asStringParam(current.params, key, fallback);
+}
+
 Future<String?> saveTextForFlow(
   String text, {
   String saveFolder = '',
   String? title,
+  String Function()? currentFolder,
+  void Function(String)? onVersion,
 
   /// Optional guard checked right before the gallery record is committed.
   /// Flow executors pass a check that the execution is still active, so a
@@ -79,6 +99,17 @@ Future<String?> saveTextForFlow(
 }) async {
   if (text.isEmpty) return null;
   final bytes = Uint8List.fromList(utf8.encode(text));
+  if (DirectoryMode.enabled) {
+    if (shouldCommit != null && !shouldCommit()) return null;
+    final output = await TextManifest.library.saveOutput(
+        currentFolder ?? () => saveFolder, title ?? 'FLOW', 'txt', bytes);
+    if (shouldCommit != null && !shouldCommit()) {
+      await TextManifest.library.discard(output.record);
+      return null;
+    }
+    onVersion?.call(output.record.fileVersion);
+    return output.path;
+  }
   final hash = computeTextHash(bytes);
 
   if (shouldCommit != null && !shouldCommit()) return null;

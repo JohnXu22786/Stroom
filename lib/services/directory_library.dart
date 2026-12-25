@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
+import '../widgets/file_manager_utils.dart';
 import '../utils/directory_store.dart';
 import '../utils/file_record.dart';
 import '../utils/folder_path_utils.dart';
@@ -21,17 +22,9 @@ class DirectoryLibrary<T extends FileRecord> {
 
   // Keep companion and primary operations together within the app isolate.
   final _mutations = _SerialQueue();
-  // A callback can read the library, so it cannot hold the mutation queue.
-  final _notifications = _SerialQueue();
 
   Future<R> _run<R>(Future<R> Function(DirectoryStore) operation) =>
       _mutations.run(() async => operation(await store));
-
-  Future<void> _notify(String from, String? to) {
-    final callback = DirectoryMode.onChange;
-    if (callback == null) return Future.value();
-    return _notifications.run(() => callback(root, from, to));
-  }
 
   static String _child(String folder, String name) {
     if (FolderPathUtils.validateEntryName(name) != null) {
@@ -100,6 +93,21 @@ class DirectoryLibrary<T extends FileRecord> {
     });
   }
 
+  /// A picker may outlive the entry shown in its list. Never hand bytes
+  /// from a different file to a task, even when its name was reused.
+  Future<Uint8List?> readSelected(T record) => DirectoryMode.output(() async {
+        try {
+          final s = await store;
+          if (await s.version(record.id) != record.fileVersion) return null;
+          final bytes = await s.read(record.id);
+          return await s.version(record.id) == record.fileVersion
+              ? bytes
+              : null;
+        } on DirectoryEntryUnavailable {
+          return null;
+        }
+      });
+
   Future<Uint8List?> read(String path) async {
     try {
       return await (await store).read(path);
@@ -155,47 +163,141 @@ class DirectoryLibrary<T extends FileRecord> {
         }
       });
 
-  Future<void> saveSourceText(String path, String text) => _run((s) async {
-        await s.nativePath(path);
-        final exists = await _hasCompanion(s, path);
-        if (exists) await s.read('$path.txt');
-        await s.write('$path.txt', utf8.encode(text),
-            replace: exists, exact: true);
+  // Task titles may be generated from arbitrary user text. Reserve space
+  // for the extension, collision number and an optional audio companion.
+  String outputName(String title, String format) {
+    var stem =
+        sanitizeFileName(title.replaceAll(RegExp(r'[\x00-\x1f]'), '_').trim());
+    while (stem.isNotEmpty && utf8.encode('$stem.$format.txt').length > 255) {
+      stem = String.fromCharCodes(stem.runes.toList()..removeLast());
+    }
+    stem = utf8.decode(utf8.encode(stem));
+    return stem.isEmpty || !DirectoryStore.isValidPath('$stem.$format')
+        ? 'Output'
+        : stem;
+  }
+
+  // The source text can be edited independently during synthesis. An
+  // absent companion is also part of the selected state.
+  Future<String> replacementVersion(T record) => _run((s) async {
+        if (await s.version(record.id) != record.fileVersion) {
+          throw DirectoryEntryUnavailable(record.id);
+        }
+        final source = await _hasCompanion(s, record.id)
+            ? await s.version('${record.id}.txt')
+            : '';
+        return '${record.fileVersion}|$source';
       });
 
-  Future<T> replace(String source, String folder, String name, String format,
-      Uint8List bytes) async {
-    final saved = await _run((s) async {
-      final original = p.posix.extension(source).replaceFirst('.', '');
-      final target = pathFor(folder, name,
-          format.toLowerCase() == original.toLowerCase() ? original : format);
-      if (target == source) {
-        await s.write(source, bytes, replace: true);
-      } else {
-        await s.write(target, bytes, exact: true);
+  Future<({T record, String path, String? sourceVersion})> saveOutput(
+      String Function() folder, String title, String format, Uint8List bytes,
+      {Uint8List? sourceText, Future<void> Function()? afterWrite}) async {
+    final record = await DirectoryMode.output(() => save(
+        folder(), outputName(title, format), format, bytes,
+        sourceText: sourceText));
+    String? sourceVersion;
+    try {
+      if (_audio && sourceText != null)
+        sourceVersion = await (await store).version('${record.id}.txt');
+      await afterWrite?.call();
+      final path = await resolve(record.id);
+      if (path == null) throw DirectoryEntryUnavailable(record.id);
+      return (record: record, path: path, sourceVersion: sourceVersion);
+    } catch (_) {
+      await discard(record, sourceVersion: sourceVersion);
+      rethrow;
+    }
+  }
+
+  // Never clean up a different file occupying a cancelled output's old path.
+  Future<void> discard(T record, {String? sourceVersion}) async {
+    try {
+      await delete(record.id, expected: record, sourceVersion: sourceVersion);
+    } on DirectoryEntryUnavailable {
+      return;
+    }
+  }
+
+  Future<T> importNativeFile(String source, String folder, String title,
+          String format, bool Function() cancelled) =>
+      _run((s) async {
+        final target = await s.importNativeFile(source,
+            pathFor(folder, outputName(title, format), format), cancelled);
         try {
-          final replacement = await _record(s, target);
-          await s.delete(source, fileOnly: true);
-          return replacement;
+          if (_audio) await _checkCompanionDestination(s, target);
+          return await _record(s, target);
         } catch (_) {
           await s.delete(target, fileOnly: true);
           rethrow;
         }
-      }
-      // The in-place write is already committed. A fresh scan will restore
-      // the precise timestamp if metadata is temporarily unavailable.
-      DirectoryFileStat stat;
-      try {
-        stat = await s.stat(source);
-      } catch (_) {
-        stat = (size: bytes.length, modified: DateTime.now());
-      }
-      return _record(s, source, stat: stat);
-    });
-    if (source != saved.id) {
-      await _notify(source, saved.id);
-    }
-    return saved;
+      });
+
+  Future<String> sourceVersion(String path) => _run((s) async =>
+      await _hasCompanion(s, path) ? await s.version('$path.txt') : '');
+
+  Future<void> saveSourceText(String path, String text,
+          {String? expectedVersion,
+          String? expectedSource,
+          void Function(String)? onSaved}) =>
+      _run((s) async {
+        await s.nativePath(path);
+        final exists = await _hasCompanion(s, path);
+        if (exists) await s.read('$path.txt');
+        if (expectedVersion != null && await s.version(path) != expectedVersion)
+          throw DirectoryEntryUnavailable(path);
+        if (expectedSource != null &&
+            (exists ? await s.version('$path.txt') : '') != expectedSource)
+          throw DirectoryEntryUnavailable('$path.txt');
+        await s.write('$path.txt', utf8.encode(text),
+            replace: exists, exact: true);
+        if (onSaved != null) onSaved(await s.version('$path.txt'));
+      });
+
+  Future<T> replace(
+      String source, String folder, String name, String format, Uint8List bytes,
+      {String? expectedVersion}) async {
+    final original = p.posix.extension(source).replaceFirst('.', '');
+    final target = pathFor(folder, name,
+        format.toLowerCase() == original.toLowerCase() ? original : format);
+    final edit = root == 'texts' ? DirectoryMode.prepareTextEdit : null;
+    Future<T> commit() => _run((s) async {
+          final old = edit != null || expectedVersion != null
+              ? await s.version(source)
+              : null;
+          if (expectedVersion != null && old != expectedVersion)
+            throw DirectoryEntryUnavailable(source);
+          if (edit != null && old != null) {
+            await s.edit(target, bytes,
+                source: source,
+                before: old,
+                prepare: (next) => edit(target, old, next));
+          } else {
+            await s.write(target, bytes,
+                replace: target == source, exact: true);
+          }
+          if (target != source) {
+            try {
+              final replacement = await _record(s, target);
+              await s.delete(source, fileOnly: true);
+              return replacement;
+            } catch (_) {
+              await s.delete(target, fileOnly: true);
+              rethrow;
+            }
+          }
+          // The in-place write is already committed. A fresh scan will restore
+          // the precise timestamp if metadata is temporarily unavailable.
+          DirectoryFileStat stat;
+          try {
+            stat = await s.stat(source);
+          } catch (_) {
+            stat = (size: bytes.length, modified: DateTime.now());
+          }
+          return _record(s, source, stat: stat);
+        });
+    return source == target && edit == null
+        ? commit()
+        : DirectoryMode.change(root, source, target, commit);
   }
 
   Future<bool> _hasCompanion(DirectoryStore s, String path) async =>
@@ -242,61 +344,88 @@ class DirectoryLibrary<T extends FileRecord> {
   Future<void> _transfer(String source, String target,
       {bool folder = false, bool copy = false}) async {
     if (!copy && source == target) return;
-    await _run((s) async {
-      final companion = !folder && await _hasCompanion(s, source);
-      if (_audio && !folder && !copy) {
-        await s.checkRestorable(source);
-        if (companion) await s.checkRestorable('$source.txt');
-        if (companion && !DirectoryStore.isValidPath('$target.txt')) {
-          throw ArgumentError.value(target);
-        }
-        await _checkCompanionDestination(s, target);
-      }
-      final actual = copy
-          ? await s.copy(source, target, folder: folder)
-          : await s.move(source, target, folder: folder);
-      try {
-        if (companion) {
-          if (copy) {
-            await s.copy('$source.txt', '$actual.txt',
-                folder: false, exact: true);
-          } else {
-            await s.move('$source.txt', '$actual.txt', folder: false);
+    Future<void> transfer() => _run((s) async {
+          final companion = !folder && await _hasCompanion(s, source);
+          if (_audio && !folder && !copy) {
+            await s.checkRestorable(source);
+            if (companion) await s.checkRestorable('$source.txt');
+            if (companion && !DirectoryStore.isValidPath('$target.txt')) {
+              throw ArgumentError.value(target);
+            }
+            await _checkCompanionDestination(s, target);
           }
-        } else if (_audio && !folder) {
-          await _checkCompanionDestination(s, actual);
-        }
-      } catch (_) {
-        if (copy) {
-          await s.delete(actual, fileOnly: true);
-        } else {
-          await s.move(actual, source, folder: false);
-        }
-        rethrow;
-      }
-    });
-    if (!copy) await _notify(source, target);
+          final actual = copy
+              ? await s.copy(source, target, folder: folder)
+              : await s.move(source, target, folder: folder);
+          try {
+            if (companion) {
+              if (copy) {
+                await s.copy('$source.txt', '$actual.txt',
+                    folder: false, exact: true);
+              } else {
+                await s.move('$source.txt', '$actual.txt', folder: false);
+              }
+            } else if (_audio && !folder) {
+              await _checkCompanionDestination(s, actual);
+            }
+          } catch (_) {
+            if (copy) {
+              await s.delete(actual, fileOnly: true);
+            } else {
+              await s.move(actual, source, folder: false);
+            }
+            rethrow;
+          }
+        });
+    if (copy) return transfer();
+    return DirectoryMode.change(root, source, target, transfer);
   }
 
-  Future<void> delete(String path, {bool folder = false}) async {
-    await _run((s) async {
-      // Remove the small companion first. If the primary cannot be removed,
-      // restore its source without overwriting an intervening external write.
-      Uint8List? text;
-      if (!folder && await _hasCompanion(s, path)) {
-        await s.nativePath(path);
-        await s.checkRestorable('$path.txt');
-        text = await s.read('$path.txt');
-        await s.delete('$path.txt', fileOnly: true);
-      }
-      try {
-        await s.delete(path, fileOnly: !folder, folderOnly: folder);
-      } catch (_) {
-        if (text != null) await s.write('$path.txt', text, exact: true);
-        rethrow;
-      }
-    });
-    await _notify(path, null);
+  Future<void> delete(String path,
+      {bool folder = false,
+      T? expected,
+      String? version,
+      String? sourceVersion}) async {
+    Future<void> remove() => _run((s) async {
+          if (version != null &&
+              await s.version(path) != version.split('|').first)
+            throw DirectoryEntryUnavailable(path);
+          if (expected != null) {
+            final stat = await s.stat(path);
+            if (stat.modified != expected.modifiedAt ||
+                stat.size != expected.size)
+              throw DirectoryEntryUnavailable(path);
+          }
+          // Remove the small companion first. If the primary cannot be removed,
+          // restore its source without overwriting an intervening external write.
+          Uint8List? text;
+          late DateTime modified;
+          final companion = !folder && await _hasCompanion(s, path);
+          if (_audio && (version != null || expected != null)) {
+            final wanted = version == null
+                ? sourceVersion
+                : version.split('|').elementAtOrNull(1);
+            final actual = companion ? await s.version('$path.txt') : null;
+            if ((wanted ?? '') != (actual ?? ''))
+              throw DirectoryEntryUnavailable(path);
+          }
+          if (companion) {
+            await s.nativePath(path);
+            await s.checkRestorable('$path.txt');
+            modified = (await s.stat('$path.txt')).modified;
+            text = await s.read('$path.txt');
+            await s.delete('$path.txt', fileOnly: true);
+          }
+          try {
+            await s.delete(path, fileOnly: !folder, folderOnly: folder);
+          } catch (_) {
+            if (text != null) await s.restore('$path.txt', text, modified);
+            rethrow;
+          }
+        });
+    // A cancelled output was never published to a task.
+    if (expected != null) return DirectoryMode.output(remove);
+    return DirectoryMode.change(root, path, null, remove);
   }
 
   Future<void> deleteFiles(List<String> paths) async {

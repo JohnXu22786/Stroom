@@ -723,7 +723,8 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
             icon: Icons.folder_open,
             label: strings.unifiedTaskOpenFile,
             color: Colors.green,
-            onPressed: () => openFile(task.downloadedFilePath!, context),
+            onPressed: () => openFile(task.downloadedFilePath!, context,
+                expectedVersion: task.outputVersion),
           ),
         // A retained OCR result can be saved without repeating its API call.
         if (hasRetryPage &&

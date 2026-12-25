@@ -20,9 +20,15 @@ Future<String> readRegenerationText(AudioRecord file) async {
   return bytes == null ? '' : utf8.decode(bytes, allowMalformed: true);
 }
 
-Future<void> saveAudioSourceText(String audioFilePath, String text) async {
+Future<void> saveAudioSourceText(String audioFilePath, String text,
+    {String? expectedVersion,
+    String? expectedSource,
+    void Function(String)? onSaved}) async {
   if (DirectoryMode.enabled) {
-    return FileManifest.library.saveSourceText(audioFilePath, text);
+    return FileManifest.library.saveSourceText(audioFilePath, text,
+        expectedVersion: expectedVersion,
+        expectedSource: expectedSource,
+        onSaved: onSaved);
   }
   final hash = path.basename(path.withoutExtension(audioFilePath));
   final textFileName = '$hash.txt';

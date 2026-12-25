@@ -1,0 +1,303 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:path/path.dart' as p;
+
+import '../utils/web_file_store.dart';
+import 'directory_mode.dart';
+
+/// One exact, root-scoped substitution, also usable on decoded migration rows.
+/// Only schema fields identifying actual files and output folders are touched.
+class TaskReferences {
+  TaskReferences(this.root, this.from, this.to,
+      {this.documentsPath, this.edit});
+  final ({String before, String after})? edit;
+  final String root;
+  final String from;
+  final String? to;
+  final String? documentsPath;
+  final _undo = <Future<void> Function()>[];
+
+  /// Keep a picker selection current until a notifier owns the task.
+  static StreamSubscription<DirectoryChange>? watchFolder(
+      String library, String Function() read, void Function(String) update) {
+    if (!DirectoryMode.enabled) return null;
+    return DirectoryMode.changes.listen((event) {
+      final previous = read();
+      final next = TaskReferences(event.root, event.from, event.to)
+              .relative(library, previous) ??
+          '';
+      if (previous != next) update(next);
+    });
+  }
+
+  String? relative(String library, String? value) {
+    if (library != root ||
+        value == null ||
+        (value != from && !value.startsWith('$from/'))) return value;
+    return to == null ? null : '$to${value.substring(from.length)}';
+  }
+
+  String? resolved(String? value) {
+    if (value == null) return null;
+    if (value.startsWith('$root/')) {
+      final path = relative(root, value.substring(root.length + 1));
+      return path == null ? null : '$root/$path';
+    }
+    if (documentsPath != null) {
+      final prefix = '${p.join(documentsPath!, root)}${p.separator}';
+      if (value.startsWith(prefix)) {
+        final path = relative(
+            root, value.substring(prefix.length).replaceAll(p.separator, '/'));
+        return path == null
+            ? null
+            : '$prefix${path.replaceAll('/', p.separator)}';
+      }
+    }
+    return value;
+  }
+
+  bool _field(Map map, String key, String? Function(String) convert,
+      {bool required = false}) {
+    final old = map[key];
+    if (old is! String) return false;
+    final next = convert(old);
+    if (next == old) return false;
+    // An empty required key remains invalid even if the filename is reused.
+    if (next == null && !required) {
+      map.remove(key);
+    } else {
+      map[key] = next ?? '';
+    }
+    return true;
+  }
+
+  bool _relative(Map map, String key, String library,
+          {bool required = false}) =>
+      _field(map, key, (v) => relative(library, v), required: required);
+
+  bool synthesis(Map map) {
+    var changed = _field(map, 'downloadedFilePath', resolved);
+    changed |= _relative(map, 'replaceRecordId', 'tts_audio');
+    changed |= _relative(map, 'folder', 'tts_audio', required: true);
+    if (map['customParams'] is Map)
+      changed |= _relative(map['customParams'], 'saveFolder', 'tts_audio',
+          required: true);
+    return changed;
+  }
+
+  bool background(Map map) {
+    final version = edit;
+    if (version != null) {
+      final path = map['downloadedFilePath'];
+      if (map['outputVersion'] != version.before ||
+          (path != 'texts/$from' &&
+              (documentsPath == null ||
+                  path !=
+                      p.join(documentsPath!, 'texts',
+                          from.replaceAll('/', p.separator))))) {
+        return false;
+      }
+      map['outputVersion'] = version.after;
+      return true;
+    }
+    var changed = _field(map, 'downloadedFilePath', resolved);
+    changed |= _relative(map, 'resultFolder', 'texts', required: true);
+    if (map['retryData'] is Map)
+      changed |= _relative(map['retryData'], 'saveFolder',
+          map['type'] == 'audioSeparation' ? 'tts_audio' : 'texts',
+          required: true);
+    return changed;
+  }
+
+  bool _mediaFolders(Map map) =>
+      _relative(map, 'videoFolder', 'videos', required: true) |
+      _relative(map, 'audioFolder', 'tts_audio', required: true);
+
+  bool catcatch(Map map) {
+    var changed = _field(map, 'downloadedFilePath', resolved);
+    if (map['metadata'] is Map) {
+      changed |= _mediaFolders(map['metadata']);
+      changed |= _field(map['metadata'], 'nativeRegisteredPath', resolved);
+    }
+    return changed;
+  }
+
+  bool flow(Map map) {
+    var changed = false;
+    for (final block in (map['blocks'] as List? ?? const []).whereType<Map>()) {
+      final params = block['params'];
+      if (params is! Map) continue;
+      final type = block['typeKey'];
+      if (type == 'catcatch') changed |= _mediaFolders(params);
+      if (type == 'tts' || type == 'audioSeparation')
+        changed |= _relative(params, 'saveFolder', 'tts_audio', required: true);
+      if (type == 'ocr' || type == 'asr')
+        changed |= _relative(params, 'saveFolder', 'texts', required: true);
+    }
+    return changed;
+  }
+
+  bool input(Map map, {bool top = false}) {
+    final type = map[top ? 'inputManifestType' : 'manifestType'];
+    final library = const {
+      'audio': 'tts_audio',
+      'image': 'pictures',
+      'video': 'videos'
+    }[type];
+    final text = top ? 'inputText' : 'text';
+    var changed = false;
+    if (library != null) {
+      final key = top ? 'inputManifestStoragePath' : 'manifestStoragePath';
+      if (_relative(map, key, library, required: true)) {
+        changed = true;
+        final path = map[key] as String;
+        map[text] = path.isEmpty
+            ? ''
+            : documentsPath == null
+                ? '$root/$path'
+                : p.joinAll([documentsPath!, root, ...path.split('/')]);
+        if (path.isNotEmpty)
+          map[top ? 'inputFileName' : 'fileName'] = p.posix.basename(path);
+      }
+    } else if (root == 'attachments') {
+      final key = top ? 'inputStoragePath' : 'ownedStoragePath';
+      if (_field(map, key, resolved, required: true)) {
+        changed = true;
+        map[text] = map[key];
+      }
+    }
+    for (final child
+        in (map[top ? 'initialInputs' : 'childInputs'] as List? ?? const [])
+            .whereType<Map>()) {
+      changed |= input(child);
+    }
+    return changed;
+  }
+
+  bool _result(Map map) {
+    if (map['temporaryArtifact'] != null) return false;
+    var changed = _field(map, 'fileReference', resolved, required: true);
+    if (changed && map['fileReference'] != '')
+      map['fileName'] = p.basename(map['fileReference']);
+    for (final item in (map['items'] as List? ?? const []).whereType<Map>()) {
+      changed |= _result(item);
+    }
+    return changed;
+  }
+
+  bool execution(Map map) {
+    var changed = input(map, top: true);
+    final snapshot = map['snapshot'];
+    if (snapshot is Map && snapshot['flow'] is Map)
+      changed |= flow(snapshot['flow']);
+    List? sources;
+    for (final step
+        in (map['subTasks'] as List? ?? const []).whereType<Map>()) {
+      for (final child
+          in (step['childOperations'] as List? ?? const []).whereType<Map>()) {
+        final index = child['sourceIndex'];
+        if (sources == null ||
+            index is! int ||
+            index < 0 ||
+            index >= sources.length) continue;
+        final source = sources[index];
+        if (source is Map &&
+            source['fileReference'] is String &&
+            source['fileReference'] != child['input']) {
+          child['input'] = source['fileReference'];
+          changed = true;
+        }
+      }
+      for (final item in [
+        step,
+        ...(step['childOperations'] as List? ?? const []).whereType<Map>()
+      ]) {
+        if (item['result'] is Map) changed |= _result(item['result']);
+      }
+      final result = step['result'];
+      sources = result is Map ? result['items'] as List? : null;
+    }
+    return changed;
+  }
+
+  // Restore only fields written by this change. A progress callback can
+  // publish a newer snapshot of the same task while persistence is pending.
+  static void _restore(Map current, Map before, Map after) {
+    for (final key in {...before.keys, ...after.keys}) {
+      final old = before[key], next = after[key], value = current[key];
+      if (old == next) continue;
+      if (old is Map && next is Map && value is Map) {
+        _restore(value, old, next);
+      } else if (old is List && next is List && value is List) {
+        for (var i = 0;
+            i < old.length && i < next.length && i < value.length;
+            i++) {
+          if (old[i] is Map &&
+              next[i] is Map &&
+              value[i] is Map &&
+              old[i]['id'] == value[i]['id'] &&
+              old[i]['sourceIndex'] == value[i]['sourceIndex']) {
+            _restore(value[i], old[i], next[i]);
+          }
+        }
+      } else if (value == next) {
+        if (before.containsKey(key)) {
+          current[key] = old;
+        } else {
+          current.remove(key);
+        }
+      }
+    }
+  }
+
+  Future<void> update<T>({
+    required List<T> Function() read,
+    required void Function(List<T>) publish,
+    required Object Function(T) identity,
+    required Map<String, dynamic> Function(T) fields,
+    required bool Function(Map) rewrite,
+    required T Function(T, Map<String, dynamic>) apply,
+    required Future<bool> Function() persist,
+  }) async {
+    final journal = <Object, ({T old, T next})>{};
+    final next = read().map((item) {
+      final row = fields(item);
+      if (!rewrite(row)) return item;
+      final result = apply(item, row);
+      journal[identity(item)] = (old: item, next: result);
+      return result;
+    }).toList();
+    if (journal.isEmpty) return;
+    _undo.add(() async {
+      publish(read().map((item) {
+        final pair = journal[identity(item)];
+        if (pair == null) return item;
+        if (identical(item, pair.next)) return pair.old;
+        final current = fields(item);
+        _restore(current, fields(pair.old), fields(pair.next));
+        return apply(item, current);
+      }).toList());
+      if (!await persist()) throw StateError('Task reference rollback failed');
+    });
+    publish(next);
+    if (!await persist()) throw StateError('Task reference persistence failed');
+  }
+
+  Future<void> rollback() async {
+    await Future.wait([for (final undo in _undo.reversed) undo()]);
+  }
+}
+
+/// Web has no dart:io task files. Keep the same JSON snapshots separate from
+/// directory entries and retry cache data.
+abstract final class WebTaskSnapshots {
+  static bool get enabled => kIsWeb && DirectoryMode.enabled;
+  static Future<void> save(String key, String value) =>
+      WebFileStore.write('task_snapshots/$key', utf8.encode(value));
+  static Future<String?> load(String key) async {
+    final bytes = await WebFileStore.read('task_snapshots/$key');
+    return bytes == null ? null : utf8.decode(bytes);
+  }
+}

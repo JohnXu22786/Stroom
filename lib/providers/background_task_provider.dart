@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:uuid/uuid.dart';
 import 'package:path/path.dart' as p;
 
+import '../services/task_references.dart';
 import '../l10n/app_localizations.dart';
 import '../models/ocr_batch_execution.dart';
 import '../services/storage_service.dart';
@@ -3996,7 +3997,7 @@ const _knownSkippedOcrTaskFields = <String>{
   'completedAt',
   'statusChangedAt',
   'steps',
-  'downloadedFilePath',
+  'downloadedFilePath', 'outputVersion',
   'retryData',
   'ocrPageOutcomes',
   // Older skipped-row snapshots may carry safe extensions that are retained
@@ -4497,8 +4498,9 @@ class BackgroundTask {
   final DateTime? completedAt;
   final DateTime? statusChangedAt;
   final List<BgTaskStep> steps; // Step chain for UI display
-  final String?
-      downloadedFilePath; // File path for "open file" button (like CatCatch)
+  // File path for "open file" button (like CatCatch)
+  final String? downloadedFilePath;
+  final String? outputVersion;
   final Map<String, dynamic>?
       rawRequest; // Raw request data for error diagnostics
   final Map<String, dynamic>?
@@ -4525,6 +4527,7 @@ class BackgroundTask {
     DateTime? statusChangedAt,
     List<BgTaskStep> steps = const [],
     String? downloadedFilePath,
+    String? outputVersion,
     Map<String, dynamic>? rawRequest,
     Map<String, dynamic>? rawResponse,
     Map<String, dynamic>? retryData,
@@ -4549,6 +4552,7 @@ class BackgroundTask {
           statusChangedAt: statusChangedAt,
           steps: steps,
           downloadedFilePath: downloadedFilePath,
+          outputVersion: outputVersion,
           rawRequest: rawRequest,
           rawResponse: rawResponse,
           retryData: retryData,
@@ -4577,6 +4581,7 @@ class BackgroundTask {
     this.statusChangedAt,
     List<BgTaskStep> steps = const [],
     this.downloadedFilePath,
+    this.outputVersion,
     Map<String, dynamic>? rawRequest,
     Map<String, dynamic>? rawResponse,
     Map<String, dynamic>? retryData,
@@ -4698,6 +4703,7 @@ class BackgroundTask {
     DateTime? statusChangedAt,
     List<BgTaskStep>? steps,
     String? downloadedFilePath,
+    String? outputVersion,
     Map<String, dynamic>? rawRequest,
     Map<String, dynamic>? rawResponse,
     Map<String, dynamic>? retryData,
@@ -4731,6 +4737,8 @@ class BackgroundTask {
       completedAt: clearCompletedAt ? null : (completedAt ?? this.completedAt),
       statusChangedAt: newStatusChangedAt,
       steps: steps ?? this.steps,
+      outputVersion:
+          clearDownloadedFilePath ? null : outputVersion ?? this.outputVersion,
       downloadedFilePath: clearDownloadedFilePath
           ? null
           : (downloadedFilePath ?? this.downloadedFilePath),
@@ -4771,6 +4779,7 @@ class BackgroundTask {
         'steps': steps.map((s) => s.toMap()).toList(),
         if (downloadedFilePath != null)
           'downloadedFilePath': downloadedFilePath,
+        if (outputVersion != null) 'outputVersion': outputVersion,
         if (type != BackgroundTaskType.ocr && rawRequest != null)
           'rawRequest': rawRequest,
         if (type != BackgroundTaskType.ocr && rawResponse != null)
@@ -4818,6 +4827,7 @@ class BackgroundTask {
               )
               .toList() ??
           [],
+      outputVersion: map['outputVersion'] as String?,
       downloadedFilePath: map['downloadedFilePath'] as String?,
       rawRequest: map['rawRequest'] as Map<String, dynamic>?,
       rawResponse: map['rawResponse'] as Map<String, dynamic>?,
@@ -5202,6 +5212,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
   String addTask({
     required BackgroundTaskType type,
     required String title,
+    String resultFolder = '',
     Map<String, dynamic>? retryData,
     bool startImmediately = true,
     String? taskId,
@@ -5227,6 +5238,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
       id: id,
       type: type,
       title: title,
+      resultFolder: resultFolder,
       status: startImmediately ? TaskStatus.running : TaskStatus.waiting,
       steps: steps,
       retryData: retryData,
@@ -5292,14 +5304,50 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
   void completeTask(
     String taskId, {
     String? downloadedFilePath,
+    String? outputVersion,
     bool resultSavedAsPartial = false,
   }) {
     _updateTask(
       taskId,
       TaskStatus.completed,
       downloadedFilePath: downloadedFilePath,
+      outputVersion: outputVersion,
       resultSavedAsPartial: resultSavedAsPartial,
     );
+  }
+
+  Future<void> updateReferences(TaskReferences change) async {
+    if (_taskSnapshotIncomplete)
+      throw StateError("Background history unavailable");
+    while (_removalBarrier != null) {
+      await _removalBarrier!.future;
+    }
+    await change.update(
+        read: () => state,
+        publish: (tasks) => state = tasks,
+        persist: () => _persistTasks(preserveSkippedEntries: true),
+        identity: BackgroundTask._generationTokenFor,
+        fields: (task) => <String, dynamic>{
+              'type': task.type.name,
+              'downloadedFilePath': task.downloadedFilePath,
+              'outputVersion': task.outputVersion,
+              'resultFolder': task.resultFolder,
+              'retryData': task.retryData == null
+                  ? null
+                  : {'saveFolder': task.retryData!['saveFolder']},
+            },
+        rewrite: change.background,
+        apply: (task, row) {
+          final folder = row['retryData']?['saveFolder'];
+          return task.copyWith(
+              resultFolder: row['resultFolder'],
+              retryData: folder == task.retryData?['saveFolder']
+                  ? null
+                  : {...?task.retryData, 'saveFolder': folder},
+              downloadedFilePath: row['downloadedFilePath'],
+              outputVersion: row['outputVersion'],
+              clearDownloadedFilePath: row['downloadedFilePath'] == null);
+        });
   }
 
   Future<bool> clearDownloadedFilePath(String taskId) {
@@ -5913,6 +5961,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
     TaskStatus status, {
     String? error,
     String? downloadedFilePath,
+    String? outputVersion,
     bool? resultSavedAsPartial,
     Map<String, dynamic>? rawRequest,
     Map<String, dynamic>? rawResponse,
@@ -5946,6 +5995,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
         error: error,
         clearError: shouldClearError,
         downloadedFilePath: downloadedFilePath,
+        outputVersion: outputVersion,
         resultSavedAsPartial: resultSavedAsPartial,
         rawRequest: rawRequest,
         rawResponse: rawResponse,
@@ -7177,6 +7227,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
       'statusChangedAt',
       'steps',
       'downloadedFilePath',
+      'outputVersion',
       'retryData',
       'ocrPageOutcomes',
     };
@@ -7396,6 +7447,10 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
     String? dirOverride,
   ) async {
     try {
+      if (WebTaskSnapshots.enabled) {
+        await WebTaskSnapshots.save('background/tasks.json', jsonEncode(data));
+        return true;
+      }
       final file = await _tasksFile(dirOverride);
       await _writeTasksFile(file, jsonEncode(data));
       return true;
@@ -7621,8 +7676,12 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
     bool waitForDebugRead = true,
   }) async {
     try {
-      final file = await _tasksFile(dirOverride);
-      if (!await file.exists()) {
+      final file =
+          WebTaskSnapshots.enabled ? null : await _tasksFile(dirOverride);
+      final web = file == null
+          ? await WebTaskSnapshots.load('background/tasks.json')
+          : null;
+      if (file == null ? web == null : !await file.exists()) {
         return (
           tasks: <BackgroundTask>[],
           isComplete: true,
@@ -7636,7 +7695,7 @@ class BackgroundTaskNotifier extends StateNotifier<List<BackgroundTask>> {
         );
       }
       if (waitForDebugRead) await debugBeforeTaskSnapshotRead?.call();
-      final content = await file.readAsString();
+      final content = web ?? await file!.readAsString();
       if (waitForDebugRead) await debugAfterTaskSnapshotRead?.call();
       if (content.isEmpty) {
         return (

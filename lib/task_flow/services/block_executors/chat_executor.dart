@@ -22,6 +22,7 @@ import '../../../utils/web_file_store.dart';
 import '../../../utils/provider_models.dart' show resolveProviderModel;
 import '../../models/block_type_definition.dart';
 import '../../models/flow_payload.dart';
+import '../../../services/directory_mode.dart';
 import '../../models/io_type.dart';
 import '../../models/task_flow_definition.dart';
 import '../../models/task_flow_execution.dart';
@@ -302,6 +303,14 @@ Future<String> _prepareFlowChatPayload(
   if (reference == null || reference.isEmpty) {
     throw FormatException('附件 $itemName 的路径为空，请重新选择文件');
   }
+  Future<void> verifySelection() async {
+    try {
+      if (await payload.versionMatches()) return;
+    } catch (_) {}
+    throw const FlowFileChanged();
+  }
+
+  if (payload.fileVersion != null) await verifySelection();
   final name = p.basename(itemName);
   final Uint8List bytes;
   if (kIsWeb) {
@@ -342,6 +351,7 @@ Future<String> _prepareFlowChatPayload(
       throw FormatException('附件 $name 无法读取：$error');
     }
   }
+  if (payload.fileVersion != null) await verifySelection();
   if (bytes.isEmpty) throw FormatException('附件 $name 为空或无法读取');
   final mimeType = flowFileMimeType(
     reference,
@@ -409,6 +419,8 @@ Future<String> executeChatBlock({
   required BlockTypeDefinition def,
   required String input,
   FlowPayload? payload,
+  Future<FlowPayload> Function()? currentPayload,
+  String? unavailable,
   String endpointType = 'openai',
   ProviderEntriesState? providerEntries,
   Map<String, String>? modelReference,
@@ -517,11 +529,18 @@ Future<String> executeChatBlock({
 
     // The typed input uses the chat composer's normal attachment contract.
     // Textual content stays verbatim and media paths never become prompt text.
-    final userMessage = await prepareFlowChatMessage(
-      payload ?? FlowPayload.text(input),
-      convId,
-      endpointType: endpointType,
-    );
+    final userMessage = await DirectoryMode.publish(() async {
+      var live = payload ?? FlowPayload.text(input);
+      if (currentPayload != null) {
+        try {
+          live = await currentPayload();
+          await live.captureVersions();
+        } catch (_) {
+          throw FormatException(unavailable!);
+        }
+      }
+      return prepareFlowChatMessage(live, convId, endpointType: endpointType);
+    });
     flowAttachments = userMessage.attachments;
     if (!isLive()) await stopInactiveExecution();
     // Persist attachments before streaming so failure cleanup can find them.
@@ -684,10 +703,10 @@ Future<String> executeChatBlock({
       execNotifier,
       execId,
       flowSubTask.id,
-      '对话失败: $e',
+      e is FlowFileChanged && unavailable != null ? unavailable : '对话失败: $e',
     );
     throw BlockExecutionException(
-      e.toString(),
+      e is FlowFileChanged && unavailable != null ? unavailable : e.toString(),
       blockType: def.typeKey.name,
       blockTitle: def.label,
     );

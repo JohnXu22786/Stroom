@@ -166,6 +166,16 @@ class FlowTemporaryArtifactStorage {
     return p.isWithin(directory, absolute) && p.dirname(absolute) == directory;
   }
 
+  static Future<Uint8List?> read(FlowTemporaryArtifact artifact) async {
+    if (!await ownsReference(
+        executionId: artifact.executionId,
+        blockId: artifact.blockId,
+        reference: artifact.reference)) return null;
+    return _useWebStore
+        ? WebFileStore.read(artifact.reference)
+        : File(artifact.reference).readAsBytes();
+  }
+
   /// Deletes a single verified temporary artifact. An invalid owner/reference
   /// pair is retained rather than risking deletion of an input or shared file.
   static Future<bool> deleteArtifact(

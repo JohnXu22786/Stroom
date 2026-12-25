@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stroom/services/directory_mode.dart';
+import 'package:stroom/services/task_references.dart';
 import 'package:stroom/task_flow/models/block_type_definition.dart';
 import 'package:stroom/task_flow/models/task_flow_definition.dart';
 import 'package:stroom/task_flow/providers/task_flow_provider.dart';
@@ -91,7 +93,39 @@ void main() {
       expect(notifier.state.length, 1);
     });
 
-    test('duplicateFlow creates a copy with new id', () {
+    test('duplicateFlow waits for rollback before copying the folder',
+        () async {
+      final notifier = _FlowStore();
+      DirectoryMode.enabled = true;
+      addTearDown(() {
+        DirectoryMode.prepareChange = null;
+        DirectoryMode.enabled = false;
+        notifier.dispose();
+      });
+      final id = notifier.addFlow(name: 'flow', blocks: [
+        TaskFlowBlock(typeKey: BlockType.asr, params: {'saveFolder': 'old'})
+      ]);
+      late Future<String?> duplicate;
+      DirectoryMode.prepareChange = (root, from, to) async {
+        final change = TaskReferences(root, from, to);
+        DirectoryMode.rollback = change.rollback;
+        await notifier.updateReferences(change);
+        duplicate = notifier.duplicateFlow(id);
+      };
+      await expectLater(
+          DirectoryMode.change<void>('texts', 'old', 'taken',
+              () async => throw StateError('conflict')),
+          throwsStateError);
+      expect(
+          notifier
+              .getFlow((await duplicate)!)!
+              .blocks
+              .single
+              .params['saveFolder'],
+          'old');
+    });
+
+    test('duplicateFlow creates a copy with new id', () async {
       final notifier = TaskFlowNotifier();
       final originalId = notifier.addFlow(
         name: '原流程',
@@ -100,7 +134,7 @@ void main() {
         ],
       );
 
-      final newId = notifier.duplicateFlow(originalId);
+      final newId = await notifier.duplicateFlow(originalId);
 
       expect(notifier.state.length, 2);
       expect(newId, isNot(originalId));
@@ -111,10 +145,10 @@ void main() {
       expect(copy.blocks[0].params['saveFolder'], 'test');
     });
 
-    test('duplicateFlow for nonexistent id returns null', () {
+    test('duplicateFlow for nonexistent id returns null', () async {
       final notifier = TaskFlowNotifier();
 
-      final newId = notifier.duplicateFlow('nonexistent');
+      final newId = await notifier.duplicateFlow('nonexistent');
 
       expect(newId, isNull);
     });
@@ -162,4 +196,9 @@ void main() {
       }
     });
   });
+}
+
+class _FlowStore extends TaskFlowNotifier {
+  @override
+  Future<bool> persist() async => true;
 }

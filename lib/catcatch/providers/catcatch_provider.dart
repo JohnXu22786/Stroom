@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:path/path.dart' as p;
+import '../../services/directory_mode.dart';
+import '../../services/task_references.dart';
 import '../../services/storage_service.dart';
 import '../../providers/locale_provider.dart';
 import '../../services/background_service.dart';
@@ -585,6 +587,30 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     _advanceTaskGroup(child.groupParentId!);
   }
 
+  Future<void> updateReferences(TaskReferences change) async {
+    if (_taskRestoreNeedsRetry)
+      throw StateError('Download history unavailable');
+    while (_removalBarrier != null) {
+      await _removalBarrier!.future;
+    }
+    await change.update(
+        read: () => state,
+        publish: (tasks) => state = tasks,
+        persist: _persistCurrentReferences,
+        identity: (task) => task.runtimeIdentity,
+        fields: (task) => <String, dynamic>{
+              'downloadedFilePath': task.downloadedFilePath,
+              'outputVersion': task.outputVersion,
+              'metadata': Map.of(task.metadata)
+            },
+        rewrite: change.catcatch,
+        apply: (task, row) => task.copyWith(
+            metadata: row['metadata'],
+            downloadedFilePath: row['downloadedFilePath'],
+            outputVersion: row['outputVersion'],
+            clearDownloadedFilePath: row['downloadedFilePath'] == null));
+  }
+
   Future<bool> clearDownloadedFilePath(String id) async {
     if (!mounted) return false;
     state = state.map((task) {
@@ -594,8 +620,15 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
         ..remove(flowTemporaryBlockIdKey);
       return task.copyWith(clearDownloadedFilePath: true, metadata: metadata);
     }).toList();
-    final barrier = _removalBarrier;
-    if (barrier != null) await barrier.future;
+    return _persistCurrentReferences();
+  }
+
+  // Rollback can overlap a removal whose proposed snapshot already owns
+  // the write queue. Capture state only after that removal resolves.
+  Future<bool> _persistCurrentReferences() async {
+    while (_removalBarrier != null) {
+      await _removalBarrier!.future;
+    }
     if (!mounted) return false;
     return _writeSnapshot(state);
   }
@@ -1251,6 +1284,11 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     required CancelToken cancelToken,
   }) =>
       TaskExecutor.executeTask(
+        currentTask: () => DirectoryMode.enabled && mounted
+            ? state
+                .where((item) => item.runtimeIdentity == task.runtimeIdentity)
+                .firstOrNull
+            : null,
         task: task,
         onUpdate: onUpdate,
         cancelToken: cancelToken,
@@ -1265,6 +1303,11 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     required CancelToken cancelToken,
   }) =>
       TaskExecutor.retryFromStep(
+        currentTask: () => DirectoryMode.enabled && mounted
+            ? state
+                .where((item) => item.runtimeIdentity == task.runtimeIdentity)
+                .firstOrNull
+            : null,
         task: task,
         fromStep: fromStep,
         onUpdate: onUpdate,
@@ -1321,6 +1364,15 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
           }
           final index = state.lastIndexWhere((t) => t.id == updated.id);
           if (index >= 0) {
+            if (DirectoryMode.enabled) {
+              final current = state[index];
+              updated = updated.copyWith(metadata: {
+                ...updated.metadata,
+                for (final key in ['audioFolder', 'videoFolder'])
+                  if (current.metadata[key] != null)
+                    key: current.metadata[key]!,
+              });
+            }
             final currentStatus = state[index].status;
             // 如果外部已将任务暂停，保留暂停状态，不覆盖
             if (currentStatus == TaskStatus.paused &&
@@ -1572,7 +1624,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     final previous = _pendingWrite?.then<void>((_) {}) ?? Future<void>.value();
     final write = previous.then((_) async {
       try {
-        final file = await _tasksFile();
+        final file = WebTaskSnapshots.enabled ? null : await _tasksFile();
         if (deferWhenQueued ||
             _taskRestoreNeedsRetry ||
             _activeTaskRestorations > 0) {
@@ -1581,7 +1633,11 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
         }
         final data = snapshot.map((t) => t.toMap()).toList();
         // 原子写入：防止中途崩溃留下半截 JSON 导致任务列表丢失。
-        await AtomicFile.writeString(file, jsonEncode(data));
+        if (file == null) {
+          await WebTaskSnapshots.save('catcatch/tasks.json', jsonEncode(data));
+        } else {
+          await AtomicFile.writeString(file, jsonEncode(data));
+        }
         if (_activeTaskRestorations == 0 && !_taskRestoreNeedsRetry) {
           final persistedTaskIds = snapshot.map((task) => task.id).toSet();
           _removedTaskIdsDuringRestore
@@ -1611,9 +1667,12 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
 
   /// 从本地文件加载任务列表
   Future<List<CatCatchTask>> _loadPersistedTasks() async {
-    final file = await _tasksFile();
-    if (!await file.exists()) return [];
-    final content = await file.readAsString();
+    final file = WebTaskSnapshots.enabled ? null : await _tasksFile();
+    final web = file == null
+        ? await WebTaskSnapshots.load('catcatch/tasks.json')
+        : null;
+    if (file == null ? web == null : !await file.exists()) return [];
+    final content = web ?? await file!.readAsString();
     if (content.isEmpty) return [];
     final list = jsonDecode(content) as List;
     return list

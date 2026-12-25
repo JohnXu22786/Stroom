@@ -1,3 +1,5 @@
+import '../services/task_references.dart';
+import '../utils/file_record.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
@@ -9,10 +11,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:path/path.dart' as p;
+import '../services/directory_mode.dart';
 import 'package:stroom/widgets/modal_bottom_sheet_constraints.dart';
 
 import '../l10n/app_localizations.dart';
 import '../utils/audio_separation.dart';
+import '../utils/audio_separation_web_audio_stub.dart'
+    if (dart.library.js_interop) '../utils/audio_separation_web_audio.dart'
+    as web_audio;
 import '../utils/audio_utils.dart' show detectAudioFormat, normalizeAudioFormat;
 import '../providers/background_task_provider.dart';
 import '../utils/file_manifest.dart';
@@ -29,7 +35,7 @@ import '../widgets/constrained_text.dart';
 /// 视频音频分离页面
 ///
 /// 允许用户选择视频文件，提取音频并保存到音频库。
-/// 桌面端使用 FFmpeg 进行音频提取，Web 端暂不支持。
+/// Web 端使用浏览器可用的音频提取器。
 class AudioSeparationPage extends ConsumerStatefulWidget {
   const AudioSeparationPage({super.key, this.retryData});
 
@@ -86,12 +92,21 @@ Future<({Uint8List audioBytes, String hash, String format})> _workerExtract(
   Uint8List videoBytes,
   String videoFormat,
 ) {
+  final named = DirectoryMode.enabled;
+  if (kIsWeb)
+    return web_audio
+        .extractAudioFromWebBytes(videoBytes, videoFormat)
+        .then((audioBytes) => (
+              audioBytes: audioBytes,
+              hash: named ? '' : computeAudioHash(audioBytes),
+              format: normalizeAudioFormat(detectAudioFormat(audioBytes))
+            ));
   return Isolate.run(() {
     final audioBytes = extractAudioSync(
       videoBytes: videoBytes,
       videoFormat: videoFormat,
     );
-    final hash = computeAudioHash(audioBytes);
+    final hash = named ? '' : computeAudioHash(audioBytes);
     final format = normalizeAudioFormat(detectAudioFormat(audioBytes));
     return (audioBytes: audioBytes, hash: hash, format: format);
   });
@@ -111,13 +126,18 @@ Future<void> _runAudioSeparation({
   required BackgroundTaskNotifier bgNotifier,
   required String saveFolder,
   required String errorPrefix,
+  Future<void>? transition,
   Future<({Uint8List audioBytes, String hash, String format})> Function(
     SelectedVideo video,
   )? workerExtract,
 }) async {
   final throttler = _BgThrottler(bgNotifier);
+  var destination = saveFolder;
+  final changes = TaskReferences.watchFolder(
+      'tts_audio', () => destination, (value) => destination = value);
   final taskIds = <String>{};
   try {
+    if (transition != null) await transition;
     for (final video in videos) {
       final title = '音频分离_${p.basenameWithoutExtension(video.name)}';
       final taskId = bgNotifier.addTask(
@@ -140,7 +160,16 @@ Future<void> _runAudioSeparation({
       try {
         final retryData = await _computeAudioSeparationRetryData(video);
         if (!isTaskLive()) continue;
-        bgNotifier.setRetryData(taskId, retryData);
+        if (DirectoryMode.enabled) {
+          await DirectoryMode.output(() async {
+            if (!isTaskLive()) return;
+            retryData['saveFolder'] = destination;
+            bgNotifier.setRetryData(taskId, retryData);
+          });
+          if (!isTaskLive()) continue;
+        } else {
+          bgNotifier.setRetryData(taskId, retryData);
+        }
 
         final result = await (workerExtract?.call(video) ??
             _workerExtract(video.bytes, video.format));
@@ -153,19 +182,30 @@ Future<void> _runAudioSeparation({
         throttler.updateStep(taskId, activeStepIndex, running: true);
 
         if (!isTaskLive()) continue;
-        final filePath = await saveAudioSeparationFile(
-          result.audioBytes,
-          hash: result.hash,
-          format: result.format,
-          displayName: title,
-          videoName: video.name,
-          saveFolder: saveFolder,
-          shouldSave: isTaskLive,
-        );
-        if (!isTaskLive()) continue;
+        await DirectoryMode.publish(() async {
+          String? outputVersion;
+          final filePath = await saveAudioSeparationFile(
+            result.audioBytes,
+            hash: result.hash,
+            format: result.format,
+            displayName: title,
+            videoName: video.name,
+            saveFolder: destination,
+            currentFolder: () => destination,
+            onVersion: (value) => outputVersion = value,
+            shouldSave: isTaskLive,
+          );
+          if (!isTaskLive()) return;
 
-        throttler.updateStep(taskId, 1, completed: true);
-        throttler.completeTask(taskId, downloadedFilePath: filePath);
+          throttler.updateStep(taskId, 1, completed: true);
+          if (DirectoryMode.enabled) {
+            throttler._flush();
+            bgNotifier.completeTask(taskId,
+                downloadedFilePath: filePath, outputVersion: outputVersion);
+          } else {
+            throttler.completeTask(taskId, downloadedFilePath: filePath);
+          }
+        });
       } catch (e) {
         if (!isTaskLive()) continue;
         throttler.updateStep(taskId, activeStepIndex, failed: true);
@@ -173,6 +213,7 @@ Future<void> _runAudioSeparation({
       }
     }
   } finally {
+    await changes?.cancel();
     throttler.dispose(); // flush any remaining queued ops
     for (final taskId in taskIds) {
       bgNotifier.unregisterCancellation(taskId);
@@ -186,8 +227,9 @@ Future<void> runAudioSeparationForTesting({
   required BackgroundTaskNotifier bgNotifier,
   required String saveFolder,
   required String errorPrefix,
-  required Future<({Uint8List audioBytes, String hash, String format})>
-          Function(SelectedVideo video)
+  Future<void>? transition,
+  Future<({Uint8List audioBytes, String hash, String format})> Function(
+          SelectedVideo video)?
       workerExtract,
 }) =>
     _runAudioSeparation(
@@ -195,6 +237,7 @@ Future<void> runAudioSeparationForTesting({
       bgNotifier: bgNotifier,
       saveFolder: saveFolder,
       errorPrefix: errorPrefix,
+      transition: transition,
       workerExtract: workerExtract,
     );
 
@@ -202,6 +245,7 @@ Future<Map<String, dynamic>> _computeAudioSeparationRetryData(
   SelectedVideo video,
 ) async {
   try {
+    if (kIsWeb) return _serializeAudioSeparationRetryData(video);
     return await Isolate.run(() => _serializeAudioSeparationRetryData(video));
   } catch (e) {
     // Isolate may be unavailable on some Flutter platforms.
@@ -306,6 +350,8 @@ Future<String?> saveAudioSeparationFile(
   String? videoName,
   required String saveFolder,
   bool Function()? shouldSave,
+  String Function()? currentFolder,
+  void Function(String)? onVersion,
   Future<void> Function(AudioRecord)? registerRecord,
   Future<String?> Function(String fileName)? resolveFilePath,
 }) async {
@@ -317,6 +363,17 @@ Future<String?> saveAudioSeparationFile(
   final effectiveVideoName = videoName ?? '视频音频';
   final name =
       displayName ?? '音频分离_${p.basenameWithoutExtension(effectiveVideoName)}';
+  if (DirectoryMode.enabled) {
+    if (shouldSave != null && !shouldSave()) return null;
+    final output = await FileManifest.library.saveOutput(
+        currentFolder ?? () => saveFolder, name, format, audioBytes);
+    if (shouldSave != null && !shouldSave()) {
+      await FileManifest.library.discard(output.record);
+      return null;
+    }
+    onVersion?.call(output.record.fileVersion);
+    return output.path;
+  }
   final record = AudioRecord(
     name: name,
     hash: hash,
@@ -435,11 +492,21 @@ class _AudioSeparationPageState extends ConsumerState<AudioSeparationPage> {
   /// Save-to folder selection
   String _saveFolder = '';
 
+  StreamSubscription<DirectoryChange>? _saveFolderChanges;
+
   @override
   void initState() {
     super.initState();
+    _saveFolderChanges = TaskReferences.watchFolder('tts_audio',
+        () => _saveFolder, (value) => setState(() => _saveFolder = value));
     _checkEngine();
     _applyRetryData();
+  }
+
+  @override
+  void dispose() {
+    _saveFolderChanges?.cancel();
+    super.dispose();
   }
 
   /// Pre-populate form from retry data if available.
@@ -447,6 +514,8 @@ class _AudioSeparationPageState extends ConsumerState<AudioSeparationPage> {
     final data = widget.retryData;
     if (data == null) return;
 
+    if (DirectoryMode.enabled && data['saveFolder'] is String)
+      _saveFolder = data['saveFolder'];
     final videosData = data['videos'] as List<dynamic>?;
     if (videosData != null) {
       for (final videoData in videosData) {
@@ -1127,13 +1196,10 @@ class _AudioSeparationPageState extends ConsumerState<AudioSeparationPage> {
     // Riverpod state updates that cascade to home-page watchers;
     // if those rebuilds happen during the pop animation they
     // compete with the transition frames and freeze it mid-flight.
-    await waitForPopAnimation(route);
-
-    // Route transition is complete — now fire-and-forget the pipeline.
-    // _runAudioSeparation is a top-level function with no access to
-    // `this`, `ref`, or `context`, so it's safe to call after dispose.
+    // Start tracking folder changes now, but defer all task updates.
     unawaited(
       _runAudioSeparation(
+        transition: waitForPopAnimation(route),
         videos: videosToProcess,
         bgNotifier: bgNotifier,
         saveFolder: saveFolder,

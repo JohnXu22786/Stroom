@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
+import 'directory_mode.dart';
 import '../models/ocr_batch_execution.dart';
 import '../providers/background_task_provider.dart';
 import '../utils/ocr_diagnostics.dart';
@@ -303,13 +304,18 @@ class OcrTaskRunner {
         result = pageResult;
         incompleteMessage = message;
       }
-      _checkActive();
-      notifier.setResult(
-        taskId,
-        result.text,
-        isComplete: result.isComplete,
-        folder: folder,
-      );
+      await DirectoryMode.publish(() async {
+        _checkActive();
+        final currentFolder = DirectoryMode.enabled
+            ? (notifier.taskById(taskId)?.retryData?['saveFolder'])
+            : null;
+        notifier.setResult(
+          taskId,
+          result.text,
+          isComplete: result.isComplete,
+          folder: currentFolder is String ? currentFolder : folder,
+        );
+      });
       _checkActive();
       if (!result.isComplete) {
         final hasFailedPage = executionMode == OcrBatchMode.perImage &&

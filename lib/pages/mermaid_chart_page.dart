@@ -12,6 +12,7 @@ import 'package:stroom/widgets/mermaid_render_widget.dart';
 
 import '../services/directory_mode.dart';
 import '../utils/file_record.dart';
+import '../utils/directory_store.dart';
 import '../widgets/constrained_text.dart';
 
 // ============================================================================
@@ -461,7 +462,8 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
               ? await TextManifest.library
                   .save(selectedFolder, saveName, 'mmd', bytes)
               : await TextManifest.library.replace(
-                  existingRecord.id, selectedFolder, saveName, 'mmd', bytes);
+                  existingRecord.id, selectedFolder, saveName, 'mmd', bytes,
+                  expectedVersion: existingRecord.fileVersion);
           return saved.visibleFileName;
         }
         // Name selection and record publication must stay together so a
@@ -594,7 +596,9 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(l10n.mermaidEditorSaveFailed(e.toString())),
+            content: Text(e is DirectoryEntryUnavailable
+                ? l10n.taskFlowUiSelectedFilesUnavailable(1)
+                : l10n.mermaidEditorSaveFailed(e.toString())),
             backgroundColor: Colors.red,
           ),
         );

@@ -234,8 +234,10 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            AudioPlayerPage(filePath: file.storagePath, displayName: file.name),
+        builder: (_) => AudioPlayerPage(
+            filePath: file.storagePath,
+            displayName: file.name,
+            expectedVersion: DirectoryMode.enabled ? file.fileVersion : null),
       ),
     );
   }
@@ -355,12 +357,23 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
     if (confirmed != true) return;
 
     final String sourceText;
+    final String? replaceVersion;
     try {
+      replaceVersion = DirectoryMode.enabled
+          ? await FileManifest.library.replacementVersion(file)
+          : null;
       sourceText = await readRegenerationText(file);
+      if (replaceVersion != null &&
+          await FileManifest.library.replacementVersion(file) !=
+              replaceVersion) {
+        throw StateError('Stale regeneration source');
+      }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(l10n.ttsFileReadFailed)));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(DirectoryMode.enabled
+                ? l10n.taskFlowUiSelectedFilesUnavailable(1)
+                : l10n.ttsFileReadFailed)));
       }
       return;
     }
@@ -375,6 +388,7 @@ class _TtsPageState extends ConsumerState<TtsPage> with WidgetsBindingObserver {
           isOverwrite: true,
           originalTitle: originalName,
           replaceRecordId: file.id,
+          replaceVersion: replaceVersion,
           // 沿用原音频所在的文件夹，重新生成的音频落回原位
           initialFolder: file.folder.isNotEmpty ? file.folder : null,
         ),

@@ -108,6 +108,25 @@ class DirectoryStore {
         return s.fileSize(path);
       });
 
+  Future<Uint8List> readPrefix(String path, int limit) => _run((s) async {
+        await s.require(path, folder: false);
+        if (s.web != null) {
+          final value = await s.web!.getObject('$root/$path');
+          final prefix = await blobs.readBlobPrefix(value, limit);
+          if (prefix != null) return prefix;
+          final bytes = value as Uint8List;
+          return bytes.length <= limit
+              ? bytes
+              : Uint8List.sublistView(bytes, 0, limit);
+        }
+        final file = await File(s.local(path)).open();
+        try {
+          return await file.read(limit);
+        } finally {
+          await file.close();
+        }
+      });
+
   Future<Uint8List> read(String path, {int? maxBytes}) => _run((s) async {
         await s.require(path, folder: false);
         if (s.web != null) {
@@ -130,6 +149,11 @@ class DirectoryStore {
         }
         return bytes.takeBytes();
       });
+
+  Future<String> version(String path) async {
+    final value = await stat(path);
+    return '${value.size}:${value.modified.microsecondsSinceEpoch}';
+  }
 
   Future<DirectoryFileStat> stat(String path) => _run((s) async {
         await s.require(path, folder: false);
@@ -161,7 +185,53 @@ class DirectoryStore {
 
   Future<String> write(String path, Uint8List bytes,
           {bool replace = false, bool exact = false}) =>
+      _write(path, bytes, replace: replace, exact: exact);
+
+  Future<String> restore(String path, Uint8List bytes, DateTime modified) =>
+      _write(path, bytes, replace: false, exact: true, modified: modified);
+
+  /// Stage the replacement and persist references to its actual timestamp
+  /// before committing the new bytes.
+  Future<String> edit(String path, Uint8List bytes,
+      {required String source,
+      required String before,
+      required Future<void> Function(String) prepare}) async {
+    // An unrelated async write would let IndexedDB auto-commit the
+    // directory transaction. Prepare first and verify the source in it.
+    if (_database != null) {
+      final modified = DateTime.fromMillisecondsSinceEpoch(
+          DateTime.now().millisecondsSinceEpoch);
+      await prepare('${bytes.length}:${modified.microsecondsSinceEpoch}');
+      return _write(path, bytes,
+          replace: path == source,
+          exact: true,
+          modified: modified,
+          expected: (source: source, version: before));
+    }
+    return _write(path, bytes,
+        replace: path == source,
+        exact: true,
+        prepare: prepare,
+        expected: (source: source, version: before));
+  }
+
+  Future<String> _write(String path, Uint8List bytes,
+          {required bool replace,
+          required bool exact,
+          DateTime? modified,
+          ({String source, String version})? expected,
+          Future<void> Function(String)? prepare}) =>
       _run((s) async {
+        Future<void> verify() async {
+          if (expected == null) return;
+          await s.require(expected.source, folder: false);
+          final stat = await s.stat(expected.source);
+          if ('${stat.size}:${stat.modified.microsecondsSinceEpoch}' !=
+              expected.version) {
+            throw DirectoryEntryUnavailable(expected.source);
+          }
+        }
+
         var target = path;
         if (replace) {
           await s.require(path, folder: false);
@@ -175,16 +245,38 @@ class DirectoryStore {
               : Uint8List.fromList(bytes);
           // Keep large attachments as Blobs so a bounded read can check
           // the size without first materializing the entire file.
-          await s.web!.put(
-              root == 'attachments'
-                  ? blobs.createBlob(payload)
-                  : blobs.createLibraryFile(payload),
-              '$root/$target');
+          final file = blobs.createLibraryFile(payload, modified: modified);
+          if (expected != null) await verify();
+          await s.web!.put(file, '$root/$target');
         } else {
           await s.stage(target, (temp) async {
             await File(temp).writeAsBytes(bytes, flush: true);
-          });
+            if (modified != null) await File(temp).setLastModified(modified);
+            if (prepare != null) {
+              final time =
+                  (await File(temp).lastModified()).microsecondsSinceEpoch;
+              await prepare('${bytes.length}:$time');
+              await verify();
+            }
+          }, replace: replace);
         }
+        return target;
+      }, write: true);
+
+  /// Stream large native downloads directly into the destination's staging
+  /// area, without allocating a second copy in memory.
+  Future<String> importNativeFile(
+          String source, String path, bool Function() cancelled) =>
+      _run((s) async {
+        if (s.web != null) throw UnsupportedError('Native file import');
+        final target = await s.destination(path, folder: false, exact: false);
+        await s.stage(target, (temp) async {
+          await File(source)
+              .openRead()
+              .takeWhile((_) => !cancelled())
+              .pipe(File(temp).openWrite());
+          if (cancelled()) throw StateError('Import cancelled');
+        });
         return target;
       }, write: true);
 
@@ -220,6 +312,15 @@ class DirectoryStore {
 
   Future<void> delete(String path,
           {bool fileOnly = false, bool folderOnly = false}) =>
+      _delete(path, fileOnly: fileOnly, folderOnly: folderOnly);
+
+  Future<void> deleteFileIfVersion(String path, String version) =>
+      _delete(path, fileOnly: true, expectedVersion: version);
+
+  Future<void> _delete(String path,
+          {bool fileOnly = false,
+          bool folderOnly = false,
+          String? expectedVersion}) =>
       _run((s) async {
         final folder = await s.require(path,
             folder: fileOnly
@@ -227,6 +328,11 @@ class DirectoryStore {
                 : folderOnly
                     ? true
                     : null);
+        if (expectedVersion != null) {
+          final value = await s.stat(path);
+          if ('${value.size}:${value.modified.microsecondsSinceEpoch}' !=
+              expectedVersion) return;
+        }
         if (s.web != null) {
           await s.changeKeys(path, null, remove: true);
         } else if (folder) {
@@ -295,9 +401,6 @@ class _Session {
 
   Future<DirectoryFileStat> stat(String path) async {
     if (web != null) {
-      if (root == 'attachments') {
-        throw UnsupportedError('Attachments have no library file attributes');
-      }
       final value = await web!.getObject('$root/$path');
       return (
         size: blobs.blobByteLength(value)!,
@@ -433,7 +536,12 @@ class _Session {
     final limit = audioPrimary ? 251 : 255;
     var candidate = path;
     var n = 2;
+    // An orphan source text belongs to the previous audio, even when
+    // the primary was removed outside the app. Never reuse it implicitly.
     while (occupied.contains(directoryPathKey(candidate)) ||
+        (audioPrimary &&
+            !exact &&
+            occupied.contains(directoryPathKey('$candidate.txt'))) ||
         (web == null &&
             await FileSystemEntity.type(local(candidate), followLinks: false) !=
                 FileSystemEntityType.notFound)) {
@@ -460,7 +568,8 @@ class _Session {
     return candidate;
   }
 
-  Future<void> stage(String path, Future<void> Function(String) build) async {
+  Future<void> stage(String path, Future<void> Function(String) build,
+      {bool replace = false}) async {
     final target = local(path);
     final temp = await Directory(p.dirname(target)).createTemp(_temporary);
     try {
@@ -469,6 +578,9 @@ class _Session {
       final entity = await Directory(payload).exists()
           ? Directory(payload)
           : File(payload);
+      // A long stream or reference write can outlive the original check.
+      if (!replace)
+        await destination(path, folder: entity is Directory, exact: true);
       await entity.rename(target);
     } finally {
       await temp.delete(recursive: true);

@@ -1,7 +1,14 @@
+import 'dart:typed_data';
+import '../../utils/directory_store.dart';
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:mime/mime.dart';
 
+import '../../services/directory_mode.dart';
 import 'io_type.dart';
+
+class FlowFileChanged extends FormatException {
+  const FlowFileChanged();
+}
 
 /// Identifies a temporary file created by one task-flow block in one
 /// execution. The reference is persisted with the result so cleanup can prove
@@ -43,6 +50,7 @@ const int maxFlowImageInputBytes = 20 * 1024 * 1024;
 class FlowPayload {
   final IOType type;
   final String text;
+  final String? fileVersion;
   final String? fileReference;
   final String? fileName;
 
@@ -58,6 +66,7 @@ class FlowPayload {
 
   const FlowPayload.text(this.text, {this.type = IOType.text})
       : fileReference = null,
+        fileVersion = null,
         fileName = null,
         mimeType = null,
         temporaryArtifact = null,
@@ -65,6 +74,7 @@ class FlowPayload {
 
   const FlowPayload.file({
     required this.fileReference,
+    this.fileVersion,
     required this.type,
     this.text = '',
     this.fileName,
@@ -76,6 +86,7 @@ class FlowPayload {
       : items = List.unmodifiable(items),
         text = '',
         fileReference = null,
+        fileVersion = null,
         fileName = null,
         mimeType = null,
         temporaryArtifact = null;
@@ -83,6 +94,7 @@ class FlowPayload {
   factory FlowPayload.fromValue(
     String value,
     IOType type, {
+    String? fileVersion,
     String? mimeType,
     String? fileName,
     FlowTemporaryArtifact? temporaryArtifact,
@@ -90,6 +102,7 @@ class FlowPayload {
       isFileType(type)
           ? FlowPayload.file(
               fileReference: value,
+              fileVersion: fileVersion,
               type: type,
               mimeType: mimeType,
               fileName: fileName,
@@ -111,6 +124,7 @@ class FlowPayload {
   Map<String, dynamic> toMap() => {
         'type': type.name,
         'text': text,
+        if (fileVersion != null) 'fileVersion': fileVersion,
         if (fileReference != null) 'fileReference': fileReference,
         if (fileName != null) 'fileName': fileName,
         if (mimeType != null) 'mimeType': mimeType,
@@ -118,6 +132,59 @@ class FlowPayload {
           'temporaryArtifact': temporaryArtifact!.toMap(),
         if (items != null) 'items': items!.map((item) => item.toMap()).toList(),
       };
+
+  Future<FlowPayload> captureVersions() async {
+    if (!DirectoryMode.enabled || temporaryArtifact != null) return this;
+    if (fileVersion != null) {
+      if (!await versionMatches()) throw const FlowFileChanged();
+      return this;
+    }
+    if (items != null)
+      return FlowPayload.collection(
+          await Future.wait(items!.map((item) => item.captureVersions())),
+          type: type);
+    if (fileReference == null) return this;
+    final version = await DirectoryMode.version(fileReference!);
+    if (version == null) return this;
+    return FlowPayload.file(
+        fileReference: fileReference,
+        fileVersion: version,
+        type: type,
+        text: text,
+        fileName: fileName,
+        mimeType: mimeType);
+  }
+
+  // Re-resolve the input after asynchronous preflight. Keep moves out until
+  // the read and both stat checks finish, without holding the queue during
+  // network requests or media decoding.
+  Future<Uint8List> readCurrent(Future<FlowPayload> Function() current,
+          {int? maxBytes}) =>
+      DirectoryMode.output(() async {
+        final latest = await current();
+        if (fileVersion == null ||
+            latest.fileVersion != fileVersion ||
+            latest.fileReference == null) throw const FlowFileChanged();
+        final entry = await DirectoryMode.locate(latest.fileReference!);
+        if (entry == null) throw const FlowFileChanged();
+        final store = await DirectoryMode.store(entry.root);
+        try {
+          if (await store.version(entry.relative) != fileVersion)
+            throw const FlowFileChanged();
+          final data = await store.read(entry.relative, maxBytes: maxBytes);
+          if (await store.version(entry.relative) != fileVersion)
+            throw const FlowFileChanged();
+          return data;
+        } on DirectoryEntryUnavailable {
+          throw const FlowFileChanged();
+        }
+      });
+
+  Future<bool> versionMatches() async {
+    if (fileVersion == null) return true;
+    return fileReference != null &&
+        fileVersion == await DirectoryMode.version(fileReference!);
+  }
 
   FlowPayload withTemporaryArtifact(FlowTemporaryArtifact? artifact) =>
       FlowPayload.file(
@@ -142,6 +209,7 @@ class FlowPayload {
         ? FlowPayload.text(text, type: type)
         : FlowPayload.file(
             fileReference: reference,
+            fileVersion: map['fileVersion'] as String?,
             type: type,
             text: text,
             fileName: map['fileName'] as String?,

@@ -15,6 +15,7 @@ import 'package:stroom/main.dart'
 import 'package:stroom/providers/background_task_provider.dart';
 import 'package:stroom/services/asr_retry_storage.dart';
 import 'package:stroom/services/storage_service.dart';
+import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/task_flow/providers/task_flow_execution_provider.dart';
 
 class _DocumentsDirectory extends PathProviderPlatform {
@@ -102,6 +103,28 @@ void main() {
       container.read(taskFlowExecutionRestoreStatusProvider),
       FlowExecutionRestoreStatus.ready,
     );
+  });
+
+  test('startup blocks text edits while task outputs are restoring', () async {
+    DirectoryMode.enabled = true;
+    addTearDown(() => DirectoryMode.enabled = false);
+    final started = Completer<void>();
+    final release = Completer<void>();
+    final container = ProviderContainer(overrides: [
+      catcatchTasksProvider.overrideWith(
+          (ref) => _BlockedCatCatchRestore(ref, started, release)),
+    ]);
+    addTearDown(container.dispose);
+    final startup = container.read(catcatchStartupProvider.future);
+    await started.future;
+    try {
+      await expectLater(
+          DirectoryMode.prepareTextEdit!('report.txt', '1:1', '2:2'),
+          throwsStateError);
+    } finally {
+      release.complete();
+      await startup;
+    }
   });
 
   test(

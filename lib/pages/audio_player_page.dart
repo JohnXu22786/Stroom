@@ -10,10 +10,13 @@ import 'package:file_picker/file_picker.dart';
 import 'package:stroom/widgets/modal_bottom_sheet_constraints.dart';
 
 import '../services/directory_mode.dart';
+import '../task_flow/models/flow_payload.dart';
+import '../task_flow/services/flow_temporary_artifact_storage.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/provider_config.dart';
 import '../providers/tts_state_provider.dart';
 import '../utils/file_manifest.dart';
+import '../utils/directory_store.dart';
 import '../utils/audio_source_text_saver.dart';
 import '../utils/text_manifest.dart';
 import '../utils/audio_playback.dart';
@@ -56,7 +59,34 @@ class AudioPlayerPage extends ConsumerStatefulWidget {
   final String filePath;
   final String? displayName;
 
-  const AudioPlayerPage({super.key, required this.filePath, this.displayName});
+  final FlowTemporaryArtifact? checkpoint;
+  final String? expectedVersion;
+
+  const AudioPlayerPage(
+      {super.key,
+      required this.filePath,
+      this.displayName,
+      this.checkpoint,
+      this.expectedVersion});
+
+  Future<Uint8List?> readAudio() async {
+    final artifact = checkpoint;
+    if (artifact == null) {
+      if (!DirectoryMode.enabled || expectedVersion == null)
+        return FileManifest.readFile(filePath);
+      return DirectoryMode.output(() async {
+        final store = await FileManifest.library.store;
+        if (await store.version(filePath) != expectedVersion)
+          throw DirectoryEntryUnavailable(filePath);
+        final bytes = await store.read(filePath);
+        if (await store.version(filePath) != expectedVersion)
+          throw DirectoryEntryUnavailable(filePath);
+        return bytes;
+      });
+    }
+    if (artifact.reference != filePath) return null;
+    return FlowTemporaryArtifactStorage.read(artifact);
+  }
 
   @override
   ConsumerState<AudioPlayerPage> createState() => _AudioPlayerPageState();
@@ -78,6 +108,7 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
 
   // 源文本
   String _sourceText = '';
+  String? _sourceVersion;
   bool _textLoading = true;
   bool _sourceReadFailed = false;
   bool get _sourceNameTooLong =>
@@ -158,7 +189,7 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
 
   /// 加载伴生 .txt 文件中的源文本
   Future<void> _loadSourceText() async {
-    if (_sourceNameTooLong) {
+    if (widget.checkpoint != null || _sourceNameTooLong) {
       _textLoading = false;
       return;
     }
@@ -169,7 +200,16 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
       final textFilePath =
           DirectoryMode.enabled ? '${widget.filePath}.txt' : '$withoutExt.txt';
 
+      final version = DirectoryMode.enabled
+          ? await FileManifest.library.sourceVersion(widget.filePath)
+          : null;
       final textData = await FileManifest.readFile(textFilePath);
+      if (version != null &&
+          version !=
+              await FileManifest.library.sourceVersion(widget.filePath)) {
+        throw DirectoryEntryUnavailable(textFilePath);
+      }
+      _sourceVersion = version;
       if (textData != null && textData.isNotEmpty) {
         _sourceText = utf8.decode(textData, allowMalformed: true);
       }
@@ -262,7 +302,9 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
           multiSelect: false,
           loadRecords: TextManifest.loadRecords,
           loadFolders: TextManifest.getAllFolders,
-          readFile: (record) => TextManifest.readFile(record.storagePath),
+          readFile: (record) => DirectoryMode.enabled
+              ? TextManifest.library.readSelected(record)
+              : TextManifest.readFile(record.storagePath),
           displayName: (record) => record.name,
           subtitleBuilder: (record) {
             Widget metadata(int length) => buildAudioTextPickerSubtitle(
@@ -360,7 +402,9 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(_l10n.audioPlayerSaveTextFailure(e.toString())),
+            content: Text(e is DirectoryEntryUnavailable
+                ? _l10n.taskFlowUiSelectedFilesUnavailable(1)
+                : _l10n.audioPlayerSaveTextFailure(e.toString())),
           ),
         );
       }
@@ -392,7 +436,10 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
 
   /// 保存源文本到伴生文件并更新 AudioRecord
   Future<void> _saveSourceText(String text) async {
-    await saveAudioSourceText(widget.filePath, text);
+    await saveAudioSourceText(widget.filePath, text,
+        expectedVersion: widget.expectedVersion,
+        expectedSource: _sourceVersion,
+        onSaved: (version) => _sourceVersion = version);
   }
 
   Future<void> _initPlayer() async {
@@ -451,7 +498,9 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
         debugPrint('AudioPlayerPage 错误: $diag');
         setState(() {
           _hasError = true;
-          _errorMessage = e.toString();
+          _errorMessage = e is DirectoryEntryUnavailable
+              ? _l10n.taskFlowUiSelectedFilesUnavailable(1)
+              : e.toString();
           _diagnosticInfo = diag;
         });
       }
@@ -464,7 +513,7 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
 
     if (!kIsWeb) {
       // Native: read into memory, validate/convert format, play from temp
-      final data = await FileManifest.readFile(widget.filePath);
+      final data = await widget.readAudio();
       if (!mounted) return;
       if (data == null || data.isEmpty) {
         throw Exception(_l10n.audioPlayerFileNotFound(widget.filePath));
@@ -494,7 +543,7 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
       await player.load(tempFile.path);
     } else {
       // Web: 读取文件并创建 Blob URL
-      final data = await FileManifest.readFile(widget.filePath);
+      final data = await widget.readAudio();
       if (data == null || data.isEmpty) {
         throw Exception(_l10n.audioPlayerUnableToLoadAudio);
       }
@@ -731,6 +780,20 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
     }
 
     final hasSelection = _selectedText.isNotEmpty;
+    final panel = Positioned(
+      left: _playerMargin,
+      right: _playerMargin,
+      bottom: _playerMargin,
+      child: _buildPlayerPanel(),
+    );
+    if (widget.checkpoint != null) {
+      return Stack(children: [
+        Positioned.fill(
+            bottom: _textBottomPadding,
+            child: Center(child: Text(_l10n.audioPlayerNoSourceText))),
+        panel,
+      ]);
+    }
 
     return Stack(
       children: [
@@ -816,12 +879,7 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
           ),
 
         // 悬浮底部：可折叠播放器面板
-        Positioned(
-          left: _playerMargin,
-          right: _playerMargin,
-          bottom: _playerMargin,
-          child: _buildPlayerPanel(),
-        ),
+        panel,
       ],
     );
   }

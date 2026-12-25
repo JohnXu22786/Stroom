@@ -215,6 +215,7 @@ class CatCatchTask {
   final MediaResource? selectedMedia;
   final int progress;
   final String? downloadedFilePath;
+  final String? outputVersion;
   final Map<String, String> metadata;
 
   /// Cumulative bytes received during the download step (byte-granularity
@@ -238,6 +239,7 @@ class CatCatchTask {
     this.selectedMedia,
     this.progress = 0,
     this.downloadedFilePath,
+    this.outputVersion,
     this.metadata = const {},
     this.downloadedBytes = 0,
     Object? runtimeIdentity,
@@ -264,6 +266,7 @@ class CatCatchTask {
     MediaResource? selectedMedia,
     int? progress,
     String? downloadedFilePath,
+    String? outputVersion,
     Map<String, String>? metadata,
     int? downloadedBytes,
     bool clearError = false,
@@ -300,6 +303,8 @@ class CatCatchTask {
       selectedMedia:
           clearSelectedMedia ? null : (selectedMedia ?? this.selectedMedia),
       progress: progress ?? this.progress,
+      outputVersion:
+          clearDownloadedFilePath ? null : outputVersion ?? this.outputVersion,
       downloadedFilePath: clearDownloadedFilePath
           ? null
           : (downloadedFilePath ?? this.downloadedFilePath),
@@ -382,6 +387,7 @@ class CatCatchTask {
         'selectedMedia': selectedMedia?.toMap(),
         'progress': progress,
         'downloadedFilePath': downloadedFilePath,
+        if (outputVersion != null) 'outputVersion': outputVersion,
         'metadata': metadata,
         'downloadedBytes': downloadedBytes,
       };
@@ -416,6 +422,7 @@ class CatCatchTask {
                 Map<String, dynamic>.from(map['selectedMedia'] as Map))
             : null,
         progress: map['progress'] as int? ?? 0,
+        outputVersion: map['outputVersion'] as String?,
         downloadedFilePath: map['downloadedFilePath'] as String?,
         metadata: Map<String, String>.from(map['metadata'] as Map? ?? {}),
         downloadedBytes: map['downloadedBytes'] as int? ?? 0,

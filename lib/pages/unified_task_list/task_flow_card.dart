@@ -732,7 +732,10 @@ class _FlowCheckpointDetails extends ConsumerWidget {
       }
       return;
     }
-    if (context.mounted) await openFile(payload.fileReference!, context);
+    if (context.mounted)
+      await openFile(payload.fileReference!, context,
+          checkpoint: payload.temporaryArtifact,
+          expectedVersion: payload.fileVersion);
   }
 
   List<FlowRunInput> _allInputs(List<FlowRunInput> inputs) => [
@@ -762,6 +765,17 @@ class _FlowCheckpointDetails extends ConsumerWidget {
         .lastOrNull;
     return name?.isNotEmpty == true ? name! : '#${index + 1}';
   }
+}
+
+// The checkpoint action verifies ownership before opening. Do not offer
+// a second action on the child that treats the same path as a library file.
+bool isTemporaryFlowOutput(FlowSubTask step, String? reference) {
+  if (reference == null) return false;
+  bool matches(FlowPayload? value) =>
+      value?.temporaryArtifact?.reference == reference ||
+      (value?.items?.any(matches) ?? false);
+  return matches(step.result) ||
+      step.childOperations.any((child) => matches(child.result));
 }
 
 class _ExpandedContent extends ConsumerWidget {
@@ -1032,6 +1046,12 @@ class _ExpandedContent extends ConsumerWidget {
     final input = FlowRunInput(
       text: execution.inputText,
       durationSec: execution.inputDurationSec,
+      fileName: execution.inputFileName,
+      mimeType: execution.inputMimeType,
+      ownedStoragePath: execution.inputStoragePath,
+      manifestStoragePath: execution.inputManifestStoragePath,
+      manifestType: execution.inputManifestType,
+      fileVersion: execution.inputFileVersion,
     );
     try {
       final ids = await ref
@@ -1247,7 +1267,9 @@ class _ExpandedContent extends ConsumerWidget {
         children.add(
           CatCatchTaskCard(
             key: ValueKey('catcatch_${child.id}'),
-            task: child,
+            task: isTemporaryFlowOutput(subTask, child.downloadedFilePath)
+                ? child.copyWith(clearDownloadedFilePath: true)
+                : child,
             isUnread: false,
             isFlowManaged: true,
             taskListViewportHeight: taskListViewportHeight,
@@ -1264,7 +1286,9 @@ class _ExpandedContent extends ConsumerWidget {
     if (task != null) {
       return CatCatchTaskCard(
         key: ValueKey('catcatch_${task.id}'),
-        task: task,
+        task: isTemporaryFlowOutput(subTask, task.downloadedFilePath)
+            ? task.copyWith(clearDownloadedFilePath: true)
+            : task,
         isUnread: false,
         isFlowManaged: true,
         taskListViewportHeight: taskListViewportHeight,
@@ -1287,7 +1311,9 @@ class _ExpandedContent extends ConsumerWidget {
     if (task != null) {
       return BackgroundTaskCard(
         key: ValueKey('bg_${task.id}'),
-        task: task,
+        task: isTemporaryFlowOutput(subTask, task.downloadedFilePath)
+            ? task.copyWith(clearDownloadedFilePath: true)
+            : task,
         isUnread: false,
         isFlowManaged: true,
         flowBlockTypeKey: subTask.blockTypeKey,
@@ -1306,7 +1332,9 @@ class _ExpandedContent extends ConsumerWidget {
     if (task != null) {
       return SynthesisTaskCard(
         key: ValueKey('synth_${task.id}'),
-        task: task,
+        task: isTemporaryFlowOutput(subTask, task.downloadedFilePath)
+            ? task.copyWith(clearDownloadedFilePath: true)
+            : task,
         isUnread: false,
         isFlowManaged: true,
       );
