@@ -10,6 +10,8 @@ import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/widgets/folder_picker_dialog.dart';
 import 'package:stroom/widgets/mermaid_render_widget.dart';
 
+import '../services/directory_mode.dart';
+import '../utils/file_record.dart';
 import '../widgets/constrained_text.dart';
 
 // ============================================================================
@@ -401,7 +403,11 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
         onRefreshFolders: () async => TextManifest.getAllFolders(),
       );
 
-      final userFileName = fileNameController.text.trim();
+      final unchangedName = DirectoryMode.enabled &&
+          fileNameController.text == existingRecord?.name;
+      final userFileName = unchangedName
+          ? fileNameController.text
+          : fileNameController.text.trim();
 
       if (selectedFolder == null || !mounted) return;
 
@@ -412,9 +418,10 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
         return;
       }
 
-      final baseName = userFileName.toLowerCase().endsWith('.mmd')
-          ? userFileName.substring(0, userFileName.length - '.mmd'.length)
-          : userFileName;
+      final baseName =
+          !unchangedName && userFileName.toLowerCase().endsWith('.mmd')
+              ? userFileName.substring(0, userFileName.length - '.mmd'.length)
+              : userFileName;
       if (baseName.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(l10n.mermaidEditorEmptyFileName)),
@@ -440,15 +447,23 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
           .label;
 
       final bytes = Uint8List.fromList(utf8.encode(content));
-      final hash = computeTextHash(bytes);
+      final hash = DirectoryMode.enabled ? '' : computeTextHash(bytes);
       final storageFileName = '$hash.txt';
 
       // Use user-provided filename (without extension for storage consistency)
       final saveName =
           existingRecord == null ? '$baseName-$typeLabel' : baseName;
       widget.testOnlyBeforeChartFolderNameLock?.call();
-      final finalName =
+      final fileName =
           await MermaidFolderNameLock.withLock(selectedFolder, () async {
+        if (DirectoryMode.enabled) {
+          final saved = existingRecord == null
+              ? await TextManifest.library
+                  .save(selectedFolder, saveName, 'mmd', bytes)
+              : await TextManifest.library.replace(
+                  existingRecord.id, selectedFolder, saveName, 'mmd', bytes);
+          return saved.visibleFileName;
+        }
         // Name selection and record publication must stay together so a
         // concurrent Mermaid save sees the newly published name.
         final records = await TextManifest.loadRecordsUncached();
@@ -555,7 +570,7 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
           }
         }
 
-        return finalName;
+        return '$finalName.mmd';
       });
 
       if (mounted) {
@@ -567,7 +582,7 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
           SnackBar(
             content: Text(
               l10n.mermaidEditorSavedToTextStorage(
-                '${selectedFolder.isEmpty ? l10n.rootFolder : selectedFolder}/$finalName.mmd',
+                '${selectedFolder.isEmpty ? l10n.rootFolder : selectedFolder}/$fileName',
               ),
             ),
             duration: const Duration(seconds: 2),

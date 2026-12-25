@@ -7,8 +7,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/text_storage_page.dart';
 import 'package:stroom/services/manifest_database.dart';
+import 'package:stroom/services/directory_mode.dart';
+import 'package:stroom/utils/directory_store.dart';
 import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/widgets/constrained_text.dart';
+import 'package:stroom/widgets/file_manager_view.dart';
 import 'package:stroom/widgets/folder_picker_dialog.dart';
 
 import '../../fake_file_picker.dart';
@@ -109,6 +112,51 @@ Widget _buildApp({
       ),
     );
 
+class _TextDirectory extends Fake implements DirectoryStore {
+  bool fail = false;
+  bool valid = false;
+  String sourceName = 'data.txt';
+  int writes = 0;
+  String? lastTarget;
+  @override
+  Future<String?> nativePath(String path) async =>
+      throw Exception('path unavailable');
+  @override
+  Future<String> copy(String source, String destination,
+      {bool? folder, bool exact = false}) async {
+    writes++;
+    lastTarget = destination;
+    return destination;
+  }
+
+  @override
+  Future<String> write(String path, Uint8List bytes,
+      {bool replace = false, bool exact = false}) async {
+    writes++;
+    lastTarget = path;
+    return path;
+  }
+
+  @override
+  Future<DirectoryFileStat> stat(String path) async =>
+      (size: 1, modified: DateTime.now());
+
+  @override
+  Future<List<DirectoryEntry>> list(
+          [String folder = '', int? matchingSize]) async =>
+      [];
+
+  @override
+  Future<Map<String, DirectoryFileStat>> scanFiles() async {
+    if (fail) throw StateError('unavailable');
+    return {sourceName: (size: 1, modified: DateTime.now())};
+  }
+
+  @override
+  Future<Uint8List> read(String path, {int? maxBytes}) async =>
+      Uint8List.fromList([valid ? 65 : 255]);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -125,6 +173,103 @@ void main() {
   tearDown(() {
     FilePickerPlatform.instance = originalPicker;
     ManifestDatabase.beforeJsonRecordRegistrationForTesting = null;
+  });
+
+  group('directory preview', () {
+    late _TextDirectory store;
+    setUp(() {
+      store = _TextDirectory();
+      DirectoryMode.enabled = true;
+      DirectoryMode.open = (_) => store;
+    });
+    tearDown(() {
+      DirectoryMode.enabled = false;
+      DirectoryMode.open = null;
+    });
+
+    for (final folder in [false, true]) {
+      testWidgets('committed copy retries only the scan (folder = $folder)',
+          (tester) async {
+        await tester.pumpWidget(_buildApp(locale: const Locale('en', 'US')));
+        await tester.pumpAndSettle();
+        final manager = tester.widget<FileManagerView<TextRecord>>(
+            find.byType(FileManagerView<TextRecord>));
+        store.fail = true;
+        if (folder) {
+          await manager.onCopyFolder('dir', 'target');
+        } else {
+          await manager.onCopyFile('data.txt', '');
+        }
+        await tester.pumpAndSettle();
+        store.fail = false;
+        await tester.tap(find.text('Retry'));
+        await tester.pumpAndSettle();
+        expect(store.writes, 1);
+      });
+    }
+    testWidgets(
+        'long multibyte imports and copies delegate suffixes to storage',
+        (tester) async {
+      store.sourceName = '${'文' * 83}.txt';
+      FilePickerPlatform.instance = _EmptyTextPicker(FakePlatformFile(
+          name: store.sourceName, bytes: Uint8List.fromList([65])));
+      await tester.pumpWidget(_buildApp());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('导入'));
+      await tester.pumpAndSettle();
+      expect(store.lastTarget, store.sourceName);
+      final manager = tester.widget<FileManagerView<TextRecord>>(
+          find.byType(FileManagerView<TextRecord>));
+      await manager.onCopyFile(store.sourceName, '');
+      expect(store.lastTarget, store.sourceName);
+    });
+    testWidgets('committed import retries only the scan', (tester) async {
+      FilePickerPlatform.instance = _EmptyTextPicker(
+          FakePlatformFile(name: 'test.txt', bytes: Uint8List.fromList([65])));
+      await tester.pumpWidget(_buildApp());
+      await tester.pumpAndSettle();
+      store.fail = true;
+      await tester.tap(find.text('导入'));
+      await tester.pumpAndSettle();
+      expect(store.writes, 1);
+      final retry =
+          AppLocalizations.of(tester.element(find.byType(TextStoragePage)))!
+              .actionRetry;
+      store.fail = false;
+      await tester.tap(find.text(retry));
+      await tester.pumpAndSettle();
+      expect(store.writes, 1);
+    });
+    testWidgets('scan failure after preview offers retry', (tester) async {
+      store.valid = true;
+      await tester.pumpWidget(_buildApp(locale: const Locale('en', 'US')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fm_file_data.txt')));
+      await tester.pumpAndSettle();
+      store.fail = true;
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Retry'), findsOneWidget);
+    });
+    testWidgets('invalid UTF-8 shows a load failure', (tester) async {
+      await tester.pumpWidget(_buildApp(locale: const Locale('en', 'US')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fm_file_data.txt')));
+      await tester.pumpAndSettle();
+      expect(find.text('Unable to load text content'), findsOneWidget);
+    });
+    testWidgets('automatic refresh offers retry after I/O failure',
+        (tester) async {
+      store.fail = true;
+      await tester.pumpWidget(_buildApp(
+          locale: const Locale('en', 'US'), themeMode: ThemeMode.dark));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('unavailable'), findsOneWidget);
+      store.fail = false;
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('fm_file_data.txt')), findsOneWidget);
+    });
   });
 
   testWidgets('imports a zero-byte text file', (tester) async {

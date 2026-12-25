@@ -1,10 +1,12 @@
 import 'dart:collection';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, setEquals;
 import 'package:flutter/material.dart';
 import 'package:stroom/widgets/stroom_menu_style.dart';
 
+import '../services/directory_mode.dart';
+import '../utils/directory_store.dart';
 import '../l10n/app_localizations.dart';
 
 import '../utils/batch_rename.dart';
@@ -87,6 +89,7 @@ class FileManagerView<T extends FileRecord> extends StatefulWidget {
 
   // Manifest helper statics
   final ManifestBridge manifestBridge;
+  final Future<Set<String>> Function()? readBatchCompanions;
 
   /// External signal from the outer PopScope in [HomePage].
   /// When this counter changes and [FileManagerView] is in a subfolder,
@@ -135,6 +138,7 @@ class FileManagerView<T extends FileRecord> extends StatefulWidget {
     required this.onToggleSort,
     this.onImport,
     required this.manifestBridge,
+    this.readBatchCompanions,
     this.navigateToParentSignal = 0,
     this.isActiveTab = true,
     this.tabResetSignal = 0,
@@ -160,7 +164,7 @@ class _FileManagerViewState<T extends FileRecord>
 
   /// 缓存缩略图 Widget，避免勾选等操作触发 setState 时重新从磁盘读取
   static const int _maxThumbnailCache = 200;
-  final LinkedHashMap<String, Widget> _thumbnailCache = LinkedHashMap();
+  final LinkedHashMap<String, (T, Widget)> _thumbnailCache = LinkedHashMap();
 
   /// 缩略图缓存的记录集合指纹（排序后的 id 列表）。
   /// 记录是不可变的：内容变化总是产生新 id 的新记录，
@@ -181,12 +185,32 @@ class _FileManagerViewState<T extends FileRecord>
     _cacheFingerprint = _recordsFingerprint(widget.sortedRecords);
     // 同步初始文件夹状态到外部 Provider，确保 filesPageCurrentFolderProvider
     // 在新标签页首次创建时正确地反映当前文件夹
-    widget.config.onCurrentFolderChanged?.call(_currentFolder);
+    if (widget.isActiveTab) {
+      widget.config.onCurrentFolderChanged?.call(_currentFolder);
+    }
   }
 
   @override
   void didUpdateWidget(covariant FileManagerView<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (DirectoryMode.enabled) {
+      // A path reused by a different entry type must never inherit a
+      // selection, especially while a delete confirmation is open.
+      if (_selectedIds.isNotEmpty) {
+        final files = widget.sortedRecords.map((r) => r.id).toSet();
+        _selectedIds.removeWhere((id) => oldWidget.folders.contains(id)
+            ? !widget.folders.contains(id) || files.contains(id)
+            : !files.contains(id) || widget.folders.contains(id));
+        if (_selectedIds.isEmpty) _selectionMode = false;
+      }
+      if (!_batchRenameActive &&
+          _currentFolder.isNotEmpty &&
+          !widget.folders.contains(_currentFolder)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _recoverFolder();
+        });
+      }
+    }
     // 标签页从不活动变为活动时，把当前文件夹同步到外部 Provider。
     // 否则 HomePage 的返回逻辑可能读到其他标签页留下的过期路径，
     // 导致系统返回键被消费却没有任何导航（用户被困在文件页）。
@@ -196,6 +220,14 @@ class _FileManagerViewState<T extends FileRecord>
     // 数据记录引用变化时清空缩略图缓存（按 id 集合指纹判断，
     // 记录内容不变则不清理）
     final fingerprint = _recordsFingerprint(widget.sortedRecords);
+    if (DirectoryMode.enabled &&
+        !_batchRenameActive &&
+        (fingerprint != _cacheFingerprint ||
+            !setEquals(widget.folders, oldWidget.folders))) {
+      // An observed deletion invalidates path identity, even if another file
+      // with the same name appears before the user opens the undo dialog.
+      _lastBatchRename = null;
+    }
     if (fingerprint != _cacheFingerprint) {
       _thumbnailCache.clear();
       _cacheFingerprint = fingerprint;
@@ -235,14 +267,20 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   /// 向缩略图缓存中添加条目，达到 [_maxThumbnailCache] 上限时淘汰最旧的条目。
-  Widget _putThumbnailCache(String key, Widget Function() builder) {
-    if (_thumbnailCache.containsKey(key)) {
-      return _thumbnailCache[key]!;
+  Widget _thumbnail(T file) {
+    // Sorting retains record identity. Scans replace it even when an external
+    // edit preserved the path, file size and modification timestamp.
+    final cached = _thumbnailCache[file.id];
+    if (cached != null &&
+        (!DirectoryMode.enabled || identical(cached.$1, file))) {
+      return cached.$2;
     }
-    if (_thumbnailCache.length >= _maxThumbnailCache) {
+    if (cached == null && _thumbnailCache.length >= _maxThumbnailCache) {
       _thumbnailCache.remove(_thumbnailCache.keys.first);
     }
-    return _thumbnailCache.putIfAbsent(key, builder);
+    final thumbnail = widget.config.fileThumbnailBuilder!(file);
+    _thumbnailCache[file.id] = (file, thumbnail);
+    return thumbnail;
   }
 
   // ====================================================================
@@ -257,7 +295,15 @@ class _FileManagerViewState<T extends FileRecord>
     });
   }
 
+  // Independent folder and record scans can briefly disagree, or one can fail.
+  // Never allow a stale file row to select a folder for recursive deletion.
+  bool _ambiguous(String id) =>
+      DirectoryMode.enabled &&
+      widget.folders.contains(id) &&
+      widget.sortedRecords.any((file) => file.id == id);
+
   void _toggleSelection(String id) {
+    if (_ambiguous(id)) return;
     setState(() {
       if (_selectedIds.contains(id)) {
         _selectedIds.remove(id);
@@ -268,21 +314,15 @@ class _FileManagerViewState<T extends FileRecord>
   }
 
   void _enterSelectionMode(String id) {
+    if (_ambiguous(id)) return;
     setState(() {
       _selectionMode = true;
       _selectedIds.add(id);
     });
   }
 
-  void _toggleFolderSelection(String folderPath) {
-    setState(() {
-      if (_selectedIds.contains(folderPath)) {
-        _selectedIds.remove(folderPath);
-      } else {
-        _selectedIds.add(folderPath);
-      }
-    });
-  }
+  void _toggleFolderSelection(String folderPath) =>
+      _toggleSelection(folderPath);
 
   /// Subfolder paths visible in the current folder
   List<String> _currentFolderSubfolders() {
@@ -299,7 +339,10 @@ class _FileManagerViewState<T extends FileRecord>
         .map((r) => r.id)
         .toSet();
     final folderPaths = _currentFolderSubfolders().toSet();
-    return {...fileIds, ...folderPaths};
+    final visible = {...fileIds, ...folderPaths};
+    if (DirectoryMode.enabled)
+      visible.removeAll(fileIds.intersection(folderPaths));
+    return visible;
   }
 
   void _selectAll() {
@@ -308,9 +351,18 @@ class _FileManagerViewState<T extends FileRecord>
     });
   }
 
+  void _recoverFolder() {
+    if (!mounted || _batchRenameActive) return;
+    var folder = _currentFolder;
+    while (folder.isNotEmpty && !widget.folders.contains(folder)) {
+      folder = widget.manifestBridge.getParentFolderPath(folder);
+    }
+    if (folder != _currentFolder) _setCurrentFolder(folder);
+  }
+
   void _setCurrentFolder(String folder) {
     setState(() => _currentFolder = folder);
-    widget.config.onCurrentFolderChanged?.call(folder);
+    if (widget.isActiveTab) widget.config.onCurrentFolderChanged?.call(folder);
   }
 
   // ====================================================================
@@ -1081,11 +1133,7 @@ class _FileManagerViewState<T extends FileRecord>
                       top: Radius.circular(15),
                     ),
                     child: hasThumbnailBuilder
-                        ? _putThumbnailCache(
-                            file.id,
-                            () =>
-                                widget.config.fileThumbnailBuilder!.call(file),
-                          )
+                        ? _thumbnail(file)
                         : widget.config.fileIconBuilder(file),
                   ),
                 ),
@@ -1104,7 +1152,7 @@ class _FileManagerViewState<T extends FileRecord>
                     children: [
                       Expanded(
                         child: ConstrainedText(
-                          '${file.name}.${file.format}',
+                          file.visibleFileName,
                           style: const TextStyle(fontSize: 10),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -1428,10 +1476,7 @@ class _FileManagerViewState<T extends FileRecord>
                   clipBehavior:
                       hasThumbnailBuilder ? Clip.antiAlias : Clip.none,
                   child: hasThumbnailBuilder
-                      ? _putThumbnailCache(
-                          file.id,
-                          () => widget.config.fileThumbnailBuilder!.call(file),
-                        )
+                      ? _thumbnail(file)
                       : widget.config.fileIconBuilder(file),
                 ),
               // File info
@@ -1440,7 +1485,7 @@ class _FileManagerViewState<T extends FileRecord>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     ConstrainedText(
-                      '${file.name}.${file.format}',
+                      file.visibleFileName,
                       style: const TextStyle(
                         fontWeight: FontWeight.w500,
                         fontSize: 15,
@@ -1662,7 +1707,7 @@ class _FileManagerViewState<T extends FileRecord>
 
     if (result == null) return;
     if (!mounted) return;
-    final rawName = result.$1.trim();
+    final rawName = _renameInput(result.$1, currentName);
     final newFormat = result.$2;
     // 名称与格式都未修改时视为无操作。
     // 注意：存储名可能以 .$format 结尾（如导入 report.txt.txt 时
@@ -1677,10 +1722,14 @@ class _FileManagerViewState<T extends FileRecord>
     // 仅在名称确实被修改时剥离：存储名本身以 .$format 结尾（导入
     // 场景）且只切换格式时，名称中的 .txt 是名字的一部分，不能剥掉
     if (rawName != currentName) {
-      if (newName.endsWith('.$format')) {
+      bool endsWithFormat(String value) => DirectoryMode.enabled
+          ? value.isNotEmpty &&
+              newName.toLowerCase().endsWith('.${value.toLowerCase()}')
+          : newName.endsWith('.$value');
+      if (endsWithFormat(format)) {
         newName = newName.substring(0, newName.length - format.length - 1);
       }
-      if (newFormat != format && newName.endsWith('.$newFormat')) {
+      if (newFormat != format && endsWithFormat(newFormat)) {
         newName = newName.substring(0, newName.length - newFormat.length - 1);
       }
     }
@@ -1689,7 +1738,11 @@ class _FileManagerViewState<T extends FileRecord>
 
     // 文件名校验：拒绝空名/超长/路径分隔符与 Windows 非法字符，
     // 否则非法文件名会在导出时引发路径错误
-    final nameError = widget.manifestBridge.validateFileName(newName);
+    final nameError = DirectoryMode.enabled && newName == currentName
+        ? DirectoryStore.isValidPath('$newName.$newFormat')
+            ? null
+            : AppLocalizations.of(context)!.batchDlgConflictError
+        : widget.manifestBridge.validateFileName(newName);
     if (nameError != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -1730,6 +1783,7 @@ class _FileManagerViewState<T extends FileRecord>
         await widget.onRenameFile(fileId, newName);
       }
     } catch (e) {
+      await _reloadAfterMutationError();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -1794,6 +1848,7 @@ class _FileManagerViewState<T extends FileRecord>
       try {
         await widget.onMoveFile(fileId, selectedFolder);
       } catch (e) {
+        await _reloadAfterMutationError();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -1883,6 +1938,7 @@ class _FileManagerViewState<T extends FileRecord>
       try {
         await widget.onDeleteFile(fileId);
       } catch (e) {
+        await _reloadAfterMutationError();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -1969,6 +2025,17 @@ class _FileManagerViewState<T extends FileRecord>
     return true;
   }
 
+  /// Some paths may already have been committed before a later item failed.
+  Future<void> _reloadAfterMutationError() async {
+    if (!mounted || !DirectoryMode.enabled) return;
+    try {
+      await widget.onRefresh();
+    } catch (_) {
+      // Preserve the original operation error and discard stale selections.
+      _exitSelectionMode();
+    }
+  }
+
   Future<void> _deleteSelected() async {
     if (_selectedIds.isEmpty) return;
     final confirmed = await showDialog<bool>(
@@ -2033,6 +2100,7 @@ class _FileManagerViewState<T extends FileRecord>
           await widget.onDeleteFolders(topLevelFolders);
         }
       } catch (e) {
+        await _reloadAfterMutationError();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -2077,14 +2145,24 @@ class _FileManagerViewState<T extends FileRecord>
           .where((record) => adjustedFileIds.contains(record.id))
           .toList();
       final filePaths = <String>[];
-      for (final file in selectedFiles) {
-        filePaths.add(
-          await widget.userVisibleExportPathBuilder?.call(file) ??
-              (file.folder.isEmpty
-                  ? '${file.name}.${file.format}'
-                  : '${file.folder}/${file.name}.${file.format}'),
-        );
+      try {
+        for (final file in selectedFiles) {
+          filePaths.add(
+            await widget.userVisibleExportPathBuilder?.call(file) ??
+                (file.folder.isEmpty
+                    ? file.visibleFileName
+                    : '${file.folder}/${file.visibleFileName}'),
+          );
+        }
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              AppLocalizations.of(context)!.ttsExportFailed(error.toString())),
+        ));
+        return;
       }
+      if (!mounted) return;
       try {
         validateUserVisibleExportPaths(
           files: filePaths,
@@ -2146,6 +2224,34 @@ class _FileManagerViewState<T extends FileRecord>
   Future<void> _exportFolder(String folderName) async {
     if (widget.onExportFolder != null) {
       await widget.onExportFolder!(folderName);
+    }
+  }
+
+  Future<void> _checkMovePaths(List<String> folders, List<String> files,
+      String destination, Set<String> liveFolders) async {
+    final companions = await widget.readBatchCompanions?.call();
+    if (!mounted) return;
+    final occupied = {
+      for (final path in {...widget.folders, ...liveFolders, ...?companions})
+        directoryPathKey(path),
+      for (final record in widget.sortedRecords) directoryPathKey(record.id),
+    };
+    void reserve(String path) {
+      if (!occupied.add(directoryPathKey(path))) throw DirectoryConflict(path);
+    }
+
+    String target(String source) {
+      final name = source.split('/').last;
+      return destination.isEmpty ? name : '$destination/$name';
+    }
+
+    for (final folder in folders) {
+      reserve(target(folder));
+    }
+    for (final file in files) {
+      final path = target(file);
+      reserve(path);
+      if (companions != null) reserve('$path.txt');
     }
   }
 
@@ -2246,6 +2352,20 @@ class _FileManagerViewState<T extends FileRecord>
       // 先移动文件夹再移动文件：文件夹操作被拒绝/失败时
       // 文件尚未移动，避免出现部分执行
       try {
+        if (DirectoryMode.enabled) {
+          try {
+            await _checkMovePaths(
+                topLevelFolders, adjustedFileIds, selectedFolder, liveFolders);
+          } on DirectoryConflict {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  content: Text(AppLocalizations.of(context)!
+                      .fileManagerMoveNameConflict)));
+            }
+            return;
+          }
+          if (!mounted) return;
+        }
         if (topLevelFolders.isNotEmpty) {
           await widget.onMoveFolders(topLevelFolders, selectedFolder);
         }
@@ -2253,6 +2373,7 @@ class _FileManagerViewState<T extends FileRecord>
           await widget.onMoveFiles(adjustedFileIds, selectedFolder);
         }
       } catch (e) {
+        await _reloadAfterMutationError();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -2349,6 +2470,7 @@ class _FileManagerViewState<T extends FileRecord>
         adjustedFileIds.map((id) => widget.onCopyFile(id, selectedFolder)),
       );
     } catch (e) {
+      await _reloadAfterMutationError();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -2381,7 +2503,20 @@ class _FileManagerViewState<T extends FileRecord>
     final selectedFiles =
         widget.sortedRecords.where((r) => fileIds.contains(r.id)).toList();
 
+    Set<String>? companions;
+    try {
+      companions = await widget.readBatchCompanions?.call();
+    } catch (error) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(AppLocalizations.of(context)!
+              .batchRunReadFailed(error.toString())),
+        ));
+      return;
+    }
+    if (!mounted) return;
     final plan = await showBatchRenameDialog<T>(
+      companions: companions,
       context: context,
       selectedFiles: selectedFiles,
       selectedFolders: folderNames,
@@ -2402,26 +2537,30 @@ class _FileManagerViewState<T extends FileRecord>
     await widget.onRefresh();
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) throw StateError(closedError);
+    final companions = await widget.readBatchCompanions?.call();
+    if (!mounted) throw StateError(closedError);
     return BatchRenameSnapshot([
-      for (final r in widget.sortedRecords)
-        BatchRenameItem(
-          id: r.id,
-          isFolder: false,
-          name: r.name,
-          format: r.format,
-          folder: r.folder,
-          createdAt: r.createdAt,
-          modifiedAt: r.modifiedAt,
-          size: r.size,
-        ),
-    ], widget.folders);
+      for (final r in widget.sortedRecords) batchRenameFileItem(r),
+    ], widget.folders, companions: companions);
   }
 
   Future<void> _applyBatchRenamePlan(BatchRenamePlan? plan) async {
     if (_batchRenameActive) return;
     setState(() => _batchRenameActive = true);
     try {
-      await widget.onRefresh();
+      if (DirectoryMode.enabled && plan == null) {
+        final current = await _renameSnapshot();
+        if (!mounted) return;
+        if (_lastBatchRename?.after.sameNames(current) != true) {
+          setState(() => _lastBatchRename = null);
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(AppLocalizations.of(context)!.batchRunUndoInfo),
+          ));
+          return;
+        }
+      } else {
+        await widget.onRefresh();
+      }
       if (!mounted) return;
       final result = await showBatchRenameRunDialog(
         context: context,
@@ -2447,7 +2586,10 @@ class _FileManagerViewState<T extends FileRecord>
           ),
         );
     } finally {
-      if (mounted) setState(() => _batchRenameActive = false);
+      if (mounted) {
+        setState(() => _batchRenameActive = false);
+        if (DirectoryMode.enabled) _recoverFolder();
+      }
     }
   }
 
@@ -2589,11 +2731,14 @@ class _FileManagerViewState<T extends FileRecord>
     }
   }
 
+  // Physical names may start with spaces. Normalize only user edits.
+  String _renameInput(String input, String initial) =>
+      DirectoryMode.enabled && input == initial ? initial : input.trim();
+
   Future<void> _renameFolder(String folderName) async {
     // 预填基础名而不是完整路径，避免用户手动删除路径前缀
-    _renameController.text = widget.manifestBridge.getFolderBaseName(
-      folderName,
-    );
+    final initial = widget.manifestBridge.getFolderBaseName(folderName);
+    _renameController.text = initial;
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -2636,7 +2781,7 @@ class _FileManagerViewState<T extends FileRecord>
             onPressed: () {
               // 总是弹出对话框：名称校验在关闭后进行（SnackBar 提示），
               // 避免按钮无响应让用户困惑（含空名称）
-              Navigator.pop(ctx, _renameController.text.trim());
+              Navigator.pop(ctx, _renameInput(_renameController.text, initial));
             },
             child: ConstrainedText(
               AppLocalizations.of(context)!.fileManagerRename,
@@ -2653,9 +2798,7 @@ class _FileManagerViewState<T extends FileRecord>
     // 未修改名称时视为无操作，否则会把 baseName 当作完整路径传给
     // provider 触发重命名，而无操作重命名会触发
     // removeFolder/removeFolderFromCache 导致数据丢失
-    if (result != null &&
-        result != widget.manifestBridge.getFolderBaseName(folderName) &&
-        result != folderName) {
+    if (result != null && result != initial && result != folderName) {
       final error = widget.manifestBridge.validateFolderName(result);
       if (error != null) {
         if (mounted) {
@@ -2690,6 +2833,7 @@ class _FileManagerViewState<T extends FileRecord>
       try {
         await widget.onRenameFolder(folderName, result);
       } catch (e) {
+        await _reloadAfterMutationError();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -2768,6 +2912,7 @@ class _FileManagerViewState<T extends FileRecord>
     try {
       await widget.onMoveFolder(folderName, selectedFolder);
     } catch (e) {
+      await _reloadAfterMutationError();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -2873,17 +3018,20 @@ class _FileManagerViewState<T extends FileRecord>
           widget.sortedRecords.where((r) => r.folder == desc).length;
     }
     final fileCount = directCount + subFileCount;
-    final message = fileCount > 0
+    final message = DirectoryMode.enabled
         ? AppLocalizations.of(context)!
-            .fileManagerDeleteFolderConfirm(fileCount, folderName)
-        : descendants.isNotEmpty
+            .fileManagerDeleteDirectoryConfirm(folderName)
+        : fileCount > 0
             ? AppLocalizations.of(context)!
-                .fileManagerDeleteEmptyFolderWithSubfoldersConfirm(
-                descendants.length,
-                folderName,
-              )
-            : AppLocalizations.of(context)!
-                .fileManagerDeleteEmptyFolderConfirm(folderName);
+                .fileManagerDeleteFolderConfirm(fileCount, folderName)
+            : descendants.isNotEmpty
+                ? AppLocalizations.of(context)!
+                    .fileManagerDeleteEmptyFolderWithSubfoldersConfirm(
+                    descendants.length,
+                    folderName,
+                  )
+                : AppLocalizations.of(context)!
+                    .fileManagerDeleteEmptyFolderConfirm(folderName);
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -2925,6 +3073,7 @@ class _FileManagerViewState<T extends FileRecord>
       try {
         await widget.onDeleteFolder(folderName);
       } catch (e) {
+        await _reloadAfterMutationError();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -3147,7 +3296,7 @@ class _RenameFileDialogState extends State<_RenameFileDialog> {
             // 总是弹出对话框：名称校验在关闭后进行（SnackBar 提示），
             // 避免按钮无响应让用户困惑（含空名称）
             Navigator.pop(context, (
-              widget.controller.text.trim(),
+              widget.controller.text,
               _selectedFormat,
             ));
           },

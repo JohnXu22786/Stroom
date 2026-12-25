@@ -18,6 +18,17 @@ import '../utils/sort_config.dart';
 
 import 'constrained_text.dart';
 
+BatchRenameItem batchRenameFileItem(FileRecord r) => BatchRenameItem(
+      id: r.id,
+      isFolder: false,
+      name: r.name,
+      format: r.visibleFormat,
+      folder: r.folder,
+      createdAt: r.createdAt,
+      modifiedAt: r.modifiedAt,
+      size: r.size,
+    );
+
 /// 弹出批量重命名面板（对标「拖把更名器 XTools」）。
 /// 返回用户确认后的 [BatchRenamePlan]；取消或关闭返回 null。
 Future<BatchRenamePlan?> showBatchRenameDialog<T extends FileRecord>({
@@ -25,6 +36,7 @@ Future<BatchRenamePlan?> showBatchRenameDialog<T extends FileRecord>({
   required List<T> selectedFiles,
   required List<String> selectedFolders,
   required List<T> allRecords,
+  Set<String>? companions,
   required Set<String> allFolders,
   required ManifestBridge bridge,
   required SortConfig initialSort,
@@ -37,32 +49,9 @@ Future<BatchRenamePlan?> showBatchRenameDialog<T extends FileRecord>({
         name: bridge.getFolderBaseName(f),
         folder: bridge.getParentFolderPath(f),
       ),
-    for (final r in selectedFiles)
-      BatchRenameItem(
-        id: r.id,
-        isFolder: false,
-        name: r.name,
-        format: r.format,
-        folder: r.folder,
-        createdAt: r.createdAt,
-        modifiedAt: r.modifiedAt,
-        size: r.size,
-      ),
+    for (final r in selectedFiles) batchRenameFileItem(r),
   ];
-  final allFileItems = allRecords
-      .map(
-        (r) => BatchRenameItem(
-          id: r.id,
-          isFolder: false,
-          name: r.name,
-          format: r.format,
-          folder: r.folder,
-          createdAt: r.createdAt,
-          modifiedAt: r.modifiedAt,
-          size: r.size,
-        ),
-      )
-      .toList();
+  final allFileItems = allRecords.map(batchRenameFileItem).toList();
 
   return showDialog<BatchRenamePlan>(
     context: context,
@@ -71,6 +60,7 @@ Future<BatchRenamePlan?> showBatchRenameDialog<T extends FileRecord>({
       items: items,
       allFolders: allFolders,
       allFiles: allFileItems,
+      companions: companions,
       bridge: bridge,
       initialConfig: BatchRenameConfig(
         sortField: initialSort.field,
@@ -85,6 +75,7 @@ class BatchRenameDialog extends StatefulWidget {
   final List<BatchRenameItem> items;
   final Set<String> allFolders;
   final List<BatchRenameItem> allFiles;
+  final Set<String>? companions;
   final ManifestBridge bridge;
   final BatchRenameConfig initialConfig;
   const BatchRenameDialog({
@@ -92,6 +83,7 @@ class BatchRenameDialog extends StatefulWidget {
     required this.items,
     required this.allFolders,
     required this.allFiles,
+    this.companions,
     required this.bridge,
     required this.initialConfig,
   });
@@ -109,6 +101,8 @@ enum _PreviewFilter { all, changed, errors, unchanged, excluded }
 
 String _localizedPlannerError(String error, AppLocalizations strings) {
   switch (error) {
+    case BatchRenameResult.invalidPath:
+      return strings.batchDlgConflictError;
     case '同一文件夹内存在同名文件':
       return strings.batchDlgFileNameConflict;
     case '目标位置已存在同名文件夹':
@@ -277,6 +271,7 @@ class _BatchRenameDialogState extends State<BatchRenameDialog> {
         bridge: widget.bridge,
         allFolders: widget.allFolders,
         allFiles: widget.allFiles,
+        companions: widget.companions,
         excludedKeys: _excluded,
         overrides: _overrides,
       ),
@@ -298,6 +293,7 @@ class _BatchRenameDialogState extends State<BatchRenameDialog> {
         bridge: widget.bridge,
         allFolders: widget.allFolders,
         allFiles: widget.allFiles,
+        companions: widget.companions,
         excludedKeys: Set.of(_excluded),
         overrides: Map.of(_overrides),
         regexWorker: worker,

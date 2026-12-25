@@ -3864,6 +3864,11 @@ class AppLocalizationsAr extends AppLocalizations {
       'يوجد مجلد بالاسم نفسه في الوجهة، أو أن الوجهة هي المجلد نفسه. تم إلغاء العملية.';
 
   @override
+  String fileManagerDeleteDirectoryConfirm(Object name) {
+    return 'هل تريد حذف المجلد «$name» وكل محتوياته؟ لا يمكن التراجع عن هذا الإجراء.';
+  }
+
+  @override
   String fileManagerDeleteFolderConfirm(Object count, Object name) {
     return 'هل تريد حذف المجلد «$name»؟ سيُحذف أيضًا $count من ملفاته.';
   }
@@ -7889,6 +7894,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String audioPlayerSelectTextFailure(String error) {
     return 'فشل اختيار النص: $error';
   }
+
+  @override
+  String get audioPlayerShortenName =>
+      'اختصر اسم الملف الصوتي قبل إضافة النص الأصلي.';
 
   @override
   String get audioPlayerCannotReadTextFile => 'تعذّرت قراءة الملف النصي';
@@ -16197,6 +16206,11 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
       'يوجد مجلد بالاسم نفسه في الوجهة، أو أن الوجهة هي المجلد نفسه. تم إلغاء العملية.';
 
   @override
+  String fileManagerDeleteDirectoryConfirm(Object name) {
+    return 'هل تريد حذف المجلد «$name» وكل محتوياته؟ لا يمكن التراجع عن هذا الإجراء.';
+  }
+
+  @override
   String fileManagerDeleteFolderConfirm(Object count, Object name) {
     return 'هل تريد حذف المجلد «$name»؟ سيُحذف أيضًا $count من ملفاته.';
   }
@@ -20222,6 +20236,10 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String audioPlayerSelectTextFailure(String error) {
     return 'فشل اختيار النص: $error';
   }
+
+  @override
+  String get audioPlayerShortenName =>
+      'اختصر اسم الملف الصوتي قبل إضافة النص الأصلي.';
 
   @override
   String get audioPlayerCannotReadTextFile => 'تعذّرت قراءة الملف النصي';

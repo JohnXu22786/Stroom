@@ -2,6 +2,8 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:uuid/uuid.dart';
 import 'file_record.dart';
+import '../services/directory_library.dart';
+import '../services/directory_mode.dart';
 import '../services/manifest_operations.dart';
 import 'folder_path_utils.dart';
 import 'content_hash_save_lock.dart';
@@ -47,9 +49,9 @@ class VideoRecord
         id = id ?? 'vid_${const Uuid().v4()}';
 
   /// 实体文件存储名
-  String get storageFileName => '$hash.$format';
+  String get storageFileName => DirectoryMode.enabled ? id : '$hash.$format';
   @override
-  String get storagePath => '$hash.$format';
+  String get storagePath => storageFileName;
 
   Map<String, dynamic> toMap() => {
         'id': id,
@@ -141,6 +143,8 @@ String computeVideoHash(Uint8List data) {
 
 /// Video file manifest — delegates to [ManifestOperations].
 class VideoManifest {
+  static final library =
+      DirectoryLibrary<VideoRecord>('videos', VideoRecord.fromMap);
   static final _saveLocks = ContentHashSaveLock();
   static final _ops = ManifestOperations<VideoRecord>(
     manifestKey: 'video_manifest',
@@ -152,11 +156,13 @@ class VideoManifest {
     thumbnailExtension: '.jpg',
   );
 
-  static Future<List<VideoRecord>> loadRecords() => _ops.loadRecords();
+  static Future<List<VideoRecord>> loadRecords() =>
+      DirectoryMode.enabled ? library.records() : _ops.loadRecords();
 
   /// Loads records while preserving read failures for callers that display them.
-  static Future<List<VideoRecord>> loadRecordsStrict() =>
-      _ops.loadRecords(forceRefresh: true, throwOnError: true);
+  static Future<List<VideoRecord>> loadRecordsStrict() => DirectoryMode.enabled
+      ? library.records()
+      : _ops.loadRecords(forceRefresh: true, throwOnError: true);
 
   /// Include file writing, thumbnail generation, and record insertion in the
   /// action so deletion cannot remove bytes before their new record is saved.
@@ -240,6 +246,7 @@ class VideoManifest {
 
   static Future<void> deleteRecord(String id,
       {bool preserveFiles = false}) async {
+    if (DirectoryMode.enabled) return library.delete(id);
     while (true) {
       final records = await _ops.loadRecords();
       VideoRecord? record;
@@ -277,6 +284,7 @@ class VideoManifest {
   }
 
   static Future<void> deleteRecords(List<String> ids) async {
+    if (DirectoryMode.enabled) return library.deleteFiles(ids);
     final idSet = ids.toSet();
     while (true) {
       final records = await _ops.loadRecords();
@@ -349,8 +357,11 @@ class VideoManifest {
   }
 
   static Future<void> renameRecord(String id, String newName) =>
-      _ops.renameRecord(id, newName);
+      DirectoryMode.enabled
+          ? library.renameFile(id, newName)
+          : _ops.renameRecord(id, newName);
   static Future<void> moveRecord(String id, String targetFolder) async {
+    if (DirectoryMode.enabled) return library.moveFile(id, targetFolder);
     while (true) {
       final records = await _ops.loadRecords();
       VideoRecord? current;
@@ -437,12 +448,15 @@ class VideoManifest {
 
   static Future<String> writeFile(String fileName, Uint8List data) =>
       _ops.writeFile(fileName, data);
-  static Future<bool> fileExists(String fileName) => _ops.fileExists(fileName);
+  static Future<bool> fileExists(String fileName) => DirectoryMode.enabled
+      ? library.resolve(fileName).then((path) => path != null)
+      : _ops.fileExists(fileName);
   static Future<Uint8List?> readFile(String fileName) =>
-      _ops.readFile(fileName);
+      DirectoryMode.enabled ? library.read(fileName) : _ops.readFile(fileName);
   static Future<bool> deleteFile(String fileName) => _ops.deleteFile(fileName);
-  static Future<String?> readFilePath(String fileName) =>
-      _ops.readFilePath(fileName);
+  static Future<String?> readFilePath(String fileName) => DirectoryMode.enabled
+      ? library.resolve(fileName)
+      : _ops.readFilePath(fileName);
 
   /// Derived from the configured [thumbnailExtension] in [_ops].
   static String get _thumbExtension => _ops.thumbnailExtension;
@@ -459,11 +473,14 @@ class VideoManifest {
   }
 
   // Folder management
-  static Future<Set<String>> getAllFolders() => _ops.getAllFolders();
-  static Future<void> addFolder(String name) =>
-      FolderMembershipLock.withAddLock('video', name,
+  static Future<Set<String>> getAllFolders() =>
+      DirectoryMode.enabled ? library.folders() : _ops.getAllFolders();
+  static Future<void> addFolder(String name) => DirectoryMode.enabled
+      ? library.createFolder(name)
+      : FolderMembershipLock.withAddLock('video', name,
           () => _withFolderPathLocks([name], () => _ops.addFolder(name)));
   static Future<void> removeFolder(String name) async {
+    if (DirectoryMode.enabled) return library.delete(name, folder: true);
     await FolderMembershipLock.withDeleteLock('video', name, () async {
       await withFolderMutationLock(name, () async {
         final records = await _ops.loadRecords();
@@ -500,7 +517,7 @@ class VideoManifest {
   /// Get descendant folder paths using the manifest's internal state.
   static Future<List<String>> getAllDescendantFolderPaths(
       String parentPath) async {
-    final allPaths = await _ops.getAllFolders();
+    final allPaths = await getAllFolders();
     return FolderPathUtils.getAllDescendantFolderPaths(parentPath, allPaths);
   }
 

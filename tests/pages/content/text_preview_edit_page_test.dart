@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/pages/mermaid_chart_page.dart';
 import 'package:stroom/pages/text_preview_edit_page.dart';
 import 'package:stroom/services/manifest_database.dart';
+import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/utils/text_manifest.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stroom/l10n/app_localizations.dart';
@@ -681,6 +682,24 @@ void main() {
     });
 
     // ==================== Title ====================
+
+    testWidgets('directory preview title keeps exact filename', (tester) async {
+      DirectoryMode.enabled = true;
+      addTearDown(() => DirectoryMode.enabled = false);
+      final file = TextRecord(
+          id: 'docs/note.MD',
+          folder: 'docs',
+          name: 'note',
+          hash: '',
+          format: 'md',
+          createdAt: DateTime.now(),
+          size: 1);
+      await tester.pumpWidget(_buildTestApp(file, testContent));
+      await navigateToEditor(tester);
+      expect(find.text('note.MD'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    });
 
     testWidgets('initial page shows correct title', (tester) async {
       final customFile = TextRecord(

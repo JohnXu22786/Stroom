@@ -9,6 +9,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
 
+import '../services/directory_mode.dart';
+import '../utils/file_record.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/text_provider.dart';
 import '../utils/system_pick_utils.dart';
@@ -42,18 +44,16 @@ class TextStoragePage extends ConsumerStatefulWidget {
 }
 
 class _TextStoragePageState extends ConsumerState<TextStoragePage> {
+  late final Future<void> Function() _refresh;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(textRecordsProvider.notifier).loadRecords();
-      ref.read(textFolderListProvider.notifier).loadFolders();
-    });
-    // 重新进入文件页（切换底部导航）时 filesRefreshSignalProvider 递增：
-    // 只重载数据，不重建页面，保留已打开的文件夹层级。
-    ref.listenManual(filesRefreshSignalProvider, (prev, next) {
-      ref.read(textRecordsProvider.notifier).loadRecords();
-      ref.read(textFolderListProvider.notifier).loadFolders();
+    _refresh = listenForLibraryRefresh(context, ref, () async {
+      await Future.wait([
+        ref.read(textRecordsProvider.notifier).loadRecords(),
+        ref.read(textFolderListProvider.notifier).loadFolders(),
+      ]);
     });
   }
 
@@ -128,7 +128,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
       for (final file in files) {
         final bytes = await file.readAsBytes();
         final content = utf8.decode(bytes);
-        final hash = computeTextHash(bytes);
+        final hash = DirectoryMode.enabled ? '' : computeTextHash(bytes);
         final rawName = sanitizeFileName(file.name);
         final ext = p.extension(rawName).replaceAll('.', '').toLowerCase();
         final format = ext.isNotEmpty ? ext : 'txt';
@@ -142,6 +142,13 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
           }
           continue;
         }
+        if (DirectoryMode.enabled) {
+          await TextManifest.library.save(_currentFolder,
+              p.basenameWithoutExtension(rawName), format, bytes);
+          importedCount++;
+          continue;
+        }
+
         final displayName = uniqueTextRecordName(
           p.basenameWithoutExtension(rawName),
           format,
@@ -171,8 +178,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
         dialogShown = false;
       }
 
-      await ref.read(textRecordsProvider.notifier).loadRecords();
-      await ref.read(textFolderListProvider.notifier).loadFolders();
+      await _refresh();
       // 没有任何文件被导入（如全部跳过）时不显示成功提示
       if (mounted && importedCount > 0) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -226,8 +232,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
     );
 
     if (result != null && mounted) {
-      await ref.read(textRecordsProvider.notifier).loadRecords();
-      await ref.read(textFolderListProvider.notifier).loadFolders();
+      await _refresh();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -243,7 +248,12 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
   // ====================================================================
 
   Future<void> _previewText(TextRecord file) async {
-    final content = await TextManifest.readText(file.storagePath);
+    String? content;
+    try {
+      content = await TextManifest.readText(file.storagePath);
+    } catch (_) {
+      // Invalid UTF-8 and failed reads share the localized preview failure.
+    }
     if (!mounted) return;
     if (content == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -274,9 +284,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
     }
 
     if (mounted) {
-      await ref.read(textRecordsProvider.notifier).loadRecords();
-      if (!mounted) return;
-      await ref.read(textFolderListProvider.notifier).loadFolders();
+      await _refresh();
     }
   }
 
@@ -290,8 +298,8 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
       final records = ref.read(textRecordsProvider);
       final file = records.firstWhere((r) => r.id == id);
 
-      final content = await TextManifest.readText(file.storagePath);
-      if (content == null) {
+      final data = await TextManifest.readFile(file.storagePath);
+      if (data == null) {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
@@ -300,12 +308,12 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
         return;
       }
 
-      final exportName = '${file.name}.${file.format}';
-      final data = Uint8List.fromList(utf8.encode(content));
+      final exportName = file.visibleFileName;
+
       final outputUri = await saveFileWithType(
         dialogTitle: l10n.textStorageExportTitle,
         fileName: exportName,
-        extensions: [file.format],
+        extensions: [if (file.format.isNotEmpty) file.format],
         bytes: data,
         initialDirectory: SystemPickDirectories.documents(),
       );
@@ -361,7 +369,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
           .toList();
       final selectedPaths = selectedFiles
           .map(
-            (file) => p.posix.join(file.folder, '${file.name}.${file.format}'),
+            (file) => p.posix.join(file.folder, file.visibleFileName),
           )
           .toList();
       validateUserVisibleExportPaths(files: selectedPaths);
@@ -377,17 +385,16 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
 
       for (var index = 0; index < selectedFiles.length; index++) {
         final file = selectedFiles[index];
-        final content = await TextManifest.readText(file.storagePath);
-        if (content == null) continue;
+        final data = await TextManifest.readFile(file.storagePath);
+        if (data == null) continue;
 
-        final exportName = '${file.name}.${file.format}';
+        final exportName = file.visibleFileName;
         final relativePath = p.posix.join(file.folder, exportName);
         if (!exportPaths.add(relativePath)) {
           throw StateError('导出路径重复: $relativePath');
         }
 
         if (useArchive) {
-          final data = Uint8List.fromList(utf8.encode(content));
           archiveFiles[relativePath] = data;
         } else {
           final outputPath = resolvedOutputPaths[index];
@@ -395,7 +402,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
           await Directory(fileDir).create(recursive: true);
           await writeUserVisibleExportFile(
             outputPath,
-            Uint8List.fromList(utf8.encode(content)),
+            data,
           );
         }
         exportedCount++;
@@ -497,10 +504,10 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
               )
               .toList();
           for (final file in folderFiles) {
-            final content = await TextManifest.readText(file.storagePath);
-            if (content == null) continue;
-            final exportName = '${file.name}.${file.format}';
-            final data = Uint8List.fromList(utf8.encode(content));
+            final data = await TextManifest.readFile(file.storagePath);
+            if (data == null) continue;
+            final exportName = file.visibleFileName;
+
             // 用户取消保存时不计数
             final relativePath = p.posix.join(file.folder, exportName);
             if (!exportPaths.add(relativePath)) {
@@ -573,7 +580,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
           .toList();
       final outputPaths = await resolveNonClobberingExportPaths(
         files: folderFiles.map(
-          (file) => p.posix.join(file.folder, '${file.name}.${file.format}'),
+          (file) => p.posix.join(file.folder, file.visibleFileName),
         ),
         directory: outputDir,
         folders: selectedFolders,
@@ -583,7 +590,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
       );
       validateUserVisibleExportPaths(
         files: folderFiles.map(
-          (file) => p.posix.join(file.folder, '${file.name}.${file.format}'),
+          (file) => p.posix.join(file.folder, file.visibleFileName),
         ),
         folders: selectedFolders,
       );
@@ -593,8 +600,8 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
 
       for (var i = 0; i < folderFiles.length; i++) {
         final file = folderFiles[i];
-        final content = await TextManifest.readText(file.storagePath);
-        if (content == null) continue;
+        final data = await TextManifest.readFile(file.storagePath);
+        if (data == null) continue;
         final outputPath = outputPaths[i];
         final fileDir = p.dirname(outputPath);
         await createUserVisibleExportDirectory(
@@ -603,7 +610,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
         );
         await writeUserVisibleExportFile(
           outputPath,
-          Uint8List.fromList(utf8.encode(content)),
+          data,
         );
         exportedCount++;
       }
@@ -639,6 +646,11 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
   // ====================================================================
 
   Future<void> _copyFile(String id, String selectedFolder) async {
+    if (DirectoryMode.enabled) {
+      await TextManifest.library.copyFile(id, selectedFolder);
+      return _refresh();
+    }
+
     final records = ref.read(textRecordsProvider);
     final source = records.firstWhere((r) => r.id == id);
     final copyName = uniqueTextRecordName(
@@ -648,6 +660,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
       records,
       {},
     );
+
     await TextManifest.addRecord(
       TextRecord(
         name: copyName,
@@ -659,8 +672,8 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
         textLength: source.textLength,
       ),
     );
-    await ref.read(textRecordsProvider.notifier).loadRecords();
-    await ref.read(textFolderListProvider.notifier).loadFolders();
+
+    await _refresh();
   }
 
   // ====================================================================
@@ -881,6 +894,11 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
         await ref.read(textFolderListProvider.notifier).loadFolders();
       },
       onCopyFolder: (sourceName, targetParent) async {
+        if (DirectoryMode.enabled) {
+          await TextManifest.library
+              .moveFolder(sourceName, targetParent, copy: true);
+          return _refresh();
+        }
         await ref
             .read(textRecordsProvider.notifier)
             .copyFolder(sourceName, targetParent);

@@ -15,6 +15,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:video_player/video_player.dart';
 import 'package:path/path.dart' as p;
 
+import '../services/directory_mode.dart';
+import '../utils/file_record.dart';
 import '../providers/video_provider.dart';
 import 'video_gallery_shared.dart';
 import '../utils/video_manifest.dart';
@@ -37,11 +39,13 @@ import '../widgets/constrained_text.dart';
 class VideoGalleryPage extends ConsumerStatefulWidget {
   final int tabIndex;
   final bool isActiveTab;
+  final Future<XFile?> Function()? testCameraPicker;
 
   const VideoGalleryPage({
     super.key,
     this.tabIndex = 0,
     this.isActiveTab = true,
+    this.testCameraPicker,
   });
 
   @override
@@ -92,18 +96,16 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
     }
   }
 
+  late final Future<void> Function() _refresh;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(videoRecordsProvider.notifier).loadRecords();
-      ref.read(videoFolderListProvider.notifier).loadFolders();
-    });
-    // 重新进入文件页（切换底部导航）时 filesRefreshSignalProvider 递增：
-    // 只重载数据，不重建页面，保留已打开的文件夹层级。
-    ref.listenManual(filesRefreshSignalProvider, (prev, next) {
-      ref.read(videoRecordsProvider.notifier).loadRecords();
-      ref.read(videoFolderListProvider.notifier).loadFolders();
+    _refresh = listenForLibraryRefresh(context, ref, () async {
+      await Future.wait([
+        ref.read(videoRecordsProvider.notifier).loadRecords(),
+        ref.read(videoFolderListProvider.notifier).loadFolders(),
+      ]);
     });
   }
 
@@ -149,8 +151,8 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
     var videoSaved = false;
 
     try {
-      final picker = ImagePicker();
-      final pickedFile = await picker.pickVideo(source: ImageSource.camera);
+      final pickedFile = await (widget.testCameraPicker?.call() ??
+          ImagePicker().pickVideo(source: ImageSource.camera));
       if (pickedFile == null) return;
       if (!mounted) return;
 
@@ -177,88 +179,96 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
 
       final bytes = await pickedFile.readAsBytes();
       if (bytes.isNotEmpty) {
-        final hash = computeVideoHash(bytes);
+        final hash = DirectoryMode.enabled ? '' : computeVideoHash(bytes);
         final rawName = sanitizeFileName(pickedFile.name);
         final ext = p.extension(rawName).replaceAll('.', '').toLowerCase();
         final format = ext.isNotEmpty ? ext : 'mp4';
         final storageFileName = '$hash.$format';
 
         final records = ref.read(videoRecordsProvider);
-        final displayName = _uniqueVideoName(
-          p.basenameWithoutExtension(rawName),
-          records,
-          <String>{},
-        );
+        final displayName = DirectoryMode.enabled
+            ? p.basenameWithoutExtension(rawName)
+            : _uniqueVideoName(
+                p.basenameWithoutExtension(rawName),
+                records,
+                <String>{},
+              );
 
         int videoDurationMs = 0;
         final destinationFolder = _currentFolder;
-        await VideoManifest.withFilePublicationLock(
-          hash,
-          destinationFolder,
-          () async {
-            await publishStorageFiles<void, VideoRecord>(
-              publish: (writeFile) async {
-                await writeFile(storageFileName, bytes);
-                // Try to obtain video duration and thumbnail from the file
-                final videoPath = await VideoManifest.readFilePath(
-                  storageFileName,
-                );
-                if (kIsWeb || videoPath == null || videoPath.isEmpty) {
-                  // Web 没有真实文件路径（readFilePath 返回虚拟 key），
-                  // 直接从字节生成缩略图。
-                  try {
-                    final thumbBytes = await _generateThumbnailFromBytes(bytes);
-                    if (thumbBytes != null) {
-                      await writeFile(
-                        VideoManifest.thumbnailFileName(hash),
-                        thumbBytes,
-                      );
+        if (DirectoryMode.enabled) {
+          await VideoManifest.library
+              .save(destinationFolder, displayName, format, bytes);
+        } else {
+          await VideoManifest.withFilePublicationLock(
+            hash,
+            destinationFolder,
+            () async {
+              await publishStorageFiles<void, VideoRecord>(
+                publish: (writeFile) async {
+                  await writeFile(storageFileName, bytes);
+                  // Try to obtain video duration and thumbnail from the file
+                  final videoPath = await VideoManifest.readFilePath(
+                    storageFileName,
+                  );
+                  if (kIsWeb || videoPath == null || videoPath.isEmpty) {
+                    // Web 没有真实文件路径（readFilePath 返回虚拟 key），
+                    // 直接从字节生成缩略图。
+                    try {
+                      final thumbBytes =
+                          await _generateThumbnailFromBytes(bytes);
+                      if (thumbBytes != null) {
+                        await writeFile(
+                          VideoManifest.thumbnailFileName(hash),
+                          thumbBytes,
+                        );
+                      }
+                    } catch (_) {}
+                  } else {
+                    try {
+                      videoDurationMs = await _probeVideoDuration(videoPath);
+                    } catch (_) {
+                      // 时长探测失败不影响缩略图生成（下面继续尝试）
                     }
-                  } catch (_) {}
-                } else {
-                  try {
-                    videoDurationMs = await _probeVideoDuration(videoPath);
-                  } catch (_) {
-                    // 时长探测失败不影响缩略图生成（下面继续尝试）
-                  }
-                  try {
-                    final thumbBytes = await _generateThumbnailFromPath(
-                      videoPath,
-                    );
-                    if (thumbBytes != null) {
-                      await writeFile(
-                        VideoManifest.thumbnailFileName(hash),
-                        thumbBytes,
+                    try {
+                      final thumbBytes = await _generateThumbnailFromPath(
+                        videoPath,
                       );
+                      if (thumbBytes != null) {
+                        await writeFile(
+                          VideoManifest.thumbnailFileName(hash),
+                          thumbBytes,
+                        );
+                      }
+                    } catch (_) {
+                      // Thumbnail detection failed
                     }
-                  } catch (_) {
-                    // Thumbnail detection failed
                   }
-                }
-                await VideoManifest.addRecord(
-                  VideoRecord(
-                    name: displayName,
-                    hash: hash,
-                    format: format,
-                    createdAt: DateTime.now(),
-                    size: bytes.length,
-                    folder: destinationFolder,
-                    duration: videoDurationMs,
-                  ),
-                );
-              },
-              loadRecords: VideoManifest.loadRecordsStrict,
-              isReferenced: (record, name) =>
-                  record.hash == hash &&
-                  (name == record.storageFileName ||
-                      name == VideoManifest.thumbnailFileName(record.hash)),
-              writeFile: VideoManifest.writeFile,
-              readFile: VideoManifest.readFile,
-              fileExists: VideoManifest.fileExists,
-              deleteFile: VideoManifest.deleteFile,
-            );
-          },
-        );
+                  await VideoManifest.addRecord(
+                    VideoRecord(
+                      name: displayName,
+                      hash: hash,
+                      format: format,
+                      createdAt: DateTime.now(),
+                      size: bytes.length,
+                      folder: destinationFolder,
+                      duration: videoDurationMs,
+                    ),
+                  );
+                },
+                loadRecords: VideoManifest.loadRecordsStrict,
+                isReferenced: (record, name) =>
+                    record.hash == hash &&
+                    (name == record.storageFileName ||
+                        name == VideoManifest.thumbnailFileName(record.hash)),
+                writeFile: VideoManifest.writeFile,
+                readFile: VideoManifest.readFile,
+                fileExists: VideoManifest.fileExists,
+                deleteFile: VideoManifest.deleteFile,
+              );
+            },
+          );
+        }
         videoSaved = true;
       }
 
@@ -268,8 +278,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
         dialogShown = false;
       }
 
-      await ref.read(videoRecordsProvider.notifier).loadRecords();
-      await ref.read(videoFolderListProvider.notifier).loadFolders();
+      await _refresh();
       // 只有真正保存了记录才提示成功（空字节时没有保存任何内容）
       if (mounted && videoSaved) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -349,89 +358,96 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
           final bytes = await pickedFile.readAsBytes();
           if (bytes.isEmpty) return false;
 
-          final hash = computeVideoHash(bytes);
+          final hash = DirectoryMode.enabled ? '' : computeVideoHash(bytes);
           final rawName = sanitizeFileName(pickedFile.name);
           final ext = p.extension(rawName).replaceAll('.', '').toLowerCase();
           final format = ext.isNotEmpty ? ext : 'mp4';
           final storageFileName = '$hash.$format';
 
-          final displayName = _uniqueVideoName(
-            p.basenameWithoutExtension(rawName),
-            records,
-            usedInBatch,
-          );
+          final displayName = DirectoryMode.enabled
+              ? p.basenameWithoutExtension(rawName)
+              : _uniqueVideoName(
+                  p.basenameWithoutExtension(rawName),
+                  records,
+                  usedInBatch,
+                );
           usedInBatch.add(displayName);
 
           int videoDurationMs = 0;
           final destinationFolder = _currentFolder;
-          await VideoManifest.withFilePublicationLock(
-            hash,
-            destinationFolder,
-            () async {
-              await publishStorageFiles<void, VideoRecord>(
-                publish: (writeFile) async {
-                  final videoPath =
-                      await writeFile(storageFileName, bytes) ?? '';
-                  // Try to obtain video duration and thumbnail from the file
-                  if (kIsWeb || videoPath.isEmpty) {
-                    // Web 没有真实文件路径（writeFile 返回虚拟 key），
-                    // 直接从字节生成缩略图。
-                    try {
-                      final thumbBytes = await _generateThumbnailFromBytes(
-                        bytes,
-                      );
-                      if (thumbBytes != null) {
-                        await writeFile(
-                          VideoManifest.thumbnailFileName(hash),
-                          thumbBytes,
+          if (DirectoryMode.enabled) {
+            await VideoManifest.library
+                .save(destinationFolder, displayName, format, bytes);
+          } else {
+            await VideoManifest.withFilePublicationLock(
+              hash,
+              destinationFolder,
+              () async {
+                await publishStorageFiles<void, VideoRecord>(
+                  publish: (writeFile) async {
+                    final videoPath =
+                        await writeFile(storageFileName, bytes) ?? '';
+                    // Try to obtain video duration and thumbnail from the file
+                    if (kIsWeb || videoPath.isEmpty) {
+                      // Web 没有真实文件路径（writeFile 返回虚拟 key），
+                      // 直接从字节生成缩略图。
+                      try {
+                        final thumbBytes = await _generateThumbnailFromBytes(
+                          bytes,
                         );
+                        if (thumbBytes != null) {
+                          await writeFile(
+                            VideoManifest.thumbnailFileName(hash),
+                            thumbBytes,
+                          );
+                        }
+                      } catch (_) {}
+                    } else {
+                      try {
+                        videoDurationMs = await _probeVideoDuration(videoPath);
+                      } catch (_) {
+                        // 时长探测失败不影响缩略图生成（下面继续尝试）
                       }
-                    } catch (_) {}
-                  } else {
-                    try {
-                      videoDurationMs = await _probeVideoDuration(videoPath);
-                    } catch (_) {
-                      // 时长探测失败不影响缩略图生成（下面继续尝试）
-                    }
-                    try {
-                      final thumbBytes = await _generateThumbnailFromPath(
-                        videoPath,
-                      );
-                      if (thumbBytes != null) {
-                        await writeFile(
-                          VideoManifest.thumbnailFileName(hash),
-                          thumbBytes,
+                      try {
+                        final thumbBytes = await _generateThumbnailFromPath(
+                          videoPath,
                         );
+                        if (thumbBytes != null) {
+                          await writeFile(
+                            VideoManifest.thumbnailFileName(hash),
+                            thumbBytes,
+                          );
+                        }
+                      } catch (_) {
+                        // Thumbnail detection failed
                       }
-                    } catch (_) {
-                      // Thumbnail detection failed
                     }
-                  }
-                  await VideoManifest.addRecord(
-                    VideoRecord(
-                      name: displayName,
-                      hash: hash,
-                      format: format,
-                      createdAt: DateTime.now(),
-                      size: bytes.length,
-                      folder: destinationFolder,
-                      duration: videoDurationMs,
-                    ),
-                  );
-                },
-                loadRecords: VideoManifest.loadRecordsStrict,
-                isReferenced: (record, fileName) =>
-                    record.hash == hash &&
-                    (fileName == record.storageFileName ||
-                        fileName ==
-                            VideoManifest.thumbnailFileName(record.hash)),
-                writeFile: VideoManifest.writeFile,
-                readFile: VideoManifest.readFile,
-                fileExists: VideoManifest.fileExists,
-                deleteFile: VideoManifest.deleteFile,
-              );
-            },
-          );
+                    await VideoManifest.addRecord(
+                      VideoRecord(
+                        name: displayName,
+                        hash: hash,
+                        format: format,
+                        createdAt: DateTime.now(),
+                        size: bytes.length,
+                        folder: destinationFolder,
+                        duration: videoDurationMs,
+                      ),
+                    );
+                  },
+                  loadRecords: VideoManifest.loadRecordsStrict,
+                  isReferenced: (record, fileName) =>
+                      record.hash == hash &&
+                      (fileName == record.storageFileName ||
+                          fileName ==
+                              VideoManifest.thumbnailFileName(record.hash)),
+                  writeFile: VideoManifest.writeFile,
+                  readFile: VideoManifest.readFile,
+                  fileExists: VideoManifest.fileExists,
+                  deleteFile: VideoManifest.deleteFile,
+                );
+              },
+            );
+          }
           return true;
         },
         refresh: () async {
@@ -446,8 +462,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
         dialogShown = false;
       }
 
-      await ref.read(videoRecordsProvider.notifier).loadRecords();
-      await ref.read(videoFolderListProvider.notifier).loadFolders();
+      await _refresh();
       // 没有任何视频被导入（如全部跳过）时不显示成功提示
       if (mounted && count > 0) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -491,7 +506,13 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
   // ====================================================================
 
   Future<void> _playVideo(VideoRecord file) async {
-    final filePath = await VideoManifest.readFilePath(file.storagePath);
+    String? resolved;
+    try {
+      resolved = await VideoManifest.readFilePath(file.storagePath);
+    } catch (_) {
+      // A failed scan and a missing file both prevent playback.
+    }
+    final filePath = resolved;
     if (filePath == null || filePath.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -509,7 +530,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
       MaterialPageRoute(
         builder: (_) => VideoPlayerPage(
           filePath: filePath,
-          displayName: '${file.name}.${file.format}',
+          displayName: file.visibleFileName,
         ),
       ),
     );
@@ -535,11 +556,11 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
         return;
       }
 
-      final exportName = '${file.name}.${file.format}';
+      final exportName = file.visibleFileName;
       final outputUri = await saveFileWithType(
         dialogTitle: strings.galleryExportVideoTitle,
         fileName: exportName,
-        extensions: [file.format],
+        extensions: [if (file.format.isNotEmpty) file.format],
         bytes: data,
         initialDirectory: SystemPickDirectories.videos(),
       );
@@ -595,7 +616,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
           .toList();
       final selectedPaths = selectedFiles
           .map(
-            (file) => p.posix.join(file.folder, '${file.name}.${file.format}'),
+            (file) => p.posix.join(file.folder, file.visibleFileName),
           )
           .toList();
       validateUserVisibleExportPaths(files: selectedPaths);
@@ -614,7 +635,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
         final data = await VideoManifest.readFile(file.storagePath);
         if (data == null) continue;
 
-        final exportName = '${file.name}.${file.format}';
+        final exportName = file.visibleFileName;
         final relativePath = p.posix.join(file.folder, exportName);
         if (!exportPaths.add(relativePath)) {
           throw StateError('导出路径重复: $relativePath');
@@ -730,7 +751,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
           for (final file in folderFiles) {
             final data = await VideoManifest.readFile(file.storagePath);
             if (data == null) continue;
-            final exportName = '${file.name}.${file.format}';
+            final exportName = file.visibleFileName;
             final relativePath = p.posix.join(file.folder, exportName);
             if (!exportPaths.add(relativePath)) {
               throw StateError('导出路径重复: $relativePath');
@@ -804,7 +825,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
           .toList();
       final outputPaths = await resolveNonClobberingExportPaths(
         files: folderFiles.map(
-          (file) => p.posix.join(file.folder, '${file.name}.${file.format}'),
+          (file) => p.posix.join(file.folder, file.visibleFileName),
         ),
         directory: outputDir,
         folders: selectedFolders,
@@ -814,7 +835,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
       );
       validateUserVisibleExportPaths(
         files: folderFiles.map(
-          (file) => p.posix.join(file.folder, '${file.name}.${file.format}'),
+          (file) => p.posix.join(file.folder, file.visibleFileName),
         ),
         folders: selectedFolders,
       );
@@ -975,6 +996,14 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
 
     /// Internal — performs the actual thumbnail generation.
     Future<Uint8List?> generateThumbnailForFile(VideoRecord file) async {
+      if (DirectoryMode.enabled) {
+        if (kIsWeb) {
+          final bytes = await VideoManifest.readFile(file.id);
+          return bytes == null ? null : _generateThumbnailFromBytes(bytes);
+        }
+        final path = await VideoManifest.readFilePath(file.id);
+        return path == null ? null : _generateThumbnailFromPath(path);
+      }
       return VideoManifest.withSaveLock(file.hash, () async {
         try {
           final videoPath = await VideoManifest.readFilePath(file.storagePath);
@@ -1011,6 +1040,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
     /// same in-progress generation instead of some getting `null` permanently.
     Future<Uint8List?> loadOrGenerateThumbnail(VideoRecord file) async {
       // First try to read the cached thumbnail (fast path — no future needed)
+      if (DirectoryMode.enabled) return generateThumbnailForFile(file);
       final existing = await VideoManifest.readThumbnail(file.hash);
       if (existing != null && existing.isNotEmpty) {
         return existing;
@@ -1034,7 +1064,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
       }
     }
 
-    Widget fileThumbnailBuilder(VideoRecord file) {
+    Widget thumbnail(VideoRecord file) {
       return FutureBuilder<Uint8List?>(
         future: loadOrGenerateThumbnail(file),
         builder: (context, snapshot) {
@@ -1060,6 +1090,20 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
           return buildThumbnailFallback(file);
         },
       );
+    }
+
+    Widget fileThumbnailBuilder(VideoRecord file) {
+      if (DirectoryMode.enabled && !kIsWeb) {
+        return FutureBuilder<int>(
+          future: VideoManifest.readFilePath(file.id).then((path) async =>
+              path == null ? 0 : await _probeVideoDuration(path)),
+          builder: (context, snapshot) =>
+              snapshot.connectionState == ConnectionState.done
+                  ? thumbnail(file.copyWith(duration: snapshot.data ?? 0))
+                  : buildThumbnailFallback(file),
+        );
+      }
+      return thumbnail(file);
     }
 
     // FileManagerConfig
@@ -1120,6 +1164,11 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
         await ref.read(videoFolderListProvider.notifier).loadFolders();
       },
       onCopyFile: (id, selectedFolder) async {
+        if (DirectoryMode.enabled) {
+          await VideoManifest.library.copyFile(id, selectedFolder);
+          return _refresh();
+        }
+
         final source = records.firstWhere((r) => r.id == id);
         String copyName = '${source.name}_副本';
         int copyIdx = 2;
@@ -1129,6 +1178,7 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
           copyName = '${source.name}_副本 ($copyIdx)';
           copyIdx++;
         }
+
         await VideoManifest.addRecord(
           VideoRecord(
             name: copyName,
@@ -1139,8 +1189,8 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
             folder: selectedFolder,
           ),
         );
-        await ref.read(videoRecordsProvider.notifier).loadRecords();
-        await ref.read(videoFolderListProvider.notifier).loadFolders();
+
+        await _refresh();
       },
       onDeleteFile: (id) async {
         await ref.read(videoRecordsProvider.notifier).deleteRecord(id);
@@ -1191,6 +1241,11 @@ class _VideoGalleryPageState extends ConsumerState<VideoGalleryPage> {
         await ref.read(videoFolderListProvider.notifier).loadFolders();
       },
       onCopyFolder: (sourceName, targetParent) async {
+        if (DirectoryMode.enabled) {
+          await VideoManifest.library
+              .moveFolder(sourceName, targetParent, copy: true);
+          return _refresh();
+        }
         await ref
             .read(videoRecordsProvider.notifier)
             .copyFolder(sourceName, targetParent);

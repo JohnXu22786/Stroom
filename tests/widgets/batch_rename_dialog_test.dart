@@ -1,3 +1,4 @@
+import 'package:stroom/services/directory_mode.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -273,6 +274,59 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('fm_file_f')), findsOneWidget);
   });
+  for (final scan in ['refresh', 'history', 'undo']) {
+    testWidgets(
+        'a recreated target cannot inherit directory undo history after $scan',
+        (tester) async {
+      DirectoryMode.enabled = true;
+      addTearDown(() => DirectoryMode.enabled = false);
+      var folders = {'a'};
+      await tester.pumpWidget(_buildTestApp(_buildFileManagerView(
+          records: [],
+          folders: folders,
+          refreshedFolders: () => folders,
+          onRenameFolder: (_, name) async => folders = {name})));
+      await tester.longPress(find.byKey(const Key('fm_folder_a')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('fm_selection_rename_btn')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('batch_num_switch')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('batch_num_switch')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('batch_rename_apply_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('batch_run_close')));
+      await tester.pumpAndSettle();
+      final history = find.byKey(const Key('fm_batch_rename_history'));
+      expect(history, findsOneWidget);
+      await tester.tap(find.byKey(const Key('fm_folder_1_a')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('fm_back_item')), findsOneWidget);
+      if (scan == 'undo') {
+        await tester.tap(history);
+        await tester.pumpAndSettle();
+      }
+      folders = {};
+      await tester.tap(find.byKey(Key(switch (scan) {
+        'history' => 'fm_batch_rename_history',
+        'undo' => 'batch_run_undo',
+        _ => 'fm_refresh_btn',
+      })));
+      await tester.pumpAndSettle();
+      folders = {'1_a'};
+      expect(find.byKey(const Key('batch_run_undo')), findsNothing);
+      if (scan == 'undo') {
+        await tester.tap(find.byKey(const Key('batch_run_close')));
+        await tester.pumpAndSettle();
+      }
+      expect(find.byKey(const Key('fm_back_item')), findsNothing);
+      await tester.tap(find.byKey(const Key('fm_refresh_btn')));
+      await tester.pumpAndSettle();
+      expect(history, findsNothing);
+    });
+  }
+
   testWidgets('进入改名目录的子目录后撤销，同步面包屑、文件列表和新建目录位置', (tester) async {
     final visited = <String>[];
     final created = <String>[];

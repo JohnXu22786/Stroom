@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/utils/batch_rename.dart';
@@ -53,6 +54,7 @@ void main() {
               completed: const [],
               after: BatchRenameSnapshot(const [], const {}),
               total: 0,
+              error: BatchRenameExecution.conflictError,
             ),
             bridge: bridge,
             readSnapshot: () async => BatchRenameSnapshot(const [], const {}),
@@ -67,6 +69,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Batch rename results'), findsOneWidget);
     expect(find.text('Done'), findsOneWidget);
+    String? report;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData')
+        report = call.arguments['text'] as String;
+      return null;
+    });
+    addTearDown(() =>
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final labels = AppLocalizations.of(
+        tester.element(find.byKey(const Key('batch_run_dialog'))))!;
+    await tester.tap(find.text(labels.batchRunCopyReport));
+    await tester.pumpAndSettle();
+    expect(report, contains(labels.batchDlgConflictError));
   });
 
   testWidgets('后台预览完成前禁用执行，切换普通替换后不被旧结果覆盖', (tester) async {

@@ -1400,6 +1400,7 @@
   "fileManagerMoveFolderTitle": "Ordner verschieben nach …",
   "fileManagerCopyFolderTitle": "Ordner kopieren nach …",
   "fileManagerFolderSelfConflict": "Am Zielort gibt es bereits einen Ordner mit demselben Namen oder der Ordner ist selbst das Ziel. Vorgang abgebrochen.",
+  "fileManagerDeleteDirectoryConfirm": "Ordner „{name}“ und den gesamten Inhalt löschen? Dies kann nicht rückgängig gemacht werden.",
   "fileManagerDeleteFolderConfirm": "Ordner „{name}“ löschen? Seine {count} Dateien werden ebenfalls gelöscht.",
   "fileManagerDeleteEmptyFolderConfirm": "Leeren Ordner „{name}“ löschen?",
   "fileManagerDeleteFolderTitle": "Löschen des Ordners bestätigen",
@@ -4324,6 +4325,7 @@
       }
     }
   },
+  "audioPlayerShortenName": "Kürzen Sie den Namen der Audiodatei, bevor Sie den Quelltext hinzufügen.",
   "audioPlayerCannotReadTextFile": "Textdatei kann nicht gelesen werden",
   "audioPlayerUploadTextFailure": "Quelltext konnte nicht hochgeladen werden: {error}",
   "@audioPlayerUploadTextFailure": {

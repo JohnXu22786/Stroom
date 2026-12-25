@@ -1402,6 +1402,7 @@
   "fileManagerMoveFolderTitle": "移动文件夹到…",
   "fileManagerCopyFolderTitle": "复制文件夹到…",
   "fileManagerFolderSelfConflict": "目标位置已存在同名文件夹或为文件夹自身，操作已取消",
+  "fileManagerDeleteDirectoryConfirm": "确定要删除文件夹“{name}”及其所有内容吗？此操作无法撤销。",
   "fileManagerDeleteFolderConfirm": "确定要删除文件夹 “{name}” 吗？其中的 {count} 个文件也将被删除。",
   "fileManagerDeleteEmptyFolderConfirm": "确定要删除空文件夹 “{name}” 吗？",
   "fileManagerDeleteFolderTitle": "确认删除文件夹",
@@ -4326,6 +4327,7 @@
       }
     }
   },
+  "audioPlayerShortenName": "请先缩短音频文件名，再添加源文本。",
   "audioPlayerCannotReadTextFile": "无法读取文本文件",
   "audioPlayerUploadTextFailure": "上传源文本失败: {error}",
   "@audioPlayerUploadTextFailure": {

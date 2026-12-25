@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../services/directory_mode.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/tts_state_provider.dart';
 import '../services/storage_service.dart';
@@ -420,39 +421,44 @@ class _AudioRecordingPageState extends ConsumerState<AudioRecordingPage> {
         return;
       }
 
-      // 计算 hash 并保存
-      final hash = computeAudioHash(bytes);
       const format = 'm4a';
       final now = DateTime.now();
       final defaultName = '录音_${now.month}${now.day}_${now.hour}${now.minute}';
-      final record = AudioRecord(
-        name: defaultName,
-        hash: hash,
-        format: format,
-        createdAt: now,
-        size: bytes.length,
-        folder: '',
-        duration: _recordDurationSeconds,
-      );
-      await FileManifest.withStorageFileSaveLock(
-        record.storageFileName,
-        () async {
-          await publishStorageFiles<void, AudioRecord>(
-            publish: (writeFile) async {
-              await writeFile(record.storageFileName, bytes);
-              await FileManifest.addRecord(record);
-            },
-            loadRecords: FileManifest.loadRecordsStrict,
-            isReferenced: (candidate, fileName) =>
-                candidate.storageFileName == fileName,
-            writeFile: FileManifest.writeFile,
-            readFile: FileManifest.readFile,
-            fileExists: FileManifest.fileExists,
-            deleteFile: FileManifest.deleteFile,
-          );
-        },
-      );
-
+      var savedName = defaultName;
+      if (DirectoryMode.enabled) {
+        final saved =
+            await FileManifest.library.save('', defaultName, format, bytes);
+        savedName = saved.name;
+      } else {
+        final hash = computeAudioHash(bytes);
+        final record = AudioRecord(
+          name: defaultName,
+          hash: hash,
+          format: format,
+          createdAt: now,
+          size: bytes.length,
+          folder: '',
+          duration: _recordDurationSeconds,
+        );
+        await FileManifest.withStorageFileSaveLock(
+          record.storageFileName,
+          () async {
+            await publishStorageFiles<void, AudioRecord>(
+              publish: (writeFile) async {
+                await writeFile(record.storageFileName, bytes);
+                await FileManifest.addRecord(record);
+              },
+              loadRecords: FileManifest.loadRecordsStrict,
+              isReferenced: (candidate, fileName) =>
+                  candidate.storageFileName == fileName,
+              writeFile: FileManifest.writeFile,
+              readFile: FileManifest.readFile,
+              fileExists: FileManifest.fileExists,
+              deleteFile: FileManifest.deleteFile,
+            );
+          },
+        );
+      }
       // 删除临时文件
       try {
         if (await file.exists()) {
@@ -462,11 +468,15 @@ class _AudioRecordingPageState extends ConsumerState<AudioRecordingPage> {
 
       if (mounted) {
         // 刷新记录列表
-        await ref.read(audioRecordsProvider.notifier).loadRecords();
-        await ref.read(folderListProvider.notifier).loadFolders();
+        if (DirectoryMode.enabled) {
+          await ref.read(audioRecordsProvider.notifier).refreshAfterSave();
+        } else {
+          await ref.read(audioRecordsProvider.notifier).loadRecords();
+          await ref.read(folderListProvider.notifier).loadFolders();
+        }
         if (!mounted) return;
 
-        _showSnackBar(_l10n.audioRecordingSaved(defaultName));
+        _showSnackBar(_l10n.audioRecordingSaved(savedName));
 
         Navigator.pop(context);
       }

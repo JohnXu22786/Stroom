@@ -1402,6 +1402,7 @@
   "fileManagerMoveFolderTitle": "Mover pasta para…",
   "fileManagerCopyFolderTitle": "Copiar pasta para…",
   "fileManagerFolderSelfConflict": "Já existe no destino uma pasta com o mesmo nome, ou o destino é a própria pasta. A operação foi cancelada.",
+  "fileManagerDeleteDirectoryConfirm": "Excluir a pasta “{name}” e todo o seu conteúdo? Esta ação não pode ser desfeita.",
   "fileManagerDeleteFolderConfirm": "Excluir a pasta “{name}”? Os {count} arquivos que ela contém também serão excluídos.",
   "fileManagerDeleteEmptyFolderConfirm": "Excluir a pasta vazia “{name}”?",
   "fileManagerDeleteFolderTitle": "Confirmar exclusão da pasta",
@@ -4326,6 +4327,7 @@
       }
     }
   },
+  "audioPlayerShortenName": "Encurte o nome do arquivo de áudio antes de adicionar o texto de origem.",
   "audioPlayerCannotReadTextFile": "Não foi possível ler o arquivo de texto",
   "audioPlayerUploadTextFailure": "Falha ao enviar o texto de origem: {error}",
   "@audioPlayerUploadTextFailure": {

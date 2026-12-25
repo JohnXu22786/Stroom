@@ -162,6 +162,11 @@ class _RunDialogState extends State<_RunDialog> {
     );
   }
 
+  String _errorMessage(String error) =>
+      error == BatchRenameExecution.conflictError
+          ? AppLocalizations.of(context)!.batchDlgConflictError
+          : error;
+
   Future<void> _copyReport() async {
     final r = _result!;
     try {
@@ -173,7 +178,7 @@ class _RunDialogState extends State<_RunDialog> {
             if (r.failed != null)
               AppLocalizations.of(context)!
                   .batchRunFailedItem(r.failed!.id, r.failed!.newBaseName),
-            if (r.error != null) r.error!,
+            if (r.error != null) _errorMessage(r.error!),
           ].join('\n'),
         ),
       );
@@ -234,7 +239,7 @@ class _RunDialogState extends State<_RunDialog> {
                     if (_error != null) Text(_error!),
                     if (_result?.error != null)
                       SelectableText(
-                        _result!.error!,
+                        _errorMessage(_result!.error!),
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.error,
                         ),

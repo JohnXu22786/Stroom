@@ -11,6 +11,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:extended_image/extended_image.dart';
 
+import '../services/directory_mode.dart';
+import '../utils/file_record.dart';
 import '../providers/image_provider.dart';
 import '../utils/image_manifest.dart';
 import '../utils/image_thumbnail_loader.dart';
@@ -28,6 +30,14 @@ import 'gallery_shared.dart';
 import 'gallery_viewer_page.dart';
 
 import '../widgets/constrained_text.dart';
+
+String _galleryFolderDestination(String source, String parent) {
+  final name = ImageManifest.getFolderBaseName(source);
+  final target = DirectoryMode.enabled
+      ? parent
+      : parent.trim().replaceAll(RegExp(r'/+$'), '');
+  return target.isEmpty ? name : '$target/$name';
+}
 
 Future<bool> _mutateGalleryFolderPath({
   required String sourcePath,
@@ -192,18 +202,16 @@ class GalleryPage extends ConsumerStatefulWidget {
 }
 
 class _GalleryPageState extends ConsumerState<GalleryPage> {
+  late final Future<void> Function() _refresh;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(imageRecordsProvider.notifier).loadRecords();
-      ref.read(imageFolderListProvider.notifier).loadFolders();
-    });
-    // 重新进入文件页（切换底部导航）时 filesRefreshSignalProvider 递增：
-    // 只重载数据，不重建页面，保留已打开的文件夹层级。
-    ref.listenManual(filesRefreshSignalProvider, (prev, next) {
-      ref.read(imageRecordsProvider.notifier).loadRecords();
-      ref.read(imageFolderListProvider.notifier).loadFolders();
+    _refresh = listenForLibraryRefresh(context, ref, () async {
+      await Future.wait([
+        ref.read(imageRecordsProvider.notifier).loadRecords(),
+        ref.read(imageFolderListProvider.notifier).loadFolders(),
+      ]);
     });
   }
 
@@ -304,7 +312,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
       // Refresh records after returning from viewer — edits (overwrite / save-as)
       // create new records with new hashes, and the gallery grid needs to reflect
       // these changes immediately.
-      ref.read(imageRecordsProvider.notifier).loadRecords();
+      await _refresh();
     } finally {
       _isPreviewing = false;
     }
@@ -327,7 +335,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
       if (bytes.isEmpty) {
         throw const FormatException('Camera returned an empty image');
       }
-      final hash = computeImageHash(bytes);
+      final hash = DirectoryMode.enabled ? '' : computeImageHash(bytes);
       const format = 'jpg';
       final fileName = '$hash.$format';
       final destinationFolder = _currentFolder;
@@ -344,6 +352,11 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
           format: format,
           existingFolders: existingFolders,
         );
+        if (DirectoryMode.enabled) {
+          await ImageManifest.library
+              .save(destinationFolder, visibleName, format, bytes);
+          return;
+        }
         await ImageManifest.withFilePublicationLock(
           hash,
           destinationFolder,
@@ -394,8 +407,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
       }
     }
 
-    await ref.read(imageRecordsProvider.notifier).loadRecords();
-    await ref.read(imageFolderListProvider.notifier).loadFolders();
+    await _refresh();
     if (mounted && success) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -454,7 +466,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         importItem: (pickedFile) async {
           final bytes = await pickedFile.readAsBytes();
           if (bytes.isEmpty) return false;
-          final hash = computeImageHash(bytes);
+          final hash = DirectoryMode.enabled ? '' : computeImageHash(bytes);
           final rawName = sanitizeFileName(pickedFile.name);
           final ext = p.extension(rawName).replaceAll('.', '').toLowerCase();
           final format = ext.isNotEmpty ? ext : 'jpg';
@@ -473,6 +485,11 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
           }
           final storageFileName = '$hash.$format';
           final destinationFolder = _currentFolder;
+          if (DirectoryMode.enabled) {
+            await ImageManifest.library.save(destinationFolder,
+                p.basenameWithoutExtension(rawName), format, bytes);
+            return true;
+          }
           await withGalleryVisibleNameLock(destinationFolder, () async {
             final records = await ImageManifest.loadRecordsStrict();
             final existingFolders = await ImageManifest.getAllFolders();
@@ -535,8 +552,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         dialogShown = false;
       }
 
-      await ref.read(imageRecordsProvider.notifier).loadRecords();
-      await ref.read(imageFolderListProvider.notifier).loadFolders();
+      await _refresh();
       // 没有任何文件被导入（如全部跳过）时不显示成功提示
       if (mounted && count > 0) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -591,11 +607,11 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         return;
       }
 
-      final exportName = '${file.name}.${file.format}';
+      final exportName = file.visibleFileName;
       final outputUri = await saveFileWithType(
         dialogTitle: strings.galleryExportImageTitle,
         fileName: exportName,
-        extensions: [file.format],
+        extensions: [if (file.format.isNotEmpty) file.format],
         bytes: data,
         initialDirectory: SystemPickDirectories.pictures(),
       );
@@ -653,7 +669,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
           .toList();
       final selectedPaths = selectedFiles
           .map(
-            (file) => p.posix.join(file.folder, '${file.name}.${file.format}'),
+            (file) => p.posix.join(file.folder, file.visibleFileName),
           )
           .toList();
       validateUserVisibleExportPaths(files: selectedPaths);
@@ -672,7 +688,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         final data = await ImageManifest.readFile(file.storagePath);
         if (data == null) continue;
 
-        final exportName = '${file.name}.${file.format}';
+        final exportName = file.visibleFileName;
         final relativePath = p.posix.join(file.folder, exportName);
         if (!exportPaths.add(relativePath)) {
           throw StateError('导出路径重复: $relativePath');
@@ -789,7 +805,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
           for (final file in folderFiles) {
             final data = await ImageManifest.readFile(file.storagePath);
             if (data == null) continue;
-            final exportName = '${file.name}.${file.format}';
+            final exportName = file.visibleFileName;
             final relativePath = p.posix.join(file.folder, exportName);
             if (!exportPaths.add(relativePath)) {
               throw StateError('导出路径重复: $relativePath');
@@ -863,7 +879,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
           .toList();
       final outputPaths = await resolveNonClobberingExportPaths(
         files: folderFiles.map(
-          (file) => p.posix.join(file.folder, '${file.name}.${file.format}'),
+          (file) => p.posix.join(file.folder, file.visibleFileName),
         ),
         directory: outputDir,
         folders: selectedFolders,
@@ -873,7 +889,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
       );
       validateUserVisibleExportPaths(
         files: folderFiles.map(
-          (file) => p.posix.join(file.folder, '${file.name}.${file.format}'),
+          (file) => p.posix.join(file.folder, file.visibleFileName),
         ),
         folders: selectedFolders,
       );
@@ -1089,7 +1105,9 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         await ref.read(imageFolderListProvider.notifier).loadFolders();
       },
       onRenameFile: (id, newName) async {
-        final source = records.firstWhere((record) => record.id == id);
+        final source = ref
+            .read(imageRecordsProvider)
+            .firstWhere((record) => record.id == id);
         final conflictMessage = AppLocalizations.of(context)!
             .fileManagerFileExists(source.format, newName);
         final renamed =
@@ -1133,8 +1151,8 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
             );
             if (current.folder != source.folder) return false;
             final candidatePath = targetFolder.isEmpty
-                ? '${current.name}.${current.format}'
-                : '$targetFolder/${current.name}.${current.format}';
+                ? current.visibleFileName
+                : '$targetFolder/${current.visibleFileName}';
             if (galleryVisiblePathHasConflict(
               path: candidatePath,
               isFolder: false,
@@ -1154,6 +1172,11 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         await ref.read(imageFolderListProvider.notifier).loadFolders();
       },
       onCopyFile: (id, selectedFolder) async {
+        if (DirectoryMode.enabled) {
+          await ImageManifest.library.copyFile(id, selectedFolder);
+          return _refresh();
+        }
+
         await withGalleryVisibleNameLock(selectedFolder, () async {
           final currentRecords = await ImageManifest.loadRecordsStrict();
           final currentFolders = await ImageManifest.getAllFolders();
@@ -1165,6 +1188,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
             format: source.format,
             existingFolders: currentFolders,
           );
+
           await ImageManifest.addRecord(
             ImageRecord(
               name: copyName,
@@ -1176,8 +1200,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
             ),
           );
         });
-        await ref.read(imageRecordsProvider.notifier).loadRecords();
-        await ref.read(imageFolderListProvider.notifier).loadFolders();
+        await _refresh();
       },
       onDeleteFile: (id) async {
         _invalidateThumbnails(records.where((r) => r.id == id));
@@ -1216,8 +1239,8 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
               );
               if (current.folder != source.folder) return false;
               final candidatePath = targetFolder.isEmpty
-                  ? '${current.name}.${current.format}'
-                  : '$targetFolder/${current.name}.${current.format}';
+                  ? current.visibleFileName
+                  : '$targetFolder/${current.visibleFileName}';
               if (galleryVisiblePathHasConflict(
                 path: candidatePath,
                 isFolder: false,
@@ -1241,13 +1264,7 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         final conflictMessage =
             AppLocalizations.of(context)!.fileManagerFolderSelfConflict;
         for (final name in names) {
-          final baseName = ImageManifest.getFolderBaseName(name);
-          final targetParent = targetFolder.trim().replaceAll(
-                RegExp(r'/+$'),
-                '',
-              );
-          final destinationPath =
-              targetParent.isEmpty ? baseName : '$targetParent/$baseName';
+          final destinationPath = _galleryFolderDestination(name, targetFolder);
           final moved = await _mutateGalleryFolderPath(
             sourcePath: name,
             destinationPath: destinationPath,
@@ -1270,9 +1287,8 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
         final conflictMessage =
             AppLocalizations.of(context)!.fileManagerTargetFolderConflict;
         final parent = ImageManifest.getParentFolderPath(oldName);
-        final trimmedName = newName.trim();
-        final destinationPath =
-            parent.isEmpty ? trimmedName : '$parent/$trimmedName';
+        final name = DirectoryMode.enabled ? newName : newName.trim();
+        final destinationPath = parent.isEmpty ? name : '$parent/$name';
         final renamed = await _mutateGalleryFolderPath(
           sourcePath: oldName,
           destinationPath: destinationPath,
@@ -1287,14 +1303,8 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
       onMoveFolder: (sourceName, targetParent) async {
         final conflictMessage =
             AppLocalizations.of(context)!.fileManagerFolderSelfConflict;
-        final baseName = ImageManifest.getFolderBaseName(sourceName);
-        final targetParentClean = targetParent.trim().replaceAll(
-              RegExp(r'/+$'),
-              '',
-            );
-        final destinationPath = targetParentClean.isEmpty
-            ? baseName
-            : '$targetParentClean/$baseName';
+        final destinationPath =
+            _galleryFolderDestination(sourceName, targetParent);
         final moved = await _mutateGalleryFolderPath(
           sourcePath: sourceName,
           destinationPath: destinationPath,
@@ -1309,23 +1319,21 @@ class _GalleryPageState extends ConsumerState<GalleryPage> {
       onCopyFolder: (sourceName, targetParent) async {
         final conflictMessage =
             AppLocalizations.of(context)!.fileManagerFolderConflict;
-        final baseName = ImageManifest.getFolderBaseName(sourceName);
-        final targetParentClean = targetParent.trim().replaceAll(
-              RegExp(r'/+$'),
-              '',
-            );
-        final destinationPath = targetParentClean.isEmpty
-            ? baseName
-            : '$targetParentClean/$baseName';
+        final destinationPath =
+            _galleryFolderDestination(sourceName, targetParent);
         final copied = await _mutateGalleryFolderPath(
           sourcePath: sourceName,
           destinationPath: destinationPath,
           copy: true,
-          mutate: () => ref
-              .read(imageRecordsProvider.notifier)
-              .copyFolder(sourceName, targetParent),
+          mutate: () => DirectoryMode.enabled
+              ? ImageManifest.library
+                  .moveFolder(sourceName, targetParent, copy: true)
+              : ref
+                  .read(imageRecordsProvider.notifier)
+                  .copyFolder(sourceName, targetParent),
         );
         if (!copied) throw StateError(conflictMessage);
+        if (DirectoryMode.enabled) return _refresh();
         await ref.read(imageFolderListProvider.notifier).loadFolders();
       },
       onDeleteFolder: (name) async {

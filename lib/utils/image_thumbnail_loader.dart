@@ -1,3 +1,4 @@
+import '../services/directory_mode.dart';
 import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -79,6 +80,11 @@ class ImageThumbnailLoader {
   ///
   /// 失败/无法生成返回 null。同一 hash 的并发调用共享同一个 Future。
   static Future<Uint8List?> loadThumbnail(ImageRecord record) async {
+    if (DirectoryMode.enabled) {
+      final bytes = await ImageManifest.readFile(record.storagePath);
+      if (bytes == null || bytes.isEmpty) return null;
+      return generateThumbnail(bytes);
+    }
     final cached = _cache.get(record.hash);
     if (cached != null) return cached;
 

@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/pages/gallery_viewer_page.dart';
 import 'package:stroom/pages/image_editor_page.dart';
 import 'package:stroom/services/manifest_database.dart';
+import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/utils/file_picker_utils.dart';
 import 'package:stroom/utils/image_manifest.dart';
 import 'package:stroom/utils/image_thumbnail_loader.dart';
@@ -568,6 +569,24 @@ void main() {
         returnsNormally,
       );
     });
+  });
+
+  testWidgets('unreadable neighbor does not escape the gallery preloader',
+      (tester) async {
+    DirectoryMode.enabled = true;
+    DirectoryMode.open = (_) => throw Exception('disk offline');
+    addTearDown(() {
+      DirectoryMode.enabled = false;
+      DirectoryMode.open = null;
+    });
+    await tester.pumpWidget(_localizedMaterialApp(
+        home: GalleryViewerPage(
+            images: [_makeRecord(id: 'a.jpg'), _makeRecord(id: 'b.jpg')],
+            initialIndex: 0)));
+    await tester.pumpAndSettle();
+    final labels =
+        AppLocalizations.of(tester.element(find.byType(GalleryViewerPage)))!;
+    expect(find.text(labels.imagePreviewLoadFailed), findsOneWidget);
   });
 
   group('GalleryViewerPage - loading with real image files', () {

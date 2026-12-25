@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../services/directory_mode.dart';
 import 'file_manifest.dart';
 
 typedef TtsAudioFileWriter = Future<void> Function(
@@ -25,6 +26,11 @@ Future<AudioRecord> writeTtsAudioAndPublish(
   TtsAudioFileReader? readFile,
   TtsAudioFileExistenceChecker? fileExists,
 }) async {
+  if (DirectoryMode.enabled) {
+    return FileManifest.library.save(
+        record.folder, record.name, record.format, audioData,
+        sourceText: textData);
+  }
   final write = writeFile ?? FileManifest.writeFile;
   final publish = addRecord ?? FileManifest.addRecord;
   final load = loadRecords ?? FileManifest.loadRecordsStrict;

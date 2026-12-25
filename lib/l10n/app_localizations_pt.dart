@@ -3856,6 +3856,11 @@ class AppLocalizationsPt extends AppLocalizations {
       'Já existe no destino uma pasta com o mesmo nome, ou o destino é a própria pasta. A operação foi cancelada.';
 
   @override
+  String fileManagerDeleteDirectoryConfirm(Object name) {
+    return 'Excluir a pasta “$name” e todo o seu conteúdo? Esta ação não pode ser desfeita.';
+  }
+
+  @override
   String fileManagerDeleteFolderConfirm(Object count, Object name) {
     return 'Excluir a pasta “$name”? Os $count arquivos que ela contém também serão excluídos.';
   }
@@ -7909,6 +7914,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String audioPlayerSelectTextFailure(String error) {
     return 'Falha ao selecionar o texto: $error';
   }
+
+  @override
+  String get audioPlayerShortenName =>
+      'Encurte o nome do arquivo de áudio antes de adicionar o texto de origem.';
 
   @override
   String get audioPlayerCannotReadTextFile =>
@@ -16243,6 +16252,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Já existe no destino uma pasta com o mesmo nome, ou o destino é a própria pasta. A operação foi cancelada.';
 
   @override
+  String fileManagerDeleteDirectoryConfirm(Object name) {
+    return 'Excluir a pasta “$name” e todo o seu conteúdo? Esta ação não pode ser desfeita.';
+  }
+
+  @override
   String fileManagerDeleteFolderConfirm(Object count, Object name) {
     return 'Excluir a pasta “$name”? Os $count arquivos que ela contém também serão excluídos.';
   }
@@ -20296,6 +20310,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String audioPlayerSelectTextFailure(String error) {
     return 'Falha ao selecionar o texto: $error';
   }
+
+  @override
+  String get audioPlayerShortenName =>
+      'Encurte o nome do arquivo de áudio antes de adicionar o texto de origem.';
 
   @override
   String get audioPlayerCannotReadTextFile =>

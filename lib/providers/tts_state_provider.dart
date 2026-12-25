@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../services/directory_mode.dart';
 import '../l10n/app_localizations.dart';
 import 'locale_provider.dart';
 
@@ -187,6 +188,15 @@ class FolderListNotifier extends StateNotifier<Set<String>> {
 class AudioRecordsNotifier extends StateNotifier<List<AudioRecord>> {
   AudioRecordsNotifier() : super([]);
 
+  Future<void> refreshAfterSave() async {
+    try {
+      await loadRecords();
+    } catch (error) {
+      // The recording is already saved. The Files tab can retry the scan.
+      debugPrint('Audio library refresh failed: $error');
+    }
+  }
+
   Future<void> loadRecords() async {
     final records = await FileManifest.loadRecords();
     records.sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -241,6 +251,10 @@ class AudioRecordsNotifier extends StateNotifier<List<AudioRecord>> {
 
   /// 重命名文件夹（只更新末级名称，保留层级结构）
   Future<void> renameFolder(String oldName, String newName) async {
+    if (DirectoryMode.enabled) {
+      await FileManifest.library.renameFolder(oldName, newName);
+      return loadRecords();
+    }
     FileManifest.invalidateCache();
     final parentPath = FileManifest.getParentFolderPath(oldName);
     final newNameTrimmed = newName.trim();
@@ -323,6 +337,10 @@ class AudioRecordsNotifier extends StateNotifier<List<AudioRecord>> {
 
   /// 移动文件夹（保持层级结构，整体搬入目标文件夹）
   Future<void> moveFolder(String oldName, String targetFolder) async {
+    if (DirectoryMode.enabled) {
+      await FileManifest.library.moveFolder(oldName, targetFolder);
+      return loadRecords();
+    }
     FileManifest.invalidateCache();
     final baseName = FileManifest.getFolderBaseName(oldName);
     // 规范化目标父路径（去首尾空白与尾部斜杠），'' 表示根目录
@@ -423,6 +441,11 @@ class AudioRecordsNotifier extends StateNotifier<List<AudioRecord>> {
 
   /// 复制文件夹（保持层级结构，整体复制到目标文件夹）
   Future<void> copyFolder(String sourceFolder, String targetFolder) async {
+    if (DirectoryMode.enabled) {
+      await FileManifest.library
+          .moveFolder(sourceFolder, targetFolder, copy: true);
+      return loadRecords();
+    }
     final baseName = FileManifest.getFolderBaseName(sourceFolder);
     // 规范化目标父路径（去首尾空白与尾部斜杠），'' 表示根目录
     final targetFolderClean = targetFolder.trim().replaceAll(
@@ -711,7 +734,7 @@ class TTSStateNotifier extends StateNotifier<TTSState> {
       );
 
       // 触发音频文件列表更新
-      ref.read(audioRecordsProvider.notifier).loadRecords();
+      await ref.read(audioRecordsProvider.notifier).refreshAfterSave();
 
       return audioFile;
     } catch (e) {
@@ -817,6 +840,10 @@ class TTSStateNotifier extends StateNotifier<TTSState> {
         ? name
         : '录音_${timestamp.year}-${timestamp.month.toString().padLeft(2, '0')}-${timestamp.day.toString().padLeft(2, '0')}_${timestamp.hour.toString().padLeft(2, '0')}-${timestamp.minute.toString().padLeft(2, '0')}-${timestamp.second.toString().padLeft(2, '0')}';
 
+    if (DirectoryMode.enabled) {
+      return FileManifest.library.save('', displayName, format, audioData,
+          sourceText: text.isEmpty ? null : utf8.encode(text));
+    }
     // Compute MD5 hash of audio data
     final hash = computeAudioHash(audioData);
 

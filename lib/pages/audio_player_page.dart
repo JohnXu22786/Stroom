@@ -9,6 +9,7 @@ import 'package:path/path.dart' as path;
 import 'package:file_picker/file_picker.dart';
 import 'package:stroom/widgets/modal_bottom_sheet_constraints.dart';
 
+import '../services/directory_mode.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/provider_config.dart';
 import '../providers/tts_state_provider.dart';
@@ -78,6 +79,9 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
   // 源文本
   String _sourceText = '';
   bool _textLoading = true;
+  bool _sourceReadFailed = false;
+  bool get _sourceNameTooLong =>
+      DirectoryMode.enabled && !canStoreAudioSource(widget.filePath);
   final _textController = TextEditingController();
   double _fontSize = 14;
   static const double _minFontSize = 10;
@@ -154,17 +158,23 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
 
   /// 加载伴生 .txt 文件中的源文本
   Future<void> _loadSourceText() async {
+    if (_sourceNameTooLong) {
+      _textLoading = false;
+      return;
+    }
+    _sourceReadFailed = false;
     try {
       // 从 audio filePath 推导 text filePath：替换扩展名为 .txt
       final withoutExt = path.withoutExtension(widget.filePath);
-      final textFilePath = '$withoutExt.txt';
+      final textFilePath =
+          DirectoryMode.enabled ? '${widget.filePath}.txt' : '$withoutExt.txt';
 
       final textData = await FileManifest.readFile(textFilePath);
       if (textData != null && textData.isNotEmpty) {
         _sourceText = utf8.decode(textData, allowMalformed: true);
       }
     } catch (_) {
-      // 老录音可能没有 companion text，忽略
+      _sourceReadFailed = DirectoryMode.enabled;
     }
     if (mounted) {
       _textController.text = _sourceText;
@@ -254,11 +264,20 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
           loadFolders: TextManifest.getAllFolders,
           readFile: (record) => TextManifest.readFile(record.storagePath),
           displayName: (record) => record.name,
-          subtitleBuilder: (record) => buildAudioTextPickerSubtitle(
-            context,
-            characterCount: _l10n.audioPlayerCharacterCount(record.textLength),
-            fileSize: formatFileSize(record.size),
-          ),
+          subtitleBuilder: (record) {
+            Widget metadata(int length) => buildAudioTextPickerSubtitle(
+                  context,
+                  characterCount: _l10n.audioPlayerCharacterCount(length),
+                  fileSize: formatFileSize(record.size),
+                );
+            if (!DirectoryMode.enabled) return metadata(record.textLength);
+            return FutureBuilder<String?>(
+              future: TextManifest.readText(record.storagePath),
+              builder: (context, snapshot) => snapshot.hasData
+                  ? metadata(snapshot.data!.length)
+                  : Text(formatFileSize(record.size)),
+            );
+          },
         ),
       );
 
@@ -722,48 +741,61 @@ class _AudioPlayerPageState extends ConsumerState<AudioPlayerPage> {
             child: Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AudioSourceHeader(
-                      title: _l10n.audioPlayerSourceText,
-                      hasSource: _sourceText.isNotEmpty,
-                      emptyMessage: _l10n.audioPlayerNoSourceText,
-                      uploadLabel: _l10n.audioPlayerUploadSourceText,
-                      editLabel: _l10n.audioPlayerEditSourceText,
-                      fontSize: _fontSize.toInt(),
-                      onUpload: _uploadSourceText,
-                      onDecreaseFontSize: _decreaseFontSize,
-                      onIncreaseFontSize: _increaseFontSize,
-                      canDecreaseFontSize: _fontSize > _minFontSize,
-                      canIncreaseFontSize: _fontSize < _maxFontSize,
-                    ),
-                    const SizedBox(height: 8),
-                    Expanded(
-                      child: _sourceText.isNotEmpty
-                          ? TextField(
-                              controller: _textController,
-                              readOnly: true,
-                              maxLines: null,
-                              expands: true,
-                              decoration: const InputDecoration(
-                                border: OutlineInputBorder(),
-                                contentPadding: EdgeInsets.all(12),
-                              ),
-                              style: TextStyle(
-                                fontSize: _fontSize,
-                                height: 1.5,
-                              ),
-                            )
-                          : Center(
-                              child: Text(
-                                _l10n.audioPlayerCompanionTextMissing,
-                                style: TextStyle(color: Colors.grey[400]),
-                              ),
-                            ),
-                    ),
-                  ],
-                ),
+                child: _sourceNameTooLong || _sourceReadFailed
+                    ? AudioSourceIssue(
+                        message: _sourceNameTooLong
+                            ? _l10n.audioPlayerShortenName
+                            : _l10n.audioPlayerCannotReadTextFile,
+                        retryLabel: _l10n.actionRetry,
+                        retry: _sourceNameTooLong
+                            ? null
+                            : () {
+                                setState(() => _textLoading = true);
+                                _loadSourceText();
+                              },
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AudioSourceHeader(
+                            title: _l10n.audioPlayerSourceText,
+                            hasSource: _sourceText.isNotEmpty,
+                            emptyMessage: _l10n.audioPlayerNoSourceText,
+                            uploadLabel: _l10n.audioPlayerUploadSourceText,
+                            editLabel: _l10n.audioPlayerEditSourceText,
+                            fontSize: _fontSize.toInt(),
+                            onUpload: _uploadSourceText,
+                            onDecreaseFontSize: _decreaseFontSize,
+                            onIncreaseFontSize: _increaseFontSize,
+                            canDecreaseFontSize: _fontSize > _minFontSize,
+                            canIncreaseFontSize: _fontSize < _maxFontSize,
+                          ),
+                          const SizedBox(height: 8),
+                          Expanded(
+                            child: _sourceText.isNotEmpty
+                                ? TextField(
+                                    controller: _textController,
+                                    readOnly: true,
+                                    maxLines: null,
+                                    expands: true,
+                                    decoration: const InputDecoration(
+                                      border: OutlineInputBorder(),
+                                      contentPadding: EdgeInsets.all(12),
+                                    ),
+                                    style: TextStyle(
+                                      fontSize: _fontSize,
+                                      height: 1.5,
+                                    ),
+                                  )
+                                : Center(
+                                    child: Text(
+                                      _l10n.audioPlayerCompanionTextMissing,
+                                      style: TextStyle(color: Colors.grey[400]),
+                                    ),
+                                  ),
+                          ),
+                        ],
+                      ),
               ),
             ),
           ),
