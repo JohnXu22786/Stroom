@@ -241,8 +241,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get systemAssistantSettingsIntro =>
-      '기본적으로 현재 채팅 모델과 내장 프롬프트를 사용합니다.';
+  String get systemAssistantSettingsIntro => '기본적으로 현재 채팅 모델과 내장 프롬프트를 사용합니다.';
 
   @override
   String get systemAssistantTitleName => '제목 생성 어시스턴트';
@@ -12153,8 +12152,7 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   }
 
   @override
-  String get systemAssistantSettingsIntro =>
-      '기본적으로 현재 채팅 모델과 내장 프롬프트를 사용합니다.';
+  String get systemAssistantSettingsIntro => '기본적으로 현재 채팅 모델과 내장 프롬프트를 사용합니다.';
 
   @override
   String get systemAssistantTitleName => '제목 생성 어시스턴트';

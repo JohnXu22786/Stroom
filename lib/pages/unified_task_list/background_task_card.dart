@@ -78,6 +78,7 @@ class BackgroundTaskCard extends ConsumerStatefulWidget {
   final bool isFlowManaged;
   final String? flowBlockTypeKey;
   final BackgroundTaskCardViewState? viewState;
+  final DateTime Function()? now;
 
   const BackgroundTaskCard({
     super.key,
@@ -86,6 +87,7 @@ class BackgroundTaskCard extends ConsumerStatefulWidget {
     this.isFlowManaged = false,
     this.flowBlockTypeKey,
     this.viewState,
+    this.now,
   });
 
   @override
@@ -158,6 +160,7 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
       state: TaskStateStyle.forTask(task.status),
       status: getStatusLabel(task.status, strings),
       createdAt: task.createdAt,
+      now: widget.now,
       progress: pages.isEmpty ? null : completed / pages.length,
       progressLabel: '$completed / ${pages.length}',
       nested: widget.isFlowManaged,
@@ -210,14 +213,6 @@ class _BackgroundTaskCardState extends ConsumerState<BackgroundTaskCard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Type and time info
-        buildInfoRow(
-          cs,
-          Icons.category_outlined,
-          strings.unifiedTaskType,
-          _taskTypeLabel(task.type, strings),
-        ),
-        const SizedBox(height: 4),
         buildInfoRow(
           cs,
           Icons.access_time,

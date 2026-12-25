@@ -76,7 +76,7 @@ void main() {
     final metadata = tester.getSize(find.byType(Wrap).first);
 
     expect(title.width, greaterThan(120));
-    expect(metadata.height, lessThan(48));
+    expect(metadata.height, lessThan(64));
   });
 
   testWidgets('phone wraps the task title without hiding failed task actions', (

@@ -26,6 +26,7 @@ class TaskSummary extends StatelessWidget {
     this.metadata,
     this.error,
     this.quickAction,
+    this.now,
     required this.children,
   });
 
@@ -40,6 +41,7 @@ class TaskSummary extends StatelessWidget {
   final double? progress;
   final String? progressLabel, metadata, error;
   final Widget? quickAction;
+  final DateTime Function()? now;
   final List<Widget> children;
 
   @override
@@ -58,21 +60,19 @@ class TaskSummary extends StatelessWidget {
           child: InkWell(
             onTap: onToggle,
             child: Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _titleRow(context, accent, secondary),
                     if (progress != null && progressLabel != null)
                       Padding(
-                        padding:
-                            const EdgeInsetsDirectional.only(start: 36, top: 6),
+                        padding: const EdgeInsetsDirectional.only(top: 6),
                         child: _progressRow(context, accent, secondary),
                       ),
                     if (error?.trim().isNotEmpty == true)
                       Padding(
-                        padding: EdgeInsetsDirectional.only(
-                            start: expanded ? 0 : 36, top: 8),
+                        padding: const EdgeInsetsDirectional.only(top: 8),
                         child: _errorRow(context, strings, cs.error),
                       ),
                   ],
@@ -80,12 +80,10 @@ class TaskSummary extends StatelessWidget {
           )),
       ...children,
     ]);
-    if (nested) {
-      return Padding(
-          padding: const EdgeInsetsDirectional.only(start: 12), child: content);
-    }
+    // Flow children share their parent’s width; a second inset wastes room on phones.
+    if (nested) return content;
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       clipBehavior: Clip.antiAlias,
       color: cs.surfaceContainerLow,
       elevation: 0,
@@ -94,7 +92,7 @@ class TaskSummary extends StatelessWidget {
           side: BorderSide(
               color: isUnread ? cs.primary : cs.outlineVariant,
               width: isUnread ? 1 : .65)),
-      child: content,
+      child: SizedBox(width: double.infinity, child: content),
     );
   }
 
@@ -102,15 +100,16 @@ class TaskSummary extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final strings = AppLocalizations.of(context)!;
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
       SizedBox(
           width: 24,
-          height: 44,
+          height: 32,
           child: Stack(
               clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
-                Icon(state.icon, size: 24, color: accent),
+                Icon(categoryIcon,
+                    size: 22, color: categoryColor ?? cs.primary),
                 if (isUnread)
                   PositionedDirectional(
                       start: -3,
@@ -120,43 +119,28 @@ class TaskSummary extends StatelessWidget {
                               shape: BoxShape.circle, color: cs.primary),
                           child: const SizedBox.square(dimension: 6))),
               ])),
-      const SizedBox(width: 12),
+      const SizedBox(width: 8),
       Expanded(
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        LayoutBuilder(builder: (context, bounds) {
-          final badge =
-              _Badge(category, categoryColor ?? cs.primary, icon: categoryIcon);
-          final name = ConstrainedText(title,
-              key: titleKey,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(fontWeight: FontWeight.w600));
-          final scale = MediaQuery.textScalerOf(context);
-          if (bounds.maxWidth < scale.scale(185)) {
-            return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [badge, const SizedBox(height: 4), name]);
-          }
-          return Row(children: [
-            ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: bounds.maxWidth * .44),
-                child: badge),
-            const SizedBox(width: 8),
-            Expanded(child: name),
-          ]);
-        }),
-        const SizedBox(height: 4),
+        ConstrainedText(title,
+            key: titleKey,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium
+                ?.copyWith(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 3),
         Wrap(
-            spacing: 8,
-            runSpacing: 4,
+            spacing: 7,
+            runSpacing: 3,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               _Badge(status, accent),
+              Text(category, style: secondary),
               if (metadata != null) Text(metadata!, style: secondary),
               if (state == TaskStateStyle.running)
-                RunningElapsedLabel(startedAt: createdAt, style: secondary)
+                RunningElapsedLabel(
+                    startedAt: createdAt, now: now, style: secondary)
               else
                 Text(formatRelativeTime(createdAt, strings), style: secondary),
             ]),
@@ -264,10 +248,9 @@ class TaskSummary extends StatelessWidget {
 }
 
 class _Badge extends StatelessWidget {
-  const _Badge(this.label, this.color, {this.icon});
+  const _Badge(this.label, this.color);
   final String label;
   final Color color;
-  final IconData? icon;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -276,10 +259,6 @@ class _Badge extends StatelessWidget {
             color: color.withValues(alpha: .1),
             borderRadius: BorderRadius.circular(16)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (icon != null) ...[
-            Icon(icon, color: color, size: 13),
-            const SizedBox(width: 3)
-          ],
           Flexible(
               child: ConstrainedText(label,
                   maxLines: 1,

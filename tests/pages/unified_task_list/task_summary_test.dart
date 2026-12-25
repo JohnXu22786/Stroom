@@ -17,6 +17,8 @@ Future<void> _pump(WidgetTester tester, TaskStatus status, Brightness mode,
       home: Scaffold(
           body: ListView(children: [
         CatCatchTaskCard(
+          key: ValueKey(
+              'download_${status.name}_${mode.name}_${diagnostic ?? ''}'),
           isUnread: unread,
           task: CatCatchTask(
             id: 'download',
@@ -39,6 +41,37 @@ Future<void> _pump(WidgetTester tester, TaskStatus status, Brightness mode,
 }
 
 void main() {
+  testWidgets('task card stays usable across the V3 viewport matrix',
+      (tester) async {
+    const viewports = [
+      Size(280, 640),
+      Size(320, 568),
+      Size(390, 844),
+      Size(600, 960),
+      Size(840, 620),
+      Size(1280, 800),
+      Size(640, 360),
+    ];
+    for (final size in viewports) {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      for (final mode in Brightness.values) {
+        await _pump(tester, TaskStatus.waiting, mode);
+        expect(tester.takeException(), isNull, reason: '$size $mode collapsed');
+        expect(find.byIcon(Icons.expand_more), findsOneWidget);
+        await tester.tap(find.text('Interview'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$size $mode expanded');
+        expect(find.byIcon(Icons.expand_less), findsOneWidget);
+        await tester.tap(find.text('Interview'));
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.expand_more), findsOneWidget);
+      }
+    }
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+
   testWidgets('unread semantics follow the existing flag', (tester) async {
     await _pump(tester, TaskStatus.waiting, Brightness.light, unread: true);
     expect(find.bySemanticsLabel(RegExp('Unread')), findsOneWidget);
@@ -50,8 +83,8 @@ void main() {
       (tester) async {
     for (final mode in Brightness.values) {
       await _pump(tester, TaskStatus.paused, mode);
-      final paused =
-          tester.widget<Icon>(find.byIcon(Icons.pause_circle)).color!;
+      expect(find.text('Paused'), findsOneWidget);
+      final paused = tester.widget<Text>(find.text('Paused')).style!.color!;
       expect(HSLColor.fromColor(paused).saturation, lessThan(0.1));
       expect(
           tester
@@ -60,9 +93,8 @@ void main() {
               .color,
           paused);
       await _pump(tester, TaskStatus.waiting, mode);
-      expect(find.byIcon(Icons.pause_circle), findsNothing);
-      final waiting =
-          tester.widget<Icon>(find.byIcon(Icons.hourglass_empty)).color!;
+      expect(find.text('Waiting'), findsOneWidget);
+      final waiting = tester.widget<Text>(find.text('Waiting')).style!.color!;
       expect(HSLColor.fromColor(waiting).hue, inInclusiveRange(45, 65));
       expect(HSLColor.fromColor(waiting).saturation, greaterThan(0.6));
     }

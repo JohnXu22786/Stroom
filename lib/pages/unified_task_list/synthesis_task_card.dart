@@ -24,6 +24,7 @@ class SynthesisTaskCard extends ConsumerStatefulWidget {
   final bool isUnread;
   final bool isFlowManaged;
   final SynthesisTaskCardViewState? viewState;
+  final DateTime Function()? now;
 
   const SynthesisTaskCard({
     super.key,
@@ -31,6 +32,7 @@ class SynthesisTaskCard extends ConsumerStatefulWidget {
     this.isUnread = false,
     this.isFlowManaged = false,
     this.viewState,
+    this.now,
   });
 
   @override
@@ -113,6 +115,7 @@ class _SynthesisTaskCardState extends ConsumerState<SynthesisTaskCard> {
       state: TaskStateStyle.forTask(task.status),
       status: getStatusLabel(task.status, strings),
       createdAt: task.createdAt,
+      now: widget.now,
       nested: widget.isFlowManaged,
       isUnread: widget.isUnread,
       expanded: _expanded,

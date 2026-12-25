@@ -38,6 +38,7 @@ class TaskFlowCard extends ConsumerStatefulWidget {
   final bool isUnread;
   final double? taskListViewportHeight;
   final TaskFlowCardViewState? viewState;
+  final DateTime Function()? now;
 
   const TaskFlowCard({
     super.key,
@@ -45,6 +46,7 @@ class TaskFlowCard extends ConsumerStatefulWidget {
     this.isUnread = false,
     this.taskListViewportHeight,
     this.viewState,
+    this.now,
   });
 
   @override
@@ -146,6 +148,7 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
           ? strings.taskFlowCardQueued
           : _executionLabel(execution.status, strings),
       createdAt: execution.createdAt,
+      now: widget.now,
       expanded: _expanded,
       isUnread: widget.isUnread,
       onToggle: () => setState(() => _expanded = !_expanded),
@@ -171,6 +174,7 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
             executionStatus: execution.status,
             taskListViewportHeight: widget.taskListViewportHeight,
             catCatchCardViewStates: _catCatchCardViewStates,
+            now: widget.now,
           ),
         ],
       ],
@@ -608,6 +612,7 @@ class _ExpandedContent extends ConsumerWidget {
   final FlowExecutionStatus executionStatus;
   final double? taskListViewportHeight;
   final Map<String, CatCatchTaskCardViewState> catCatchCardViewStates;
+  final DateTime Function()? now;
 
   const _ExpandedContent({
     required this.subTasks,
@@ -615,6 +620,7 @@ class _ExpandedContent extends ConsumerWidget {
     required this.executionStatus,
     required this.taskListViewportHeight,
     required this.catCatchCardViewStates,
+    this.now,
   });
 
   @override
@@ -1140,6 +1146,7 @@ class _ExpandedContent extends ConsumerWidget {
               child.id,
               CatCatchTaskCardViewState.new,
             ),
+            now: now,
           ),
         );
       }
@@ -1164,6 +1171,7 @@ class _ExpandedContent extends ConsumerWidget {
           task.id,
           CatCatchTaskCardViewState.new,
         ),
+        now: now,
       );
     }
     return _buildFallbackCard(subTask, cs, strings);
@@ -1183,6 +1191,7 @@ class _ExpandedContent extends ConsumerWidget {
         isUnread: false,
         isFlowManaged: true,
         flowBlockTypeKey: subTask.blockTypeKey,
+        now: now,
       );
     }
     return _buildFallbackCard(subTask, cs, strings);
@@ -1201,6 +1210,7 @@ class _ExpandedContent extends ConsumerWidget {
         task: task,
         isUnread: false,
         isFlowManaged: true,
+        now: now,
       );
     }
     return _buildFallbackCard(subTask, cs, strings);
@@ -1212,7 +1222,7 @@ class _ExpandedContent extends ConsumerWidget {
     AppLocalizations strings,
   ) {
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(24, 12, 12, 12),
+      padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 8, 8),
       child: LayoutBuilder(
         builder: (context, constraints) => Row(
           children: [

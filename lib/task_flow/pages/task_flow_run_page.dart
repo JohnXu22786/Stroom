@@ -78,44 +78,58 @@ class TaskFlowRunPage extends ConsumerWidget {
                   ),
                 )
               : LayoutBuilder(
-                  builder: (context, constraints) => ListView(
-                    children: [
-                      if (executions.length > 1 &&
-                          executions.map((e) => e.flowName).toSet().length == 1)
-                        Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                            child: Text(executions.first.flowName,
-                                style:
-                                    Theme.of(context).textTheme.titleMedium)),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                        child: Text(
-                          AppLocalizations.of(context)!.taskFlowUiRunSummary(
-                                finished,
-                                executionIds.length,
-                              ) +
-                              (executions.length < executionIds.length
-                                  ? AppLocalizations.of(context)!
-                                      .taskFlowUiClearedRecordCount(
-                                      executionIds.length - executions.length,
-                                    )
-                                  : ''),
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant),
-                        ),
+                  builder: (context, constraints) => Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 680),
+                      child: ListView(
+                        key: const ValueKey('task_flow_run_list'),
+                        children: [
+                          if (executions.length > 1 &&
+                              executions
+                                      .map((e) => e.flowName)
+                                      .toSet()
+                                      .length ==
+                                  1)
+                            Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                                child: Text(executions.first.flowName,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium)),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                            child: Text(
+                              AppLocalizations.of(context)!
+                                      .taskFlowUiRunSummary(
+                                    finished,
+                                    executionIds.length,
+                                  ) +
+                                  (executions.length < executionIds.length
+                                      ? AppLocalizations.of(context)!
+                                          .taskFlowUiClearedRecordCount(
+                                          executionIds.length -
+                                              executions.length,
+                                        )
+                                      : ''),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant),
+                            ),
+                          ),
+                          for (final execution in executions)
+                            TaskFlowCard(
+                              key: ValueKey(execution.id),
+                              execution: execution,
+                              taskListViewportHeight: constraints.maxHeight,
+                            ),
+                        ],
                       ),
-                      for (final execution in executions)
-                        TaskFlowCard(
-                          key: ValueKey(execution.id),
-                          execution: execution,
-                          taskListViewportHeight: constraints.maxHeight,
-                        ),
-                    ],
+                    ),
                   ),
                 ),
     );

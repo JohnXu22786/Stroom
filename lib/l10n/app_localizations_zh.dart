@@ -228,8 +228,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get systemAssistantSettingsIntro =>
-      '默认使用对话页当前模型和内置提示词。';
+  String get systemAssistantSettingsIntro => '默认使用对话页当前模型和内置提示词。';
 
   @override
   String get systemAssistantTitleName => '标题生成助手';
@@ -11820,8 +11819,7 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   }
 
   @override
-  String get systemAssistantSettingsIntro =>
-      '默认使用对话页当前模型和内置提示词。';
+  String get systemAssistantSettingsIntro => '默认使用对话页当前模型和内置提示词。';
 
   @override
   String get systemAssistantTitleName => '标题生成助手';
