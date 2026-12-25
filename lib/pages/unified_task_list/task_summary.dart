@@ -67,8 +67,7 @@ class TaskSummary extends StatelessWidget {
                     _titleRow(context, accent, secondary),
                     if (progress != null && progressLabel != null)
                       Padding(
-                        padding:
-                            const EdgeInsetsDirectional.only(top: 6),
+                        padding: const EdgeInsetsDirectional.only(top: 6),
                         child: _progressRow(context, accent, secondary),
                       ),
                     if (error?.trim().isNotEmpty == true)
@@ -109,7 +108,8 @@ class TaskSummary extends StatelessWidget {
               clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
-                Icon(categoryIcon, size: 22, color: categoryColor ?? cs.primary),
+                Icon(categoryIcon,
+                    size: 22, color: categoryColor ?? cs.primary),
                 if (isUnread)
                   PositionedDirectional(
                       start: -3,
@@ -121,7 +121,8 @@ class TaskSummary extends StatelessWidget {
               ])),
       const SizedBox(width: 8),
       Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ConstrainedText(title,
             key: titleKey,
             maxLines: 2,

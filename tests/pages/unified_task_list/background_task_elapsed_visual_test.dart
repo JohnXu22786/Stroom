@@ -62,10 +62,12 @@ void main() {
       expect(narrowWrapHeight, greaterThan(40));
       final statusIcon = find.byIcon(Icons.text_snippet);
       expect(statusIcon, findsOneWidget);
-      final narrowHeader = find.ancestor(
-        of: statusIcon,
-        matching: find.byType(Row),
-      ).first;
+      final narrowHeader = find
+          .ancestor(
+            of: statusIcon,
+            matching: find.byType(Row),
+          )
+          .first;
       expect(tester.getCenter(statusIcon).dy,
           closeTo(tester.getRect(narrowHeader).center.dy, 1));
 
@@ -83,10 +85,12 @@ void main() {
       expect(widerWrap, findsOneWidget);
       expect(tester.getSize(widerWrap).height, lessThan(narrowWrapHeight));
       final wideStatusIcon = find.byIcon(Icons.text_snippet);
-      final wideHeader = find.ancestor(
-        of: wideStatusIcon,
-        matching: find.byType(Row),
-      ).first;
+      final wideHeader = find
+          .ancestor(
+            of: wideStatusIcon,
+            matching: find.byType(Row),
+          )
+          .first;
       expect(tester.getCenter(wideStatusIcon).dy,
           closeTo(tester.getRect(wideHeader).center.dy, 1));
 

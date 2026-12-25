@@ -1703,8 +1703,7 @@ class SpecialFormatConfirmation extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(Icons.settings_suggest,
-                size: 20, color: colorScheme.primary),
+            Icon(Icons.settings_suggest, size: 20, color: colorScheme.primary),
             const SizedBox(width: 8),
             Expanded(
               child: Column(

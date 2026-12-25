@@ -85,23 +85,31 @@ class TaskFlowRunPage extends ConsumerWidget {
                         key: const ValueKey('task_flow_run_list'),
                         children: [
                           if (executions.length > 1 &&
-                              executions.map((e) => e.flowName).toSet().length == 1)
+                              executions
+                                      .map((e) => e.flowName)
+                                      .toSet()
+                                      .length ==
+                                  1)
                             Padding(
-                                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                                padding:
+                                    const EdgeInsets.fromLTRB(16, 12, 16, 4),
                                 child: Text(executions.first.flowName,
-                                    style:
-                                        Theme.of(context).textTheme.titleMedium)),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium)),
                           Padding(
                             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                             child: Text(
-                              AppLocalizations.of(context)!.taskFlowUiRunSummary(
+                              AppLocalizations.of(context)!
+                                      .taskFlowUiRunSummary(
                                     finished,
                                     executionIds.length,
                                   ) +
                                   (executions.length < executionIds.length
                                       ? AppLocalizations.of(context)!
                                           .taskFlowUiClearedRecordCount(
-                                          executionIds.length - executions.length,
+                                          executionIds.length -
+                                              executions.length,
                                         )
                                       : ''),
                               style: Theme.of(context)

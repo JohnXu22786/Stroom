@@ -472,7 +472,8 @@ void main() {
     ];
     await pumpChoices(longChoices);
     final longWrap = find
-        .ancestor(of: find.byIcon(Icons.download).first, matching: find.byType(Wrap))
+        .ancestor(
+            of: find.byIcon(Icons.download).first, matching: find.byType(Wrap))
         .first;
     final longButtons = find.descendant(
       of: longWrap,

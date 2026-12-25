@@ -17,7 +17,8 @@ Future<void> _pump(WidgetTester tester, TaskStatus status, Brightness mode,
       home: Scaffold(
           body: ListView(children: [
         CatCatchTaskCard(
-          key: ValueKey('download_${status.name}_${mode.name}_${diagnostic ?? ''}'),
+          key: ValueKey(
+              'download_${status.name}_${mode.name}_${diagnostic ?? ''}'),
           isUnread: unread,
           task: CatCatchTask(
             id: 'download',

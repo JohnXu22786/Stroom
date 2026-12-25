@@ -200,8 +200,8 @@ _PreviewCard _productionCard(
       final status = preview.id == 'chat'
           ? TaskStatus.completed
           : preview.id == 'audio-separation'
-          ? TaskStatus.paused
-          : TaskStatus.waiting;
+              ? TaskStatus.paused
+              : TaskStatus.waiting;
       return _PreviewCard(
         BackgroundTaskCard(
           task: BackgroundTask(
@@ -253,8 +253,8 @@ _PreviewCard _productionCard(
         createdAt: createdAt,
         error: interrupted
             ? (zh
-                  ? '转写文本保存前，任务流已中断。'
-                  : 'The flow stopped before the transcript was saved.')
+                ? '转写文本保存前，任务流已中断。'
+                : 'The flow stopped before the transcript was saved.')
             : null,
         initialInputs: interrupted
             ? [
@@ -315,8 +315,8 @@ Widget _app(
   );
   final catTasks =
       preview.id == 'group-download' || preview.id == 'catcatch-group'
-      ? _groupTasksFor(preview, locale)
-      : <catcatch.CatCatchTask>[];
+          ? _groupTasksFor(preview, locale)
+          : <catcatch.CatCatchTask>[];
   final card = _productionCard(preview, locale: locale, groupTasks: catTasks);
   final backgroundTasks = <BackgroundTask>[];
   final executions = <TaskFlowExecution>[];
@@ -375,8 +375,8 @@ Widget _app(
       builder: (context, child) => RepaintBoundary(
         key: _captureKey,
         child: MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.noScaling),
+          data:
+              MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
           child: child!,
         ),
       ),
@@ -456,13 +456,13 @@ void main() {
         'tests/assets/fonts/NotoSansCJKSC-CaptureSubset.otf',
       ),
     ]) {
-      final fontPath = fileName.startsWith('tests/')
-          ? fileName
-          : '$fontDirectory/$fileName';
+      final fontPath =
+          fileName.startsWith('tests/') ? fileName : '$fontDirectory/$fileName';
       final bytes = File(fontPath).readAsBytesSync();
       await (FontLoader(
         family,
-      )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+      )..addFont(Future.value(ByteData.sublistView(bytes))))
+          .load();
     }
   });
 

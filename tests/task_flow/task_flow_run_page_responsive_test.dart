@@ -40,7 +40,8 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    final listRect = tester.getRect(find.byKey(const ValueKey('task_flow_run_list')));
+    final listRect =
+        tester.getRect(find.byKey(const ValueKey('task_flow_run_list')));
     expect(listRect.width, 680);
     expect(listRect.center.dx, 640);
     expect(tester.takeException(), isNull);
