@@ -1637,6 +1637,15 @@ void main() {
               },
             );
           }
+          if (requests.length == 2) {
+            return ResponseBody.fromString(
+              '{"error":"authorization_pending"}',
+              400,
+              headers: {
+                Headers.contentTypeHeader: ['application/json'],
+              },
+            );
+          }
           return ResponseBody.fromString(
             jsonEncode({
               'access_token': 'fixture-access-token',
@@ -1666,7 +1675,7 @@ void main() {
         pollingStarted.elapsed,
         greaterThanOrEqualTo(const Duration(seconds: 5)),
       );
-      expect(requests, hasLength(2));
+      expect(requests, hasLength(3));
       expect(requests.first.uri.host, 'auth.kimi.com');
       expect(requests.first.uri.path, '/api/oauth/device_authorization');
       expect(requests.first.headers['X-Msh-Platform'], 'Stroom');

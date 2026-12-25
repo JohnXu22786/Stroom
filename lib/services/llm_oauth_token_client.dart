@@ -1913,6 +1913,7 @@ class LlmOAuthTokenClient {
             contentType: Headers.formUrlEncodedContentType,
             responseType: ResponseType.json,
             headers: _kimiDeviceHeaders(id),
+            validateStatus: (status) => status == 200 || status == 400,
           ),
           cancelToken: cancelToken,
         );
@@ -1928,7 +1929,9 @@ class LlmOAuthTokenClient {
           );
           continue;
         }
-        if (error != null) throw const LlmOAuthFlowException();
+        if (response.statusCode != 200 || error != null) {
+          throw const LlmOAuthFlowException();
+        }
         final accessToken = _nonEmptyString(token['access_token']);
         final refreshToken = _nonEmptyString(token['refresh_token']);
         if (accessToken == null || refreshToken == null) {
