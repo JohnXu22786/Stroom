@@ -854,8 +854,8 @@ void main() {
         catcatch.CatCatchTask.groupChildIdsKey: '["child", "sibling"]',
       },
     );
-    catcatch.CatCatchTask pending(String id) => _createRunningTask(id: id)
-        .copyWith(
+    catcatch.CatCatchTask pending(String id) =>
+        _createRunningTask(id: id).copyWith(
           downloadedFilePath: 'C:\\downloads\\$id.ts',
           metadata: {
             catcatch.CatCatchTask.groupParentIdKey: 'group',
@@ -892,10 +892,16 @@ void main() {
         scrollable: find.byType(Scrollable).first);
     await tester.tap(processButton);
     await tester.pumpAndSettle();
-    expect(notifier.state.firstWhere((task) => task.id == 'child')
-        .metadata['pendingConfirm'], 'done');
-    expect(notifier.state.firstWhere((task) => task.id == 'sibling')
-        .metadata['pendingConfirm'], 'special_format');
+    expect(
+        notifier.state
+            .firstWhere((task) => task.id == 'child')
+            .metadata['pendingConfirm'],
+        'done');
+    expect(
+        notifier.state
+            .firstWhere((task) => task.id == 'sibling')
+            .metadata['pendingConfirm'],
+        'special_format');
 
     final keepOriginalButton = find.descendant(
       of: childConfirmations.first,
@@ -904,11 +910,15 @@ void main() {
     await tester.ensureVisible(keepOriginalButton);
     await tester.tap(keepOriginalButton);
     await tester.pumpAndSettle();
-    expect(notifier.state.firstWhere((task) => task.id == 'sibling')
-        .metadata['pendingConfirm'], 'done');
+    expect(
+        notifier.state
+            .firstWhere((task) => task.id == 'sibling')
+            .metadata['pendingConfirm'],
+        'done');
   });
 
-  testWidgets('group confirmations disable while paused and disappear at terminal states',
+  testWidgets(
+      'group confirmations disable while paused and disappear at terminal states',
       (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;
@@ -927,11 +937,14 @@ void main() {
             'pendingConfirmFormat': 'M3U8',
           },
         );
-    await pumpPage(tester, [
-      group,
-      child('paused', catcatch.TaskStatus.paused),
-      child('completed', catcatch.TaskStatus.completed),
-    ], locale: const Locale('de', 'DE'));
+    await pumpPage(
+        tester,
+        [
+          group,
+          child('paused', catcatch.TaskStatus.paused),
+          child('completed', catcatch.TaskStatus.completed),
+        ],
+        locale: const Locale('de', 'DE'));
 
     final groupCard = find.byType(CatCatchTaskGroupCard);
     expect(groupCard, findsOneWidget);
@@ -941,7 +954,7 @@ void main() {
       matching: find.byType(SpecialFormatConfirmation),
     );
     final strings = AppLocalizations.of(tester.element(groupCard))!;
-    expect(find.text(strings.catcatchContinueBeforeConfirm), findsOneWidget);
+    expect(find.text(strings.catcatchContinueBeforeConfirm), findsNothing);
     final actions = find.descendant(
       of: confirmation,
       matching: find.byType(FilledButton),

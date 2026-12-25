@@ -311,7 +311,6 @@ class _CatCatchGroupChildTaskRow extends ConsumerWidget {
               task.status != catcatch.TaskStatus.failed)
             SpecialFormatConfirmation(
               task: task,
-              flowPaused: task.status != catcatch.TaskStatus.running,
               onConfirm: () => ref
                   .read(catcatchTasksProvider.notifier)
                   .confirmAndContinue(task.id),

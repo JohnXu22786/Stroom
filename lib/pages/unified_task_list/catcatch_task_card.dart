@@ -1465,8 +1465,8 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
   ) {
     return SpecialFormatConfirmation(
       task: task,
-      flowPaused: widget.isFlowManaged &&
-          task.status != catcatch.TaskStatus.running,
+      flowPaused:
+          widget.isFlowManaged && task.status != catcatch.TaskStatus.running,
       actionPending: _isFlowActionPending(task.id),
       onConfirm: () async {
         if (widget.isFlowManaged) {
@@ -1478,8 +1478,8 @@ class _CatCatchTaskCardState extends ConsumerState<CatCatchTaskCard> {
       },
       onKeepOriginal: () async {
         if (widget.isFlowManaged) {
-          await _performFlowAction(task.id, false,
-              (notifier) => notifier.skipConversion(task.id));
+          await _performFlowAction(
+              task.id, false, (notifier) => notifier.skipConversion(task.id));
         } else {
           ref.read(catcatchTasksProvider.notifier).skipConversion(task.id);
         }
@@ -1676,8 +1676,8 @@ class SpecialFormatConfirmation extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
-    final format = task.metadata['pendingConfirmFormat'] ??
-        strings.catcatchUnknownFormat;
+    final format =
+        task.metadata['pendingConfirmFormat'] ?? strings.catcatchUnknownFormat;
     final allowWork = !flowPaused &&
         !actionPending &&
         task.status == catcatch.TaskStatus.running;
@@ -1707,7 +1707,8 @@ class SpecialFormatConfirmation extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
-              Icon(Icons.settings_suggest, size: 20, color: colorScheme.primary),
+              Icon(Icons.settings_suggest,
+                  size: 20, color: colorScheme.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
