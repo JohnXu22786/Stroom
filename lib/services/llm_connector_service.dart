@@ -1158,7 +1158,7 @@ abstract final class LlmConnectorRegistry {
       'codex' => authType == 'oauth',
       'codex-app-server' => authType == 'none',
       'claude' => authType == 'api_key',
-      'kimi-coding' => false,
+      'kimi-coding' => authType == 'oauth',
       'agy-cli' || 'gemini-cli' || 'claude-cli' || 'zcode-cli' => authType == 'none',
       'xai' || 'meta' => authType == 'api_key',
       'muse-code' => authType == 'oauth',

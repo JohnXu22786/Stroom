@@ -1456,10 +1456,6 @@ void main() {
         find.byKey(ValueKey('llm_connector_choice_$connectorId')),
         findsOneWidget,
       );
-      if (connectorId == 'kimi-coding') {
-        expect(find.textContaining('不可用'), findsWidgets);
-        expect(find.textContaining('API 密钥'), findsWidgets);
-      }
       await tester.tap(
         find.byKey(ValueKey('llm_connector_choice_$connectorId')),
       );
@@ -1503,7 +1499,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey('llm_connector_choice_kimi-coding')),
-      findsNothing,
+      findsOneWidget,
     );
 
     await tester.enterText(
@@ -9025,7 +9021,7 @@ void main() {
     await verifyExternalResultUnderAnotherDialog(tester, timeout: true);
   });
 
-  testWidgets('Kimi Code OAuth is hidden when adding a new account', (
+  testWidgets('Kimi Code OAuth opens device sign-in and cancels without saving', (
     tester,
   ) async {
     final service = LlmAccountConnectorService(
@@ -9043,18 +9039,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('添加账号'));
     await tester.pumpAndSettle();
-    await tester.enterText(
-      find.byKey(const ValueKey('llm_connector_picker_search')),
+    await selectConnector(tester, 'kimi-coding', 'oauth');
+    await tester.tap(saveAction());
+    await tester.pump();
+    await tester.pump();
+
+    expect(
+      oauthAuthorization.deviceAuthorizationAccounts.single.connectorType,
       'kimi-coding',
     );
+    await tester.tap(find.byKey(const ValueKey('device_authorization_cancel')));
     await tester.pumpAndSettle();
-    expect(
-      find.byKey(const ValueKey('llm_connector_choice_kimi-coding')),
-      findsNothing,
-    );
-    await tester.tap(find.byIcon(Icons.close).last);
-    await tester.pumpAndSettle();
-    expect(oauthAuthorization.deviceAuthorizationAccounts, isEmpty);
+    expect(oauthAuthorization.deviceAuthorization!.cancelled, isTrue);
     expect(await service.listAccounts(), isEmpty);
   });
 
@@ -9910,7 +9906,7 @@ void main() {
   });
 
   test(
-    'Kimi Code authorization is rejected without a network request',
+    'Kimi Code requests a device code and rejects a malformed response',
     () async {
       var requests = 0;
       final dio = Dio()
@@ -9934,7 +9930,7 @@ void main() {
         ),
         throwsA(isA<AiGatewayOAuthException>()),
       );
-      expect(requests, 0);
+      expect(requests, 1);
       expect(await service.listAccounts(), isEmpty);
     },
   );

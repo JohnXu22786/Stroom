@@ -4281,7 +4281,7 @@ void main() {
       expect(LlmOAuthProviderPolicy.forProvider('meta').supported, isFalse);
       expect(
         LlmOAuthProviderPolicy.forProvider('kimi-coding').supported,
-        isFalse,
+        isTrue,
       );
       expect(
         LlmOAuthProviderPolicy.forProvider('kimi').supported,
@@ -4298,7 +4298,7 @@ void main() {
           'kimi-coding',
           'oauth',
         ),
-        isFalse,
+        isTrue,
       );
       expect(LlmConnectorRegistry.find('kimi-coding')!.modelCatalog.toSet(), {
         'kimi-for-coding',
@@ -9697,7 +9697,7 @@ void main() {
     );
 
     test(
-      'retains Kimi Code OAuth credentials without refreshing them',
+      'refreshes Kimi Code OAuth credentials and preserves the device ID',
       () async {
         RequestOptions? captured;
         final dio = Dio()
@@ -9730,14 +9730,15 @@ void main() {
           }),
         );
 
-        expect(await refreshService.refreshCredential(account), isFalse);
+        expect(await refreshService.refreshCredential(account), isTrue);
 
         final refreshed = jsonDecode(
           (await refreshService.readCredential(account.id))!,
         ) as Map;
-        expect(captured, isNull);
-        expect(refreshed['access_token'], 'old-kimi-code-access');
-        expect(refreshed['refresh_token'], 'old-kimi-code-refresh');
+        expect(captured?.uri.toString(), 'https://auth.kimi.com/api/oauth/token');
+        expect(captured?.headers['X-Msh-Device-Id'], 'kimi-device-1');
+        expect(refreshed['access_token'], 'fresh-kimi-code-access');
+        expect(refreshed['refresh_token'], 'rotated-kimi-code-refresh');
         expect(refreshed['device_id'], 'kimi-device-1');
       },
     );

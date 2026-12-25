@@ -960,7 +960,12 @@ class _LlmAccountManagementPageState extends State<LlmAccountManagementPage>
       );
     }
 
-    throw const AiGatewayOAuthException();
+    return _showDeviceAuthorization(
+      result.account,
+      () => gateway.oauthAuthorization.beginKimiCodeDeviceAuthorization(
+        result.account,
+      ),
+    );
   }
 
   Future<AiGatewayAccount?> _showDeviceAuthorization(
@@ -12072,6 +12077,7 @@ String _oauthProviderName(String connectorType) => switch (connectorType) {
 String _deviceAuthorizationProviderName(String connectorType) =>
     switch (connectorType) {
       'github' => 'GitHub Copilot',
+      'kimi-coding' => 'Kimi Code CLI',
       'ghe-copilot' => 'GitHub Enterprise Copilot',
       'grok-cli' => 'Grok Build',
       'xai-oauth' => 'xAI API',

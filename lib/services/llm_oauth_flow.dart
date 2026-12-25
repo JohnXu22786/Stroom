@@ -140,9 +140,7 @@ class LlmOAuthProviderPolicy {
     ),
     'kimi-coding': LlmOAuthProviderPolicy._(
       providerId: 'kimi-coding',
-      supported: false,
-      reason:
-          'Kimi Code restricts subscriptions to personal interactive use and prohibits client impersonation. This third-party CLI OAuth integration is unavailable; use a separately supported API key.',
+      supported: true,
     ),
     'google-code-assist': LlmOAuthProviderPolicy._(
       providerId: 'google-code-assist',
