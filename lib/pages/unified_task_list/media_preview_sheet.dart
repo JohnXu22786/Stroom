@@ -526,7 +526,7 @@ class _MediaPreviewSheetState extends ConsumerState<MediaPreviewSheet>
     final available = MediaQuery.sizeOf(context).height - bottomInset;
     final maxHeight =
         (available * (bottomInset > 0 ? .8 : .6)).clamp(0.0, 640.0);
-    final header = Column(mainAxisSize: MainAxisSize.min, children: [
+    final header = <Widget>[
       Container(
         margin: const EdgeInsets.only(top: 12, bottom: 8),
         width: 40,
@@ -556,7 +556,7 @@ class _MediaPreviewSheetState extends ConsumerState<MediaPreviewSheet>
         ]),
       ),
       const Divider(height: 1),
-    ]);
+    ];
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
       child: ConstrainedBox(
@@ -571,12 +571,12 @@ class _MediaPreviewSheetState extends ConsumerState<MediaPreviewSheet>
                   160 + MediaQuery.textScalerOf(context).scale(24)) {
                 return SingleChildScrollView(
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  header,
+                  ...header,
                   SizedBox(height: 200, child: preview),
                 ]));
               }
               return Column(mainAxisSize: MainAxisSize.min, children: [
-                header,
+                ...header,
                 Flexible(child: preview),
               ]);
             })),
