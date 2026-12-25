@@ -67,9 +67,10 @@ class ImageRecordsNotifier extends StateNotifier<List<ImageRecord>> {
   ImageRecordsNotifier() : super([]);
 
   Future<void> loadRecords() async {
-    final records = await ImageManifest.loadRecords();
+    final records = await ImageManifest.withRecordMutationLock(
+        () async => List<ImageRecord>.of(await ImageManifest.loadRecords()));
     records.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    state = List<ImageRecord>.from(records);
+    state = records;
   }
 
   Future<void> addRecord(ImageRecord record) async {

@@ -4,13 +4,18 @@ import 'dart:ui' as ui;
 
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:stroom/pages/chat/composer/chat_album_picker_dialog.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/pages/gallery_viewer_page.dart';
+import 'package:stroom/pages/gallery_page.dart';
+import 'package:stroom/widgets/file_manager_view.dart';
 import 'package:stroom/pages/image_editor_page.dart';
+import 'package:stroom/pages/extended_image_editor_page.dart';
 import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/utils/file_picker_utils.dart';
 import 'package:stroom/utils/image_manifest.dart';
@@ -72,6 +77,212 @@ void main() {
   });
 
   group('uniqueGallerySaveAsName', () {
+    test('Save As cannot recreate a deleted destination folder', () async {
+      final source = _makeRecord(
+          id: 'deleted', hash: 'removed', name: 'photo', folder: 'removed');
+      await ImageManifest.addRecord(source);
+      await ImageManifest.removeFolder(source.folder);
+      await expectLater(
+          saveEditedGalleryImageRecord(source,
+              Uint8List.fromList(img.encodePng(img.Image(width: 3, height: 2))),
+              isSaveAs: true),
+          throwsStateError);
+      expect(await ImageManifest.loadRecordsStrict(), isEmpty);
+      expect(
+          await ImageManifest.getAllFolders(), isNot(contains(source.folder)));
+    });
+    test('Save As cannot publish into a replacement folder after deletion',
+        () async {
+      final source = _makeRecord(
+          id: 'deleted', hash: 'removed', name: 'photo', folder: 'photos');
+      await ImageManifest.addRecord(source);
+      final rendered = Completer<Uint8List>();
+      final save = rendered.future.then((bytes) =>
+          saveEditedGalleryImageRecord(source, bytes, isSaveAs: true));
+      await ImageManifest.removeFolder(source.folder);
+      await ImageManifest.addFolder(source.folder);
+      rendered.complete(
+          Uint8List.fromList(img.encodePng(img.Image(width: 2, height: 3))));
+      await expectLater(save, throwsStateError);
+      expect(await ImageManifest.loadRecordsStrict(), isEmpty);
+      expect(await ImageManifest.getAllFolders(), contains(source.folder));
+    });
+    testWidgets('album opened during overwrite cannot select both versions',
+        (tester) async {
+      final original = _makeRecord(id: 'old', hash: 'old', folder: '');
+      final replacement = _makeRecord(id: 'new', hash: 'new', folder: '');
+      await ImageManifest.addRecord(original);
+      final inserted = Completer<void>();
+      final release = Completer<void>();
+      final publishing = ImageManifest.withRecordMutationLock(() async {
+        await ImageManifest.addRecord(replacement);
+        inserted.complete();
+        await release.future;
+        await ImageManifest.deleteRecord(original.id);
+      });
+      await inserted.future;
+      await tester.pumpWidget(
+          ProviderScope(child: _localizedMaterialApp(home: const Scaffold())));
+      showAppAlbumPickerDialog(tester.element(find.byType(Scaffold)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final visibleDuringSave = find.text('test.jpg').evaluate().length;
+      release.complete();
+      await publishing;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(visibleDuringSave, 0);
+      expect(find.text('test.jpg'), findsOneWidget);
+    });
+
+    for (final failure in [null, "render", "empty"]) {
+      testWidgets(
+          'gallery keeps overwrite pending through navigation and publication (failure $failure)',
+          (tester) async {
+        final gallery = GalleryImageSelection();
+        final original = (await tester.runAsync(_createEnginePng))!;
+        final edited =
+            Uint8List.fromList(img.encodePng(img.Image(width: 4, height: 5)));
+        final source = _makeRecord(
+            id: 'busy',
+            name: 'pending',
+            hash: 'busy',
+            format: 'png',
+            folder: 'photos');
+        await ImageManifest.writeFile(source.storagePath, original);
+        await ImageManifest.addRecord(source);
+        await tester.pumpWidget(_localizedMaterialApp(
+            home: Scaffold(
+                body: Builder(
+                    builder: (context) => TextButton(
+                          onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) =>
+                                      GalleryViewerPage(images: [source]))),
+                          child: const Text('open'),
+                        )))));
+        await tester.tap(find.text('open'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.byIcon(Icons.crop));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        final render = Completer<Uint8List>();
+        final editor = tester.widget<ExtendedImageEditorPage>(
+            find.byType(ExtendedImageEditorPage));
+        final saving = editor.onExport!(() => render.future);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.text('覆盖'));
+        await tester.pump();
+        await saving;
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byKey(const Key('pending_image_save')), findsOneWidget);
+        expect(find.byIcon(Icons.crop), findsNothing);
+        var ready = false;
+        final exporting = GalleryImageSave.waitForFolders(['photos'])
+            .then((success) => ready = success);
+        await tester.tap(find.byIcon(Icons.close));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(
+            find.byType(GalleryViewerPage, skipOffstage: false), findsNothing);
+        expect(find.text('open'), findsOneWidget);
+        expect(ready, isFalse);
+        final pending = GalleryImageSave.forId(source.id)!;
+        gallery.trackPending();
+        final picker = GalleryImageSelection();
+        final selection = picker.resolve(source);
+        final single = picker.deletionIds([source.id]);
+        final batch = picker.deletionIds([source.id, "other"]);
+        if (failure != null) {
+          if (failure == 'empty') {
+            render.complete(Uint8List(0));
+          } else {
+            render.completeError(StateError('render failed'));
+          }
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          if (failure == 'empty') {
+            expect(find.text('图片保存失败：无法加载图片'), findsOneWidget);
+          } else {
+            expect(find.textContaining('render failed'), findsOneWidget);
+          }
+          expect(await pending.result, isNull);
+          expect(await selection, isNull);
+          expect(await single, [source.id]);
+          expect(await batch, [source.id, "other"]);
+          expect(await picker.resolve(source), same(source));
+          expect(await exporting, isFalse);
+          expect(
+              (await ImageManifest.loadRecordsStrict()).single.id, source.id);
+          return;
+        }
+        await tester.pumpWidget(ProviderScope(
+            child: _localizedMaterialApp(home: const GalleryPage())));
+        await tester.pump();
+        showAppAlbumPickerDialog(tester.element(find.byType(GalleryPage)));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.text('photos').last);
+        await tester.pump();
+        expect(find.text('pending.png'), findsOneWidget);
+        expect(find.byKey(const Key('pending_image_save')), findsOneWidget);
+        // A destination can disappear while a command awaits publication.
+        await ImageManifest.addFolder('gone');
+        final commands = tester.widget<FileManagerView<ImageRecord>>(
+            find.byType(FileManagerView<ImageRecord>));
+        final moving = expectLater(
+            commands.onMoveFile(source.id, 'gone'), throwsStateError);
+        final copying = expectLater(
+            commands.onCopyFile(source.id, 'gone'), throwsStateError);
+        await ImageManifest.removeFolder('gone');
+        // A route may capture this list on tap but mount after publication.
+        final reopened =
+            GalleryViewerPage(images: [source], selection: gallery);
+        render.complete(edited);
+        for (var i = 0; i < 100 && !ready; i++) {
+          await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 20)));
+          await tester.pump();
+        }
+        expect(ready, isTrue);
+        await tester.pump();
+        expect(find.byKey(const Key('pending_image_save')), findsNothing);
+        await exporting;
+        await Future.wait([moving, copying]);
+        await expectLater(
+            commands.onCopyFolder("photos", "gone"), throwsStateError);
+        await expectLater(
+            commands.onMoveFolder("photos", "gone"), throwsStateError);
+        expect(await ImageManifest.getAllFolders(), isNot(contains('gone')));
+        final saved = (await pending.result)!;
+        gallery.trackPending();
+        expect(gallery.publishedId(source.id), saved.id);
+        expect(await gallery.deletionIds([source.id]), [saved.id]);
+        expect(await gallery.resolve(source), same(saved));
+        expect(await selection, same(saved));
+        expect(await single, [saved.id]);
+        expect(await batch, [saved.id, "other"]);
+        expect(await picker.resolve(source), same(saved));
+        expect(await ImageManifest.readFile(saved.storagePath), edited);
+        expect(GalleryImageSave.forId(source.id), isNull);
+        expect((await ImageManifest.loadRecordsStrict()).single.id, saved.id);
+        // File dialogs can retain the tapped id until after publication.
+        final manager = tester.widget<FileManagerView<ImageRecord>>(
+            find.byType(FileManagerView<ImageRecord>));
+        await manager.onRenameFile(source.id, 'renamed');
+        await manager.onMoveFile(source.id, '');
+        final moved = (await ImageManifest.loadRecordsStrict()).single;
+        expect(moved.folder, isEmpty);
+        expect(moved.name, 'renamed');
+        await tester.pumpWidget(_localizedMaterialApp(home: reopened));
+        await tester.pump();
+        expect(reopened.images.single.id, saved.id);
+      });
+    }
     test(
       'concurrent copies get distinct paths accepted by gallery export',
       () async {
@@ -399,6 +610,40 @@ void main() {
       },
     );
 
+    test('overwrite respects a filename claimed during rendering', () async {
+      final source = _makeRecord(
+          id: 'source', hash: 'old', name: 'photo', format: 'webp', folder: '');
+      await ImageManifest.addRecord(source);
+      final rendered = Completer<Uint8List>();
+      final save = rendered.future.then((bytes) =>
+          saveEditedGalleryImageRecord(source, bytes, isSaveAs: false));
+      await ImageManifest.addRecord(_makeRecord(
+          id: 'import', hash: 'new', name: 'photo', format: 'png', folder: ''));
+      rendered.complete(
+          Uint8List.fromList(img.encodePng(img.Image(width: 2, height: 3))));
+      await expectLater(save, throwsStateError);
+      expect((await ImageManifest.loadRecordsStrict()).map((r) => r.id),
+          unorderedEquals(['source', 'import']));
+    });
+
+    test('overwrite cannot resurrect an image removed during rendering',
+        () async {
+      final record = _makeRecord(
+          id: 'deleted',
+          hash: 'deleted',
+          name: 'removed',
+          format: 'png',
+          folder: '');
+      await ImageManifest.addRecord(record);
+      await ImageManifest.deleteRecord(record.id);
+      await expectLater(
+          saveEditedGalleryImageRecord(record,
+              Uint8List.fromList(img.encodePng(img.Image(width: 2, height: 3))),
+              isSaveAs: false),
+          throwsStateError);
+      expect(await ImageManifest.loadRecordsStrict(), isEmpty);
+    });
+
     test('edited JPEG output keeps a matching record and export extension',
         () async {
       final editedBytes = Uint8List.fromList(
@@ -412,6 +657,7 @@ void main() {
         folder: '',
       );
 
+      await ImageManifest.addRecord(source);
       final savedRecord = await saveEditedGalleryImageRecord(
         source,
         editedBytes,
@@ -439,6 +685,7 @@ void main() {
         folder: '',
       );
 
+      await ImageManifest.addRecord(source);
       final savedRecord = await saveEditedGalleryImageRecord(
         source,
         editedBytes,

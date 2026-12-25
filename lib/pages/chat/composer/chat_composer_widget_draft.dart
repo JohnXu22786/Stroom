@@ -128,17 +128,15 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   /// Persists the current draft snapshot and reports whether it reached
   /// storage. File cleanup must wait for this before deleting a referenced path.
   Future<bool> _persistDraftSnapshotImmediately(
-    ChatComposerWidget w, {
-    String? textSnapshot,
-    List<Attachment>? attachmentSnapshot,
-  }) async {
+    ChatComposerWidget w,
+  ) async {
     final convId = w.conversationId;
     if (w.editingMessageId != null) return false;
     // Attachments in a composer without a conversation cannot be referenced by
     // a persisted draft, so their files are safe to clean up immediately.
     if (convId == null) return true;
-    final textToSave = textSnapshot ?? _textController.text;
-    final draftAttachments = attachmentSnapshot ?? _draftAttachmentSnapshot(w);
+    final textToSave = _textController.text;
+    final draftAttachments = _draftAttachmentSnapshot(w);
     final attachmentSignature = _draftAttSignature(draftAttachments);
     final saved = await _conversationsNotifier.saveDraftAndWait(
       convId,
@@ -195,6 +193,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   void _restoreDraftAttachments(List<Attachment> attachments) {
     _pendingAttachmentDraftGeneration++;
     _pendingAttachmentEditRequests.clear();
+    _savingImages.clear();
     final copies = attachments
         .map((a) => Attachment.fromMap(a.toMap(includeBase64Data: true)))
         .toList();
@@ -228,9 +227,9 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
         conversationId: att.conversationId ?? widget.conversationId,
         hash: att.hash,
       );
+      if (!mounted || !_pendingAttachments.contains(att)) return;
       if (cached != null &&
-          cached.bytes.length <= imageCompressThresholdBytes &&
-          mounted) {
+          cached.bytes.length <= imageCompressThresholdBytes) {
         att.base64Data = base64Encode(cached.bytes);
         att.compressedCachePersisted = true;
         await _loadDraftPreviewFromDisk(att);
@@ -244,8 +243,9 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
       }
       return;
     }
+    // An old restore must not cancel cache cleanup or replace a newer preview.
     final bytes = await AttachmentStorage.readFile(att.storagePath);
-    if (bytes == null || !mounted) return;
+    if (bytes == null || !mounted || !_pendingAttachments.contains(att)) return;
     if (att.fileType == 'image') {
       // 重新触发后台预压缩（结果写回 base64Data + 磁盘缓存）
       await _preCompressPendingImage(
@@ -253,7 +253,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
         bytes,
         conversationId: att.conversationId ?? widget.conversationId,
       );
-      if (!mounted) return;
+      if (!mounted || !_pendingAttachments.contains(att)) return;
       setState(() {
         _pendingImageBytes[att.id] = bytes;
       });
@@ -271,7 +271,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   Future<void> _loadDraftPreviewFromDisk(Attachment att) async {
     if (att.storagePath.isEmpty) return;
     final bytes = await AttachmentStorage.readFile(att.storagePath);
-    if (bytes == null || !mounted) return;
+    if (bytes == null || !mounted || !_pendingAttachments.contains(att)) return;
     setState(() {
       _pendingImageBytes[att.id] = bytes;
     });
@@ -283,6 +283,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   void _loadEditingAttachments(List<Attachment>? attachments) {
     _pendingAttachmentDraftGeneration++;
     _pendingAttachmentEditRequests.clear();
+    _savingImages.clear();
     // 新的编辑会话：无论目标消息有没有附件，都先重置本会话状态——
     // 1) 清空上一会话遗留的 pending 附件：切换编辑目标到无附件消息
     //    时若不清理，陈旧附件芯片仍显示且可移除，其移除会误删仍被
@@ -304,7 +305,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
           att.fileType == 'image' &&
           att.storagePath.isNotEmpty) {
         AttachmentStorage.readFile(att.storagePath).then((bytes) {
-          if (bytes != null && mounted) {
+          if (bytes != null && mounted && _pendingAttachments.contains(att)) {
             setState(() {
               _pendingImageBytes[att.id] = bytes;
             });
@@ -332,6 +333,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   }
 
   void _handleSubmitted(String text) {
+    if (_savingImages.isNotEmpty) return;
     if (text.trim().isEmpty && _pendingAttachments.isEmpty) return;
     if (_pendingAttachments.any((a) => a.missingOriginal)) {
       final s = AppLocalizations.of(context)!;
@@ -410,6 +412,7 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   void _clearPendingAttachments() {
     _pendingAttachmentDraftGeneration++;
     _pendingAttachmentEditRequests.clear();
+    _savingImages.clear();
     _pendingAttachments.clear();
     _pendingImageBytes.clear();
     // 编辑会话结束（提交或取消）：不再有"待重发时清理"的附件。
@@ -419,9 +422,14 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
   }
 
   void _showComposerFullscreenEditor() {
+    // No new image edits can start while this modal is open.
+    final pending = _savingImages.isEmpty
+        ? null
+        : Future.wait(_savingImages.values.map((save) => save.token.future));
     showDialog(
       context: context,
       builder: (ctx) => _FullscreenComposerEditorDialog(
+        pending: pending,
         initialText: _textController.text,
         onClose: (text) {
           if (!mounted) return;
@@ -461,12 +469,14 @@ extension _ChatComposerDraftExt on ChatComposerWidgetState {
 /// 引用时触发 "A TextEditingController was used after being disposed"。
 class _FullscreenComposerEditorDialog extends StatefulWidget {
   const _FullscreenComposerEditorDialog({
+    required this.pending,
     required this.initialText,
     required this.onClose,
     required this.onSend,
   });
 
   final String initialText;
+  final Future<List<void>>? pending;
 
   /// Called when the user closes the dialog (X button or back key).
   /// Receives the final edited text so the caller can preserve it.
@@ -569,14 +579,20 @@ class _FullscreenComposerEditorDialogState
               const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerRight,
-                child: FilledButton.icon(
-                  icon: const Icon(Icons.send_rounded, size: 18),
-                  label: ConstrainedText(
-                    l10n.actionSend,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                child: FutureBuilder<List<void>>(
+                  future: widget.pending,
+                  builder: (_, snapshot) => FilledButton.icon(
+                    icon: const Icon(Icons.send_rounded, size: 18),
+                    label: ConstrainedText(
+                      l10n.actionSend,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onPressed:
+                        snapshot.connectionState == ConnectionState.waiting
+                            ? null
+                            : _send,
                   ),
-                  onPressed: _send,
                 ),
               ),
             ],

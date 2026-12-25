@@ -182,6 +182,35 @@ void main() {
     storageFiles.remove(storagePath);
   }
 
+  testWidgets('a pending cache cleanup cannot restore an older draft',
+      (tester) async {
+    await mountComposer(tester);
+    final source = await addImage(tester, 'source');
+    final oldCompression = Completer<void>();
+    composerKey.currentState!
+        .setPreCompressFutureForTesting(source.hash, oldCompression.future);
+    late Future<void> edit;
+    await _runInTestZone(() async {
+      edit = composerKey.currentState!
+          .updatePendingAttachmentAfterEditForTesting(
+              0, Uint8List.fromList([9, 8, 7, 6]));
+      await tester.pump();
+      await tester.pump();
+    });
+    await tester.enterText(find.byType(TextField).first, 'newer draft');
+    await tester.pump(const Duration(seconds: 1));
+    oldCompression.complete();
+    await _runInTestZone(() => edit);
+    final container =
+        ProviderScope.containerOf(tester.element(find.byKey(composerKey)));
+    final saved = container
+        .read(conversationsProvider)
+        .singleWhere((conversation) => conversation.id == 'race-test');
+    expect(saved.draftText, 'newer draft');
+    expect(
+        saved.draftAttachments.single.storagePath, startsWith('temp_edited/'));
+  });
+
   testWidgets(
       'picker edits use the payload MIME type and retain selection order',
       (tester) async {

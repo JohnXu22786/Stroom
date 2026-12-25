@@ -6261,7 +6261,9 @@ void main() {
       await tester.pump();
     });
 
-    testWidgets('applies overlapping edits to the same selected image', (
+    testWidgets(
+        'blocks overlapping edits to a pending image and accepts the next edit',
+        (
       tester,
     ) async {
       final originalBytes = await tester.runAsync(_createEnginePng);
@@ -6308,6 +6310,8 @@ void main() {
           tester,
           () => find.byType(ExtendedImageEditor).evaluate().isNotEmpty,
         );
+        await tester.tap(find.byIcon(Icons.rotate_right));
+        await tester.pump(const Duration(milliseconds: 500));
         await tester.tap(find.text('保存'));
         await _pumpUntil(
           tester,
@@ -6315,40 +6319,25 @@ void main() {
               preparationCount >= expectedPreparationCount &&
               find.byType(ExtendedImageEditorPage).evaluate().isEmpty,
         );
-        await tester.pumpAndSettle();
+        await tester.pump();
       }
 
       await saveEdit(1);
       await firstPreparationStarted.future;
-      await saveEdit(2);
-      await secondPreparationStarted.future;
-      expect(
-        preparationCount,
-        2,
-        reason: 'both saves must begin preparation before either completes',
-      );
-
-      preparations[1].complete(prepareOcrImagePayloadSync(secondEditedBytes!));
-      await tester.pumpAndSettle();
-      var selectedImage = tester
-          .widget<ImageGridItem>(find.byKey(const Key('ocr_grid_item_0')))
-          .image;
-      expect(
-        selectedImage.bytes,
-        same(secondEditedBytes),
-        reason: 'the second completed save must be applied to the selection',
-      );
-
+      await tester.tap(find.byKey(const Key('ocr_grid_item_0')));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byIcon(Icons.crop), findsNothing);
+      expect(preparationCount, 1);
       preparations[0].complete(prepareOcrImagePayloadSync(firstEditedBytes!));
       await tester.pumpAndSettle();
-      selectedImage = tester
-          .widget<ImageGridItem>(find.byKey(const Key('ocr_grid_item_0')))
-          .image;
-      expect(
-        selectedImage.bytes,
-        same(firstEditedBytes),
-        reason: 'the later completing valid save must not be silently lost',
-      );
+      ImageGridItem selected() => tester
+          .widget<ImageGridItem>(find.byKey(const Key('ocr_grid_item_0')));
+      expect(selected().image.bytes, same(firstEditedBytes));
+      await saveEdit(2);
+      await secondPreparationStarted.future;
+      preparations[1].complete(prepareOcrImagePayloadSync(secondEditedBytes!));
+      await tester.pumpAndSettle();
+      expect(selected().image.bytes, same(secondEditedBytes));
     });
 
     testWidgets('applies an edit to the same image after it is reordered', (
@@ -6398,15 +6387,18 @@ void main() {
             validationStarted.isCompleted &&
             find.byType(ExtendedImageEditorPage).evaluate().isEmpty,
       );
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const Key("pending_image_save")), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('ocr_sort_btn')));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const Key("pending_image_save")), findsOneWidget);
       tester
           .widget<ReorderableListView>(find.byType(ReorderableListView))
           .onReorderItem!
           .call(0, 1);
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const Key("pending_image_save")), findsOneWidget);
       finishValidation.complete();
       await tester.pumpAndSettle();
 
@@ -6428,7 +6420,7 @@ void main() {
       expect(editor.imageBytes, editedBytes);
     });
 
-    testWidgets('discards an edit whose payload finishes after OCR starts', (
+    testWidgets('blocks OCR until the edited payload is ready', (
       tester,
     ) async {
       final originalBytes = await tester.runAsync(_createEnginePng);
@@ -6481,20 +6473,17 @@ void main() {
 
       await tester.tap(find.text('开始识别'));
       await tester.pump();
-      await preflightStarted.future;
-
+      expect(preflightStarted.isCompleted, isFalse);
+      expect(find.byKey(const Key('pending_image_save')), findsOneWidget);
       finishEditPreparation.complete(prepareOcrImagePayloadSync(editedBytes));
-      await tester.pump();
-
+      await tester.pumpAndSettle();
       final selectedImage = tester
           .widget<ImageGridItem>(find.byKey(const Key('ocr_grid_item_0')))
           .image;
-      expect(
-        selectedImage,
-        same(originalImage),
-        reason: 'an edit finishing after OCR starts must not replace its input',
-      );
-
+      expect(selectedImage.bytes, same(editedBytes));
+      await tester.tap(find.text('开始识别'));
+      await tester.pump();
+      await preflightStarted.future;
       finishPreflight.complete(null);
       await tester.pumpAndSettle();
     });
@@ -8084,13 +8073,11 @@ void main() {
   });
 
   // ====================================================================
-  // Quick-edit flow: the editor processes the image in place (the page
-  // stays open while processing) and the edited bytes are applied once
-  // it pops.
+  // Quick-edit flow: return control before rendering finishes.
   // ====================================================================
   group('OcrPage - quick edit flow', () {
     testWidgets(
-      'the quick editor processes in place, then the edited bytes are '
+      'the quick editor returns immediately, then '
       'applied to the selected image',
       (tester) async {
         // Engine-generated PNG — the quick editor only builds after the
@@ -8113,35 +8100,24 @@ void main() {
           () => find.byType(ExtendedImageEditor).evaluate().isNotEmpty,
         );
 
-        // Confirm the edit — the editor must NOT close immediately: it
-        // processes the image in place with a spinner until the pipeline
-        // finishes.
         await tester.tap(find.byIcon(Icons.rotate_right));
         await tester.pump(const Duration(milliseconds: 500));
         await tester.tap(find.text('保存'));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-
+        await tester.pump(const Duration(milliseconds: 32));
+        expect(find.byType(ExtendedImageEditorPage), findsNothing);
+        final progress = find.byKey(const Key('pending_image_save'));
+        expect(progress, findsOneWidget);
         expect(
-          find.byType(ExtendedImageEditorPage),
-          findsOneWidget,
-          reason: 'the editor must stay on screen while processing',
-        );
+            find.descendant(
+                of: progress, matching: find.byType(CircularProgressIndicator)),
+            findsOneWidget);
         expect(
-          find.descendant(
-            of: find.byType(ExtendedImageEditorPage),
-            matching: find.byType(CircularProgressIndicator),
-          ),
-          findsOneWidget,
-          reason: 'a processing spinner must be visible',
-        );
-
-        // Only after the pipeline finishes does the editor pop back to the
-        // OCR page.
-        await _pumpUntil(
-          tester,
-          () => find.byType(ExtendedImageEditorPage).evaluate().isEmpty,
-        );
+            tester
+                .widget<FilledButton>(find.widgetWithText(FilledButton, '开始识别'))
+                .onPressed,
+            isNull);
+        await _pumpUntil(tester, () => progress.evaluate().isEmpty);
 
         // Re-open the preview and the quick editor — it must now show the
         // EDITED bytes (a new instance), proving the edit was applied to

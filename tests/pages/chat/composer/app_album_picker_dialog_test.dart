@@ -620,13 +620,11 @@ void main() {
   });
 
   // ====================================================================
-  // Quick-edit flow: the editor processes the image in place (the page
-  // stays open while processing) and the selection is updated with the
-  // edited bytes once it pops.
+  // Quick-edit flow: return control before rendering finishes.
   // ====================================================================
   group('AppAlbumPickerDialog quick-edit flow', () {
     testWidgets(
-        'the quick editor processes in place, then the selection holds '
+        'the quick editor returns immediately, then '
         'the edited bytes', (tester) async {
       final png = await tester.runAsync(_createEnginePng);
       // Seed the test-mode image library with one real image.
@@ -699,32 +697,25 @@ void main() {
         () => find.byType(ExtendedImageEditor).evaluate().isNotEmpty,
       );
 
-      // Confirm the edit — the editor must NOT close immediately: it
-      // processes the image in place with a spinner until the pipeline
-      // finishes.
       await tester.tap(find.byIcon(Icons.rotate_right));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.text('保存'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-
-      expect(find.byType(ExtendedImageEditorPage), findsOneWidget,
-          reason: 'the editor must stay on screen while processing');
+      await tester.pump(const Duration(milliseconds: 32));
+      expect(find.byType(ExtendedImageEditorPage), findsNothing);
+      final progress = find.byKey(const Key('pending_image_save'));
+      expect(progress, findsOneWidget);
       expect(
-        find.descendant(
-          of: find.byType(ExtendedImageEditorPage),
-          matching: find.byType(CircularProgressIndicator),
-        ),
-        findsOneWidget,
-        reason: 'a processing spinner must be visible',
-      );
-
-      // Only after the pipeline finishes does the editor pop back to the
-      // picker.
-      await _pumpUntil(
-        tester,
-        () => find.byType(ExtendedImageEditorPage).evaluate().isEmpty,
-      );
+          find.descendant(
+              of: progress, matching: find.byType(CircularProgressIndicator)),
+          findsOneWidget);
+      expect(
+          tester
+              .widget<FilledButton>(
+                  find.byKey(const Key('album_picker_confirm_btn')))
+              .onPressed,
+          isNull);
+      await _pumpUntil(tester, () => progress.evaluate().isEmpty);
 
       // The selection now holds the edited bytes — the preview chip
       // shows a NEW bytes instance.

@@ -305,7 +305,9 @@ void main() {
     await tester.tap(find.text('保存'));
     await _pumpUntil(
       tester,
-      () => find.byType(ExtendedImageEditorPage).evaluate().isEmpty,
+      () =>
+          find.byType(ExtendedImageEditorPage).evaluate().isEmpty &&
+          find.byKey(const Key('pending_image_save')).evaluate().isEmpty,
     );
     await tester.pumpAndSettle();
 

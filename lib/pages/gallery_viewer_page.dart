@@ -201,10 +201,45 @@ Future<ImageRecord> saveEditedGalleryImageRecord(
         [newHash, file.hash],
         () => publishStorageFiles<void, ImageRecord>(
           publish: (writeFile) async {
+            final records = await ImageManifest.loadRecordsStrict();
+            if (!records.any((record) =>
+                record.id == file.id &&
+                record.hash == file.hash &&
+                record.folder == file.folder &&
+                record.name == file.name &&
+                record.format == file.format)) {
+              throw ImageSaveFailure('Image changed or removed',
+                  (s) => s.taskFlowUiSelectedFilesUnavailable(1));
+            }
+            if (!isSaveAs) {
+              newRecord = ImageRecord(
+                name: file.name,
+                hash: newHash,
+                format: outputFormat,
+                createdAt: file.createdAt,
+                size: editedBytes.length,
+                folder: file.folder,
+              );
+              if (galleryVisiblePathHasConflict(
+                path: galleryRecordVisiblePath(newRecord),
+                isFolder: false,
+                records: records,
+                folders: await ImageManifest.getAllFolders(),
+                excludedRecordIds: {file.id},
+              )) {
+                throw ImageSaveFailure('Image destination already exists',
+                    (s) => s.fileManagerFileExists(outputFormat, file.name));
+              }
+            }
             await writeFile(newFileName, editedBytes);
             if (isSaveAs) {
               final existingRecords = await ImageManifest.loadRecordsStrict();
               final existingFolders = await ImageManifest.getAllFolders();
+              if (file.folder.isNotEmpty &&
+                  !existingFolders.contains(file.folder)) {
+                throw ImageSaveFailure('Destination folder removed',
+                    (s) => s.taskFlowUiSelectedFilesUnavailable(1));
+              }
               newRecord = ImageRecord(
                 name: uniqueGallerySaveAsName(
                   records: existingRecords,
@@ -221,16 +256,16 @@ Future<ImageRecord> saveEditedGalleryImageRecord(
               );
               await ImageManifest.addRecord(newRecord);
             } else {
-              newRecord = ImageRecord(
-                name: file.name,
-                hash: newHash,
-                format: outputFormat,
-                createdAt: file.createdAt,
-                size: editedBytes.length,
-                folder: file.folder,
-              );
-              await ImageManifest.addRecord(newRecord);
-              await ImageManifest.deleteRecord(file.id);
+              // Gallery and picker snapshots must never see both versions.
+              await ImageManifest.withRecordMutationLock(() async {
+                await ImageManifest.addRecord(newRecord);
+                try {
+                  await ImageManifest.deleteRecord(file.id);
+                } catch (_) {
+                  await ImageManifest.deleteRecord(newRecord.id);
+                  rethrow;
+                }
+              });
             }
           },
           loadRecords: ImageManifest.loadRecordsStrict,
@@ -276,14 +311,134 @@ Future<bool> createGalleryFolderIfNameAvailable(
   });
 }
 
+/// Picker lists are snapshots. Retain the pending result (without the image
+/// bytes) even if publication finishes between opening the list and tapping.
+class GalleryImageSelection {
+  GalleryImageSelection() {
+    trackPending();
+  }
+
+  final _results = <String, Future<ImageRecord?>>{};
+
+  final _published = <String, ImageRecord>{};
+
+  ImageRecord? _publishedRecord(String id) {
+    final record = _published[id];
+    return record == null ? null : _publishedRecord(record.id) ?? record;
+  }
+
+  String publishedId(String id) => _publishedRecord(id)?.id ?? id;
+
+  // Pickers keep the original selection key while a row follows the
+  // thumbnail and metadata of a newly published gallery record.
+  Widget buildPickerRow(ImageRecord source,
+      Widget Function(ImageRecord record, Widget? preview) row) {
+    return ValueListenableBuilder(
+      valueListenable: GalleryImageSave.changes,
+      builder: (context, value, child) {
+        final record = _publishedRecord(source.id) ?? source;
+        final save = GalleryImageSave.forId(record.id);
+        return row(
+            record,
+            save == null
+                ? null
+                : ImageSaveProgress(
+                    saving: true,
+                    child: ExtendedImage.memory(save.preview,
+                        fit: BoxFit.cover, cacheWidth: 256),
+                  ));
+      },
+    );
+  }
+
+  // Existing selection ids can survive a rebuild or confirmation dialog.
+  // Retain successful overwrites for in-flight operations and live rows.
+  void trackPending() {
+    for (final save in GalleryImageSave._active.values) {
+      final id = save.source.id;
+      if (identical(_results[id], save.result)) continue;
+      _results[id] = save.result;
+      save.result.then((saved) {
+        if (!identical(_results[id], save.result)) return;
+        if (saved != null && saved.id != id) {
+          _published[id] = saved;
+        } else {
+          _results.remove(id);
+        }
+      });
+    }
+  }
+
+  Future<ImageRecord?>? replacement(String id) {
+    final pending = GalleryImageSave.forId(id)?.result ?? _results[id];
+    if (pending == null) return null;
+    return pending.then<ImageRecord?>((saved) async {
+      if (saved == null || saved.id == id) return saved;
+      final next = replacement(saved.id);
+      if (next == null) return saved;
+      return await next;
+    });
+  }
+
+  // Overwrite publishes a fresh id. Failed writes and Save As leave the
+  // original id as the target of the user's confirmed deletion.
+  Future<List<String>> deletionIds(List<String> ids) =>
+      Future.wait(ids.map((id) async => (await replacement(id))?.id ?? id));
+
+  Future<ImageRecord?> resolve(ImageRecord record) =>
+      replacement(record.id) ?? Future.value(record);
+}
+
+/// Gallery writes outlive the viewer. Keep the source id reserved until
+/// publication so reopened viewers and exports cannot use a stale version.
+class GalleryImageSave {
+  GalleryImageSave._(this.source, this.preview);
+  final ImageRecord source;
+  Uint8List preview;
+  final _result = Completer<ImageRecord?>();
+  Future<ImageRecord?> get result => _result.future;
+
+  static final _active = <String, GalleryImageSave>{};
+  static final changes = ValueNotifier<int>(0);
+  static bool get hasPending => _active.isNotEmpty;
+  static GalleryImageSave? forId(String id) => _active[id];
+
+  static Future<bool> waitForFolders(List<String> folders) =>
+      waitForSelection(const [], folders);
+
+  static Future<bool> waitForSelection(
+      List<String> ids, List<String> folders) async {
+    final saves = _active.values.where((save) =>
+        ids.contains(save.source.id) ||
+        folders.any((folder) =>
+            save.source.folder == folder ||
+            save.source.folder.startsWith('$folder/')));
+    return (await Future.wait(saves.map((save) => save.result)))
+        .every((file) => file != null);
+  }
+
+  void _start() {
+    _active[source.id] = this;
+    changes.value++;
+  }
+
+  void _finish(ImageRecord? saved) {
+    _result.complete(saved);
+    _active.remove(source.id);
+    changes.value++;
+  }
+}
+
 /// Full-screen gallery viewer with paging support.
 class GalleryViewerPage extends StatefulWidget {
   final List<ImageRecord> images;
+  final GalleryImageSelection? selection;
   final int initialIndex;
 
   const GalleryViewerPage({
     super.key,
     required this.images,
+    this.selection,
     this.initialIndex = 0,
   });
 
@@ -307,14 +462,33 @@ class _GalleryViewerPageState extends State<GalleryViewerPage> {
   @override
   void initState() {
     super.initState();
+    // An overwrite can finish between the thumbnail tap and this first frame.
+    for (var i = 0; i < widget.images.length; i++) {
+      final saved = widget.selection?._publishedRecord(widget.images[i].id);
+      if (saved != null) widget.images[i] = saved;
+    }
     _currentIndex = widget.initialIndex.clamp(0, widget.images.length - 1);
     _pageController = ExtendedPageController(initialPage: _currentIndex);
     // 预加载相邻页字节：滑到下一页时磁盘读取已完成，只剩解码
     _preloadNeighbors(_currentIndex);
+    for (final file in widget.images) {
+      final pending = GalleryImageSave.forId(file.id);
+      if (pending == null) continue;
+      pending.result.then((saved) {
+        if (!mounted) return;
+        final index = widget.images.indexOf(file);
+        if (index >= 0 && saved != null) widget.images[index] = saved;
+        setState(() {});
+      });
+    }
+    GalleryImageSave.changes.addListener(_refreshProgress);
   }
+
+  void _refreshProgress() => setState(() {});
 
   @override
   void dispose() {
+    GalleryImageSave.changes.removeListener(_refreshProgress);
     _pageController.dispose();
     super.dispose();
   }
@@ -443,12 +617,30 @@ class _GalleryViewerPageState extends State<GalleryViewerPage> {
   }
 
   Future<void> _onEdit(ImageEditAction action) async {
-    if (_isLoading) return;
+    final record = widget.images[_currentIndex];
+    if (_isLoading || GalleryImageSave.forId(record.id) != null) return;
     _isLoading = true;
+    final messenger = ScaffoldMessenger.of(context);
+    final strings = AppLocalizations.of(context)!;
+    void reportFailure(Object error) {
+      if (messenger.mounted) {
+        messenger.showSnackBar(SnackBar(
+            content: Text(strings.imageViewerSaveFailed(
+                ImageSaveFailure.reason(strings, error)))));
+      }
+    }
+
+    GalleryImageSave? save;
+    ImageRecord? saved;
     try {
-      final record = widget.images[_currentIndex];
       final bytes = await _readImageBytes(record);
-      if (bytes == null || bytes.isEmpty || !mounted) return;
+      if (bytes == null ||
+          bytes.isEmpty ||
+          !mounted ||
+          widget.images[_currentIndex] != record ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
 
       final result = await openImageEditor(
         context,
@@ -456,87 +648,88 @@ class _GalleryViewerPageState extends State<GalleryViewerPage> {
         imageBytes: bytes,
         fileName: '${record.name}.${record.format}',
         showSaveDialog: true,
+        onFailure: reportFailure,
+        onSaving: () {
+          _isLoading = false;
+          save = GalleryImageSave._(record, bytes).._start();
+        },
       );
-
-      if (result != null && mounted) {
-        if (!result.isSaveAs && identical(result.editedBytes, bytes)) return;
-        await _saveEditedImage(
-          record,
-          result.editedBytes,
-          isSaveAs: result.isSaveAs,
-        );
+      if (result == null) return;
+      if (!result.isSaveAs && identical(result.editedBytes, bytes)) {
+        saved = record;
+        return;
       }
+      if (save != null) {
+        save!.preview = result.editedBytes;
+        GalleryImageSave.changes.value++;
+      }
+      saved = await _saveEditedImage(record, result.editedBytes,
+          isSaveAs: result.isSaveAs);
+      // Save As leaves the original selection and its export path intact.
+      if (result.isSaveAs) saved = record;
+    } catch (error) {
+      reportFailure(error);
     } finally {
-      _isLoading = false;
+      if (save == null) _isLoading = false;
+      save?._finish(saved);
     }
   }
 
-  Future<void> _saveEditedImage(
+  Future<ImageRecord> _saveEditedImage(
     ImageRecord file,
     Uint8List editedBytes, {
     required bool isSaveAs,
   }) async {
-    try {
-      final newRecord = await saveEditedGalleryImageRecord(
-        file,
-        editedBytes,
-        isSaveAs: isSaveAs,
+    final newRecord = await saveEditedGalleryImageRecord(
+      file,
+      editedBytes,
+      isSaveAs: isSaveAs,
+    );
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isSaveAs
+                ? AppLocalizations.of(context)!.imageViewerImageSavedAsCopy
+                : AppLocalizations.of(context)!.imageViewerImageUpdated,
+          ),
+          duration: const Duration(seconds: 2),
+        ),
       );
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              isSaveAs
-                  ? AppLocalizations.of(context)!.imageViewerImageSavedAsCopy
-                  : AppLocalizations.of(context)!.imageViewerImageUpdated,
-            ),
-            duration: const Duration(seconds: 2),
-          ),
-        );
-      }
-
-      // Update in-memory cache and widget data so the current page shows
-      // the new image immediately without requiring a manual refresh.
-      // Insert new cache entry before removing the old one to avoid a
-      // narrow window where a rebuild could attempt to read the deleted
-      // file from disk.
-      _bytesCache.put(newRecord.id, editedBytes);
-      _bytesCache.remove(file.id);
-      _bytesFutures.remove(file.id);
-
-      // 覆盖保存删除了旧记录：丢弃旧 hash 的缩略图内存缓存。
-      // （saveAs 分支保留旧记录，旧缩略图继续有效，无需处理。）
-      if (!isSaveAs) {
-        ImageThumbnailLoader.invalidate(file.hash);
-      }
-
-      // 后台生成新图的缩略图并持久化：返回相册网格时直接命中，
-      // 不再走"读原图 + 全分辨率解码"的回退路径
-      unawaited(ImageThumbnailLoader.loadThumbnail(newRecord));
-
-      // Update the record in-place. The parent always passes a mutable
-      // list (gallery_page.dart line 155 — folderImages.toList()), so
-      // this is safe. Without this update the current page would still
-      // reference the old record ID and fail to display.
-      final idx = widget.images.indexWhere((r) => r.id == file.id);
-      if (idx >= 0) {
-        widget.images[idx] = newRecord;
-      }
-
-      if (mounted) setState(() {});
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              AppLocalizations.of(context)!.imageViewerSaveFailed(e.toString()),
-            ),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
     }
+
+    // Update in-memory cache and widget data so the current page shows
+    // the new image immediately without requiring a manual refresh.
+    // Insert new cache entry before removing the old one to avoid a
+    // narrow window where a rebuild could attempt to read the deleted
+    // file from disk.
+    _bytesCache.put(newRecord.id, editedBytes);
+    _bytesCache.remove(file.id);
+    _bytesFutures.remove(file.id);
+
+    // 覆盖保存删除了旧记录：丢弃旧 hash 的缩略图内存缓存。
+    // （saveAs 分支保留旧记录，旧缩略图继续有效，无需处理。）
+    if (!isSaveAs) {
+      ImageThumbnailLoader.invalidate(file.hash);
+    }
+
+    // 后台生成新图的缩略图并持久化：返回相册网格时直接命中，
+    // 不再走"读原图 + 全分辨率解码"的回退路径
+    unawaited(ImageThumbnailLoader.loadThumbnail(newRecord));
+
+    // Update the record in-place. The parent always passes a mutable
+    // list (gallery_page.dart line 155 — folderImages.toList()), so
+    // this is safe. Without this update the current page would still
+    // reference the old record ID and fail to display.
+    if (!mounted) return newRecord;
+    final idx = widget.images.indexWhere((r) => r.id == file.id);
+    if (idx >= 0) {
+      widget.images[idx] = newRecord;
+    }
+
+    setState(() {});
+    return newRecord;
   }
 
   @override
@@ -562,6 +755,12 @@ class _GalleryViewerPageState extends State<GalleryViewerPage> {
                 );
               }
               final record = widget.images[index];
+              final pending = GalleryImageSave.forId(record.id);
+              if (pending != null) {
+                return ImageSaveProgress(
+                    saving: true,
+                    child: _buildImagePageContent(record, pending.preview));
+              }
               // 字节已缓存：同步构建页面，避免 FutureBuilder 闪加载态
               final cached = _bytesCache.get(record.id);
               if (cached != null) {
@@ -602,7 +801,8 @@ class _GalleryViewerPageState extends State<GalleryViewerPage> {
           ),
 
           // Crop + Edit buttons (non-SVG only)
-          if (!_isCurrentSvg)
+          if (!_isCurrentSvg &&
+              GalleryImageSave.forId(widget.images[_currentIndex].id) == null)
             Positioned(
               top: MediaQuery.of(context).padding.top + 8,
               right: 8,

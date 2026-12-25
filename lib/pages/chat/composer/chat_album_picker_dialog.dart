@@ -11,6 +11,7 @@ import 'package:stroom/utils/folder_path_utils.dart';
 import 'package:stroom/utils/image_manifest.dart';
 import 'package:stroom/widgets/image_preview_dialog.dart';
 
+import '../../gallery_viewer_page.dart';
 import 'album_picker_shared.dart';
 
 import '../../../widgets/constrained_text.dart';
@@ -56,6 +57,7 @@ class _AppAlbumPickerDialog extends ConsumerStatefulWidget {
 }
 
 class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
+  final _gallerySelection = GalleryImageSelection();
   List<ImageRecord> _records = [];
   Set<String> _folders = {};
   bool _loading = true;
@@ -65,6 +67,7 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
   // 多选状态: key = recordId, value = (fileName, bytes)
   final Map<String, MapEntry<String, Uint8List>> _selectedItems = {};
   final Map<String, Object> _editAttempts = {};
+  final _rendering = <String>{};
   final List<String> _selectionOrder = [];
   final Map<String, Object> _pendingSelections = {};
   final Map<String, Future<void>> _pendingReads = {};
@@ -196,6 +199,7 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
       setState(() {
         _selectedItems.remove(key);
         _editAttempts.remove(key);
+        _rendering.remove(key);
         _selectionOrder.remove(key);
       });
       return;
@@ -223,9 +227,13 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
 
   Future<void> _readSelection(ImageRecord record, Object token) async {
     Uint8List? data;
+    ImageRecord? selected;
     try {
-      await beforeAppAlbumPickerReadForTesting?.call(record.storagePath);
-      data = await ImageManifest.readFile(record.storagePath);
+      selected = await _gallerySelection.resolve(record);
+      if (selected != null) {
+        await beforeAppAlbumPickerReadForTesting?.call(selected.storagePath);
+        data = await ImageManifest.readFile(selected.storagePath);
+      }
     } catch (_) {}
 
     if (!mounted ||
@@ -240,7 +248,7 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
       _pendingReads.remove(record.id);
       if (hasData) {
         _selectedItems[record.id] = MapEntry(
-          '${record.name}.${record.format}',
+          '${selected!.name}.${selected.format}',
           data!,
         );
       } else {
@@ -263,6 +271,7 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
     setState(() {
       _selectedItems.clear();
       _editAttempts.clear();
+      _rendering.clear();
       _selectionOrder.clear();
       _pendingSelections.clear();
       _pendingReads.clear();
@@ -272,7 +281,12 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
   }
 
   Future<void> _confirmSelection() async {
-    if (_confirmingSelection || _loading || _loadFailed) return;
+    if (_confirmingSelection ||
+        _loading ||
+        _loadFailed ||
+        _editAttempts.isNotEmpty) {
+      return;
+    }
     setState(() {
       _confirmingSelection = true;
       _confirmationFailedRead = false;
@@ -393,7 +407,10 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
                 ),
                 child: FilledButton.icon(
                   key: const Key('album_picker_confirm_btn'),
-                  onPressed: _confirmingSelection || _loading || _loadFailed
+                  onPressed: _confirmingSelection ||
+                          _loading ||
+                          _loadFailed ||
+                          _editAttempts.isNotEmpty
                       ? null
                       : _confirmSelection,
                   icon: const Icon(Icons.check, size: 18),
@@ -475,7 +492,8 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
         for (final folder in subFolders) _buildFolderItem(cs, folder),
 
         // Files
-        ...files.map((r) => _buildImageItem(cs, r)),
+        ...files.map((r) => _gallerySelection.buildPickerRow(
+            r, (record, preview) => _buildImageItem(cs, r, record, preview))),
       ],
     );
   }
@@ -570,12 +588,13 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
     );
   }
 
-  Widget _buildImageItem(ColorScheme cs, ImageRecord record) {
-    final isSelected = _isSelected(record.id);
+  Widget _buildImageItem(
+      ColorScheme cs, ImageRecord source, ImageRecord record, Widget? preview) {
+    final isSelected = _isSelected(source.id);
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
       child: InkWell(
-        onTap: () => _toggleSelection(record),
+        onTap: () => _toggleSelection(source),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
           child: Row(
@@ -586,7 +605,7 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
                 height: 44,
                 child: Checkbox(
                   value: isSelected,
-                  onChanged: (_) => _toggleSelection(record),
+                  onChanged: (_) => _toggleSelection(source),
                 ),
               ),
               // Thumbnail
@@ -598,7 +617,7 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: _AlbumImageThumbnail(record: record),
+                child: preview ?? _AlbumImageThumbnail(record: record),
               ),
               // File info
               Expanded(
@@ -706,19 +725,22 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
               itemBuilder: (context, index) {
                 final mapEntry = items[index];
                 final entry = mapEntry.value;
-                return _AlbumPreviewChip(
-                  fileName: entry.key,
-                  bytes: entry.value,
-                  onRemove: () {
-                    setState(() {
-                      _selectedItems.remove(mapEntry.key);
-                      _editAttempts.remove(mapEntry.key);
-                      _selectionOrder.remove(mapEntry.key);
-                    });
-                  },
-                  onTap: () =>
-                      _onPreviewChipTap(mapEntry.key, entry.key, entry.value),
-                );
+                return ImageSaveProgress(
+                    saving: _editAttempts.containsKey(mapEntry.key),
+                    child: _AlbumPreviewChip(
+                      fileName: entry.key,
+                      bytes: entry.value,
+                      onRemove: () {
+                        setState(() {
+                          _selectedItems.remove(mapEntry.key);
+                          _editAttempts.remove(mapEntry.key);
+                          _rendering.remove(mapEntry.key);
+                          _selectionOrder.remove(mapEntry.key);
+                        });
+                      },
+                      onTap: () => _onPreviewChipTap(
+                          mapEntry.key, entry.key, entry.value),
+                    ));
               },
             ),
           ),
@@ -736,71 +758,84 @@ class _AppAlbumPickerDialogState extends ConsumerState<_AppAlbumPickerDialog> {
     Uint8List imageBytes,
   ) async {
     final editAttempt = Object();
-    void startEdit() => _editAttempts[recordKey] = editAttempt;
+    void startEdit() => setState(() {
+          _editAttempts[recordKey] = editAttempt;
+          _rendering.add(recordKey);
+        });
 
-    final editForTesting = appAlbumPickerEditImageForTesting;
-    final Uint8List? editedBytes;
-    if (editForTesting != null) {
-      startEdit();
-      editedBytes = await editForTesting(fileName, imageBytes);
-    } else {
-      editedBytes = await previewAndEditImage(
-        context,
-        imageBytes: imageBytes,
-        fileName: fileName,
-        onEditStarted: startEdit,
-      );
-    }
-    final editedImageBytes = editedBytes;
-    if (editedImageBytes == null || !mounted) return;
-
-    // Save edited bytes to temp cache directory instead of overwriting original
-    String? tempPath;
+    if (_confirmingSelection || _rendering.contains(recordKey)) return;
     try {
-      final tempDir = await getTemporaryDirectory();
-      if (!mounted) return;
-      final tempFileName = 'edited_${DateTime.now().millisecondsSinceEpoch}_'
-          '${_appAlbumPickerTempEditCounter++}_$fileName';
-      final tempFile = File('${tempDir.path}/$tempFileName');
-      tempPath = tempFile.path;
-      _tempEditFiles.add(tempPath);
-      final write = beforeAppAlbumPickerTempWriteForTesting?.call(
-            tempFile,
-            editedImageBytes,
-          ) ??
-          tempFile.writeAsBytes(editedImageBytes);
-      _pendingTempEditWrites[tempFile.path] = write;
-      try {
-        await write;
-      } finally {
-        _pendingTempEditWrites.remove(tempFile.path);
-      }
-    } catch (_) {
-      if (tempPath != null) {
-        _tempEditFiles.remove(tempPath);
-        try {
-          final file = File(tempPath);
-          if (await file.exists()) await file.delete();
-        } catch (_) {
-          // Best-effort cleanup of a partial temp file.
+      final editForTesting = appAlbumPickerEditImageForTesting;
+      final Uint8List? editedBytes;
+      if (editForTesting != null) {
+        editedBytes = await editForTesting(fileName, imageBytes);
+        if (editedBytes != null &&
+            mounted &&
+            _selectedItems.containsKey(recordKey)) {
+          startEdit();
         }
+      } else {
+        editedBytes = await previewAndEditImage(
+          context,
+          imageBytes: imageBytes,
+          fileName: fileName,
+          onSaving: startEdit,
+        );
       }
-      // Temp file save is best-effort; we keep the bytes in memory
-    }
+      final editedImageBytes = editedBytes;
+      if (editedImageBytes == null ||
+          !mounted ||
+          _editAttempts[recordKey] != editAttempt) {
+        return;
+      }
+      // The in-memory bytes are authoritative. A later edit may use them
+      // while this best-effort cache write is still finishing.
+      setState(() {
+        _rendering.remove(recordKey);
+        _selectedItems[recordKey] = MapEntry(fileName, editedImageBytes);
+      });
 
-    // The picker may have been dismissed, the item removed, or a newer edit
-    // started while the temp save was in flight. Only apply the latest edit
-    // while its selected entry still exists.
-    if (!mounted) return;
-    final current = _selectedItems[recordKey];
-    if (current == null || !identical(_editAttempts[recordKey], editAttempt)) {
-      return;
+      // Save edited bytes to temp cache directory instead of overwriting original
+      String? tempPath;
+      try {
+        final tempDir = await getTemporaryDirectory();
+        if (!mounted) return;
+        final tempFileName = 'edited_${DateTime.now().millisecondsSinceEpoch}_'
+            '${_appAlbumPickerTempEditCounter++}_$fileName';
+        final tempFile = File('${tempDir.path}/$tempFileName');
+        tempPath = tempFile.path;
+        _tempEditFiles.add(tempPath);
+        final write = beforeAppAlbumPickerTempWriteForTesting?.call(
+              tempFile,
+              editedImageBytes,
+            ) ??
+            tempFile.writeAsBytes(editedImageBytes);
+        _pendingTempEditWrites[tempFile.path] = write;
+        try {
+          await write;
+        } finally {
+          _pendingTempEditWrites.remove(tempFile.path);
+        }
+      } catch (_) {
+        if (tempPath != null) {
+          _tempEditFiles.remove(tempPath);
+          try {
+            final file = File(tempPath);
+            if (await file.exists()) await file.delete();
+          } catch (_) {
+            // Best-effort cleanup of a partial temp file.
+          }
+        }
+        // Temp file save is best-effort; we keep the bytes in memory
+      }
+    } finally {
+      if (mounted && _editAttempts[recordKey] == editAttempt) {
+        setState(() {
+          _editAttempts.remove(recordKey);
+          _rendering.remove(recordKey);
+        });
+      }
     }
-
-    // Update the selected item in-memory with edited bytes
-    setState(() {
-      _selectedItems[recordKey] = MapEntry(fileName, editedImageBytes);
-    });
   }
 
   String _formatSize(int bytes) {

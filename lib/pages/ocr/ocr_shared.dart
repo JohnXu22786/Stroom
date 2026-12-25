@@ -158,6 +158,7 @@ class ChoiceCard extends StatelessWidget {
 
 class ImageGridItem extends StatelessWidget {
   final SelectedImage image;
+  final Uint8List? previewBytes;
   final int index;
   final int totalCount;
   final VoidCallback onTap;
@@ -168,6 +169,7 @@ class ImageGridItem extends StatelessWidget {
   const ImageGridItem({
     super.key,
     required this.image,
+    this.previewBytes,
     required this.index,
     required this.totalCount,
     required this.onTap,
@@ -198,7 +200,7 @@ class ImageGridItem extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 ExtendedImage.memory(
-                  image.bytes,
+                  previewBytes ?? image.bytes,
                   fit: BoxFit.cover,
                   width: double.infinity,
                   height: double.infinity,

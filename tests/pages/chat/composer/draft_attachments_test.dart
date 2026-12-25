@@ -1038,11 +1038,21 @@ void main() {
         fileSize: file.lengthSync(),
         conversationId: 'conv-1',
       );
+      final writeStarted = Completer<void>();
+      final writeGate = Completer<void>();
       final container = await _buildPersistedContainer(
         draftAttachments: [attachment],
+        configureStore: (store) {
+          store
+            ..writeStarted = writeStarted
+            ..writeGate = writeGate;
+        },
       );
       final key = GlobalKey<ChatComposerWidgetState>();
-      final preCompressGate = Completer<void>();
+      // The replacement runs in the real IO zone. A fake-zone gate can
+      // leave its continuation waiting on microtasks during runAsync.
+      final preCompressGate =
+          (await tester.runAsync(() async => Completer<void>()))!;
       var savedPathAtDelete = '';
       var oldFileExistedAtDelete = false;
       var cacheDeletedBeforePreCompressFinished = false;
@@ -1068,6 +1078,26 @@ void main() {
         return true;
       };
 
+      Future<void> pumpUntil(bool Function() condition) async {
+        final timer = Stopwatch()..start();
+        while (!condition() && timer.elapsed < const Duration(seconds: 30)) {
+          await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 5)));
+          await tester.pump();
+        }
+        expect(condition(), isTrue);
+      }
+
+      // Complete the initial draft read after the replacement has published,
+      // forcing the race that can otherwise depend on filesystem latency.
+      final initialRead = Completer<Uint8List?>();
+      final requested = Completer<void>();
+      final read = AttachmentStorage.readFileOverrideForTesting!;
+      AttachmentStorage.readFileOverrideForTesting = (path) {
+        if (path != storagePath || requested.isCompleted) return read(path);
+        requested.complete();
+        return initialRead.future;
+      };
       await tester.pumpWidget(
         _composer(
           container: container,
@@ -1077,6 +1107,7 @@ void main() {
         ),
       );
       await tester.pump();
+      await pumpUntil(() => requested.isCompleted);
       key.currentState!.setPreCompressFutureForTesting(
         attachment.hash,
         preCompressGate.future,
@@ -1084,18 +1115,32 @@ void main() {
       final editedBytes = base64Decode(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC',
       );
-      late Future<void> replaceFuture;
+      var finished = false;
       await tester.runAsync(() async {
-        replaceFuture = key.currentState!
-            .updatePendingAttachmentAfterEditForTesting(0, editedBytes);
-        await Future<void>.delayed(const Duration(milliseconds: 20));
+        unawaited(key.currentState!
+            .updatePendingAttachmentAfterEditForTesting(0, editedBytes)
+            .whenComplete(() => finished = true));
       });
+      await pumpUntil(() => writeStarted.isCompleted);
+      expect(key.currentState!.pendingAttachmentsForTesting.single.storagePath,
+          isNot(storagePath));
       expect(savedPathAtDelete, isEmpty);
       expect(file.existsSync(), isTrue);
-      preCompressGate.complete();
-      await tester.runAsync(() => replaceFuture);
+      initialRead.complete(file.readAsBytesSync());
+      await tester.pump();
+      writeGate.complete();
+      await pumpUntil(() => !file.existsSync());
+      // File cleanup has run. Cache cleanup must still wait for compression.
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      expect(cacheDeletedBeforePreCompressFinished, isFalse);
+      expect(finished, isFalse);
+      await tester.runAsync(() async => preCompressGate.complete());
+      await pumpUntil(() => finished);
       await tester.pump();
 
+      expect(savedPathAtDelete,
+          key.currentState!.pendingAttachmentsForTesting.single.storagePath);
       expect(savedPathAtDelete, isNot(storagePath));
       expect(oldFileExistedAtDelete, isTrue);
       expect(cacheDeletedBeforePreCompressFinished, isFalse);
