@@ -27,23 +27,39 @@ DateTime _captureNow() => _captureTime;
 class _Preview {
   final String id;
   final String title;
-  const _Preview(this.id, this.title);
+  final String zhTitle;
+  const _Preview(this.id, this.title, this.zhTitle);
+
+  String titleFor(Locale locale) =>
+      locale.languageCode == 'zh' ? zhTitle : title;
 }
 
 const _previews = <_Preview>[
-  _Preview('group-download', 'Course videos · 5 files'),
-  _Preview('download', 'Coastal line · Episode 03.mp4'),
-  _Preview('format-choice', 'Playlist · 6 videos'),
-  _Preview('synthesis', 'French listening · Lesson 12'),
-  _Preview('catcatch-single', 'Ocean walk · single video'),
-  _Preview('catcatch-group', 'Ocean walk · playlist (5 videos)'),
-  _Preview('task-flow', 'Record, transcribe and summarize'),
-  _Preview('ocr', 'Workshop notes · 12 pages'),
-  _Preview('asr', 'Interview recording · 42 minutes'),
-  _Preview('audio-separation', 'Live set · vocals and instruments'),
-  _Preview('chat', 'Summarize the interview notes'),
-  _Preview('resource-selection', 'Choose a video resource'),
-  _Preview('checkpoint-error', 'Recording transcription · checkpoint'),
+  _Preview('group-download', 'Course videos · 5 files', '课程视频 · 5 个文件'),
+  _Preview('download', 'Coastal line · Episode 03.mp4', '海岸线 · 第 03 集.mp4'),
+  _Preview('format-choice', 'Playlist · 6 videos', '播放列表 · 6 个视频'),
+  _Preview('synthesis', 'French listening · Lesson 12', '法语听力 · 第 12 课'),
+  _Preview('catcatch-single', 'Ocean walk · single video', '海边漫步 · 单个视频'),
+  _Preview(
+    'catcatch-group',
+    'Ocean walk · playlist (5 videos)',
+    '海边漫步 · 播放列表（5 个视频）',
+  ),
+  _Preview('task-flow', 'Record, transcribe and summarize', '录音、转写并总结'),
+  _Preview('ocr', 'Workshop notes · 12 pages', '工作坊笔记 · 12 页'),
+  _Preview('asr', 'Interview recording · 42 minutes', '采访录音 · 42 分钟'),
+  _Preview(
+    'audio-separation',
+    'Live set · vocals and instruments',
+    '现场演出 · 人声与伴奏',
+  ),
+  _Preview('chat', 'Summarize the interview notes', '总结采访笔记'),
+  _Preview('resource-selection', 'Choose a video resource', '选择视频资源'),
+  _Preview(
+    'checkpoint-error',
+    'Recording transcription · checkpoint',
+    '录音转写 · 检查点',
+  ),
 ];
 
 class _PreviewCard {
@@ -76,8 +92,11 @@ class _CaptureFlowNotifier extends TaskFlowExecutionNotifier {
 
 _PreviewCard _productionCard(
   _Preview preview, {
+  Locale locale = const Locale('en', 'US'),
   List<catcatch.CatCatchTask>? groupTasks,
 }) {
+  final title = preview.titleFor(locale);
+  final zh = locale.languageCode == 'zh';
   final createdAt = _captureNow().subtract(const Duration(minutes: 2));
   CatCatchTaskCardViewState catCatchViewState() =>
       CatCatchTaskCardViewState()..initialized = true;
@@ -91,7 +110,7 @@ _PreviewCard _productionCard(
   switch (preview.id) {
     case 'group-download':
     case 'catcatch-group':
-      final group = (groupTasks ?? _groupTasksFor(preview)).first;
+      final group = (groupTasks ?? _groupTasksFor(preview, locale)).first;
       return _PreviewCard(
         CatCatchTaskGroupCard(task: group, now: _captureNow),
         initiallyExpanded: true,
@@ -105,7 +124,7 @@ _PreviewCard _productionCard(
       final isSelection = preview.id == 'resource-selection';
       final task = catcatch.CatCatchTask(
         id: preview.id,
-        title: preview.title,
+        title: title,
         url: 'https://example.test/video/42',
         expectedDurationSec: 120,
         status: catcatch.TaskStatus.running,
@@ -123,7 +142,7 @@ _PreviewCard _productionCard(
           ],
         ],
         detectedMedia: isSelection
-            ? const [
+            ? [
                 MediaResource(
                   url: 'https://example.test/720.mp4',
                   name: '720p',
@@ -156,7 +175,7 @@ _PreviewCard _productionCard(
         SynthesisTaskCard(
           task: SynthesisTask(
             id: 'synthesis',
-            title: preview.title,
+            title: title,
             status: TaskStatus.paused,
             createdAt: createdAt,
             text: 'Bonjour, bienvenue à la leçon douze.',
@@ -188,25 +207,27 @@ _PreviewCard _productionCard(
           task: BackgroundTask(
             id: preview.id,
             type: type,
-            title: preview.title,
+            title: title,
             status: status,
             createdAt: createdAt,
-            result: preview.id == 'chat' ? 'A concise summary is ready.' : null,
+            result: preview.id == 'chat'
+                ? (zh ? '采访笔记摘要已生成。' : 'A concise summary is ready.')
+                : null,
             steps: [
               BgTaskStep(
-                label: 'Connect to service',
+                label: zh ? '连接服务' : 'Connect to service',
                 status: status == TaskStatus.completed
                     ? BgStepStatus.completed
                     : BgStepStatus.pending,
               ),
               BgTaskStep(
-                label: 'Process media',
+                label: zh ? '处理媒体' : 'Process media',
                 status: status == TaskStatus.completed
                     ? BgStepStatus.completed
                     : BgStepStatus.pending,
               ),
               BgTaskStep(
-                label: 'Save result',
+                label: zh ? '保存结果' : 'Save result',
                 status: status == TaskStatus.completed
                     ? BgStepStatus.completed
                     : BgStepStatus.pending,
@@ -225,18 +246,20 @@ _PreviewCard _productionCard(
       final execution = TaskFlowExecution(
         id: preview.id,
         flowId: 'preview-flow',
-        flowName: preview.title,
+        flowName: title,
         status: interrupted
             ? FlowExecutionStatus.interrupted
             : FlowExecutionStatus.running,
         createdAt: createdAt,
         error: interrupted
-            ? 'The flow stopped before the transcript was saved.'
+            ? (zh
+                  ? '转写文本保存前，任务流已中断。'
+                  : 'The flow stopped before the transcript was saved.')
             : null,
         initialInputs: interrupted
-            ? const [
+            ? [
                 FlowRunInput(
-                  text: 'Interview recording.wav',
+                  text: zh ? '采访录音.wav' : 'Interview recording.wav',
                   fileName: 'interview.wav',
                 ),
               ]
@@ -244,7 +267,7 @@ _PreviewCard _productionCard(
         subTasks: [
           FlowSubTask(
             blockTypeKey: 'record',
-            blockLabel: 'Record audio',
+            blockLabel: zh ? '录制音频' : 'Record audio',
             subTaskId: 'record',
             subTaskType: 'unknown',
             status: TaskStatus.completed,
@@ -252,8 +275,8 @@ _PreviewCard _productionCard(
           FlowSubTask(
             blockTypeKey: interrupted ? 'transcribe' : 'ocr',
             blockLabel: interrupted
-                ? 'Resume from speech recognition'
-                : 'Transcribe recording',
+                ? (zh ? '从语音识别继续' : 'Resume from speech recognition')
+                : (zh ? '转写录音' : 'Transcribe recording'),
             subTaskId: interrupted ? 'transcribe' : 'nested-ocr',
             subTaskType: interrupted ? 'unknown' : 'background',
             status: interrupted ? TaskStatus.waiting : TaskStatus.running,
@@ -261,7 +284,7 @@ _PreviewCard _productionCard(
           if (!interrupted)
             FlowSubTask(
               blockTypeKey: 'summarize',
-              blockLabel: 'Summarize transcript',
+              blockLabel: zh ? '总结转写内容' : 'Summarize transcript',
               subTaskId: 'summarize',
               subTaskType: 'unknown',
               status: TaskStatus.waiting,
@@ -281,16 +304,20 @@ _PreviewCard _productionCard(
   }
 }
 
-Widget _app(_Preview preview, Brightness brightness) {
+Widget _app(
+  _Preview preview,
+  Brightness brightness, {
+  Locale locale = const Locale('en', 'US'),
+}) {
   final scheme = ColorScheme.fromSeed(
     seedColor: Colors.blue,
     brightness: brightness,
   );
   final catTasks =
       preview.id == 'group-download' || preview.id == 'catcatch-group'
-      ? _groupTasksFor(preview)
+      ? _groupTasksFor(preview, locale)
       : <catcatch.CatCatchTask>[];
-  final card = _productionCard(preview, groupTasks: catTasks);
+  final card = _productionCard(preview, locale: locale, groupTasks: catTasks);
   final backgroundTasks = <BackgroundTask>[];
   final executions = <TaskFlowExecution>[];
   if (preview.id == 'task-flow' || preview.id == 'checkpoint-error') {
@@ -302,15 +329,20 @@ Widget _app(_Preview preview, Brightness brightness) {
       BackgroundTask(
         id: 'nested-ocr',
         type: BackgroundTaskType.ocr,
-        title: 'Workshop notes · 12 pages',
+        title: locale.languageCode == 'zh'
+            ? '工作坊笔记 · 12 页'
+            : 'Workshop notes · 12 pages',
         status: TaskStatus.running,
         createdAt: _captureNow().subtract(const Duration(minutes: 2)),
-        steps: const [
+        steps: [
           BgTaskStep(
-            label: 'Connect to service',
+            label: locale.languageCode == 'zh' ? '连接服务' : 'Connect to service',
             status: BgStepStatus.completed,
           ),
-          BgTaskStep(label: 'Process media', status: BgStepStatus.running),
+          BgTaskStep(
+            label: locale.languageCode == 'zh' ? '处理媒体' : 'Process media',
+            status: BgStepStatus.running,
+          ),
         ],
       ),
     );
@@ -332,10 +364,14 @@ Widget _app(_Preview preview, Brightness brightness) {
       ),
     ],
     child: MaterialApp(
-      locale: const Locale('en', 'US'),
+      locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      theme: ThemeData(useMaterial3: true, colorScheme: scheme),
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: scheme,
+        fontFamilyFallback: const ['Stroom Capture CJK'],
+      ),
       builder: (context, child) => RepaintBoundary(
         key: _captureKey,
         child: MediaQuery(
@@ -364,13 +400,16 @@ Widget _app(_Preview preview, Brightness brightness) {
   );
 }
 
-List<catcatch.CatCatchTask> _groupTasksFor(_Preview preview) {
+List<catcatch.CatCatchTask> _groupTasksFor(
+  _Preview preview, [
+  Locale locale = const Locale('en', 'US'),
+]) {
   const count = 5;
   final ids = List.generate(count, (index) => 'child-$index');
   return [
     catcatch.CatCatchTask(
       id: 'group',
-      title: preview.title,
+      title: preview.titleFor(locale),
       url: 'https://example.test/playlist',
       expectedDurationSec: 120,
       status: catcatch.TaskStatus.running,
@@ -384,7 +423,9 @@ List<catcatch.CatCatchTask> _groupTasksFor(_Preview preview) {
     for (var index = 0; index < count; index++)
       catcatch.CatCatchTask(
         id: ids[index],
-        title: 'Video ${index + 1}',
+        title: locale.languageCode == 'zh'
+            ? '视频 ${index + 1}'
+            : 'Video ${index + 1}',
         url: 'https://example.test/video/${index + 1}',
         expectedDurationSec: 120,
         status: index < 2
@@ -410,48 +451,81 @@ void main() {
     for (final (family, fileName) in [
       ('Roboto', 'Roboto-Regular.ttf'),
       ('MaterialIcons', 'MaterialIcons-Regular.otf'),
+      (
+        'Stroom Capture CJK',
+        'tests/assets/fonts/NotoSansCJKSC-CaptureSubset.otf',
+      ),
     ]) {
-      final bytes = File('$fontDirectory/$fileName').readAsBytesSync();
+      final fontPath = fileName.startsWith('tests/')
+          ? fileName
+          : '$fontDirectory/$fileName';
+      final bytes = File(fontPath).readAsBytesSync();
       await (FontLoader(
         family,
       )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
     }
   });
 
-  for (final preview in _previews) {
-    for (final brightness in Brightness.values) {
-      for (final expanded in [false, true]) {
-        testWidgets(
-          '${preview.id} ${brightness.name} ${expanded ? 'expanded' : 'collapsed'}',
-          (tester) async {
-            tester.view.devicePixelRatio = 1;
-            tester.view.physicalSize = const Size(280, 640);
-            addTearDown(tester.view.resetPhysicalSize);
-            addTearDown(tester.view.resetDevicePixelRatio);
-            final card = _productionCard(preview);
-            await tester.pumpWidget(_app(preview, brightness));
-            await tester.pump();
-            await tester.pump(const Duration(milliseconds: 400));
-            if (card.initiallyExpanded != expanded) {
-              await tester.tap(find.text(preview.title).first);
+  for (final locale in const [Locale('en', 'US'), Locale('zh', 'CN')]) {
+    for (final preview in _previews) {
+      for (final brightness in Brightness.values) {
+        for (final expanded in [false, true]) {
+          testWidgets(
+            '${locale.languageCode} ${preview.id} ${brightness.name} ${expanded ? 'expanded' : 'collapsed'}',
+            (tester) async {
+              tester.view.devicePixelRatio = 1;
+              tester.view.physicalSize = const Size(280, 640);
+              addTearDown(tester.view.resetPhysicalSize);
+              addTearDown(tester.view.resetDevicePixelRatio);
+              final title = preview.titleFor(locale);
+              final card = _productionCard(preview, locale: locale);
+              await tester.pumpWidget(
+                _app(preview, brightness, locale: locale),
+              );
               await tester.pump();
               await tester.pump(const Duration(milliseconds: 400));
-            }
-            if (expanded && preview.id == 'task-flow') {
-              expect(find.byType(BackgroundTaskCard), findsOneWidget);
-              expect(find.text('Workshop notes · 12 pages'), findsOneWidget);
-            }
-            if (expanded && preview.id == 'checkpoint-error') {
-              expect(find.text('Saved checkpoints'), findsOneWidget);
-            }
-            await expectLater(
-              find.byKey(_captureKey),
-              matchesGoldenFile(
-                '../../../docs/qa/task-list-v3/${preview.id}-${brightness.name}-${expanded ? 'expanded' : 'collapsed'}-280x640.png',
-              ),
-            );
-          },
-        );
+              if (card.initiallyExpanded != expanded) {
+                await tester.tap(find.text(title).first);
+                await tester.pump();
+                await tester.pump(const Duration(milliseconds: 400));
+              }
+              if (expanded && preview.id == 'task-flow') {
+                expect(find.byType(BackgroundTaskCard), findsOneWidget);
+                expect(
+                  find.text(
+                    locale.languageCode == 'zh'
+                        ? '工作坊笔记 · 12 页'
+                        : 'Workshop notes · 12 pages',
+                  ),
+                  findsOneWidget,
+                );
+              }
+              if (expanded && preview.id == 'checkpoint-error') {
+                expect(
+                  find.text(
+                    locale.languageCode == 'zh'
+                        ? '已保存的检查点'
+                        : 'Saved checkpoints',
+                  ),
+                  findsOneWidget,
+                );
+              }
+              if (expanded &&
+                  preview.id == 'format-choice' &&
+                  locale.languageCode == 'zh') {
+                expect(find.text('检测到特殊格式'), findsOneWidget);
+                expect(find.text('自动处理'), findsOneWidget);
+                expect(find.text('保留原始格式'), findsOneWidget);
+              }
+              await expectLater(
+                find.byKey(_captureKey),
+                matchesGoldenFile(
+                  '../../../docs/qa/task-list-v3/${preview.id}-${locale.languageCode == 'zh' ? 'zh-' : ''}${brightness.name}-${expanded ? 'expanded' : 'collapsed'}-280x640.png',
+                ),
+              );
+            },
+          );
+        }
       }
     }
   }
