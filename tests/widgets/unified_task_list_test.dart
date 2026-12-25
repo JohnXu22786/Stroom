@@ -542,6 +542,21 @@ void main() {
           .width,
       greaterThan(200),
     );
+
+    tester.view.physicalSize = const Size(500, 1400);
+    tester.platformDispatcher.textScaleFactorTestValue = 2.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpResourceCard(const Locale('es', 'ES'));
+    await tester.tap(find.byKey(const Key('m3u8_segments_toggle')));
+    await tester.pump();
+    await tester.drag(find.byKey(const Key('catcatch_selection_title')),
+        const Offset(0, -400));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getSize(find.text('${segment.name}.${segment.ext}')).width,
+      greaterThan(100),
+    );
   });
 
   testWidgets(
@@ -587,7 +602,7 @@ void main() {
       expect(listPosition.pixels, 0);
       expect(targetTitle, findsNothing);
 
-      await tester.tap(find.text('Completed'));
+      await tester.tap(find.widgetWithText(Tab, 'Completed'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(targetTitle, findsNothing);
 
@@ -628,7 +643,7 @@ void main() {
           find.byKey(const ValueKey('expanded-background-target'));
       final expandIndicator = find.descendant(
         of: targetCard,
-        matching: find.byType(AnimatedRotation),
+        matching: find.byIcon(Icons.expand_less),
       );
       final listScroll = find
           .descendant(
@@ -643,7 +658,7 @@ void main() {
       );
       await tester.tap(targetTitle);
       await tester.pump(const Duration(milliseconds: 300));
-      expect(tester.widget<AnimatedRotation>(expandIndicator).turns, 0.5);
+      expect(expandIndicator, findsOneWidget);
 
       final originalCardState = tester.state(targetCard);
       final listPosition = tester.state<ScrollableState>(listScroll).position;
@@ -658,7 +673,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 300));
       expect(tester.state(targetCard), isNot(same(originalCardState)));
-      expect(tester.widget<AnimatedRotation>(expandIndicator).turns, 0.5);
+      expect(expandIndicator, findsOneWidget);
     },
   );
 
@@ -684,7 +699,7 @@ void main() {
           find.byKey(const ValueKey('expanded-synthesis-target'));
       final expandIndicator = find.descendant(
         of: targetCard,
-        matching: find.byType(AnimatedRotation),
+        matching: find.byIcon(Icons.expand_less),
       );
       final listScroll = find
           .descendant(
@@ -699,7 +714,7 @@ void main() {
       );
       await tester.tap(targetTitle);
       await tester.pump(const Duration(milliseconds: 300));
-      expect(tester.widget<AnimatedRotation>(expandIndicator).turns, 0.5);
+      expect(expandIndicator, findsOneWidget);
 
       final originalCardState = tester.state(targetCard);
       final listPosition = tester.state<ScrollableState>(listScroll).position;
@@ -714,7 +729,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 300));
       expect(tester.state(targetCard), isNot(same(originalCardState)));
-      expect(tester.widget<AnimatedRotation>(expandIndicator).turns, 0.5);
+      expect(expandIndicator, findsOneWidget);
     },
   );
 
@@ -770,7 +785,7 @@ void main() {
     );
     expect(find.text('selected.mp4'), findsNothing);
 
-    await tester.tap(find.text('Completed'));
+    await tester.tap(find.widgetWithText(Tab, 'Completed'));
     await tester.pump(const Duration(milliseconds: 300));
     notifier.state = [task.copyWith(status: catcatch.TaskStatus.running)];
     await tester.pump(const Duration(milliseconds: 300));
@@ -786,6 +801,57 @@ void main() {
   // ===========================================================================
   // 1. unified_task_list_page_test.dart
   // ===========================================================================
+  testWidgets('group pause markers stay out of failure details on resume',
+      (tester) async {
+    final group = _createRunningTask(id: 'group').copyWith(metadata: const {
+      catcatch.CatCatchTask.groupTaskKey: 'true',
+      catcatch.CatCatchTask.groupChildIdsKey: '["child"]',
+    });
+    final child = _createRunningTask(id: 'child').copyWith(metadata: const {
+      catcatch.CatCatchTask.groupParentIdKey: 'group',
+    });
+    late CatCatchNotifier notifier;
+    await pumpPage(tester, [group, child],
+        locale: const Locale('en', 'US'),
+        onCatCatchNotifier: (value) => notifier = value);
+    notifier.state = [
+      for (final task in [group, child])
+        task.copyWith(status: catcatch.TaskStatus.paused, error: '已暂停'),
+    ];
+    await tester.pump();
+    expect(find.text('已暂停'), findsNothing);
+    expect(find.textContaining(child.title), findsOneWidget);
+
+    notifier.state = [group, child];
+    await tester.pump();
+    expect(find.text('已暂停'), findsNothing);
+    notifier.state = [
+      group,
+      child.copyWith(status: catcatch.TaskStatus.failed, error: 'media error'),
+    ];
+    await tester.pump();
+    expect(find.text('media error'), findsNWidgets(2));
+    const countMessage = '1 child download(s) failed';
+    notifier.state = [
+      group.copyWith(status: catcatch.TaskStatus.failed, error: countMessage),
+      child.copyWith(status: catcatch.TaskStatus.failed, error: 'media error'),
+    ];
+    await tester.pump();
+    expect(find.text(countMessage), findsNothing);
+    expect(find.text('media error'), findsNWidgets(2));
+  });
+
+  testWidgets('download reports received bytes without a content length',
+      (tester) async {
+    final task = _createRunningTask(id: 'chunked').copyWith(
+      progress: 0,
+      downloadedBytes: 1572864,
+      steps: [catcatch.StepStatus.running(catcatch.StepType.downloading)],
+    );
+    await pumpPage(tester, [task]);
+    expect(find.text('1.5 MB'), findsOneWidget);
+  });
+
   group('UnifiedTaskListPage - All tasks shown on default tab', () {
     testWidgets('all tasks shown in one unified list on 全部 tab',
         (tester) async {
@@ -1775,12 +1841,15 @@ void main() {
           TaskStatus.completed => '打开文件',
           _ => throw StateError('Unexpected status'),
         };
+        if (task.status != TaskStatus.failed) {
+          expect(find.byTooltip(actionText), findsOneWidget);
+          await tester.tap(find.text(task.title));
+          await tester.pump();
+        }
         expect(find.text(actionText), findsOneWidget);
         final buttonFinder = find.ancestor(
           of: find.text(actionText),
-          matching: find.byType(
-            task.status == TaskStatus.completed ? TextButton : ElevatedButton,
-          ),
+          matching: find.byType(TextButton),
         );
         expect(tester.getSize(buttonFinder).height, greaterThan(32),
             reason: '$actionText button must grow with 2.5x text');
@@ -1803,6 +1872,8 @@ void main() {
       ]);
 
       expect(find.text('可打开文件'), findsOneWidget);
+      expect(find.byTooltip('打开文件'), findsOneWidget);
+      await expandTask(tester, '可打开文件');
       expect(find.text('已完成'), findsAtLeast(1));
       expect(find.text('打开文件'), findsOneWidget,
           reason: '有文件路径的合成任务应显示"打开文件"按钮');
@@ -1820,6 +1891,8 @@ void main() {
       ]);
 
       expect(find.text('无路径合成'), findsOneWidget);
+      expect(find.byTooltip('打开文件'), findsNothing);
+      await expandTask(tester, '无路径合成');
       expect(find.text('打开文件'), findsNothing,
           reason: '没有文件路径的合成任务不应显示"打开文件"按钮');
     });
@@ -1834,7 +1907,7 @@ void main() {
         ),
       ]);
 
-      final btn = find.text('打开文件');
+      final btn = find.byTooltip('打开文件');
       expect(btn, findsOneWidget);
 
       await tester.tap(btn);

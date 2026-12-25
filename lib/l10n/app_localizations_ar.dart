@@ -2752,6 +2752,21 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get unifiedTaskDownloadTag => 'تنزيل';
+
+  @override
+  String get unifiedTaskGroupTag => 'مجموعة';
+
+  @override
+  String get unifiedTaskSynthesisTag => 'توليف';
+
+  @override
+  String get unifiedTaskWaitingConfirmation => 'بانتظار التأكيد';
+
+  @override
+  String get unifiedTaskUnread => 'غير مقروءة';
+
+  @override
   String get taskFlowCardTag => 'مسار المهام';
 
   @override
@@ -15083,6 +15098,21 @@ class AppLocalizationsArSa extends AppLocalizationsAr {
   String taskFlowUiInputOutput(Object input, Object output) {
     return 'الإدخال: $input → الإخراج: $output';
   }
+
+  @override
+  String get unifiedTaskDownloadTag => 'تنزيل';
+
+  @override
+  String get unifiedTaskGroupTag => 'مجموعة';
+
+  @override
+  String get unifiedTaskSynthesisTag => 'توليف';
+
+  @override
+  String get unifiedTaskWaitingConfirmation => 'بانتظار التأكيد';
+
+  @override
+  String get unifiedTaskUnread => 'غير مقروءة';
 
   @override
   String get taskFlowCardTag => 'مسار المهام';

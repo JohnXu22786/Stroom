@@ -2635,6 +2635,21 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get unifiedTaskDownloadTag => '다운로드';
+
+  @override
+  String get unifiedTaskGroupTag => '그룹';
+
+  @override
+  String get unifiedTaskSynthesisTag => '합성';
+
+  @override
+  String get unifiedTaskWaitingConfirmation => '확인 대기 중';
+
+  @override
+  String get unifiedTaskUnread => '읽지 않음';
+
+  @override
   String get taskFlowCardTag => '작업 흐름';
 
   @override
@@ -14530,6 +14545,21 @@ class AppLocalizationsKoKr extends AppLocalizationsKo {
   String taskFlowUiInputOutput(Object input, Object output) {
     return '입력: $input → 출력: $output';
   }
+
+  @override
+  String get unifiedTaskDownloadTag => '다운로드';
+
+  @override
+  String get unifiedTaskGroupTag => '그룹';
+
+  @override
+  String get unifiedTaskSynthesisTag => '합성';
+
+  @override
+  String get unifiedTaskWaitingConfirmation => '확인 대기 중';
+
+  @override
+  String get unifiedTaskUnread => '읽지 않음';
 
   @override
   String get taskFlowCardTag => '작업 흐름';

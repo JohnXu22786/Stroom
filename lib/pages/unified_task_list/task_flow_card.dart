@@ -20,6 +20,7 @@ import 'background_task_card.dart';
 import 'catcatch_task_card.dart';
 import 'synthesis_task_card.dart';
 import 'task_utils.dart';
+import 'task_summary.dart';
 
 import '../../widgets/constrained_text.dart';
 
@@ -78,7 +79,6 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final strings = AppLocalizations.of(context)!;
 
     // Watch execution directly for real-time subTaskId/subTask status.
@@ -118,189 +118,67 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
     if (execution == null) return const SizedBox.shrink();
 
     final subTasks = execution.subTasks;
+    final canRetry = _canRetry(execution.status) &&
+        ref.watch(taskFlowExecutionRestoreStatusProvider) ==
+            FlowExecutionRestoreStatus.ready;
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: widget.isUnread ? cs.primary : cs.outlineVariant,
-          width: widget.isUnread ? 1 : 0.5,
-        ),
-      ),
-      child: Column(
-        children: [
-          // ── Header (always visible) ──
-          InkWell(
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(16),
-              bottom: Radius.circular(0),
-            ),
-            onTap: () => setState(() => _expanded = !_expanded),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  _flowStatusIcon(execution, cs),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 1,
-                              ),
-                              margin: const EdgeInsets.only(right: 6),
-                              decoration: BoxDecoration(
-                                color: cs.primary.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                strings.taskFlowCardTag,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: cs.primary,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            Flexible(
-                              child: ConstrainedText(
-                                execution.flowName,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: cs.onSurface,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${_executionLabel(execution.status, strings)} · ${_progressText(subTasks, strings)}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
-                        // Queued badge: the flow is alive but its current
-                        // block is waiting for scheduler resources.
-                        if (execution.queued) ...[
-                          const SizedBox(height: 2),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.orange.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              strings.taskFlowCardQueued,
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: Colors.orange.shade800,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    _expanded ? Icons.expand_less : Icons.expand_more,
-                    color: cs.onSurfaceVariant,
-                    size: 20,
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // ── Expanded: nested real task cards ──
-          if (_expanded) ...[
-            _ExpandedContent(
-              subTasks: subTasks,
-              executionId: execution.id,
-              executionStatus: execution.status,
-              taskListViewportHeight: widget.taskListViewportHeight,
-              catCatchCardViewStates: _catCatchCardViewStates,
-            ),
-            if (execution.error != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-                child: Text(
-                  _safeFlowError(execution.error!),
-                  style: TextStyle(color: cs.error, fontSize: 12),
-                ),
-              ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  // ===========================================================================
-  // Flow status icon
-  // ===========================================================================
-
-  Widget _flowStatusIcon(TaskFlowExecution execution, ColorScheme cs) {
-    return switch (execution.status) {
-      FlowExecutionStatus.running => SizedBox(
-          width: 20,
-          height: 20,
-          child: CircularProgressIndicator(strokeWidth: 2.5, color: cs.primary),
-        ),
-      FlowExecutionStatus.completed => const Icon(
-          Icons.check_circle,
-          size: 20,
-          color: Colors.green,
-        ),
-      FlowExecutionStatus.failed => Icon(
-          Icons.error,
-          size: 20,
-          color: cs.error,
-        ),
-      FlowExecutionStatus.paused => const Icon(
-          Icons.pause_circle,
-          size: 20,
-          color: Colors.orange,
-        ),
-      FlowExecutionStatus.cancelled => Icon(
-          Icons.cancel_outlined,
-          size: 20,
-          color: cs.onSurfaceVariant,
-        ),
-      FlowExecutionStatus.interrupted => const Icon(
-          Icons.warning_amber,
-          size: 20,
-          color: Colors.orange,
-        ),
-      FlowExecutionStatus.waiting => Icon(
-          Icons.hourglass_empty,
-          size: 20,
-          color: cs.onSurfaceVariant,
-        ),
+    final state = switch (execution.status) {
+      FlowExecutionStatus.running ||
+      FlowExecutionStatus.waiting when execution.queued =>
+        TaskStateStyle.queued,
+      FlowExecutionStatus.running => TaskStateStyle.running,
+      FlowExecutionStatus.waiting => TaskStateStyle.waiting,
+      FlowExecutionStatus.failed => TaskStateStyle.failed,
+      FlowExecutionStatus.paused => TaskStateStyle.paused,
+      FlowExecutionStatus.completed => TaskStateStyle.completed,
+      FlowExecutionStatus.interrupted => TaskStateStyle.interrupted,
+      FlowExecutionStatus.cancelled => TaskStateStyle.cancelled,
     };
-  }
-
-  String _progressText(List<FlowSubTask> subTasks, AppLocalizations strings) {
     final done = subTasks
         .where((step) => step.outcome == FlowStepOutcome.succeeded)
         .length;
-    final details = <String>[
-      strings.taskFlowCardCompletedProgress(done, subTasks.length),
-    ];
+    return TaskSummary(
+      title: execution.flowName,
+      category: strings.taskFlowCardTag,
+      categoryIcon: Icons.account_tree,
+      state: state,
+      status: state == TaskStateStyle.queued
+          ? strings.taskFlowCardQueued
+          : _executionLabel(execution.status, strings),
+      createdAt: execution.createdAt,
+      expanded: _expanded,
+      isUnread: widget.isUnread,
+      onToggle: () => setState(() => _expanded = !_expanded),
+      progress: subTasks.isEmpty ? null : done / subTasks.length,
+      progressLabel: '$done / ${subTasks.length}',
+      metadata: _progressText(subTasks, strings),
+      quickAction: canRetry
+          ? IconButton(
+              tooltip: strings.taskFlowCardRetryAsNew,
+              onPressed: () =>
+                  _ExpandedContent._confirmRetry(context, ref, execution.id),
+              icon: Icon(Icons.refresh,
+                  color: Theme.of(context).colorScheme.primary),
+            )
+          : null,
+      error: execution.error == null ? null : _safeFlowError(execution.error!),
+      children: [
+        if (_expanded) ...[
+          const Divider(height: 1, indent: 12, endIndent: 12),
+          _ExpandedContent(
+            subTasks: subTasks,
+            executionId: execution.id,
+            executionStatus: execution.status,
+            taskListViewportHeight: widget.taskListViewportHeight,
+            catCatchCardViewStates: _catCatchCardViewStates,
+          ),
+        ],
+      ],
+    );
+  }
+
+  String? _progressText(List<FlowSubTask> subTasks, AppLocalizations strings) {
+    final details = <String>[];
     for (final (outcome, label) in [
       (FlowStepOutcome.failed, strings.taskFlowCardFailedLabel),
       (FlowStepOutcome.skipped, strings.taskFlowCardSkippedLabel),
@@ -310,7 +188,7 @@ class _TaskFlowCardState extends ConsumerState<TaskFlowCard> {
       final count = subTasks.where((step) => step.outcome == outcome).length;
       if (count > 0) details.add(strings.taskFlowCardCountLabel(count, label));
     }
-    return details.join(' · ');
+    return details.isEmpty ? null : details.join(' · ');
   }
 }
 
@@ -355,7 +233,7 @@ class _FlowCheckpointDetails extends ConsumerWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: cs.surfaceContainerLow,
+          color: cs.surface,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: cs.outlineVariant, width: 0.5),
         ),
@@ -478,46 +356,6 @@ class _FlowCheckpointDetails extends ConsumerWidget {
       ),
     );
   }
-
-  Widget _statusIcon(FlowStepOutcome outcome, ColorScheme cs) =>
-      switch (outcome) {
-        FlowStepOutcome.running => SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(strokeWidth: 2, color: cs.primary),
-          ),
-        FlowStepOutcome.succeeded => const Icon(
-            Icons.check_circle,
-            size: 16,
-            color: Colors.green,
-          ),
-        FlowStepOutcome.failed => Icon(Icons.error, size: 16, color: cs.error),
-        FlowStepOutcome.paused => const Icon(
-            Icons.pause_circle,
-            size: 16,
-            color: Colors.orange,
-          ),
-        FlowStepOutcome.skipped => Icon(
-            Icons.skip_next,
-            size: 16,
-            color: cs.onSurfaceVariant,
-          ),
-        FlowStepOutcome.cancelled => Icon(
-            Icons.cancel_outlined,
-            size: 16,
-            color: cs.onSurfaceVariant,
-          ),
-        FlowStepOutcome.interrupted => const Icon(
-            Icons.warning_amber,
-            size: 16,
-            color: Colors.orange,
-          ),
-        FlowStepOutcome.pending => Icon(
-            Icons.hourglass_empty,
-            size: 16,
-            color: cs.onSurfaceVariant,
-          ),
-      };
 
   Widget _payloadRows(
     BuildContext context,
@@ -809,7 +647,8 @@ class _ExpandedContent extends ConsumerWidget {
             backgroundTasks: backgroundTasks,
             synthesisTasks: synthesisTasks,
           ),
-        for (int i = 0; i < subTasks.length; i++)
+        for (int i = 0; i < subTasks.length; i++) ...[
+          if (i > 0) const Divider(height: 1, indent: 48, endIndent: 12),
           _buildSubTaskCard(
             subTasks[i],
             catcatchTasks,
@@ -818,6 +657,8 @@ class _ExpandedContent extends ConsumerWidget {
             cs,
             strings,
           ),
+        ],
+        const Divider(height: 1, indent: 12, endIndent: 12),
         Align(
           alignment: Alignment.centerRight,
           child: Padding(
@@ -835,6 +676,8 @@ class _ExpandedContent extends ConsumerWidget {
                           .read(taskFlowExecutionServiceProvider)
                           .pauseExecution(executionId),
                     ),
+                    style: TextButton.styleFrom(
+                        foregroundColor: TaskStateStyle.paused.color(cs)),
                     icon: const Icon(Icons.pause, size: 18),
                     label: ConstrainedText(
                       strings.taskFlowCardPause,
@@ -873,6 +716,7 @@ class _ExpandedContent extends ConsumerWidget {
                           .read(taskFlowExecutionServiceProvider)
                           .cancelExecution(executionId),
                     ),
+                    style: TextButton.styleFrom(foregroundColor: cs.error),
                     icon: const Icon(Icons.stop, size: 18),
                     label: ConstrainedText(
                       strings.taskFlowCardCancelFlow,
@@ -880,14 +724,9 @@ class _ExpandedContent extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                if (restoreReady &&
-                    [
-                      FlowExecutionStatus.failed,
-                      FlowExecutionStatus.interrupted,
-                      FlowExecutionStatus.cancelled,
-                    ].contains(executionStatus))
+                if (restoreReady && _canRetry(executionStatus))
                   TextButton.icon(
-                    onPressed: () => _confirmRetry(context, ref),
+                    onPressed: () => _confirmRetry(context, ref, executionId),
                     icon: Icon(Icons.refresh, size: 18, color: cs.primary),
                     label: ConstrainedText(
                       strings.taskFlowCardRetryAsNew,
@@ -900,44 +739,87 @@ class _ExpandedContent extends ConsumerWidget {
                       minimumSize: const Size(48, 48),
                     ),
                   ),
-                if (restoreReady && hasBatchWork)
-                  TextButton.icon(
-                    onPressed: () => _control(
-                      context,
-                      () => ref
-                          .read(taskFlowExecutionServiceProvider)
-                          .cancelBatch(execution.batchId!),
+                if (restoreReady &&
+                    executionStatus != FlowExecutionStatus.completed)
+                  PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert),
+                    onSelected: (value) {
+                      if (ref.read(taskFlowExecutionRestoreStatusProvider) !=
+                          FlowExecutionRestoreStatus.ready) {
+                        return;
+                      }
+                      if (value == 'remove') {
+                        _confirmDelete(context, ref, executionId);
+                      } else if (value == 'cancelBatch' && hasBatchWork) {
+                        _control(
+                            context,
+                            () => ref
+                                .read(taskFlowExecutionServiceProvider)
+                                .cancelBatch(execution.batchId!));
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      if (hasBatchWork)
+                        PopupMenuItem(
+                            value: 'cancelBatch',
+                            child: ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: Icon(Icons.stop, color: cs.error),
+                              title: Text(strings.taskFlowCardCancelBatch,
+                                  style: TextStyle(color: cs.error)),
+                            )),
+                      PopupMenuItem(
+                          value: 'remove',
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading:
+                                Icon(Icons.delete_outline, color: cs.error),
+                            title: Text(strings.taskFlowCardDelete,
+                                style: TextStyle(color: cs.error)),
+                          )),
+                    ],
+                  )
+                else ...[
+                  if (restoreReady && hasBatchWork)
+                    TextButton.icon(
+                      onPressed: () => _control(
+                        context,
+                        () => ref
+                            .read(taskFlowExecutionServiceProvider)
+                            .cancelBatch(execution.batchId!),
+                      ),
+                      style: TextButton.styleFrom(foregroundColor: cs.error),
+                      icon: const Icon(Icons.stop, size: 18),
+                      label: ConstrainedText(
+                        strings.taskFlowCardCancelBatch,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                    icon: const Icon(Icons.stop, size: 18),
+                  TextButton.icon(
+                    onPressed: restoreReady
+                        ? () => _confirmDelete(context, ref, executionId)
+                        : null,
+                    icon: Icon(
+                      Icons.delete_outline,
+                      size: 18,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
                     label: ConstrainedText(
-                      strings.taskFlowCardCancelBatch,
+                      strings.taskFlowCardDelete,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                TextButton.icon(
-                  onPressed: restoreReady
-                      ? () => _confirmDelete(context, ref, executionId)
-                      : null,
-                  icon: Icon(
-                    Icons.delete_outline,
-                    size: 18,
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-                  label: ConstrainedText(
-                    strings.taskFlowCardDelete,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Theme.of(context).colorScheme.error,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(48, 48),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    minimumSize: const Size(48, 48),
-                  ),
-                ),
+                ]
               ],
             ),
           ),
@@ -959,7 +841,8 @@ class _ExpandedContent extends ConsumerWidget {
     }
   }
 
-  void _confirmRetry(BuildContext context, WidgetRef ref) {
+  static void _confirmRetry(
+      BuildContext context, WidgetRef ref, String executionId) {
     final strings = AppLocalizations.of(context)!;
     final execution = ref
         .read(taskFlowExecutionsProvider)
@@ -969,6 +852,7 @@ class _ExpandedContent extends ConsumerWidget {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: ConstrainedText(
           strings.taskFlowCardRetryFlow,
           maxLines: 1,
@@ -1023,7 +907,7 @@ class _ExpandedContent extends ConsumerWidget {
     );
   }
 
-  Future<void> _retry(
+  static Future<void> _retry(
     BuildContext context,
     WidgetRef ref,
     TaskFlowExecution execution, {
@@ -1088,6 +972,7 @@ class _ExpandedContent extends ConsumerWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: ConstrainedText(
           strings.taskFlowCardDeleteRecord,
           maxLines: 1,
@@ -1258,7 +1143,14 @@ class _ExpandedContent extends ConsumerWidget {
           ),
         );
       }
-      if (children.isNotEmpty) return Column(children: children);
+      if (children.isNotEmpty) {
+        return Column(children: [
+          for (final (i, child) in children.indexed) ...[
+            if (i > 0) const Divider(height: 1, indent: 48, endIndent: 12),
+            child,
+          ]
+        ]);
+      }
     }
     final task = tasks.where((t) => t.id == subTask.subTaskId).firstOrNull;
     if (task != null) {
@@ -1319,103 +1211,59 @@ class _ExpandedContent extends ConsumerWidget {
     ColorScheme cs,
     AppLocalizations strings,
   ) {
-    final isInitializing = subTask.outcome == FlowStepOutcome.pending;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: cs.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: cs.outlineVariant, width: 0.5),
-        ),
-        child: LayoutBuilder(
-          builder: (context, constraints) => Row(
-            children: [
-              _statusIcon(subTask.outcome, cs),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      subTask.blockLabel,
-                      style: TextStyle(
-                        fontSize: 13,
+      padding: const EdgeInsetsDirectional.fromSTEB(24, 12, 12, 12),
+      child: LayoutBuilder(
+        builder: (context, constraints) => Row(
+          children: [
+            _statusIcon(subTask.outcome, cs),
+            const SizedBox(width: 8),
+            Expanded(
+                child: Text(subTask.blockLabel,
+                    style: TextStyle(
+                        fontSize: 14,
                         fontWeight: FontWeight.w500,
-                        color: cs.onSurface,
-                      ),
-                    ),
-                    if (isInitializing)
-                      Text(
-                        strings.taskFlowCardWaiting,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                  ],
-                ),
+                        color: cs.onSurface))),
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: constraints.maxWidth * 0.4,
               ),
-              if (!isInitializing)
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: constraints.maxWidth * 0.4,
-                  ),
-                  child: ConstrainedText(
-                    _stepLabel(subTask.outcome, strings),
-                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-            ],
-          ),
+              child: ConstrainedText(
+                _stepLabel(subTask.outcome, strings),
+                style: TextStyle(
+                    fontSize: 12, color: _stepState(subTask.outcome).color(cs)),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
+}
 
-  Widget _statusIcon(FlowStepOutcome outcome, ColorScheme cs) =>
-      switch (outcome) {
-        FlowStepOutcome.running => SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(strokeWidth: 2, color: cs.primary),
-          ),
-        FlowStepOutcome.succeeded => const Icon(
-            Icons.check_circle,
-            size: 16,
-            color: Colors.green,
-          ),
-        FlowStepOutcome.failed => Icon(Icons.error, size: 16, color: cs.error),
-        FlowStepOutcome.paused => const Icon(
-            Icons.pause_circle,
-            size: 16,
-            color: Colors.orange,
-          ),
-        FlowStepOutcome.skipped => Icon(
-            Icons.skip_next,
-            size: 16,
-            color: cs.onSurfaceVariant,
-          ),
-        FlowStepOutcome.cancelled => Icon(
-            Icons.cancel_outlined,
-            size: 16,
-            color: cs.onSurfaceVariant,
-          ),
-        FlowStepOutcome.interrupted => const Icon(
-            Icons.warning_amber,
-            size: 16,
-            color: Colors.orange,
-          ),
-        FlowStepOutcome.pending => Icon(
-            Icons.hourglass_empty,
-            size: 16,
-            color: cs.onSurfaceVariant,
-          ),
-      };
+bool _canRetry(FlowExecutionStatus status) => const [
+      FlowExecutionStatus.failed,
+      FlowExecutionStatus.interrupted,
+      FlowExecutionStatus.cancelled,
+    ].contains(status);
+
+TaskStateStyle _stepState(FlowStepOutcome outcome) => switch (outcome) {
+      FlowStepOutcome.pending => TaskStateStyle.waiting,
+      FlowStepOutcome.running => TaskStateStyle.running,
+      FlowStepOutcome.paused => TaskStateStyle.paused,
+      FlowStepOutcome.succeeded => TaskStateStyle.completed,
+      FlowStepOutcome.failed => TaskStateStyle.failed,
+      FlowStepOutcome.skipped => TaskStateStyle.skipped,
+      FlowStepOutcome.cancelled => TaskStateStyle.cancelled,
+      FlowStepOutcome.interrupted => TaskStateStyle.interrupted,
+    };
+
+Widget _statusIcon(FlowStepOutcome outcome, ColorScheme cs) {
+  final state = _stepState(outcome);
+  return Icon(state.icon, color: state.color(cs), size: 20);
 }
 
 String _executionLabel(FlowExecutionStatus status, AppLocalizations strings) =>

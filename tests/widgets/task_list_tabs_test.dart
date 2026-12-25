@@ -119,6 +119,23 @@ Future<void> pumpTaskListPage(
 // =============================================================================
 void main() {
   group('UnifiedTaskListPage - Tabs', () {
+    testWidgets('narrow enlarged tabs scroll to the final filter',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await pumpTaskListPage(tester, textScale: 2.5);
+      final last = find.widgetWithText(Tab, '已停止');
+      expect(tester.getTopRight(last).dx, greaterThan(320));
+      await tester.ensureVisible(last);
+      await tester.pumpAndSettle();
+      await tester.tap(last);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 4);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets(
         'tab icons and labels fit and remain reachable at large text scale',
         (tester) async {
@@ -276,25 +293,25 @@ void main() {
           _createCatCatchTask(
             id: 'cc-running',
             status: catcatch.TaskStatus.running,
-            title: '运行中',
+            title: '运行中的链接',
           ),
           _createCatCatchTask(
             id: 'cc-paused',
             status: catcatch.TaskStatus.paused,
-            title: '已暂停',
+            title: '已暂停的链接',
           ),
           _createCatCatchTask(
             id: 'cc-waiting',
             status: catcatch.TaskStatus.waiting,
-            title: '等待中',
+            title: '等待中的链接',
           ),
         ],
         initialTab: 1,
       );
 
-      expect(find.text('运行中'), findsOneWidget);
-      expect(find.text('已暂停'), findsOneWidget);
-      expect(find.text('等待中'), findsOneWidget);
+      expect(find.text('运行中的链接'), findsOneWidget);
+      expect(find.text('已暂停的链接'), findsOneWidget);
+      expect(find.text('等待中的链接'), findsOneWidget);
     });
 
     testWidgets('切换到进行中 tab 后只显示进行中的任务', (tester) async {
@@ -304,7 +321,7 @@ void main() {
           _createCatCatchTask(
             id: 'cc-running',
             status: catcatch.TaskStatus.running,
-            title: '运行中',
+            title: '运行中的链接',
           ),
           _createCatCatchTask(
             id: 'cc-completed',
@@ -316,7 +333,7 @@ void main() {
       );
 
       // Initially all visible — "已完成" text may appear in both tab and status chip
-      expect(find.text('运行中'), findsOneWidget);
+      expect(find.text('运行中的链接'), findsOneWidget);
       expect(find.text('已完成'), findsAtLeast(1));
 
       // Tap the "进行中" tab (widgetWithText to target the Tab widget)
@@ -325,7 +342,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       // Only running should be visible; "已完成" may still appear in tab but not in list
-      expect(find.text('运行中'), findsOneWidget);
+      expect(find.text('运行中的链接'), findsOneWidget);
       // Completed task card should not be visible — its title "已完成" won't appear
       // (the "已完成" tab label still exists but that's separate)
     });

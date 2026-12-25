@@ -4574,6 +4574,36 @@ abstract class AppLocalizations {
   /// **'Input: {input} → Output: {output}'**
   String taskFlowUiInputOutput(Object input, Object output);
 
+  /// No description provided for @unifiedTaskDownloadTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get unifiedTaskDownloadTag;
+
+  /// No description provided for @unifiedTaskGroupTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Group'**
+  String get unifiedTaskGroupTag;
+
+  /// No description provided for @unifiedTaskSynthesisTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Synthesis'**
+  String get unifiedTaskSynthesisTag;
+
+  /// No description provided for @unifiedTaskWaitingConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting confirmation'**
+  String get unifiedTaskWaitingConfirmation;
+
+  /// No description provided for @unifiedTaskUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'Unread'**
+  String get unifiedTaskUnread;
+
   /// No description provided for @taskFlowCardTag.
   ///
   /// In en, this message translates to:

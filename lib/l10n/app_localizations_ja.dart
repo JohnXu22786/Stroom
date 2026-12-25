@@ -2628,6 +2628,21 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get unifiedTaskDownloadTag => 'ダウンロード';
+
+  @override
+  String get unifiedTaskGroupTag => 'グループ';
+
+  @override
+  String get unifiedTaskSynthesisTag => '合成';
+
+  @override
+  String get unifiedTaskWaitingConfirmation => '確認待ち';
+
+  @override
+  String get unifiedTaskUnread => '未読';
+
+  @override
   String get taskFlowCardTag => 'タスクフロー';
 
   @override
@@ -14531,6 +14546,21 @@ class AppLocalizationsJaJp extends AppLocalizationsJa {
   String taskFlowUiInputOutput(Object input, Object output) {
     return '入力：$input → 出力：$output';
   }
+
+  @override
+  String get unifiedTaskDownloadTag => 'ダウンロード';
+
+  @override
+  String get unifiedTaskGroupTag => 'グループ';
+
+  @override
+  String get unifiedTaskSynthesisTag => '合成';
+
+  @override
+  String get unifiedTaskWaitingConfirmation => '確認待ち';
+
+  @override
+  String get unifiedTaskUnread => '未読';
 
   @override
   String get taskFlowCardTag => 'タスクフロー';

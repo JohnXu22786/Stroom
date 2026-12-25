@@ -2557,6 +2557,21 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get unifiedTaskDownloadTag => '下载';
+
+  @override
+  String get unifiedTaskGroupTag => '分组';
+
+  @override
+  String get unifiedTaskSynthesisTag => '合成';
+
+  @override
+  String get unifiedTaskWaitingConfirmation => '待确认';
+
+  @override
+  String get unifiedTaskUnread => '未读';
+
+  @override
   String get taskFlowCardTag => '任务流';
 
   @override
@@ -14132,6 +14147,21 @@ class AppLocalizationsZhCn extends AppLocalizationsZh {
   String taskFlowUiInputOutput(Object input, Object output) {
     return '输入: $input → 输出: $output';
   }
+
+  @override
+  String get unifiedTaskDownloadTag => '下载';
+
+  @override
+  String get unifiedTaskGroupTag => '分组';
+
+  @override
+  String get unifiedTaskSynthesisTag => '合成';
+
+  @override
+  String get unifiedTaskWaitingConfirmation => '待确认';
+
+  @override
+  String get unifiedTaskUnread => '未读';
 
   @override
   String get taskFlowCardTag => '任务流';

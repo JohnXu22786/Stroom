@@ -168,32 +168,20 @@ void main() {
     await _pump(tester, _task([]).copyWith(progress: 100), textScale: 3);
 
     final progressLabel = find.text('100%').last;
-    final progressSlot = find
-        .ancestor(
-          of: progressLabel,
-          matching: find.byType(AnimatedSize),
-        )
-        .first;
-    final naturalLabel = TextPainter(
-      text: const TextSpan(
-        text: '100%',
-        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
-      ),
+    final title = find.byKey(const ValueKey('catcatch_task_title_download'));
+    final bar = find.byType(LinearProgressIndicator);
+    final labelRect = tester.getRect(progressLabel);
+    expect(labelRect.top, greaterThan(tester.getBottomLeft(title).dy));
+    expect(labelRect.left, greaterThan(tester.getTopRight(bar).dx));
+    expect(labelRect.right, lessThanOrEqualTo(320));
+    expect(tester.getSize(title).width, greaterThan(180));
+    final label = tester.widget<Text>(progressLabel);
+    final painter = TextPainter(
+      text: TextSpan(text: label.data, style: label.style),
       textDirection: TextDirection.ltr,
       textScaler: const TextScaler.linear(3),
     )..layout();
-    expect(naturalLabel.computeLineMetrics(), hasLength(1));
-    expect(tester.getSize(progressSlot).width,
-        closeTo(42 + naturalLabel.width, 0.01));
-
-    final title = find.byKey(const ValueKey('catcatch_task_title_download'));
-    final row = find.ancestor(of: title, matching: find.byType(Row)).first;
-    final expectedTitleWidth = tester.getSize(row).width -
-        36 - // Running status icon and its gap.
-        8 - // Gap between the title and progress indicator.
-        tester.getSize(progressSlot).width -
-        28; // Gap and trailing expand icon.
-    expect(tester.getSize(title).width, closeTo(expectedTitleWidth, 0.01));
+    expect(labelRect.width, greaterThanOrEqualTo(painter.width));
     expect(tester.takeException(), isNull);
   });
 
@@ -212,47 +200,26 @@ void main() {
           );
 
           final progressLabel = find.text('$progress%').last;
-          final progressSlot = find
-              .ancestor(
-                of: progressLabel,
-                matching: find.byType(AnimatedSize),
-              )
-              .first;
+          final bar = find.byType(LinearProgressIndicator);
+          expect(tester.widget<LinearProgressIndicator>(bar).value,
+              progress / 100);
+          final label = tester.widget<Text>(progressLabel);
           final naturalLabel = TextPainter(
-            text: TextSpan(
-              text: '$progress%',
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+            text: TextSpan(text: label.data, style: label.style),
             textDirection: TextDirection.ltr,
             textScaler: TextScaler.linear(textScale),
           )..layout();
-          final slotSize = tester.getSize(progressSlot);
-          final ringSize = tester.getSize(
-            find.descendant(
-              of: progressSlot,
-              matching: find.byType(CircularProgressIndicator),
-            ),
-          );
-
+          final slot = tester.getRect(progressLabel);
           expect(naturalLabel.computeLineMetrics(), hasLength(1));
-          expect(slotSize.width, greaterThanOrEqualTo(naturalLabel.width));
-          expect(slotSize.height, greaterThanOrEqualTo(naturalLabel.height));
-          if (textScale == 1) expect(slotSize, const Size(40, 40));
-          if (textScale == 3) {
-            expect(
-              slotSize.width,
-              closeTo(42 + naturalLabel.width, 0.01),
-            );
-          }
-          expect(ringSize, const Size(40, 40));
+          expect(slot.width, greaterThanOrEqualTo(naturalLabel.width));
+          expect(slot.height, greaterThanOrEqualTo(naturalLabel.height));
+          expect(slot.left, greaterThan(tester.getTopRight(bar).dx));
+          expect(tester.getSize(bar).width, greaterThan(0));
           expect(
             tester.getSemantics(progressLabel).label,
             contains('$progress%'),
           );
-          expect(find.byIcon(Icons.expand_more), findsOneWidget);
+          expect(find.byIcon(Icons.expand_less), findsOneWidget);
           expect(tester.takeException(), isNull);
         }
       }

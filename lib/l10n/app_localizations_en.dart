@@ -2710,6 +2710,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get unifiedTaskDownloadTag => 'Download';
+
+  @override
+  String get unifiedTaskGroupTag => 'Group';
+
+  @override
+  String get unifiedTaskSynthesisTag => 'Synthesis';
+
+  @override
+  String get unifiedTaskWaitingConfirmation => 'Awaiting confirmation';
+
+  @override
+  String get unifiedTaskUnread => 'Unread';
+
+  @override
   String get taskFlowCardTag => 'Task Flow';
 
   @override
@@ -14929,6 +14944,21 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
   String taskFlowUiInputOutput(Object input, Object output) {
     return 'Input: $input → Output: $output';
   }
+
+  @override
+  String get unifiedTaskDownloadTag => 'Download';
+
+  @override
+  String get unifiedTaskGroupTag => 'Group';
+
+  @override
+  String get unifiedTaskSynthesisTag => 'Synthesis';
+
+  @override
+  String get unifiedTaskWaitingConfirmation => 'Awaiting confirmation';
+
+  @override
+  String get unifiedTaskUnread => 'Unread';
 
   @override
   String get taskFlowCardTag => 'Task Flow';
