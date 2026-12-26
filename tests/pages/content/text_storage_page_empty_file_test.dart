@@ -1,3 +1,4 @@
+import '../../support/directory_fixtures.dart';
 import 'package:file_picker_platform_interface/file_picker_platform_interface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -158,6 +159,7 @@ class _TextDirectory extends Fake implements DirectoryStore {
 }
 
 void main() {
+  useTestDirectories(widgets: true);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late FilePickerPlatform originalPicker;
@@ -167,7 +169,6 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
     ManifestDatabase.beforeJsonRecordRegistrationForTesting = null;
-    TextManifest.invalidateCache();
   });
 
   tearDown(() {
@@ -334,7 +335,7 @@ void main() {
       createdAt: DateTime.utc(2024),
       size: 0,
     );
-    await TextManifest.addRecord(record);
+    await seedFile(TextManifest.library, record);
 
     await tester.pumpWidget(_buildApp());
     await tester.pumpAndSettle();
@@ -364,7 +365,7 @@ void main() {
           expect(label, findsOneWidget);
           expect(find.text('HTML'), findsOneWidget);
           final badge = find.byKey(
-            const Key('text-storage-format-badge-format-label'),
+            const Key('text-storage-format-badge-format-label.html'),
           );
           expect(badge, findsOneWidget);
           final badgeSize = tester.getSize(badge);
@@ -387,7 +388,7 @@ void main() {
             final badgeRect = tester.getRect(badge);
             final nameRect = tester.getRect(find.text('format-label.html'));
             final actionRect = tester.getRect(
-              find.byKey(const Key('fm_file_popup_format-label')),
+              find.byKey(const Key('fm_file_popup_format-label.html')),
             );
             expect(nameRect.left, greaterThanOrEqualTo(badgeRect.right));
             expect(nameRect.right, lessThanOrEqualTo(actionRect.left));
@@ -478,7 +479,7 @@ void main() {
       createdAt: DateTime.utc(2024),
       size: 0,
     );
-    await TextManifest.addRecord(record);
+    await seedFile(TextManifest.library, record);
 
     await tester.pumpWidget(
       _buildApp(
@@ -527,19 +528,19 @@ void main() {
     final record = TextRecord(
       id: 'empty-export',
       name: 'empty-export',
-      hash: computeTextHash(Uint8List(0)),
+      hash: legacyFixtureHash(Uint8List(0)),
       format: 'txt',
       createdAt: DateTime.utc(2024),
       size: 0,
       textLength: 0,
     );
-    await TextManifest.writeText(record.storagePath, '');
-    await TextManifest.addRecord(record);
+    await putText(TextManifest.library, record.storagePath, '');
+    await seedFile(TextManifest.library, record);
 
     await tester.pumpWidget(_buildApp());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('fm_file_popup_empty-export')));
+    await tester.tap(find.byKey(const Key('fm_file_popup_empty-export.txt')));
     await tester.pumpAndSettle();
     final originalPlatform = debugDefaultTargetPlatformOverride;
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
@@ -556,7 +557,7 @@ void main() {
     expect(find.textContaining('读取失败'), findsNothing);
   });
 
-  testWidgets('keeps batch copy selection when text record registration fails',
+  testWidgets('keeps batch copy selection when the directory write fails',
       (tester) async {
     await TextManifest.saveTextRecord(
       TextRecord(
@@ -570,14 +571,14 @@ void main() {
       'x',
     );
     await TextManifest.addFolder('destination');
-    ManifestDatabase.beforeJsonRecordRegistrationForTesting = () {
+    beforeTextWrite = (_, _) async {
       throw StateError('disk error');
     };
 
     await tester.pumpWidget(_buildApp());
     await tester.pumpAndSettle();
 
-    await tester.longPress(find.byKey(const Key('fm_file_source')));
+    await tester.longPress(find.byKey(const Key('fm_file_source.txt')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('fm_selection_copy_btn')));
     await tester.pumpAndSettle();

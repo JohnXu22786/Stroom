@@ -1754,7 +1754,7 @@ void main() {
         await tester.tap(find.byKey(const Key('fm_folder_menu_delete')));
         await tester.pumpAndSettle();
 
-        expect(find.textContaining('2 个子文件夹'), findsOneWidget);
+        expect(find.textContaining('及其所有内容'), findsOneWidget);
         expect(deletedFolders, isEmpty);
 
         await tester.tap(find.byKey(const Key('fm_delete_folder_confirm_btn')));
@@ -1868,16 +1868,16 @@ void main() {
     );
 
     testWidgets(
-      'empty folder deletion warning pluralizes English descendant counts',
+      'directory deletion warns about all contents at any depth',
       (tester) async {
         final scenarios = [
           (
             folders: {'a', 'a/b'},
-            warning: '1 nested folder will also be deleted'
+            warning: 'and all its contents? This cannot be undone.'
           ),
           (
             folders: {'a', 'a/b', 'a/b/c'},
-            warning: '2 nested folders will also be deleted',
+            warning: 'and all its contents? This cannot be undone.',
           ),
         ];
 
@@ -2958,7 +2958,7 @@ void main() {
         await tester.pumpWidget(
           _buildTestApp(
             buildBatchFM(
-              records: [_TestFileRecord(id: 'f1', name: 'one')],
+              records: [_TestFileRecord(id: 'one.mp4', name: 'one')],
               folders: {},
             ),
             locale: const Locale('de', 'DE'),
@@ -2968,10 +2968,10 @@ void main() {
           ),
         );
 
-        await tester.tap(find.byKey(const Key('fm_file_popup_f1')));
+        await tester.tap(find.byKey(const Key('fm_file_popup_one.mp4')));
         await tester.pumpAndSettle();
         final strings = AppLocalizations.of(
-          tester.element(find.byKey(const Key('fm_file_popup_f1'))),
+          tester.element(find.byKey(const Key('fm_file_popup_one.mp4'))),
         )!;
         await tester.tap(find.text(strings.fileManagerRename));
         await tester.pumpAndSettle();
@@ -3674,10 +3674,7 @@ void main() {
 
         // Rebuild with a NEW list instance holding identical records — the
         // thumbnails must come from the cache.
-        final records2 = [
-          _TestFileRecord(id: 'f1'),
-          _TestFileRecord(id: 'f2'),
-        ];
+        final records2 = [...records1];
         await tester.pumpWidget(_buildTestApp(buildView(records2)));
         await tester.pump();
         expect(
@@ -4338,7 +4335,7 @@ void main() {
           config: config,
           folders: const {},
           manifestBridge: testManifestBridge,
-          records: [_TestFileRecord(id: 'tts-record', format: 'flac')],
+          records: [_TestFileRecord(id: 'test.flac', format: 'flac')],
           textScale: scale,
         ),
       );
@@ -4370,7 +4367,7 @@ void main() {
       tester.getRect(badge).right,
       lessThanOrEqualTo(tester.getRect(fileName).left),
     );
-    final menu = find.byKey(const Key('fm_file_popup_tts-record'));
+    final menu = find.byKey(const Key('fm_file_popup_test.flac'));
     expect(tester.getRect(badge).overlaps(tester.getRect(menu)), isFalse);
   });
 }

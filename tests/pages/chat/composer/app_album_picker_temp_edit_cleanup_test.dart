@@ -1,3 +1,4 @@
+import '../../../support/directory_fixtures.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -54,6 +55,7 @@ Future<void> _pumpUntil(WidgetTester tester, bool Function() condition) async {
 }
 
 void main() {
+  useTestDirectories(widgets: true);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Directory tempDir;
@@ -62,7 +64,6 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    ImageManifest.invalidateCache();
     beforeAppAlbumPickerTempWriteForTesting = null;
     appAlbumPickerEditImageForTesting = null;
     tempDir = await Directory.systemTemp.createTemp('album_picker_temp_edit_');
@@ -74,15 +75,14 @@ void main() {
     beforeAppAlbumPickerTempWriteForTesting = null;
     appAlbumPickerEditImageForTesting = null;
     PathProviderPlatform.instance = originalPathProvider;
-    ImageManifest.invalidateCache();
     await tempDir.delete(recursive: true);
   });
 
   Future<Uint8List> openPickerWithSelectedImage(WidgetTester tester) async {
     final png = await tester.runAsync(_createEnginePng);
     await tester.runAsync(() async {
-      await ImageManifest.writeFile('temp-edit-hash.png', png!);
-      await ImageManifest.addRecord(
+      await putBytes(ImageManifest.library, 'temp-edit-hash.png', png!);
+      await seedFile(ImageManifest.library,
         ImageRecord(
           name: 'temp-edit-image',
           hash: 'temp-edit-hash',

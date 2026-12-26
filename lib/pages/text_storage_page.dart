@@ -9,7 +9,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path/path.dart' as p;
 
-import '../services/directory_mode.dart';
 import '../utils/file_record.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/text_provider.dart';
@@ -123,12 +122,9 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
       );
       dialogShown = true;
 
-      final records = ref.read(textRecordsProvider);
-      final usedInBatch = <String>{};
       for (final file in files) {
         final bytes = await file.readAsBytes();
-        final content = utf8.decode(bytes);
-        final hash = DirectoryMode.enabled ? '' : computeTextHash(bytes);
+        utf8.decode(bytes); // Validate text before saving the original bytes.
         final rawName = sanitizeFileName(file.name);
         final ext = p.extension(rawName).replaceAll('.', '').toLowerCase();
         final format = ext.isNotEmpty ? ext : 'txt';
@@ -142,33 +138,12 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
           }
           continue;
         }
-        if (DirectoryMode.enabled) {
-          await TextManifest.library.save(_currentFolder,
-              p.basenameWithoutExtension(rawName), format, bytes);
-          importedCount++;
-          continue;
-        }
 
-        final displayName = uniqueTextRecordName(
+        await TextManifest.library.save(
+          _currentFolder,
           p.basenameWithoutExtension(rawName),
           format,
-          _currentFolder,
-          records,
-          usedInBatch,
-        );
-        usedInBatch.add('$displayName\u0000$format');
-
-        await TextManifest.saveTextRecord(
-          TextRecord(
-            name: displayName,
-            hash: hash,
-            format: format,
-            createdAt: DateTime.now(),
-            size: bytes.length,
-            folder: _currentFolder,
-            textLength: content.length,
-          ),
-          content,
+          bytes,
         );
         importedCount++;
       }
@@ -368,9 +343,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
           .map((id) => records.firstWhere((record) => record.id == id))
           .toList();
       final selectedPaths = selectedFiles
-          .map(
-            (file) => p.posix.join(file.folder, file.visibleFileName),
-          )
+          .map((file) => p.posix.join(file.folder, file.visibleFileName))
           .toList();
       validateUserVisibleExportPaths(files: selectedPaths);
       final resolvedOutputPaths = useArchive
@@ -400,10 +373,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
           final outputPath = resolvedOutputPaths[index];
           final fileDir = p.dirname(outputPath);
           await Directory(fileDir).create(recursive: true);
-          await writeUserVisibleExportFile(
-            outputPath,
-            data,
-          );
+          await writeUserVisibleExportFile(outputPath, data);
         }
         exportedCount++;
       }
@@ -526,7 +496,9 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
             files: archiveFiles,
             folders: {
               ...names,
-              ...ref.read(textFolderListProvider).where(
+              ...ref
+                  .read(textFolderListProvider)
+                  .where(
                     (folder) => names.any(
                       (name) => folder == name || folder.startsWith('$name/'),
                     ),
@@ -564,7 +536,9 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
 
       final selectedFolders = <String>{
         ...names,
-        ...ref.read(textFolderListProvider).where(
+        ...ref
+            .read(textFolderListProvider)
+            .where(
               (folder) => names.any(
                 (name) => folder == name || folder.startsWith('$name/'),
               ),
@@ -608,10 +582,7 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
           outputDir,
           p.relative(fileDir, from: outputDir),
         );
-        await writeUserVisibleExportFile(
-          outputPath,
-          data,
-        );
+        await writeUserVisibleExportFile(outputPath, data);
         exportedCount++;
       }
 
@@ -646,34 +617,8 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
   // ====================================================================
 
   Future<void> _copyFile(String id, String selectedFolder) async {
-    if (DirectoryMode.enabled) {
-      await TextManifest.library.copyFile(id, selectedFolder);
-      return _refresh();
-    }
-
-    final records = ref.read(textRecordsProvider);
-    final source = records.firstWhere((r) => r.id == id);
-    final copyName = uniqueTextRecordName(
-      '${source.name}_副本',
-      source.format,
-      selectedFolder,
-      records,
-      {},
-    );
-
-    await TextManifest.addRecord(
-      TextRecord(
-        name: copyName,
-        hash: source.hash,
-        format: source.format,
-        createdAt: DateTime.now(),
-        size: source.size,
-        folder: selectedFolder,
-        textLength: source.textLength,
-      ),
-    );
-
-    await _refresh();
+    await TextManifest.library.copyFile(id, selectedFolder);
+    return _refresh();
   }
 
   // ====================================================================
@@ -824,7 +769,6 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
       folders: folders,
       sortConfig: sortConfig,
       config: config,
-      invalidateRenameCache: TextManifest.invalidateCache,
       onRefresh: () async {
         await ref.read(textRecordsProvider.notifier).loadRecords();
         await ref.read(textFolderListProvider.notifier).loadFolders();
@@ -894,15 +838,12 @@ class _TextStoragePageState extends ConsumerState<TextStoragePage> {
         await ref.read(textFolderListProvider.notifier).loadFolders();
       },
       onCopyFolder: (sourceName, targetParent) async {
-        if (DirectoryMode.enabled) {
-          await TextManifest.library
-              .moveFolder(sourceName, targetParent, copy: true);
-          return _refresh();
-        }
-        await ref
-            .read(textRecordsProvider.notifier)
-            .copyFolder(sourceName, targetParent);
-        await ref.read(textFolderListProvider.notifier).loadFolders();
+        await TextManifest.library.moveFolder(
+          sourceName,
+          targetParent,
+          copy: true,
+        );
+        return _refresh();
       },
       onDeleteFolder: (name) async {
         await ref.read(textRecordsProvider.notifier).deleteFolder(name);

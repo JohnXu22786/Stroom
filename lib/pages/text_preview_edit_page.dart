@@ -8,7 +8,6 @@ import 'package:stroom/pages/chat/dialogs/html_preview_dialog.dart';
 import 'package:stroom/pages/mermaid_chart_page.dart';
 import 'package:stroom/utils/text_manifest.dart';
 
-import '../services/directory_mode.dart';
 import '../utils/directory_store.dart';
 import '../utils/file_record.dart';
 import '../l10n/app_localizations.dart';
@@ -336,50 +335,21 @@ class _TextPreviewEditPageState extends State<TextPreviewEditPage> {
     try {
       final newContent = _contentController.text;
       final bytes = Uint8List.fromList(utf8.encode(newContent));
-      final newHash = DirectoryMode.enabled ? '' : computeTextHash(bytes);
-      final oldStorageFileName = _currentFile.storageFileName;
-      var updatedRecord = TextRecord(
-        id: _currentFile.id,
-        name: _currentFile.name,
-        hash: newHash,
-        format: _currentFile.format,
-        createdAt: _currentFile.createdAt,
-        modifiedAt: newHash == _currentFile.hash
-            ? _currentFile.modifiedAt
-            : DateTime.now(),
-        size: bytes.length,
-        folder: _currentFile.folder,
-        textLength: newContent.length,
-      );
-      final newStorageFileName = updatedRecord.storageFileName;
-
-      // 更新 manifest 记录为新 hash；内容未变化时保留原修改时间，
-      // 内容变化时把修改时间更新为当前时间（按修改时间排序的依据）
-      if (DirectoryMode.enabled) {
-        updatedRecord = widget.registerRecordOnSave
-            ? await TextManifest.library.save(_currentFile.folder,
-                _currentFile.name, _currentFile.format, bytes)
-            : await TextManifest.library.replace(
-                _currentFile.id,
-                _currentFile.folder,
-                _currentFile.name,
-                _currentFile.format,
-                bytes,
-                expectedVersion: _currentFile.fileVersion);
-      } else if (widget.registerRecordOnSave) {
-        await TextManifest.saveTextRecord(updatedRecord, newContent);
-      } else {
-        await TextManifest.updateTextRecord(updatedRecord, newContent);
-      }
-
-      // Recheck all persisted references under the old hash lock. The same
-      // record ID may have been repointed to the old content by a stale save.
-      if (oldStorageFileName != newStorageFileName) {
-        await TextManifest.deleteFileIfUnreferenced(
-          _currentFile.hash,
-          oldStorageFileName,
-        );
-      }
+      final updatedRecord = widget.registerRecordOnSave
+          ? await TextManifest.library.save(
+              _currentFile.folder,
+              _currentFile.name,
+              _currentFile.format,
+              bytes,
+            )
+          : await TextManifest.library.replace(
+              _currentFile.id,
+              _currentFile.folder,
+              _currentFile.name,
+              _currentFile.format,
+              bytes,
+              expectedVersion: _currentFile.fileVersion,
+            );
 
       if (mounted) {
         if (_currentFile.format == 'html') {
@@ -406,9 +376,9 @@ class _TextPreviewEditPageState extends State<TextPreviewEditPage> {
             content: Text(
               e is DirectoryEntryUnavailable
                   ? AppLocalizations.of(context)!
-                      .taskFlowUiSelectedFilesUnavailable(1)
+                        .taskFlowUiSelectedFilesUnavailable(1)
                   : AppLocalizations.of(context)!
-                      .textPreviewSaveFailed(e.toString()),
+                        .textPreviewSaveFailed(e.toString()),
             ),
             backgroundColor: Colors.red,
             duration: const Duration(seconds: 3),
@@ -595,33 +565,33 @@ class _TextPreviewEditPageState extends State<TextPreviewEditPage> {
                 ),
               )
             : _currentFile.format == 'md'
-                ? SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
-                    child: MarkdownWidget(
-                      data: _contentController.text,
-                      markdownGenerator: markdownGenerator,
-                      config: buildMarkdownConfig(
-                        isDark: Theme.of(context).brightness == Brightness.dark,
-                      ),
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                    ),
-                  )
-                : SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
-                    // 用 SelectionArea 而不是 SelectableText：SelectableText 在
-                    // 桌面平台注册全方向的 TapAndPanGestureRecognizer（接受触摸
-                    // 指针），快速拖动时会在手势竞技场中胜过外层滚动视图，导致
-                    // 在文本上/末尾空行（空白区域）拖动时变成文本选择而不是
-                    // 滚动。SelectionArea 对触摸指针只注册水平拖拽识别器，垂直
-                    // 拖动交给外层滚动视图；鼠标拖动仍可选中文本。
-                    child: SelectionArea(
-                      child: Text(
-                        _contentController.text,
-                        style: TextStyle(fontSize: _fontSize, height: 1.5),
-                      ),
-                    ),
+            ? SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: MarkdownWidget(
+                  data: _contentController.text,
+                  markdownGenerator: markdownGenerator,
+                  config: buildMarkdownConfig(
+                    isDark: Theme.of(context).brightness == Brightness.dark,
                   ),
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                ),
+              )
+            : SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                // 用 SelectionArea 而不是 SelectableText：SelectableText 在
+                // 桌面平台注册全方向的 TapAndPanGestureRecognizer（接受触摸
+                // 指针），快速拖动时会在手势竞技场中胜过外层滚动视图，导致
+                // 在文本上/末尾空行（空白区域）拖动时变成文本选择而不是
+                // 滚动。SelectionArea 对触摸指针只注册水平拖拽识别器，垂直
+                // 拖动交给外层滚动视图；鼠标拖动仍可选中文本。
+                child: SelectionArea(
+                  child: Text(
+                    _contentController.text,
+                    style: TextStyle(fontSize: _fontSize, height: 1.5),
+                  ),
+                ),
+              ),
       ),
     );
   }

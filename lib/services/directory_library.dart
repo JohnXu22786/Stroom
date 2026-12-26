@@ -86,6 +86,8 @@ class DirectoryLibrary<T extends FileRecord> {
       'format': ext.isEmpty ? '' : ext.substring(1).toLowerCase(),
       'folder': _parent(path),
       'size': stat.size,
+      if (_audio && ext.toLowerCase() == '.wav' && stat.size >= 44)
+        'duration': await _wavSeconds(s, path, stat.size),
       'createdAt': timestamp,
       'modifiedAt': timestamp,
       if (sourceText != null)
@@ -93,20 +95,49 @@ class DirectoryLibrary<T extends FileRecord> {
     });
   }
 
+  // Derive duration from the file, including after an external move. Only
+  // probe a bounded header. Unknown codecs and incomplete headers stay unset.
+  static Future<int> _wavSeconds(DirectoryStore store, String path, int size) async {
+    try {
+      final header = ByteData.sublistView(await store.readPrefix(path, 4096));
+      if (header.lengthInBytes < 44 ||
+          header.getUint32(0) != 0x52494646 || // RIFF
+          header.getUint32(8) != 0x57415645) return 0; // WAVE
+      var rate = 0;
+      for (var offset = 12; offset + 8 <= header.lengthInBytes;) {
+        final tag = header.getUint32(offset);
+        final length = header.getUint32(offset + 4, Endian.little);
+        offset += 8;
+        if (offset + length > size) return 0;
+        if (tag == 0x666d7420 && length >= 16 && offset + 16 <= header.lengthInBytes) {
+          final encoding = header.getUint16(offset, Endian.little);
+          if (encoding != 1 && encoding != 3) return 0;
+          rate = header.getUint32(offset + 8, Endian.little);
+        } else if (tag == 0x64617461 && rate > 0) {
+          return length ~/ rate;
+        }
+        offset += length + length % 2;
+      }
+    } catch (_) {
+      // A missing or unreadable preview must not hide other recordings.
+    }
+    return 0;
+  }
+
   /// A picker may outlive the entry shown in its list. Never hand bytes
   /// from a different file to a task, even when its name was reused.
-  Future<Uint8List?> readSelected(T record) => DirectoryMode.output(() async {
-        try {
-          final s = await store;
-          if (await s.version(record.id) != record.fileVersion) return null;
-          final bytes = await s.read(record.id);
-          return await s.version(record.id) == record.fileVersion
-              ? bytes
-              : null;
-        } on DirectoryEntryUnavailable {
-          return null;
-        }
-      });
+  // Reads must not hold the publication queue. Two picker selections can
+  // overlap, and an outstanding read must not block cancel, move or delete.
+  Future<Uint8List?> readSelected(T record) async {
+    try {
+      final s = await store;
+      if (await s.version(record.id) != record.fileVersion) return null;
+      final bytes = await s.read(record.id);
+      return await s.version(record.id) == record.fileVersion ? bytes : null;
+    } on DirectoryEntryUnavailable {
+      return null;
+    }
+  }
 
   Future<Uint8List?> read(String path) async {
     try {

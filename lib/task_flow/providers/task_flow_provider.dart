@@ -16,8 +16,8 @@ import 'persistable_notifier.dart';
 /// Flows are ordered by [updatedAt] descending (newest first).
 final taskFlowListProvider =
     StateNotifierProvider<TaskFlowNotifier, List<TaskFlowDefinition>>(
-  (ref) => TaskFlowNotifier(),
-);
+      (ref) => TaskFlowNotifier(),
+    );
 
 // ============================================================================
 // Notifier
@@ -29,19 +29,20 @@ class TaskFlowNotifier extends StateNotifier<List<TaskFlowDefinition>>
   Future<void> updateReferences(TaskReferences change) async {
     if (_restoreFailed) throw StateError("Flow history unavailable");
     await change.update(
-        read: () => state,
-        publish: (tasks) => state = tasks,
-        persist: persist,
-        identity: (task) => (task.id, task.createdAt),
-        fields: (task) {
-          final row = task.toMap();
-          for (final block in row['blocks']) {
-            block['params'] = Map<String, dynamic>.from(block['params']);
-          }
-          return row;
-        },
-        rewrite: change.flow,
-        apply: (_, row) => TaskFlowDefinition.fromMap(row));
+      read: () => state,
+      publish: (tasks) => state = tasks,
+      persist: persist,
+      identity: (task) => (task.id, task.createdAt),
+      fields: (task) {
+        final row = task.toMap();
+        for (final block in row['blocks']) {
+          block['params'] = Map<String, dynamic>.from(block['params']);
+        }
+        return row;
+      },
+      rewrite: change.flow,
+      apply: (_, row) => TaskFlowDefinition.fromMap(row),
+    );
   }
 
   TaskFlowNotifier() : super([]);
@@ -136,10 +137,10 @@ class TaskFlowNotifier extends StateNotifier<List<TaskFlowDefinition>>
   /// Duplicate a flow (creates a copy with a new id).
   /// Returns the new id, or null if the original wasn't found.
   Future<String?> duplicateFlow(String id) async {
-    while (DirectoryMode.enabled && DirectoryMode.activeChange != null) {
+    while (DirectoryMode.activeChange != null) {
       await DirectoryMode.activeChange;
     }
-    if (!mounted) return null;
+    if (!(mounted)) return null;
     final index = state.indexWhere((f) => f.id == id);
     if (index == -1) return null;
 

@@ -8,7 +8,6 @@ import 'directory_mode.dart';
 import '../models/ocr_batch_execution.dart';
 import '../providers/background_task_provider.dart';
 import '../utils/ocr_diagnostics.dart';
-import '../utils/text_manifest.dart';
 import 'ocr_result_saver.dart';
 import 'ocr_service.dart';
 
@@ -22,8 +21,8 @@ class OcrTaskRunner {
 
   /// Returns a read-only snapshot of the image bytes owned by this runner.
   List<(Uint8List, String)> get images => List.unmodifiable(
-        _images.map((image) => (Uint8List.fromList(image.$1), image.$2)),
-      );
+    _images.map((image) => (Uint8List.fromList(image.$1), image.$2)),
+  );
   final List<String?> imageNames;
   final OcrBatchMode executionMode;
   final int perImageConcurrency;
@@ -32,8 +31,6 @@ class OcrTaskRunner {
   final String folder;
   final void Function() onSaved;
   final OcrService Function(OcrConfig) _serviceFactory;
-  final Future<String> Function(String, String, {void Function()? beforeCommit})
-      _writeText;
   final CancelToken _cancelToken = CancelToken();
   late final OcrResultSaver _resultSaver = OcrResultSaver(
     taskId: taskId,
@@ -42,7 +39,6 @@ class OcrTaskRunner {
     folder: folder,
     onSaved: onSaved,
     cancelToken: _cancelToken,
-    writeText: _writeText,
   );
   OcrService? _service;
   OcrService? _diagnosticService;
@@ -74,29 +70,27 @@ class OcrTaskRunner {
     /// Builds a task-scoped service. Mark a dedicated injected Dio as owned
     /// on the returned service so runner completion can close it.
     OcrService Function(OcrConfig)? serviceFactory,
-    Future<String> Function(String, String, {void Function()? beforeCommit})?
-        writeText,
-  })  : config = config.copyWith(
-          // Type config is JSON-shaped; recursively copy mutable containers.
-          typeConfig: Map<String, dynamic>.from(
-            jsonDecode(jsonEncode(config.typeConfig)) as Map,
-          ),
-          customParams:
-              config.customParams.map((param) => param.copy()).toList(),
-        ),
-        _images = List.unmodifiable(
-          images.map((image) => (Uint8List.fromList(image.$1), image.$2)),
-        ),
-        imageNames = List.unmodifiable(
-          List<String?>.generate(
-            images.length,
-            (index) => index < imageNames.length ? imageNames[index] : null,
-          ),
-        ),
-        initialPageOutcomes = List.unmodifiable(initialPageOutcomes),
-        _serviceFactory =
-            serviceFactory ?? ((config) => OcrService(config: config)),
-        _writeText = writeText ?? TextManifest.writeText {
+  }) : config = config.copyWith(
+         // Type config is JSON-shaped; recursively copy mutable containers.
+         typeConfig: Map<String, dynamic>.from(
+           jsonDecode(jsonEncode(config.typeConfig)) as Map,
+         ),
+         customParams: config.customParams
+             .map((param) => param.copy())
+             .toList(),
+       ),
+       _images = List.unmodifiable(
+         images.map((image) => (Uint8List.fromList(image.$1), image.$2)),
+       ),
+       imageNames = List.unmodifiable(
+         List<String?>.generate(
+           images.length,
+           (index) => index < imageNames.length ? imageNames[index] : null,
+         ),
+       ),
+       initialPageOutcomes = List.unmodifiable(initialPageOutcomes),
+       _serviceFactory =
+           serviceFactory ?? ((config) => OcrService(config: config)) {
     _taskGeneration = notifier.taskById(taskId);
     if (perImageConcurrency < 1 || perImageConcurrency > 2) {
       throw ArgumentError.value(
@@ -201,33 +195,38 @@ class OcrTaskRunner {
       final running = activeStages.contains(index);
       final blockedByPreUploadFailure =
           _hasPerImageFailureBeforeUpload && index >= 1 && index <= 2;
-      final completed = !hasPendingPages &&
+      final completed =
+          !hasPendingPages &&
           !blockedByPreUploadFailure &&
           activeStages.every((stage) => stage > index);
       final status = running
           ? BgStepStatus.running
           : completed
-              ? BgStepStatus.completed
-              : BgStepStatus.pending;
-      steps[index] = steps[index].copyWith(
-        status: status,
-        clearError: true,
-      );
+          ? BgStepStatus.completed
+          : BgStepStatus.pending;
+      steps[index] = steps[index].copyWith(status: status, clearError: true);
     }
 
-    final uploadingPages = _perImageRequestStages.entries
-        .where((entry) => entry.value == OcrRequestStage.uploading.index + 1)
-        .toList()
-      ..sort((left, right) => left.key.compareTo(right.key));
+    final uploadingPages =
+        _perImageRequestStages.entries
+            .where(
+              (entry) => entry.value == OcrRequestStage.uploading.index + 1,
+            )
+            .toList()
+          ..sort((left, right) => left.key.compareTo(right.key));
     if (uploadingPages.isNotEmpty) {
-      final progress = uploadingPages.map((entry) {
-        final percent = _perImageUploadPercent[entry.key] ?? 0;
-        return notifier.localizations.bgTaskOcrUploadPageProgress(
-          (entry.key + 1).toString(),
-          _images.length.toString(),
-          percent.toString(),
-        );
-      }).join(notifier.localizations.localeName.startsWith('zh') ? '，' : ', ');
+      final progress = uploadingPages
+          .map((entry) {
+            final percent = _perImageUploadPercent[entry.key] ?? 0;
+            return notifier.localizations.bgTaskOcrUploadPageProgress(
+              (entry.key + 1).toString(),
+              _images.length.toString(),
+              percent.toString(),
+            );
+          })
+          .join(
+            notifier.localizations.localeName.startsWith('zh') ? '，' : ', ',
+          );
       steps[1] = steps[1].copyWith(
         label: notifier.localizations.bgTaskOcrUploadPagesProgress(progress),
       );
@@ -306,9 +305,9 @@ class OcrTaskRunner {
       }
       await DirectoryMode.publish(() async {
         _checkActive();
-        final currentFolder = DirectoryMode.enabled
-            ? (notifier.taskById(taskId)?.retryData?['saveFolder'])
-            : null;
+        final currentFolder = (notifier
+            .taskById(taskId)
+            ?.retryData?['saveFolder']);
         notifier.setResult(
           taskId,
           result.text,
@@ -318,7 +317,8 @@ class OcrTaskRunner {
       });
       _checkActive();
       if (!result.isComplete) {
-        final hasFailedPage = executionMode == OcrBatchMode.perImage &&
+        final hasFailedPage =
+            executionMode == OcrBatchMode.perImage &&
             notifier.state.any(
               (task) =>
                   task.id == taskId &&
@@ -356,17 +356,17 @@ class OcrTaskRunner {
         if (task != null) {
           final safeError = taskSpecificFailure == null
               ? error is OcrRequestTooLargeException
-                  ? error.localizedMessage(notifier.localizations)
-                  : OcrDiagnosticSnapshot.safeTaskError(
-                      error,
-                      excludedValues: [config.apiKey],
-                      localizations: notifier.localizations,
-                    )
+                    ? error.localizedMessage(notifier.localizations)
+                    : OcrDiagnosticSnapshot.safeTaskError(
+                        error,
+                        excludedValues: [config.apiKey],
+                        localizations: notifier.localizations,
+                      )
               : OcrDiagnosticSnapshot.sanitizeStoredTaskError(
-                    taskSpecificFailure,
-                    excludedValues: [config.apiKey],
-                  ) ??
-                  notifier.localizations.bgTaskOcrIncompleteFallback;
+                      taskSpecificFailure,
+                      excludedValues: [config.apiKey],
+                    ) ??
+                    notifier.localizations.bgTaskOcrIncompleteFallback;
           for (var i = 0; i < task.steps.length; i++) {
             if (!_ownsTaskGeneration) break;
             if (task.steps[i].running) {
@@ -375,7 +375,8 @@ class OcrTaskRunner {
               notifier.updateStep(taskId, i, skipped: true);
             }
           }
-          final service = _failedDiagnosticService ??
+          final service =
+              _failedDiagnosticService ??
               _incompleteDiagnosticService ??
               _diagnosticService ??
               _service;
@@ -384,8 +385,8 @@ class OcrTaskRunner {
           final errorMessage = result == null
               ? strings.bgTaskOcrError(safeError)
               : task.resultIsComplete
-                  ? strings.bgTaskOcrSaveError(safeError)
-                  : strings.bgTaskOcrIncompleteError(safeError);
+              ? strings.bgTaskOcrSaveError(safeError)
+              : strings.bgTaskOcrIncompleteError(safeError);
           if (!_ownsTaskGeneration) return;
           notifier.failTask(
             taskId,
@@ -399,10 +400,7 @@ class OcrTaskRunner {
     } finally {
       final cancellationOwner = _cancellationOwner;
       if (cancellationOwner != null) {
-        notifier.unregisterCancellationForGeneration(
-          taskId,
-          cancellationOwner,
-        );
+        notifier.unregisterCancellationForGeneration(taskId, cancellationOwner);
       }
       for (final service in _activeServices.toList()) {
         service.close();
@@ -495,7 +493,8 @@ class OcrTaskRunner {
           } else {
             _incompleteDiagnosticService ??= service;
           }
-          final safeFinishReason = OcrDiagnosticSnapshot.safeFinishReason(
+          final safeFinishReason =
+              OcrDiagnosticSnapshot.safeFinishReason(
                 result.finishReason,
                 excludedValues: [config.apiKey],
               ) ??
@@ -575,8 +574,8 @@ class OcrTaskRunner {
   }
 
   String _combinedPageText(List<OcrPageOutcome> outcomes) => outcomes
-          .where((outcome) => outcome.text?.isNotEmpty == true)
-          .map((outcome) {
+      .where((outcome) => outcome.text?.isNotEmpty == true)
+      .map((outcome) {
         final name = imageNames[outcome.imageIndex]?.trim();
         final strings = notifier.localizations;
         final index = (outcome.imageIndex + 1).toString();
@@ -584,18 +583,20 @@ class OcrTaskRunner {
             ? strings.ocrResultPageHeading(index)
             : strings.ocrResultPageHeadingWithName(index, name);
         return '--- ' + label + ' ---\n' + outcome.text!;
-      }).join('\n\n');
+      })
+      .join('\n\n');
 
   String _pageFailureMessage(List<OcrPageOutcome> outcomes) {
     final strings = notifier.localizations;
     final failures = outcomes
         .where((outcome) => outcome.status != OcrPageOutcomeStatus.succeeded)
         .map((outcome) {
-      final index = (outcome.imageIndex + 1).toString();
-      return outcome.status == OcrPageOutcomeStatus.incomplete
-          ? strings.bgTaskOcrPageIncomplete(index)
-          : strings.bgTaskOcrPageFailed(index);
-    }).join(strings.bgTaskOcrPageFailureSeparator);
+          final index = (outcome.imageIndex + 1).toString();
+          return outcome.status == OcrPageOutcomeStatus.incomplete
+              ? strings.bgTaskOcrPageIncomplete(index)
+              : strings.bgTaskOcrPageFailed(index);
+        })
+        .join(strings.bgTaskOcrPageFailureSeparator);
     return strings.bgTaskOcrPagesIncomplete(failures);
   }
 }

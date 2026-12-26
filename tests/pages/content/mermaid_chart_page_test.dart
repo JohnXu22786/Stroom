@@ -1,3 +1,4 @@
+import '../../support/directory_fixtures.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -34,8 +35,6 @@ Widget _buildTestApp({
   TextRecord? existingRecord,
   bool initialShowPreview = false,
   VoidCallback? testOnlyBeforeChartFolderNameLock,
-  Future<void> Function(String name)? testOnlyAfterChartNameAllocation,
-  Future<void> Function()? testOnlyBeforeChartRecordUpdate,
 }) {
   return ProviderScope(
     child: MaterialApp(
@@ -46,8 +45,6 @@ Widget _buildTestApp({
         existingRecord: existingRecord,
         initialShowPreview: initialShowPreview,
         testOnlyBeforeChartFolderNameLock: testOnlyBeforeChartFolderNameLock,
-        testOnlyAfterChartNameAllocation: testOnlyAfterChartNameAllocation,
-        testOnlyBeforeChartRecordUpdate: testOnlyBeforeChartRecordUpdate,
       ),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
     ),
@@ -55,9 +52,7 @@ Widget _buildTestApp({
 }
 
 Widget _buildConcurrentChartTestApp({
-  required Future<void> Function(String name) onFirstChartNameAllocation,
   required VoidCallback onSecondFolderNameLockAttempt,
-  required Future<void> Function(String name) onSecondChartNameAllocation,
 }) {
   return Directionality(
     textDirection: TextDirection.ltr,
@@ -67,7 +62,6 @@ Widget _buildConcurrentChartTestApp({
           child: _buildTestApp(
             initialCode: 'graph TD\n  A-->B',
             initialShowPreview: false,
-            testOnlyAfterChartNameAllocation: onFirstChartNameAllocation,
           ),
         ),
         Expanded(
@@ -75,7 +69,6 @@ Widget _buildConcurrentChartTestApp({
             initialCode: 'graph TD\n  A-->C',
             initialShowPreview: false,
             testOnlyBeforeChartFolderNameLock: onSecondFolderNameLockAttempt,
-            testOnlyAfterChartNameAllocation: onSecondChartNameAllocation,
           ),
         ),
       ],
@@ -86,7 +79,6 @@ Widget _buildConcurrentChartTestApp({
 Widget _buildSavedChartNavigationTestApp({
   required TextRecord record,
   required String content,
-  Future<void> Function(String name)? testOnlyAfterChartNameAllocation,
 }) {
   return ProviderScope(
     child: MaterialApp(
@@ -102,8 +94,6 @@ Widget _buildSavedChartNavigationTestApp({
                     initialCode: content,
                     existingRecord: record,
                     initialShowPreview: false,
-                    testOnlyAfterChartNameAllocation:
-                        testOnlyAfterChartNameAllocation,
                   ),
                 ),
               ),
@@ -148,15 +138,14 @@ Future<TextRecord> _addSavedMermaidChart(String content) async {
   final record = TextRecord(
     id: 'saved-mermaid-chart',
     name: 'saved-chart',
-    hash: computeTextHash(bytes),
+    hash: legacyFixtureHash(bytes),
     format: 'mmd',
     createdAt: DateTime.utc(2026, 1, 1),
     size: bytes.length,
     textLength: content.length,
   );
-  await TextManifest.writeText(record.storagePath, content);
-  await TextManifest.addRecord(record);
-  return record;
+  await putText(TextManifest.library, record.storagePath, content);
+  return seedFile(TextManifest.library, record);
 }
 
 Future<void> _simulateSystemBack(WidgetTester tester) async {
@@ -196,15 +185,14 @@ class _ChartDirectory extends Fake implements DirectoryStore {
 }
 
 void main() {
+  useTestDirectories(widgets: true);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    ManifestDatabase.beforeJsonRecordRegistrationForTesting = null;
-    ManifestDatabase.beforeWebDataReadForTesting = null;
-    TextManifest.beforeFolderLoadForTesting = null;
-    TextManifest.invalidateCache();
+    beforeTextWrite = null;
+    beforeFolderLoad = null;
   });
 
   group('MermaidChartPage', () {
@@ -991,11 +979,11 @@ void main() {
         final folderLoadStarted = Completer<void>();
         final releaseFolderLoad = Completer<void>();
         addTearDown(() {
-          TextManifest.beforeFolderLoadForTesting = null;
+          beforeFolderLoad = null;
           if (!releaseFolderLoad.isCompleted) releaseFolderLoad.complete();
         });
-        TextManifest.beforeFolderLoadForTesting = () async {
-          folderLoadStarted.complete();
+        beforeFolderLoad = () async {
+          if (!folderLoadStarted.isCompleted) folderLoadStarted.complete();
           await releaseFolderLoad.future;
         };
 
@@ -1006,7 +994,8 @@ void main() {
         await tester.pump();
 
         await tester.tap(find.byIcon(Icons.save));
-        await folderLoadStarted.future;
+        await tester.pump();
+        expect(folderLoadStarted.isCompleted, isTrue);
         await tester.enterText(editor, editedContent);
         await tester.pump();
         releaseFolderLoad.complete();
@@ -1044,15 +1033,15 @@ void main() {
           if (!releaseSave.isCompleted) releaseSave.complete();
         });
 
+        beforeTextWrite = (_, _) async {
+              saveReachedPublication.complete();
+              await releaseSave.future;
+        };
         await tester.pumpWidget(
           _buildSavedChartNavigationTestApp(
             record: record,
             content: originalContent,
-            testOnlyAfterChartNameAllocation: (_) async {
-              saveReachedPublication.complete();
-              await releaseSave.future;
-            },
-          ),
+                      ),
         );
         await tester.tap(find.text('Open saved chart'));
         await tester.pumpAndSettle();
@@ -1086,10 +1075,7 @@ void main() {
 
         final savedRecord = (await TextManifest.loadRecords()).single;
         expect(savedRecord.id, record.id);
-        expect(
-          savedRecord.hash,
-          computeTextHash(Uint8List.fromList(utf8.encode(capturedContent))),
-        );
+        expect(savedRecord.hash, isEmpty);
         expect(
           await TextManifest.readText(savedRecord.storagePath),
           capturedContent,
@@ -1161,10 +1147,7 @@ void main() {
         final savedRecord = (await TextManifest.loadRecords()).singleWhere(
           (record) => record.format == 'mmd',
         );
-        expect(
-          savedRecord.hash,
-          computeTextHash(Uint8List.fromList(utf8.encode(finalEditorContent))),
-        );
+        expect(savedRecord.hash, isEmpty);
         expect(
           await TextManifest.readText(savedRecord.storagePath),
           finalEditorContent,
@@ -1180,10 +1163,10 @@ void main() {
         final releaseFolderLoad = Completer<void>();
         var folderLoadCount = 0;
         addTearDown(() {
-          TextManifest.beforeFolderLoadForTesting = null;
+          beforeFolderLoad = null;
           if (!releaseFolderLoad.isCompleted) releaseFolderLoad.complete();
         });
-        TextManifest.beforeFolderLoadForTesting = () async {
+        beforeFolderLoad = () async {
           folderLoadCount++;
           if (!folderLoadStarted.isCompleted) folderLoadStarted.complete();
           await releaseFolderLoad.future;
@@ -1205,7 +1188,8 @@ void main() {
         );
         final save = tester.widget<IconButton>(saveButton).onPressed!;
         save();
-        await folderLoadStarted.future;
+        await tester.pump();
+        expect(folderLoadStarted.isCompleted, isTrue);
         save();
         await tester.pump();
         final saveButtonDuringLookup = find.ancestor(
@@ -1249,9 +1233,9 @@ void main() {
       tester,
     ) async {
       addTearDown(() {
-        ManifestDatabase.beforeJsonRecordRegistrationForTesting = null;
+        beforeTextWrite = null;
       });
-      ManifestDatabase.beforeJsonRecordRegistrationForTesting = () {
+      beforeTextWrite = (_, _) async {
         throw StateError('simulated save failure');
       };
 
@@ -1284,21 +1268,20 @@ void main() {
       );
       expect(tester.widget<IconButton>(saveButton).onPressed, isNotNull);
       expect(await TextManifest.loadRecords(), isEmpty);
-      final hash = computeTextHash(Uint8List.fromList(utf8.encode(content)));
+      final hash = legacyFixtureHash(Uint8List.fromList(utf8.encode(content)));
       expect(await TextManifest.readText('$hash.txt'), isNull);
       expect(tester.takeException(), isNull);
     });
 
     testWidgets(
-      'record registration failure preserves a hash file referenced by an '
-      'existing record',
+      'write failure preserves another file with identical content',
       (tester) async {
         addTearDown(() {
-          ManifestDatabase.beforeJsonRecordRegistrationForTesting = null;
+          beforeTextWrite = null;
         });
         const content = 'graph TD\n  A-->B';
-        final hash = computeTextHash(Uint8List.fromList(utf8.encode(content)));
-        final existingRecord = TextRecord(
+        final hash = legacyFixtureHash(Uint8List.fromList(utf8.encode(content)));
+        var existingRecord = TextRecord(
           name: 'existing chart',
           hash: hash,
           format: 'mmd',
@@ -1306,9 +1289,9 @@ void main() {
           size: utf8.encode(content).length,
           textLength: content.length,
         );
-        await TextManifest.writeText(existingRecord.storagePath, content);
-        await TextManifest.addRecord(existingRecord);
-        ManifestDatabase.beforeJsonRecordRegistrationForTesting = () {
+        await putText(TextManifest.library, existingRecord.storagePath, content);
+        existingRecord = await seedFile(TextManifest.library, existingRecord);
+        beforeTextWrite = (_, _) async {
           throw StateError('simulated save failure');
         };
 
@@ -1353,10 +1336,10 @@ void main() {
         });
         const originalContent = 'graph TD\n  A-->B';
         const editedContent = 'graph TD\n  A-->C';
-        final originalRecord = TextRecord(
+        var originalRecord = TextRecord(
           id: 'existing-chart-id',
           name: 'existing-chart',
-          hash: computeTextHash(
+          hash: legacyFixtureHash(
             Uint8List.fromList(utf8.encode(originalContent)),
           ),
           format: 'mmd',
@@ -1364,26 +1347,26 @@ void main() {
           size: utf8.encode(originalContent).length,
           textLength: originalContent.length,
         );
-        final editedHash = computeTextHash(
+        final editedHash = legacyFixtureHash(
           Uint8List.fromList(utf8.encode(editedContent)),
         );
-        await TextManifest.writeText(
+        await putText(TextManifest.library,
           originalRecord.storagePath,
           originalContent,
         );
-        await TextManifest.addRecord(originalRecord);
+        originalRecord = await seedFile(TextManifest.library, originalRecord);
 
+        beforeTextWrite = (_, _) async {
+              contentWriteComplete.complete();
+              await releaseUpdate.future;
+              throw StateError('simulated update failure');
+        };
         await tester.pumpWidget(
           _buildTestApp(
             initialCode: originalContent,
             existingRecord: originalRecord,
             initialShowPreview: false,
-            testOnlyBeforeChartRecordUpdate: () async {
-              contentWriteComplete.complete();
-              await releaseUpdate.future;
-              throw StateError('simulated update failure');
-            },
-          ),
+                      ),
         );
         await tester.pump();
         await tester.enterText(find.byType(TextField).first, editedContent);
@@ -1401,8 +1384,8 @@ void main() {
         await contentWriteComplete.future.timeout(const Duration(seconds: 5));
         try {
           expect(
-            await TextManifest.readText('$editedHash.txt'),
-            editedContent,
+            await TextManifest.readText(originalRecord.id),
+            originalContent,
           );
         } finally {
           if (!releaseUpdate.isCompleted) releaseUpdate.complete();
@@ -1484,7 +1467,6 @@ void main() {
       if (!folders.contains('my_charts')) {
         await TextManifest.addFolder('my_charts');
       }
-      TextManifest.invalidateCache();
 
       await tester.pumpWidget(_buildTestApp());
       await tester.pump();
@@ -1768,18 +1750,18 @@ void main() {
       final existingBytes = Uint8List.fromList(utf8.encode(existingContent));
       await TextManifest.addFolder(otherFolder);
       await TextManifest.addFolder(destinationFolder);
-      final existingRecord = TextRecord(
+      var existingRecord = TextRecord(
         id: 'same-name-in-another-folder',
         name: sharedName,
-        hash: computeTextHash(existingBytes),
+        hash: legacyFixtureHash(existingBytes),
         format: 'mmd',
         createdAt: DateTime.utc(2024, 1, 1),
         size: existingBytes.length,
         folder: otherFolder,
         textLength: existingContent.length,
       );
-      await TextManifest.writeText(existingRecord.storagePath, existingContent);
-      await TextManifest.addRecord(existingRecord);
+      await putText(TextManifest.library, existingRecord.storagePath, existingContent);
+      existingRecord = await seedFile(TextManifest.library, existingRecord);
 
       await tester.pumpWidget(_buildTestApp(initialShowPreview: false));
       await tester.pump();
@@ -1829,7 +1811,6 @@ void main() {
         final selectedNames = <String>[];
         var manifestSaveCount = 0;
         addTearDown(() {
-          ManifestDatabase.beforeWebDataSaveForTesting = null;
           if (!releaseFirstNameAllocation.isCompleted) {
             releaseFirstNameAllocation.complete();
           }
@@ -1849,11 +1830,9 @@ void main() {
         await TextManifest.addFolder(destinationFolder);
         await tester.pumpWidget(
           _buildConcurrentChartTestApp(
-            onFirstChartNameAllocation: holdFirstNameAllocation,
             onSecondFolderNameLockAttempt: () {
               secondFolderNameLockAttempted.complete();
             },
-            onSecondChartNameAllocation: recordSecondNameAllocation,
           ),
         );
         await tester.tap(find.byIcon(Icons.save).first);
@@ -1862,7 +1841,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(FolderPickerDialog), findsNWidgets(2));
 
-        ManifestDatabase.beforeWebDataSaveForTesting = () async {
+        beforeTextWrite = (path, _) async {
+          final name = path.split('/').last.split('.mmd').first;
+          if (manifestSaveCount == 0) {
+            await holdFirstNameAllocation(name);
+          } else {
+            await recordSecondNameAllocation(name);
+          }
           manifestSaveCount++;
           if (manifestSaveCount == 2) bothManifestSavesStarted.complete();
         };
@@ -1895,6 +1880,7 @@ void main() {
             selectedNames.length > 1;
 
         releaseFirstNameAllocation.complete();
+        await tester.pumpAndSettle();
         await tester.runAsync(() async {
           await bothNamesAllocated.future.timeout(const Duration(seconds: 5));
           await bothManifestSavesStarted.future.timeout(
@@ -1965,10 +1951,10 @@ void main() {
       const originalContent = ' \ngraph TD\n  A-->B\n ';
       const editedContent = ' \ngraph TD\n  A-->C\n ';
       final originalBytes = Uint8List.fromList(utf8.encode(originalContent));
-      final originalRecord = TextRecord(
+      var originalRecord = TextRecord(
         id: 'existing-chart-id',
         name: 'existing-chart',
-        hash: computeTextHash(originalBytes),
+        hash: legacyFixtureHash(originalBytes),
         format: 'mmd',
         createdAt: DateTime.utc(2024, 1, 1),
         size: originalBytes.length,
@@ -1976,7 +1962,7 @@ void main() {
       );
       const otherFolder = 'another-folder';
       await TextManifest.addFolder(otherFolder);
-      final sameNameInAnotherFolder = TextRecord(
+      var sameNameInAnotherFolder = TextRecord(
         id: 'same-name-in-another-folder',
         name: originalRecord.name,
         hash: originalRecord.hash,
@@ -1986,9 +1972,10 @@ void main() {
         folder: otherFolder,
         textLength: originalContent.length,
       );
-      await TextManifest.writeText(originalRecord.storagePath, originalContent);
-      await TextManifest.addRecord(originalRecord);
-      await TextManifest.addRecord(sameNameInAnotherFolder);
+      await putText(TextManifest.library, originalRecord.storagePath, originalContent);
+      originalRecord = await seedFile(TextManifest.library, originalRecord);
+      await putText(TextManifest.library, sameNameInAnotherFolder.id, originalContent);
+      sameNameInAnotherFolder = await seedFile(TextManifest.library, sameNameInAnotherFolder);
 
       await tester.pumpWidget(
         _buildTestApp(
@@ -2027,10 +2014,7 @@ void main() {
       final savedRecord = records.singleWhere((r) => r.id == originalRecord.id);
       expect(savedRecord.id, originalRecord.id);
       expect(savedRecord.name, originalRecord.name);
-      expect(
-        savedRecord.hash,
-        computeTextHash(Uint8List.fromList(utf8.encode(editedContent))),
-      );
+      expect(savedRecord.hash, isEmpty);
       expect(savedRecord.modifiedAt.isAfter(originalRecord.modifiedAt), isTrue);
       expect(
         await TextManifest.readText(savedRecord.storagePath),
@@ -2054,20 +2038,20 @@ void main() {
         const originalContent = 'graph TD\n  A-->B';
         const editedContent = 'graph TD\n  A-->C';
         final originalBytes = Uint8List.fromList(utf8.encode(originalContent));
-        final originalRecord = TextRecord(
+        var originalRecord = TextRecord(
           id: 'existing-chart-id',
           name: 'existing-chart',
-          hash: computeTextHash(originalBytes),
+          hash: legacyFixtureHash(originalBytes),
           format: 'mmd',
           createdAt: DateTime.utc(2024, 1, 1),
           size: originalBytes.length,
           textLength: originalContent.length,
         );
-        await TextManifest.writeText(
+        await putText(TextManifest.library,
           originalRecord.storagePath,
           originalContent,
         );
-        await TextManifest.addRecord(originalRecord);
+        originalRecord = await seedFile(TextManifest.library, originalRecord);
 
         await tester.pumpWidget(
           _buildTestApp(
@@ -2097,7 +2081,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
 
         final savedRecord = (await TextManifest.loadRecords()).single;
-        expect(savedRecord.id, originalRecord.id);
+        expect(savedRecord.id, 'renamed-chart.mmd');
+        expect(await TextManifest.readText(originalRecord.id), isNull);
         expect(savedRecord.name, 'renamed-chart');
         expect(find.textContaining('renamed-chart.mmd'), findsOneWidget);
         expect(
@@ -2108,86 +2093,26 @@ void main() {
     );
 
     testWidgets(
-      'committed chart edit still succeeds when old-file cleanup fails',
+      'an external replacement survives a stale chart edit',
       (tester) async {
-        final cleanupLogs = <String>[];
-        final originalDebugPrint = debugPrint;
-        debugPrint = (message, {wrapWidth}) {
-          if (message != null) cleanupLogs.add(message);
-        };
-        addTearDown(() {
-          ManifestDatabase.beforeWebDataSaveForTesting = null;
-          ManifestDatabase.beforeWebDataReadForTesting = null;
-        });
-
-        const originalContent = 'graph TD\n  A-->B';
-        const editedContent = 'graph TD\n  A-->C';
-        late final TextRecord originalRecord;
-        late final String editedHash;
-        try {
-          originalRecord = await _addSavedMermaidChart(originalContent);
-          editedHash = computeTextHash(
-            Uint8List.fromList(utf8.encode(editedContent)),
-          );
-          await tester.pumpWidget(
-            _buildSavedChartNavigationTestApp(
-              record: originalRecord,
-              content: originalContent,
-              testOnlyAfterChartNameAllocation: (_) async {
-                ManifestDatabase.beforeWebDataSaveForTesting = () async {
-                  ManifestDatabase.beforeWebDataSaveForTesting = null;
-                  ManifestDatabase.beforeWebDataReadForTesting = () async {
-                    ManifestDatabase.beforeWebDataReadForTesting = null;
-                    throw StateError('simulated old-file cleanup failure');
-                  };
-                  ManifestDatabase.invalidateWebDataCacheForTesting();
-                };
-              },
-            ),
-          );
-          await tester.tap(find.text('Open saved chart'));
-          await tester.pumpAndSettle();
-          await tester.enterText(find.byType(TextField).first, editedContent);
-          await tester.pump();
-          await tester.tap(find.byIcon(Icons.save));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('根目录'));
-          await tester.pump(const Duration(milliseconds: 500));
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('确定'));
-          await tester.pump();
-          await tester.pump(const Duration(milliseconds: 100));
-          await tester.pump(const Duration(milliseconds: 100));
-          await tester.pump(const Duration(milliseconds: 100));
-          await tester.pumpAndSettle();
-        } finally {
-          debugPrint = originalDebugPrint;
-        }
-
-        final savedRecord = (await TextManifest.loadRecordsUncached()).single;
-        expect(savedRecord.id, originalRecord.id);
-        expect(savedRecord.hash, editedHash);
-        expect(await TextManifest.readText('$editedHash.txt'), editedContent);
-        expect(
-          await TextManifest.readText(originalRecord.storagePath),
-          originalContent,
-        );
-
-        // The update is already persisted despite the cleanup failure. It
-        // must not leave the editor open with a false save-error message.
-        expect(find.textContaining('保存失败:'), findsNothing);
-        expect(find.text('Open saved chart'), findsOneWidget);
-        expect(find.byType(MermaidChartPage), findsNothing);
-        expect(
-          cleanupLogs,
-          contains(
-            contains(
-              'Failed to clean up old Mermaid chart file '
-              '${originalRecord.storagePath}',
-            ),
-          ),
-        );
-        expect(tester.takeException(), isNull);
+        const original = 'graph TD\n  A-->B';
+        final record = await _addSavedMermaidChart(original);
+        await tester.pumpWidget(_buildSavedChartNavigationTestApp(
+          record: record, content: original,
+        ));
+        await tester.tap(find.text('Open saved chart'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).first, 'graph TD\n  A-->C');
+        await putText(TextManifest.library, record.id, 'external edit');
+        await tester.tap(find.byIcon(Icons.save));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('根目录'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('确定'));
+        await tester.pumpAndSettle();
+        expect(await TextManifest.readText(record.id), 'external edit');
+        expect(find.byType(MermaidChartPage), findsOneWidget);
+        expect(find.textContaining('1 个已选文件无法找到或读取'), findsOneWidget);
       },
     );
 

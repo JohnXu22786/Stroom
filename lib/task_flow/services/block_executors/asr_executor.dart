@@ -1,4 +1,5 @@
 import '../../models/flow_payload.dart';
+
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -24,30 +25,10 @@ import '../../models/task_flow_exception.dart';
 import '../../providers/task_flow_execution_provider.dart';
 import 'shared_helpers.dart';
 
-/// Builds the ASR block's output record title from the input audio path.
-///
-/// In-app audio (TTS synthesis / audio separation products) is stored
-/// under a hash filename (`<hash>.<format>`), so the raw basename would
-/// surface as a meaningless hex string. When the input hash matches one
-/// distinct non-empty [AudioRecord] name, that human-readable name is used —
-/// for TTS products that is the source text's first 20 chars, so a
-/// chat → tts → asr flow names its result after the text it came from.
-/// Matching records with different names cannot identify the source record,
-/// so those inputs use the neutral hash-based title.
+/// Ordinary file names already contain the title.
 @visibleForTesting
-String asrOutputTitleFromRecords(String input, List<AudioRecord> records) {
-  final inputBasename = p.basename(input);
-  final inputHash = p.basenameWithoutExtension(inputBasename);
-  final matchingNames = records
-      .where((record) => record.hash == inputHash)
-      .map((record) => record.name.trim())
-      .where((name) => name.isNotEmpty)
-      .toSet();
-  if (matchingNames.length == 1) {
-    return '语音识别_${matchingNames.single}';
-  }
-  return '语音识别_$inputHash';
-}
+String asrOutputTitleFromRecords(String input, List<AudioRecord> records) =>
+    '语音识别_${p.basenameWithoutExtension(input)}';
 
 Future<String> executeAsrBlock({
   required TaskFlowBlock block,
@@ -67,19 +48,7 @@ Future<String> executeAsrBlock({
   Future<String> Function(Uint8List, String)? requestAsr,
   AsrService Function(AsrConfig config)? asrServiceFactory,
 }) async {
-  // Resolve a human-readable base for the output record name: in-app
-  // audio is stored under a hash filename — map it back to the record's
-  // name (TTS products carry the source text) so results don't surface
-  // as hex garbage. Unreadable record list → plain basename.
-  List<AudioRecord> audioRecords;
-  try {
-    audioRecords =
-        DirectoryMode.enabled ? const [] : await FileManifest.loadRecords();
-  } catch (_) {
-    audioRecords = const [];
-  }
-  final title = asrOutputTitleFromRecords(input, audioRecords);
-
+  final title = asrOutputTitleFromRecords(input, const []);
   final taskId = const Uuid().v4();
   execNotifier.updateSubTaskId(execId, flowSubTask.id, taskId);
   execNotifier.updateSubTaskStatus(execId, flowSubTask.id, TaskStatus.running);
@@ -193,8 +162,14 @@ Future<String> executeAsrBlock({
     }
   } on FlowFileChanged {
     if (unavailable != null)
-      failSubTask(bgNotifier, taskId, execNotifier, execId, flowSubTask.id,
-          unavailable);
+      failSubTask(
+        bgNotifier,
+        taskId,
+        execNotifier,
+        execId,
+        flowSubTask.id,
+        unavailable,
+      );
     rethrow;
   } catch (e) {
     if (e is BlockExecutionException) rethrow;
@@ -228,8 +203,7 @@ Future<String> executeAsrBlock({
           audioBytes: audioBytes,
           audioFormat: audioFormat,
           cancelToken: cancelToken,
-        ))
-            .text;
+        )).text;
       } finally {
         service.close();
       }
@@ -265,8 +239,11 @@ Future<String> executeAsrBlock({
           blockTitle: def.label,
         );
       }
-      bgNotifier.completeTask(taskId,
-          downloadedFilePath: textPath, outputVersion: outputVersion);
+      bgNotifier.completeTask(
+        taskId,
+        downloadedFilePath: textPath,
+        outputVersion: outputVersion,
+      );
     });
     execNotifier.updateSubTaskStatus(
       execId,

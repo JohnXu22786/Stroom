@@ -1,3 +1,4 @@
+import '../../support/directory_fixtures.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -234,6 +235,7 @@ Future<Uint8List> _createEnginePng() async {
 }
 
 void main() {
+  useTestDirectories(widgets: true);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Directory taskDirectory;
@@ -244,7 +246,6 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
     WebFileStore.enableTestMode();
-    TextManifest.invalidateCache();
     taskDirectory = await Directory.systemTemp.createTemp('ocr_e2e_delivery_');
     BackgroundTaskNotifier.debugStorageDirectoryOverride = taskDirectory.path;
     background = BackgroundTaskNotifier();

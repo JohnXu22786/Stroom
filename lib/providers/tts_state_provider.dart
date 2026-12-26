@@ -1,19 +1,14 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../services/directory_mode.dart';
-import '../l10n/app_localizations.dart';
 import 'locale_provider.dart';
 
-import '../utils/folder_copy_lock.dart';
-import '../utils/folder_membership_lock.dart';
-import '../utils/folder_operation_rollback.dart';
 import '../utils/file_manifest.dart';
-import '../utils/tts_audio_saver.dart';
 import '../utils/tts_audio_stream.dart';
 import 'provider_config.dart';
 import 'tts_provider.dart' as tts_provider_base;
@@ -26,8 +21,9 @@ import '../utils/audio_utils.dart';
 /// 如需合成，请使用 [TTSStateNotifier.synthesize] 并传入 config。
 final ttsProviderProvider = Provider<tts_provider_base.BaseTTSProvider?>((ref) {
   final entriesState = ref.watch(providerEntriesProvider);
-  final ttsEntry =
-      entriesState.entries.where((e) => e.name == 'TTS供应商').firstOrNull;
+  final ttsEntry = entriesState.entries
+      .where((e) => e.name == 'TTS供应商')
+      .firstOrNull;
   if (ttsEntry == null || ttsEntry.configs.isEmpty) return null;
   final config = ttsEntry.configs.first;
   if (config.host.isEmpty || config.key.isEmpty) return null;
@@ -40,10 +36,10 @@ final ttsProviderProvider = Provider<tts_provider_base.BaseTTSProvider?>((ref) {
 /// 合成配置提供器（支持持久化）
 final synthesisConfigProvider =
     StateNotifierProvider<SynthesisConfigNotifier, SynthesisConfig>((ref) {
-  final notifier = SynthesisConfigNotifier();
-  notifier._loading = notifier.loadConfig();
-  return notifier;
-});
+      final notifier = SynthesisConfigNotifier();
+      notifier._loading = notifier.loadConfig();
+      return notifier;
+    });
 
 class SynthesisConfigNotifier extends StateNotifier<SynthesisConfig> {
   SynthesisConfigNotifier() : super(const SynthesisConfig());
@@ -153,17 +149,17 @@ class SynthesisConfigNotifier extends StateNotifier<SynthesisConfig> {
   }
 }
 
-/// 音频文件记录列表提供器（基于 manifest）
+/// 音频目录扫描结果
 final audioRecordsProvider =
     StateNotifierProvider<AudioRecordsNotifier, List<AudioRecord>>(
-  (ref) => AudioRecordsNotifier(),
-);
+      (ref) => AudioRecordsNotifier(),
+    );
 
 /// 文件夹列表提供器
 final folderListProvider =
     StateNotifierProvider<FolderListNotifier, Set<String>>(
-  (ref) => FolderListNotifier(),
-);
+      (ref) => FolderListNotifier(),
+    );
 
 /// 文件夹列表状态管理
 class FolderListNotifier extends StateNotifier<Set<String>> {
@@ -199,13 +195,9 @@ class AudioRecordsNotifier extends StateNotifier<List<AudioRecord>> {
 
   Future<void> loadRecords() async {
     final records = await FileManifest.loadRecords();
+    if (!mounted) return;
     records.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     state = List<AudioRecord>.from(records);
-  }
-
-  Future<void> addRecord(AudioRecord record) async {
-    await FileManifest.addRecord(record);
-    await loadRecords();
   }
 
   Future<void> deleteRecord(String id) async {
@@ -219,7 +211,6 @@ class AudioRecordsNotifier extends StateNotifier<List<AudioRecord>> {
   }
 
   Future<void> renameRecord(String id, String newName) async {
-    FileManifest.invalidateCache();
     await FileManifest.renameRecord(id, newName);
     await loadRecords();
   }
@@ -251,380 +242,24 @@ class AudioRecordsNotifier extends StateNotifier<List<AudioRecord>> {
 
   /// 重命名文件夹（只更新末级名称，保留层级结构）
   Future<void> renameFolder(String oldName, String newName) async {
-    if (DirectoryMode.enabled) {
-      await FileManifest.library.renameFolder(oldName, newName);
-      return loadRecords();
-    }
-    FileManifest.invalidateCache();
-    final parentPath = FileManifest.getParentFolderPath(oldName);
-    final newNameTrimmed = newName.trim();
-    final newPath =
-        parentPath.isEmpty ? newNameTrimmed : '$parentPath/$newNameTrimmed';
-
-    // 空源 / 非法名 / 无操作重命名（新路径与原路径相同）或自嵌套重命名：
-    // 直接返回，否则 removeFolder 会删除记录所在文件夹路径，造成数据丢失
-    if (oldName.isEmpty ||
-        FileManifest.validateFolderName(newNameTrimmed) != null ||
-        newPath == oldName ||
-        newPath.startsWith('$oldName/')) {
-      return;
-    }
-
-    // 目标位置（或其下）已存在同名文件夹：拒绝（防御性，UI 层已阻止），
-    // 避免两个文件夹被静默合并
-    final existing = await FileManifest.getAllFolders();
-    if (existing.any((f) => f == newPath || f.startsWith('$newPath/'))) return;
-
-    final records = await FileManifest.loadRecords();
-    final originalFolders = await FileManifest.getAllFolders();
-    final recordsToRestore = List<AudioRecord>.unmodifiable(records.where(
-        (record) =>
-            record.folder == oldName ||
-            record.folder.startsWith('${oldName}/')));
-    final rollbackFolderAncestors = <String>{};
-    await runFolderOperationWithRollback<AudioRecord>(
-      originalRecords: recordsToRestore,
-      rollbackFolderSubtrees: {oldName, newPath},
-      rollbackFolderPaths: rollbackFolderAncestors,
-      createdFolderPaths: folderOperationDestinationPaths(
-        sourceFolder: oldName,
-        destinationFolder: newPath,
-        originalFolders: originalFolders,
-        originalRecords: recordsToRestore,
-        recordFolder: (record) => record.folder,
-      ).union(rollbackFolderAncestors),
-      originalFolders: originalFolders,
-      recordId: (record) => record.id,
-      recordFolder: (record) => record.folder,
-      loadRecords: FileManifest.loadRecords,
-      getFolders: FileManifest.getAllFolders,
-      moveRecordIfFolder: FileManifest.moveRecordIfFolder,
-      addFolder: FileManifest.addFolder,
-      removeFolder: FileManifest.removeFolderMetadataFromCache,
-      operation: (moveOperationRecord) async {
-        // 更新 oldName 本身的记录
-        for (final r in records) {
-          if (r.folder == oldName) {
-            await moveOperationRecord(r.id, r.folder, newPath);
-          }
-        }
-
-        // 更新所有后代文件夹的记录
-        final oldDescendants =
-            await FileManifest.getAllDescendantFolderPaths(oldName);
-        for (final desc in oldDescendants) {
-          final suffix = desc.substring(oldName.length); // e.g., "/sub"
-          final newDescPath = '$newPath$suffix';
-          for (final r in records) {
-            if (r.folder == desc) {
-              await moveOperationRecord(r.id, r.folder, newDescPath);
-            }
-          }
-          // Empty subfolders (no records) must stay in the folder cache; otherwise the old-path cleanup would drop their paths.
-          await FileManifest.addFolderPath(newDescPath);
-        }
-
-        await FileManifest.addFolderPath(newPath);
-        // 记录已全部移出，仅清理旧目录缓存（不删除任何记录/文件）
-        await FileManifest.removeFolderMetadataFromCache(oldName);
-        for (final desc in oldDescendants) {
-          await FileManifest.removeFolderMetadataFromCache(desc);
-        }
-        await loadRecords();
-      },
-    );
+    await FileManifest.library.renameFolder(oldName, newName);
+    return loadRecords();
   }
 
   /// 移动文件夹（保持层级结构，整体搬入目标文件夹）
   Future<void> moveFolder(String oldName, String targetFolder) async {
-    if (DirectoryMode.enabled) {
-      await FileManifest.library.moveFolder(oldName, targetFolder);
-      return loadRecords();
-    }
-    FileManifest.invalidateCache();
-    final baseName = FileManifest.getFolderBaseName(oldName);
-    // 规范化目标父路径（去首尾空白与尾部斜杠），'' 表示根目录
-    final targetFolderClean =
-        targetFolder.trim().replaceAll(RegExp(r'/+$'), '');
-    final newPath =
-        targetFolderClean.isEmpty ? baseName : '$targetFolderClean/$baseName';
-
-    // 防止空源 / 纯空白目标 / 无操作移动（目标为当前位置）或移动到
-    // 自身/子文件夹：否则 removeFolderFromCache 会把记录误移到根目录
-    if (oldName.isEmpty ||
-        (targetFolder.isNotEmpty && targetFolderClean.isEmpty) ||
-        newPath == oldName ||
-        newPath.startsWith('$oldName/')) {
-      return;
-    }
-
-    // 目标位置（或其下）已存在同名文件夹：拒绝，避免静默合并
-    final existing = await FileManifest.getAllFolders();
-    if (existing.any((f) => f == newPath || f.startsWith('$newPath/'))) return;
-
-    final records = await FileManifest.loadRecords();
-    final originalFolders = await FileManifest.getAllFolders();
-    final recordsToRestore = List<AudioRecord>.unmodifiable(records.where(
-        (record) =>
-            record.folder == oldName ||
-            record.folder.startsWith('${oldName}/')));
-    final rollbackFolderAncestors = <String>{};
-    if (targetFolderClean.isNotEmpty) {
-      var ancestor = targetFolderClean;
-      while (ancestor.isNotEmpty) {
-        rollbackFolderAncestors.add(ancestor);
-        ancestor = FileManifest.getParentFolderPath(ancestor);
-      }
-    }
-    await runFolderOperationWithRollback<AudioRecord>(
-      originalRecords: recordsToRestore,
-      rollbackFolderSubtrees: {oldName, newPath},
-      rollbackFolderPaths: rollbackFolderAncestors,
-      createdFolderPaths: folderOperationDestinationPaths(
-        sourceFolder: oldName,
-        destinationFolder: newPath,
-        originalFolders: originalFolders,
-        originalRecords: recordsToRestore,
-        recordFolder: (record) => record.folder,
-      ).union(rollbackFolderAncestors),
-      originalFolders: originalFolders,
-      recordId: (record) => record.id,
-      recordFolder: (record) => record.folder,
-      loadRecords: FileManifest.loadRecords,
-      getFolders: FileManifest.getAllFolders,
-      moveRecordIfFolder: FileManifest.moveRecordIfFolder,
-      addFolder: FileManifest.addFolder,
-      removeFolder: FileManifest.removeFolderMetadataFromCache,
-      operation: (moveOperationRecord) async {
-        // 移动 oldName 本身的记录到 newPath
-        for (final r in records) {
-          if (r.folder == oldName) {
-            await moveOperationRecord(r.id, r.folder, newPath);
-          }
-        }
-
-        // 移动所有后代文件夹的记录
-        final oldDescendants =
-            await FileManifest.getAllDescendantFolderPaths(oldName);
-        for (final desc in oldDescendants) {
-          final suffix = desc.substring(oldName.length); // e.g., "/sub"
-          final newDescPath = '$newPath$suffix';
-          for (final r in records) {
-            if (r.folder == desc) {
-              await moveOperationRecord(r.id, r.folder, newDescPath);
-            }
-          }
-          // Empty subfolders (no records) must stay in the folder cache; otherwise the old-path cleanup would drop their paths.
-          await FileManifest.addFolderPath(newDescPath);
-        }
-
-        // 更新文件夹缓存
-        await FileManifest.addFolderPath(newPath);
-        if (targetFolderClean.isNotEmpty) {
-          await FileManifest.addFolder(targetFolderClean); // 确保目标存在
-          // 空文件夹移动不经过 moveRecord，祖先目录不会被自动跟踪，需逐级补齐
-          var ancestor = FileManifest.getParentFolderPath(targetFolderClean);
-          while (ancestor.isNotEmpty) {
-            await FileManifest.addFolder(ancestor);
-            ancestor = FileManifest.getParentFolderPath(ancestor);
-          }
-        }
-        // 记录已全部移出，仅清理旧目录缓存（不删除任何记录/文件）
-        await FileManifest.removeFolderMetadataFromCache(oldName);
-        for (final desc in oldDescendants) {
-          await FileManifest.removeFolderMetadataFromCache(desc);
-        }
-        await loadRecords();
-      },
-    );
+    await FileManifest.library.moveFolder(oldName, targetFolder);
+    return loadRecords();
   }
 
   /// 复制文件夹（保持层级结构，整体复制到目标文件夹）
   Future<void> copyFolder(String sourceFolder, String targetFolder) async {
-    if (DirectoryMode.enabled) {
-      await FileManifest.library
-          .moveFolder(sourceFolder, targetFolder, copy: true);
-      return loadRecords();
-    }
-    final baseName = FileManifest.getFolderBaseName(sourceFolder);
-    // 规范化目标父路径（去首尾空白与尾部斜杠），'' 表示根目录
-    final targetFolderClean = targetFolder.trim().replaceAll(
-          RegExp(r'/+$'),
-          '',
-        );
-    final newPath =
-        targetFolderClean.isEmpty ? baseName : '$targetFolderClean/$baseName';
-
-    // 防止空源 / 纯空白目标 / 复制到自身/子文件夹（或原地复制），
-    // 避免文件夹内出现重复记录与自我嵌套
-    if (sourceFolder.isEmpty ||
-        (targetFolder.isNotEmpty && targetFolderClean.isEmpty) ||
-        newPath == sourceFolder ||
-        newPath.startsWith('$sourceFolder/')) {
-      return;
-    }
-
-    await FolderCopyLock.withLock(
-      'audio',
-      newPath,
-      () => FolderMembershipLock.withCopyLock(
-        'audio',
-        sourceFolder,
-        () =>
-            _copyFolderToDestination(sourceFolder, targetFolderClean, newPath),
-      ),
+    await FileManifest.library.moveFolder(
+      sourceFolder,
+      targetFolder,
+      copy: true,
     );
-  }
-
-  Future<void> _copyFolderToDestination(
-    String sourceFolder,
-    String targetFolderClean,
-    String newPath,
-  ) async {
-    final prefix = '$sourceFolder/';
-    final initialRecords = (await FileManifest.loadRecords()).where(
-      (record) =>
-          record.folder == sourceFolder || record.folder.startsWith(prefix),
-    );
-    final initialKeys =
-        initialRecords.map((record) => record.storageFileName).toSet();
-    var retry = false;
-    Future<void> publishWithLocks() async {
-      final records = (await FileManifest.loadRecordsStrict())
-          .where(
-            (record) =>
-                record.folder == sourceFolder ||
-                record.folder.startsWith(prefix),
-          )
-          .toList();
-      if (records.any(
-        (record) => !initialKeys.contains(record.storageFileName),
-      )) {
-        retry = true;
-        return;
-      }
-      await FolderMembershipLock.afterCopySnapshotForTesting?.call();
-      await _copyFolderSnapshot(
-        sourceFolder,
-        targetFolderClean,
-        newPath,
-        records,
-      );
-    }
-
-    await FileManifest.withCopySourceLocks(initialKeys, publishWithLocks);
-    if (retry)
-      await _copyFolderToDestination(sourceFolder, targetFolderClean, newPath);
-  }
-
-  Future<void> _copyFolderSnapshot(
-    String sourceFolder,
-    String targetFolderClean,
-    String newPath,
-    List<AudioRecord> records,
-  ) async {
-    // 目标位置（或其下）已存在同名文件夹：拒绝，避免重复复制/合并
-    final existing = await FileManifest.getAllFolders();
-    if (existing.any((f) => f == newPath || f.startsWith('$newPath/'))) return;
-
-    // Snapshot: addRecord mutates the manifest cache, which loadRecords
-    // returns directly — iterating it while copying would throw
-    // ConcurrentModificationError.
-
-    final rollbackFolderAncestors = <String>{};
-    if (targetFolderClean.isNotEmpty) {
-      var ancestor = targetFolderClean;
-      while (ancestor.isNotEmpty) {
-        rollbackFolderAncestors.add(ancestor);
-        ancestor = FileManifest.getParentFolderPath(ancestor);
-      }
-    }
-    final rollbackRecordIds = <String>{};
-    Future<void> addCopiedRecord(AudioRecord record) async {
-      rollbackRecordIds.add(record.id);
-      await FileManifest.addRecord(record);
-    }
-
-    await runFolderOperationWithRollback<AudioRecord>(
-      originalRecords: const [],
-      originalFolders: existing,
-      rollbackFolderSubtrees: {newPath},
-      rollbackRecordIds: rollbackRecordIds,
-      rollbackFolderPaths: rollbackFolderAncestors,
-      createdFolderPaths: folderOperationDestinationPaths(
-        sourceFolder: sourceFolder,
-        destinationFolder: newPath,
-        originalFolders: existing,
-        originalRecords: records,
-        recordFolder: (record) => record.folder,
-      ).union(rollbackFolderAncestors),
-      recordId: (record) => record.id,
-      recordFolder: (record) => record.folder,
-      loadRecords: FileManifest.loadRecords,
-      getFolders: FileManifest.getAllFolders,
-      moveRecordIfFolder: FileManifest.moveRecordIfFolder,
-      addFolder: FileManifest.addFolder,
-      removeFolder: FileManifest.removeFolderFromCache,
-      deleteRecords: FileManifest.deleteRecords,
-      operation: (moveOperationRecord) async {
-        // 复制 sourceFolder 本身的记录
-        for (final r in records) {
-          if (r.folder == sourceFolder) {
-            await addCopiedRecord(
-              AudioRecord(
-                name: r.name,
-                hash: r.hash,
-                format: r.format,
-                createdAt: DateTime.now(),
-                size: r.size,
-                folder: newPath,
-                sourceText: r.sourceText,
-                duration: r.duration,
-              ),
-            );
-          }
-        }
-
-        // 复制所有后代文件夹的记录
-        final descendants = await FileManifest.getAllDescendantFolderPaths(
-          sourceFolder,
-        );
-        for (final desc in descendants) {
-          final suffix = desc.substring(sourceFolder.length);
-          final newDescPath = '$newPath$suffix';
-          for (final r in records) {
-            if (r.folder == desc) {
-              await addCopiedRecord(
-                AudioRecord(
-                  name: r.name,
-                  hash: r.hash,
-                  format: r.format,
-                  createdAt: DateTime.now(),
-                  size: r.size,
-                  folder: newDescPath,
-                  sourceText: r.sourceText,
-                  duration: r.duration,
-                ),
-              );
-            }
-          }
-          // 空子文件夹（无记录）也需要保留在缓存中
-          await FileManifest.addFolderPath(newDescPath);
-        }
-
-        await FileManifest.addFolderPath(newPath);
-        if (targetFolderClean.isNotEmpty) {
-          await FileManifest.addFolder(targetFolderClean);
-          // 空文件夹复制不经过 addRecord，祖先目录不会被自动跟踪，需逐级补齐
-          var ancestor = FileManifest.getParentFolderPath(targetFolderClean);
-          while (ancestor.isNotEmpty) {
-            await FileManifest.addFolder(ancestor);
-            ancestor = FileManifest.getParentFolderPath(ancestor);
-          }
-        }
-        await loadRecords();
-      },
-    );
+    return loadRecords();
   }
 }
 
@@ -695,10 +330,7 @@ class TTSStateNotifier extends StateNotifier<TTSState> {
       _parseJsonCustomParams(params, modelConfig);
 
       // 执行合成
-      var audioData = await provider.synthesize(
-        text,
-        params: params,
-      );
+      var audioData = await provider.synthesize(text, params: params);
 
       state = state.copyWith(progress: 0.7);
 
@@ -724,8 +356,12 @@ class TTSStateNotifier extends StateNotifier<TTSState> {
       }
 
       // 保存音频文件（使用 actualFormat 确保扩展名与数据格式一致）
-      final audioFile =
-          await _saveAudioFile(audioData, actualFormat, text, name: title);
+      final audioFile = await _saveAudioFile(
+        audioData,
+        actualFormat,
+        text,
+        name: title,
+      );
 
       state = state.copyWith(
         isSynthesizing: false,
@@ -741,7 +377,7 @@ class TTSStateNotifier extends StateNotifier<TTSState> {
       final error = e is tts_provider_base.SynthesisException
           ? e.message
           : appLocalizationsForLocale(ref.read(localeProvider))
-              .ttsErrorSynthesisFailed('$e');
+                .ttsErrorSynthesisFailed('$e');
       state = state.copyWith(isSynthesizing: false, error: error);
       return null;
     }
@@ -753,7 +389,7 @@ class TTSStateNotifier extends StateNotifier<TTSState> {
     required ModelConfig modelConfig,
     Map<String, String>? customParams,
     required Future<void> Function(Stream<Uint8List> chunks, String format)
-        playAudioStream,
+    playAudioStream,
   }) async {
     if (state.isStreaming) {
       return;
@@ -793,10 +429,7 @@ class TTSStateNotifier extends StateNotifier<TTSState> {
       // objects/arrays so they are sent as raw JSON, not quoted strings.
       _parseJsonCustomParams(params, modelConfig);
 
-      final stream = provider.streamSynthesize(
-        text,
-        params: params,
-      );
+      final stream = provider.streamSynthesize(text, params: params);
 
       final sampleRateValue = params['sample_rate'];
       final sampleRate = sampleRateValue is num
@@ -814,7 +447,7 @@ class TTSStateNotifier extends StateNotifier<TTSState> {
       final error = e is tts_provider_base.SynthesisException
           ? e.message
           : appLocalizationsForLocale(ref.read(localeProvider))
-              .ttsErrorStreamingSynthesisFailed('$e');
+                .ttsErrorStreamingSynthesisFailed('$e');
       state = state.copyWith(isStreaming: false, error: error);
     }
   }
@@ -840,34 +473,21 @@ class TTSStateNotifier extends StateNotifier<TTSState> {
         ? name
         : '录音_${timestamp.year}-${timestamp.month.toString().padLeft(2, '0')}-${timestamp.day.toString().padLeft(2, '0')}_${timestamp.hour.toString().padLeft(2, '0')}-${timestamp.minute.toString().padLeft(2, '0')}-${timestamp.second.toString().padLeft(2, '0')}';
 
-    if (DirectoryMode.enabled) {
-      return FileManifest.library.save('', displayName, format, audioData,
-          sourceText: text.isEmpty ? null : utf8.encode(text));
-    }
-    // Compute MD5 hash of audio data
-    final hash = computeAudioHash(audioData);
-
-    final record = AudioRecord(
-      name: displayName,
-      hash: hash,
-      format: format,
-      createdAt: timestamp,
-      size: audioData.length,
-      sourceText: text,
-    );
-
-    final textBytes =
-        text.isEmpty ? null : Uint8List.fromList(utf8.encode(text));
-    return FileManifest.withStorageFileSaveLock(
-      record.storageFileName,
-      () => writeTtsAudioAndPublish(record, audioData, textBytes),
+    return FileManifest.library.save(
+      '',
+      displayName,
+      format,
+      audioData,
+      sourceText: text.isEmpty ? null : utf8.encode(text),
     );
   }
 
   /// Parse JSON-type custom param values from string to actual JSON
   /// objects/arrays so they are sent as raw JSON, not quoted strings.
   void _parseJsonCustomParams(
-      Map<String, dynamic> params, ModelConfig modelConfig) {
+    Map<String, dynamic> params,
+    ModelConfig modelConfig,
+  ) {
     for (final cp in modelConfig.customParams) {
       if (cp.type != 'json') continue;
       if (!params.containsKey(cp.paramName)) continue;

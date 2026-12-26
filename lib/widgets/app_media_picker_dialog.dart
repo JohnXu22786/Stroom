@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
-import '../services/directory_mode.dart';
 
 import 'package:stroom/utils/folder_path_utils.dart';
 import 'package:stroom/utils/natural_sort.dart';
@@ -274,10 +273,10 @@ class _AppMediaPickerDialogState<T> extends State<_AppMediaPickerDialog<T>> {
       if (readData == null || readData.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(DirectoryMode.enabled
-                ? AppLocalizations.of(context)!
-                    .taskFlowUiSelectedFilesUnavailable(1)
-                : AppLocalizations.of(context)!.appMediaUnreadable),
+            content: Text(
+              AppLocalizations.of(context)!
+                  .taskFlowUiSelectedFilesUnavailable(1),
+            ),
           ),
         );
         return;
@@ -441,41 +440,41 @@ class _AppMediaPickerDialogState<T> extends State<_AppMediaPickerDialog<T>> {
                     key: const Key('media_picker_confirm_btn'),
                     onPressed:
                         _resultDelivered || _pendingSelectionReads.isNotEmpty
-                            ? null
-                            : () async {
-                                // Guard re-entrancy synchronously BEFORE the
-                                // await: a second tap while the resolver runs
-                                // must not re-enter and double-pop.
-                                if (_resultDelivered ||
-                                    _pendingSelectionReads.isNotEmpty) {
-                                  return;
-                                }
-                                _resultDelivered = true;
-                                // Path resolution (onRecordsPicked) runs before
-                                // the pop; a throwing resolver must not leave
-                                // the dialog hanging open.
-                                try {
-                                  await widget.config.onRecordsPicked?.call(
-                                    _selectedRecords.values.toList(),
-                                  );
-                                } catch (e) {
-                                  debugPrint(
-                                    '[MediaPicker] onRecordsPicked failed: $e',
-                                  );
-                                }
-                                if (!context.mounted) return;
-                                Navigator.of(context)
-                                    .pop(_selectedItems.values.toList());
-                              },
+                        ? null
+                        : () async {
+                            // Guard re-entrancy synchronously BEFORE the
+                            // await: a second tap while the resolver runs
+                            // must not re-enter and double-pop.
+                            if (_resultDelivered ||
+                                _pendingSelectionReads.isNotEmpty) {
+                              return;
+                            }
+                            _resultDelivered = true;
+                            // Path resolution (onRecordsPicked) runs before
+                            // the pop; a throwing resolver must not leave
+                            // the dialog hanging open.
+                            try {
+                              await widget.config.onRecordsPicked?.call(
+                                _selectedRecords.values.toList(),
+                              );
+                            } catch (e) {
+                              debugPrint(
+                                '[MediaPicker] onRecordsPicked failed: $e',
+                              );
+                            }
+                            if (!context.mounted) return;
+                            Navigator.of(context)
+                                .pop(_selectedItems.values.toList());
+                          },
                     icon: const Icon(Icons.check, size: 18),
                     label: ConstrainedText(
                       hasSelection
                           ? AppLocalizations.of(context)!
-                              .appMediaConfirmSelectionCount(
-                              _selectedItems.length,
-                            )
+                                .appMediaConfirmSelectionCount(
+                                  _selectedItems.length,
+                                )
                           : AppLocalizations.of(context)!
-                              .appMediaConfirmSelection,
+                                .appMediaConfirmSelection,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -742,9 +741,8 @@ class _AppMediaPickerDialogState<T> extends State<_AppMediaPickerDialog<T>> {
   // ====================================================================
 
   double _previewChipHeight(String label, ColorScheme cs) {
-    final style = DefaultTextStyle.of(context).style.merge(
-          TextStyle(fontSize: 10, color: cs.onSurfaceVariant),
-        );
+    final style = DefaultTextStyle.of(context).style
+        .merge(TextStyle(fontSize: 10, color: cs.onSurfaceVariant));
     // The 0.5 dp border and 4 dp padding leave 63 dp from the 72 dp chip.
     final painter = TextPainter(
       text: TextSpan(text: label, style: style),
@@ -752,23 +750,25 @@ class _AppMediaPickerDialogState<T> extends State<_AppMediaPickerDialog<T>> {
       textScaler: MediaQuery.textScalerOf(context),
       locale: Localizations.maybeLocaleOf(context),
     )..layout(maxWidth: 63);
-    final visibleLineHeight = painter.computeLineMetrics().take(3).fold<double>(
-          0,
-          (height, line) => height + line.height,
-        );
+    final visibleLineHeight = painter
+        .computeLineMetrics()
+        .take(3)
+        .fold<double>(0, (height, line) => height + line.height);
     return math.max(72, visibleLineHeight + 9);
   }
 
   Widget _buildPreviewBar(ColorScheme cs) {
     final items = _selectedItems.entries.toList();
-    final chipHeights =
-        items.map((item) => _previewChipHeight(item.value.key, cs)).toList();
+    final chipHeights = items
+        .map((item) => _previewChipHeight(item.value.key, cs))
+        .toList();
     final previewHeight = chipHeights.fold<double>(
       72,
       (height, chipHeight) => math.max(height, chipHeight),
     );
-    final headerBottomPadding =
-        MediaQuery.textScalerOf(context).scale(1) > 1 ? 8.0 : 2.0;
+    final headerBottomPadding = MediaQuery.textScalerOf(context).scale(1) > 1
+        ? 8.0
+        : 2.0;
 
     return Container(
       key: const Key('media_picker_preview_bar'),

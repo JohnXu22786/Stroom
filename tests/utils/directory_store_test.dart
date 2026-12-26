@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -28,6 +29,29 @@ void main() {
       await base.delete(recursive: true);
     }
   });
+
+  if (kIsWeb) {
+    test('Web reads media duration from the stored file after move', () async {
+      // Two one-second black frames encoded as VP8 in a WebM container.
+      final clip = base64Decode(
+        'GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAHFEU2bdLpN'
+        'u4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHGTbuMU6uEElTDZ1OsggETTbuMU6uEHFO7a1Os'
+        'ggGv7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+        'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmoCrX'
+        'sYMPQkBNgIRMYXZmV0GETGF2ZkSJiECfQAAAAAAAFlSua8iuAQAAAAAAAD/XgQFzxYgAAAAA'
+        'AAAAAZyBACK1nIN1bmSIgQCGhVZfVlA4g4EBI+ODhDuaygDgkLCBELqBEJqBAlWwhFW5gQES'
+        'VMNn0HNzzWPAi2PFiAAAAAAAAAABZ8iYRaOHRU5DT0RFUkSHi0xhdmMgbGlidnB4Z8ihRaOI'
+        'RFVSQVRJT05Eh5MwMDowMDowMi4wMDAwMDAwMDAAH0O2dcLngQCjo4EAAIAQAgCdASoQABAA'
+        'AEcIhYWImYSIAgIADA1gAP7/q1CAo5iBA+gAsQEABRCsABgAMD/0DAAAAP72uQAcU7trkbuP'
+        's4EAt4r3gQHxggFo8IED'
+      );
+      await store.write('first.webm', clip);
+      await store.move('first.webm', 'moved.webm');
+      expect(await other.webVideoDuration('moved.webm'), 2000);
+      await store.write('bad.webm', bytes);
+      expect(await store.webVideoDuration('bad.webm'), 0);
+    });
+  }
 
   if (!kIsWeb) {
     test('native import preserves an intervening destination', () async {

@@ -1,15 +1,16 @@
+import 'directory_mode.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart'
-    show debugPrint, kIsWeb, visibleForTesting;
+    show debugPrint, kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/tts_models.dart';
 import '../models/tool_call.dart';
 import '../pages/chat/chat_types.dart' show legacyToBlocks;
 import 'app_log_service.dart';
-import 'backup_location_manager.dart';
 import 'data_integrity_checker.dart';
 import 'data_integrity_json_parser.dart' as json_parser;
 import 'data_safety_manager.dart';
@@ -295,7 +296,8 @@ class DataMigrationService {
   /// 的约定保留损坏现场（带时间戳的隔离 key），再从旧全局版本或
   /// v0 展开重建 —— 迁移步骤全部幂等，重跑无害，但损坏证据不丢失。
   static Future<Map<String, int>> _resolvePartVersions(
-      StartupMigrationPreferences prefs) async {
+    StartupMigrationPreferences prefs,
+  ) async {
     final raw = await prefs.getString(_kDataFormatVersionsKey);
     final stored = _parsePartVersions(raw);
     if (stored != null) {
@@ -315,8 +317,10 @@ class DataMigrationService {
     if (await prefs.containsKey(_kLegacyDataFormatVersionKey)) {
       await prefs.remove(_kLegacyDataFormatVersionKey);
     }
-    debugPrint('[DataMigrationService] 已从旧全局版本 v$legacy '
-        '展开 per-part 版本: $expanded');
+    debugPrint(
+      '[DataMigrationService] 已从旧全局版本 v$legacy '
+      '展开 per-part 版本: $expanded',
+    );
     return expanded;
   }
 
@@ -336,13 +340,11 @@ class DataMigrationService {
         (part) =>
             (existingVersions[part] ?? 0) < DataParts.currentVersions[part]!,
       );
-      final hasLegacyVersion =
-          await StartupPreferences.containsKey(_kLegacyDataFormatVersionKey);
+      final hasLegacyVersion = await StartupPreferences.containsKey(
+        _kLegacyDataFormatVersionKey,
+      );
       if (!hasOutdatedPart && !hasLegacyVersion) {
-        await AppLogService.info(
-          'DataMigrationService',
-          '数据格式版本为最新，无需迁移',
-        );
+        await AppLogService.info('DataMigrationService', '数据格式版本为最新，无需迁移');
         return const MigrationResult(needsMigration: false);
       }
     }
@@ -354,10 +356,10 @@ class DataMigrationService {
       prefs = await StartupMigrationPreferences.load();
     } catch (error, stackTrace) {
       Error.throwWithStackTrace(
-        StartupPreferencesUnavailable(
-          const {_kDataFormatVersionsKey, _kLegacyDataFormatVersionKey},
-          error,
-        ),
+        StartupPreferencesUnavailable(const {
+          _kDataFormatVersionsKey,
+          _kLegacyDataFormatVersionKey,
+        }, error),
         stackTrace,
       );
     }
@@ -371,10 +373,7 @@ class DataMigrationService {
         .toList();
 
     if (outdatedParts.isEmpty) {
-      await AppLogService.info(
-        'DataMigrationService',
-        '数据格式版本为最新，无需迁移',
-      );
+      await AppLogService.info('DataMigrationService', '数据格式版本为最新，无需迁移');
       return const MigrationResult(needsMigration: false);
     }
 
@@ -394,10 +393,14 @@ class DataMigrationService {
         // Flutter tests use an ephemeral mocked preference store and may not
         // install path_provider. Production still requires a durable snapshot.
         if (snapshot == null && !_isFlutterTest) {
-          debugPrint('[DataMigrationService] 迁移前快照失败，'
-              '取消本次迁移（下次启动重试）');
+          debugPrint(
+            '[DataMigrationService] 迁移前快照失败，'
+            '取消本次迁移（下次启动重试）',
+          );
           await AppLogService.error(
-              'DataMigrationService', '迁移前快照失败，取消本次迁移（下次启动重试）');
+            'DataMigrationService',
+            '迁移前快照失败，取消本次迁移（下次启动重试）',
+          );
           throw StartupDataValidationUnavailable.migration(
             StateError('Unable to create the required pre-migration snapshot.'),
           );
@@ -407,36 +410,47 @@ class DataMigrationService {
       // 执行迁移：只迁移版本落后的部分（顺序见 DataParts.all）
       await _performPartMigrations(stored, prefs: prefs);
 
-      debugPrint('[DataMigrationService] Per-part data format migration '
-          'completed: $detail');
+      debugPrint(
+        '[DataMigrationService] Per-part data format migration '
+        'completed: $detail',
+      );
       await AppLogService.info('DataMigrationService', '数据格式迁移成功: $detail');
 
       // 迁移完成后立即校验迁移后的数据，且在提升版本标记之前完成。
       // Web 另外通过 worker 校验 IndexedDB manifest；原生平台完整性
       // 损坏时恢复迁移前快照并冻结。
       if (kIsWeb) {
-        await ManifestDatabase.validateWebManifestForStartup();
+        if (!DirectoryMode.enabled)
+          await ManifestDatabase.validateWebManifestForStartup();
       }
       final check = await DataIntegrityChecker.checkCurrentData();
       if (check.hasCorruption) {
         if (kIsWeb) {
-          final description =
-              check.corruptions.map((issue) => issue.message).join('; ');
+          final description = check.corruptions
+              .map((issue) => issue.message)
+              .join('; ');
           throw StartupDataValidationUnavailable.migration(
             StateError('Post-migration data validation failed: $description'),
           );
         }
-        debugPrint('[DataMigrationService] 迁移后校验失败（数据损坏），'
-            '恢复迁移前快照并冻结: ${check.corruptions.map((i) => i.message).join('; ')}');
-        await AppLogService.error('DataMigrationService',
-            '迁移后数据校验失败，恢复迁移前快照并冻结', check.corruptions.first.message);
+        debugPrint(
+          '[DataMigrationService] 迁移后校验失败（数据损坏），'
+          '恢复迁移前快照并冻结: ${check.corruptions.map((i) => i.message).join('; ')}',
+        );
+        await AppLogService.error(
+          'DataMigrationService',
+          '迁移后数据校验失败，恢复迁移前快照并冻结',
+          check.corruptions.first.message,
+        );
         var preMigrationDataSafe = false;
         try {
           preMigrationDataSafe =
               await DataSafetyManager.restoreLatestSnapshot();
           if (!preMigrationDataSafe) {
             await AppLogService.error(
-                'DataMigrationService', '恢复迁移前快照失败（无可用快照）');
+              'DataMigrationService',
+              '恢复迁移前快照失败（无可用快照）',
+            );
           }
         } catch (e) {
           debugPrint('[DataMigrationService] 恢复迁移前快照失败: $e');
@@ -462,8 +476,10 @@ class DataMigrationService {
       try {
         await AppLogService.error('DataMigrationService', '数据格式迁移失败', e);
       } catch (logError) {
-        debugPrint('[DataMigrationService] Failed to log migration failure: '
-            '$logError');
+        debugPrint(
+          '[DataMigrationService] Failed to log migration failure: '
+          '$logError',
+        );
       }
       if (_isFlutterTest && e is FormatException) {
         Error.throwWithStackTrace(e, stackTrace);
@@ -480,10 +496,7 @@ class DataMigrationService {
 
     // 迁移完成后总是需要重启应用，确保所有 provider 和服务
     // 以新的数据格式重新初始化，避免因旧状态导致闪退。
-    return const MigrationResult(
-      needsMigration: true,
-      restartRequired: true,
-    );
+    return const MigrationResult(needsMigration: true, restartRequired: true);
   }
 
   // ================================================================
@@ -597,8 +610,10 @@ class DataMigrationService {
         // runs after this version is persisted and owns the physical rewrite.
         break;
       default:
-        debugPrint('[DataMigrationService] No migration steps defined '
-            'for part $part v$version');
+        debugPrint(
+          '[DataMigrationService] No migration steps defined '
+          'for part $part v$version',
+        );
     }
   }
 
@@ -638,9 +653,11 @@ class DataMigrationService {
     final preMigrationVersions = Map<String, int>.of(stored);
 
     final outdatedParts = DataParts.all
-        .where((p) =>
-            selectedParts.contains(p) &&
-            (stored[p] ?? 0) < DataParts.currentVersions[p]!)
+        .where(
+          (p) =>
+              selectedParts.contains(p) &&
+              (stored[p] ?? 0) < DataParts.currentVersions[p]!,
+        )
         .toList();
     if (outdatedParts.isEmpty) {
       if (validateRestoredDataBeforeVersionCommit) {
@@ -690,10 +707,7 @@ class DataMigrationService {
       Error.throwWithStackTrace(e, stackTrace);
     }
 
-    return const MigrationResult(
-      needsMigration: true,
-      restartRequired: true,
-    );
+    return const MigrationResult(needsMigration: true, restartRequired: true);
   }
 
   /// 将备份中的格式版本只应用到本次实际恢复的数据部分。
@@ -722,8 +736,8 @@ class DataMigrationService {
         // destination's legacy table after replacing those categories.
         stored[part] =
             _mediaParts.contains(part) && backupVersion < currentVersion
-                ? currentVersion
-                : backupVersion;
+            ? currentVersion
+            : backupVersion;
       }
     }
     if (!deferCommit) {
@@ -737,12 +751,14 @@ class DataMigrationService {
   static Future<void> _validateRestoredDataBeforeVersionCommit() async {
     try {
       if (kIsWeb) {
-        await ManifestDatabase.validateWebManifestForStartup();
+        if (!DirectoryMode.enabled)
+          await ManifestDatabase.validateWebManifestForStartup();
       }
       final check = await DataIntegrityChecker.checkCurrentData();
       if (check.hasCorruption) {
-        final description =
-            check.corruptions.map((issue) => issue.message).join('; ');
+        final description = check.corruptions
+            .map((issue) => issue.message)
+            .join('; ');
         throw StartupDataValidationUnavailable.migration(
           StateError('Restored data validation failed: $description'),
         );
@@ -811,7 +827,8 @@ class DataMigrationService {
     StartupMigrationPreferences prefs,
   ) async {
     debugPrint(
-        '[DataMigrationService] settings v0→v1: Starting data format migration');
+      '[DataMigrationService] settings v0→v1: Starting data format migration',
+    );
 
     // --- 第1步：迁移旧版 chat_configs → provider_entries ---
     await _migrateOldChatConfigs(prefs);
@@ -824,19 +841,20 @@ class DataMigrationService {
     await prefs.remove('data_format_version_migrated');
 
     debugPrint(
-        '[DataMigrationService] settings v0→v1: Migration completed successfully');
+      '[DataMigrationService] settings v0→v1: Migration completed successfully',
+    );
   }
 
   /// 迁移旧 chat_configs 到 provider_entries（委托 [DataMigrationOldConfigs]，
   /// 实现见 data_migration_old_configs.dart）。
   static Future<void> _migrateOldChatConfigs(
-          StartupMigrationPreferences prefs) =>
-      DataMigrationOldConfigs.migrateOldChatConfigs(prefs);
+    StartupMigrationPreferences prefs,
+  ) => DataMigrationOldConfigs.migrateOldChatConfigs(prefs);
 
   /// 修复 provider_entries 中 id 为 null 的条目（委托 [DataMigrationOldConfigs]）。
   static Future<void> _fixNullIdsInProviderEntries(
-          StartupMigrationPreferences prefs) =>
-      DataMigrationOldConfigs.fixNullIdsInProviderEntries(prefs);
+    StartupMigrationPreferences prefs,
+  ) => DataMigrationOldConfigs.fixNullIdsInProviderEntries(prefs);
 
   /// pictures/audio/videos/texts v0 → v1: 移除共享 folders 表，
   /// 全部改为每个类型独立的文件夹表。
@@ -847,16 +865,17 @@ class DataMigrationService {
   ///
   /// Web 的 JSON worker、存储或 targeted preference 错误必须上抛，避免
   /// 未完成迁移却继续启动；Web 没有与 SQLite 等价的 onUpgrade 兜底。
-  /// SQLite 数据库不可用时仍由 [ManifestDatabase] 的既有逻辑延后处理；
-  /// 已打开数据库后的实际迁移失败则必须上抛，避免错误提升版本号。
+  /// SQLite 的残留共享表只在切换时读取。此处仅转换 JSON 格式。
   static Future<void> _migrateMediaV0ToV1({
     required Set<String> mediaParts,
     required bool removeLegacyTable,
   }) async {
+    if (DirectoryMode.enabled) return;
     try {
       debugPrint(
-          '[DataMigrationService] media v0→v1: Migrating legacy shared folders '
-          'to per-type folder tables');
+        '[DataMigrationService] media v0→v1: Migrating legacy shared folders '
+        'to per-type folder tables',
+      );
 
       await ManifestDatabase.migrateLegacyFoldersToPerType(
         onlyFolderTables: mediaParts.map(_folderTableForMediaPart).toSet(),
@@ -864,10 +883,10 @@ class DataMigrationService {
       );
 
       debugPrint(
-          '[DataMigrationService] media v0→v1: Migration completed successfully');
+        '[DataMigrationService] media v0→v1: Migration completed successfully',
+      );
     } catch (e) {
-      // The database-unavailable case is handled inside ManifestDatabase.
-      // Any actual Web or SQLite migration failure must keep the version old.
+      // Do not advance the version after a failed JSON migration.
       debugPrint('[DataMigrationService] media v0→v1 migration failed: $e');
       rethrow;
     }
@@ -914,8 +933,10 @@ class DataMigrationService {
       final parseError = migratedData['parseError'];
       if (parseError is String) throw FormatException(parseError);
       if (migratedData['isList'] != true) {
-        debugPrint('[DataMigrationService] conversations 不是合法数组，'
-            '已隔离并重置为空列表');
+        debugPrint(
+          '[DataMigrationService] conversations 不是合法数组，'
+          '已隔离并重置为空列表',
+        );
         await _quarantineCorruptData(prefs, 'conversations', raw);
         await prefs.setString('conversations', '[]');
         return;
@@ -927,8 +948,9 @@ class DataMigrationService {
       final migrated = migratedData['migrated']! as int;
       final skipped = migratedData['skipped']! as int;
       debugPrint(
-          '[DataMigrationService] chat v0→v1: Migrated $migrated messages'
-          '${skipped > 0 ? ', skipped $skipped corrupt entries' : ''}');
+        '[DataMigrationService] chat v0→v1: Migrated $migrated messages'
+        '${skipped > 0 ? ', skipped $skipped corrupt entries' : ''}',
+      );
     } catch (e) {
       // 结构性迁移失败（jsonDecode 失败等）必须上抛：否则
       // checkAndMigrate 会把该部分版本升到当前值，数据永久停留在
@@ -969,18 +991,21 @@ Map<String, Object?> _transformLegacyConversations(String raw) {
       if (existingBlocks is List && existingBlocks.isNotEmpty) continue;
       try {
         final blocks = legacyToBlocks(
-          reasoningSections: (message['reasoningSections'] as List<dynamic>?)
+          reasoningSections:
+              (message['reasoningSections'] as List<dynamic>?)
                   ?.cast<String>() ??
               [],
           textChunks:
               (message['textSections'] as List<dynamic>?)?.cast<String>() ?? [],
           toolCalls: ((message['toolCalls'] as List<dynamic>?) ?? [])
-              .map((toolCall) =>
-                  ToolCallData.fromMap(Map<String, dynamic>.from(toolCall)))
+              .map(
+                (toolCall) =>
+                    ToolCallData.fromMap(Map<String, dynamic>.from(toolCall)),
+              )
               .toList(),
           toolCallRoundStarts:
               (message['toolCallRoundStarts'] as List<dynamic>?)?.cast<int>() ??
-                  [],
+              [],
         );
         if (blocks.isNotEmpty) {
           message['blocks'] = blocks.map((block) => block.toMap()).toList();

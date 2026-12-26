@@ -1,3 +1,4 @@
+import '../support/directory_fixtures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -96,7 +97,7 @@ Future<void> _expectSamePageFilesTapResetsFolder(
   WidgetTester tester, {
   required Size screenSize,
 }) async {
-  await TextManifest.addRecord(
+  await seedFile(TextManifest.library,
     TextRecord(
       name: 'nested_note',
       hash: 'nested-note-hash',
@@ -137,12 +138,12 @@ Future<void> _expectSamePageFilesTapResetsFolder(
 }
 
 void main() {
+  useTestDirectories(widgets: true);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    TextManifest.invalidateCache();
   });
 
   group('Main page navigation (4 buttons, state preservation)', () {

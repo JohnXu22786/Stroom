@@ -1,3 +1,4 @@
+import '../support/directory_fixtures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,12 +31,12 @@ TextRecord _record(String name, String hash, {String folder = ''}) {
 }
 
 void main() {
+  useTestDirectories(widgets: true);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    TextManifest.invalidateCache();
   });
 
   group('files refresh signal', () {
@@ -43,7 +44,7 @@ void main() {
         're-entering files page (refresh signal) keeps the open folder level',
         (tester) async {
       // Seed a record inside a folder so the folder tile shows at root.
-      await TextManifest.addRecord(
+      await seedFile(TextManifest.library,
           _record('note_in_folder', 'hash1', folder: 'subfolder'));
 
       await tester.pumpWidget(_buildTestApp());
@@ -77,14 +78,14 @@ void main() {
 
     testWidgets('refresh signal still reloads newly added files',
         (tester) async {
-      await TextManifest.addRecord(_record('old_doc', 'hash2'));
+      await seedFile(TextManifest.library, _record('old_doc', 'hash2'));
 
       await tester.pumpWidget(_buildTestApp());
       await tester.pumpAndSettle();
       expect(find.text('old_doc.txt'), findsOneWidget);
 
       // A file is added from another page while the files page is mounted.
-      await TextManifest.addRecord(_record('new_doc', 'hash3'));
+      await seedFile(TextManifest.library, _record('new_doc', 'hash3'));
 
       final container = ProviderScope.containerOf(
         tester.element(find.byType(TabBar)),

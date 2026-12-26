@@ -1,3 +1,4 @@
+import '../../support/directory_fixtures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -28,12 +29,15 @@ Widget _buildTestApp({
 }
 
 void main() {
+  useTestDirectories(widgets: true);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    TextManifest.invalidateCache();
+    final store = await TextManifest.library.store;
+    await store.createFolder('docs');
+    await store.createFolder('archive');
   });
 
   group('TextCreatePage', () {

@@ -107,8 +107,10 @@ typedef FlowBlockRunner = Future<FlowPayload> Function(
 @visibleForTesting
 final taskFlowBlockRunnerProvider = Provider<FlowBlockRunner?>((ref) => null);
 
-Future<FlowPayload> catCatchOutputPayload(String path,
-    {String? fileVersion}) async {
+Future<FlowPayload> catCatchOutputPayload(
+  String path, {
+  String? fileVersion,
+}) async {
   // CatCatch has already checked the downloaded file. Probe its saved path
   // again here so the payload cannot lose the verified kind when a container
   // extension or MIME magic describes only the container, not its tracks.
@@ -127,21 +129,22 @@ Future<FlowPayload> catCatchOutputPayload(String path,
     '.mov' => type == IOType.audio ? 'audio/quicktime' : 'video/quicktime',
     '.webm' || '.weba' => type == IOType.audio ? 'audio/webm' : 'video/webm',
     '.mkv' ||
-    '.mka' =>
-      type == IOType.audio ? 'audio/x-matroska' : 'video/x-matroska',
+    '.mka' => type == IOType.audio ? 'audio/x-matroska' : 'video/x-matroska',
     '.ogg' ||
     '.ogv' ||
-    '.opus' =>
-      type == IOType.audio ? 'audio/ogg' : 'video/ogg',
+    '.opus' => type == IOType.audio ? 'audio/ogg' : 'video/ogg',
     '.avi' => type == IOType.audio ? 'audio/x-msvideo' : 'video/x-msvideo',
     '.flv' => type == IOType.audio ? 'audio/x-flv' : 'video/x-flv',
-    '.mpeg' ||
-    '.mpg' =>
+    '.mpeg' || '.mpg' =>
       type == IOType.audio ? 'audio/x-mpeg-program-stream' : 'video/mpeg',
     _ => null,
   };
-  return FlowPayload.fromValue(path, type,
-      mimeType: mimeType, fileVersion: fileVersion);
+  return FlowPayload.fromValue(
+    path,
+    type,
+    mimeType: mimeType,
+    fileVersion: fileVersion,
+  );
 }
 
 class TaskFlowPersistenceException implements Exception {
@@ -211,14 +214,15 @@ class TaskFlowExecutionService {
         .firstOrNull;
     final awaitingBrowserRecovery =
         task?.status == catcatch.TaskStatus.paused &&
-            task?.metadata[catcatch.CatCatchTask.webViewRecoveryRequiredKey] ==
-                'true';
+        task?.metadata[catcatch.CatCatchTask.webViewRecoveryRequiredKey] ==
+            'true';
     if (task == null ||
         (task.status != catcatch.TaskStatus.running &&
             !(awaitingBrowserRecovery && !selecting))) {
       return null;
     }
-    final awaitingSelection = task.selectedMedia == null &&
+    final awaitingSelection =
+        task.selectedMedia == null &&
         (task.detectedMedia.length > 1 ||
             task.metadata['deferSingleResourceSelection'] == 'true') &&
         task.steps.any(
@@ -236,7 +240,8 @@ class TaskFlowExecutionService {
       return null;
     }
     return _notifier.executions.where((execution) {
-      final isBrowserRecoveryContinuation = !selecting &&
+      final isBrowserRecoveryContinuation =
+          !selecting &&
           awaitingBrowserRecovery &&
           _manualCatCatchWaits[taskId] == execution.id &&
           execution.status == FlowExecutionStatus.paused;
@@ -255,7 +260,8 @@ class TaskFlowExecutionService {
 
   void _releaseManualCatCatchSlot(String executionId, String taskId) {
     if (_manualCatCatchActions.contains(taskId)) return;
-    final waiting = _manualCatCatchExecution(taskId, true) ??
+    final waiting =
+        _manualCatCatchExecution(taskId, true) ??
         _manualCatCatchExecution(taskId, false);
     if (waiting?.id != executionId) return;
     _manualCatCatchWaits[taskId] = executionId;
@@ -284,32 +290,33 @@ class TaskFlowExecutionService {
           task?.metadata[catcatch.CatCatchTask.flowSelectionCandidatesKey];
       if (encoded != null) {
         final candidates = (jsonDecode(encoded) as List).cast<String>().toSet();
-        final identityVersioned = task?.metadata.containsKey(
+        final identityVersioned =
+            task?.metadata.containsKey(
               catcatch.CatCatchTask.flowSelectionCandidatesIdentityVersionKey,
             ) ??
             false;
         final allowed = selectedMediaIdentity == null
             ? !identityVersioned &&
-                selectedMediaUrl != null &&
-                candidates.contains(selectedMediaUrl)
+                  selectedMediaUrl != null &&
+                  candidates.contains(selectedMediaUrl)
             : selectedMediaUrl != null &&
-                catcatch.CatCatchTask.flowSelectionCandidateAllowed(
-                  candidates: candidates,
-                  identity: selectedMediaIdentity,
-                  url: selectedMediaUrl,
-                  hasByteRange: selectedMediaHasByteRange,
-                  identityVersioned: identityVersioned,
-                );
-        if (!allowed) {
+                  catcatch.CatCatchTask.flowSelectionCandidateAllowed(
+                    candidates: candidates,
+                    identity: selectedMediaIdentity,
+                    url: selectedMediaUrl,
+                    hasByteRange: selectedMediaHasByteRange,
+                    identityVersioned: identityVersioned,
+                  );
+        if (!(allowed)) {
           return false;
         }
       }
     }
-    if (!_manualCatCatchActions.add(taskId)) return false;
+    if (!(_manualCatCatchActions.add(taskId))) return false;
     final id = execution.id;
     var acquired = false;
     try {
-      if (!_scheduler.holds(id)) {
+      if (!(_scheduler.holds(id))) {
         if (_manualCatCatchWaits[taskId] != id) return false;
         try {
           await _scheduler.acquire(
@@ -337,7 +344,7 @@ class TaskFlowExecutionService {
             .firstWhere((step) => step.subTaskId == taskId)
             .id;
         _notifier.updateSubTaskStatus(id, stepId, TaskStatus.running);
-        if (!await _notifier.persist()) {
+        if (!(await _notifier.persist())) {
           _notifier.setExecutionStatus(
             id,
             FlowExecutionStatus.paused,
@@ -393,8 +400,7 @@ class TaskFlowExecutionService {
     // A submission waiting behind a move is not in task history yet.
     // Replay only committed changes, keeping the selected versions intact.
     final moves = <DirectoryChange>[];
-    final subscription =
-        DirectoryMode.enabled ? DirectoryMode.changes.listen(moves.add) : null;
+    final subscription = DirectoryMode.changes.listen(moves.add);
     try {
       return await _notifier.withInputStoragePathsLock(
         _expandedInputs(inputs).map((input) => input.ownedStoragePath),
@@ -403,14 +409,20 @@ class TaskFlowExecutionService {
           final documents = kIsWeb ? null : await AppStorage.directory;
           final rows = inputs.map((item) => item.toMap()).toList();
           for (final move in moves) {
-            final change = TaskReferences(move.root, move.from, move.to,
-                documentsPath: documents);
+            final change = TaskReferences(
+              move.root,
+              move.from,
+              move.to,
+              documentsPath: documents,
+            );
             for (final row in rows) {
               change.input(row);
             }
           }
           return _launchFlowMany(
-              flowId, rows.map(FlowRunInput.fromMap).toList());
+            flowId,
+            rows.map(FlowRunInput.fromMap).toList(),
+          );
         }),
       );
     } finally {
@@ -419,9 +431,9 @@ class TaskFlowExecutionService {
   }
 
   List<FlowRunInput> _expandedInputs(List<FlowRunInput> inputs) => [
-        for (final input in inputs)
-          if (input.childInputs.isNotEmpty) ...input.childInputs else input,
-      ];
+    for (final input in inputs)
+      if (input.childInputs.isNotEmpty) ...input.childInputs else input,
+  ];
 
   Future<List<String>> _launchFlowMany(
     String flowId,
@@ -465,31 +477,30 @@ class TaskFlowExecutionService {
   List<FlowSubTask> _steps(
     TaskFlowDefinition flow, {
     List<FlowRunInput> initialInputs = const [],
-  }) =>
-      flow.blocks.asMap().entries.map((entry) {
-        final block = entry.value;
-        final def = block.getDefinition();
-        return FlowSubTask(
-          blockTypeKey: block.typeKey.name,
-          blockLabel: def?.label ?? block.typeKey.name,
-          subTaskId: 'pending_${block.typeKey.name}_${entry.key}',
-          subTaskType: subTaskTypeFor(def?.typeKey),
-          status: TaskStatus.waiting,
-          childOperations: entry.key == 0
-              ? initialInputs
-                  .asMap()
-                  .entries
-                  .map(
-                    (input) => FlowChildOperation(
-                      sourceIndex: input.value.sourceIndex ?? input.key,
-                      input: input.value.text,
-                      durationSec: input.value.durationSec,
-                    ),
-                  )
-                  .toList(growable: false)
-              : const [],
-        );
-      }).toList();
+  }) => flow.blocks.asMap().entries.map((entry) {
+    final block = entry.value;
+    final def = block.getDefinition();
+    return FlowSubTask(
+      blockTypeKey: block.typeKey.name,
+      blockLabel: def?.label ?? block.typeKey.name,
+      subTaskId: 'pending_${block.typeKey.name}_${entry.key}',
+      subTaskType: subTaskTypeFor(def?.typeKey),
+      status: TaskStatus.waiting,
+      childOperations: entry.key == 0
+          ? initialInputs
+                .asMap()
+                .entries
+                .map(
+                  (input) => FlowChildOperation(
+                    sourceIndex: input.value.sourceIndex ?? input.key,
+                    input: input.value.text,
+                    durationSec: input.value.durationSec,
+                  ),
+                )
+                .toList(growable: false)
+          : const [],
+    );
+  }).toList();
 
   Future<List<String>> _submit(
     FlowLaunchSnapshot snapshot,
@@ -500,8 +511,11 @@ class TaskFlowExecutionService {
     }
     final flow = snapshot.flow;
     final batch = const Uuid().v4();
-    final versions = await Future.wait(inputs.map((input) async =>
-        input.fileVersion ?? await taskFlowInputVersion(input)));
+    final versions = await Future.wait(
+      inputs.map(
+        (input) async => input.fileVersion ?? await taskFlowInputVersion(input),
+      ),
+    );
     final records = inputs
         .asMap()
         .entries
@@ -529,7 +543,7 @@ class TaskFlowExecutionService {
           ),
         )
         .toList();
-    if (!await _notifier.addExecutions(records)) {
+    if (!(await _notifier.addExecutions(records))) {
       for (final record in records) {
         _notifier.interruptExecution(record.id, error: '无法保存执行记录，请检查存储后重试');
       }
@@ -598,14 +612,15 @@ class TaskFlowExecutionService {
     } catch (error) {
       debugPrint('[TaskFlow] Failed to clean orphaned temporary files: $error');
     }
-    final waiting = _notifier.executions
-        .where(
-          (e) =>
-              e.status == FlowExecutionStatus.waiting ||
-              e.status == FlowExecutionStatus.paused,
-        )
-        .toList()
-      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final waiting =
+        _notifier.executions
+            .where(
+              (e) =>
+                  e.status == FlowExecutionStatus.waiting ||
+                  e.status == FlowExecutionStatus.paused,
+            )
+            .toList()
+          ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     final batches = <String, List<TaskFlowExecution>>{};
     for (final e in waiting) {
       if (e.snapshot == null) {
@@ -616,7 +631,7 @@ class TaskFlowExecutionService {
       }
       batches.putIfAbsent(e.batchId ?? e.id, () => []).add(e);
     }
-    if (!await _notifier.persist()) {
+    if (!(await _notifier.persist())) {
       throw const TaskFlowPersistenceException('无法保存恢复队列');
     }
     for (final batch in batches.values) {
@@ -673,7 +688,7 @@ class TaskFlowExecutionService {
       inputFileVersion: original.inputFileVersion,
       inputManifestType: original.inputManifestType,
     );
-    if (!await _notifier.addExecutions([failure])) {
+    if (!(await _notifier.addExecutions([failure]))) {
       throw const TaskFlowPersistenceException('无法保存失败的输入重试记录');
     }
   }
@@ -686,7 +701,7 @@ class TaskFlowExecutionService {
     if (e == null) {
       throw StateError('执行记录已删除');
     }
-    if (!e.isTerminal) {
+    if (!(e.isTerminal)) {
       throw StateError('执行仍在运行，请先暂停或取消');
     }
     if (!useLatestConfiguration &&
@@ -698,11 +713,11 @@ class TaskFlowExecutionService {
       if (existingWorker != null) await existingWorker;
       final current = _execution(id);
       if (current == null) throw StateError('执行记录已删除');
-      if (!current.isTerminal) {
+      if (!(current.isTerminal)) {
         throw StateError('执行仍在运行，请先暂停或取消');
       }
       _notifier.prepareGroupedRetry(id);
-      if (!await _notifier.persist()) {
+      if (!(await _notifier.persist())) {
         throw const TaskFlowPersistenceException('无法保存 URL 子任务重试状态');
       }
       _startBatch([id]);
@@ -764,15 +779,17 @@ class TaskFlowExecutionService {
       inputs,
       providers: snapshot.resolveProviders(_ref.read(providerEntriesProvider)),
       assistants: snapshot.resolveAssistants(_ref.read(assistantProvider)),
-      fallbackChatEndpointType:
-          _ref.read(chatStreamManagerProvider).adapter.endpointType,
+      fallbackChatEndpointType: _ref
+          .read(chatStreamManagerProvider)
+          .adapter
+          .endpointType,
     );
     // The test-only block runner bypasses ChatAdapter; production chat blocks
     // need a captured endpoint. The adapter has no implicit first-model
     // fallback when an assistant has no binding or usable legacy name.
     if (_ref.read(taskFlowBlockRunnerProvider) == null) {
-      final selected =
-          (snapshot.toMap()['chatModels'] as List? ?? []).cast<Map>();
+      final selected = (snapshot.toMap()['chatModels'] as List? ?? [])
+          .cast<Map>();
       final blocks = snapshot.flow.blocks;
       for (var index = 0; index < blocks.length; index++) {
         final block = blocks[index];
@@ -792,59 +809,66 @@ class TaskFlowExecutionService {
   String get _unavailable =>
       appLocalizationsForLocale(_ref.read(localeProvider))
           .taskFlowUiSelectedFilesUnavailable(1);
-  String _failure(Object error) => DirectoryMode.enabled &&
-          (error is FlowFileChanged ||
-              error is FileSystemException ||
-              error is DirectoryEntryUnavailable)
+  String _failure(Object error) =>
+      error is FlowFileChanged ||
+          error is FileSystemException ||
+          error is DirectoryEntryUnavailable
       ? _unavailable
       : error.toString();
 
   // A move can finish between the producer poll and checkpoint persistence.
   // Read only that producer's current result while holding the publication queue.
-  Future<FlowPayload> _checkpoint(FlowPayload payload, String id, String stepId,
-      {int? sourceIndex}) async {
-    if (!DirectoryMode.enabled || payload.temporaryArtifact != null)
-      return payload;
+  Future<FlowPayload> _checkpoint(
+    FlowPayload payload,
+    String id,
+    String stepId, {
+    int? sourceIndex,
+  }) async {
+    if (payload.temporaryArtifact != null) return payload;
     final step = _execution(id)!.subTasks.firstWhere((s) => s.id == stepId);
     if (payload.items != null &&
         step.childOperations.length == payload.items!.length &&
         step.childOperations.every((op) => op.result != null)) {
-      return FlowPayload.collection(
-              [for (final op in step.childOperations) op.result!],
-              type: payload.type)
-          .captureVersions();
+      return FlowPayload.collection([
+        for (final op in step.childOperations) op.result!,
+      ], type: payload.type).captureVersions();
     }
     if (payload.fileVersion == null) return payload.captureVersions();
     final producer = sourceIndex == null
         ? step.subTaskId
         : step.childOperations
-                .where((op) => op.sourceIndex == sourceIndex)
-                .firstOrNull
-                ?.taskId ??
-            step.subTaskId;
+                  .where((op) => op.sourceIndex == sourceIndex)
+                  .firstOrNull
+                  ?.taskId ??
+              step.subTaskId;
     final path = switch (step.subTaskType) {
-      'synthesis' => _ref
-          .read(taskListProvider)
-          .where((t) => t.id == producer)
-          .firstOrNull
-          ?.downloadedFilePath,
-      'catcatch' => _ref
-          .read(catcatchTasksProvider)
-          .where((t) => t.id == producer)
-          .firstOrNull
-          ?.downloadedFilePath,
-      _ => _ref
-          .read(backgroundTasksProvider)
-          .where((t) => t.id == producer)
-          .firstOrNull
-          ?.downloadedFilePath,
+      'synthesis' =>
+        _ref
+            .read(taskListProvider)
+            .where((t) => t.id == producer)
+            .firstOrNull
+            ?.downloadedFilePath,
+      'catcatch' =>
+        _ref
+            .read(catcatchTasksProvider)
+            .where((t) => t.id == producer)
+            .firstOrNull
+            ?.downloadedFilePath,
+      _ =>
+        _ref
+            .read(backgroundTasksProvider)
+            .where((t) => t.id == producer)
+            .firstOrNull
+            ?.downloadedFilePath,
     };
     if (path == null || path.isEmpty) throw const FlowFileChanged();
-    return FlowPayload.fromValue(path, payload.type,
-            fileVersion: payload.fileVersion,
-            mimeType: payload.mimeType,
-            fileName: payload.fileName == null ? null : p.basename(path))
-        .captureVersions();
+    return FlowPayload.fromValue(
+      path,
+      payload.type,
+      fileVersion: payload.fileVersion,
+      mimeType: payload.mimeType,
+      fileName: payload.fileName == null ? null : p.basename(path),
+    ).captureVersions();
   }
 
   Future<void> _readable(FlowPayload payload, String flowId) async {
@@ -885,10 +909,7 @@ class TaskFlowExecutionService {
         }
       }
     } catch (_) {
-      throw TaskFlowValidationException(
-        DirectoryMode.enabled ? _unavailable : '已保存的步骤文件不存在、为空或无法读取，请重新运行',
-        flowId: flowId,
-      );
+      throw TaskFlowValidationException(_unavailable, flowId: flowId);
     }
   }
 
@@ -904,7 +925,7 @@ class TaskFlowExecutionService {
       Future<bool> check(FlowPayload item) async {
         if (item.items != null) {
           for (final child in item.items!) {
-            if (!await check(child)) return false;
+            if (!(await check(child))) return false;
           }
           return true;
         }
@@ -967,9 +988,7 @@ class TaskFlowExecutionService {
                     flowId: current.flowId,
                   ))) {
             throw TaskFlowValidationException(
-              DirectoryMode.enabled
-                  ? _unavailable
-                  : '已保存的步骤文件不存在、为空或无法读取，请重新运行',
+              _unavailable,
               flowId: current.flowId,
             );
           }
@@ -992,7 +1011,8 @@ class TaskFlowExecutionService {
       _resumePending[id] = revision;
       try {
         final activeType = _activeBlockTypes[id];
-        final awaitingManualChoice = activeType == BlockType.catcatch &&
+        final awaitingManualChoice =
+            activeType == BlockType.catcatch &&
             _manualCatCatchWaits.containsValue(id);
         if ((activeType == BlockType.catcatch || activeType == BlockType.tts) &&
             !awaitingManualChoice &&
@@ -1025,7 +1045,7 @@ class TaskFlowExecutionService {
         final saved = await _notifier.persist();
         current = _currentControl(id, revision);
         if (current == null) return;
-        if (!saved) {
+        if (!(saved)) {
           _notifier.setExecutionStatus(
             id,
             FlowExecutionStatus.paused,
@@ -1103,14 +1123,12 @@ class TaskFlowExecutionService {
         _notifier.setExecutionStatus(
           id,
           FlowExecutionStatus.failed,
-          error: DirectoryMode.enabled
-              ? _unavailable
-              : '已保存的步骤文件不存在、为空或无法读取，请重新运行',
+          error: _unavailable,
         );
         await _notifier.persist();
       }
       throw TaskFlowValidationException(
-        DirectoryMode.enabled ? _unavailable : '已保存的步骤文件不存在、为空或无法读取，请重新运行',
+        _unavailable,
         flowId: current.flowId,
         isInputError: true,
       );
@@ -1119,7 +1137,8 @@ class TaskFlowExecutionService {
     if (current == null) return;
     final remaining = flow.blocks.skip(prefix).toList();
     if (remaining.isNotEmpty) {
-      final resumeInputs = data.items
+      final resumeInputs =
+          data.items
               ?.map(
                 (item) => FlowRunInput(
                   text: item.value,
@@ -1148,8 +1167,10 @@ class TaskFlowExecutionService {
           _ref.read(assistantProvider),
           blocks: remaining,
         ),
-        fallbackChatEndpointType:
-            _ref.read(chatStreamManagerProvider).adapter.endpointType,
+        fallbackChatEndpointType: _ref
+            .read(chatStreamManagerProvider)
+            .adapter
+            .endpointType,
       );
       current = _currentControl(id, revision);
       if (current == null) return;
@@ -1158,7 +1179,7 @@ class TaskFlowExecutionService {
     _notifier.prepareResume(id);
     final saved = await _notifier.persist();
     if (_currentControl(id, revision) == null) return;
-    if (!saved) {
+    if (!(saved)) {
       _notifier.interruptExecution(id, error: '无法保存恢复状态');
       throw const TaskFlowPersistenceException('无法保存恢复状态');
     }
@@ -1196,7 +1217,7 @@ class TaskFlowExecutionService {
         activeType == BlockType.tts) {
       _scheduler.release(id);
     }
-    if (!await _notifier.persist()) {
+    if (!(await _notifier.persist())) {
       if (_currentControl(id, revision) != null) {
         _notifier.setExecutionStatus(
           id,
@@ -1249,7 +1270,9 @@ class TaskFlowExecutionService {
           _ref.read(catcatchTasksProvider.notifier).resumeTask(step.subTaskId);
         case 'synthesis':
           final model = synthesis[step.id]!;
-          _ref.read(taskListProvider.notifier).resumeTask(
+          _ref
+              .read(taskListProvider.notifier)
+              .resumeTask(
                 step.subTaskId,
                 providerConfig: model.config,
                 modelConfig: model.model,
@@ -1270,7 +1293,7 @@ class TaskFlowExecutionService {
     _notifier.cancelExecution(id);
     _notifier.invalidateTemporaryChildResults(id);
     _stopUnderlying(e, remove: true);
-    if (!await _notifier.persist()) {
+    if (!(await _notifier.persist())) {
       _notifier.setExecutionStatus(
         id,
         FlowExecutionStatus.cancelled,
@@ -1301,7 +1324,7 @@ class TaskFlowExecutionService {
       _notifier.invalidateTemporaryChildResults(e.id);
       _stopUnderlying(e, remove: true);
     }
-    if (!await _notifier.persist()) {
+    if (!(await _notifier.persist())) {
       for (final e in records) {
         _notifier.setExecutionStatus(
           e.id,
@@ -1331,7 +1354,8 @@ class TaskFlowExecutionService {
         await worker;
       } catch (error) {
         debugPrint(
-            '[TaskFlow] Cancelled worker failed to stop cleanly: $error');
+          '[TaskFlow] Cancelled worker failed to stop cleanly: $error',
+        );
       }
     }
     await FlowTemporaryArtifactStorage.deleteExecution(executionId);
@@ -1341,17 +1365,21 @@ class TaskFlowExecutionService {
     // the execution is cancelled. Delete now, then remove any late temporary
     // output again if that worker eventually unwinds.
     unawaited(
-      worker.whenComplete(() async {
-        try {
-          await FlowTemporaryArtifactStorage.deleteExecution(executionId);
-        } catch (error) {
-          debugPrint(
-            '[TaskFlow] Failed to clean late cancelled artifacts: $error',
-          );
-        }
-      }).catchError((Object error) {
-        debugPrint('[TaskFlow] Cancelled worker ended with an error: $error');
-      }),
+      worker
+          .whenComplete(() async {
+            try {
+              await FlowTemporaryArtifactStorage.deleteExecution(executionId);
+            } catch (error) {
+              debugPrint(
+                '[TaskFlow] Failed to clean late cancelled artifacts: $error',
+              );
+            }
+          })
+          .catchError((Object error) {
+            debugPrint(
+              '[TaskFlow] Cancelled worker ended with an error: $error',
+            );
+          }),
     );
   }
 
@@ -1389,8 +1417,8 @@ class TaskFlowExecutionService {
   ) async {
     while (_live(id)) {
       await _waitUnpaused(id);
-      if (!_live(id)) return false;
-      if (!scheduler.holds(id)) {
+      if (!(_live(id))) return false;
+      if (!(scheduler.holds(id))) {
         try {
           await scheduler.acquire(id, weight);
         } on FlowSchedulerPausedException {
@@ -1414,15 +1442,18 @@ class TaskFlowExecutionService {
   }) async {
     final initial = _execution(executionId);
     if (initial == null) return;
-    for (var index = 0;
-        index + 1 < flow.blocks.length && index + 1 < initial.subTasks.length;
-        index++) {
+    for (
+      var index = 0;
+      index + 1 < flow.blocks.length && index + 1 < initial.subTasks.length;
+      index++
+    ) {
       final execution = _execution(executionId);
       if (execution == null) return;
-      final canClean = allowPausedOrFailed ||
+      final canClean =
+          allowPausedOrFailed ||
           execution.status == FlowExecutionStatus.running ||
           execution.status == FlowExecutionStatus.waiting;
-      if (!canClean) return;
+      if (!(canClean)) return;
       final previous = execution.subTasks[index];
       final next = execution.subTasks[index + 1];
       if (previous.outcome != FlowStepOutcome.succeeded ||
@@ -1452,12 +1483,12 @@ class TaskFlowExecutionService {
   }) async {
     if (payload.items != null) {
       for (final item in payload.items!) {
-        if (!await _temporaryArtifactsAreReadable(
+        if (!(await _temporaryArtifactsAreReadable(
           item,
           executionId: executionId,
           blockId: blockId,
           flowId: flowId,
-        )) {
+        ))) {
           return false;
         }
       }
@@ -1471,11 +1502,11 @@ class TaskFlowExecutionService {
       return false;
     }
     try {
-      if (!await FlowTemporaryArtifactStorage.ownsReference(
+      if (!(await FlowTemporaryArtifactStorage.ownsReference(
         executionId: executionId,
         blockId: blockId,
         reference: artifact.reference,
-      )) {
+      ))) {
         return false;
       }
       await _readable(payload, flowId);
@@ -1537,7 +1568,7 @@ class TaskFlowExecutionService {
       return;
     }
 
-    if (!await _clearTemporaryTaskFileReference(step)) {
+    if (!(await _clearTemporaryTaskFileReference(step))) {
       throw const TaskFlowPersistenceException('无法保存临时文件引用清理状态，原文件已保留');
     }
     if (_controlRevisions[executionId] != controlRevision ||
@@ -1549,19 +1580,19 @@ class TaskFlowExecutionService {
         mayDelete(_execution(executionId));
 
     for (final artifact in artifacts) {
-      if (!await FlowTemporaryArtifactStorage.deleteArtifact(
+      if (!(await FlowTemporaryArtifactStorage.deleteArtifact(
         artifact,
         shouldDelete: mayDeleteNow,
-      )) {
-        if (!mayDeleteNow()) return;
+      ))) {
+        if (!(mayDeleteNow())) return;
         throw const TaskFlowPersistenceException('临时步骤文件的存储位置无法验证，已保留文件');
       }
     }
-    if (!await _notifier.setArtifactCleanupStatus(
+    if (!(await _notifier.setArtifactCleanupStatus(
       executionId,
       step.id,
       FlowArtifactCleanupStatus.cleaned,
-    )) {
+    ))) {
       throw const TaskFlowPersistenceException('无法保存临时文件已清理状态');
     }
   }
@@ -1569,21 +1600,18 @@ class TaskFlowExecutionService {
   // Each child can wait through a library rename. Read the current snapshot
   // immediately before dispatch and reassemble results in source order.
   TaskFlowBlock _currentBlock(String id, TaskFlowBlock block) =>
-      DirectoryMode.enabled
-          ? _execution(id)!
-              .snapshot!
-              .flow
-              .blocks
-              .firstWhere((b) => b.id == block.id)
-          : block;
+      _execution(id)!.snapshot!.flow.blocks.firstWhere((b) => b.id == block.id);
 
-  void _refreshCollection(String id, String stepId, List<FlowPayload> results,
-      {List<FlowRunInput>? inputs}) {
-    if (!DirectoryMode.enabled) return;
-    final step =
-        _execution(id)!.subTasks.firstWhere((step) => step.id == stepId);
+  void _refreshCollection(
+    String id,
+    String stepId,
+    List<FlowPayload> results, {
+    List<FlowRunInput>? inputs,
+  }) {
+    final step = _execution(id)!.subTasks
+        .firstWhere((step) => step.id == stepId);
     final bySource = {
-      for (final child in step.childOperations) child.sourceIndex: child.result
+      for (final child in step.childOperations) child.sourceIndex: child.result,
     };
     for (var i = 0; i < results.length; i++) {
       final value = bySource[inputs?[i].sourceIndex ?? i];
@@ -1607,24 +1635,26 @@ class TaskFlowExecutionService {
     final outputs = <FlowPayload>[];
     final errors = <String>[];
     _stopActions[executionId] = (execution) {
-      if (!catcatchNotifier.mounted) return;
+      if (!(catcatchNotifier.mounted)) return;
       final activeStep = execution.subTasks
           .where((candidate) => candidate.id == step.id)
           .firstOrNull;
-      final taskIds = {
-        activeStep?.subTaskId,
-        ...?activeStep?.childOperations
-            .map((child) => child.taskId)
-            .whereType<String>(),
-      }..removeWhere(
-          (taskId) => taskId == null || taskId.startsWith('pending_'));
+      final taskIds =
+          {
+            activeStep?.subTaskId,
+            ...?activeStep?.childOperations
+                .map((child) => child.taskId)
+                .whereType<String>(),
+          }..removeWhere(
+            (taskId) => taskId == null || taskId.startsWith('pending_'),
+          );
       for (final taskId in taskIds.whereType<String>()) {
         catcatchNotifier.removeTask(taskId);
       }
     };
     for (var index = 0; index < inputs.length; index++) {
       await _waitUnpaused(executionId);
-      if (!_live(executionId)) {
+      if (!(_live(executionId))) {
         throw BlockExecutionException(
           '任务流已删除或已停止',
           blockType: def.typeKey.name,
@@ -1633,8 +1663,7 @@ class TaskFlowExecutionService {
       }
       final input = inputs[index];
       final sourceIndex = input.sourceIndex ?? index;
-      var saved = _execution(executionId)!
-          .subTasks
+      var saved = _execution(executionId)!.subTasks
           .firstWhere((candidate) => candidate.id == step.id)
           .childOperations
           .where((child) => child.sourceIndex == sourceIndex)
@@ -1671,14 +1700,12 @@ class TaskFlowExecutionService {
           clearResult: true,
           clearError: true,
         );
-        if (!await notifier.updateChildOperation(
+        if (!(await notifier.updateChildOperation(
           executionId,
           step.id,
           saved,
-        )) {
-          throw const TaskFlowPersistenceException(
-            '无法保存失效 URL 子任务的重试状态',
-          );
+        ))) {
+          throw const TaskFlowPersistenceException('无法保存失效 URL 子任务的重试状态');
         }
       }
       if (saved?.taskId != null) {
@@ -1698,38 +1725,39 @@ class TaskFlowExecutionService {
           bgNotifier: _ref.read(backgroundTasksProvider.notifier),
           taskListNotifier: _ref.read(taskListProvider.notifier),
           providerEntries: providerEntries,
-          inputDurationSec:
-              input.hasDurationSecOverride ? 0 : input.durationSec,
+          inputDurationSec: input.hasDurationSecOverride
+              ? 0
+              : input.durationSec,
           catCatchDurationOverride: input.hasDurationSecOverride
               ? input.durationSec
               : input.durationSec > 0
-                  ? input.durationSec
-                  : null,
+              ? input.durationSec
+              : null,
           nextInputType: nextInputType,
           temporaryOutput: temporaryOutput,
           onCatCatchTaskCreated: (taskId) async {
-            final current = _execution(executionId)!
-                .subTasks
+            final current = _execution(executionId)!.subTasks
                 .firstWhere((candidate) => candidate.id == step.id)
                 .childOperations
                 .where((child) => child.sourceIndex == sourceIndex)
                 .firstOrNull;
-            final operation = (current ??
-                    FlowChildOperation(
-                      sourceIndex: sourceIndex,
-                      input: input.text,
-                      durationSec: input.durationSec,
-                    ))
-                .copyWith(
-              taskId: taskId,
-              outcome: FlowStepOutcome.running,
-              clearError: true,
-            );
-            if (!await notifier.updateChildOperation(
+            final operation =
+                (current ??
+                        FlowChildOperation(
+                          sourceIndex: sourceIndex,
+                          input: input.text,
+                          durationSec: input.durationSec,
+                        ))
+                    .copyWith(
+                      taskId: taskId,
+                      outcome: FlowStepOutcome.running,
+                      clearError: true,
+                    );
+            if (!(await notifier.updateChildOperation(
               executionId,
               step.id,
               operation,
-            )) {
+            ))) {
               throw const TaskFlowPersistenceException('无法保存 URL 子任务标识');
             }
           },
@@ -1758,31 +1786,35 @@ class TaskFlowExecutionService {
           );
         }
         await DirectoryMode.publish(() async {
-          if (!temporaryOutput)
-            savedResult = await _checkpoint(savedResult, executionId, step.id,
-                sourceIndex: sourceIndex);
-          final current = _execution(executionId)!
-              .subTasks
+          if (!(temporaryOutput))
+            savedResult = await _checkpoint(
+              savedResult,
+              executionId,
+              step.id,
+              sourceIndex: sourceIndex,
+            );
+          final current = _execution(executionId)!.subTasks
               .firstWhere((candidate) => candidate.id == step.id)
               .childOperations
               .where((child) => child.sourceIndex == sourceIndex)
               .firstOrNull;
-          final operation = (current ??
-                  FlowChildOperation(
-                    sourceIndex: sourceIndex,
-                    input: input.text,
-                    durationSec: input.durationSec,
-                  ))
-              .copyWith(
-            outcome: FlowStepOutcome.succeeded,
-            result: savedResult,
-            clearError: true,
-          );
-          if (!await notifier.updateChildOperation(
+          final operation =
+              (current ??
+                      FlowChildOperation(
+                        sourceIndex: sourceIndex,
+                        input: input.text,
+                        durationSec: input.durationSec,
+                      ))
+                  .copyWith(
+                    outcome: FlowStepOutcome.succeeded,
+                    result: savedResult,
+                    clearError: true,
+                  );
+          if (!(await notifier.updateChildOperation(
             executionId,
             step.id,
             operation,
-          )) {
+          ))) {
             throw const TaskFlowPersistenceException('无法保存 URL 子任务结果');
           }
         });
@@ -1793,7 +1825,7 @@ class TaskFlowExecutionService {
         if (current == null || current.isTerminal) rethrow;
         if (current.status == FlowExecutionStatus.paused) {
           await _waitUnpaused(executionId);
-          if (!_live(executionId)) rethrow;
+          if (!(_live(executionId))) rethrow;
           // Registration can lose its final active-state check to a pause.
           // No child task was started, so retry this same URL after resume.
           index--;
@@ -1804,21 +1836,22 @@ class TaskFlowExecutionService {
             .childOperations
             .where((entry) => entry.sourceIndex == sourceIndex)
             .firstOrNull;
-        final operation = (child ??
-                FlowChildOperation(
-                  sourceIndex: sourceIndex,
-                  input: input.text,
-                  durationSec: input.durationSec,
-                ))
-            .copyWith(
-          outcome: FlowStepOutcome.failed,
-          error: _failure(error),
-        );
-        if (!await notifier.updateChildOperation(
+        final operation =
+            (child ??
+                    FlowChildOperation(
+                      sourceIndex: sourceIndex,
+                      input: input.text,
+                      durationSec: input.durationSec,
+                    ))
+                .copyWith(
+                  outcome: FlowStepOutcome.failed,
+                  error: _failure(error),
+                );
+        if (!(await notifier.updateChildOperation(
           executionId,
           step.id,
           operation,
-        )) {
+        ))) {
           throw const TaskFlowPersistenceException('无法保存 URL 子任务失败状态');
         }
         errors.add('第 ${sourceIndex + 1} 个链接：${_failure(error)}');
@@ -1904,23 +1937,26 @@ class TaskFlowExecutionService {
   Future<bool> _clearTemporaryTaskFileReference(FlowSubTask step) async {
     for (final taskId in step.temporaryFileReferenceTaskIdsToClear) {
       final cleared = switch (step.subTaskType) {
-        'catcatch' => await _ref
-            .read(catcatchTasksProvider.notifier)
-            .clearDownloadedFilePath(taskId),
-        'synthesis' => await _ref
-            .read(taskListProvider.notifier)
-            .clearDownloadedFilePath(taskId),
-        _ => await _ref
-            .read(backgroundTasksProvider.notifier)
-            .clearDownloadedFilePath(taskId),
+        'catcatch' =>
+          await _ref
+              .read(catcatchTasksProvider.notifier)
+              .clearDownloadedFilePath(taskId),
+        'synthesis' =>
+          await _ref
+              .read(taskListProvider.notifier)
+              .clearDownloadedFilePath(taskId),
+        _ =>
+          await _ref
+              .read(backgroundTasksProvider.notifier)
+              .clearDownloadedFilePath(taskId),
       };
-      if (!cleared) return false;
+      if (!(cleared)) return false;
     }
     return true;
   }
 
   Future<void> _runSaved(String id) async {
-    if (!_live(id)) {
+    if (!(_live(id))) {
       return;
     }
     final original = _execution(id)!;
@@ -1946,10 +1982,10 @@ class TaskFlowExecutionService {
     String? activeStepId;
     try {
       await _reconcileTemporaryArtifacts(id, flow);
-      if (!_live(id)) return;
+      if (!(_live(id))) return;
       for (var i = 0; i < flow.blocks.length; i++) {
         await _waitUnpaused(id);
-        if (!_live(id)) return;
+        if (!(_live(id))) return;
         final step = _execution(id)!.subTasks[i];
         if (step.outcome == FlowStepOutcome.succeeded && step.result != null) {
           await DirectoryMode.publish(() async {
@@ -1962,26 +1998,7 @@ class TaskFlowExecutionService {
           });
           continue;
         }
-        if (i == 0 && !DirectoryMode.enabled) {
-          final original = _execution(id)!;
-          current = FlowPayload.fromValue(
-            await resolveTaskFlowInputReference(
-              FlowRunInput(
-                text: original.inputText,
-                mimeType: original.inputMimeType,
-                fileName: original.inputFileName,
-                ownedStoragePath: original.inputStoragePath,
-                manifestStoragePath: original.inputManifestStoragePath,
-                fileVersion: original.inputFileVersion,
-                manifestType: original.inputManifestType,
-              ),
-            ),
-            flow.inputType,
-            mimeType: original.inputMimeType,
-            fileName: original.inputFileName,
-          );
-          await _readable(current, flow.id);
-        }
+
         activeStepId = step.id;
         var block = flow.blocks[i];
         final def = block.getDefinition();
@@ -1991,51 +2008,55 @@ class TaskFlowExecutionService {
         _notifier.setExecutionStatus(id, FlowExecutionStatus.waiting);
         _notifier.setExecutionQueued(id, true);
         final weight = TaskFlowScheduler.weightFor(def.typeKey);
-        if (!await _ensureBlockSlot(id, scheduler, weight)) {
+        if (!(await _ensureBlockSlot(id, scheduler, weight))) {
           return;
         }
         _notifier.setExecutionStatus(id, FlowExecutionStatus.running);
         _notifier.updateSubTaskStatus(id, step.id, TaskStatus.running);
-        if (!await _notifier.persist()) {
+        if (!(await _notifier.persist())) {
           throw const TaskFlowPersistenceException('无法保存步骤启动状态');
         }
-        if (!await _ensureBlockSlot(id, scheduler, weight)) {
+        if (!(await _ensureBlockSlot(id, scheduler, weight))) {
           return;
         }
-        if (DirectoryMode.enabled) {
-          // The scheduler can wait through a move. Re-read the actual input
-          // and destination from the execution that owns this slot.
-          while (true) {
-            await DirectoryMode.output(() async {
-              if (!_live(id)) return;
-              final latest = _execution(id)!;
-              block = latest.snapshot!.flow.blocks[i];
-              if (i == 0 && FlowPayload.isFileType(flow.inputType)) {
-                current = FlowPayload.fromValue(
-                    await resolveTaskFlowInputReference(FlowRunInput(
-                      text: latest.inputText,
-                      ownedStoragePath: latest.inputStoragePath,
-                      manifestStoragePath: latest.inputManifestStoragePath,
-                      manifestType: latest.inputManifestType,
-                      fileVersion: latest.inputFileVersion,
-                    )),
-                    flow.inputType,
-                    fileVersion: latest.inputFileVersion,
-                    mimeType: latest.inputMimeType,
-                    fileName: latest.inputFileName);
-              } else if (i > 0) {
-                current = latest.subTasks[i - 1].result ?? current;
-              }
-              await _readable(current, flow.id);
-            });
-            if (!_live(id)) return;
 
-            if (scheduler.holds(id) &&
-                _execution(id)?.status != FlowExecutionStatus.paused &&
-                !_resumePending.containsKey(id)) break;
-            if (!await _ensureBlockSlot(id, scheduler, weight)) return;
-          }
+        // The scheduler can wait through a move. Re-read the actual input
+        // and destination from the execution that owns this slot.
+        while (true) {
+          await DirectoryMode.output(() async {
+            if (!(_live(id))) return;
+            final latest = _execution(id)!;
+            block = latest.snapshot!.flow.blocks[i];
+            if (i == 0 && FlowPayload.isFileType(flow.inputType)) {
+              current = FlowPayload.fromValue(
+                await resolveTaskFlowInputReference(
+                  FlowRunInput(
+                    text: latest.inputText,
+                    ownedStoragePath: latest.inputStoragePath,
+                    manifestStoragePath: latest.inputManifestStoragePath,
+                    manifestType: latest.inputManifestType,
+                    fileVersion: latest.inputFileVersion,
+                  ),
+                ),
+                flow.inputType,
+                fileVersion: latest.inputFileVersion,
+                mimeType: latest.inputMimeType,
+                fileName: latest.inputFileName,
+              );
+            } else if (i > 0) {
+              current = latest.subTasks[i - 1].result ?? current;
+            }
+            await _readable(current, flow.id);
+          });
+          if (!(_live(id))) return;
+
+          if (scheduler.holds(id) &&
+              _execution(id)?.status != FlowExecutionStatus.paused &&
+              !_resumePending.containsKey(id))
+            break;
+          if (!(await _ensureBlockSlot(id, scheduler, weight))) return;
         }
+
         final runner = _ref.read(taskFlowBlockRunnerProvider);
         final temporaryOutput = isFlowBlockTemporary(flow.blocks, i);
         final FlowPayload result;
@@ -2119,7 +2140,7 @@ class TaskFlowExecutionService {
           );
           scheduler.release(id);
         }
-        if (!_live(id)) {
+        if (!(_live(id))) {
           return;
         }
         var savedResult = result;
@@ -2175,9 +2196,9 @@ class TaskFlowExecutionService {
           }
         }
         await DirectoryMode.publish(() async {
-          if (!temporaryOutput)
+          if (!(temporaryOutput))
             savedResult = await _checkpoint(savedResult, id, step.id);
-          if (!await _notifier.saveStepResult(id, step.id, savedResult)) {
+          if (!(await _notifier.saveStepResult(id, step.id, savedResult))) {
             throw const TaskFlowPersistenceException('无法保存步骤结果，后续步骤尚未运行');
           }
         });
@@ -2187,7 +2208,7 @@ class TaskFlowExecutionService {
         }
       }
       await _waitUnpaused(id);
-      if (!_live(id)) {
+      if (!(_live(id))) {
         return;
       }
       _notifier.completeExecution(id);
@@ -2201,7 +2222,7 @@ class TaskFlowExecutionService {
     } on FlowSchedulerCancelledException {
       return;
     } catch (error) {
-      if (!_live(id)) {
+      if (!(_live(id))) {
         return;
       }
       if (error is TaskFlowPersistenceException) {
@@ -2229,12 +2250,12 @@ class TaskFlowExecutionService {
     _resumePending.clear();
     _restoredBatchPredecessors.clear();
     for (final barrier in _restoredBatchBarriers.values) {
-      if (!barrier.isCompleted) barrier.complete();
+      if (!(barrier.isCompleted)) barrier.complete();
     }
     _restoredBatchBarriers.clear();
     _manualCatCatchWaits.clear();
     for (final token in _activeRequestCancelTokens.values) {
-      if (!token.isCancelled) token.cancel();
+      if (!(token.isCancelled)) token.cancel();
     }
     _activeRequestCancelTokens.clear();
     for (final e in records) {
@@ -2249,7 +2270,7 @@ class TaskFlowExecutionService {
         _stopActions[e.id]?.call(e);
       }
       _stopActions.clear();
-      if (!_notifier.mounted) {
+      if (!(_notifier.mounted)) {
         return;
       }
       for (final e in records) {
@@ -2279,8 +2300,9 @@ class TaskFlowExecutionService {
         ? _ref.read(chatStreamManagerProvider)
         : null;
     _stopActions[execId] = (e) {
-      final activeStep =
-          e.subTasks.where((s) => s.id == flowSubTask.id).firstOrNull;
+      final activeStep = e.subTasks
+          .where((s) => s.id == flowSubTask.id)
+          .firstOrNull;
       final realId = activeStep?.subTaskId ?? flowSubTask.subTaskId;
       if (realId.startsWith('pending_')) {
         if (flowSubTask.subTaskType != 'catcatch') return;
@@ -2362,7 +2384,7 @@ class TaskFlowExecutionService {
       }
       for (var index = 0; index < collectionItems.length; index++) {
         final item = collectionItems[index];
-        if (!def.acceptsInput(item.type)) {
+        if (!(def.acceptsInput(item.type))) {
           throw BlockExecutionException(
             '第 ${index + 1} 项输出为${item.type.label}，「${def.label}」不支持此输入类型',
             blockType: def.typeKey.name,
@@ -2378,7 +2400,6 @@ class TaskFlowExecutionService {
         final errors = <String>[];
         for (var index = 0; index < collectionItems.length; index++) {
           FlowPayload currentInput() {
-            if (!DirectoryMode.enabled) return collectionItems[index];
             final steps = _execution(execId)!.subTasks;
             final position = steps.indexWhere((s) => s.id == flowSubTask.id);
             if (position == 0) return collectionItems[index];
@@ -2386,8 +2407,7 @@ class TaskFlowExecutionService {
           }
 
           final child = currentInput();
-          final existing = _execution(execId)
-              ?.subTasks
+          final existing = _execution(execId)?.subTasks
               .where((step) => step.id == flowSubTask.id)
               .firstOrNull
               ?.childOperations
@@ -2395,15 +2415,14 @@ class TaskFlowExecutionService {
               .firstOrNull;
           if (existing?.outcome == FlowStepOutcome.succeeded &&
               existing?.result != null) {
-            if (DirectoryMode.enabled)
-              await DirectoryMode.output(() async {
-                final live = _execution(execId)!;
-                final operation = live.subTasks
-                    .firstWhere((step) => step.id == flowSubTask.id)
-                    .childOperations
-                    .firstWhere((op) => op.sourceIndex == index);
-                await _readable(operation.result!, live.flowId);
-              });
+            await DirectoryMode.output(() async {
+              final live = _execution(execId)!;
+              final operation = live.subTasks
+                  .firstWhere((step) => step.id == flowSubTask.id)
+                  .childOperations
+                  .firstWhere((op) => op.sourceIndex == index);
+              await _readable(operation.result!, live.flowId);
+            });
             outputs.add(existing!.result!);
             continue;
           }
@@ -2415,11 +2434,11 @@ class TaskFlowExecutionService {
             taskId: existing?.taskId,
             outcome: FlowStepOutcome.running,
           );
-          if (!await execNotifier.updateChildOperation(
+          if (!(await execNotifier.updateChildOperation(
             execId,
             flowSubTask.id,
             operation,
-          )) {
+          ))) {
             throw const TaskFlowPersistenceException('无法保存集合子项启动状态');
           }
           execNotifier.updateSubTaskStatus(
@@ -2431,8 +2450,7 @@ class TaskFlowExecutionService {
           try {
             final latest = await DirectoryMode.publish(() async {
               final item = currentInput();
-              if (DirectoryMode.enabled)
-                await _readable(item, _execution(execId)!.flowId);
+              await _readable(item, _execution(execId)!.flowId);
               return item;
             });
             var output = await _executeBlockInner(
@@ -2452,11 +2470,11 @@ class TaskFlowExecutionService {
               temporaryOutput: temporaryOutput,
             );
             if (temporaryOutput && output.fileReference != null) {
-              if (!await FlowTemporaryArtifactStorage.ownsReference(
+              if (!(await FlowTemporaryArtifactStorage.ownsReference(
                 executionId: execId,
                 blockId: block.id,
                 reference: output.fileReference!,
-              )) {
+              ))) {
                 throw BlockExecutionException(
                   '集合第 ${index + 1} 项临时文件未写入任务流专属存储',
                   blockType: def.typeKey.name,
@@ -2472,11 +2490,10 @@ class TaskFlowExecutionService {
               );
             }
             await DirectoryMode.publish(() async {
-              if (!temporaryOutput)
+              if (!(temporaryOutput))
                 output = await _checkpoint(output, execId, flowSubTask.id);
               outputs.add(output);
-              final liveStep = _execution(execId)
-                  ?.subTasks
+              final liveStep = _execution(execId)?.subTasks
                   .where((step) => step.id == flowSubTask.id)
                   .firstOrNull;
               final succeeded = operation.copyWith(
@@ -2485,11 +2502,11 @@ class TaskFlowExecutionService {
                 result: output,
                 clearError: true,
               );
-              if (!await execNotifier.updateChildOperation(
+              if (!(await execNotifier.updateChildOperation(
                 execId,
                 flowSubTask.id,
                 succeeded,
-              )) {
+              ))) {
                 throw const TaskFlowPersistenceException('无法保存集合子项结果');
               }
             });
@@ -2498,8 +2515,7 @@ class TaskFlowExecutionService {
                 error is FlowSchedulerCancelledException) {
               rethrow;
             }
-            final liveStep = _execution(execId)
-                ?.subTasks
+            final liveStep = _execution(execId)?.subTasks
                 .where((step) => step.id == flowSubTask.id)
                 .firstOrNull;
             final failed = operation.copyWith(
@@ -2508,11 +2524,11 @@ class TaskFlowExecutionService {
               error: _failure(error),
               clearResult: true,
             );
-            if (!await execNotifier.updateChildOperation(
+            if (!(await execNotifier.updateChildOperation(
               execId,
               flowSubTask.id,
               failed,
-            )) {
+            ))) {
               throw const TaskFlowPersistenceException('无法保存集合子项失败状态');
             }
             errors.add('第 ${index + 1} 项：${_failure(error)}');
@@ -2533,7 +2549,7 @@ class TaskFlowExecutionService {
               : IOType.any,
         );
       }
-    } else if (!def.acceptsInput(input.type)) {
+    } else if (!(def.acceptsInput(input.type))) {
       execNotifier.updateSubTaskStatus(
         execId,
         flowSubTask.id,
@@ -2552,17 +2568,22 @@ class TaskFlowExecutionService {
       if (position < 0) throw const FlowFileChanged();
       if (position == 0) {
         try {
-          final path = await resolveTaskFlowInputReference(FlowRunInput(
-            text: live.inputText,
-            ownedStoragePath: live.inputStoragePath,
-            manifestStoragePath: live.inputManifestStoragePath,
-            manifestType: live.inputManifestType,
-            fileVersion: live.inputFileVersion,
-          ));
-          return FlowPayload.fromValue(path, input.type,
+          final path = await resolveTaskFlowInputReference(
+            FlowRunInput(
+              text: live.inputText,
+              ownedStoragePath: live.inputStoragePath,
+              manifestStoragePath: live.inputManifestStoragePath,
+              manifestType: live.inputManifestType,
               fileVersion: live.inputFileVersion,
-              mimeType: live.inputMimeType,
-              fileName: live.inputFileName);
+            ),
+          );
+          return FlowPayload.fromValue(
+            path,
+            input.type,
+            fileVersion: live.inputFileVersion,
+            mimeType: live.inputMimeType,
+            fileName: live.inputFileName,
+          );
         } catch (_) {
           throw const FlowFileChanged();
         }
@@ -2572,14 +2593,15 @@ class TaskFlowExecutionService {
       return itemIndex == null ? prior : prior.items![itemIndex];
     }
 
-    final readSelected = DirectoryMode.enabled && input.fileVersion != null
+    final readSelected = input.fileVersion != null
         ? ({int? maxBytes}) =>
-            input.readCurrent(currentPayload, maxBytes: maxBytes)
+              input.readCurrent(currentPayload, maxBytes: maxBytes)
         : null;
     switch (def.typeKey) {
       case BlockType.catcatch:
-        IOType? actualType =
-            block.outputTypesForNext(nextInputType).singleOrNull;
+        IOType? actualType = block
+            .outputTypesForNext(nextInputType)
+            .singleOrNull;
         FlowPayload? outputPayload;
         final result = await executeCatCatchBlock(
           def: def,
@@ -2596,7 +2618,8 @@ class TaskFlowExecutionService {
             _ref.read(localeProvider),
           ).notificationBannerTaskFailedHeading,
           // Explicit middle-block overrides take precedence, including zero.
-          durationSecOverride: catCatchDurationOverride ??
+          durationSecOverride:
+              catCatchDurationOverride ??
               (inputDurationSec > 0 ? inputDurationSec : null),
           nextInputType: nextInputType,
           onManualWait: (taskId) => _releaseManualCatCatchSlot(execId, taskId),
@@ -2635,7 +2658,7 @@ class TaskFlowExecutionService {
         return FlowPayload.fromValue(
           await executeAudioSeparationBlock(
             readSelected: readSelected,
-            unavailable: DirectoryMode.enabled ? _unavailable : null,
+            unavailable: _unavailable,
             onVersion: (value) => version = value,
             def: def,
             block: block,
@@ -2653,7 +2676,7 @@ class TaskFlowExecutionService {
         return FlowPayload.fromValue(
           await executeAsrBlock(
             readSelected: readSelected,
-            unavailable: DirectoryMode.enabled ? _unavailable : null,
+            unavailable: _unavailable,
             block: block,
             def: def,
             input: input.value,
@@ -2671,7 +2694,7 @@ class TaskFlowExecutionService {
         return FlowPayload.fromValue(
           await executeOcrBlock(
             readSelected: readSelected,
-            unavailable: DirectoryMode.enabled ? _unavailable : null,
+            unavailable: _unavailable,
             block: block,
             def: def,
             input: input.value,
@@ -2742,11 +2765,10 @@ class TaskFlowExecutionService {
             : null;
         return FlowPayload.fromValue(
           await executeChatBlock(
-            currentPayload:
-                DirectoryMode.enabled && (input.isFile || input.isCollection)
-                    ? currentPayload
-                    : null,
-            unavailable: DirectoryMode.enabled ? _unavailable : null,
+            currentPayload: input.isFile || input.isCollection
+                ? currentPayload
+                : null,
+            unavailable: _unavailable,
             block: block,
             def: def,
             input: input.value,
@@ -2764,8 +2786,10 @@ class TaskFlowExecutionService {
               chatAssistant,
               providerEntries,
               modelReference: modelReference,
-              fallback:
-                  _ref.read(chatStreamManagerProvider).adapter.endpointType,
+              fallback: _ref
+                  .read(chatStreamManagerProvider)
+                  .adapter
+                  .endpointType,
             ),
           ),
           def.outputType,

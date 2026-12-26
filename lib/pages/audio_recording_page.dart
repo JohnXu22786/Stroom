@@ -8,12 +8,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import '../services/directory_mode.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/tts_state_provider.dart';
 import '../services/storage_service.dart';
 import '../utils/file_manifest.dart';
-import '../utils/storage_file_publication.dart';
 
 import '../widgets/constrained_text.dart';
 
@@ -65,14 +63,14 @@ class RecordingActionButton extends StatelessWidget {
   final bool isLoading;
 
   RecordingActionButton withWidth(double width) => RecordingActionButton(
-        key: key,
-        onPressed: onPressed,
-        icon: icon,
-        label: label,
-        color: color,
-        width: width,
-        isLoading: isLoading,
-      );
+    key: key,
+    onPressed: onPressed,
+    icon: icon,
+    label: label,
+    color: color,
+    width: width,
+    isLoading: isLoading,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -425,40 +423,15 @@ class _AudioRecordingPageState extends ConsumerState<AudioRecordingPage> {
       final now = DateTime.now();
       final defaultName = '录音_${now.month}${now.day}_${now.hour}${now.minute}';
       var savedName = defaultName;
-      if (DirectoryMode.enabled) {
-        final saved =
-            await FileManifest.library.save('', defaultName, format, bytes);
-        savedName = saved.name;
-      } else {
-        final hash = computeAudioHash(bytes);
-        final record = AudioRecord(
-          name: defaultName,
-          hash: hash,
-          format: format,
-          createdAt: now,
-          size: bytes.length,
-          folder: '',
-          duration: _recordDurationSeconds,
-        );
-        await FileManifest.withStorageFileSaveLock(
-          record.storageFileName,
-          () async {
-            await publishStorageFiles<void, AudioRecord>(
-              publish: (writeFile) async {
-                await writeFile(record.storageFileName, bytes);
-                await FileManifest.addRecord(record);
-              },
-              loadRecords: FileManifest.loadRecordsStrict,
-              isReferenced: (candidate, fileName) =>
-                  candidate.storageFileName == fileName,
-              writeFile: FileManifest.writeFile,
-              readFile: FileManifest.readFile,
-              fileExists: FileManifest.fileExists,
-              deleteFile: FileManifest.deleteFile,
-            );
-          },
-        );
-      }
+
+      final saved = await FileManifest.library.save(
+        '',
+        defaultName,
+        format,
+        bytes,
+      );
+      savedName = saved.name;
+
       // 删除临时文件
       try {
         if (await file.exists()) {
@@ -468,12 +441,9 @@ class _AudioRecordingPageState extends ConsumerState<AudioRecordingPage> {
 
       if (mounted) {
         // 刷新记录列表
-        if (DirectoryMode.enabled) {
-          await ref.read(audioRecordsProvider.notifier).refreshAfterSave();
-        } else {
-          await ref.read(audioRecordsProvider.notifier).loadRecords();
-          await ref.read(folderListProvider.notifier).loadFolders();
-        }
+
+        await ref.read(audioRecordsProvider.notifier).refreshAfterSave();
+
         if (!mounted) return;
 
         _showSnackBar(_l10n.audioRecordingSaved(savedName));
@@ -546,8 +516,8 @@ class _AudioRecordingPageState extends ConsumerState<AudioRecordingPage> {
         child: !_isInitialized
             ? const CircularProgressIndicator()
             : kIsWeb
-                ? _buildWebNotice()
-                : _buildRecordingUI(theme),
+            ? _buildWebNotice()
+            : _buildRecordingUI(theme),
       ),
     );
   }
@@ -601,8 +571,8 @@ class _AudioRecordingPageState extends ConsumerState<AudioRecordingPage> {
             _recordedFilePath != null
                 ? _formatDuration(_recordDurationSeconds)
                 : (_isRecording || _isPaused
-                    ? _formatDuration(_recordDurationSeconds)
-                    : '00:00'),
+                      ? _formatDuration(_recordDurationSeconds)
+                      : '00:00'),
             style: TextStyle(
               fontSize: 48,
               fontWeight: FontWeight.w200,
@@ -610,8 +580,8 @@ class _AudioRecordingPageState extends ConsumerState<AudioRecordingPage> {
               color: _isPaused
                   ? Colors.orange
                   : _isRecording
-                      ? Colors.red
-                      : null,
+                  ? Colors.red
+                  : null,
             ),
           ),
           const SizedBox(height: 8),

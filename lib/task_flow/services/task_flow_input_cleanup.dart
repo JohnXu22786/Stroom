@@ -1,6 +1,9 @@
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+
 import '../../utils/directory_store.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/attachment_storage.dart';
@@ -22,7 +25,8 @@ class TaskFlowInputCleanup {
   static Future<void> Function(
     Iterable<String> references, {
     VoidCallback? onQueued,
-  })? enqueueAndRetryOverrideForTesting;
+  })?
+  enqueueAndRetryOverrideForTesting;
 
   static Future<void> enqueueAll(Iterable<String> references) {
     final additions = references.toSet();
@@ -36,16 +40,18 @@ class TaskFlowInputCleanup {
     _inMemoryPendingReferences.removeAll(additions);
   }
 
+  @visibleForTesting
+  static Future<void> Function(String, String)? beforeDiscardForTesting;
+
   static Future<void> discard(String path, String? version) async {
-    if (!AttachmentStorage.directoryMode) {
-      await AttachmentStorage.deleteFile(path);
-      return;
-    }
     final relative = AttachmentStorage.relativePath(path);
     if (relative == null || version == null) return;
     try {
-      await (await AttachmentStorage.directory)
-          .deleteFileIfVersion(relative, version);
+      await beforeDiscardForTesting?.call(path, version);
+      await (await AttachmentStorage.directory).deleteFileIfVersion(
+        relative,
+        version,
+      );
     } on DirectoryEntryUnavailable {
       // Already removed or moved by the user.
     }
@@ -60,12 +66,10 @@ class TaskFlowInputCleanup {
     if (override != null) {
       return override(references, onQueued: onQueued);
     }
-    final additions = AttachmentStorage.directoryMode
-        ? {
-            for (final path in references)
-              if (versions[path] != null) jsonEncode([path, versions[path]])
-          }
-        : references.toSet();
+    final additions = ({
+      for (final path in references)
+        if (versions[path] != null) jsonEncode([path, versions[path]]),
+    });
     if (additions.isEmpty) return Future<void>.value();
     return _track(_enqueueAndRetry(additions, onQueued));
   }
@@ -87,6 +91,7 @@ class TaskFlowInputCleanup {
 
   @visibleForTesting
   static void resetOverridesForTesting() {
+    beforeDiscardForTesting = null;
     retryPendingOverrideForTesting = null;
     enqueueAndRetryOverrideForTesting = null;
   }
@@ -101,7 +106,6 @@ class TaskFlowInputCleanup {
     for (final reference in pending) {
       try {
         if (reference.startsWith('[')) {
-          if (!AttachmentStorage.directoryMode) continue;
           final entry = jsonDecode(reference) as List;
           await discard(entry[0] as String, entry[1] as String);
         } else {

@@ -10,7 +10,6 @@ import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/widgets/folder_picker_dialog.dart';
 import 'package:stroom/widgets/mermaid_render_widget.dart';
 
-import '../services/directory_mode.dart';
 import '../utils/file_record.dart';
 import '../utils/directory_store.dart';
 import '../widgets/constrained_text.dart';
@@ -83,23 +82,12 @@ class MermaidChartPage extends StatefulWidget {
   @visibleForTesting
   final VoidCallback? testOnlyBeforeChartFolderNameLock;
 
-  /// Test-only hook called after a name is selected but before it is saved.
-  @visibleForTesting
-  final Future<void> Function(String name)? testOnlyAfterChartNameAllocation;
-
-  /// Test-only hook called after chart content is written but before the row
-  /// update is attempted.
-  @visibleForTesting
-  final Future<void> Function()? testOnlyBeforeChartRecordUpdate;
-
   const MermaidChartPage({
     super.key,
     this.initialCode,
     this.existingRecord,
     this.initialShowPreview = true,
     this.testOnlyBeforeChartFolderNameLock,
-    this.testOnlyAfterChartNameAllocation,
-    this.testOnlyBeforeChartRecordUpdate,
   });
 
   @override
@@ -128,8 +116,9 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
   @override
   void initState() {
     super.initState();
-    _editorMode =
-        widget.initialShowPreview ? EditorMode.split : EditorMode.edit;
+    _editorMode = widget.initialShowPreview
+        ? EditorMode.split
+        : EditorMode.edit;
   }
 
   @override
@@ -259,10 +248,10 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
     final currentCode = _codeController.text;
     final snippetWithUniqueDiagramEntityId =
         MermaidTemplates.assignUniqueDiagramEntityId(
-      currentCode,
-      snippet,
-      _selectedTypeId,
-    );
+          currentCode,
+          snippet,
+          _selectedTypeId,
+        );
     final snippetWithUniqueFlowchartSubgraphId = _selectedTypeId == 'flowchart'
         ? MermaidTemplates.assignUniqueFlowchartSubgraphId(
             currentCode,
@@ -277,9 +266,9 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
         : snippetWithUniqueFlowchartSubgraphId;
     final snippetWithUniqueRequirementId =
         MermaidTemplates.assignUniqueRequirementId(
-      currentCode,
-      snippetWithUniqueFlowchartNodeIds,
-    );
+          currentCode,
+          snippetWithUniqueFlowchartNodeIds,
+        );
     final insertionPoint = currentCode.lastIndexOf('\n');
     if (insertionPoint >= 0) {
       final codeToPreserve = currentCode.endsWith('\n')
@@ -380,7 +369,7 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
     try {
       // Show save dialog with filename input and folder picker.
       final folders = await TextManifest.getAllFolders();
-      if (!mounted) return;
+      if (!(mounted)) return;
 
       // Local controller - will be garbage collected after _saveChart completes.
       // Not explicitly disposed because the dialog's dismiss animation still
@@ -404,7 +393,7 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
         onRefreshFolders: () async => TextManifest.getAllFolders(),
       );
 
-      final unchangedName = DirectoryMode.enabled &&
+      final unchangedName =
           fileNameController.text == existingRecord?.name;
       final userFileName = unchangedName
           ? fileNameController.text
@@ -421,8 +410,8 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
 
       final baseName =
           !unchangedName && userFileName.toLowerCase().endsWith('.mmd')
-              ? userFileName.substring(0, userFileName.length - '.mmd'.length)
-              : userFileName;
+          ? userFileName.substring(0, userFileName.length - '.mmd'.length)
+          : userFileName;
       if (baseName.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(l10n.mermaidEditorEmptyFileName)),
@@ -436,7 +425,7 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
       // The following lock waits must not let newer editor text be lost when
       // this page closes after publishing the snapshot.
       await WidgetsBinding.instance.endOfFrame;
-      if (!mounted) return;
+      if (!(mounted)) return;
       final content = _codeController.text;
       if (content.trim().isEmpty) {
         _showEmptyChartError();
@@ -448,132 +437,33 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
           .label;
 
       final bytes = Uint8List.fromList(utf8.encode(content));
-      final hash = DirectoryMode.enabled ? '' : computeTextHash(bytes);
-      final storageFileName = '$hash.txt';
 
       // Use user-provided filename (without extension for storage consistency)
-      final saveName =
-          existingRecord == null ? '$baseName-$typeLabel' : baseName;
+      final saveName = existingRecord == null
+          ? '$baseName-$typeLabel'
+          : baseName;
       widget.testOnlyBeforeChartFolderNameLock?.call();
-      final fileName =
-          await MermaidFolderNameLock.withLock(selectedFolder, () async {
-        if (DirectoryMode.enabled) {
+      final fileName = await MermaidFolderNameLock.withLock(
+        selectedFolder,
+        () async {
           final saved = existingRecord == null
-              ? await TextManifest.library
-                  .save(selectedFolder, saveName, 'mmd', bytes)
+              ? await TextManifest.library.save(
+                  selectedFolder,
+                  saveName,
+                  'mmd',
+                  bytes,
+                )
               : await TextManifest.library.replace(
-                  existingRecord.id, selectedFolder, saveName, 'mmd', bytes,
-                  expectedVersion: existingRecord.fileVersion);
+                  existingRecord.id,
+                  selectedFolder,
+                  saveName,
+                  'mmd',
+                  bytes,
+                  expectedVersion: existingRecord.fileVersion,
+                );
           return saved.visibleFileName;
-        }
-        // Name selection and record publication must stay together so a
-        // concurrent Mermaid save sees the newly published name.
-        final records = await TextManifest.loadRecordsUncached();
-        var finalName = saveName;
-        var counter = 2;
-        bool hasNameConflict(TextRecord record) =>
-            record.id != existingRecord?.id &&
-            record.name == finalName &&
-            record.folder == selectedFolder;
-        while (records.any(hasNameConflict)) {
-          finalName = '$saveName ($counter)';
-          counter++;
-        }
-
-        await widget.testOnlyAfterChartNameAllocation?.call(finalName);
-
-        if (existingRecord == null) {
-          await TextManifest.withRecordSaveLock(hash, () async {
-            await TextManifest.writeText(storageFileName, content);
-            try {
-              await TextManifest.addRecord(
-                TextRecord(
-                  name: finalName,
-                  hash: hash,
-                  format: 'mmd',
-                  createdAt: DateTime.now(),
-                  size: bytes.length,
-                  folder: selectedFolder,
-                  textLength: content.length,
-                ),
-              );
-            } catch (error, stackTrace) {
-              try {
-                await TextManifest.deleteFileIfUnreferenced(
-                  hash,
-                  storageFileName,
-                );
-              } catch (cleanupError) {
-                debugPrint(
-                  'Failed to clean up Mermaid chart file $storageFileName '
-                  'after record registration failed: $cleanupError',
-                );
-              }
-              Error.throwWithStackTrace(error, stackTrace);
-            }
-          });
-        } else {
-          final updated = await TextManifest.withRecordSaveLocks(
-            existingRecord.id,
-            hash,
-            () async {
-              await TextManifest.writeText(storageFileName, content);
-              try {
-                await widget.testOnlyBeforeChartRecordUpdate?.call();
-                await TextManifest.updateRecord(
-                  TextRecord(
-                    id: existingRecord.id,
-                    name: finalName,
-                    hash: hash,
-                    format: existingRecord.format,
-                    createdAt: existingRecord.createdAt,
-                    modifiedAt: hash == existingRecord.hash
-                        ? existingRecord.modifiedAt
-                        : DateTime.now(),
-                    size: bytes.length,
-                    folder: selectedFolder,
-                    textLength: content.length,
-                  ),
-                );
-              } catch (error, stackTrace) {
-                try {
-                  await TextManifest.deleteFileIfUnreferenced(
-                    hash,
-                    storageFileName,
-                  );
-                } catch (cleanupError) {
-                  debugPrint(
-                    'Failed to clean up Mermaid chart file $storageFileName '
-                    'after record update failed: $cleanupError',
-                  );
-                }
-                TextManifest.invalidateCache();
-                Error.throwWithStackTrace(error, stackTrace);
-              }
-            },
-          );
-          if (!updated) {
-            throw StateError('The Mermaid chart was deleted before saving.');
-          }
-
-          if (hash != existingRecord.hash) {
-            try {
-              await TextManifest.deleteFileIfUnreferenced(
-                existingRecord.hash,
-                existingRecord.storagePath,
-              );
-            } catch (cleanupError) {
-              debugPrint(
-                'Failed to clean up old Mermaid chart file '
-                '${existingRecord.storagePath} after record update succeeded: '
-                '$cleanupError',
-              );
-            }
-          }
-        }
-
-        return '$finalName.mmd';
-      });
+        },
+      );
 
       if (mounted) {
         setState(() {
@@ -596,9 +486,11 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e is DirectoryEntryUnavailable
-                ? l10n.taskFlowUiSelectedFilesUnavailable(1)
-                : l10n.mermaidEditorSaveFailed(e.toString())),
+            content: Text(
+              e is DirectoryEntryUnavailable
+                  ? l10n.taskFlowUiSelectedFilesUnavailable(1)
+                  : l10n.mermaidEditorSaveFailed(e.toString()),
+            ),
             backgroundColor: Colors.red,
           ),
         );
@@ -652,8 +544,8 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
           else
             IconButton(
               icon: const Icon(Icons.save, size: 20),
-              tooltip:
-                  AppLocalizations.of(context)!.mermaidEditorSaveToTextStorage,
+              tooltip: AppLocalizations.of(context)!
+                  .mermaidEditorSaveToTextStorage,
               onPressed: _isSaveFlowActive ? null : _saveChart,
             ),
         ],
@@ -738,10 +630,10 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
                                       index >= 2) {
                                     final currentSnippet =
                                         MermaidTemplates.getSnippets(
-                                      'requirement',
-                                      code: _codeController.text,
-                                      strings: l10n,
-                                    )
+                                              'requirement',
+                                              code: _codeController.text,
+                                              strings: l10n,
+                                            )
                                             .firstWhere(
                                               (item) => item.$1 == label,
                                               orElse: () => (label, ''),
@@ -753,18 +645,18 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
                                   } else {
                                     final snippetToInsert =
                                         _selectedTypeId == 'gitGraph' &&
-                                                index == 3
-                                            ? MermaidTemplates.getSnippets(
+                                            index == 3
+                                        ? MermaidTemplates.getSnippets(
                                                 'gitGraph',
                                                 code: _codeController.text,
                                                 strings: l10n,
                                               )
-                                                .firstWhere(
-                                                  (item) => item.$1 == label,
-                                                  orElse: () => (label, ''),
-                                                )
-                                                .$2
-                                            : snippet;
+                                              .firstWhere(
+                                                (item) => item.$1 == label,
+                                                orElse: () => (label, ''),
+                                              )
+                                              .$2
+                                        : snippet;
                                     if (snippetToInsert.isNotEmpty) {
                                       _insertSnippet(snippetToInsert);
                                     }
@@ -866,8 +758,9 @@ class _MermaidChartPageState extends State<MermaidChartPage> {
         }
 
         // Vertical layout for narrow split mode, edit mode, or preview mode
-        final editorHeight =
-            isSplitMode ? availableHeight * _splitEditorHeightRatio : 0.0;
+        final editorHeight = isSplitMode
+            ? availableHeight * _splitEditorHeightRatio
+            : 0.0;
 
         return Stack(
           children: [

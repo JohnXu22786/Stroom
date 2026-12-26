@@ -5,7 +5,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart'
     show debugPrint, kIsWeb, visibleForTesting;
-import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -482,85 +481,48 @@ class ManifestDatabase {
     });
   }
 
-  /// Migrate legacy shared folders into the requested per-type tables.
-  ///
-  /// By default this migrates all media categories and removes the legacy
-  /// table. A partial category restore passes only the categories it migrated
-  /// and keeps the shared table until the remaining categories are current.
-  /// Idempotent — safe to call multiple times.
+  /// Only JSON installations need an explicit per-type folder conversion.
+  /// SQLite schema upgrades are transactional. Never modify residual SQLite
+  /// tables during format validation: directory snapshots do not store them.
   static Future<void> migrateLegacyFoldersToPerType({
     Set<String>? onlyFolderTables,
     bool removeLegacyTable = true,
   }) async {
-    final targetFolderTables = ManifestTables.allPerTypeFolderTables
-        .where(
-          (folderTable) =>
-              onlyFolderTables == null ||
-              onlyFolderTables.contains(folderTable),
-        )
+    if (!_useJsonStore) return;
+    final targets = ManifestTables.allPerTypeFolderTables
+        .where((table) => onlyFolderTables == null || onlyFolderTables.contains(table))
         .toList();
-    if (_useJsonStore) {
-      if (kIsWeb && _webData == null) {
-        await _migrateLegacyFoldersWeb(
-          folderTables: targetFolderTables,
-          removeLegacyTable: removeLegacyTable,
-        );
-        return;
-      }
-      await _loadWebData();
-      await _migrateLegacyFoldersJsonV2(
-        folderTables: targetFolderTables,
+    if (kIsWeb && _webData == null) {
+      await _migrateLegacyFoldersWeb(
+        folderTables: targets,
         removeLegacyTable: removeLegacyTable,
       );
       return;
     }
-    // For SQLite, the onUpgrade path in _initDatabase already copies
-    // legacy folders to per-type tables and drops the legacy table.
-    // We verify this by checking the legacy table no longer exists
-    // after the DB is initialized.
-    Database? db;
-    try {
-      db = await database;
-    } on MissingPluginException catch (e) {
-      // Database not available (e.g. in test mode without enableTestMode).
-      // The migration will be handled by onUpgrade when the DB is
-      // actually initialized.
-      await AppLogService.warning('ManifestDatabase',
-          'migrateLegacyFoldersToPerType: DB not available, skipping: $e');
-      debugPrint(
-          '[ManifestDatabase] migrateLegacyFoldersToPerType: DB not available, '
-          'skipping: $e');
-      return;
+    await _loadWebData();
+    await _migrateLegacyFoldersJsonV2(
+      folderTables: targets,
+      removeLegacyTable: removeLegacyTable,
+    );
+  }
+
+  /// Intermediate native versions could leave a shared table behind.
+  /// Merge its paths in memory so even empty folders survive cutover.
+  static Future<List<String>> readNativeCutoverFolders(
+    Database db,
+    String recordTable,
+  ) async {
+    final rows = await db.query(ManifestTables.folderTableFor(recordTable));
+    final paths = rows.map((row) => row['path'] as String).toSet();
+    final legacy = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+      [ManifestTables.folders],
+    );
+    if (legacy.isNotEmpty) {
+      final shared = await db.query(ManifestTables.folders);
+      paths.addAll(shared.map((row) => row['path'] as String));
     }
-    try {
-      // If the legacy table somehow still exists (e.g. from an intermediate
-      // version), migrate and drop it.
-      final tables = await db.rawQuery(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
-        [ManifestTables.folders],
-      );
-      if (tables.isNotEmpty) {
-        final rows = await db.query(ManifestTables.folders);
-        if (rows.isNotEmpty) {
-          for (final row in rows) {
-            final path = row['path'] as String;
-            for (final ft in targetFolderTables) {
-              await db.insert(ft, {'path': path},
-                  conflictAlgorithm: ConflictAlgorithm.ignore);
-            }
-          }
-        }
-        if (removeLegacyTable) {
-          await db.execute('DROP TABLE IF EXISTS ${ManifestTables.folders}');
-        }
-      }
-    } catch (e) {
-      await AppLogService.error(
-          'ManifestDatabase', 'migrateLegacyFoldersToPerType SQLite error: $e');
-      debugPrint(
-          '[ManifestDatabase] migrateLegacyFoldersToPerType SQLite error: $e');
-      rethrow;
-    }
+    return paths.toList();
   }
 
   /// Validate the persisted Web manifest after startup migration without
@@ -1597,9 +1559,7 @@ class ManifestDatabase {
       }
       final db = await database;
       if (recordTable != null) {
-        final folderTable = ManifestTables.folderTableFor(recordTable);
-        final rows = await db.query(folderTable);
-        return rows.map((r) => r['path'] as String).toList();
+        return await readNativeCutoverFolders(db, recordTable);
       }
       // 无 recordTable 时合并所有四种类型的文件夹
       final all = <String>{};

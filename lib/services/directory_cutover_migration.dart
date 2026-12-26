@@ -5,21 +5,20 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:idb_shim/idb_browser.dart' show idbFactoryBrowser;
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+
+import 'storage_service.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../utils/directory_store.dart';
 import '../utils/folder_path_utils.dart';
-import '../utils/file_manifest.dart' show FileManifest;
-import '../utils/image_manifest.dart' show ImageManifest;
-import '../utils/text_manifest.dart' show TextManifest;
-import '../utils/video_manifest.dart' show VideoManifest;
 import '../utils/web_file_store.dart';
 import '../utils/atomic_file.dart';
 import '../utils/free_space.dart' as free_space;
 
 import 'task_references.dart';
 import 'directory_mode.dart';
+import 'legacy_directory_reader.dart';
 
 const _stagingOwner = '.stroom-migration-stage-owner-v1';
 
@@ -104,6 +103,18 @@ class DirectoryReferenceMapping {
 /// Pure, preflightable conversion from indexed records to ordinary paths.
 /// No storage is mutated while this plan is built.
 class DirectoryMigrationPlan {
+  /// Reserve only exact cache names for known hash-era originals. Never
+  /// apply a suffix filter to a live directory or to unrelated files.
+  static Iterable<String> legacyPreviews(String root, String hash) sync* {
+    if (!RegExp(r'^[0-9a-f]{32}$').hasMatch(hash)) return;
+    if (root == 'pictures') {
+      yield '${hash}_thumb.png';
+      yield '${hash}_thumb_v2.png';
+    } else if (root == 'videos') {
+      yield '${hash}_thumb.jpg';
+    }
+  }
+
   DirectoryMigrationPlan._({
     required this.root,
     required this.files,
@@ -954,7 +965,7 @@ abstract final class DirectoryReferenceMigration {
     final String? source;
     late final File file;
     if (documentsPath == null) {
-      final bytes = await WebFileStore.read('task_snapshots/$path');
+      final bytes = await WebFileStore.read(path);
       source = bytes == null ? null : utf8.decode(bytes);
     } else {
       file = File(p.join(documentsPath, path));
@@ -992,7 +1003,7 @@ abstract final class DirectoryReferenceMigration {
     final contents = jsonEncode(decoded);
     if (documentsPath == null) {
       await WebFileStore.write(
-        'task_snapshots/$path',
+        path,
         Uint8List.fromList(utf8.encode(contents)),
       );
     } else {
@@ -1071,10 +1082,10 @@ abstract final class LegacyDirectoryPlans {
       throw StateError('Legacy directory plans must be read before cutover');
     }
     final result = <String, DirectoryMigrationPlan>{};
-    final pictures = await ImageManifest.loadRecordsStrict();
+    final pictures = await LegacyDirectoryReader.images();
     result['pictures'] = DirectoryMigrationPlan.build(
       root: 'pictures',
-      folders: await ImageManifest.getAllFolders(),
+      folders: await LegacyDirectoryReader.imageFolders(),
       files: [
         for (final record in pictures)
           await _file(
@@ -1083,9 +1094,9 @@ abstract final class LegacyDirectoryPlans {
             folder: record.folder,
             name: record.name,
             format: record.format,
-            storagePath: record.storageFileName,
+            storagePath: record.legacyStorageFileName,
             size: record.size,
-            read: ImageManifest.readFile,
+            read: (path) => LegacyDirectoryReader.read('pictures', path),
           ),
       ],
     );
@@ -1093,10 +1104,10 @@ abstract final class LegacyDirectoryPlans {
       'pictures',
       result['pictures']!,
     );
-    final videos = await VideoManifest.loadRecordsStrict();
+    final videos = await LegacyDirectoryReader.videos();
     result['videos'] = DirectoryMigrationPlan.build(
       root: 'videos',
-      folders: await VideoManifest.getAllFolders(),
+      folders: await LegacyDirectoryReader.videoFolders(),
       files: [
         for (final record in videos)
           await _file(
@@ -1105,9 +1116,9 @@ abstract final class LegacyDirectoryPlans {
             folder: record.folder,
             name: record.name,
             format: record.format,
-            storagePath: record.storageFileName,
+            storagePath: record.legacyStorageFileName,
             size: record.size,
-            read: VideoManifest.readFile,
+            read: (path) => LegacyDirectoryReader.read('videos', path),
           ),
       ],
     );
@@ -1115,10 +1126,10 @@ abstract final class LegacyDirectoryPlans {
       'videos',
       result['videos']!,
     );
-    final texts = await TextManifest.loadRecordsStrict();
+    final texts = await LegacyDirectoryReader.texts();
     result['texts'] = DirectoryMigrationPlan.build(
       root: 'texts',
-      folders: await TextManifest.getAllFolders(),
+      folders: await LegacyDirectoryReader.textFolders(),
       files: [
         for (final record in texts)
           await _file(
@@ -1127,17 +1138,17 @@ abstract final class LegacyDirectoryPlans {
             folder: record.folder,
             name: record.name,
             format: record.format,
-            storagePath: record.storageFileName,
+            storagePath: record.legacyStorageFileName,
             size: record.size,
-            read: TextManifest.readFile,
+            read: (path) => LegacyDirectoryReader.read('texts', path),
           ),
       ],
     );
     result['texts'] = await _includeUnindexedFiles('texts', result['texts']!);
-    final audio = await FileManifest.loadRecordsStrict();
+    final audio = await LegacyDirectoryReader.audio();
     result['tts_audio'] = DirectoryMigrationPlan.build(
       root: 'tts_audio',
-      folders: await FileManifest.getAllFolders(),
+      folders: await LegacyDirectoryReader.audioFolders(),
       files: [
         for (final record in audio)
           await _file(
@@ -1146,12 +1157,12 @@ abstract final class LegacyDirectoryPlans {
             folder: record.folder,
             name: record.name,
             format: record.format,
-            storagePath: record.storageFileName,
+            storagePath: record.legacyStorageFileName,
             size: record.size,
-            read: FileManifest.readFile,
-            companionPath: record.textStoragePath,
+            read: (path) => LegacyDirectoryReader.read('tts_audio', path),
+            companionPath: record.legacyTextStoragePath,
             companionFallback: record.sourceText,
-            companionLegacyStoragePath: record.textStoragePath,
+            companionLegacyStoragePath: record.legacyTextStoragePath,
           ),
       ],
     );
@@ -1163,9 +1174,7 @@ abstract final class LegacyDirectoryPlans {
       root: 'attachments',
       files: kIsWeb
           ? await _readWebAttachments()
-          : await _readNativeAttachments(
-              (await getApplicationDocumentsDirectory()).path,
-            ),
+          : await _readNativeAttachments(await AppStorage.directory),
     );
     return Map.unmodifiable(result);
   }
@@ -1178,7 +1187,12 @@ abstract final class LegacyDirectoryPlans {
     for (final file in plan.files) {
       final prefix = '$root/';
       if (file.source.legacyStoragePath.startsWith(prefix)) {
-        indexed.add(file.source.legacyStoragePath.substring(prefix.length));
+        final name = file.source.legacyStoragePath.substring(prefix.length);
+        indexed.add(name);
+        indexed.addAll(DirectoryMigrationPlan.legacyPreviews(
+          root,
+          p.posix.withoutExtension(name),
+        ));
       }
       if (file.source.companionLegacyStoragePath?.startsWith(prefix) == true) {
         indexed.add(
@@ -1210,8 +1224,8 @@ abstract final class LegacyDirectoryPlans {
         );
       }
     } else {
-      final documents = await getApplicationDocumentsDirectory();
-      final store = DirectoryStore.native(root, documentsPath: documents.path);
+      final documents = await AppStorage.directory;
+      final store = DirectoryStore.native(root, documentsPath: documents);
       for (final entry in (await store.scanFiles()).entries) {
         final relative = entry.key;
         if (indexed.contains(relative)) continue;

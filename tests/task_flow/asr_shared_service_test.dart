@@ -1,5 +1,6 @@
 // ignore_for_file: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member, use_null_aware_elements
 
+import '../support/directory_fixtures.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -26,7 +27,6 @@ import 'package:stroom/task_flow/models/task_flow_execution.dart';
 import 'package:stroom/task_flow/providers/task_flow_execution_provider.dart';
 import 'package:stroom/task_flow/services/block_executors/asr_executor.dart';
 import 'package:stroom/utils/audio_utils.dart';
-import 'package:stroom/utils/file_manifest.dart';
 import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/utils/web_file_store.dart';
 
@@ -141,6 +141,7 @@ class _MemoryRetryAdapter
 }
 
 void main() {
+  useTestDirectories(widgets: true);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Directory directory;
@@ -163,8 +164,6 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
     BackgroundTaskNotifier.debugDisablePersistence = true;
-    FileManifest.invalidateCache();
-    TextManifest.invalidateCache();
     executions = TaskFlowExecutionNotifier();
     background = BackgroundTaskNotifier();
     execId = executions.addExecution(flowId: 'flow', flowName: 'Flow');

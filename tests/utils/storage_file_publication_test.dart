@@ -11,20 +11,20 @@ void main() {
   final thumbnail = Uint8List.fromList([4, 5]);
 
   ImageRecord imageRecord() => ImageRecord(
-        name: 'image',
-        hash: 'image-hash',
-        format: 'png',
-        createdAt: DateTime(2025),
-        size: content.length,
-      );
+    name: 'image',
+    hash: 'image-hash',
+    format: 'png',
+    createdAt: DateTime(2025),
+    size: content.length,
+  );
 
   VideoRecord videoRecord() => VideoRecord(
-        name: 'video',
-        hash: 'video-hash',
-        format: 'mp4',
-        createdAt: DateTime(2025),
-        size: content.length,
-      );
+    name: 'video',
+    hash: 'video-hash',
+    format: 'mp4',
+    createdAt: DateTime(2025),
+    size: content.length,
+  );
 
   test('failed image publication removes new content and thumbnail', () async {
     final record = imageRecord();
@@ -61,7 +61,7 @@ void main() {
 
   test('failed video publication removes new content and thumbnail', () async {
     final record = videoRecord();
-    final thumbName = VideoManifest.thumbnailFileName(record.hash);
+    final thumbName = 'preview.png';
     final files = <String, Uint8List>{};
 
     await expectLater(
@@ -74,8 +74,7 @@ void main() {
         loadRecords: () async => [],
         isReferenced: (candidate, fileName) =>
             candidate.hash == record.hash &&
-            (fileName == candidate.storageFileName ||
-                fileName == VideoManifest.thumbnailFileName(candidate.hash)),
+            (fileName == candidate.storageFileName || fileName == thumbName),
         writeFile: (name, bytes) async {
           files[name] = bytes;
           return null;

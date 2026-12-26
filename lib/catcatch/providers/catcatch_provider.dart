@@ -1,17 +1,20 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:path/path.dart' as p;
-import '../../services/directory_mode.dart';
+
 import '../../services/task_references.dart';
 import '../../services/storage_service.dart';
 import '../../providers/locale_provider.dart';
 import '../../services/background_service.dart';
+
 import 'package:uuid/uuid.dart';
 import 'package:dio/dio.dart' show CancelToken;
+
 import '../models/catcatch_task.dart';
 import 'catcatch_provider_shared.dart';
 import '../models/media_resource.dart';
@@ -32,8 +35,8 @@ import '../../task_flow/services/flow_temporary_artifact_storage.dart';
 /// 管理所有下载任务的生命周期：创建、执行、暂停、重试、删除。
 final catcatchTasksProvider =
     StateNotifierProvider<CatCatchNotifier, List<CatCatchTask>>((ref) {
-  return CatCatchNotifier(ref);
-});
+      return CatCatchNotifier(ref);
+    });
 
 // =============================================================================
 // StateNotifier
@@ -85,7 +88,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
       Duration(seconds: _taskRestoreRetryDelaySeconds),
       () {
         _taskRestoreRetryTimer = null;
-        if (!mounted) return;
+        if (!(mounted)) return;
         if (_activeTaskRestorations > 0) {
           _scheduleTaskRestoreRetry();
           return;
@@ -97,8 +100,8 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     final nextDelaySeconds = _taskRestoreRetryDelaySeconds * 2;
     _taskRestoreRetryDelaySeconds =
         nextDelaySeconds < _maximumTaskRestoreRetryDelaySeconds
-            ? nextDelaySeconds
-            : _maximumTaskRestoreRetryDelaySeconds;
+        ? nextDelaySeconds
+        : _maximumTaskRestoreRetryDelaySeconds;
   }
 
   void _cancelTaskRestoreRetry({bool resetDelay = false}) {
@@ -123,34 +126,46 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
   /// [deferSingleResourceSelection] lets flows inspect a sole resource before download.
   ///
   /// 返回新任务 ID。
-  String addTask(String url, int expectedDurationSec,
-      {String videoFolder = '',
-      String audioFolder = '',
-      String? taskId,
-      bool flowManagedSelection = false,
-      bool deferSingleResourceSelection = false}) {
-    return _addTask(url, expectedDurationSec,
-        videoFolder: videoFolder,
-        audioFolder: audioFolder,
-        taskId: taskId,
-        flowManagedSelection: flowManagedSelection,
-        deferSingleResourceSelection: deferSingleResourceSelection);
+  String addTask(
+    String url,
+    int expectedDurationSec, {
+    String videoFolder = '',
+    String audioFolder = '',
+    String? taskId,
+    bool flowManagedSelection = false,
+    bool deferSingleResourceSelection = false,
+  }) {
+    return _addTask(
+      url,
+      expectedDurationSec,
+      videoFolder: videoFolder,
+      audioFolder: audioFolder,
+      taskId: taskId,
+      flowManagedSelection: flowManagedSelection,
+      deferSingleResourceSelection: deferSingleResourceSelection,
+    );
   }
 
   /// Adds a task-flow download whose saved file belongs to its execution and
   /// block rather than the user's selected media folder.
-  String addTemporaryTask(String url, int expectedDurationSec,
-      {String? taskId,
-      required String executionId,
-      required String blockId,
-      bool flowManagedSelection = false,
-      bool deferSingleResourceSelection = false}) {
-    return _addTask(url, expectedDurationSec,
-        taskId: taskId,
-        temporaryExecutionId: executionId,
-        temporaryBlockId: blockId,
-        flowManagedSelection: flowManagedSelection,
-        deferSingleResourceSelection: deferSingleResourceSelection);
+  String addTemporaryTask(
+    String url,
+    int expectedDurationSec, {
+    String? taskId,
+    required String executionId,
+    required String blockId,
+    bool flowManagedSelection = false,
+    bool deferSingleResourceSelection = false,
+  }) {
+    return _addTask(
+      url,
+      expectedDurationSec,
+      taskId: taskId,
+      temporaryExecutionId: executionId,
+      temporaryBlockId: blockId,
+      flowManagedSelection: flowManagedSelection,
+      deferSingleResourceSelection: deferSingleResourceSelection,
+    );
   }
 
   /// Creates one persisted parent task whose URL entries run sequentially.
@@ -198,14 +213,17 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     return parentId;
   }
 
-  String _addTask(String url, int expectedDurationSec,
-      {String videoFolder = '',
-      String audioFolder = '',
-      String? taskId,
-      String? temporaryExecutionId,
-      String? temporaryBlockId,
-      bool flowManagedSelection = false,
-      bool deferSingleResourceSelection = false}) {
+  String _addTask(
+    String url,
+    int expectedDurationSec, {
+    String videoFolder = '',
+    String audioFolder = '',
+    String? taskId,
+    String? temporaryExecutionId,
+    String? temporaryBlockId,
+    bool flowManagedSelection = false,
+    bool deferSingleResourceSelection = false,
+  }) {
     final id = taskId ?? const Uuid().v4();
     final metadata = <String, String>{
       if (videoFolder.isNotEmpty) 'videoFolder': videoFolder,
@@ -403,7 +421,8 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     }
 
     // 如果重试的步骤在 downloading 之前，需要清除 selectedMedia 让用户重新选择
-    final clearSelection = StepType.values.indexOf(stepType) <
+    final clearSelection =
+        StepType.values.indexOf(stepType) <
         StepType.values.indexOf(StepType.downloading);
 
     final updatedTask = task.copyWith(
@@ -478,8 +497,8 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
         else
           task,
     ];
-    if (!_groupChildren(parent)
-        .any((child) => child.status == TaskStatus.waiting)) {
+    if (!(_groupChildren(parent)
+        .any((child) => child.status == TaskStatus.waiting))) {
       return;
     }
     _updateGroupStatus(parentId, TaskStatus.running, clearError: true);
@@ -513,23 +532,27 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
   }
 
   List<CatCatchTask> _groupChildren(CatCatchTask parent) => [
-        for (final id in parent.groupChildIds)
-          for (final task in state)
-            if (task.id == id) task,
-      ];
+    for (final id in parent.groupChildIds)
+      for (final task in state)
+        if (task.id == id) task,
+  ];
 
   CatCatchTask _resetGroupChild(CatCatchTask task) => task.copyWith(
-        status: TaskStatus.waiting,
-        progress: 0,
-        clearError: true,
-        clearCompletedAt: true,
-        clearDownloadedFilePath: true,
-        clearSelectedMedia: true,
-        steps: StepType.values.map((type) => StepStatus.pending(type)).toList(),
-      );
+    status: TaskStatus.waiting,
+    progress: 0,
+    clearError: true,
+    clearCompletedAt: true,
+    clearDownloadedFilePath: true,
+    clearSelectedMedia: true,
+    steps: StepType.values.map((type) => StepStatus.pending(type)).toList(),
+  );
 
-  void _updateGroupStatus(String parentId, TaskStatus status,
-      {String? error, bool clearError = false}) {
+  void _updateGroupStatus(
+    String parentId,
+    TaskStatus status, {
+    String? error,
+    bool clearError = false,
+  }) {
     final index = state.lastIndexWhere((task) => task.id == parentId);
     if (index < 0) return;
     state = [
@@ -555,18 +578,22 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     if (children.any((child) => child.status == TaskStatus.running)) return;
     final next = children.where((child) => child.status == TaskStatus.waiting);
     if (next.isEmpty) {
-      final failedCount =
-          children.where((child) => child.status == TaskStatus.failed).length;
+      final failedCount = children
+          .where((child) => child.status == TaskStatus.failed)
+          .length;
       _updateGroupStatus(
         parentId,
         failedCount == 0 ? TaskStatus.completed : TaskStatus.failed,
-        error:
-            failedCount == 0 ? null : '$failedCount child download(s) failed',
+        error: failedCount == 0
+            ? null
+            : '$failedCount child download(s) failed',
       );
       return;
     }
-    final child =
-        next.first.copyWith(status: TaskStatus.running, clearError: true);
+    final child = next.first.copyWith(
+      status: TaskStatus.running,
+      clearError: true,
+    );
     state = [
       for (final task in state)
         if (task.id == child.id) child else task,
@@ -594,25 +621,27 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
       await _removalBarrier!.future;
     }
     await change.update(
-        read: () => state,
-        publish: (tasks) => state = tasks,
-        persist: _persistCurrentReferences,
-        identity: (task) => task.runtimeIdentity,
-        fields: (task) => <String, dynamic>{
-              'downloadedFilePath': task.downloadedFilePath,
-              'outputVersion': task.outputVersion,
-              'metadata': Map.of(task.metadata)
-            },
-        rewrite: change.catcatch,
-        apply: (task, row) => task.copyWith(
-            metadata: row['metadata'],
-            downloadedFilePath: row['downloadedFilePath'],
-            outputVersion: row['outputVersion'],
-            clearDownloadedFilePath: row['downloadedFilePath'] == null));
+      read: () => state,
+      publish: (tasks) => state = tasks,
+      persist: _persistCurrentReferences,
+      identity: (task) => task.runtimeIdentity,
+      fields: (task) => <String, dynamic>{
+        'downloadedFilePath': task.downloadedFilePath,
+        'outputVersion': task.outputVersion,
+        'metadata': Map.of(task.metadata),
+      },
+      rewrite: change.catcatch,
+      apply: (task, row) => task.copyWith(
+        metadata: row['metadata'],
+        downloadedFilePath: row['downloadedFilePath'],
+        outputVersion: row['outputVersion'],
+        clearDownloadedFilePath: row['downloadedFilePath'] == null,
+      ),
+    );
   }
 
   Future<bool> clearDownloadedFilePath(String id) async {
-    if (!mounted) return false;
+    if (!(mounted)) return false;
     state = state.map((task) {
       if (task.id != id) return task;
       final metadata = Map<String, String>.from(task.metadata)
@@ -629,7 +658,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     while (_removalBarrier != null) {
       await _removalBarrier!.future;
     }
-    if (!mounted) return false;
+    if (!(mounted)) return false;
     return _writeSnapshot(state);
   }
 
@@ -639,7 +668,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
       await _removalBarrier!.future;
     }
     final cleanupGeneration = _serviceCleanupGeneration;
-    if (!mounted) return false;
+    if (!(mounted)) return false;
     final removedIds = ids.toSet();
     if (removedIds.isEmpty) return true;
 
@@ -647,15 +676,17 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     _removalBarrier = gate;
     try {
       final removalTargets = Set<Object>.identity()
-        ..addAll(state
-            .where((task) => removedIds.contains(task.id))
-            .map((task) => task.runtimeIdentity));
+        ..addAll(
+          state
+              .where((task) => removedIds.contains(task.id))
+              .map((task) => task.runtimeIdentity),
+        );
       final proposed = state
           .where((task) => !removalTargets.contains(task.runtimeIdentity))
           .toList();
       // A deferred or failed write retains the selected rows, so it must not
       // leave restore tombstones that would discard them during reconciliation.
-      if (!await _writeSnapshot(proposed)) return false;
+      if (!(await _writeSnapshot(proposed))) return false;
       if (cleanupGeneration > _persistedServiceCleanupGeneration) {
         _persistedServiceCleanupGeneration = cleanupGeneration;
       }
@@ -672,14 +703,14 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
           if (token != null &&
               removalTargets.contains(_cancelTokenOwners[token])) {
             _cancelTokens.remove(id);
-            if (!token.isCancelled) token.cancel();
+            if (!(token.isCancelled)) token.cancel();
           }
         }
         for (final task in removed) {
           unawaited(_cleanupTaskFiles(task, remainingTasks: remaining));
         }
       }
-      if (!mounted) {
+      if (!(mounted)) {
         // Deferred ordinary writes own this snapshot after disposal. Only a
         // successful removal may remove its selected rows from the final flush.
         _disposedSnapshot = _disposedSnapshot
@@ -700,17 +731,21 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
   }
 
   /// 清理任务关联的临时文件
-  Future<void> _cleanupTaskFiles(CatCatchTask? task,
-      {Iterable<CatCatchTask> remainingTasks = const []}) async {
+  Future<void> _cleanupTaskFiles(
+    CatCatchTask? task, {
+    Iterable<CatCatchTask> remainingTasks = const [],
+  }) async {
     if (task == null) return;
     try {
       final appDirPath = await AppStorage.directory;
       Iterable<CatCatchTask> currentRemainingTasks() =>
           mounted ? state : (_disposedSnapshot ?? remainingTasks);
-      await cleanupTaskFiles(task,
-          appDirPath: appDirPath,
-          remainingTasks: currentRemainingTasks(),
-          remainingTasksProvider: currentRemainingTasks);
+      await cleanupTaskFiles(
+        task,
+        appDirPath: appDirPath,
+        remainingTasks: currentRemainingTasks(),
+        remainingTasksProvider: currentRemainingTasks,
+      );
     } catch (e) {
       debugPrint('[CatCatchNotifier] Failed to clean up task files: $e');
     }
@@ -722,10 +757,12 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
   /// 对于已完成的任务，不会删除最终保存的文件（[downloadedFilePath]）。
   /// [appDirPath] 可选，指定应用目录路径；未指定时使用 [AppStorage.directory]。
   @visibleForTesting
-  static Future<void> cleanupTaskFiles(CatCatchTask task,
-      {String? appDirPath,
-      Iterable<CatCatchTask> remainingTasks = const [],
-      Iterable<CatCatchTask> Function()? remainingTasksProvider}) async {
+  static Future<void> cleanupTaskFiles(
+    CatCatchTask task, {
+    String? appDirPath,
+    Iterable<CatCatchTask> remainingTasks = const [],
+    Iterable<CatCatchTask> Function()? remainingTasksProvider,
+  }) async {
     final appDir = appDirPath ?? await AppStorage.directory;
     Iterable<CatCatchTask> currentRemainingTasks() =>
         remainingTasksProvider?.call() ?? remainingTasks;
@@ -739,8 +776,10 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
           return true;
         }
         if (remainingTask.status != TaskStatus.completed &&
-            _mediaDerivedArtifacts(remainingTask, appDir).any((artifact) =>
-                _normalizedFilePath(artifact.path) == normalizedPath)) {
+            _mediaDerivedArtifacts(remainingTask, appDir).any(
+              (artifact) =>
+                  _normalizedFilePath(artifact.path) == normalizedPath,
+            )) {
           return true;
         }
       }
@@ -752,10 +791,16 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     final progressDir = p.join(appDir, 'catcatch', '.progress');
     final progressPath = p.join(progressDir, taskProgressFileName(task.id));
     if (await _isCanonicalPathWithin(
-        progressPath, progressDir, catcatchDir, appDir)) {
-      await _deleteFileBestEffort(File(progressPath),
-          shouldDelete: () =>
-              !currentRemainingTasks().any((current) => current.id == task.id));
+      progressPath,
+      progressDir,
+      catcatchDir,
+      appDir,
+    )) {
+      await _deleteFileBestEffort(
+        File(progressPath),
+        shouldDelete: () =>
+            !currentRemainingTasks().any((current) => current.id == task.id),
+      );
     }
 
     // 2. 对于未完成的任务，删除它已记录的 downloadedFilePath
@@ -766,11 +811,21 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
       final downloadsDir = p.join(catcatchDir, 'downloads');
       final convertedDir = p.join(catcatchDir, 'converted');
       if (await _isCanonicalPathWithin(
-              downloadedFilePath, downloadsDir, catcatchDir, appDir) ||
+            downloadedFilePath,
+            downloadsDir,
+            catcatchDir,
+            appDir,
+          ) ||
           await _isCanonicalPathWithin(
-              downloadedFilePath, convertedDir, catcatchDir, appDir)) {
-        await _deleteFileBestEffort(File(downloadedFilePath),
-            shouldDelete: () => !isInUse(downloadedFilePath));
+            downloadedFilePath,
+            convertedDir,
+            catcatchDir,
+            appDir,
+          )) {
+        await _deleteFileBestEffort(
+          File(downloadedFilePath),
+          shouldDelete: () => !isInUse(downloadedFilePath),
+        );
       }
     }
 
@@ -780,10 +835,15 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     final downloadsDir = p.join(catcatchDir, 'downloads');
     final convertedDir = p.join(catcatchDir, 'converted');
     for (final artifact in _mediaDerivedArtifacts(task, appDir)) {
-      final managedDir =
-          p.isWithin(convertedDir, artifact.path) ? convertedDir : downloadsDir;
-      if (!await _isCanonicalPathWithin(
-          artifact.path, managedDir, catcatchDir, appDir)) {
+      final managedDir = p.isWithin(convertedDir, artifact.path)
+          ? convertedDir
+          : downloadsDir;
+      if (!(await _isCanonicalPathWithin(
+        artifact.path,
+        managedDir,
+        catcatchDir,
+        appDir,
+      ))) {
         continue;
       }
       bool shouldDelete() => !isInUse(artifact.path);
@@ -801,7 +861,11 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
   /// Checks a path after resolving existing symlinks in its path components.
   /// Missing leaf paths are resolved against their nearest existing parent.
   static Future<bool> _isCanonicalPathWithin(
-      String path, String root, String managedRoot, String appRoot) async {
+    String path,
+    String root,
+    String managedRoot,
+    String appRoot,
+  ) async {
     final canonicalPath = await _canonicalizePath(path);
     final canonicalRoot = await _canonicalizePath(root);
     final canonicalManagedRoot = await _canonicalizePath(managedRoot);
@@ -811,8 +875,10 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
         canonicalManagedRoot != null &&
         canonicalAppRoot != null &&
         p.equals(canonicalManagedRoot, p.join(canonicalAppRoot, 'catcatch')) &&
-        p.equals(canonicalRoot,
-            p.join(canonicalManagedRoot, p.basename(p.normalize(root)))) &&
+        p.equals(
+          canonicalRoot,
+          p.join(canonicalManagedRoot, p.basename(p.normalize(root))),
+        ) &&
         p.isWithin(canonicalRoot, canonicalPath);
   }
 
@@ -830,7 +896,9 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
   }
 
   static List<FileSystemEntity> _mediaDerivedArtifacts(
-      CatCatchTask task, String appDir) {
+    CatCatchTask task,
+    String appDir,
+  ) {
     final media = task.selectedMedia;
     if (media == null) return const [];
 
@@ -844,8 +912,9 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     // The downloader writes the non-dot temp file while the executor checks
     // the dot-prefixed variant when resuming.
     final tempSuffix = DefaultRules.tempFileSuffix;
-    final taskSuffix =
-        base64Url.encode(utf8.encode(task.id)).replaceAll('=', '');
+    final taskSuffix = base64Url
+        .encode(utf8.encode(task.id))
+        .replaceAll('=', '');
     final artifacts = <FileSystemEntity>[
       File(p.join(downloadDir, '$fileName$tempSuffix')),
       File(p.join(downloadDir, '$fileName.$taskSuffix$tempSuffix')),
@@ -897,13 +966,15 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
         ),
     ];
     try {
-      for (final entity
-          in Directory(downloadDir).listSync(followLinks: false)) {
+      for (final entity in Directory(
+        downloadDir,
+      ).listSync(followLinks: false)) {
         final name = p.basename(entity.path);
         if ((entity is File && partialPattern.hasMatch(name)) ||
             (entity is Directory &&
-                playlistPartsPatterns
-                    .any((pattern) => pattern.hasMatch(name)))) {
+                playlistPartsPatterns.any(
+                  (pattern) => pattern.hasMatch(name),
+                ))) {
           artifacts.add(entity);
         }
       }
@@ -919,8 +990,10 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
   /// 取消下载后写入句柄可能尚未释放（Windows 上打开的文件无法删除），
   /// 因此重试几次直到句柄释放，避免残留半下载文件。
   /// 重试间隔为 150ms × 尝试次数（锁定句柄的单元测试依赖该节奏）。
-  static Future<void> _deleteFileBestEffort(File file,
-      {bool Function()? shouldDelete}) async {
+  static Future<void> _deleteFileBestEffort(
+    File file, {
+    bool Function()? shouldDelete,
+  }) async {
     for (var attempt = 0; attempt < 4; attempt++) {
       try {
         if (await file.exists()) {
@@ -936,8 +1009,10 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
   }
 
   /// 删除目录（递归），失败时短暂重试（与 [_deleteFileBestEffort] 同理）。
-  static Future<void> _deleteDirBestEffort(Directory dir,
-      {bool Function()? shouldDelete}) async {
+  static Future<void> _deleteDirBestEffort(
+    Directory dir, {
+    bool Function()? shouldDelete,
+  }) async {
     for (var attempt = 0; attempt < 4; attempt++) {
       try {
         if (await dir.exists()) {
@@ -950,7 +1025,8 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
       }
     }
     debugPrint(
-        '[CatCatchNotifier] Failed to delete directory after retries: $dir');
+      '[CatCatchNotifier] Failed to delete directory after retries: $dir',
+    );
   }
 
   /// 用户确认继续处理特殊格式（在 converting 步骤前调用）
@@ -978,25 +1054,29 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
   /// 用户选择媒体资源（在 userSelecting 步骤后调用）
   ///
   /// [mergeAudioUrl] 如果非空，表示需要将指定音频 URL 合并到选中的视频中。
-  void selectMedia(String taskId, MediaResource media,
-      {String? mergeAudioUrl}) {
+  void selectMedia(
+    String taskId,
+    MediaResource media, {
+    String? mergeAudioUrl,
+  }) {
     final index = state.lastIndexWhere((t) => t.id == taskId);
     if (index < 0) return;
     final encodedCandidates =
         state[index].metadata[CatCatchTask.flowSelectionCandidatesKey];
     if (encodedCandidates != null) {
-      final candidates =
-          (jsonDecode(encodedCandidates) as List).cast<String>().toSet();
+      final candidates = (jsonDecode(encodedCandidates) as List)
+          .cast<String>()
+          .toSet();
       final identityVersioned = state[index].metadata.containsKey(
-            CatCatchTask.flowSelectionCandidatesIdentityVersionKey,
-          );
-      if (!CatCatchTask.flowSelectionCandidateAllowed(
+        CatCatchTask.flowSelectionCandidatesIdentityVersionKey,
+      );
+      if (!(CatCatchTask.flowSelectionCandidateAllowed(
         candidates: candidates,
         identity: media.selectionIdentity,
         url: media.url,
         hasByteRange: media.hasByteRange,
         identityVersioned: identityVersioned,
-      )) {
+      ))) {
         return;
       }
     }
@@ -1039,7 +1119,9 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
   /// Narrows the task-flow ambiguity picker without changing CatCatch's
   /// detected resource list. The allow-list rejects stale UI selections.
   void setFlowSelectionCandidates(
-      String taskId, List<MediaResource> candidates) {
+    String taskId,
+    List<MediaResource> candidates,
+  ) {
     final index = state.lastIndexWhere((task) => task.id == taskId);
     if (index < 0) return;
     final task = state[index];
@@ -1048,7 +1130,8 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
       ..[CatCatchTask.flowSelectionCandidatesIdentityVersionKey] =
           CatCatchTask.flowSelectionCandidatesIdentityVersion
       ..[CatCatchTask.flowSelectionCandidatesKey] = jsonEncode(
-          candidates.map((media) => media.selectionIdentity).toList());
+        candidates.map((media) => media.selectionIdentity).toList(),
+      );
     final updated = task.copyWith(metadata: metadata);
     state = [
       for (int i = 0; i < state.length; i++)
@@ -1133,10 +1216,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     metadata['pendingConfirm'] = 'done';
     metadata.remove('pendingConfirmFormat');
 
-    final task = state[index].copyWith(
-      metadata: metadata,
-      steps: steps,
-    );
+    final task = state[index].copyWith(metadata: metadata, steps: steps);
     state = [
       for (int i = 0; i < state.length; i++)
         if (i == index) task else state[i],
@@ -1174,8 +1254,9 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
       // 迁移旧数据：userSelecting 中但 detectedMedia 为空的任务标记为失败
       final migrated = [
         for (final task in tasks)
-          if (task.steps
-                  .any((s) => s.type == StepType.userSelecting && s.running) &&
+          if (task.steps.any(
+                (s) => s.type == StepType.userSelecting && s.running,
+              ) &&
               task.detectedMedia.isEmpty)
             task.copyWith(
               status: TaskStatus.failed,
@@ -1257,7 +1338,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
 
     // 取消所有运行中的操作
     for (final token in _cancelTokens.values) {
-      if (!token.isCancelled) token.cancel();
+      if (!(token.isCancelled)) token.cancel();
     }
     _cancelTokens.clear();
 
@@ -1282,18 +1363,17 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     required CatCatchTask task,
     required void Function(CatCatchTask updated) onUpdate,
     required CancelToken cancelToken,
-  }) =>
-      TaskExecutor.executeTask(
-        currentTask: () => DirectoryMode.enabled && mounted
-            ? state
-                .where((item) => item.runtimeIdentity == task.runtimeIdentity)
-                .firstOrNull
-            : null,
-        task: task,
-        onUpdate: onUpdate,
-        cancelToken: cancelToken,
-        locale: ref.read(localeProvider),
-      );
+  }) => TaskExecutor.executeTask(
+    currentTask: () => mounted
+        ? state
+              .where((item) => item.runtimeIdentity == task.runtimeIdentity)
+              .firstOrNull
+        : null,
+    task: task,
+    onUpdate: onUpdate,
+    cancelToken: cancelToken,
+    locale: ref.read(localeProvider),
+  );
 
   @visibleForTesting
   Future<String?> retryFromStepForTask({
@@ -1301,19 +1381,18 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     required StepType fromStep,
     required void Function(CatCatchTask updated) onUpdate,
     required CancelToken cancelToken,
-  }) =>
-      TaskExecutor.retryFromStep(
-        currentTask: () => DirectoryMode.enabled && mounted
-            ? state
-                .where((item) => item.runtimeIdentity == task.runtimeIdentity)
-                .firstOrNull
-            : null,
-        task: task,
-        fromStep: fromStep,
-        onUpdate: onUpdate,
-        cancelToken: cancelToken,
-        locale: ref.read(localeProvider),
-      );
+  }) => TaskExecutor.retryFromStep(
+    currentTask: () => mounted
+        ? state
+              .where((item) => item.runtimeIdentity == task.runtimeIdentity)
+              .firstOrNull
+        : null,
+    task: task,
+    fromStep: fromStep,
+    onUpdate: onUpdate,
+    cancelToken: cancelToken,
+    locale: ref.read(localeProvider),
+  );
 
   void _markTaskFailedAfterBackgroundServiceStartup(String taskId) {
     final index = state.lastIndexWhere((current) => current.id == taskId);
@@ -1323,10 +1402,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     state = [
       for (int i = 0; i < state.length; i++)
         if (i == index)
-          state[i].copyWith(
-            status: TaskStatus.failed,
-            error: '后台服务启动失败，任务未执行',
-          )
+          state[i].copyWith(status: TaskStatus.failed, error: '后台服务启动失败，任务未执行')
         else
           state[i],
     ];
@@ -1364,15 +1440,16 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
           }
           final index = state.lastIndexWhere((t) => t.id == updated.id);
           if (index >= 0) {
-            if (DirectoryMode.enabled) {
-              final current = state[index];
-              updated = updated.copyWith(metadata: {
+            final current = state[index];
+            updated = updated.copyWith(
+              metadata: {
                 ...updated.metadata,
                 for (final key in ['audioFolder', 'videoFolder'])
                   if (current.metadata[key] != null)
                     key: current.metadata[key]!,
-              });
-            }
+              },
+            );
+
             final currentStatus = state[index].status;
             // 如果外部已将任务暂停，保留暂停状态，不覆盖
             if (currentStatus == TaskStatus.paused &&
@@ -1401,7 +1478,8 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
       } else {
         // 返回 null 时可能是等待用户选择
         debugPrint(
-            '[CatCatchNotifier] Task waiting for user selection: ${task.id}');
+          '[CatCatchNotifier] Task waiting for user selection: ${task.id}',
+        );
       }
       _advanceOwningGroupIfTerminal(task.id);
     } catch (e) {
@@ -1417,10 +1495,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
         state = [
           for (int i = 0; i < state.length; i++)
             if (i == index)
-              state[i].copyWith(
-                status: TaskStatus.failed,
-                error: e.toString(),
-              )
+              state[i].copyWith(status: TaskStatus.failed, error: e.toString())
             else
               state[i],
         ];
@@ -1483,7 +1558,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
             final current = state[index];
             final mergedMetadata = Map<String, String>.from(current.metadata);
             for (final key in task.metadata.keys) {
-              if (!updated.metadata.containsKey(key)) {
+              if (!(updated.metadata.containsKey(key))) {
                 mergedMetadata.remove(key);
               }
             }
@@ -1496,15 +1571,17 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
             final runtimeUpdate = updated.copyWith(
               url: current.url,
               expectedDurationSec: current.expectedDurationSec,
-              title:
-                  current.title != task.title ? current.title : updated.title,
+              title: current.title != task.title
+                  ? current.title
+                  : updated.title,
               createdAt: current.createdAt,
               statusChangedAt: updated.status == task.status
                   ? current.statusChangedAt
                   : updated.statusChangedAt,
               metadata: mergedMetadata,
             );
-            final next = current.status == TaskStatus.paused &&
+            final next =
+                current.status == TaskStatus.paused &&
                     updated.status == TaskStatus.running
                 // 如果外部已将任务暂停，保留暂停状态，不覆盖
                 ? runtimeUpdate.copyWith(status: TaskStatus.paused)
@@ -1521,7 +1598,8 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
 
       if (result != null) {
         debugPrint(
-            '[CatCatchNotifier] Task retry completed: ${task.id} → $result');
+          '[CatCatchNotifier] Task retry completed: ${task.id} → $result',
+        );
       }
       _advanceOwningGroupIfTerminal(task.id);
     } catch (e) {
@@ -1536,10 +1614,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
         state = [
           for (int i = 0; i < state.length; i++)
             if (i == index)
-              state[i].copyWith(
-                status: TaskStatus.failed,
-                error: e.toString(),
-              )
+              state[i].copyWith(status: TaskStatus.failed, error: e.toString())
             else
               state[i],
         ];
@@ -1572,7 +1647,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
         ),
       );
     }
-    if (!mounted) {
+    if (!(mounted)) {
       final snapshot = _disposedSnapshot;
       if (snapshot == null) return Future<void>.value();
       final persistence = _disposedPersistence ??= _writeSnapshot(snapshot);
@@ -1640,8 +1715,9 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
         }
         if (_activeTaskRestorations == 0 && !_taskRestoreNeedsRetry) {
           final persistedTaskIds = snapshot.map((task) => task.id).toSet();
-          _removedTaskIdsDuringRestore
-              .removeWhere((id) => !persistedTaskIds.contains(id));
+          _removedTaskIdsDuringRestore.removeWhere(
+            (id) => !persistedTaskIds.contains(id),
+          );
           _snapshotWriteDeferred = false;
         }
         return true;
@@ -1685,7 +1761,7 @@ class CatCatchNotifier extends StateNotifier<List<CatCatchTask>> {
     final dirPath = await AppStorage.directory;
     final catcatchDir = Directory(p.join(dirPath, 'catcatch'));
     try {
-      if (!await catcatchDir.exists()) {
+      if (!(await catcatchDir.exists())) {
         await catcatchDir.create(recursive: true);
       }
     } catch (_) {
@@ -1705,11 +1781,13 @@ List<MediaResource> recoveredBrowserMediaResources({
   final seen = <String>{};
   for (final url in mediaUrls) {
     if (!url.startsWith('http') || !seen.add(url)) continue;
-    resources.add(recoveredBrowserMediaResource(
-      url: url,
-      initiator: initiatorsByUrl[url] ?? fallbackInitiator,
-      mimeType: mimeTypesByUrl[url],
-    ));
+    resources.add(
+      recoveredBrowserMediaResource(
+        url: url,
+        initiator: initiatorsByUrl[url] ?? fallbackInitiator,
+        mimeType: mimeTypesByUrl[url],
+      ),
+    );
   }
   return resources;
 }
@@ -1721,11 +1799,13 @@ MediaResource recoveredBrowserMediaResource({
 }) {
   final (name, ext) = SniffingEngine.parseFileName(url);
   final normalizedMimeType = mimeType?.split(';').first.trim().toLowerCase();
-  final isPlaylist = ['m3u8', 'm3u', 'mpd'].contains(ext) ||
+  final isPlaylist =
+      ['m3u8', 'm3u', 'mpd'].contains(ext) ||
       normalizedMimeType == 'application/vnd.apple.mpegurl' ||
       normalizedMimeType == 'application/x-mpegurl' ||
       normalizedMimeType == 'application/dash+xml';
-  final isPlayableByMime = normalizedMimeType?.startsWith('audio/') == true ||
+  final isPlayableByMime =
+      normalizedMimeType?.startsWith('audio/') == true ||
       normalizedMimeType?.startsWith('video/') == true;
   return MediaResource(
     url: url,
@@ -1733,7 +1813,8 @@ MediaResource recoveredBrowserMediaResource({
     ext: ext,
     mimeType: mimeType,
     initiator: initiator,
-    isPlayable: !isPlaylist &&
+    isPlayable:
+        !isPlaylist &&
         (isPlayableByMime || (ext.isNotEmpty && !['ts', 'ev1'].contains(ext))),
     isPlaylist: isPlaylist,
   );

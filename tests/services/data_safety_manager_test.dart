@@ -1,3 +1,4 @@
+import '../support/directory_fixtures.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -6,7 +7,6 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/services/app_log_service.dart';
-import 'package:stroom/services/data_integrity_checker.dart';
 import 'package:stroom/services/data_safety_manager.dart';
 import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/services/manifest_database.dart';
@@ -94,6 +94,7 @@ final class _FailingListDirectory extends Fake implements Directory {
 }
 
 void main() {
+  useTestDirectories();
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late String appDir;
@@ -578,7 +579,6 @@ void main() {
         });
         WebFileStore.disableTestMode();
         addTearDown(WebFileStore.enableTestMode);
-        FileManifest.invalidateCache();
 
         final audioDir = Directory(p.join(appDir, 'tts_audio'));
         await audioDir.create(recursive: true);
@@ -614,7 +614,6 @@ void main() {
         expect(await legacyAudio.exists(), isTrue,
             reason: 'the live record must keep its legacy source referenced');
 
-        FileManifest.invalidateCache();
         await FileManifest.loadRecords();
         expect(await legacyAudio.exists(), isFalse,
             reason:

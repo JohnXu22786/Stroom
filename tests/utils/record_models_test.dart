@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stroom/services/manifest_database_shared.dart';
+import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/utils/file_manifest.dart';
 import 'package:stroom/utils/image_manifest.dart';
 import 'package:stroom/utils/text_manifest.dart';
@@ -119,18 +120,60 @@ void main() {
       expect(restored.textLength, equals(88));
     });
 
-    test('subtitle records use their selected extension for stored files', () {
-      TextRecord subtitle(String format) => TextRecord(
-            name: 'transcript',
-            hash: 'h_subtitle',
-            format: format,
-            createdAt: DateTime(2026),
-            size: 10,
-          );
+    test('library paths are identities and legacy paths remain readable', () {
+      DirectoryMode.enabled = true;
+      addTearDown(() => DirectoryMode.enabled = false);
+      TextRecord subtitle(String format, String id) => TextRecord(
+        id: id,
+        name: 'transcript',
+        hash: 'h_subtitle',
+        format: format,
+        createdAt: DateTime(2026),
+        size: 10,
+      );
 
-      expect(subtitle('txt').storagePath, 'h_subtitle.txt');
-      expect(subtitle('srt').storagePath, 'h_subtitle.srt');
-      expect(subtitle('vtt').storageFileName, 'h_subtitle.vtt');
+      expect(subtitle('txt', 'texts/a.txt').storagePath, 'texts/a.txt');
+      expect(subtitle('srt', 'texts/a.srt').storagePath, 'texts/a.srt');
+      expect(subtitle('vtt', 'texts/a.vtt').storageFileName, 'texts/a.vtt');
+      expect(
+        subtitle('srt', 'texts/a.srt').legacyStorageFileName,
+        'h_subtitle.srt',
+      );
+
+      final audio = AudioRecord(
+        id: 'lessons/one.wav',
+        name: 'one',
+        hash: 'h_audio',
+        format: 'wav',
+        createdAt: DateTime(2026),
+        size: 10,
+      );
+      expect(audio.storageFileName, 'lessons/one.wav');
+      expect(audio.textStoragePath, 'lessons/one.wav.txt');
+      expect(audio.legacyStorageFileName, 'h_audio.wav');
+      expect(audio.legacyTextStoragePath, 'h_audio.txt');
+
+      final image = ImageRecord(
+        id: 'folder/photo.png',
+        name: 'photo',
+        hash: 'h_image',
+        format: 'png',
+        createdAt: DateTime(2026),
+        size: 10,
+      );
+      expect(image.storageFileName, 'folder/photo.png');
+      expect(image.legacyStorageFileName, 'h_image.png');
+
+      final video = VideoRecord(
+        id: 'folder/clip.mp4',
+        name: 'clip',
+        hash: 'h_video',
+        format: 'mp4',
+        createdAt: DateTime(2026),
+        size: 10,
+      );
+      expect(video.storageFileName, 'folder/clip.mp4');
+      expect(video.legacyStorageFileName, 'h_video.mp4');
     });
 
     test('旧数据缺失 modifiedAt 时回退为 createdAt（向后兼容）', () {
@@ -229,17 +272,19 @@ void main() {
 
       expect(row['id'], equals('r1'));
       expect(
-          row['created_at'],
-          equals(DateTime.parse('2024-05-01T10:20:30.000')
-              .millisecondsSinceEpoch));
+        row['created_at'],
+        equals(
+          DateTime.parse('2024-05-01T10:20:30.000').millisecondsSinceEpoch,
+        ),
+      );
       expect(row['source_text'], equals('hello'));
       expect(row['text_length'], equals(5));
       expect(row['folder'], equals(''));
     });
 
     test('dbRowToRecord maps snake_case keys to camelCase', () {
-      final epoch =
-          DateTime.parse('2024-05-01T10:20:30.000').millisecondsSinceEpoch;
+      final epoch = DateTime.parse('2024-05-01T10:20:30.000')
+          .millisecondsSinceEpoch;
       final record = dbRowToRecord({
         'id': 'r1',
         'created_at': epoch,
@@ -272,19 +317,29 @@ void main() {
     });
 
     test('folderTableFor maps every record table to its folder table', () {
-      expect(ManifestTables.folderTableFor(ManifestTables.textRecords),
-          equals(ManifestTables.textFolders));
-      expect(ManifestTables.folderTableFor(ManifestTables.audioRecords),
-          equals(ManifestTables.audioFolders));
-      expect(ManifestTables.folderTableFor(ManifestTables.imageRecords),
-          equals(ManifestTables.imageFolders));
-      expect(ManifestTables.folderTableFor(ManifestTables.videoRecords),
-          equals(ManifestTables.videoFolders));
+      expect(
+        ManifestTables.folderTableFor(ManifestTables.textRecords),
+        equals(ManifestTables.textFolders),
+      );
+      expect(
+        ManifestTables.folderTableFor(ManifestTables.audioRecords),
+        equals(ManifestTables.audioFolders),
+      );
+      expect(
+        ManifestTables.folderTableFor(ManifestTables.imageRecords),
+        equals(ManifestTables.imageFolders),
+      );
+      expect(
+        ManifestTables.folderTableFor(ManifestTables.videoRecords),
+        equals(ManifestTables.videoFolders),
+      );
     });
 
     test('folderTableFor throws on unknown record table', () {
-      expect(() => ManifestTables.folderTableFor('unknown_table'),
-          throwsArgumentError);
+      expect(
+        () => ManifestTables.folderTableFor('unknown_table'),
+        throwsArgumentError,
+      );
     });
   });
 }

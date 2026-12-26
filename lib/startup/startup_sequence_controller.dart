@@ -13,6 +13,7 @@ import '../services/data_migration_service.dart';
 import '../services/data_safety_manager.dart';
 import '../services/directory_cutover_migration.dart';
 import '../services/directory_mode.dart';
+import '../utils/web_file_store.dart';
 import '../services/storage_service.dart';
 import '../services/startup_data_validation_unavailable.dart';
 import '../services/startup_preferences.dart';
@@ -192,6 +193,9 @@ class StartupSequenceController {
         await DirectoryCutoverCoordinator.recoverInterruptedNative(
           await AppStorage.directory,
         );
+      }
+      if (_enableDirectoryCutover && kIsWeb) {
+        await WebFileStore.migrateTaskSnapshots();
       }
       await BackupService.recoverInterruptedRestores();
 

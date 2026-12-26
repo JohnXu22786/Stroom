@@ -120,6 +120,21 @@ class DirectoryStore {
         return target;
       }, write: true);
 
+  /// End the IndexedDB transaction before awaiting browser media events.
+  Future<Object?> _webFile(String path) async {
+    if (_database == null) return null;
+    return _run((s) async {
+      await s.require(path, folder: false);
+      return s.web!.getObject('$root/$path');
+    });
+  }
+
+  Future<int> webVideoDuration(String path) async =>
+      blobs.videoDurationMillis(await _webFile(path));
+
+  Future<T?> withWebFileUrl<T>(String path, Future<T?> Function(String) use) async =>
+      blobs.withFileUrl(await _webFile(path), use);
+
   Future<int> fileSize(String path) => _run((s) async {
         await s.require(path, folder: false);
         return s.fileSize(path);
@@ -360,11 +375,11 @@ class DirectoryStore {
       }, write: true);
 
   // Include name selection in the critical section, even across instances.
-  static Future<void> _pending = Future.value();
+  static Future<void>? _pending;
 
   Future<T> _run<T>(Future<T> Function(_Session) action, {bool write = false}) {
     if (_database != null) return _transaction(action, write);
-    final result = _pending.then((_) async {
+    final result = (_pending ?? Future<void>.value()).then((_) async {
       final dir = _directory!;
       final type = await FileSystemEntity.type(dir, followLinks: false);
       if (type == FileSystemEntityType.notFound) {
@@ -374,7 +389,11 @@ class DirectoryStore {
       }
       return action(_Session(dir, null));
     });
-    _pending = result.then<void>((_) {}, onError: (Object _) {});
+    final tail = result.then<void>((_) {}, onError: (Object _) {});
+    _pending = tail;
+    tail.then((_) {
+      if (identical(_pending, tail)) _pending = null;
+    });
     return result;
   }
 

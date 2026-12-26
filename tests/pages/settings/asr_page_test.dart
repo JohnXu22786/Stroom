@@ -1,3 +1,4 @@
+import '../../support/directory_fixtures.dart';
 import 'dart:typed_data';
 import 'dart:io';
 
@@ -174,6 +175,7 @@ ProviderEntry _createAsrEntry({bool withModels = true}) {
 }
 
 void main() {
+  useTestDirectories(widgets: true);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('German empty state scrolls when scaled content is taller', (
@@ -635,7 +637,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Add a test audio record so the picker shows file items
-      await FileManifest.addRecord(
+      await seedFile(FileManifest.library,
         AudioRecord(
           name: '测试录音',
           hash: 'test_hash',
@@ -669,7 +671,7 @@ void main() {
 
       // Add a test audio record and its file so the picker shows file items
       // and selection can succeed (readFile needs the file to exist)
-      await FileManifest.addRecord(
+      await seedFile(FileManifest.library,
         AudioRecord(
           name: '测试录音',
           hash: 'test_hash_2',
@@ -678,7 +680,7 @@ void main() {
           size: 1024,
         ),
       );
-      await FileManifest.writeFile(
+      await putBytes(FileManifest.library,
         'test_hash_2.wav',
         Uint8List.fromList([1, 2, 3]),
       );
@@ -718,7 +720,7 @@ void main() {
         4, 0, 0, 0,
         0x41, 0x56, 0x49, 0x20, // AVI
       ]);
-      await FileManifest.addRecord(
+      await seedFile(FileManifest.library,
         AudioRecord(
           name: '不支持的录音',
           hash: hash,
@@ -727,7 +729,7 @@ void main() {
           size: aviBytes.length,
         ),
       );
-      await FileManifest.writeFile('$hash.wav', aviBytes);
+      await putBytes(FileManifest.library, '$hash.wav', aviBytes);
 
       await tester.pumpWidget(_buildTestApp());
       await tester.pumpAndSettle();
@@ -750,7 +752,7 @@ void main() {
     ) async {
       const hash = 'malformed_wave_recording';
       final wavBytes = _truncatedWaveBytes();
-      await FileManifest.addRecord(
+      await seedFile(FileManifest.library,
         AudioRecord(
           name: '损坏的录音',
           hash: hash,
@@ -759,7 +761,7 @@ void main() {
           size: wavBytes.length,
         ),
       );
-      await FileManifest.writeFile('$hash.wav', wavBytes);
+      await putBytes(FileManifest.library, '$hash.wav', wavBytes);
 
       await tester.pumpWidget(_buildTestApp());
       await tester.pumpAndSettle();

@@ -1,5 +1,7 @@
+import "package:stroom/services/storage_service.dart";
 // ignore_for_file: invalid_use_of_visible_for_testing_member
 
+import '../support/directory_fixtures.dart';
 import 'dart:async';
 import 'package:stroom/services/directory_mode.dart';
 import 'package:stroom/utils/file_record.dart';
@@ -163,6 +165,18 @@ bool _startButtonEnabled(WidgetTester tester) {
 }
 
 void main() {
+  useTestDirectories(widgets: true);
+  setUp(() {
+    AppStorage.resetCache();
+    // Picker I/O runs in runAsync. Do not start native cleanup from the
+    // fake clock when a test unmounts a builder with unsubmitted inputs.
+    TaskFlowInputCleanup.enqueueAndRetryOverrideForTesting =
+        (references, {onQueued}) async {
+      expect(references, everyElement(startsWith('attachments/')));
+      onQueued?.call();
+    };
+  });
+  tearDown(AppStorage.resetCache);
   tearDown(TaskFlowInputCleanup.resetOverridesForTesting);
 
   group('Task flow run-mode input adapts to the FIRST block', () {
@@ -171,7 +185,6 @@ void main() {
       (tester) async {
         SharedPreferences.setMockInitialValues({});
         ManifestDatabase.enableTestMode();
-        ImageManifest.invalidateCache();
         final folderName =
             'ocr_picker_${DateTime.now().microsecondsSinceEpoch}';
         final pictureRoot = Directory('${Directory.current.path}/pictures');
@@ -179,7 +192,7 @@ void main() {
         final pictureDirectory = Directory('${pictureRoot.path}/$folderName');
         pictureDirectory.createSync(recursive: true);
         final now = DateTime(2026, 1, 1);
-        final validRecord = ImageRecord(
+        var validRecord = ImageRecord(
           id: 'valid-image',
           name: 'Available image',
           hash: '$folderName/available',
@@ -196,9 +209,8 @@ void main() {
           size: 4,
         );
         addTearDown(() async {
-          await ImageManifest.deleteFile(validRecord.storagePath);
+          await ImageManifest.library.delete(validRecord.storagePath);
           await ManifestDatabase.clearAllData();
-          ImageManifest.invalidateCache();
           if (pictureDirectory.existsSync()) {
             pictureDirectory.deleteSync(recursive: true);
           }
@@ -208,9 +220,9 @@ void main() {
             pictureRoot.deleteSync();
           }
         });
-        await ImageManifest.addRecord(validRecord);
-        await ImageManifest.addRecord(unresolvedRecord);
-        await ImageManifest.writeFile(
+        validRecord = await seedFile(ImageManifest.library, validRecord);
+        await seedFile(ImageManifest.library, unresolvedRecord);
+        await putBytes(ImageManifest.library,
           validRecord.storagePath,
           Uint8List.fromList([1, 2, 3, 4]),
         );
@@ -227,6 +239,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Available image'));
         await tester.tap(find.text('Missing image'));
+        await ImageManifest.library.delete('Missing image.png');
         await tester.tap(find.byKey(const Key('media_picker_confirm_btn')));
         await tester.pumpAndSettle();
 
@@ -288,6 +301,7 @@ void main() {
         final previous = PathProviderPlatform.instance;
         final directory = Directory.systemTemp.createTempSync('flow_repick_');
         PathProviderPlatform.instance = _Documents(directory.path);
+      DirectoryMode.open = null;
         DirectoryMode.enabled = true;
         addTearDown(() {
           DirectoryMode.enabled = false;
@@ -351,13 +365,12 @@ void main() {
         (tester) async {
       SharedPreferences.setMockInitialValues({});
       ManifestDatabase.enableTestMode();
-      ImageManifest.invalidateCache();
       final previousDocuments = PathProviderPlatform.instance;
       final directory =
           Directory.systemTemp.createTempSync('flow_manifest_picker_');
       PathProviderPlatform.instance = _Documents(directory.path);
       final record = ImageRecord(
-        id: 'picked-image',
+        id: 'Picked image.png',
         name: 'Picked image',
         hash: 'task-flow-picker/image',
         format: 'png',
@@ -365,14 +378,13 @@ void main() {
         size: 4,
       );
       addTearDown(() async {
-        await ImageManifest.deleteFile(record.storagePath);
+        await ImageManifest.library.delete(record.storagePath);
         await ManifestDatabase.clearAllData();
-        ImageManifest.invalidateCache();
         PathProviderPlatform.instance = previousDocuments;
         directory.deleteSync(recursive: true);
       });
-      await ImageManifest.addRecord(record);
-      await ImageManifest.writeFile(
+      await seedFile(ImageManifest.library, record);
+      await putBytes(ImageManifest.library,
         record.storagePath,
         Uint8List.fromList([1, 2, 3, 4]),
       );
@@ -513,6 +525,7 @@ void main() {
         final originalDocuments = PathProviderPlatform.instance;
         FilePickerPlatform.instance = _InputPicker(source.path);
         PathProviderPlatform.instance = _Documents(directory.path);
+      DirectoryMode.open = null;
         addTearDown(() {
           FilePickerPlatform.instance = originalPicker;
           PathProviderPlatform.instance = originalDocuments;
@@ -598,6 +611,7 @@ void main() {
       final originalDocuments = PathProviderPlatform.instance;
       FilePickerPlatform.instance = _InputPicker(source.path);
       PathProviderPlatform.instance = _Documents(directory.path);
+      DirectoryMode.open = null;
       final deletedPaths = <String>[];
       final queuedReferences = <String>[];
       TaskFlowInputCleanup.enqueueAndRetryOverrideForTesting = (
@@ -608,10 +622,9 @@ void main() {
         onQueued?.call();
         return Future<void>.value();
       };
-      AttachmentStorage.deleteFileOverrideForTesting = (path) async {
+      TaskFlowInputCleanup.beforeDiscardForTesting = (path, version) async {
         deletedPaths.add(path);
         if (deletedPaths.length == 1) throw StateError('disk unavailable');
-        return true;
       };
       addTearDown(() {
         AttachmentStorage.resetOverridesForTesting();
@@ -666,6 +679,7 @@ void main() {
       final originalDocuments = PathProviderPlatform.instance;
       FilePickerPlatform.instance = _InputPicker(source.path);
       PathProviderPlatform.instance = _Documents(directory.path);
+      DirectoryMode.open = null;
       final queuedReferences = <String>[];
       var retryCount = 0;
       TaskFlowInputCleanup.retryPendingOverrideForTesting = () {
@@ -740,6 +754,7 @@ void main() {
         reportedSize: appFileLimit + 1,
       );
       PathProviderPlatform.instance = _Documents(directory.path);
+      DirectoryMode.open = null;
       addTearDown(() {
         FilePickerPlatform.instance = originalPicker;
         PathProviderPlatform.instance = originalDocuments;
@@ -777,6 +792,7 @@ void main() {
         reportedSize: maxAttachmentBytes + 1,
       );
       PathProviderPlatform.instance = _Documents(directory.path);
+      DirectoryMode.open = null;
       addTearDown(() {
         FilePickerPlatform.instance = originalPicker;
         PathProviderPlatform.instance = originalDocuments;
@@ -827,6 +843,7 @@ void main() {
         reportedSize: imageLimit + 1,
       );
       PathProviderPlatform.instance = _Documents(directory.path);
+      DirectoryMode.open = null;
       addTearDown(() {
         FilePickerPlatform.instance = originalPicker;
         PathProviderPlatform.instance = originalDocuments;
@@ -863,6 +880,7 @@ void main() {
       // Picker metadata can be stale; the on-disk file is over the limit.
       FilePickerPlatform.instance = _InputPicker(source.path, reportedSize: 6);
       PathProviderPlatform.instance = _Documents(directory.path);
+      DirectoryMode.open = null;
       addTearDown(() {
         FilePickerPlatform.instance = originalPicker;
         PathProviderPlatform.instance = originalDocuments;
@@ -888,6 +906,7 @@ void main() {
       final originalDocuments = PathProviderPlatform.instance;
       FilePickerPlatform.instance = _InputPicker(source.path);
       PathProviderPlatform.instance = _Documents(directory.path);
+      DirectoryMode.open = null;
       final queuedReferences = <String>[];
       TaskFlowInputCleanup.retryPendingOverrideForTesting =
           () => Future<void>.value();

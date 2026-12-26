@@ -1,3 +1,5 @@
+import '../../../utils/video_preview.dart';
+
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show SemanticsRole;
@@ -201,11 +203,11 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
       _selectedItems.containsKey(_selectionKey(tabType, recordId));
 
   String _tabLabel(AppLocalizations l10n, _FileTabType type) => switch (type) {
-        _FileTabType.text => l10n.chatFilePickerTabText,
-        _FileTabType.image => l10n.chatFilePickerTabImages,
-        _FileTabType.video => l10n.chatFilePickerTabVideos,
-        _FileTabType.audio => l10n.chatFilePickerTabAudio,
-      };
+    _FileTabType.text => l10n.chatFilePickerTabText,
+    _FileTabType.image => l10n.chatFilePickerTabImages,
+    _FileTabType.video => l10n.chatFilePickerTabVideos,
+    _FileTabType.audio => l10n.chatFilePickerTabAudio,
+  };
 
   void _toggleSelection(
     _FileTabType tabType,
@@ -260,9 +262,7 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
         textScale >= 2 && MediaQuery.sizeOf(context).width <= 600;
     final tabLabelStyle = Theme.of(context).textTheme.labelLarge;
     final standardExpandedTabRowHeight = expandedChrome
-        ? (_FileTabType.values.fold<double>(
-                  0,
-                  (height, type) {
+        ? (_FileTabType.values.fold<double>(0, (height, type) {
                     final painter = TextPainter(
                       text: TextSpan(
                         text: _tabLabel(l10n, type),
@@ -273,11 +273,10 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
                       locale: Localizations.localeOf(context),
                     )..layout();
                     return painter.height > height ? painter.height : height;
-                  },
-                ) +
-                8)
-            .clamp(64.0, double.infinity)
-            .toDouble()
+                  }) +
+                  8)
+              .clamp(64.0, double.infinity)
+              .toDouble()
         : 64.0;
     final standardClearRowHeight =
         ((tabLabelStyle?.fontSize ?? 14) * textScale * 1.5 + 16)
@@ -288,7 +287,8 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
     final mediaSize = MediaQuery.sizeOf(context);
     final viewPadding = MediaQuery.viewPaddingOf(context);
     final viewInsets = MediaQuery.viewInsetsOf(context);
-    final estimatedBodyHeight = mediaSize.height -
+    final estimatedBodyHeight =
+        mediaSize.height -
         viewPadding.top -
         viewPadding.bottom -
         viewInsets.bottom -
@@ -312,9 +312,7 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
         decoration: BoxDecoration(
           color: cs.surface,
-          border: Border(
-            top: BorderSide(color: cs.outlineVariant, width: 0.5),
-          ),
+          border: Border(top: BorderSide(color: cs.outlineVariant, width: 0.5)),
         ),
         child: FilledButton.icon(
           key: const Key('file_picker_confirm_btn'),
@@ -462,9 +460,7 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
                     child: TabBarView(
                       controller: _tabController,
                       children: _FileTabType.values
-                          .map(
-                            (type) => _buildTabContent(type),
-                          )
+                          .map((type) => _buildTabContent(type))
                           .toList(),
                     ),
                   ),
@@ -525,8 +521,9 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
     final type = _FileTabType.values[index];
     final selected = _tabController.index == index;
     final label = _tabLabel(l10n, type);
-    final foregroundColor =
-        selected ? colorScheme.primary : colorScheme.onSurfaceVariant;
+    final foregroundColor = selected
+        ? colorScheme.primary
+        : colorScheme.onSurfaceVariant;
 
     return SizedBox(
       height: rowHeight,
@@ -634,13 +631,17 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
       currentFolder,
       data.allFolders,
     )..sort();
-    final currentFiles = data.records
-        .where((record) =>
-            isRoot ? record.folder.isEmpty : record.folder == currentFolder)
-        .toList()
-      ..sort(
-        (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-      );
+    final currentFiles =
+        data.records
+            .where(
+              (record) => isRoot
+                  ? record.folder.isEmpty
+                  : record.folder == currentFolder,
+            )
+            .toList()
+          ..sort(
+            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+          );
     final itemCount =
         subFolders.length + currentFiles.length + (isRoot ? 0 : 1);
     Widget buildItem(int index) {
@@ -971,18 +972,16 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
                 decoration: BoxDecoration(
                   color: isImage
                       ? null
-                      : Theme.of(context)
-                          .colorScheme
-                          .primary
-                          .withValues(alpha: 0.1),
+                      : Theme.of(context).colorScheme.primary
+                            .withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 clipBehavior: isImage ? Clip.antiAlias : Clip.none,
                 child: isImage
                     ? _buildImageThumbnail(record)
                     : type == _FileTabType.video
-                        ? _buildVideoThumbnail(record as VideoRecord)
-                        : _buildFileIcon(record),
+                    ? _buildVideoThumbnail(record as VideoRecord)
+                    : _buildFileIcon(record),
               ),
               // File info
               Expanded(
@@ -990,7 +989,7 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     ConstrainedText(
-                      '${record.name}.${record.format}',
+                      record.visibleFileName,
                       style: const TextStyle(
                         fontWeight: FontWeight.w500,
                         fontSize: 15,
@@ -1088,7 +1087,7 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
         );
         return;
       }
-      final fileName = '${record.name}.${record.format}';
+      final fileName = record.visibleFileName;
       _toggleSelection(type, record.id, fileName, bytes);
     } finally {
       if (identical(_pendingReadTokens[key], pendingReadToken)) {
@@ -1108,13 +1107,13 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
   ) async {
     switch (type) {
       case _FileTabType.text:
-        return TextManifest.readFile((record as TextRecord).storagePath);
+        return TextManifest.library.readSelected(record as TextRecord);
       case _FileTabType.image:
-        return ImageManifest.readFile((record as ImageRecord).storagePath);
+        return ImageManifest.library.readSelected(record as ImageRecord);
       case _FileTabType.video:
-        return VideoManifest.readFile((record as VideoRecord).storagePath);
+        return VideoManifest.library.readSelected(record as VideoRecord);
       case _FileTabType.audio:
-        return FileManifest.readFile((record as AudioRecord).storagePath);
+        return FileManifest.library.readSelected(record as AudioRecord);
     }
   }
 
@@ -1152,7 +1151,7 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
 
   Widget _buildVideoThumbnail(VideoRecord record) {
     return FutureBuilder<Uint8List?>(
-      future: VideoManifest.readThumbnail(record.hash),
+      future: VideoPreview.load(record),
       builder: (context, snapshot) {
         final data = snapshot.data;
         if (data != null && data.isNotEmpty) {
@@ -1216,25 +1215,27 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
       );
       return height > requiredHeight ? height : requiredHeight;
     });
-    final headerPainter = TextPainter(
-      text: TextSpan(
-        text: AppLocalizations.of(context)!.appMediaSelectedFiles(items.length),
-        style: TextStyle(
-          fontSize: 11,
-          color: cs.onSurfaceVariant,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      locale: Localizations.localeOf(context),
-      maxLines: 1,
-      ellipsis: '…',
-    )..layout(
-        maxWidth: (MediaQuery.sizeOf(context).width - 24)
-            .clamp(0.0, double.infinity)
-            .toDouble(),
-      );
+    final headerPainter =
+        TextPainter(
+          text: TextSpan(
+            text: AppLocalizations.of(context)!
+                .appMediaSelectedFiles(items.length),
+            style: TextStyle(
+              fontSize: 11,
+              color: cs.onSurfaceVariant,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          locale: Localizations.localeOf(context),
+          maxLines: 1,
+          ellipsis: '…',
+        )..layout(
+          maxWidth: (MediaQuery.sizeOf(context).width - 24)
+              .clamp(0.0, double.infinity)
+              .toDouble(),
+        );
     final requiredHeight = headerPainter.height + 8 + chipHeight + 0.5;
     return requiredHeight > 106 ? requiredHeight : 106;
   }
@@ -1366,8 +1367,9 @@ class _AppFilePickerDialogState extends State<_AppFilePickerDialog>
 
     // Update the selected item in-memory with edited bytes
     try {
-      final key =
-          _selectedItems.entries.firstWhere((e) => e.value == entry).key;
+      final key = _selectedItems.entries
+          .firstWhere((e) => e.value == entry)
+          .key;
       if (mounted) {
         setState(() {
           _selectedItems[key] = MapEntry(fileName, editedBytes);

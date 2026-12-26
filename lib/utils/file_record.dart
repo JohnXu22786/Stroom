@@ -1,4 +1,3 @@
-import '../services/directory_mode.dart';
 
 /// 文件记录统一接口
 /// ImageRecord 和 AudioRecord 都实现此接口
@@ -19,12 +18,12 @@ extension FileSelectionVersion on FileRecord {
   String get fileVersion => '$size:${modifiedAt.microsecondsSinceEpoch}';
 }
 
-/// 可被 manifest 管理的记录需要提供哈希值用于去重。
+/// 旧版记录的校验字段，仅用于数据转换。
 mixin Hashable {
   String get hash;
 }
 
-/// 可被 manifest 管理的记录需要提供存储路径。
+/// 文件库根目录内的相对路径。
 mixin Storable {
   String get storagePath;
 }
@@ -42,17 +41,14 @@ mixin Movable<Self> {
 /// Legacy records carry display parts. A directory record retains the actual
 /// basename, including extension spelling or the absence of an extension.
 extension VisibleFileName on FileRecord {
-  String get visibleFileName => DirectoryMode.enabled
-      ? id.substring(id.lastIndexOf('/') + 1)
-      : '$name.$format';
+  String get visibleFileName => id.substring(id.lastIndexOf('/') + 1);
 
-  String get visibleFormat => DirectoryMode.enabled && format.isNotEmpty
-      ? id.substring(id.lastIndexOf('.') + 1)
-      : format;
+  String get visibleFormat =>
+      format.isNotEmpty ? id.substring(id.lastIndexOf('.') + 1) : format;
 
   String exportFileName(String outputFormat) => outputFormat == format
       ? visibleFileName
       : outputFormat.isEmpty
-          ? name
-          : '$name.$outputFormat';
+      ? name
+      : '$name.$outputFormat';
 }

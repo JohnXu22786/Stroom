@@ -9,7 +9,6 @@ import 'package:stroom/services/backup_service.dart';
 import 'package:stroom/services/data_migration_service.dart';
 import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/utils/image_thumbnail_loader.dart';
-import 'package:stroom/utils/text_manifest.dart';
 import 'package:stroom/utils/web_file_store.dart';
 
 ArchiveFile _testArchiveFile(String name, int declaredSize, List<int> data) {
@@ -24,7 +23,6 @@ void main() {
     AppLogService.disableFileLogging();
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    TextManifest.invalidateCache();
   });
 
   // ==================================================================

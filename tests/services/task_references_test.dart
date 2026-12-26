@@ -105,6 +105,30 @@ void main() {
         'attachments/new.png');
   });
 
+  if (kIsWeb) {
+    test('early Web snapshots upgrade once without replacing newer tasks', () async {
+      const key = 'synthesis/tasks.json';
+      const other = 'task_flows/flows.json';
+      const recovery = 'task_snapshots_recovery/$other';
+      addTearDown(() async {
+        for (final path in [key, other, 'task_snapshots/$key', 'task_snapshots/$other', recovery]) {
+          await WebFileStore.delete(path);
+        }
+      });
+      await WebFileStore.delete(key);
+      await WebFileStore.write('task_snapshots/$key', utf8.encode('[{"id":"old"}]'));
+      await WebFileStore.write('task_snapshots/$other', utf8.encode('[{"id":"first"}]'));
+      await WebTaskSnapshots.save(other, '[{"id":"new"}]');
+      await WebFileStore.migrateTaskSnapshots();
+      expect(await WebTaskSnapshots.load(key), '[{"id":"old"}]');
+      expect(await WebTaskSnapshots.load(other), '[{"id":"new"}]');
+      expect(utf8.decode((await WebFileStore.read(recovery))!), '[{"id":"first"}]');
+      await WebFileStore.delete(key);
+      await WebFileStore.migrateTaskSnapshots();
+      expect(await WebTaskSnapshots.load(key), isNull);
+    });
+  }
+
   if (kIsWeb)
     test('malformed synthesis rows survive a Web snapshot', () async {
       const key = 'synthesis/tasks.json';
@@ -112,7 +136,7 @@ void main() {
         {'broken': true}
       ];
       await WebTaskSnapshots.save(key, jsonEncode(rows));
-      addTearDown(() => WebFileStore.delete('task_snapshots/$key'));
+      addTearDown(() => WebFileStore.delete(key));
       final container = ProviderContainer();
       addTearDown(container.dispose);
       final notifier = container.read(taskListProvider.notifier);
@@ -312,7 +336,7 @@ void main() {
         workerExtract: (_) async {
           // ignore: invalid_use_of_visible_for_testing_member, invalid_use_of_protected_member
           folder = notifier.state.first.retryData!['saveFolder'];
-          return (audioBytes: bytes, hash: '', format: 'wav');
+          return (audioBytes: bytes, format: 'wav');
         });
     release.complete();
     await move;
@@ -496,7 +520,7 @@ void main() {
         workerExtract: (_) async {
           if (i++ == 0)
             await FileManifest.library.renameFolder('interim', 'new');
-          return (audioBytes: bytes, hash: '', format: 'wav');
+          return (audioBytes: bytes, format: 'wav');
         });
     expect((await FileManifest.library.records()).map((r) => r.folder),
         ['new', 'new']);
@@ -581,7 +605,6 @@ void main() {
     var checks = 0;
     // ignore: invalid_use_of_visible_for_testing_member
     final path = await saveAudioSeparationFile(bytes,
-        hash: '',
         format: 'wav',
         displayName: 'recording',
         saveFolder: '',

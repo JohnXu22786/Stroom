@@ -46,7 +46,6 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    ImageManifest.invalidateCache();
   });
 
   testWidgets('committed video offers scan retry without recording again',

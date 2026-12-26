@@ -53,6 +53,9 @@ class _MigrationDatabase extends Fake implements Database {
     int? limit,
     int? offset,
   }) async {
+    if (ManifestTables.allPerTypeFolderTables.contains(table)) {
+      return [for (final path in perTypeFolders[table] ?? <String>{}) {'path': path}];
+    }
     expect(table, ManifestTables.folders);
     expect(hasLegacyFolders, isTrue);
     return [
@@ -77,6 +80,20 @@ class _MigrationDatabase extends Fake implements Database {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('cutover reads shared and typed folders without changing the old database', () async {
+    final db = _MigrationDatabase();
+    db.perTypeFolders[ManifestTables.textFolders] = {'notes', 'audio/root'};
+    Future<List<String>> read() => ManifestDatabase.readNativeCutoverFolders(
+      db, ManifestTables.textRecords,
+    );
+    expect(await read(), unorderedEquals(['notes', ...db.legacyPaths]));
+    expect(await read(), unorderedEquals(['notes', ...db.legacyPaths]));
+    expect(db.legacyFoldersDropped, isFalse);
+    expect(db.perTypeFolders, {ManifestTables.textFolders: {'notes', 'audio/root'}});
+    db.hasLegacyFolders = false;
+    expect(await read(), unorderedEquals(['notes', 'audio/root']));
+  });
 
   test(
     'native v4 folder migration keeps legacy paths available after a copy failure and retries',

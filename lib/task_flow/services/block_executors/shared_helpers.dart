@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../../utils/file_record.dart';
-import '../../../services/directory_mode.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/background_task_provider.dart';
 import '../../../providers/task_provider_shared.dart';
@@ -59,20 +58,19 @@ int asIntParam(Map<String, dynamic> params, String key, int fallback) {
 /// Number fields store `num`; passing those directly into a
 /// `Map<String, String>` throws a runtime `TypeError`. Values are
 /// stringified (or the fallback returned) instead.
-String asStringParam(
-  Map<String, dynamic> params,
-  String key,
-  String fallback,
-) {
+String asStringParam(Map<String, dynamic> params, String key, String fallback) {
   final raw = params[key];
   if (raw == null) return fallback;
   return raw is String ? raw : raw.toString();
 }
 
-String currentSaveFolder(TaskFlowExecutionNotifier notifier, String executionId,
-    String blockId, String fallback,
-    {String key = 'saveFolder'}) {
-  if (!DirectoryMode.enabled) return fallback;
+String currentSaveFolder(
+  TaskFlowExecutionNotifier notifier,
+  String executionId,
+  String blockId,
+  String fallback, {
+  String key = 'saveFolder',
+}) {
   final current = notifier
       .execution(executionId)
       ?.snapshot
@@ -99,49 +97,18 @@ Future<String?> saveTextForFlow(
 }) async {
   if (text.isEmpty) return null;
   final bytes = Uint8List.fromList(utf8.encode(text));
-  if (DirectoryMode.enabled) {
-    if (shouldCommit != null && !shouldCommit()) return null;
-    final output = await TextManifest.library.saveOutput(
-        currentFolder ?? () => saveFolder, title ?? 'FLOW', 'txt', bytes);
-    if (shouldCommit != null && !shouldCommit()) {
-      await TextManifest.library.discard(output.record);
-      return null;
-    }
-    onVersion?.call(output.record.fileVersion);
-    return output.path;
-  }
-  final hash = computeTextHash(bytes);
 
   if (shouldCommit != null && !shouldCommit()) return null;
-
-  String baseName = title ?? 'FLOW_${DateTime.now().millisecondsSinceEpoch}';
-  String recordName = baseName;
-  final records = await TextManifest.loadRecords();
-  int dedupIdx = 2;
-  while (records.any((r) => r.name == recordName && r.folder == saveFolder) &&
-      dedupIdx <= 10000) {
-    recordName = '$baseName ($dedupIdx)';
-    dedupIdx++;
-  }
-  if (dedupIdx > 10000) {
-    recordName = '$baseName _${DateTime.now().millisecondsSinceEpoch}';
-  }
-
-  if (shouldCommit != null && !shouldCommit()) return null;
-
-  final record = TextRecord(
-    name: recordName,
-    hash: hash,
-    format: 'txt',
-    createdAt: DateTime.now(),
-    size: bytes.length,
-    folder: saveFolder,
-    textLength: text.length,
+  final output = await TextManifest.library.saveOutput(
+    currentFolder ?? () => saveFolder,
+    title ?? 'FLOW',
+    'txt',
+    bytes,
   );
-  final filePath = await TextManifest.saveTextRecord(record, text);
   if (shouldCommit != null && !shouldCommit()) {
-    await TextManifest.deleteRecord(record.id);
+    await TextManifest.library.discard(output.record);
     return null;
   }
-  return filePath;
+  onVersion?.call(output.record.fileVersion);
+  return output.path;
 }

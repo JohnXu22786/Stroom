@@ -1,15 +1,16 @@
+import '../support/directory_fixtures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/services/manifest_database.dart';
 import 'package:stroom/utils/video_manifest.dart';
 
 void main() {
+  useTestDirectories(widgets: true);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    VideoManifest.invalidateCache();
   });
 
   group('VideoManifest empty folder persistence', () {
@@ -28,7 +29,6 @@ void main() {
       );
 
       // Force a reload by invalidating cache and calling loadRecords
-      VideoManifest.invalidateCache();
       await VideoManifest.loadRecords();
 
       // Verify the folder still exists — THIS IS THE BUG REPRODUCTION
@@ -45,7 +45,7 @@ void main() {
       WidgetTester t,
     ) async {
       // Add a record in a folder
-      await VideoManifest.addRecord(
+      await seedFile(VideoManifest.library,
         VideoRecord(
           name: 'test_video',
           hash: 'hash1',
@@ -66,9 +66,7 @@ void main() {
       );
 
       // Delete the record directly from DB (avoiding file I/O in tests)
-      final records = await VideoManifest.loadRecords();
-      await ManifestDatabase.deleteVideoRecord(records.first.id);
-      VideoManifest.invalidateCache();
+      await VideoManifest.deleteRecord((await VideoManifest.loadRecords()).single.id);
 
       // Force a reload
       await VideoManifest.loadRecords();
@@ -87,7 +85,7 @@ void main() {
       WidgetTester t,
     ) async {
       // Add a record at root
-      await VideoManifest.addRecord(
+      await seedFile(VideoManifest.library,
         VideoRecord(
           name: 'movable_video',
           hash: 'hash_move',
@@ -101,11 +99,11 @@ void main() {
 
       // Move it to a target folder — this should trigger _ensureFolderPathTracked
       final records = await VideoManifest.loadRecords();
+      await VideoManifest.addFolder('moved_folder');
       await VideoManifest.moveRecord(records.first.id, 'moved_folder');
 
       // Delete the record to make the folder empty
-      await ManifestDatabase.deleteVideoRecord(records.first.id);
-      VideoManifest.invalidateCache();
+      await VideoManifest.deleteRecord((await VideoManifest.loadRecords()).single.id);
 
       // Force a reload
       await VideoManifest.loadRecords();
@@ -125,7 +123,7 @@ void main() {
       WidgetTester t,
     ) async {
       // Add a record in a deeply nested folder
-      await VideoManifest.addRecord(
+      await seedFile(VideoManifest.library,
         VideoRecord(
           name: 'nested_video',
           hash: 'hash_nest',
@@ -138,9 +136,7 @@ void main() {
       );
 
       // Delete the record to make the folder empty
-      final records = await VideoManifest.loadRecords();
-      await ManifestDatabase.deleteVideoRecord(records.first.id);
-      VideoManifest.invalidateCache();
+      await VideoManifest.deleteRecord((await VideoManifest.loadRecords()).single.id);
 
       // Force a reload
       await VideoManifest.loadRecords();
@@ -171,7 +167,7 @@ void main() {
       WidgetTester t,
     ) async {
       // Add records in multiple folders
-      await VideoManifest.addRecord(
+      await seedFile(VideoManifest.library,
         VideoRecord(
           name: 'video_a',
           hash: 'hash_a',
@@ -182,7 +178,7 @@ void main() {
           duration: 5000,
         ),
       );
-      await VideoManifest.addRecord(
+      await seedFile(VideoManifest.library,
         VideoRecord(
           name: 'video_b',
           hash: 'hash_b',
@@ -195,7 +191,6 @@ void main() {
       );
 
       // Force a reload
-      VideoManifest.invalidateCache();
       await VideoManifest.loadRecords();
 
       // Both folders should still appear

@@ -1,3 +1,4 @@
+import '../../support/directory_fixtures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,21 +6,21 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stroom/l10n/app_localizations.dart';
 import 'package:stroom/pages/chat/composer/chat_file_picker_dialog.dart';
 import 'package:stroom/services/manifest_database.dart';
-import 'package:stroom/utils/text_manifest.dart';
 
 void main() {
+  useTestDirectories(widgets: true);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    TextManifest.beforeFolderLoadForTesting = () async {
+    beforeFolderLoad = () async {
       throw StateError('simulated text folder load failure');
     };
   });
 
   tearDown(() {
-    TextManifest.beforeFolderLoadForTesting = null;
+    beforeFolderLoad = null;
   });
 
   testWidgets('shows load failure when a tab data load throws', (tester) async {

@@ -1,7 +1,6 @@
 import 'package:characters/characters.dart';
 import 'package:path/path.dart' as p;
 
-import '../services/directory_mode.dart';
 import 'directory_store.dart' show DirectoryStore, directoryPathKey;
 import 'batch_rename_config.dart';
 import 'batch_rename_regex.dart';
@@ -154,18 +153,20 @@ Future<BatchRenamePlan> computeBatchRenamePlanAsync({
 }) async {
   if (validateBatchRenameConfig(config) != null) {
     return computeBatchRenamePlan(
-        items: items,
-        config: config,
-        bridge: bridge,
-        allFolders: allFolders,
-        allFiles: allFiles,
-        companions: companions,
-        excludedKeys: excludedKeys,
-        overrides: overrides);
+      items: items,
+      config: config,
+      bridge: bridge,
+      allFolders: allFolders,
+      allFiles: allFiles,
+      companions: companions,
+      excludedKeys: excludedKeys,
+      overrides: overrides,
+    );
   }
-  final sorted = _sortItems(items, config)
-      .where((item) => !excludedKeys.contains(item.key))
-      .toList();
+  final sorted = _sortItems(
+    items,
+    config,
+  ).where((item) => !excludedKeys.contains(item.key)).toList();
   final indices = <String, (int, int)>{};
   final folderIndices = <String, int>{};
   for (var i = 0; i < sorted.length; i++) {
@@ -178,15 +179,18 @@ Future<BatchRenamePlan> computeBatchRenamePlanAsync({
   final errors = <String, String>{};
   for (final op in config.operations.where((op) => op.enabled)) {
     final active = sorted
-        .where((item) =>
-            !overrides.containsKey(item.key) && !errors.containsKey(item.key))
+        .where(
+          (item) =>
+              !overrides.containsKey(item.key) && !errors.containsKey(item.key),
+        )
         .toList();
     if (op is BatchReplaceOp &&
         op.effective &&
         op.useRegex &&
         active.isNotEmpty) {
-      final replacements = await regexWorker
-          .replace([for (final item in active) names[item.key]!], op);
+      final replacements = await regexWorker.replace([
+        for (final item in active) names[item.key]!,
+      ], op);
       for (var i = 0; i < active.length; i++) {
         final key = active[i].key;
         final value = replacements[i];
@@ -201,8 +205,12 @@ Future<BatchRenamePlan> computeBatchRenamePlanAsync({
         final index = indices[item.key]!;
         try {
           names[item.key] = _applyOps(
-              item, index.$1, index.$2, config.copyWith(rules: [op]),
-              initialName: names[item.key]);
+            item,
+            index.$1,
+            index.$2,
+            config.copyWith(rules: [op]),
+            initialName: names[item.key],
+          );
         } on FormatException catch (e) {
           errors[item.key] = e.message;
         }
@@ -210,19 +218,20 @@ Future<BatchRenamePlan> computeBatchRenamePlanAsync({
     }
   }
   final plan = computeBatchRenamePlan(
-      items: items,
-      config: config.copyWith(rules: []),
-      bridge: bridge,
-      allFolders: allFolders,
-      allFiles: allFiles,
-      companions: companions,
-      excludedKeys: excludedKeys,
-      overrides: {
-        ...names,
-        ...overrides,
-        for (final item in sorted)
-          if (errors.containsKey(item.key)) item.key: item.name
-      });
+    items: items,
+    config: config.copyWith(rules: []),
+    bridge: bridge,
+    allFolders: allFolders,
+    allFiles: allFiles,
+    companions: companions,
+    excludedKeys: excludedKeys,
+    overrides: {
+      ...names,
+      ...overrides,
+      for (final item in sorted)
+        if (errors.containsKey(item.key)) item.key: item.name,
+    },
+  );
   for (final result in plan.results) {
     if (errors.containsKey(result.item.key))
       result.error = errors[result.item.key];
@@ -234,20 +243,21 @@ Future<BatchRenamePlan> computeBatchRenamePlanAsync({
 /// Vacate destinations before reuse, and finish children before their parent
 /// so the original path remains valid. Reject cycles before the first write.
 List<BatchRenameEntry> _orderPhysicalRenames(
-    List<BatchRenameEntry> pending,
-    List<BatchRenameItem> files,
-    Set<String> folders,
-    List<BatchRenameResult> results,
-    Set<String>? companions) {
+  List<BatchRenameEntry> pending,
+  List<BatchRenameItem> files,
+  Set<String> folders,
+  List<BatchRenameResult> results,
+  Set<String>? companions,
+) {
   const key = directoryPathKey;
   final occupied = <String>{};
   final ambiguous = <String>{};
   for (final path in {
     ...folders,
     ...files.map((file) => file.id),
-    ...?companions
+    ...?companions,
   }) {
-    if (!occupied.add(key(path))) ambiguous.add(key(path));
+    if (!(occupied.add(key(path)))) ambiguous.add(key(path));
   }
   final ordered = <BatchRenameEntry>[];
   while (pending.isNotEmpty) {
@@ -272,10 +282,12 @@ List<BatchRenameEntry> _orderPhysicalRenames(
         final sourceText = '${entry.id}.txt';
         final destinationText = '$path.txt';
         if (path.toLowerCase().endsWith('.txt') ||
-            occupied.contains(key(destinationText))) return false;
+            occupied.contains(key(destinationText)))
+          return false;
         if (companions.contains(sourceText)) {
           if (ambiguous.contains(key(sourceText)) ||
-              !DirectoryStore.isValidPath(destinationText)) return false;
+              !DirectoryStore.isValidPath(destinationText))
+            return false;
           occupied.remove(key(sourceText));
           occupied.add(key(destinationText));
         } else if (occupied.contains(key(sourceText))) {
@@ -314,8 +326,10 @@ BatchRenamePlan computeBatchRenamePlan({
   Set<String> excludedKeys = const {},
   Map<String, String> overrides = const {},
 }) {
-  final selectedFileIds =
-      items.where((i) => !i.isFolder).map((i) => i.id).toSet();
+  final selectedFileIds = items
+      .where((i) => !i.isFolder)
+      .map((i) => i.id)
+      .toSet();
 
   // 1. 排序（文件夹组在前，文件组在后；编号按此顺序分配）
   final sorted = _sortItems(items, config);
@@ -333,7 +347,8 @@ BatchRenamePlan computeBatchRenamePlan({
       final folderIndex = folderSequences[item.folder] ?? 0;
       try {
         if (configError != null) throw FormatException(configError);
-        newBase = overrides[item.key] ??
+        newBase =
+            overrides[item.key] ??
             _applyOps(item, sequence, folderIndex, config);
         if (newBase != item.name)
           error = _validateName(newBase, item.isFolder, bridge);
@@ -343,31 +358,33 @@ BatchRenamePlan computeBatchRenamePlan({
       sequence++;
       folderSequences[item.folder] = folderIndex + 1;
     }
-    results.add(BatchRenameResult(
+    results.add(
+      BatchRenameResult(
         item: item,
         baseName: newBase,
         oldDisplay: item.displayName,
         newDisplay: _displayName(item, newBase),
         included: included,
-        error: error));
+        error: error,
+      ),
+    );
   }
 
   final suffix =
       config.conflictStrategy == BatchRenameConflictStrategy.numberSuffix;
-  if (suffix || DirectoryMode.enabled) {
-    _resolveNameConflicts(results, allFiles, allFolders, bridge,
-        suffix: suffix);
-  }
+
+  _resolveNameConflicts(results, allFiles, allFolders, bridge, suffix: suffix);
 
   // 3. 全量文件夹最终路径解析（父级改名会级联到子级，未改名文件夹同样级联）
-  final folderFinalPaths =
-      _computeFinalFolderPaths(results, allFolders, bridge);
+  final folderFinalPaths = _computeFinalFolderPaths(
+    results,
+    allFolders,
+    bridge,
+  );
 
   for (final r in results) {
     r.targetFolder = folderFinalPaths[r.item.folder] ?? r.item.folder;
-    if (DirectoryMode.enabled &&
-        r.isChanged &&
-        !DirectoryStore.isValidPath(r.newDisplay)) {
+    if (r.isChanged && !DirectoryStore.isValidPath(r.newDisplay)) {
       r.error ??= BatchRenameResult.invalidPath;
     }
   }
@@ -394,10 +411,13 @@ BatchRenamePlan computeBatchRenamePlan({
     configError: configError,
     folderEntries: folderEntries,
     fileEntries: fileEntries,
-    directoryEntries: DirectoryMode.enabled
-        ? _orderPhysicalRenames([...folderEntries, ...fileEntries], allFiles,
-            allFolders, results, companions)
-        : const [],
+    directoryEntries: _orderPhysicalRenames(
+      [...folderEntries, ...fileEntries],
+      allFiles,
+      allFolders,
+      results,
+      companions,
+    ),
   );
 }
 
@@ -473,7 +493,7 @@ String? _validateName(String name, bool folder, ManifestBridge bridge) {
 String? validateBatchRenameConfig(BatchRenameConfig config) {
   if (config.operations.length > 50) return '最多支持 50 条规则';
   for (final op in config.operations) {
-    if (!op.enabled) continue;
+    if (!(op.enabled)) continue;
     switch (op) {
       case BatchNumberOp():
         if (op.digits < 1 || op.digits > 12) return '编号位数应为 1–12';
@@ -502,7 +522,9 @@ String? validateBatchRenameConfig(BatchRenameConfig config) {
           return '模板编号设置无效：位数 1–12，起始和步长在 ±999999999 以内';
         if (op.pattern.length > 1000) return '模板过长';
         final rest = op.pattern.replaceAll(
-            RegExp(r'\{(name|n|folder|ext|created|modified)\}'), '');
+          RegExp(r'\{(name|n|folder|ext|created|modified)\}'),
+          '',
+        );
         if (rest.contains('{') || rest.contains('}')) return '未知模板变量或未闭合的大括号';
       case BatchCaseOp() || BatchCleanupOp():
         break;
@@ -512,11 +534,15 @@ String? validateBatchRenameConfig(BatchRenameConfig config) {
 }
 
 String _applyOps(
-    BatchRenameItem item, int index, int folderIndex, BatchRenameConfig config,
-    {String? initialName}) {
+  BatchRenameItem item,
+  int index,
+  int folderIndex,
+  BatchRenameConfig config, {
+  String? initialName,
+}) {
   var name = initialName ?? item.name;
   for (final op in config.operations) {
-    if (!op.enabled) continue;
+    if (!(op.enabled)) continue;
     switch (op) {
       case BatchTemplateOp():
         name = op.pattern.replaceAllMapped(RegExp(r'\{([^{}]+)\}'), (m) {
@@ -525,9 +551,9 @@ String _applyOps(
             'folder' => item.folder.split('/').last,
             'ext' => item.format,
             'n' => _formatNumber(
-                op.start +
-                    (op.restartPerFolder ? folderIndex : index) * op.step,
-                op.digits),
+              op.start + (op.restartPerFolder ? folderIndex : index) * op.step,
+              op.digits,
+            ),
             'created' => _date(item.createdAt, '创建时间'),
             'modified' => _date(item.modifiedAt, '修改时间'),
             _ => throw const FormatException('未知模板变量'),
@@ -535,27 +561,30 @@ String _applyOps(
         });
       case BatchNumberOp():
         final number = _formatNumber(
-            op.start + (op.restartPerFolder ? folderIndex : index) * op.step,
-            op.digits);
+          op.start + (op.restartPerFolder ? folderIndex : index) * op.step,
+          op.digits,
+        );
         name = op.position == BatchRenameNumberPos.prefix
             ? '$number${op.separator}$name'
             : '$name${op.separator}$number';
       case BatchReplaceOp():
-        if (!op.effective) continue;
+        if (!(op.effective)) continue;
         name = replaceBatchRenameText(name, op);
       case BatchDeleteOp():
-        if (!op.effective) continue;
+        if (!(op.effective)) continue;
         final chars = name.characters.toList();
         final start = switch (op.position) {
           BatchRenameDeletePos.start => 0,
-          BatchRenameDeletePos.end =>
-            (chars.length - op.count).clamp(0, chars.length),
+          BatchRenameDeletePos.end => (chars.length - op.count).clamp(
+            0,
+            chars.length,
+          ),
           BatchRenameDeletePos.atIndex => (op.index - 1).clamp(0, chars.length),
         };
         chars.removeRange(start, (start + op.count).clamp(start, chars.length));
         name = chars.join();
       case BatchInsertOp():
-        if (!op.effective) continue;
+        if (!(op.effective)) continue;
         final chars = name.characters.toList();
         final pos = switch (op.position) {
           BatchRenameInsertPos.start => 0,
@@ -568,13 +597,15 @@ String _applyOps(
         name = switch (op.mode) {
           BatchRenameCaseMode.upper => name.toUpperCase(),
           BatchRenameCaseMode.lower => name.toLowerCase(),
-          BatchRenameCaseMode.firstUpper => name.isEmpty
-              ? name
-              : name.characters.first.toUpperCase() +
-                  name.characters.skip(1).toString(),
+          BatchRenameCaseMode.firstUpper =>
+            name.isEmpty
+                ? name
+                : name.characters.first.toUpperCase() +
+                      name.characters.skip(1).toString(),
           BatchRenameCaseMode.title => name.toLowerCase().replaceAllMapped(
-              RegExp(r'(^|[\s_\-])([^\s_\-])', unicode: true),
-              (m) => '${m[1]}${m[2]!.toUpperCase()}'),
+            RegExp(r'(^|[\s_\-])([^\s_\-])', unicode: true),
+            (m) => '${m[1]}${m[2]!.toUpperCase()}',
+          ),
         };
       case BatchCleanupOp():
         if (op.collapseWhitespace) name = name.replaceAll(RegExp(r'\s+'), ' ');
@@ -600,85 +631,87 @@ String _formatNumber(int value, int digits) {
 
 /// 为撞名的项目加后缀。目录按原父级分组：父级只移动，不会合并。
 void _resolveNameConflicts(
-    List<BatchRenameResult> results,
-    List<BatchRenameItem> allFiles,
-    Set<String> allFolders,
-    ManifestBridge bridge,
-    {required bool suffix}) {
-  final changing =
-      results.where((r) => r.isChanged && r.error == null).toList();
+  List<BatchRenameResult> results,
+  List<BatchRenameItem> allFiles,
+  Set<String> allFolders,
+  ManifestBridge bridge, {
+  required bool suffix,
+}) {
+  final changing = results
+      .where((r) => r.isChanged && r.error == null)
+      .toList();
   final keys = changing.map((r) => r.item.key).toSet();
   final occupied = <String>{};
   String key(bool folder, String parent, String name, {String format = ''}) {
-    if (DirectoryMode.enabled) {
-      final leaf = folder || format.isEmpty ? name : '$name.$format';
-      return directoryPathKey(parent.isEmpty ? leaf : '$parent/$leaf');
-    }
-    final extension = folder ? '' : '\u0001${format.toLowerCase()}';
-    return '${folder ? 'd' : 'f'}\u0001$parent\u0001$name$extension';
+    final leaf = folder || format.isEmpty ? name : '$name.$format';
+    return directoryPathKey(parent.isEmpty ? leaf : '$parent/$leaf');
   }
 
   for (final f in allFiles) {
-    if (!keys.contains(f.key)) {
+    if (!(keys.contains(f.key))) {
       occupied.add(key(false, f.folder, f.name, format: f.format));
     }
   }
   for (final f in allFolders) {
-    if (!keys.contains('folder:$f'))
-      occupied.add(key(
-          true, bridge.getParentFolderPath(f), bridge.getFolderBaseName(f)));
+    if (!(keys.contains('folder:$f')))
+      occupied.add(
+        key(true, bridge.getParentFolderPath(f), bridge.getFolderBaseName(f)),
+      );
   }
   for (final r in results.where((r) => !keys.contains(r.item.key))) {
-    occupied.add(key(
-      r.item.isFolder,
-      r.item.folder,
-      r.item.name,
-      format: r.item.format,
-    ));
+    occupied.add(
+      key(r.item.isFolder, r.item.folder, r.item.name, format: r.item.format),
+    );
   }
   // 优先保留本来无冲突的目标，避免新增后缀挤占另一个项目的目标。
   final reserved = changing
-      .map((r) => key(
-            r.item.isFolder,
-            r.item.folder,
-            r.baseName,
-            format: r.item.format,
-          ))
+      .map(
+        (r) => key(
+          r.item.isFolder,
+          r.item.folder,
+          r.baseName,
+          format: r.item.format,
+        ),
+      )
       .toSet();
   for (final r in changing) {
     final base = r.baseName;
     var n = 2;
-    final target =
-        key(r.item.isFolder, r.item.folder, r.baseName, format: r.item.format);
-    if (occupied.contains(target) ||
-        (DirectoryMode.enabled && target == directoryPathKey(r.item.id))) {
-      if (!suffix) {
+    final target = key(
+      r.item.isFolder,
+      r.item.folder,
+      r.baseName,
+      format: r.item.format,
+    );
+    if (occupied.contains(target) || (target == directoryPathKey(r.item.id))) {
+      if (!(suffix)) {
         r.error = r.item.isFolder ? '目标位置已存在同名文件夹' : '同一文件夹内存在同名文件';
         continue;
       }
       do {
         r.baseName = '$base (${n++})';
-      } while (occupied.contains(key(
-            r.item.isFolder,
-            r.item.folder,
-            r.baseName,
-            format: r.item.format,
-          )) ||
-          reserved.contains(key(
-            r.item.isFolder,
-            r.item.folder,
-            r.baseName,
-            format: r.item.format,
-          )));
+      } while (occupied.contains(
+            key(
+              r.item.isFolder,
+              r.item.folder,
+              r.baseName,
+              format: r.item.format,
+            ),
+          ) ||
+          reserved.contains(
+            key(
+              r.item.isFolder,
+              r.item.folder,
+              r.baseName,
+              format: r.item.format,
+            ),
+          ));
       r.newDisplay = _displayName(r.item, r.baseName);
       r.error = _validateName(r.baseName, r.item.isFolder, bridge);
     }
-    occupied.add(key(
-      r.item.isFolder,
-      r.item.folder,
-      r.baseName,
-      format: r.item.format,
-    ));
+    occupied.add(
+      key(r.item.isFolder, r.item.folder, r.baseName, format: r.item.format),
+    );
   }
 }
 
@@ -732,22 +765,26 @@ void _detectFileConflicts(
 
   // 未选中文件按最终文件夹保留原有键
   for (final f in allFiles) {
-    if (!selectedFileIds.contains(f.id)) {
+    if (!(selectedFileIds.contains(f.id))) {
       countKey(_fileKey(resolvedFolder(f.folder), f.name, f.format));
     }
   }
   // 选中项的新键（未变化项即原键）
   for (final r in results) {
-    if (!r.item.isFolder) {
+    if (!(r.item.isFolder)) {
       countKey(
-          _fileKey(resolvedFolder(r.item.folder), r.baseName, r.item.format));
+        _fileKey(resolvedFolder(r.item.folder), r.baseName, r.item.format),
+      );
     }
   }
   // 只标记发生改名的项：未变化项不承担冲突提示（其名称保持有效）
   for (final r in results) {
     if (r.item.isFolder || !r.isChanged || r.error != null) continue;
-    final fileKey =
-        _fileKey(resolvedFolder(r.item.folder), r.baseName, r.item.format);
+    final fileKey = _fileKey(
+      resolvedFolder(r.item.folder),
+      r.baseName,
+      r.item.format,
+    );
     if ((counts[fileKey] ?? 0) > 1) {
       r.error = '同一文件夹内存在同名文件';
     }
@@ -816,10 +853,12 @@ List<BatchRenameEntry> _buildFolderEntries(
     var picked = -1;
     for (var i = 0; i < pending.length; i++) {
       final r = pending[i];
-      final localTarget =
-          r.item.folder.isEmpty ? r.baseName : '${r.item.folder}/${r.baseName}';
-      final hasPendingChild =
-          unprocessed.any((path) => path.startsWith('${r.item.id}/'));
+      final localTarget = r.item.folder.isEmpty
+          ? r.baseName
+          : '${r.item.folder}/${r.baseName}';
+      final hasPendingChild = unprocessed.any(
+        (path) => path.startsWith('${r.item.id}/'),
+      );
       if (!hasPendingChild && !unprocessed.contains(localTarget)) {
         picked = i;
         break;

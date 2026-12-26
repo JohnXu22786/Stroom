@@ -1,3 +1,4 @@
+import '../../support/directory_fixtures.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -40,6 +41,7 @@ bool _hasTextFieldHint(TextField field, String expected) {
 }
 
 void main() {
+  useTestDirectories(widgets: true);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
@@ -51,8 +53,7 @@ void main() {
     });
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    TextManifest.beforeFolderLoadForTesting = null;
-    TextManifest.invalidateCache();
+    beforeFolderLoad = null;
   });
 
   testWidgets(
@@ -61,7 +62,7 @@ void main() {
       const folderName = 'new-chart-folder';
       const originalContent = 'graph TD\n  A-->Before';
       final bytes = Uint8List.fromList(utf8.encode(originalContent));
-      final hash = computeTextHash(bytes);
+      final hash = legacyFixtureHash(bytes);
       final chart = TextRecord(
         id: 'existing-mermaid-chart',
         name: 'chart',
@@ -71,8 +72,8 @@ void main() {
         size: bytes.length,
         textLength: originalContent.length,
       );
-      await TextManifest.writeText(chart.storagePath, originalContent);
-      await TextManifest.addRecord(chart);
+      await putText(TextManifest.library, chart.storagePath, originalContent);
+      await seedFile(TextManifest.library, chart);
 
       final container = ProviderContainer();
       addTearDown(container.dispose);
@@ -91,7 +92,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(container.read(textFolderListProvider), isEmpty);
-      await tester.tap(find.byKey(const Key('fm_file_existing-mermaid-chart')));
+      await tester.tap(find.byKey(const Key('fm_file_chart.mmd')));
       // TextStoragePage opens Mermaid in split mode; its preview has a loading
       // animation, so advance the route transition without waiting for every
       // scheduled frame to stop.
@@ -129,7 +130,7 @@ void main() {
       await tester.pump();
 
       final savedChart = (await TextManifest.loadRecords()).singleWhere(
-        (record) => record.id == chart.id,
+        (record) => record.id == '$folderName/chart.mmd',
       );
       expect(savedChart.folder, folderName);
       expect(await TextManifest.getAllFolders(), contains(folderName));
@@ -144,7 +145,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(
-        find.byKey(const Key('fm_file_existing-mermaid-chart')),
+        find.byKey(const Key('fm_file_new-chart-folder/chart.mmd')),
         findsOneWidget,
       );
     },
@@ -155,7 +156,7 @@ void main() {
     (tester) async {
       const originalContent = 'graph TD\n  A-->Before';
       final bytes = Uint8List.fromList(utf8.encode(originalContent));
-      final hash = computeTextHash(bytes);
+      final hash = legacyFixtureHash(bytes);
       final chart = TextRecord(
         id: 'disposing-mermaid-chart',
         name: 'chart',
@@ -165,8 +166,8 @@ void main() {
         size: bytes.length,
         textLength: originalContent.length,
       );
-      await TextManifest.writeText(chart.storagePath, originalContent);
-      await TextManifest.addRecord(chart);
+      await putText(TextManifest.library, chart.storagePath, originalContent);
+      await seedFile(TextManifest.library, chart);
 
       final recordsNotifier = _GatedTextRecordsNotifier();
       final container = ProviderContainer(
@@ -194,7 +195,7 @@ void main() {
       expect(recordsNotifier.loadCount, 1);
 
       await tester.tap(
-        find.byKey(const Key('fm_file_disposing-mermaid-chart')),
+        find.byKey(const Key('fm_file_chart.mmd')),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));

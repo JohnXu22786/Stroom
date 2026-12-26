@@ -1,3 +1,5 @@
+import '../../../support/directory_fixtures.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
@@ -48,62 +50,68 @@ Future<void> _pumpUntil(
       fail('Timed out waiting for condition');
     }
     await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)));
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
     await tester.pump(const Duration(milliseconds: 50));
   }
 }
 
 Finder _pickerCloseButton() => find.descendant(
-      of: find.byType(AppBar),
-      matching: find.byIcon(Icons.close),
-    );
+  of: find.byType(AppBar),
+  matching: find.byIcon(Icons.close),
+);
 
-Future<void> _waitForCleanup(
-  WidgetTester tester,
-  Completer<void> cleanup,
-) =>
+Future<void> _waitForCleanup(WidgetTester tester, Completer<void> cleanup) =>
     _pumpUntil(tester, () => cleanup.isCompleted);
 
 void main() {
+  useTestDirectories(widgets: true);
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     ManifestDatabase.enableTestMode();
-    ImageManifest.invalidateCache();
-    TextManifest.invalidateCache();
   });
 
-  testWidgets('empty text files can be selected while missing files error',
-      (tester) async {
+  testWidgets('empty text files can be selected while missing files error', (
+    tester,
+  ) async {
     await tester.runAsync(() async {
-      await TextManifest.writeText('empty-note.txt', '');
-      await TextManifest.addRecord(TextRecord(
-        name: 'empty-note',
-        hash: 'empty-note',
-        size: 0,
-        createdAt: DateTime.now(),
-      ));
-      await TextManifest.addRecord(TextRecord(
-        name: 'missing-note',
-        hash: 'missing-note',
-        size: 10,
-        createdAt: DateTime.now(),
-      ));
+      await putText(TextManifest.library, 'empty-note.txt', '');
+      await seedFile(
+        TextManifest.library,
+        TextRecord(
+          name: 'empty-note',
+          hash: 'empty-note',
+          size: 0,
+          createdAt: DateTime.now(),
+        ),
+      );
+      await seedFile(
+        TextManifest.library,
+        TextRecord(
+          name: 'missing-note',
+          hash: 'missing-note',
+          size: 10,
+          createdAt: DateTime.now(),
+        ),
+      );
     });
 
     List<MapEntry<String, Uint8List>>? pickerResult;
-    await tester.pumpWidget(MaterialApp(
-      locale: const Locale('en', 'US'),
-      supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      home: Builder(
-        builder: (context) => ElevatedButton(
-          onPressed: () async {
-            pickerResult = await showAppFilePickerDialog(context);
-          },
-          child: const Text('Open Picker'),
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en', 'US'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Builder(
+          builder: (context) => ElevatedButton(
+            onPressed: () async {
+              pickerResult = await showAppFilePickerDialog(context);
+            },
+            child: const Text('Open Picker'),
+          ),
         ),
       ),
-    ));
+    );
     await tester.tap(find.text('Open Picker'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -114,6 +122,7 @@ void main() {
     expect(find.byType(PreviewChip), findsOneWidget);
     expect(find.text('Could not read file'), findsNothing);
 
+    await (await TextManifest.library.store).delete('missing-note.txt');
     await tester.tap(find.text('missing-note.txt'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -140,77 +149,93 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       await _pumpUntil(
-          tester, () => find.byType(ExtendedImageEditor).evaluate().isNotEmpty);
+        tester,
+        () => find.byType(ExtendedImageEditor).evaluate().isNotEmpty,
+      );
       await tester.tap(find.text('保存'));
       await tester.pump();
-      await _pumpUntil(tester,
-          () => find.byType(ExtendedImageEditorPage).evaluate().isEmpty);
+      await _pumpUntil(
+        tester,
+        () => find.byType(ExtendedImageEditorPage).evaluate().isEmpty,
+      );
     }
 
     Future<(Uint8List, Directory)> openEditor(
       WidgetTester tester, {
       required Future<void> Function(String path, Uint8List bytes)?
-          tempFileWriter,
+      tempFileWriter,
       VoidCallback? onTempFileCleanupComplete,
     }) async {
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       final tempDir = await tester.runAsync(
-          () => Directory.systemTemp.createTemp('stroom-file-picker-test-'));
+        () => Directory.systemTemp.createTemp('stroom-file-picker-test-'),
+      );
       if (tempDir == null) fail('Could not create the test temp directory');
-      addTearDown(() => tester.runAsync(() async {
-            if (await tempDir.exists()) await tempDir.delete(recursive: true);
-          }));
+      addTearDown(
+        () => tester.runAsync(() async {
+          if (await tempDir.exists()) await tempDir.delete(recursive: true);
+        }),
+      );
 
       final png = await tester.runAsync(_createEnginePng);
       await tester.runAsync(() async {
-        await ImageManifest.writeFile('gate-hash.png', png!);
-        await ImageManifest.addRecord(ImageRecord(
-          name: 'gate-file',
-          hash: 'gate-hash',
-          format: 'png',
-          createdAt: DateTime.now(),
-          size: png.length,
-          folder: '',
-        ));
+        await putBytes(ImageManifest.library, 'gate-hash.png', png!);
+        await seedFile(
+          ImageManifest.library,
+          ImageRecord(
+            name: 'gate-file',
+            hash: 'gate-hash',
+            format: 'png',
+            createdAt: DateTime.now(),
+            size: png.length,
+            folder: '',
+          ),
+        );
       });
 
-      await tester.pumpWidget(MaterialApp(
-        locale: const Locale('zh', 'CN'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: Builder(
-          builder: (context) => ElevatedButton(
-            onPressed: () => showAppFilePickerDialog(
-              context,
-              tempFileWriter: tempFileWriter,
-              tempDirectoryProvider: () async => tempDir,
-              onTempFileCleanupComplete: onTempFileCleanupComplete,
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => showAppFilePickerDialog(
+                context,
+                tempFileWriter: tempFileWriter,
+                tempDirectoryProvider: () async => tempDir,
+                onTempFileCleanupComplete: onTempFileCleanupComplete,
+              ),
+              child: const Text('Open Picker'),
             ),
-            child: const Text('Open Picker'),
           ),
         ),
-      ));
+      );
       await tester.tap(find.text('Open Picker'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.byKey(const Key('file_picker_tab_image')));
       await tester.pumpAndSettle();
       await _pumpUntil(
-          tester, () => find.text('gate-file.png').evaluate().isNotEmpty);
+        tester,
+        () => find.text('gate-file.png').evaluate().isNotEmpty,
+      );
       await tester.tap(find.byType(Checkbox), warnIfMissed: false);
       await tester.pump();
       await _pumpUntil(
-          tester, () => find.byType(PreviewChip).evaluate().isNotEmpty);
-      final originalBytes =
-          tester.widget<PreviewChip>(find.byType(PreviewChip)).bytes;
+        tester,
+        () => find.byType(PreviewChip).evaluate().isNotEmpty,
+      );
+      final originalBytes = tester
+          .widget<PreviewChip>(find.byType(PreviewChip))
+          .bytes;
       await editSelectedImage(tester);
       return (originalBytes, tempDir);
     }
 
-    testWidgets(
-        'the quick editor processes in place, then the selection holds '
+    testWidgets('the quick editor processes in place, then the selection holds '
         'the edited bytes', (tester) async {
       // Room for the tab content + preview bar + confirm button.
       await tester.binding.setSurfaceSize(const Size(1200, 2000));
@@ -219,8 +244,9 @@ void main() {
       final png = await tester.runAsync(_createEnginePng);
       // Seed the test-mode image library with one real image.
       await tester.runAsync(() async {
-        await ImageManifest.writeFile('gate-hash.png', png!);
-        await ImageManifest.addRecord(
+        await putBytes(ImageManifest.library, 'gate-hash.png', png!);
+        await seedFile(
+          ImageManifest.library,
           ImageRecord(
             name: 'gate-file',
             hash: 'gate-hash',
@@ -233,19 +259,21 @@ void main() {
       });
 
       List<MapEntry<String, Uint8List>>? pickerResult;
-      await tester.pumpWidget(MaterialApp(
-        locale: const Locale('zh', 'CN'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: Builder(
-          builder: (context) => ElevatedButton(
-            onPressed: () async {
-              pickerResult = await showAppFilePickerDialog(context);
-            },
-            child: const Text('Open Picker'),
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                pickerResult = await showAppFilePickerDialog(context);
+              },
+              child: const Text('Open Picker'),
+            ),
           ),
         ),
-      ));
+      );
       await tester.tap(find.text('Open Picker'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
@@ -266,8 +294,9 @@ void main() {
         tester,
         () => find.byType(PreviewChip).evaluate().isNotEmpty,
       );
-      final originalChipBytes =
-          tester.widget<PreviewChip>(find.byType(PreviewChip)).bytes;
+      final originalChipBytes = tester
+          .widget<PreviewChip>(find.byType(PreviewChip))
+          .bytes;
 
       // Preview chip → preview dialog → quick editor.
       await tester.tap(find.byType(PreviewChip));
@@ -289,8 +318,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
-      expect(find.byType(ExtendedImageEditorPage), findsOneWidget,
-          reason: 'the editor must stay on screen while processing');
+      expect(
+        find.byType(ExtendedImageEditorPage),
+        findsOneWidget,
+        reason: 'the editor must stay on screen while processing',
+      );
       expect(
         find.descendant(
           of: find.byType(ExtendedImageEditorPage),
@@ -320,70 +352,93 @@ void main() {
       await tester.tap(find.byKey(const Key('file_picker_confirm_btn')));
       await tester.pump();
       expect(pickerResult, isNotNull);
-      expect(pickerResult!.single.value, isNot(same(originalChipBytes)),
-          reason: 'the confirmed selection must hold the edited bytes');
+      expect(
+        pickerResult!.single.value,
+        isNot(same(originalChipBytes)),
+        reason: 'the confirmed selection must hold the edited bytes',
+      );
     });
 
-    testWidgets('closing during temp write cleans up after the write finishes',
-        (tester) async {
-      final writeStarted = Completer<void>();
-      final allowWrite = Completer<void>();
-      final cleanupFinished = Completer<void>();
-      String? writtenPath;
-      final (_, tempDir) =
-          await openEditor(tester, tempFileWriter: (path, bytes) async {
-        writtenPath = path;
-        writeStarted.complete();
-        await allowWrite.future;
-        await File(path).writeAsBytes(bytes);
-      }, onTempFileCleanupComplete: () {
-        if (!cleanupFinished.isCompleted) cleanupFinished.complete();
-      });
-      addTearDown(() {
-        if (!allowWrite.isCompleted) allowWrite.complete();
-      });
-      await _pumpUntil(tester, () => writeStarted.isCompleted);
+    testWidgets(
+      'closing during temp write cleans up after the write finishes',
+      (tester) async {
+        final writeStarted = Completer<void>();
+        final allowWrite = Completer<void>();
+        final cleanupFinished = Completer<void>();
+        String? writtenPath;
+        final (_, tempDir) = await openEditor(
+          tester,
+          tempFileWriter: (path, bytes) async {
+            writtenPath = path;
+            writeStarted.complete();
+            await allowWrite.future;
+            await File(path).writeAsBytes(bytes);
+          },
+          onTempFileCleanupComplete: () {
+            if (!cleanupFinished.isCompleted) cleanupFinished.complete();
+          },
+        );
+        addTearDown(() {
+          if (!allowWrite.isCompleted) allowWrite.complete();
+        });
+        await _pumpUntil(tester, () => writeStarted.isCompleted);
 
-      await tester.tap(_pickerCloseButton());
-      await tester.pumpAndSettle();
-      allowWrite.complete();
-      await _waitForCleanup(tester, cleanupFinished);
+        await tester.tap(_pickerCloseButton());
+        await tester.pumpAndSettle();
+        allowWrite.complete();
+        await _waitForCleanup(tester, cleanupFinished);
 
-      final exists = await tester.runAsync(() => File(writtenPath!).exists());
-      expect(exists, isFalse,
-          reason: 'a write finishing after picker cleanup must not orphan its '
-              'temp file');
-      await tester.runAsync(() => tempDir.delete(recursive: true));
-    });
+        final exists = await tester.runAsync(() => File(writtenPath!).exists());
+        expect(
+          exists,
+          isFalse,
+          reason:
+              'a write finishing after picker cleanup must not orphan its '
+              'temp file',
+        );
+        await tester.runAsync(() => tempDir.delete(recursive: true));
+      },
+    );
 
-    testWidgets('failed temp write deletes partial file but keeps edited bytes',
-        (tester) async {
-      String? partialPath;
-      final (originalBytes, tempDir) =
-          await openEditor(tester, tempFileWriter: (path, bytes) async {
-        partialPath = path;
-        await File(path).writeAsBytes(bytes.take(4).toList());
-        throw const FileSystemException('simulated partial write failure');
-      });
-      await _pumpUntil(
+    testWidgets(
+      'failed temp write deletes partial file but keeps edited bytes',
+      (tester) async {
+        String? partialPath;
+        final (originalBytes, tempDir) = await openEditor(
+          tester,
+          tempFileWriter: (path, bytes) async {
+            partialPath = path;
+            await File(path).writeAsBytes(bytes.take(4).toList());
+            throw const FileSystemException('simulated partial write failure');
+          },
+        );
+        await _pumpUntil(
           tester,
           () =>
               tester.widget<PreviewChip>(find.byType(PreviewChip)).bytes !=
-              originalBytes);
+              originalBytes,
+        );
 
-      final exists = await tester.runAsync(() => File(partialPath!).exists());
-      expect(exists, isFalse,
-          reason: 'a failed write must remove its incomplete temp file');
-      expect(tester.widget<PreviewChip>(find.byType(PreviewChip)).bytes,
+        final exists = await tester.runAsync(() => File(partialPath!).exists());
+        expect(
+          exists,
+          isFalse,
+          reason: 'a failed write must remove its incomplete temp file',
+        );
+        expect(
+          tester.widget<PreviewChip>(find.byType(PreviewChip)).bytes,
           isNot(same(originalBytes)),
-          reason: 'cache failure must leave edited bytes available in memory');
-      await tester.tap(_pickerCloseButton());
-      await tester.pumpAndSettle();
-      await tester.runAsync(() => tempDir.delete(recursive: true));
-    });
+          reason: 'cache failure must leave edited bytes available in memory',
+        );
+        await tester.tap(_pickerCloseButton());
+        await tester.pumpAndSettle();
+        await tester.runAsync(() => tempDir.delete(recursive: true));
+      },
+    );
 
-    testWidgets('clear cleanup preserves paths from newer edits',
-        (tester) async {
+    testWidgets('clear cleanup preserves paths from newer edits', (
+      tester,
+    ) async {
       final firstWriteStarted = Completer<void>();
       final releaseFirstWrite = Completer<void>();
       final secondWriteFinished = Completer<void>();
@@ -393,21 +448,24 @@ void main() {
       var writeCount = 0;
       var cleanupCount = 0;
 
-      final (_, tempDir) =
-          await openEditor(tester, tempFileWriter: (path, bytes) async {
-        writtenPaths.add(path);
-        writeCount++;
-        if (writeCount == 1) {
-          firstWriteStarted.complete();
-          await releaseFirstWrite.future;
-        }
-        await File(path).writeAsBytes(bytes);
-        if (writeCount == 2) secondWriteFinished.complete();
-      }, onTempFileCleanupComplete: () {
-        cleanupCount++;
-        if (cleanupCount == 1) clearCleanupFinished.complete();
-        if (cleanupCount == 2) closeCleanupFinished.complete();
-      });
+      final (_, tempDir) = await openEditor(
+        tester,
+        tempFileWriter: (path, bytes) async {
+          writtenPaths.add(path);
+          writeCount++;
+          if (writeCount == 1) {
+            firstWriteStarted.complete();
+            await releaseFirstWrite.future;
+          }
+          await File(path).writeAsBytes(bytes);
+          if (writeCount == 2) secondWriteFinished.complete();
+        },
+        onTempFileCleanupComplete: () {
+          cleanupCount++;
+          if (cleanupCount == 1) clearCleanupFinished.complete();
+          if (cleanupCount == 2) closeCleanupFinished.complete();
+        },
+      );
       addTearDown(() {
         if (!releaseFirstWrite.isCompleted) releaseFirstWrite.complete();
       });
@@ -418,31 +476,48 @@ void main() {
       await tester.tap(find.byType(Checkbox), warnIfMissed: false);
       await tester.pump();
       await _pumpUntil(
-          tester, () => find.byType(PreviewChip).evaluate().isNotEmpty);
+        tester,
+        () => find.byType(PreviewChip).evaluate().isNotEmpty,
+      );
       await editSelectedImage(tester);
       await _pumpUntil(tester, () => secondWriteFinished.isCompleted);
 
       releaseFirstWrite.complete();
       await _waitForCleanup(tester, clearCleanupFinished);
       await tester.pump();
-      final originalEditExists =
-          await tester.runAsync(() => File(writtenPaths[0]).exists());
-      expect(originalEditExists, isFalse,
-          reason: 'the clear cleanup must remove the file it started with');
-      final newerEditStillExists =
-          await tester.runAsync(() => File(writtenPaths[1]).exists());
-      expect(newerEditStillExists, isTrue,
-          reason: 'the clear cleanup must leave the newer edit file available '
-              'while the picker remains open');
+      final originalEditExists = await tester.runAsync(
+        () => File(writtenPaths[0]).exists(),
+      );
+      expect(
+        originalEditExists,
+        isFalse,
+        reason: 'the clear cleanup must remove the file it started with',
+      );
+      final newerEditStillExists = await tester.runAsync(
+        () => File(writtenPaths[1]).exists(),
+      );
+      expect(
+        newerEditStillExists,
+        isTrue,
+        reason:
+            'the clear cleanup must leave the newer edit file available '
+            'while the picker remains open',
+      );
       await tester.tap(_pickerCloseButton());
       await tester.pumpAndSettle();
       await _waitForCleanup(tester, closeCleanupFinished);
 
-      final remaining = await tester.runAsync(() async =>
-          Future.wait(writtenPaths.map((path) => File(path).exists())));
-      expect(remaining, everyElement(isFalse),
-          reason: 'a clear operation must not untrack a file written by a '
-              'newer live edit');
+      final remaining = await tester.runAsync(
+        () async =>
+            Future.wait(writtenPaths.map((path) => File(path).exists())),
+      );
+      expect(
+        remaining,
+        everyElement(isFalse),
+        reason:
+            'a clear operation must not untrack a file written by a '
+            'newer live edit',
+      );
       await tester.runAsync(() => tempDir.delete(recursive: true));
     });
   });
@@ -451,19 +526,22 @@ void main() {
   // Preview bar tests
   // ═══════════════════════════════════════════════════════════════
   group('AppFilePickerDialog preview bar', () {
-    testWidgets('preview bar is not shown when no files are selected',
-        (tester) async {
-      await tester.pumpWidget(MaterialApp(
-        locale: const Locale('zh', 'CN'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: Builder(
-          builder: (context) => ElevatedButton(
-            onPressed: () => showAppFilePickerDialog(context),
-            child: const Text('Open Picker'),
+    testWidgets('preview bar is not shown when no files are selected', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => showAppFilePickerDialog(context),
+              child: const Text('Open Picker'),
+            ),
           ),
         ),
-      ));
+      );
 
       await tester.tap(find.text('Open Picker'));
       await tester.pump();
@@ -482,57 +560,64 @@ void main() {
     /// 'work/inner' folders.
     Future<void> seedTextLibrary(WidgetTester tester) async {
       await tester.runAsync(() async {
-        await TextManifest.writeText('hash-root.txt', 'root');
-        await TextManifest.addRecord(TextRecord(
-          name: 'root-note',
-          hash: 'hash-root',
-          size: 4,
-          createdAt: DateTime.now(),
-        ));
-        await TextManifest.writeText('hash-work.txt', 'work');
-        await TextManifest.addRecord(TextRecord(
-          name: 'work-note',
-          hash: 'hash-work',
-          size: 4,
-          createdAt: DateTime.now(),
-          folder: 'work',
-        ));
-        await TextManifest.writeText('hash-inner.txt', 'inner');
-        await TextManifest.addRecord(TextRecord(
-          name: 'inner-note',
-          hash: 'hash-inner',
-          size: 5,
-          createdAt: DateTime.now(),
-          folder: 'work/inner',
-        ));
+        await putText(TextManifest.library, 'hash-root.txt', 'root');
+        await seedFile(
+          TextManifest.library,
+          TextRecord(
+            name: 'root-note',
+            hash: 'hash-root',
+            size: 4,
+            createdAt: DateTime.now(),
+          ),
+        );
+        await putText(TextManifest.library, 'hash-work.txt', 'work');
+        await seedFile(
+          TextManifest.library,
+          TextRecord(
+            name: 'work-note',
+            hash: 'hash-work',
+            size: 4,
+            createdAt: DateTime.now(),
+            folder: 'work',
+          ),
+        );
+        await putText(TextManifest.library, 'hash-inner.txt', 'inner');
+        await seedFile(
+          TextManifest.library,
+          TextRecord(
+            name: 'inner-note',
+            hash: 'hash-inner',
+            size: 5,
+            createdAt: DateTime.now(),
+            folder: 'work/inner',
+          ),
+        );
       });
     }
 
     /// Opens the picker and waits for the text tab (the default tab) to
     /// finish loading its records.
     Future<void> openPicker(WidgetTester tester) async {
-      await tester.pumpWidget(MaterialApp(
-        locale: const Locale('zh', 'CN'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: Builder(
-          builder: (context) => ElevatedButton(
-            onPressed: () => showAppFilePickerDialog(context),
-            child: const Text('Open Picker'),
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () => showAppFilePickerDialog(context),
+              child: const Text('Open Picker'),
+            ),
           ),
         ),
-      ));
+      );
       await tester.tap(find.text('Open Picker'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      await _pumpUntil(
-        tester,
-        () => find.text('work').evaluate().isNotEmpty,
-      );
+      await _pumpUntil(tester, () => find.text('work').evaluate().isNotEmpty);
     }
 
-    testWidgets(
-        'system back inside a subfolder navigates up one level '
+    testWidgets('system back inside a subfolder navigates up one level '
         'instead of closing the picker', (tester) async {
       await seedTextLibrary(tester);
       await openPicker(tester);
@@ -540,10 +625,7 @@ void main() {
       // Drill into 'work', then into 'work/inner'.
       await tester.tap(find.text('work'));
       await tester.pump();
-      await _pumpUntil(
-        tester,
-        () => find.text('inner').evaluate().isNotEmpty,
-      );
+      await _pumpUntil(tester, () => find.text('inner').evaluate().isNotEmpty);
       await tester.tap(find.text('inner'));
       await tester.pump();
       await _pumpUntil(
@@ -554,88 +636,121 @@ void main() {
       // System back: one level up to 'work' — the picker stays open.
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('选择文件'), findsOneWidget,
-          reason: 'the picker must stay open while inside a folder');
-      expect(find.text('返回根目录'), findsOneWidget,
-          reason: 'back from work/inner must land in work, whose parent '
-              'is the root');
-      expect(find.text('返回: work'), findsNothing,
-          reason: 'the back key must leave work/inner');
+      expect(
+        find.text('选择文件'),
+        findsOneWidget,
+        reason: 'the picker must stay open while inside a folder',
+      );
+      expect(
+        find.text('返回根目录'),
+        findsOneWidget,
+        reason:
+            'back from work/inner must land in work, whose parent '
+            'is the root',
+      );
+      expect(
+        find.text('返回: work'),
+        findsNothing,
+        reason: 'the back key must leave work/inner',
+      );
 
       // System back again: to the root — the picker still stays open.
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('选择文件'), findsOneWidget,
-          reason: 'the picker must stay open at the root after the '
-              'second back press');
-      expect(find.text('返回根目录'), findsNothing,
-          reason: 'at the root there is no parent to navigate to');
+      expect(
+        find.text('选择文件'),
+        findsOneWidget,
+        reason:
+            'the picker must stay open at the root after the '
+            'second back press',
+      );
+      expect(
+        find.text('返回根目录'),
+        findsNothing,
+        reason: 'at the root there is no parent to navigate to',
+      );
 
       // System back at the root: closes the picker.
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('选择文件'), findsNothing,
-          reason: 'back at the root must close the picker');
+      expect(
+        find.text('选择文件'),
+        findsNothing,
+        reason: 'back at the root must close the picker',
+      );
     });
 
-    testWidgets('system back at the root closes the picker with null',
-        (tester) async {
+    testWidgets('system back at the root closes the picker with null', (
+      tester,
+    ) async {
       List<MapEntry<String, Uint8List>>? pickerResult;
-      await tester.pumpWidget(MaterialApp(
-        locale: const Locale('zh', 'CN'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        home: Builder(
-          builder: (context) => ElevatedButton(
-            onPressed: () async {
-              pickerResult = await showAppFilePickerDialog(context);
-            },
-            child: const Text('Open Picker'),
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () async {
+                pickerResult = await showAppFilePickerDialog(context);
+              },
+              child: const Text('Open Picker'),
+            ),
           ),
         ),
-      ));
+      );
       await tester.tap(find.text('Open Picker'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('选择文件'), findsNothing,
-          reason: 'back at the root must close the picker');
-      expect(pickerResult, isNull,
-          reason: 'cancelling via the back key must return null');
+      expect(
+        find.text('选择文件'),
+        findsNothing,
+        reason: 'back at the root must close the picker',
+      );
+      expect(
+        pickerResult,
+        isNull,
+        reason: 'cancelling via the back key must return null',
+      );
     });
 
-    testWidgets(
-        'the close (X) button still closes the picker from inside a '
+    testWidgets('the close (X) button still closes the picker from inside a '
         'subfolder', (tester) async {
       await seedTextLibrary(tester);
       await openPicker(tester);
 
       await tester.tap(find.text('work'));
       await tester.pump();
-      await _pumpUntil(
-        tester,
-        () => find.text('inner').evaluate().isNotEmpty,
+      await _pumpUntil(tester, () => find.text('inner').evaluate().isNotEmpty);
+      expect(
+        find.text('返回根目录'),
+        findsOneWidget,
+        reason: 'the test must be inside the work folder',
       );
-      expect(find.text('返回根目录'), findsOneWidget,
-          reason: 'the test must be inside the work folder');
 
       await tester.tap(_pickerCloseButton());
       await tester.pumpAndSettle();
-      expect(find.text('选择文件'), findsNothing,
-          reason: 'the explicit close button must always close the picker');
+      expect(
+        find.text('选择文件'),
+        findsNothing,
+        reason: 'the explicit close button must always close the picker',
+      );
     });
   });
 
-  testWidgets('long folder back row fits narrow RTL picker and navigates up',
-      (tester) async {
+  testWidgets('long folder back row fits narrow RTL picker and navigates up', (
+    tester,
+  ) async {
     const parent = 'an-extremely-long-parent-folder-name-for-the-picker';
     const child = 'another-extremely-long-current-folder-name';
     await tester.binding.setSurfaceSize(const Size(320, 640));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.runAsync(() async {
-      await TextManifest.addRecord(
+      await seedFile(
+        TextManifest.library,
         TextRecord(
           name: 'nested-note',
           hash: 'nested-note',
@@ -701,36 +816,34 @@ void main() {
         'Done',
         'Could not read file',
       ),
-      (
-        const Locale('zh', 'CN'),
-        '选择文件',
-        '文本',
-        '图片',
-        '确定',
-        '无法读取文件',
-      ),
+      (const Locale('zh', 'CN'), '选择文件', '文本', '图片', '确定', '无法读取文件'),
     ]) {
       testWidgets('$locale localizes picker chrome and read errors', (
         tester,
       ) async {
-        await TextManifest.addRecord(TextRecord(
-          name: 'missing-note',
-          hash: 'missing-note-hash',
-          size: 10,
-          createdAt: DateTime.now(),
-        ));
+        await seedFile(
+          TextManifest.library,
+          TextRecord(
+            name: 'missing-note',
+            hash: 'missing-note-hash',
+            size: 10,
+            createdAt: DateTime.now(),
+          ),
+        );
 
-        await tester.pumpWidget(MaterialApp(
-          locale: locale,
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: Builder(
-            builder: (context) => ElevatedButton(
-              onPressed: () => showAppFilePickerDialog(context),
-              child: const Text('Open Picker'),
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: locale,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => showAppFilePickerDialog(context),
+                child: const Text('Open Picker'),
+              ),
             ),
           ),
-        ));
+        );
         await tester.tap(find.text('Open Picker'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
@@ -751,6 +864,7 @@ void main() {
           confirm,
         );
 
+        await (await TextManifest.library.store).delete('missing-note.txt');
         await tester.tap(find.text('missing-note.txt'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
