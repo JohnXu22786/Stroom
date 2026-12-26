@@ -14,24 +14,25 @@ Widget _app(
   Widget home, {
   TextScaler textScaler = TextScaler.noScaling,
   Brightness brightness = Brightness.light,
-}) => ProviderScope(
-  child: MaterialApp(
-    locale: const Locale('zh', 'CN'),
-    theme: ThemeData(brightness: brightness),
-    supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: const [
-      AppLocalizations.delegate,
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
-    ],
-    builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-      child: child!,
-    ),
-    home: home,
-  ),
-);
+}) =>
+    ProviderScope(
+      child: MaterialApp(
+        locale: const Locale('zh', 'CN'),
+        theme: ThemeData(brightness: brightness),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+          child: child!,
+        ),
+        home: home,
+      ),
+    );
 
 void _useNarrowLargeTextViewport(WidgetTester tester) {
   tester.view.physicalSize = const Size(320, 560);
